@@ -1,0 +1,45 @@
+# Arsenal Graft - 身体改造系统
+# NeoForge 1.21.1 版本
+
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+description='''${mod_description}'''
+
+# Mixin 配置
+[[mixins]]
+config="${mod_id}.mixins.json"
+
+# NeoForge 依赖
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="${neo_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+# AxiomCore 可选依赖
+# 如果安装了 AxiomCore，Arsenal Graft 将提供额外的联动功能：
+# - 改造可以存储在仙窍中
+# - 使用光阴长河加速改造效果
+# - 通过神经网络模块管理改造
+[[dependencies.${mod_id}]]
+    modId="axiomcore"
+    type="optional"
+    versionRange="${axiomcore_version_range}"
+    ordering="AFTER"
+    side="BOTH"
+    reason="Optional integration for enhanced modification management via Immortal Aperture (仙窍) dimension and neural network features."

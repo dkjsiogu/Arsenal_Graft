@@ -1,0 +1,277 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'net.neoforged.moddev' version '2.0.120'
+    id 'idea'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+repositories {
+    maven {
+        name = "ModMaven"
+        url = "https://modmaven.dev"
+    }
+    maven {
+        name = "Modrinth"
+        url = "https://api.modrinth.com/maven"
+    }
+    mavenCentral()
+}
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+def useRunModsValidation = Boolean.parseBoolean(System.getProperty('arsenalgraft.useRunMods', 'false'))
+
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'arsenalgraft.mechanicalArmDebug',
+                    System.getProperty('arsenalgraft.mechanicalArmDebug', 'false')
+            systemProperty 'arsenalgraft.mechanicalArmDebugAxes',
+                    System.getProperty('arsenalgraft.mechanicalArmDebugAxes', 'true')
+            systemProperty 'arsenalgraft.mechanicalArmDebugArms',
+                    System.getProperty('arsenalgraft.mechanicalArmDebugArms', '4')
+            systemProperty 'arsenalgraft.mechanicalArmDebugSwing',
+                    System.getProperty('arsenalgraft.mechanicalArmDebugSwing', '0.40')
+            systemProperty 'arsenalgraft.autoShot',
+                    System.getProperty('arsenalgraft.autoShot', 'false')
+            systemProperty 'arsenalgraft.configAutoShot',
+                    System.getProperty('arsenalgraft.configAutoShot', 'false')
+            systemProperty 'arsenalgraft.voidAspectAutoShot',
+                    System.getProperty('arsenalgraft.voidAspectAutoShot', 'false')
+            systemProperty 'arsenalgraft.arsNouveauAutoShot',
+                    System.getProperty('arsenalgraft.arsNouveauAutoShot', 'false')
+            systemProperty 'arsenalgraft.quickPlaySingleplayer',
+                    System.getProperty('arsenalgraft.quickPlaySingleplayer', '')
+
+            def quickPlayWorld = System.getProperty('arsenalgraft.quickPlaySingleplayer')
+            if (quickPlayWorld != null && !quickPlayWorld.isBlank()) {
+                programArguments.addAll '--quickPlaySingleplayer', quickPlayWorld
+                programArguments.addAll '--width', '1600', '--height', '900'
+            }
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        gameTestServer {
+            type = "gameTestServer"
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.valueOf(
+                    System.getProperty('arsenalgraft.runLogLevel', 'INFO').toUpperCase(Locale.ROOT))
+        }
+    }
+
+    mods {
+        if (!useRunModsValidation) {
+            "${mod_id}" {
+                sourceSet(sourceSets.main)
+            }
+        }
+    }
+
+    // 启用 NeoForge unitTest：让 test/ 下的 JUnit 测试在真实 NeoForge/FML/注册表环境中运行，
+    // 使 ItemStack、HolderLookup.Provider、capability 等依赖 bootstrap 的代码可被直接测试。
+    // 仅在源码模式（非 useRunModsValidation）下启用——后者是 runClient 的 jar 验证流程，
+    // 此时 mods{} 不声明源码 mod，testedMod 无解析目标，且与 run/mods jar 验证语义无关。
+    // DSL 见 https://github.com/neoforged/ModDevGradle "Unit testing with JUnit"。
+    if (!useRunModsValidation) {
+        unitTest {
+            enable()
+            testedMod = mods."${mod_id}"
+        }
+    }
+
+}
+
+configurations {
+    localRuntime {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+}
+
+dependencies {
+    // 测试依赖
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.0'
+    // NeoForge 测试框架：提供 @ExtendWith(EphemeralTestServerProvider.class) 以在测试中获取真实 MinecraftServer
+    testImplementation "net.neoforged:testframework:${neo_version}"
+
+    // AxiomCore - 可选依赖
+    // 编译时依赖（本地开发）
+    compileOnly files('../AxiomCore/build/libs/axiomcore-0.3.2.jar')
+    
+    // 运行时可选（本地开发测试）
+    // localRuntime files('../AxiomCore/build/libs/axiomcore-0.3.2.jar')
+
+    // 真实 VoidAspect 运行验证环境
+    localRuntime "maven.modrinth:irons-spells-n-spellbooks:${irons_spellbooks_version}"
+    localRuntime "maven.modrinth:irons-lib:${irons_lib_version}"
+    localRuntime "maven.modrinth:geckolib:${geckolib_version}"
+    localRuntime "maven.modrinth:playeranimator:${playeranimator_version}"
+    localRuntime "maven.modrinth:curios:${curios_version}"
+}
+
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description,
+            axiomcore_version_range: axiomcore_version_range
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'arsenalgraft.projectDir', project.projectDir.absolutePath
+    // unitTest 启用后存在真实 bootstrap，默认开启非空 ItemStack 往返测试。
+    // 仍允许显式覆盖以便在纯 JUnit 环境跳过。
+    systemProperty 'arsenalgraft.enableMinecraftItemRoundTrip',
+            System.getProperty('arsenalgraft.enableMinecraftItemRoundTrip', 'true')
+}
+
+tasks.register('mechanicalArmVisualCheck', Exec) {
+    group = 'verification'
+    description = 'Runs the cross-platform Node visual check for mechanical arm vanilla body coordinates.'
+    commandLine 'node', 'tools/mechanical-arm-visual-check.cjs'
+}
+
+tasks.register('downloadArsNouveauRuntime') {
+    group = 'verification'
+    description = 'Downloads the real Ars Nouveau runtime jar used by Ars Nouveau validation.'
+    def outputFile = layout.projectDirectory.file("run/downloaded-mods/ars_nouveau-${ars_nouveau_version}.jar")
+    def runtimeUrl = ars_nouveau_url.toString()
+    outputs.file(outputFile)
+    doLast {
+        def target = outputFile.asFile
+        target.parentFile.mkdirs()
+        if (target.exists() && target.length() > 0) {
+            return
+        }
+        def url = new URL(runtimeUrl)
+        logger.lifecycle("Downloading Ars Nouveau runtime jar from ${url}")
+        target.withOutputStream { out ->
+            url.openStream().withCloseable { input ->
+                out << input
+            }
+        }
+    }
+}
+
+tasks.register('syncRunModsDependencies', Copy) {
+    group = 'verification'
+    description = 'Copies real runtime dependency mod jars into run/mods for launcher-style validation.'
+    dependsOn tasks.named('downloadArsNouveauRuntime')
+    from configurations.localRuntime
+    from layout.projectDirectory.dir('run/downloaded-mods')
+    into layout.projectDirectory.dir('run/mods')
+}
+
+tasks.register('cleanRunModsProjectJars', Delete) {
+    group = 'verification'
+    description = 'Removes stale Arsenal Graft jars from run/mods before validation runs.'
+    delete fileTree(layout.projectDirectory.dir('run/mods')) {
+        include "${mod_id}-*.jar"
+    }
+}
+
+tasks.register('syncRunMods', Copy) {
+    group = 'verification'
+    description = 'Copies Arsenal Graft and its real runtime dependency mod jars into run/mods.'
+    dependsOn tasks.named('cleanRunModsProjectJars')
+    dependsOn tasks.named('jar')
+    dependsOn tasks.named('downloadArsNouveauRuntime')
+    from configurations.localRuntime
+    from tasks.named('jar')
+    from layout.projectDirectory.dir('run/downloaded-mods')
+    into layout.projectDirectory.dir('run/mods')
+}
+
+tasks.named('runClient').configure {
+    if (useRunModsValidation) {
+        dependsOn tasks.named('syncRunMods')
+        systemProperty 'arsenalgraft.useRunMods', 'true'
+        doFirst {
+            logger.lifecycle('Arsenal Graft runClient validation is loading Arsenal Graft and runtime mods from run/mods.')
+        }
+    } else {
+        dependsOn tasks.named('cleanRunModsProjectJars')
+        dependsOn tasks.named('syncRunModsDependencies')
+        doFirst {
+            logger.lifecycle('Arsenal Graft runClient is loading runtime dependency mods from run/mods.')
+        }
+    }
+}
+
+sourceSets {
+    test {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}

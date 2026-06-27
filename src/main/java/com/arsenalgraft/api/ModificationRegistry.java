@@ -1,0 +1,313 @@
+package com.arsenalgraft.api;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.capability.PlayerModificationData;
+
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.IEventBus;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * ModificationRegistry - 改造注册中心
+ *
+ * 管理所有改造模板的注册和查询
+ */
+public class ModificationRegistry {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ModificationRegistry.class);
+
+    /** 已注册的改造模板 */
+    private static final Map<ResourceLocation, ModificationTemplate> TEMPLATES = new ConcurrentHashMap<>();
+
+    /** 按槽位类型索引 */
+    private static final Map<SlotType, Set<ResourceLocation>> SLOT_TYPE_INDEX = new ConcurrentHashMap<>();
+
+    // ==================== 注册 ====================
+
+    public static void register(IEventBus modEventBus) {
+        ArsenalGraft.LOGGER.info("ModificationRegistry 初始化");
+    }
+
+    /**
+     * 注册改造模板
+     *
+     * @param template 改造模板
+     * @return 是否成功注册
+     */
+    public static boolean registerTemplate(@Nonnull ModificationTemplate template) {
+        ResourceLocation id = template.getId();
+
+        if (TEMPLATES.containsKey(id)) {
+            ArsenalGraft.LOGGER.warn("改造模板 {} 已存在，跳过注册", id);
+            return false;
+        }
+
+        if (!template.hasRequiredMods()) {
+            ArsenalGraft.LOGGER.info("改造模板 {} 缺少所需 mod {}，跳过注册", id, template.getRequiredMods());
+            return false;
+        }
+
+        TEMPLATES.put(id, template);
+        SLOT_TYPE_INDEX.computeIfAbsent(template.getSlotType(), k -> ConcurrentHashMap.newKeySet())
+                .add(id);
+
+        ArsenalGraft.LOGGER.debug("注册改造模板: {} (槽位: {})", id, template.getSlotType());
+        return true;
+    }
+
+    /**
+     * 批量注册模板
+     */
+    public static void registerTemplates(@Nonnull Collection<ModificationTemplate> templates) {
+        for (ModificationTemplate template : templates) {
+            registerTemplate(template);
+        }
+    }
+
+    /**
+     * 注销改造模板
+     */
+    public static boolean unregisterTemplate(@Nonnull ResourceLocation id) {
+        ModificationTemplate removed = TEMPLATES.remove(id);
+        if (removed != null) {
+            Set<ResourceLocation> set = SLOT_TYPE_INDEX.get(removed.getSlotType());
+            if (set != null) {
+                set.remove(id);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 清空所有模板（用于重载）
+     */
+    public static void clearAll() {
+        TEMPLATES.clear();
+        SLOT_TYPE_INDEX.clear();
+        ArsenalGraft.LOGGER.info("已清空所有改造模板");
+    }
+
+    // ==================== 查询 ====================
+
+    /**
+     * 获取改造模板
+     */
+    @Nullable
+    public static ModificationTemplate getTemplate(@Nonnull ResourceLocation id) {
+        return TEMPLATES.get(id);
+    }
+
+    /**
+     * 获取所有模板
+     */
+    @Nonnull
+    public static Collection<ModificationTemplate> getAllTemplates() {
+        return Collections.unmodifiableCollection(TEMPLATES.values());
+    }
+
+    /**
+     * 获取所有模板ID
+     */
+    @Nonnull
+    public static Set<ResourceLocation> getAllTemplateIds() {
+        return Collections.unmodifiableSet(TEMPLATES.keySet());
+    }
+
+    /**
+     * 获取指定槽位类型的所有模板
+     */
+    @Nonnull
+    public static List<ModificationTemplate> getTemplatesBySlotType(@Nonnull SlotType slotType) {
+        Set<ResourceLocation> ids = SLOT_TYPE_INDEX.get(slotType);
+        if (ids == null || ids.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        List<ModificationTemplate> result = new ArrayList<>();
+        for (ResourceLocation id : ids) {
+            ModificationTemplate template = TEMPLATES.get(id);
+            if (template != null) {
+                result.add(template);
+            }
+        }
+        return result;
+    }
+
+    /**
+     * 检查模板是否存在
+     */
+    public static boolean hasTemplate(@Nonnull ResourceLocation id) {
+        return TEMPLATES.containsKey(id);
+    }
+
+    /**
+     * 获取模板数量
+     */
+    public static int getTemplateCount() {
+        return TEMPLATES.size();
+    }
+
+    // ==================== 玩家操作 ====================
+
+    /**
+     * 为玩家安装改造
+     *
+     * @param player 玩家
+     * @param templateId 模板ID
+     * @return 安装的改造实例，失败返回 null
+     */
+    @Nullable
+    public static InstalledModification grantModification(@Nonnull Player player, @Nonnull ResourceLocation templateId) {
+        ModificationTemplate template = getTemplate(templateId);
+        if (template == null) {
+            ArsenalGraft.LOGGER.warn("找不到改造模板: {}", templateId);
+            return null;
+        }
+
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        InstalledModification installed = data.installModification(template);
+
+        if (installed != null && applyInstalledModification(data, installed, player)) {
+            ArsenalGraft.LOGGER.info("玩家 {} 安装改造: {}", player.getName().getString(), templateId);
+        } else {
+            installed = null;
+        }
+
+        return installed;
+    }
+
+    static boolean applyInstalledModification(PlayerModificationData data, InstalledModification installed, @Nullable Player player) {
+        try {
+            installed.onInstall(player);
+            return true;
+        } catch (Exception installError) {
+            data.uninstallModification(installed.getSlotId());
+            LOGGER.error("玩家 {} 安装改造 {} 时 onInstall 失败，已回滚玩家数据",
+                    player != null ? player.getName().getString() : "<unknown>",
+                    installed.getTemplateId(), installError);
+            return false;
+        }
+    }
+
+    /**
+     * 为玩家移除改造
+     *
+     * @param player 玩家
+     * @param templateId 模板ID
+     * @return 移除的数量
+     */
+    public static int removeModification(@Nonnull Player player, @Nonnull ResourceLocation templateId) {
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+
+        // 先获取所有要移除的改造并调用 onUninstall
+        List<InstalledModification> toRemove = new ArrayList<>();
+        for (InstalledModification mod : data.getAllModifications()) {
+            if (mod.getTemplateId().equals(templateId)) {
+                toRemove.add(mod);
+            }
+        }
+
+        int removed = 0;
+        for (InstalledModification mod : toRemove) {
+            uninstallSafely(player, mod);
+            if (data.uninstallModification(mod.getSlotId())) {
+                removed++;
+            }
+        }
+        if (removed > 0) {
+            ArsenalGraft.LOGGER.info("玩家 {} 移除改造: {} x{}", player.getName().getString(), templateId, removed);
+        }
+
+        return removed;
+    }
+
+    /**
+     * 通过改造实例ID移除改造
+     *
+     * @param player 玩家
+     * @param modificationId 改造实例ID（字符串形式的UUID）
+     * @return 是否成功移除
+     */
+    public static boolean removeModification(@Nonnull Player player, @Nonnull String modificationId) {
+        try {
+            UUID slotId = UUID.fromString(modificationId);
+            PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+
+            InstalledModification mod = data.getModification(slotId);
+            if (mod != null) {
+                uninstallSafely(player, mod);
+                boolean removed = data.uninstallModification(slotId);
+                if (removed) {
+                    ArsenalGraft.LOGGER.info("玩家 {} 移除改造实例: {}", player.getName().getString(), modificationId);
+                }
+                return removed;
+            }
+            return false;
+        } catch (IllegalArgumentException e) {
+            ArsenalGraft.LOGGER.warn("无效的改造ID: {}", modificationId);
+            return false;
+        }
+    }
+
+    private static void uninstallSafely(@Nullable Player player, @Nonnull InstalledModification mod) {
+        try {
+            mod.onUninstall(player);
+        } catch (Exception e) {
+            LOGGER.error("Failed to uninstall modification {}", mod.getTemplateId(), e);
+        }
+    }
+
+    /**
+     * 检查玩家是否拥有改造
+     */
+    public static boolean hasModification(@Nonnull Player player, @Nonnull ResourceLocation templateId) {
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        return data.hasModification(templateId);
+    }
+
+    /**
+     * 获取玩家所有改造
+     */
+    @Nonnull
+    public static Collection<InstalledModification> getPlayerModifications(@Nonnull Player player) {
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        return data.getAllModifications();
+    }
+
+    // ==================== Tick 处理 ====================
+
+    /**
+     * 处理所有在线玩家的改造 tick
+     */
+    public static void tickAllPlayers(@Nonnull MinecraftServer server) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            tickPlayer(player);
+        }
+    }
+
+    /**
+     * 处理单个玩家的改造 tick
+     */
+    public static void tickPlayer(@Nonnull Player player) {
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+
+        for (InstalledModification mod : data.getAllModifications()) {
+            try {
+                mod.tick(player);
+            } catch (Exception e) {
+                ArsenalGraft.LOGGER.error("改造 {} tick 异常", mod.getTemplateId(), e);
+            }
+        }
+    }
+}

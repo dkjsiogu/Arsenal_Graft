@@ -1,0 +1,17 @@
+{
+  "displayName": "奥术导管·改",
+  "description": "咒核：自定义手部施法单元，平衡型强化",
+  "slotType": "HAND",
+  "maxInstallCount": 2,
+  "requiresAxiomCore": false,
+  "components": [
+    {
+      "type": "hex_core",
+      "location": "HAND",
+      "maxConcurrentCasts": 2,
+      "cooldownModifier": 0.85,
+      "chantingSpeedModifier": 1.3,
+      "manaModifier": 0.95
+    }
+  ]
+}

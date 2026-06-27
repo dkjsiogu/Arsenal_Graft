@@ -1,0 +1,28 @@
+{
+  "displayName": "机械战斗臂",
+  "description": "允许同时装备多把武器进行战斗",
+  "slotType": "HAND",
+  "maxInstallCount": 2,
+  "requiresAxiomCore": false,
+  "components": [
+    {
+      "type": "inventory",
+      "slots": 3,
+      "slotType": "HAND",
+      "slotFilter": "WEAPON"
+    },
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:attack_damage": {
+          "amount": 1.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:attack_speed": {
+          "amount": 0.1,
+          "operation": "MULTIPLY_BASE"
+        }
+      }
+    }
+  ]
+}

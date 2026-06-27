@@ -1,0 +1,75 @@
+package com.arsenalgraft.resources;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class LanguageCoverageTest {
+
+    private static final Path ROOT = Path.of(System.getProperty("arsenalgraft.projectDir", ""))
+            .toAbsolutePath();
+    private static final Pattern ARSENAL_KEY = Pattern.compile(
+            "\"((?:gui|message|slot_filter|skill|modification|item)\\.arsenalgraft\\.[^\"]+)\""
+    );
+
+    @Test
+    void zhAndEnLanguageFilesExposeTheSameKeys() throws IOException {
+        Set<String> zh = languageKeys("zh_cn");
+        Set<String> en = languageKeys("en_us");
+
+        assertEquals(zh, en);
+    }
+
+    @Test
+    void javaReferencedTranslationKeysExistInBothLanguages() throws IOException {
+        Set<String> usedKeys = javaReferencedKeys();
+        Set<String> zh = languageKeys("zh_cn");
+        Set<String> en = languageKeys("en_us");
+
+        assertTrue(zh.containsAll(usedKeys), () -> "zh_cn missing: " + missing(usedKeys, zh));
+        assertTrue(en.containsAll(usedKeys), () -> "en_us missing: " + missing(usedKeys, en));
+    }
+
+    private static Set<String> languageKeys(String language) throws IOException {
+        Path file = ROOT.resolve("src/main/resources/assets/arsenalgraft/lang/" + language + ".json");
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+            return new TreeSet<>(root.keySet());
+        }
+    }
+
+    private static Set<String> javaReferencedKeys() throws IOException {
+        Set<String> keys = new TreeSet<>();
+        Path javaRoot = ROOT.resolve("src/main/java");
+        try (Stream<Path> files = Files.walk(javaRoot)) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                String source = Files.readString(file, StandardCharsets.UTF_8);
+                Matcher matcher = ARSENAL_KEY.matcher(source);
+                while (matcher.find()) {
+                    keys.add(matcher.group(1));
+                }
+            }
+        }
+        return keys;
+    }
+
+    private static Set<String> missing(Set<String> expected, Set<String> actual) {
+        Set<String> missing = new TreeSet<>(expected);
+        missing.removeAll(actual);
+        return missing;
+    }
+}

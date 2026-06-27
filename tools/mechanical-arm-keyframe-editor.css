@@ -1,0 +1,59 @@
+/* 机械臂关键帧编辑器 —— 暗色技术风 */
+:root {
+  --bg: #0d1114;
+  --panel: #151b20;
+  --panel2: #1b232a;
+  --line: #28333c;
+  --ink: #c7d2da;
+  --ink-dim: #7d8c98;
+  --copper: #e0a064;
+  --copper2: #c8743c;
+  --redstone: #e0322a;
+  --accent: #46c6d8;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.5 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif; }
+#app { display: grid; grid-template-columns: 300px 1fr 320px; height: 100vh; }
+
+.panel { background: var(--panel); overflow-y: auto; padding: 14px; border-right: 1px solid var(--line); }
+#right { border-right: none; border-left: 1px solid var(--line); }
+h1 { font-size: 15px; margin: 0 0 8px; color: var(--copper); letter-spacing: .5px; }
+.hint { color: var(--ink-dim); font-size: 11px; margin: 0 0 12px; }
+.hint code { color: var(--copper); font-size: 10px; }
+
+.group { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+.ghdr { font-size: 12px; font-weight: 600; color: var(--accent); margin: 4px 0 8px; }
+.ghdr .sub { color: var(--ink-dim); font-weight: 400; font-size: 10px; }
+
+.row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.row label { width: 92px; flex: none; color: var(--ink-dim); font-size: 11px; }
+.row.time { gap: 6px; }
+select, input[type=range], textarea { background: #0f151a; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; }
+select { flex: 1; padding: 5px 6px; }
+input[type=range] { flex: 1; accent-color: var(--copper); height: 22px; }
+output { width: 46px; flex: none; text-align: right; font-variant-numeric: tabular-nums; color: var(--copper); font-size: 11px; }
+
+.btn { background: #233039; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; font-size: 12px; }
+.btn:hover { border-color: var(--copper); color: var(--copper); }
+.btn.small { padding: 5px 9px; font-size: 11px; }
+#play { min-width: 78px; }
+
+.readout { margin-top: 10px; padding: 8px; background: #0f151a; border: 1px solid var(--line); border-radius: 6px; font-family: Consolas, monospace; font-size: 11px; color: var(--ink-dim); white-space: pre; }
+
+#stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: radial-gradient(120% 120% at 50% 30%, #131a20 0%, #0b0f12 100%); }
+#view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+#view:active { cursor: grabbing; }
+
+.kf-axis { margin-bottom: 8px; }
+.kf-axis .axis-name { font-size: 11px; color: var(--copper); margin: 6px 0 2px; }
+.kf-row { display: flex; align-items: center; gap: 6px; margin: 3px 0; }
+.kf-row span.k { width: 34px; flex: none; color: var(--ink-dim); font-size: 10px; }
+.kf-row input[type=range] { flex: 1; }
+.kf-row output { width: 42px; }
+
+.actions { display: flex; gap: 6px; margin: 12px 0 8px; }
+textarea { width: 100%; height: 200px; padding: 8px; font-family: Consolas, monospace; font-size: 11px; resize: vertical; }
+
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-thumb { background: #2a343d; border-radius: 5px; }
+::-webkit-scrollbar-track { background: transparent; }

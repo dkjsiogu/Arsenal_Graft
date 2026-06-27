@@ -1,0 +1,268 @@
+package com.arsenalgraft.api;
+
+import com.arsenalgraft.component.IModificationComponent;
+
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.util.*;
+
+/**
+ * ModificationTemplate - 改造模板
+ *
+ * 定义一种改造的属性和组件
+ * 使用 Builder 模式构建
+ */
+public class ModificationTemplate {
+
+    /** 模板ID */
+    private final ResourceLocation id;
+
+    /** 显示名称 */
+    private final Component displayName;
+
+    /** 描述 */
+    private final List<Component> description;
+
+    /** 槽位类型 */
+    private final SlotType slotType;
+
+    /** 组件列表 */
+    private final Map<String, IModificationComponent> components;
+
+    /** 最大安装数量 */
+    private final int maxInstallCount;
+
+    /** 安装所需的改造芯片数量（生存模式消耗） */
+    private final int chipCost;
+
+    /** 是否需要 AxiomCore */
+    private final boolean requiresAxiomCore;
+
+    /** 所需 mod 列表 */
+    private final Set<String> requiredMods;
+
+    /** 图标物品（用于GUI显示） */
+    @Nullable
+    private final ResourceLocation iconItem;
+
+    // ==================== 构造函数 ====================
+
+    private ModificationTemplate(Builder builder) {
+        this.id = builder.id;
+        this.displayName = builder.displayName;
+        this.description = Collections.unmodifiableList(new ArrayList<>(builder.description));
+        this.slotType = builder.slotType;
+        this.components = Collections.unmodifiableMap(new HashMap<>(builder.components));
+        this.maxInstallCount = builder.maxInstallCount;
+        this.chipCost = builder.chipCost;
+        this.requiresAxiomCore = builder.requiresAxiomCore;
+        this.requiredMods = Collections.unmodifiableSet(new LinkedHashSet<>(builder.requiredMods));
+        this.iconItem = builder.iconItem;
+    }
+
+    // ==================== Getter ====================
+
+    @Nonnull
+    public ResourceLocation getId() {
+        return id;
+    }
+
+    @Nonnull
+    public Component getDisplayName() {
+        return displayName;
+    }
+
+    @Nonnull
+    public List<Component> getDescription() {
+        return description;
+    }
+
+    @Nonnull
+    public SlotType getSlotType() {
+        return slotType;
+    }
+
+    @Nonnull
+    public Map<String, IModificationComponent> getComponents() {
+        return components;
+    }
+
+    @Nullable
+    public IModificationComponent getComponent(String type) {
+        return components.get(type);
+    }
+
+    public int getMaxInstallCount() {
+        return maxInstallCount;
+    }
+
+    /** 安装所需的改造芯片数量（生存模式消耗），最小为 0。 */
+    public int getChipCost() {
+        return chipCost;
+    }
+
+    public boolean requiresAxiomCore() {
+        return requiresAxiomCore;
+    }
+
+    @Nonnull
+    public Set<String> getRequiredMods() {
+        return requiredMods;
+    }
+
+    public boolean hasRequiredMods() {
+        for (String modId : requiredMods) {
+            if (!com.arsenalgraft.ArsenalGraft.isModLoaded(modId)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Nullable
+    public ResourceLocation getIconItem() {
+        return iconItem;
+    }
+
+    // ==================== Builder ====================
+
+    public static Builder builder(ResourceLocation id) {
+        return new Builder(id);
+    }
+
+    public static class Builder {
+        private final ResourceLocation id;
+        private Component displayName;
+        private final List<Component> description = new ArrayList<>();
+        private SlotType slotType = SlotType.UNIVERSAL;
+        private final Map<String, IModificationComponent> components = new HashMap<>();
+        private int maxInstallCount = 1;
+        private int chipCost = 1;
+        private boolean requiresAxiomCore = false;
+        private final Set<String> requiredMods = new LinkedHashSet<>();
+        private ResourceLocation iconItem;
+
+        public Builder(ResourceLocation id) {
+            this.id = id;
+            this.displayName = Component.literal(id.getPath());
+        }
+
+        public Builder displayName(Component displayName) {
+            this.displayName = displayName;
+            return this;
+        }
+
+        public Builder displayName(String displayName) {
+            this.displayName = Component.literal(displayName);
+            return this;
+        }
+
+        public Builder description(Component... lines) {
+            description.addAll(Arrays.asList(lines));
+            return this;
+        }
+
+        public Builder description(String line) {
+            description.add(Component.literal(line));
+            return this;
+        }
+
+        public Builder slotType(SlotType slotType) {
+            this.slotType = slotType;
+            return this;
+        }
+
+        public Builder component(String type, IModificationComponent component) {
+            this.components.put(type, component);
+            return this;
+        }
+
+        public Builder maxInstallCount(int count) {
+            this.maxInstallCount = Math.max(1, count);
+            return this;
+        }
+
+        /** 安装所需的改造芯片数量（生存模式消耗）；0 表示免费。 */
+        public Builder chipCost(int count) {
+            this.chipCost = Math.max(0, count);
+            return this;
+        }
+
+        public Builder unlimitedInstall() {
+            this.maxInstallCount = Integer.MAX_VALUE;
+            return this;
+        }
+
+        public Builder requiresAxiomCore() {
+            this.requiresAxiomCore = true;
+            this.requiredMods.add("axiomcore");
+            return this;
+        }
+
+        public Builder requiresAxiomCore(boolean requires) {
+            this.requiresAxiomCore = requires;
+            if (requires) {
+                this.requiredMods.add("axiomcore");
+            } else {
+                this.requiredMods.remove("axiomcore");
+            }
+            return this;
+        }
+
+        public Builder requiresMod(String modId) {
+            if (modId != null && !modId.isBlank()) {
+                this.requiredMods.add(modId);
+                if ("axiomcore".equals(modId)) {
+                    this.requiresAxiomCore = true;
+                }
+            }
+            return this;
+        }
+
+        public Builder requiresMods(Collection<String> modIds) {
+            for (String modId : modIds) {
+                requiresMod(modId);
+            }
+            return this;
+        }
+
+        /**
+         * 添加组件（使用组件的类型ID作为键）
+         */
+        public Builder addComponent(IModificationComponent component) {
+            this.components.put(component.getComponentType(), component);
+            return this;
+        }
+
+        public Builder iconItem(ResourceLocation item) {
+            this.iconItem = item;
+            return this;
+        }
+
+        public ModificationTemplate build() {
+            return new ModificationTemplate(this);
+        }
+    }
+
+    @Override
+    public String toString() {
+        return String.format("ModificationTemplate{id=%s, slot=%s, components=%d}",
+                id, slotType, components.size());
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        ModificationTemplate that = (ModificationTemplate) o;
+        return Objects.equals(id, that.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
+}

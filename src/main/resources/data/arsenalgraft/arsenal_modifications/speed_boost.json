@@ -1,0 +1,27 @@
+{
+  "displayName": "疾速芯片",
+  "description": "提高移动速度",
+  "slotType": "LEGS",
+  "maxInstallCount": 1,
+  "requiresAxiomCore": false,
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:movement_speed": {
+          "amount": 0.05,
+          "operation": "ADDITION"
+        }
+      }
+    },
+    {
+      "type": "skill",
+      "skills": [
+        {
+          "skill": "arsenalgraft:dash",
+          "cooldown": 100
+        }
+      ]
+    }
+  ]
+}

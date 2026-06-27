@@ -1,0 +1,131 @@
+# Arsenal Graft
+
+![Minecraft 1.21.1](https://img.shields.io/badge/Minecraft-1.21.1-5B8731)
+![NeoForge 21.1](https://img.shields.io/badge/NeoForge-21.1+-E04E14)
+![Java 21](https://img.shields.io/badge/Java-21-007396)
+![License MIT](https://img.shields.io/badge/License-MIT-blue)
+
+Arsenal Graft 是一个 Minecraft NeoForge 模组，主题是把机械、生物与奥术改造直接植入玩家身体。它不是简单的装备栏扩展，而是一套组件化身体改造系统：改造模板、身体槽位、机械臂武器平台、多武器战斗和离线调试工具共同组成完整框架。
+
+![安装在玩家背部的机械臂](docs/images/readme/mechanical-arms-back.png)
+
+## 核心特性
+
+- 身体改造槽位：头部、躯干、手臂、腿部、足部、背部、内置、通用。
+- 组件化改造模板：属性、效果、技能、物品栏、异质移植机械臂、法术导管、自动战斗组件可以组合使用。
+- 机械臂渲染系统：实体长方体部件、IK 姿态、展开动画、惯性、武器握持、第一/第三人称渲染共用同一套逻辑。
+- 多武器战斗：复用原版攻击流程，保留附魔、暴击、击退、冷却、伤害计算和其他模组对原版攻击的兼容。
+- 数据包驱动目录：`data/arsenalgraft/arsenal_modifications/`。
+- 可选兼容：AxiomCore、Iron's Spells、Ars Nouveau。
+
+## 游戏内效果
+
+机械臂安装在玩家背部，末端会真实持有物品栈。剑、斧、三叉戟、工具和方块都走同一套基于物品形状的握持分析，而不是为每种物品硬编码角度。
+
+![机械臂攻击时的顶视角](docs/images/readme/mechanical-arms-top.png)
+
+第一人称和第三人称使用相同的动画状态，因此调试截图、真实战斗和同步包里的挥击表现会保持一致。
+
+## 离线工具链
+
+仓库内置了一套机械臂离线工具，用来在不反复启动游戏的情况下调整姿态、检查握持、分析运动轨迹和验证 Java/JS 数学镜像。
+
+![离线剑握持预览](docs/images/readme/tool-grip-sword.png)
+
+![离线横斩动作序列](docs/images/readme/offline-swing-sheet.png)
+
+常用命令：
+
+```bash
+node tools/verify-kinematics.cjs
+node tools/render-arm.cjs mode=hand weapon=sword
+node tools/render-arm.cjs mode=sheet style=1
+node tools/analyze-arm-motion.cjs
+node tools/analyze-arm-palette.cjs build/model-preview/arm-hand-sword.png
+node tools/mechanical-arm-auto-tune.cjs iterations=900
+```
+
+完整说明见 [TOOLS.md](TOOLS.md) 和 [tools/MECHANICAL-ARM-TOOLS.md](tools/MECHANICAL-ARM-TOOLS.md)。
+
+## 运行环境
+
+- Minecraft 1.21.1
+- NeoForge 21.1.233 或更高版本
+- Java 21
+
+## 构建
+
+```bash
+./gradlew build
+```
+
+构建产物位于 `build/libs/`。
+
+## 命令
+
+```text
+/arsenal install <id>      安装改造
+/arsenal uninstall <id>    卸载改造
+/arsenal list [player]     查看已安装改造
+```
+
+默认客户端按键：
+
+| 按键 | 功能 |
+| --- | --- |
+| `J` | 打开改造管理界面 |
+| `R` | 激活当前技能 |
+| `V` | 切换技能绑定/模式 |
+
+## 数据包改造
+
+在下面目录创建 JSON 模板：
+
+```text
+data/arsenalgraft/arsenal_modifications/
+```
+
+最小示例：
+
+```json
+{
+  "displayName": "强化手臂",
+  "slotType": "HAND",
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:attack_damage": {
+          "amount": 2.0,
+          "operation": "ADDITION"
+        }
+      }
+    },
+    {
+      "type": "skill",
+      "skills": [
+        {
+          "skill": "arsenalgraft:dash",
+          "cooldown": 100
+        }
+      ]
+    }
+  ]
+}
+```
+
+## 自动发布
+
+推送到 `main` 会运行 `.github/workflows/release.yml`。流程会：
+
+- 将 `mod_version` 自动提升 `0.0.1`；
+- 运行 `./gradlew build`；
+- 构建成功后提交版本号；
+- 创建 `vX.Y.Z` 标签；
+- 发布 GitHub Release，并上传构建出的 mod jar。
+
+纯文档、图片、许可证和 workflow 改动会被发版流程忽略。提交信息里包含 `[skip release]` 或 `[skip ci]` 也会跳过发版 job。
+
+## 许可证
+
+Arsenal Graft 使用 [MIT License](LICENSE) 开源。

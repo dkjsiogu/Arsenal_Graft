@@ -1,0 +1,159 @@
+name: Build and Release
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'TOOLS.md'
+      - 'LICENSE'
+      - 'LICENSE.*'
+      - '.github/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    if: >-
+      github.actor != 'github-actions[bot]' &&
+      !contains(github.event.head_commit.message, '[skip release]') &&
+      !contains(github.event.head_commit.message, '[skip ci]')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: main
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Bump patch version
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          current="$(grep '^mod_version=' gradle.properties | cut -d= -f2)"
+          IFS='.' read -r major minor patch <<< "$current"
+
+          if [[ -z "${major:-}" || -z "${minor:-}" || -z "${patch:-}" ]]; then
+            echo "Invalid mod_version: $current" >&2
+            exit 1
+          fi
+
+          next="${major}.${minor}.$((patch + 1))"
+          sed -i "s/^mod_version=.*/mod_version=${next}/" gradle.properties
+
+          echo "version=${next}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${next}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate release notes
+        id: notes
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git fetch --tags --force
+          previous_tag="$(git tag --list 'v*' --sort=-v:refname | head -n 1 || true)"
+          minecraft="$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)"
+          neoforge="$(grep '^neo_version=' gradle.properties | cut -d= -f2)"
+
+          {
+            echo "Automated build for Arsenal Graft ${{ steps.version.outputs.version }}."
+            echo
+
+            if [[ -n "${previous_tag}" ]]; then
+              echo "## Changelog since ${previous_tag}"
+              range="${previous_tag}..HEAD"
+            else
+              echo "## Changelog"
+              range="HEAD"
+            fi
+            echo
+
+            if [[ -n "$(git log --format=%H "${range}" 2>/dev/null)" ]]; then
+              git log --reverse --format='### `%h` %s%n%b%n' "${range}"
+            else
+              echo "- No commits found in this release range."
+            fi
+
+            echo
+            echo "## Artifact"
+            echo "- Minecraft ${minecraft}"
+            echo "- NeoForge ${neoforge}"
+            echo "- Java 21"
+          } > release-notes.md
+
+          echo "file=release-notes.md" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: ./gradlew build --no-daemon
+
+      - name: Commit version bump
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle.properties
+          git commit -m "release: bump to ${{ steps.version.outputs.version }} [skip ci]"
+          git push origin HEAD:main
+
+      - name: Create tag
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          git tag -a "${{ steps.version.outputs.tag }}" \
+            -m "Arsenal Graft ${{ steps.version.outputs.version }}"
+          git push origin "${{ steps.version.outputs.tag }}"
+
+      - name: Locate release jar
+        id: artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          jar="$(find build/libs -maxdepth 1 -type f -name '*.jar' \
+            ! -name '*-sources.jar' \
+            ! -name '*-javadoc.jar' \
+            ! -name '*-dev.jar' \
+            ! -name '*-plain.jar' \
+            | sort | head -n 1)"
+
+          if [[ -z "${jar}" ]]; then
+            echo "No release jar found in build/libs" >&2
+            exit 1
+          fi
+
+          echo "jar=${jar}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          gh release create "${{ steps.version.outputs.tag }}" \
+            "${{ steps.artifact.outputs.jar }}" \
+            --title "Arsenal Graft ${{ steps.version.outputs.version }}" \
+            --notes-file "${{ steps.notes.outputs.file }}" \
+            --latest

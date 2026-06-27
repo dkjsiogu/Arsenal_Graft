@@ -1,0 +1,13 @@
+{
+  "displayName": "灵视棱镜",
+  "description": "咒核：眼部施法单元，冷却-20%，精准施法",
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "requiresAxiomCore": false,
+  "components": [
+    {
+      "type": "hex_core",
+      "preset": "prismatic_eye"
+    }
+  ]
+}

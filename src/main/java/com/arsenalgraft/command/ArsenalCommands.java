@@ -1,0 +1,243 @@
+package com.arsenalgraft.command;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.ModificationRegistry;
+import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.combat.MechanicalArmWeaponCache;
+import com.arsenalgraft.network.SyncCatalogPacket;
+import com.arsenalgraft.network.SyncModificationDataPacket;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.Collection;
+
+@EventBusSubscriber(modid = ArsenalGraft.MODID)
+public class ArsenalCommands {
+
+    private static final SuggestionProvider<CommandSourceStack> TEMPLATE_SUGGESTIONS = (context, builder) -> {
+        for (ResourceLocation id : ModificationRegistry.getAllTemplateIds()) {
+            builder.suggest(id.toString());
+        }
+        return builder.buildFuture();
+    };
+
+    @SubscribeEvent
+    public static void onRegisterCommands(RegisterCommandsEvent event) {
+        CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
+
+        dispatcher.register(Commands.literal("arsenal")
+                .requires(source -> source.hasPermission(2))
+                .then(Commands.literal("list")
+                        .executes(ArsenalCommands::listTemplates))
+                .then(Commands.literal("installed")
+                        .executes(context -> listInstalled(context, null))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(context -> listInstalled(context,
+                                        EntityArgument.getPlayer(context, "player")))))
+                .then(Commands.literal("grant")
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .then(Commands.argument("template", ResourceLocationArgument.id())
+                                        .suggests(TEMPLATE_SUGGESTIONS)
+                                        .executes(ArsenalCommands::grantModification))))
+                .then(Commands.literal("remove")
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .then(Commands.argument("modificationId", StringArgumentType.string())
+                                        .executes(ArsenalCommands::removeModification))))
+                .then(Commands.literal("clear")
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ArsenalCommands::clearModifications)))
+                .then(Commands.literal("reload")
+                        .executes(ArsenalCommands::reloadData))
+                .then(Commands.literal("status")
+                        .executes(ArsenalCommands::showStatus))
+        );
+
+        ArsenalGraft.LOGGER.info("Arsenal commands registered");
+    }
+
+    private static int listTemplates(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        Collection<ResourceLocation> templates = ModificationRegistry.getAllTemplateIds();
+
+        source.sendSuccess(() -> colored("已注册的改造模板 (" + templates.size() + "):", ChatFormatting.GOLD), false);
+
+        for (ResourceLocation id : templates) {
+            ModificationTemplate template = ModificationRegistry.getTemplate(id);
+            if (template != null) {
+                Component line = Component.empty()
+                        .append(colored("- ", ChatFormatting.GRAY))
+                        .append(colored(id.toString(), ChatFormatting.WHITE))
+                        .append(colored(" (" + template.getSlotType().name()
+                                + ", " + template.getComponents().size() + "组件)", ChatFormatting.GRAY));
+                source.sendSuccess(() -> line, false);
+            }
+        }
+
+        return templates.size();
+    }
+
+    private static int listInstalled(CommandContext<CommandSourceStack> context, ServerPlayer targetPlayer) {
+        CommandSourceStack source = context.getSource();
+
+        try {
+            ServerPlayer player = targetPlayer != null ? targetPlayer : source.getPlayerOrException();
+            PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+            Collection<InstalledModification> mods = data.getAllModifications();
+
+            source.sendSuccess(() -> colored(
+                    "玩家 " + player.getName().getString() + " 的改造 (" + mods.size() + "):",
+                    ChatFormatting.GOLD), false);
+
+            for (InstalledModification mod : mods) {
+                Component line = Component.empty()
+                        .append(colored("- ", ChatFormatting.GRAY))
+                        .append(colored(mod.getId(), ChatFormatting.WHITE))
+                        .append(colored(" (模板: " + mod.getTemplateId()
+                                + ", 槽位: " + mod.getSlotType().name() + ")", ChatFormatting.GRAY));
+                source.sendSuccess(() -> line, false);
+            }
+
+            return mods.size();
+        } catch (Exception e) {
+            source.sendFailure(colored("无法获取玩家: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int grantModification(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+
+        try {
+            ServerPlayer player = EntityArgument.getPlayer(context, "player");
+            ResourceLocation templateId = ResourceLocationArgument.getId(context, "template");
+            var installed = ModificationRegistry.grantModification(player, templateId);
+
+            if (installed != null) {
+                MechanicalArmWeaponCache.invalidate(player.getUUID());
+                PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+
+                source.sendSuccess(() -> colored(
+                        "成功为玩家 " + player.getName().getString() + " 安装改造 " + templateId,
+                        ChatFormatting.GREEN), true);
+                return 1;
+            }
+
+            source.sendFailure(colored("安装改造失败，模板不存在或已达到安装上限", ChatFormatting.RED));
+            return 0;
+        } catch (Exception e) {
+            source.sendFailure(colored("命令执行失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int removeModification(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+
+        try {
+            ServerPlayer player = EntityArgument.getPlayer(context, "player");
+            String modificationId = StringArgumentType.getString(context, "modificationId");
+            boolean success = ModificationRegistry.removeModification(player, modificationId);
+
+            if (success) {
+                MechanicalArmWeaponCache.invalidate(player.getUUID());
+                PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+
+                source.sendSuccess(() -> colored(
+                        "成功移除玩家 " + player.getName().getString() + " 的改造 " + modificationId,
+                        ChatFormatting.GREEN), true);
+                return 1;
+            }
+
+            source.sendFailure(colored("移除改造失败，改造不存在", ChatFormatting.RED));
+            return 0;
+        } catch (Exception e) {
+            source.sendFailure(colored("命令执行失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int clearModifications(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+
+        try {
+            ServerPlayer player = EntityArgument.getPlayer(context, "player");
+            PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+
+            int count = data.getAllModifications().size();
+            data.clearAllModifications(player);
+            MechanicalArmWeaponCache.invalidate(player.getUUID());
+            PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+
+            source.sendSuccess(() -> colored(
+                    "成功清除玩家 " + player.getName().getString() + " 的 " + count + " 个改造",
+                    ChatFormatting.GREEN), true);
+            return count;
+        } catch (Exception e) {
+            source.sendFailure(colored("命令执行失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int reloadData(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        var server = source.getServer();
+
+        source.sendSuccess(() -> colored("正在重新加载数据包...", ChatFormatting.YELLOW), false);
+        server.reloadResources(server.getPackRepository().getSelectedIds())
+                .thenRun(() -> server.execute(() -> {
+                    PacketDistributor.sendToAllPlayers(SyncCatalogPacket.create());
+                    source.sendSuccess(() -> colored("改造数据重新加载完成", ChatFormatting.GREEN), true);
+                }))
+                .exceptionally(error -> {
+                    server.execute(() -> source.sendFailure(colored(
+                            "改造数据重新加载失败: " + error.getMessage(), ChatFormatting.RED)));
+                    return null;
+                });
+
+        return 1;
+    }
+
+    private static int showStatus(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+
+        int templateCount = ModificationRegistry.getAllTemplateIds().size();
+        boolean axiomCoreLoaded = ArsenalGraft.isAxiomCoreLoaded();
+
+        source.sendSuccess(() -> colored("===== ArsenalGraft 状态 =====", ChatFormatting.GOLD), false);
+        source.sendSuccess(() -> statusLine("版本: ", ArsenalGraft.VERSION), false);
+        source.sendSuccess(() -> statusLine("已注册模板: ", Integer.toString(templateCount)), false);
+        source.sendSuccess(() -> Component.empty()
+                .append(colored("AxiomCore 集成: ", ChatFormatting.GRAY))
+                .append(colored(axiomCoreLoaded ? "已启用" : "未加载",
+                        axiomCoreLoaded ? ChatFormatting.GREEN : ChatFormatting.GRAY)), false);
+
+        return 1;
+    }
+
+    private static Component statusLine(String label, String value) {
+        return Component.empty()
+                .append(colored(label, ChatFormatting.GRAY))
+                .append(colored(value, ChatFormatting.WHITE));
+    }
+
+    private static Component colored(String text, ChatFormatting color) {
+        return Component.literal(text).withStyle(color);
+    }
+}

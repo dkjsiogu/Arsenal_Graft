@@ -1,0 +1,184 @@
+package com.arsenalgraft.network;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.network.ConfigurationTask;
+import net.neoforged.neoforge.common.extensions.ICommonPacketListener;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+/**
+ * 网络包 codec 往返与 handle() 守卫测试。
+ *
+ * <p>序列化不对称是本项目反复发作的慢性 bug 类型。这里为缺失覆盖的 C→S / S→C 包补
+ * encode→decode 字段对等断言（record equals 即可覆盖全部字段）。
+ *
+ * <p>handle() 守卫用最小 IPayloadContext stub（player() 返回 null）验证：
+ * 非 ServerPlayer 上下文下 handle 不抛异常、不进入服务端处理分支。
+ */
+class PacketCodecRoundTripTest {
+
+    // ---------- codec round-trip ----------
+
+    @Test
+    void activateSkillRoundTrip() {
+        ActivateSkillPacket original = new ActivateSkillPacket(id("blink"));
+        assertEquals(original, roundTrip(original, ActivateSkillPacket.STREAM_CODEC));
+    }
+
+    @Test
+    void skillLoadoutRoundTripWithAndWithoutSkill() {
+        SkillLoadoutPacket withSkill = new SkillLoadoutPacket(3, id("pulse"));
+        SkillLoadoutPacket cleared = new SkillLoadoutPacket(0, null);
+        assertEquals(withSkill, roundTrip(withSkill, SkillLoadoutPacket.STREAM_CODEC));
+        assertEquals(cleared, roundTrip(cleared, SkillLoadoutPacket.STREAM_CODEC));
+        // 清槽位时 skillId 经编解码后应为 null（writeUtf 空串 → null）
+        assertNull(roundTrip(cleared, SkillLoadoutPacket.STREAM_CODEC).skillId());
+    }
+
+    @Test
+    void voidAspectSelectionRoundTrip() {
+        SelectVoidAspectSpellPacket original = new SelectVoidAspectSpellPacket(2, 5);
+        assertEquals(original, roundTrip(original, SelectVoidAspectSpellPacket.STREAM_CODEC));
+    }
+
+    @Test
+    void voidAspectChangeRoundTrip() {
+        ChangeVoidAspectSpellPacket original = new ChangeVoidAspectSpellPacket(-1, true);
+        assertEquals(original, roundTrip(original, ChangeVoidAspectSpellPacket.STREAM_CODEC));
+    }
+
+    @Test
+    void combatModeRoundTrip() {
+        CombatModePacket original = new CombatModePacket(true);
+        assertEquals(original, roundTrip(original, CombatModePacket.STREAM_CODEC));
+    }
+
+    @Test
+    void autoAttackRoundTrip() {
+        AutoAttackPacket original = AutoAttackPacket.create(42, true, true, false);
+        assertEquals(original, roundTrip(original, AutoAttackPacket.STREAM_CODEC));
+    }
+
+    @Test
+    void magicTargetingRoundTrip() {
+        MagicTargetingPacket original = MagicTargetingPacket.create(7, false, true, true);
+        assertEquals(original, roundTrip(original, MagicTargetingPacket.STREAM_CODEC));
+    }
+
+    @Test
+    void syncModificationDataRoundTrip() {
+        CompoundTag tag = new CompoundTag();
+        tag.putBoolean("Active", true);
+        tag.putLong("InstalledTime", 12345L);
+        tag.putString("TemplateId", "arsenalgraft_test:sample");
+        SyncModificationDataPacket original = new SyncModificationDataPacket(tag);
+        SyncModificationDataPacket decoded = roundTrip(original, SyncModificationDataPacket.STREAM_CODEC);
+        assertEquals(tag, decoded.data());
+    }
+
+    @Test
+    void syncVoidAspectTargetsRoundTrip() {
+        List<SyncVoidAspectTargetsPacket.Target> targets = List.of(
+                new SyncVoidAspectTargetsPacket.Target(0, 11, 1.5, 2.5, 3.5),
+                new SyncVoidAspectTargetsPacket.Target(1, 22, -1.0, 0.0, 4.0)
+        );
+        SyncVoidAspectTargetsPacket original = new SyncVoidAspectTargetsPacket(99, 1000L, targets);
+        assertEquals(original, roundTrip(original, SyncVoidAspectTargetsPacket.STREAM_CODEC));
+    }
+
+    @Test
+    void syncVoidAspectTargetsTruncatesAboveSixteen() {
+        // encode 截断到 16 条；构造 >16 时编解码后只剩前 16 条（防呆契约）。
+        List<SyncVoidAspectTargetsPacket.Target> targets = new java.util.ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            targets.add(new SyncVoidAspectTargetsPacket.Target(i % 8, i, i, i, i));
+        }
+        SyncVoidAspectTargetsPacket original = new SyncVoidAspectTargetsPacket(1, 1L, targets);
+        SyncVoidAspectTargetsPacket decoded = roundTrip(original, SyncVoidAspectTargetsPacket.STREAM_CODEC);
+        assertEquals(16, decoded.targets().size());
+    }
+
+    // ---------- handle() 守卫 ----------
+
+    @Test
+    void handleIgnoresNonServerPlayerContext() {
+        // 非 ServerPlayer（这里为 null）上下文：handle 不应抛异常，也不应进入服务端处理分支。
+        NonServerContext ctx = new NonServerContext();
+        ModificationActionPacket install = ModificationActionPacket.install(id("no_op_template"));
+        assertDoesNotThrow(() -> ModificationActionPacket.handle(install, ctx));
+        // enqueueWork 应被调用一次（守卫内部 instanceof 为 false 直接跳过）
+        assertEquals(1, ctx.enqueuedCount);
+    }
+
+    // ---------- helpers ----------
+
+    private static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath("arsenalgraft_test", path);
+    }
+
+    private static <P> P roundTrip(P packet, net.minecraft.network.codec.StreamCodec<FriendlyByteBuf, P> codec) {
+        FriendlyByteBuf buf = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        codec.encode(buf, packet);
+        P decoded = codec.decode(buf);
+        return decoded;
+    }
+
+    /**
+     * 最小 IPayloadContext stub：player() 返回 null（非 ServerPlayer），enqueueWork 同步执行并计数。
+     * 其余方法不被 handle() 守卫路径触及，调用即抛以暴露意外依赖。
+     */
+    private static final class NonServerContext implements IPayloadContext {
+        int enqueuedCount;
+
+        @Override
+        public ICommonPacketListener listener() {
+            throw new UnsupportedOperationException("not used in guard test");
+        }
+
+        @Override
+        public net.minecraft.world.entity.player.Player player() {
+            return null;
+        }
+
+        @Override
+        public CompletableFuture<Void> enqueueWork(Runnable task) {
+            enqueuedCount++;
+            task.run();
+            return CompletableFuture.completedFuture(null);
+        }
+
+        @Override
+        public <T> CompletableFuture<T> enqueueWork(Supplier<T> task) {
+            throw new UnsupportedOperationException("not used in guard test");
+        }
+
+        @Override
+        public PacketFlow flow() {
+            throw new UnsupportedOperationException("not used in guard test");
+        }
+
+        @Override
+        public void handle(CustomPacketPayload payload) {
+            throw new UnsupportedOperationException("not used in guard test");
+        }
+
+        @Override
+        public void finishCurrentTask(ConfigurationTask.Type type) {
+            throw new UnsupportedOperationException("not used in guard test");
+        }
+    }
+}

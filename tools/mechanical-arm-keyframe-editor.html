@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>机械臂关键帧编辑器</title>
+  <link rel="stylesheet" href="mechanical-arm-keyframe-editor.css">
+</head>
+<body>
+  <div id="app">
+    <!-- 左:场景 / 播放 / 控制 -->
+    <aside class="panel" id="left">
+      <h1>机械臂关键帧编辑器</h1>
+      <p class="hint">复用游戏同款运动学与盒子模型(<code>mechanical-arm-kinematics.js</code> / <code>mechanical-arm-model.js</code>)。调好后用「导出 Java」写回 <code>MechanicalArmKinematics</code>。</p>
+
+      <div class="group">
+        <div class="row"><label>模式</label>
+          <select id="mode">
+            <option value="attack">攻击(瞄准目标)</option>
+            <option value="free">自由挥击(无目标)</option>
+            <option value="idle">待机</option>
+          </select>
+        </div>
+        <div class="row"><label>招式</label>
+          <select id="style">
+            <option value="0">劈 chop(垂直)</option>
+            <option value="1">砍 slash(水平)</option>
+            <option value="2">刺 thrust(前突)</option>
+          </select>
+        </div>
+        <div class="row"><label>视图</label>
+          <select id="rig">
+            <option value="single">单臂(调试招式)</option>
+            <option value="all">全部臂</option>
+          </select>
+        </div>
+        <div class="row"><label>臂数</label><input type="range" id="arms" min="1" max="6" step="1" value="6"><output id="armsV">6</output></div>
+      </div>
+
+      <div class="group">
+        <div class="row time">
+          <button id="play" class="btn">▶ 播放</button>
+          <input type="range" id="progress" min="0" max="1" step="0.001" value="0.45">
+          <output id="progressV">0.45</output>
+        </div>
+        <div class="row"><label>展开 deploy</label><input type="range" id="deploy" min="0" max="1" step="0.01" value="1"><output id="deployV">1.00</output></div>
+        <div class="row"><label>age(待机抖动)</label><input type="range" id="age" min="0" max="200" step="1" value="0"><output id="ageV">0</output></div>
+      </div>
+
+      <div class="group">
+        <div class="ghdr">目标点(身体局部)</div>
+        <div class="row"><label>右 x</label><input type="range" id="tx" min="-1.5" max="1.5" step="0.01" value="0.5"><output id="txV">0.50</output></div>
+        <div class="row"><label>上 y</label><input type="range" id="ty" min="-1.5" max="1.5" step="0.01" value="0.0"><output id="tyV">0.00</output></div>
+        <div class="row"><label>前 z(−前)</label><input type="range" id="tz" min="-2.5" max="1.0" step="0.01" value="-1.5"><output id="tzV">-1.50</output></div>
+      </div>
+
+      <div class="group">
+        <div class="ghdr">相机</div>
+        <div class="hint">拖拽旋转 · 滚轮缩放 · 右键平移</div>
+        <button id="camReset" class="btn small">复位视角</button>
+      </div>
+
+      <div id="readout" class="readout"></div>
+    </aside>
+
+    <!-- 中:3D 视口 -->
+    <main id="stage">
+      <canvas id="view"></canvas>
+    </main>
+
+    <!-- 右:关键帧 / 导出 -->
+    <aside class="panel" id="right">
+      <div class="ghdr">招式关键帧 <span class="sub">(弧度增量:蓄力 / 命中 / 跟随)</span></div>
+      <div id="kfSliders"></div>
+
+      <div class="ghdr">待机姿态 <span class="sub">(弧度:基值 / 随臂递增)</span></div>
+      <div id="idleSliders"></div>
+
+      <div class="actions">
+        <button id="export" class="btn">导出 Java</button>
+        <button id="copy" class="btn small">复制</button>
+        <button id="reset" class="btn small">恢复默认</button>
+      </div>
+      <textarea id="out" spellcheck="false" placeholder="点「导出 Java」生成可粘贴回 MechanicalArmKinematics 的常量…"></textarea>
+    </aside>
+  </div>
+
+  <script src="mechanical-arm-kinematics.js"></script>
+  <script src="mechanical-arm-parts.js"></script>
+  <script src="mechanical-arm-model.js"></script>
+  <script src="mechanical-arm-keyframe-editor.js"></script>
+</body>
+</html>

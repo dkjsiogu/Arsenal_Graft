@@ -1,0 +1,130 @@
+package com.arsenalgraft.network;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.combat.WeaponSwingPacket;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+import java.util.Objects;
+
+/**
+ * ArsenalNetwork - 处理网络包注册和通信
+ *
+ * 使用 NeoForge 的 Payload 网络系统
+ */
+public class ArsenalNetwork {
+
+    public static final String PROTOCOL_VERSION = "1";
+
+    /**
+     * 注册网络处理器
+     */
+    public static void register(IEventBus modEventBus) {
+        Objects.requireNonNull(modEventBus, "modEventBus")
+                .addListener(ArsenalNetwork::onRegisterPayloads);
+        ArsenalGraft.LOGGER.info("Arsenal 网络层注册完成");
+    }
+
+    /**
+     * 注册所有 Payload 类型
+     */
+    private static void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = Objects.requireNonNull(event, "payload event")
+                .registrar(ArsenalGraft.MODID)
+                .versioned(PROTOCOL_VERSION);
+
+        // 注册同步改造数据包（服务端→客户端）
+        registrar.playToClient(
+                SyncModificationDataPacket.TYPE,
+                SyncModificationDataPacket.STREAM_CODEC,
+                SyncModificationDataPacket::handle
+        );
+
+        // 注册同步改造库包（服务端→客户端）
+        registrar.playToClient(
+                SyncCatalogPacket.TYPE,
+                SyncCatalogPacket.STREAM_CODEC,
+                SyncCatalogPacket::handle
+        );
+
+        registrar.playToClient(
+                SyncVoidAspectTargetsPacket.TYPE,
+                SyncVoidAspectTargetsPacket.STREAM_CODEC,
+                SyncVoidAspectTargetsPacket::handle
+        );
+
+        // 注册改造操作包（客户端→服务端）
+        registrar.playToServer(
+                ModificationActionPacket.TYPE,
+                ModificationActionPacket.STREAM_CODEC,
+                ModificationActionPacket::handle
+        );
+
+        // 注册技能激活包（客户端→服务端）
+        registrar.playToServer(
+                ActivateSkillPacket.TYPE,
+                ActivateSkillPacket.STREAM_CODEC,
+                ActivateSkillPacket::handle
+        );
+
+        registrar.playToServer(
+                CastVoidAspectSpellPacket.TYPE,
+                CastVoidAspectSpellPacket.STREAM_CODEC,
+                CastVoidAspectSpellPacket::handle
+        );
+
+        registrar.playToServer(
+                ChangeVoidAspectSpellPacket.TYPE,
+                ChangeVoidAspectSpellPacket.STREAM_CODEC,
+                ChangeVoidAspectSpellPacket::handle
+        );
+
+        registrar.playToServer(
+                SelectVoidAspectSpellPacket.TYPE,
+                SelectVoidAspectSpellPacket.STREAM_CODEC,
+                SelectVoidAspectSpellPacket::handle
+        );
+
+        // 注册技能装配包（客户端→服务端）
+        registrar.playToServer(
+                SkillLoadoutPacket.TYPE,
+                SkillLoadoutPacket.STREAM_CODEC,
+                SkillLoadoutPacket::handle
+        );
+
+        registrar.playToServer(
+                OpenModificationConfigPacket.TYPE,
+                OpenModificationConfigPacket.STREAM_CODEC,
+                OpenModificationConfigPacket::handle
+        );
+
+        // 注册自动攻击包（客户端→服务端）
+        registrar.playToServer(
+                AutoAttackPacket.TYPE,
+                AutoAttackPacket.STREAM_CODEC,
+                AutoAttackPacket::handle
+        );
+
+        registrar.playToServer(
+                CombatModePacket.TYPE,
+                CombatModePacket.STREAM_CODEC,
+                CombatModePacket::handle
+        );
+
+        registrar.playToServer(
+                MagicTargetingPacket.TYPE,
+                MagicTargetingPacket.STREAM_CODEC,
+                MagicTargetingPacket::handle
+        );
+
+        // 注册武器挥舞动画包（服务端→客户端）
+        registrar.playToClient(
+                WeaponSwingPacket.TYPE,
+                WeaponSwingPacket.STREAM_CODEC,
+                WeaponSwingPacket::handle
+        );
+
+        ArsenalGraft.LOGGER.info("Arsenal 网络包注册完成");
+    }
+}

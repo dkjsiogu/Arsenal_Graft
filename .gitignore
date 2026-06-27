@@ -1,0 +1,32 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.launch
+.settings/
+.classpath
+.project
+
+# NeoForge
+run/
+runs/
+logs/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local
+local.properties
+archive/
+.reasonix/
+
+# 临时产物（贴图设计脚本、原版贴图参考、预览图等）
+tmp/

@@ -1,0 +1,19 @@
+{
+  "displayName": "灵视演算芯片",
+  "description": "魔法侧战斗芯片：按住虚相施法键时，自动锁定或分配目标并朝向目标释放多书法术",
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "requiresAxiomCore": false,
+  "requires": ["irons_spellbooks"],
+  "components": [
+    {
+      "type": "spell_targeting",
+      "maxTargetDistance": 12,
+      "scanInterval": 4,
+      "targetMode": "AOE",
+      "targetPlayers": true,
+      "targetNeutralMobs": true,
+      "autoFaceTarget": true
+    }
+  ]
+}

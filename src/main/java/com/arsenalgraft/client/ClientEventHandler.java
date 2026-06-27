@@ -1,0 +1,345 @@
+package com.arsenalgraft.client;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
+import com.arsenalgraft.client.gui.MechanicalArmDebugScreen;
+import com.arsenalgraft.client.guidance.ArsenalGuidance;
+import com.arsenalgraft.client.renderer.MechanicalArmDebug;
+import com.arsenalgraft.client.renderer.MechanicalArmInertia;
+import com.arsenalgraft.client.renderer.MechanicalArmLayer;
+import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
+import com.arsenalgraft.client.renderer.VoidAspectLayer;
+import com.arsenalgraft.combat.MechanicalArmWeaponCache;
+import com.arsenalgraft.component.VoidAspectAccess;
+import com.arsenalgraft.component.impl.AutoAttackComponent;
+import com.arsenalgraft.component.impl.MagicTargetingComponent;
+import com.arsenalgraft.component.impl.VoidAspectComponent;
+import com.arsenalgraft.integration.spell.SpellBridge;
+import com.arsenalgraft.network.CastVoidAspectSpellPacket;
+import com.arsenalgraft.network.ChangeVoidAspectSpellPacket;
+import com.arsenalgraft.network.AutoAttackPacket;
+import com.arsenalgraft.network.CombatModePacket;
+import com.arsenalgraft.network.MagicTargetingPacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+@EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
+public class ClientEventHandler {
+
+    private static AutoAttackComponent cachedAutoAttack = null;
+    private static MagicTargetingComponent cachedMagicTargeting = null;
+    private static long lastAutoAttackCacheUpdate = 0;
+    private static long lastMagicTargetingCacheUpdate = 0;
+    private static long lastAutoAttackPacketTick = -1;
+    private static long lastMagicTargetingPacketTick = -1;
+    private static boolean lastAttackDown = false;
+    private static boolean lastCastDown = false;
+
+    static void invalidateLocalCaches() {
+        cachedAutoAttack = null;
+        cachedMagicTargeting = null;
+        lastAutoAttackCacheUpdate = 0;
+        lastMagicTargetingCacheUpdate = 0;
+        lastAutoAttackPacketTick = -1;
+        lastMagicTargetingPacketTick = -1;
+        ArsenalHudRenderer.invalidateCache();
+        SpellBridge.invalidateCaches();
+        VoidAspectTargetingState.clear();
+        VoidAspectLayer.invalidateCache();
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null) {
+            invalidateLocalCaches();
+            ArsenalGuidance.resetSession();
+            return;
+        }
+
+        MechanicalArmAnimationManager.updateTick(mc.level.getGameTime());
+        MechanicalArmAnimationManager.tick();
+        // 推进每个玩家的机械臂运动惯性(随玩家加速度被甩、阻尼回稳)。
+        Set<Integer> activePlayerIds = new HashSet<>();
+        for (AbstractClientPlayer levelPlayer : mc.level.players()) {
+            activePlayerIds.add(levelPlayer.getId());
+            MechanicalArmInertia.tick(levelPlayer);
+        }
+        MechanicalArmInertia.retainOnly(activePlayerIds);
+        ArsenalGuidance.tick(mc.player);
+
+        if (mc.screen != null) {
+            handleAttackReleaseOnly(mc);
+            handleMagicTargetingReleaseOnly(mc);
+            return;
+        }
+
+        if (ArsenalKeyBindings.OPEN_MODIFICATIONS.consumeClick()) {
+            ArsenalTerminalScreen.open();
+            ArsenalGuidance.trigger(ArsenalGuidance.TERMINAL_OPENED);
+        }
+
+        boolean voidAspectCastClicked = ArsenalKeyBindings.CAST_VOID_ASPECT.consumeClick()
+                | ArsenalKeyBindings.CAST_VOID_ASPECT_ALT.consumeClick();
+        boolean magicTargetingHandled = handleMagicTargeting(mc, mc.player, voidAspectCastClicked);
+        if (voidAspectCastClicked && !magicTargetingHandled) {
+            PacketDistributor.sendToServer(new CastVoidAspectSpellPacket());
+        }
+
+        if (ArsenalKeyBindings.VOID_ASPECT_PREVIOUS.consumeClick()) {
+            PacketDistributor.sendToServer(new ChangeVoidAspectSpellPacket(-1, false));
+        }
+
+        if (ArsenalKeyBindings.VOID_ASPECT_NEXT.consumeClick()) {
+            PacketDistributor.sendToServer(new ChangeVoidAspectSpellPacket(1, false));
+        }
+
+        if (ArsenalKeyBindings.COMBAT_MODE.consumeClick()) {
+            PacketDistributor.sendToServer(new CombatModePacket(mc.player.isShiftKeyDown()));
+            lastAutoAttackCacheUpdate = 0;
+        }
+
+        if (ArsenalKeyBindings.MECHANICAL_ARM_DEBUG.consumeClick()) {
+            MechanicalArmDebugScreen.open();
+        }
+
+        handleAutoAttack(mc, mc.player);
+    }
+
+    @SubscribeEvent
+    public static void onRenderHand(RenderHandEvent event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
+            return;
+        }
+
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || !mc.options.getCameraType().isFirstPerson()) {
+            return;
+        }
+
+        List<ItemStack> weapons = getFirstPersonMechanicalArmWeapons(mc.player);
+        if (weapons.isEmpty()) {
+            // 无可渲染武器时清理残留动画。
+            MechanicalArmAnimationManager.clearAnimation(mc.player.getId());
+        } else {
+            event.getPoseStack().pushPose();
+            MechanicalArmLayer.renderFirstPersonWeapons(
+                    event.getPoseStack(),
+                    event.getMultiBufferSource(),
+                    event.getPackedLight(),
+                    mc.player,
+                    weapons,
+                    mc.player.tickCount + event.getPartialTick(),
+                    event.getPartialTick()
+            );
+            event.getPoseStack().popPose();
+        }
+
+        if (mc.screen == null) {
+            event.getPoseStack().pushPose();
+            VoidAspectLayer.renderFirstPersonHand(
+                    event.getPoseStack(),
+                    event.getMultiBufferSource(),
+                    mc.player,
+                    mc.player.tickCount + event.getPartialTick()
+            );
+            event.getPoseStack().popPose();
+        }
+    }
+
+    private static void handleAutoAttack(Minecraft mc, LocalPlayer player) {
+        boolean attackDown = mc.options.keyAttack.isDown();
+        boolean attackStarted = attackDown && !lastAttackDown;
+        boolean attackReleased = !attackDown && lastAttackDown;
+        lastAttackDown = attackDown;
+
+        if (attackReleased) {
+            PacketDistributor.sendToServer(AutoAttackPacket.createRelease());
+        }
+
+        AutoAttackComponent autoAttack = getAutoAttackComponent(player);
+        if (autoAttack == null || !autoAttack.isEnabled()) {
+            return;
+        }
+
+        int targetEntityId = getCrosshairTargetId(mc);
+        long currentTick = player.level().getGameTime();
+        boolean shouldSend = autoAttack.shouldSendClientRequest(
+                attackDown,
+                attackStarted,
+                currentTick,
+                lastAutoAttackPacketTick
+        );
+
+        if (shouldSend) {
+            if (autoAttack.getTriggerMode() == AutoAttackComponent.TriggerMode.AUTO) {
+                lastAutoAttackPacketTick = currentTick;
+            }
+            PacketDistributor.sendToServer(AutoAttackPacket.create(
+                    targetEntityId,
+                    attackDown,
+                    attackStarted,
+                    false
+            ));
+        }
+    }
+
+    private static boolean handleMagicTargeting(Minecraft mc, LocalPlayer player, boolean castClicked) {
+        boolean castDown = castClicked
+                || ArsenalKeyBindings.CAST_VOID_ASPECT.isDown()
+                || ArsenalKeyBindings.CAST_VOID_ASPECT_ALT.isDown();
+        boolean castStarted = castDown && !lastCastDown;
+        boolean castReleased = !castDown && lastCastDown;
+        lastCastDown = castDown;
+
+        if (castReleased) {
+            PacketDistributor.sendToServer(MagicTargetingPacket.createRelease());
+        }
+
+        MagicTargetingComponent targeting = getMagicTargetingComponent(player);
+        if (targeting == null || !targeting.isEnabled()) {
+            return false;
+        }
+
+        int targetEntityId = getCrosshairTargetId(mc);
+        long currentTick = player.level().getGameTime();
+        boolean shouldSend = targeting.shouldSendClientRequest(
+                castDown,
+                castStarted,
+                currentTick,
+                lastMagicTargetingPacketTick
+        );
+
+        if (shouldSend) {
+            lastMagicTargetingPacketTick = currentTick;
+            PacketDistributor.sendToServer(MagicTargetingPacket.create(
+                    targetEntityId,
+                    castDown,
+                    castStarted,
+                    false
+            ));
+        }
+        return true;
+    }
+
+    private static void handleAttackReleaseOnly(Minecraft mc) {
+        boolean attackDown = mc.options.keyAttack.isDown();
+        if (!attackDown && lastAttackDown) {
+            PacketDistributor.sendToServer(AutoAttackPacket.createRelease());
+        }
+        lastAttackDown = attackDown;
+    }
+
+    private static void handleMagicTargetingReleaseOnly(Minecraft mc) {
+        boolean castDown = ArsenalKeyBindings.CAST_VOID_ASPECT.isDown()
+                || ArsenalKeyBindings.CAST_VOID_ASPECT_ALT.isDown();
+        if (!castDown && lastCastDown) {
+            PacketDistributor.sendToServer(MagicTargetingPacket.createRelease());
+        }
+        lastCastDown = castDown;
+    }
+
+    private static List<ItemStack> getFirstPersonMechanicalArmWeapons(LocalPlayer player) {
+        // 以真实武器缓存决定渲染数量;挥击进度由动画状态单独提供。
+        List<ItemStack> weapons = new ArrayList<>();
+        for (MechanicalArmWeaponCache.WeaponSlotInfo info : MechanicalArmWeaponCache.getWeapons(player)) {
+            weapons.add(info.weapon());
+        }
+        if (weapons.isEmpty() && MechanicalArmDebug.enabled()) {
+            return MechanicalArmDebug.previewWeapons();
+        }
+        return weapons;
+    }
+
+    private static int getCrosshairTargetId(Minecraft mc) {
+        HitResult hitResult = mc.hitResult;
+        if (hitResult != null && hitResult.getType() == HitResult.Type.ENTITY) {
+            Entity target = ((EntityHitResult) hitResult).getEntity();
+            if (target instanceof LivingEntity living && living.isAlive()) {
+                return target.getId();
+            }
+        }
+        return -1;
+    }
+
+    private static AutoAttackComponent getAutoAttackComponent(LocalPlayer player) {
+        long now = System.currentTimeMillis();
+        if (now - lastAutoAttackCacheUpdate > 500) {
+            cachedAutoAttack = null;
+
+            PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+            for (InstalledModification mod : data.getAllModifications()) {
+                if (!mod.isActive()) {
+                    continue;
+                }
+
+                for (var component : mod.getComponents().values()) {
+                    if (component instanceof AutoAttackComponent autoAttackComp && autoAttackComp.isActive()) {
+                        cachedAutoAttack = autoAttackComp;
+                        break;
+                    }
+                }
+                if (cachedAutoAttack != null) {
+                    break;
+                }
+            }
+
+            lastAutoAttackCacheUpdate = now;
+        }
+
+        return cachedAutoAttack;
+    }
+
+    private static MagicTargetingComponent getMagicTargetingComponent(LocalPlayer player) {
+        long now = System.currentTimeMillis();
+        if (now - lastMagicTargetingCacheUpdate > 500) {
+            cachedMagicTargeting = null;
+
+            PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+            for (InstalledModification mod : data.getAllModifications()) {
+                if (!mod.isActive()) {
+                    continue;
+                }
+
+                for (var component : mod.getComponents().values()) {
+                    if (component instanceof MagicTargetingComponent targeting && targeting.isActive()) {
+                        cachedMagicTargeting = targeting;
+                        break;
+                    }
+                }
+                if (cachedMagicTargeting != null) {
+                    break;
+                }
+            }
+
+            lastMagicTargetingCacheUpdate = now;
+        }
+
+        return cachedMagicTargeting;
+    }
+
+    public static VoidAspectComponent getVoidAspectComponent(LocalPlayer player) {
+        return VoidAspectAccess.findFirst(player).map(VoidAspectAccess.Instance::aspect).orElse(null);
+    }
+}

@@ -1,0 +1,318 @@
+package com.arsenalgraft.api;
+
+import com.arsenalgraft.component.IModificationComponent;
+import com.arsenalgraft.component.ComponentFactory;
+import com.arsenalgraft.component.impl.InventoryComponent;
+import com.arsenalgraft.component.impl.VoidAspectComponent;
+
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.util.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * InstalledModification - 已安装的改造实例
+ *
+ * 代表玩家身上已安装的一个改造
+ */
+public class InstalledModification {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(InstalledModification.class);
+
+    /** 槽位唯一ID */
+    private final UUID slotId;
+
+    /** 对应的模板 */
+    private ModificationTemplate template;
+
+    /** 模板ID（用于延迟加载） */
+    private ResourceLocation templateId;
+
+    /** 模板不可用时仍可用于客户端查询的槽位快照 */
+    private SlotType slotType;
+
+    /** 组件实例（从模板复制） */
+    private final Map<String, IModificationComponent> components;
+
+    /** 安装时间 */
+    private long installedTime;
+
+    /** 是否激活 */
+    private boolean active = true;
+
+    // ==================== 构造函数 ====================
+
+    public InstalledModification(@Nonnull ModificationTemplate template) {
+        this.slotId = UUID.randomUUID();
+        this.template = template;
+        this.templateId = template.getId();
+        this.slotType = template.getSlotType();
+        this.components = new HashMap<>();
+        this.installedTime = System.currentTimeMillis();
+
+        // 深拷贝组件
+        for (Map.Entry<String, IModificationComponent> entry : template.getComponents().entrySet()) {
+            IModificationComponent copy = entry.getValue().copy();
+            if (copy != null) {
+                components.put(entry.getKey(), copy);
+            }
+        }
+    }
+
+    private InstalledModification(UUID slotId, ResourceLocation templateId) {
+        this.slotId = slotId;
+        this.templateId = templateId;
+        this.slotType = SlotType.UNIVERSAL;
+        this.components = new HashMap<>();
+    }
+
+    // ==================== 生命周期 ====================
+
+    /**
+     * 安装时调用
+     */
+    public void onInstall(@Nonnull Player player) {
+        List<Map.Entry<String, IModificationComponent>> installed = new ArrayList<>();
+        for (Map.Entry<String, IModificationComponent> entry : components.entrySet()) {
+            IModificationComponent component = entry.getValue();
+            if (!component.isActive()) {
+                continue;
+            }
+            try {
+                component.onInstall(player);
+                installed.add(entry);
+            } catch (Exception e) {
+                rollbackInstall(player, entry, installed);
+                if (e instanceof RuntimeException runtime) {
+                    throw runtime;
+                }
+                throw new IllegalStateException("Component install failed", e);
+            }
+        }
+    }
+
+    private void rollbackInstall(@Nonnull Player player,
+                                 Map.Entry<String, IModificationComponent> failed,
+                                 List<Map.Entry<String, IModificationComponent>> installed) {
+        try {
+            failed.getValue().onUninstall(player);
+        } catch (Exception rollbackError) {
+            LOGGER.error("Failed to rollback component {} after install failure for modification {}",
+                    failed.getKey(), templateId, rollbackError);
+        }
+        for (int i = installed.size() - 1; i >= 0; i--) {
+            Map.Entry<String, IModificationComponent> entry = installed.get(i);
+            try {
+                entry.getValue().onUninstall(player);
+            } catch (Exception rollbackError) {
+                LOGGER.error("Failed to rollback component {} after install failure for modification {}",
+                        entry.getKey(), templateId, rollbackError);
+            }
+        }
+    }
+
+    /**
+     * 卸载时调用
+     */
+    public void onUninstall(@Nonnull Player player) {
+        for (Map.Entry<String, IModificationComponent> entry : components.entrySet()) {
+            if (!entry.getValue().isActive()) {
+                continue;
+            }
+            try {
+                entry.getValue().onUninstall(player);
+            } catch (Exception e) {
+                LOGGER.error("Failed to uninstall component {} for modification {}",
+                        entry.getKey(), templateId, e);
+            }
+        }
+    }
+
+    /**
+     * 每 tick 调用
+     */
+    public void tick(@Nonnull Player player) {
+        if (!active) return;
+
+        for (IModificationComponent component : components.values()) {
+            if (component.isActive()) {
+                component.tick(player);
+            }
+        }
+    }
+
+    // ==================== Getter/Setter ====================
+
+    @Nonnull
+    public UUID getSlotId() {
+        return slotId;
+    }
+
+    /**
+     * 获取改造的唯一ID（字符串形式）
+     */
+    @Nonnull
+    public String getId() {
+        return slotId.toString();
+    }
+
+    /**
+     * 获取槽位类型
+     */
+    @Nonnull
+    public SlotType getSlotType() {
+        ModificationTemplate tmpl = getTemplate();
+        return tmpl != null ? tmpl.getSlotType() : slotType;
+    }
+
+    @Nullable
+    public ModificationTemplate getTemplate() {
+        // 延迟加载
+        if (templateId != null) {
+            template = ModificationRegistry.getTemplate(templateId);
+        }
+        return template;
+    }
+
+    @Nonnull
+    public ResourceLocation getTemplateId() {
+        return templateId;
+    }
+
+    @Nonnull
+    public Map<String, IModificationComponent> getComponents() {
+        return Collections.unmodifiableMap(components);
+    }
+
+    @Nullable
+    public IModificationComponent getComponent(String type) {
+        return components.get(type);
+    }
+
+    public long getInstalledTime() {
+        return installedTime;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
+    }
+
+    // ==================== NBT 序列化 ====================
+
+    @Nonnull
+    public CompoundTag serializeNBT(@Nonnull HolderLookup.Provider provider) {
+        CompoundTag tag = new CompoundTag();
+
+        tag.putUUID("SlotId", slotId);
+        tag.putString("TemplateId", templateId.toString());
+        tag.putString("SlotType", getSlotType().name());
+        tag.putLong("InstalledTime", installedTime);
+        tag.putBoolean("Active", active);
+
+        // 序列化组件
+        ListTag componentList = new ListTag();
+        for (Map.Entry<String, IModificationComponent> entry : components.entrySet()) {
+            try {
+                CompoundTag compTag = new CompoundTag();
+                compTag.putString("Type", entry.getKey());
+                compTag.put("Data", entry.getValue().serializeNBT(provider));
+                componentList.add(compTag);
+            } catch (Exception e) {
+                LOGGER.error("Failed to serialize component {} for modification {}",
+                        entry.getKey(), templateId, e);
+            }
+        }
+        tag.put("Components", componentList);
+
+        return tag;
+    }
+
+    @Nullable
+    public static InstalledModification deserializeNBT(@Nonnull HolderLookup.Provider provider, @Nonnull CompoundTag tag) {
+        if (!tag.hasUUID("SlotId") || !tag.contains("TemplateId")) {
+            return null;
+        }
+
+        UUID slotId = tag.getUUID("SlotId");
+        String templateIdString = tag.getString("TemplateId");
+        ResourceLocation templateId = ResourceLocation.tryParse(templateIdString);
+        if (templateId == null) {
+            LOGGER.warn("跳过无效改造模板ID: {}", templateIdString);
+            return null;
+        }
+
+        InstalledModification installed = new InstalledModification(slotId, templateId);
+        installed.installedTime = tag.getLong("InstalledTime");
+        installed.active = !tag.contains("Active") || tag.getBoolean("Active");
+        if (tag.contains("SlotType")) {
+            installed.slotType = SlotType.fromId(tag.getString("SlotType"));
+        }
+
+        // 尝试加载模板
+        installed.template = ModificationRegistry.getTemplate(templateId);
+        if (installed.template != null) {
+            installed.slotType = installed.template.getSlotType();
+        }
+
+        // 反序列化组件；客户端没有完整模板时用 ComponentFactory 兜底。
+        ListTag componentList = tag.getList("Components", Tag.TAG_COMPOUND);
+        for (int i = 0; i < componentList.size(); i++) {
+            try {
+                CompoundTag compTag = componentList.getCompound(i);
+                String type = compTag.getString("Type");
+
+                IModificationComponent component = null;
+                IModificationComponent prototype = null;
+                if (installed.template != null) {
+                    prototype = installed.template.getComponent(type);
+                    component = prototype != null ? prototype.copy() : null;
+                }
+                if (component == null) {
+                    component = ComponentFactory.create(type);
+                }
+                if (component != null) {
+                    component.deserializeNBT(provider, compTag.getCompound("Data"));
+                    reconcileTemplateDefinition(component, prototype);
+                    installed.components.put(type, component);
+                }
+            } catch (Exception e) {
+                LOGGER.error("Skipped corrupt component at index {} for modification {}",
+                        i, templateId, e);
+            }
+        }
+
+        return installed;
+    }
+
+    private static void reconcileTemplateDefinition(@Nonnull IModificationComponent component,
+                                                    @Nullable IModificationComponent prototype) {
+        if (prototype == null) {
+            return;
+        }
+        if (component instanceof InventoryComponent inventory
+                && prototype instanceof InventoryComponent templateInventory) {
+            inventory.applyTemplateShape(templateInventory);
+        } else if (component instanceof VoidAspectComponent aspect
+                && prototype instanceof VoidAspectComponent templateAspect) {
+            aspect.applyTemplateConfig(templateAspect);
+        }
+    }
+
+    @Override
+    public String toString() {
+        return String.format("InstalledModification{slotId=%s, template=%s, active=%s}",
+                slotId.toString().substring(0, 8), templateId, active);
+    }
+}

@@ -1,0 +1,18 @@
+{
+  "displayName": "强化手臂",
+  "description": "提供额外的攻击力",
+  "slotType": "HAND",
+  "maxInstallCount": 2,
+  "requiresAxiomCore": false,
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:attack_damage": {
+          "amount": 2.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ]
+}

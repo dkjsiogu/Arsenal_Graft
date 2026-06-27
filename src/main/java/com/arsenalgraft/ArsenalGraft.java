@@ -1,0 +1,192 @@
+package com.arsenalgraft;
+
+import org.slf4j.Logger;
+
+import com.mojang.logging.LogUtils;
+
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.data.ModificationDataLoader;
+import com.arsenalgraft.data.VoidAspectColorLoader;
+import com.arsenalgraft.integration.AxiomCoreIntegration;
+import com.arsenalgraft.integration.spell.SpellBridge;
+import com.arsenalgraft.menu.ModificationComponentMenu;
+import com.arsenalgraft.network.ArsenalNetwork;
+import com.arsenalgraft.skill.SkillRegistry;
+
+/**
+ * Arsenal Graft — 改造
+ *
+ * 混沌流动的改造种籽。植入肉身、机械或魔力之中，化为万般形态。
+ * 视之不见，变化不断。
+ *
+ * @author dkjsiogu
+ * @version see mod metadata
+ */
+@Mod(ArsenalGraft.MODID)
+public class ArsenalGraft {
+
+    /** 模组ID */
+    public static final String MODID = "arsenalgraft";
+
+    /** 版本号 */
+    public static String VERSION = "unknown";
+
+    /** 日志记录器 */
+    public static final Logger LOGGER = LogUtils.getLogger();
+
+    // ==================== 注册器 ====================
+
+    /** 物品注册器 */
+    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
+
+    /** 创造模式标签页注册器 */
+    public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS =
+            DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+
+    /** 菜单注册器 */
+    public static final DeferredRegister<MenuType<?>> MENUS =
+            DeferredRegister.create(Registries.MENU, MODID);
+
+    // ==================== 物品注册 ====================
+
+    /**
+     * 改造 - 混沌流动的改造种籽，用于安装身体改造
+     */
+    public static final DeferredHolder<Item, Item> GRAFT = ITEMS.register("graft",
+            () -> new Item(new Item.Properties().stacksTo(16)));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ModificationComponentMenu>> MODIFICATION_COMPONENT_MENU =
+            MENUS.register("modification_component", () -> IMenuTypeExtension.create(ModificationComponentMenu::new));
+
+    // ==================== 创造模式标签页 ====================
+
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ARSENAL_TAB =
+            CREATIVE_MODE_TABS.register("arsenal_tab", () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.arsenalgraft"))
+                    .withTabsBefore(CreativeModeTabs.COMBAT)
+                    .icon(() -> GRAFT.get().getDefaultInstance())
+                    .displayItems((parameters, output) -> {
+                        output.accept(GRAFT.get());
+                    }).build());
+
+    // ==================== 状态标记 ====================
+
+    /** AxiomCore 是否已加载 */
+    private static boolean axiomCoreLoaded = false;
+
+    // ==================== 构造函数 ====================
+
+    public ArsenalGraft(IEventBus modEventBus, ModContainer modContainer) {
+        VERSION = modContainer.getModInfo().getVersion().toString();
+        // 检测 AxiomCore
+        axiomCoreLoaded = ModList.get().isLoaded("axiomcore");
+        if (axiomCoreLoaded) {
+            LOGGER.info("Arsenal Graft: 检测到 AxiomCore，启用联动功能");
+        }
+
+        // 注册生命周期事件
+        modEventBus.addListener(this::commonSetup);
+
+        registerClient(modEventBus);
+
+        // 注册延迟注册器
+        ITEMS.register(modEventBus);
+        MENUS.register(modEventBus);
+        CREATIVE_MODE_TABS.register(modEventBus);
+
+        // 注册能力系统
+        ArsenalCapabilities.register(modEventBus);
+
+        // 注册网络包
+        ArsenalNetwork.register(modEventBus);
+
+        // 注册游戏事件
+        NeoForge.EVENT_BUS.register(this);
+
+        LOGGER.info("Arsenal Graft 初始化完成 - 改造已就绪");
+    }
+
+    // ==================== 事件处理 ====================
+
+
+    private void commonSetup(FMLCommonSetupEvent event) {
+        LOGGER.info("Arsenal Graft 通用设置开始");
+
+        event.enqueueWork(() -> {
+            // 初始化技能注册表
+            SkillRegistry.init();
+
+            // 初始化可选法术兼容桥
+            SpellBridge.init();
+
+            // 如果 AxiomCore 已加载，初始化联动
+            if (axiomCoreLoaded) {
+                AxiomCoreIntegration.init();
+            }
+        });
+
+        LOGGER.info("Arsenal Graft 通用设置完成");
+    }
+
+    @SubscribeEvent
+    public void onServerStarted(ServerStartedEvent event) {
+        LOGGER.info("Arsenal Graft: 服务器启动完成");
+    }
+
+    @SubscribeEvent
+    public void onAddReloadListener(AddReloadListenerEvent event) {
+        event.addListener(new ModificationDataLoader());
+        event.addListener(new VoidAspectColorLoader());
+        LOGGER.debug("Arsenal Graft: 数据加载器已注册");
+    }
+
+    // ==================== 工具方法 ====================
+
+    /** 客户端入口通过反射注册，避免专用服务器加载 client 类。 */
+    private static void registerClient(IEventBus modEventBus) {
+        if (FMLEnvironment.dist != Dist.CLIENT) {
+            return;
+        }
+        try {
+            Class.forName("com.arsenalgraft.client.ClientBootstrap")
+                    .getMethod("register", IEventBus.class)
+                    .invoke(null, modEventBus);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Failed to initialize Arsenal Graft client entry", e);
+        }
+    }
+
+    /** 检查 AxiomCore 是否已加载。 */
+    public static boolean isAxiomCoreLoaded() {
+        return axiomCoreLoaded;
+    }
+
+    /** 检查指定 mod 是否已加载。 */
+    public static boolean isModLoaded(String modId) {
+        if ("axiomcore".equals(modId)) {
+            return axiomCoreLoaded;
+        }
+        return ModList.get().isLoaded(modId);
+    }
+}

@@ -1,0 +1,30 @@
+{
+  "displayName": "战斗智能芯片",
+  "description": "按住攻击键时，按实体分配机械臂并按冷却攻击",
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "requiresAxiomCore": false,
+  "components": [
+    {
+      "type": "auto_attack",
+      "multiWeaponEnabled": true,
+      "minCooldownPercent": 0.9,
+      "maxTargetDistance": 5,
+      "auraEnabled": true,
+      "auraScanInterval": 2,
+      "targetMode": "AOE",
+      "triggerMode": "HOLD",
+      "targetPlayers": true,
+      "targetNeutralMobs": true
+    },
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:attack_speed": {
+          "amount": 0.05,
+          "operation": "MULTIPLY_BASE"
+        }
+      }
+    }
+  ]
+}

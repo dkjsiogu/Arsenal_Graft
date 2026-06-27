@@ -1,0 +1,208 @@
+package com.arsenalgraft.client.gui;
+
+import com.arsenalgraft.client.gui.panel.ArsenalPanel;
+import com.arsenalgraft.client.gui.panel.DomainPanel;
+import com.arsenalgraft.client.gui.widget.ArsenalButton;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.chat.Component;
+
+import javax.annotation.Nonnull;
+import java.util.EnumMap;
+import java.util.Map;
+
+/**
+ * ArsenalTerminalScreen - 改造终端主界面
+ *
+ * 单屏多标签：机械侧 / 魔法侧。顶部标签栏切换，内容委托给对应 {@link ArsenalPanel}。
+ * 临床手术风（见 {@link ArsenalScreenStyle}）。
+ */
+public class ArsenalTerminalScreen extends ArsenalBaseScreen {
+
+    public enum Tab {
+        MECHANICAL("gui.arsenalgraft.tab_mechanical"),
+        MAGIC("gui.arsenalgraft.tab_magic");
+
+        public final String key;
+        Tab(String key) { this.key = key; }
+    }
+
+    private static final int GUI_W = 360;
+    private static final int GUI_H = 230;
+
+    private int leftPos;
+    private int topPos;
+
+    // 标签栏布局
+    private int tabBarX, tabBarY, tabW;
+    private static final int TAB_H = ArsenalScreenStyle.TAB_H;
+
+    // 底部按钮行 Y
+    private int footerY;
+
+    private final Map<Tab, ArsenalPanel> panels = new EnumMap<>(Tab.class);
+    private Tab activeTab = Tab.MECHANICAL;
+    private ArsenalPanel activePanel;
+
+    public ArsenalTerminalScreen() {
+        super(Component.translatable("gui.arsenalgraft.modification_manager"));
+    }
+
+    public ArsenalTerminalScreen(Tab initialTab) {
+        this();
+        this.activeTab = initialTab;
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        this.leftPos = (this.width - GUI_W) / 2;
+        this.topPos = (this.height - GUI_H) / 2;
+
+        this.tabBarX = leftPos + 8;
+        this.tabBarY = topPos + 18;
+        this.tabW = (GUI_W - 16) / Tab.values().length;
+        this.footerY = topPos + GUI_H - 22;
+
+        // 首次创建面板
+        if (panels.isEmpty()) {
+            panels.put(Tab.MECHANICAL, new DomainPanel(this, DomainPanel.Domain.MECHANICAL));
+            panels.put(Tab.MAGIC, new DomainPanel(this, DomainPanel.Domain.MAGIC));
+        }
+        this.activePanel = panels.get(activeTab);
+        rebuild();
+    }
+
+    /** 切换标签时清空并重建按钮 + 重新 init 当前面板。 */
+    private void rebuild() {
+        clearWidgets();
+
+        // 关闭按钮（底部右侧）
+        addRenderableWidget(ArsenalButton.of(
+                leftPos + GUI_W - 58, footerY, 50, ArsenalScreenStyle.BUTTON_H,
+                Component.translatable("gui.arsenalgraft.close"),
+                b -> onClose(), ArsenalScreenStyle.DANGER));
+
+        // 内容区域
+        int contentX = leftPos + 8;
+        int contentY = tabBarY + TAB_H + 4;
+        int contentW = GUI_W - 16;
+        int contentH = footerY - contentY - 4;
+        activePanel.setBounds(contentX, contentY, contentW, contentH);
+        activePanel.init();
+    }
+
+    private void setActiveTab(Tab tab) {
+        if (tab != activeTab) {
+            activeTab = tab;
+            activePanel = panels.get(tab);
+            rebuild();
+        }
+    }
+
+    /** 供面板注册按钮使用。 */
+    public <T extends AbstractWidget> T addWidget(T widget) {
+        return addRenderableWidget(widget);
+    }
+
+    /** 底部按钮行 Y（供面板放置动作按钮）。 */
+    public int footerY() {
+        return footerY;
+    }
+
+    public int leftPos() { return leftPos; }
+    public int rightEdge() { return leftPos + GUI_W; }
+
+    @Override
+    public void render(@Nonnull GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        // 轻微暗化背景以聚焦（克制，不全黑）
+        g.fill(0, 0, width, height, 0x50101418);
+
+        boolean magic = activeTab == Tab.MAGIC;
+        if (magic) {
+            ArsenalScreenStyle.drawMagicPanel(g, leftPos, topPos, GUI_W, GUI_H);
+        } else {
+            ArsenalScreenStyle.drawPanel(g, leftPos, topPos, GUI_W, GUI_H);
+        }
+        Component screenTitle = Component.translatable(magic
+                ? "gui.arsenalgraft.magic_terminal"
+                : "gui.arsenalgraft.mechanical_terminal");
+        g.drawString(font, screenTitle, leftPos + 12, topPos + 6,
+                magic ? ArsenalScreenStyle.MAGIC_TEXT : ArsenalScreenStyle.TEXT, false);
+
+        // 标签栏
+        renderTabs(g, mouseX, mouseY);
+
+        // 底部分隔线
+        if (magic) {
+            g.fill(leftPos + 8, footerY - 4, leftPos + GUI_W - 8, footerY - 3, ArsenalScreenStyle.MAGIC_LINE);
+        } else {
+            ArsenalScreenStyle.drawSeparator(g, leftPos + 8, footerY - 4, GUI_W - 16);
+        }
+
+        // 当前面板
+        if (activePanel != null) {
+            activePanel.render(g, mouseX, mouseY, partialTick);
+        }
+
+        // 控件（按钮）
+        super.render(g, mouseX, mouseY, partialTick);
+    }
+
+    private void renderTabs(GuiGraphics g, int mouseX, int mouseY) {
+        Tab[] tabs = Tab.values();
+        for (int i = 0; i < tabs.length; i++) {
+            int tx = tabBarX + i * tabW;
+            boolean selected = tabs[i] == activeTab;
+            boolean hovered = mouseX >= tx && mouseX < tx + tabW && mouseY >= tabBarY && mouseY < tabBarY + TAB_H;
+            if (activeTab == Tab.MAGIC) {
+                ArsenalScreenStyle.drawMagicTab(g, tx, tabBarY, tabW, TAB_H, selected, hovered);
+            } else {
+                ArsenalScreenStyle.drawTab(g, tx, tabBarY, tabW, TAB_H, selected, hovered);
+            }
+            int color = selected ? (activeTab == Tab.MAGIC ? ArsenalScreenStyle.MAGIC_TEXT : ArsenalScreenStyle.TEXT)
+                    : hovered ? ArsenalScreenStyle.TEXT_DIM
+                              : ArsenalScreenStyle.TEXT_FAINT;
+            g.drawCenteredString(font, Component.translatable(tabs[i].key), tx + tabW / 2, tabBarY + 4, color);
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        // 标签点击
+        if (button == 0 && mouseY >= tabBarY && mouseY < tabBarY + TAB_H) {
+            Tab[] tabs = Tab.values();
+            for (int i = 0; i < tabs.length; i++) {
+                int tx = tabBarX + i * tabW;
+                if (mouseX >= tx && mouseX < tx + tabW) {
+                    setActiveTab(tabs[i]);
+                    return true;
+                }
+            }
+        }
+        // 面板优先处理（列表行 / 人体图 / 技能槽等）
+        if (activePanel != null && activePanel.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (activePanel != null && activePanel.mouseScrolled(mouseX, mouseY, scrollX, scrollY)) {
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    /** 打开改造终端。 */
+    public static void open() {
+        open(Tab.MECHANICAL);
+    }
+
+    /** 打开改造终端并选中指定标签。 */
+    public static void open(Tab tab) {
+        Minecraft.getInstance().setScreen(new ArsenalTerminalScreen(tab));
+    }
+}

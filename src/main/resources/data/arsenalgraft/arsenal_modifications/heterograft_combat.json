@@ -1,0 +1,22 @@
+{
+  "displayName": "战斗机甲臂",
+  "description": "异质移植：纯战斗配置，4条主动武器臂",
+  "slotType": "HAND",
+  "maxInstallCount": 2,
+  "requiresAxiomCore": false,
+  "components": [
+    {
+      "type": "heterograft",
+      "preset": "combat"
+    },
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:attack_damage": {
+          "amount": 3.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ]
+}

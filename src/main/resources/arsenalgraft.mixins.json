@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.arsenalgraft.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "arsenalgraft.refmap.json",
+  "mixins": [
+    "LivingEntityAccessor"
+  ],
+  "client": [
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

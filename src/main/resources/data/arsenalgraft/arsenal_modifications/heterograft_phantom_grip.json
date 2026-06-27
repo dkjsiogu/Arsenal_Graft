@@ -1,0 +1,29 @@
+{
+  "displayName": "幻握之臂",
+  "description": "异质移植：被动握持专用，可触发巨人独眼等手持效果",
+  "slotType": "HAND",
+  "maxInstallCount": 2,
+  "requiresAxiomCore": false,
+  "components": [
+    {
+      "type": "heterograft",
+      "arms": [
+        {
+          "slot": 0,
+          "gripType": "PHANTOM_GRIP",
+          "itemFilter": "ANY"
+        },
+        {
+          "slot": 1,
+          "gripType": "PHANTOM_GRIP",
+          "itemFilter": "ANY"
+        },
+        {
+          "slot": 2,
+          "gripType": "WEAPON_ACTIVE",
+          "itemFilter": "WEAPON"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "displayName": "奥术战甲",
+  "description": "综合改造：异质移植臂+咒核导管，战斗与施法兼备",
+  "slotType": "TORSO",
+  "maxInstallCount": 1,
+  "requiresAxiomCore": true,
+  "components": [
+    {
+      "type": "heterograft",
+      "arms": [
+        {
+          "slot": 0,
+          "gripType": "WEAPON_ACTIVE",
+          "itemFilter": "WEAPON"
+        },
+        {
+          "slot": 1,
+          "gripType": "WEAPON_ACTIVE",
+          "itemFilter": "WEAPON"
+        },
+        {
+          "slot": 2,
+          "gripType": "CASTING_FOCUS",
+          "itemFilter": "ANY"
+        },
+        {
+          "slot": 3,
+          "gripType": "PHANTOM_GRIP",
+          "itemFilter": "ANY"
+        }
+      ]
+    },
+    {
+      "type": "hex_core",
+      "location": "HAND",
+      "maxConcurrentCasts": 2,
+      "cooldownModifier": 0.9,
+      "chantingSpeedModifier": 1.2,
+      "manaModifier": 1.0
+    },
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:attack_damage": {
+          "amount": 2.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:armor": {
+          "amount": 4.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ]
+}

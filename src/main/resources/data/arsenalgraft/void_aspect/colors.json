@@ -1,0 +1,19 @@
+{
+  "school_colors": {
+    "irons_spellbooks:holy": [255, 245, 200],
+    "irons_spellbooks:fire": [255, 120, 30],
+    "irons_spellbooks:lightning": [180, 220, 255],
+    "irons_spellbooks:ice": [160, 220, 255],
+    "irons_spellbooks:blood": [200, 30, 60],
+    "irons_spellbooks:evocation": [220, 160, 255],
+    "irons_spellbooks:abjuration": [120, 255, 180],
+    "irons_spellbooks:nature": [120, 200, 80],
+    "irons_spellbooks:end": [180, 120, 220],
+    "irons_spellbooks:ender": [180, 120, 220],
+    "irons_spellbooks:eldritch": [80, 255, 200],
+    "irons_spellbooks:poison": [150, 200, 60],
+    "irons_spellbooks:illusion": [255, 100, 200],
+    "ars_nouveau:default": [200, 160, 255],
+    "arsenalgraft:default": [200, 200, 255]
+  }
+}

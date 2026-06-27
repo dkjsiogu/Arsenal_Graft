@@ -1,0 +1,26 @@
+{
+  "displayName": "六臂阿修罗",
+  "description": "异质移植：三头六臂形态，6条机械臂可配置不同用途",
+  "slotType": "TORSO",
+  "maxInstallCount": 1,
+  "requiresAxiomCore": true,
+  "components": [
+    {
+      "type": "heterograft",
+      "preset": "six_arms"
+    },
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:attack_damage": {
+          "amount": 2.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:attack_speed": {
+          "amount": 0.15,
+          "operation": "MULTIPLY_BASE"
+        }
+      }
+    }
+  ]
+}

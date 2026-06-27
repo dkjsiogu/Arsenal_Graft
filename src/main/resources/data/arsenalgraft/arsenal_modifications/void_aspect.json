@@ -1,0 +1,29 @@
+{
+  "displayName": "虚相",
+  "description": "虚相魔法臂：背后悬浮法术书，并以魔法线连接本体手部施法",
+  "slotType": "BACK",
+  "maxInstallCount": 1,
+  "requiresAxiomCore": false,
+  "requires": ["irons_spellbooks"],
+  "components": [
+    {
+      "type": "inventory",
+      "slots": 3,
+      "slotType": "BACK",
+      "slotFilter": "SPELL_BOOK"
+    },
+    {
+      "type": "void_aspect",
+      "maxConcurrentCasts": 3,
+      "cooldownModifier": 0.9,
+      "chantingSpeedModifier": 1.2,
+      "manaModifier": 0.85
+    },
+    {
+      "type": "attribute",
+      "attribute": "irons_spellbooks:max_mana",
+      "operation": "ADDITION",
+      "value": 20.0
+    }
+  ]
+}

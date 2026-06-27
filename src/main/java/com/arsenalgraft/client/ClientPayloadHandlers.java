@@ -1,0 +1,50 @@
+package com.arsenalgraft.client;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
+import com.arsenalgraft.combat.MechanicalArmWeaponCache;
+import com.arsenalgraft.combat.WeaponSwingPacket;
+import com.arsenalgraft.integration.spell.SpellBridge;
+import com.arsenalgraft.network.SyncCatalogPacket;
+import com.arsenalgraft.network.SyncModificationDataPacket;
+import com.arsenalgraft.network.SyncVoidAspectTargetsPacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+
+public final class ClientPayloadHandlers {
+    private ClientPayloadHandlers() {
+    }
+
+    public static void handleSyncModificationData(SyncModificationDataPacket packet) {
+        Player player = Minecraft.getInstance().player;
+        if (player == null) {
+            return;
+        }
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        data.deserializeNBT(player.registryAccess(), packet.data());
+        MechanicalArmWeaponCache.invalidate(player.getUUID());
+        ClientEventHandler.invalidateLocalCaches();
+        SpellBridge.invalidateCaches();
+        ArsenalGraft.LOGGER.debug("Client modification data synced");
+    }
+
+    public static void handleSyncCatalog(SyncCatalogPacket packet) {
+        ClientModificationCatalog.accept(packet.summaries());
+    }
+
+    public static void handleWeaponSwing(WeaponSwingPacket packet) {
+        MechanicalArmAnimationManager.playSwingAnimation(
+                packet.playerId(),
+                packet.targetId(),
+                new Vec3(packet.targetX(), packet.targetY(), packet.targetZ()),
+                packet.weapons()
+        );
+    }
+
+    public static void handleVoidAspectTargets(SyncVoidAspectTargetsPacket packet) {
+        VoidAspectTargetingState.accept(packet);
+    }
+}

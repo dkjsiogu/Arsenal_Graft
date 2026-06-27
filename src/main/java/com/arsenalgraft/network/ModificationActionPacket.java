@@ -1,0 +1,291 @@
+package com.arsenalgraft.network;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.ModificationRegistry;
+import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.combat.MechanicalArmWeaponCache;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import javax.annotation.Nullable;
+import java.util.List;
+
+/**
+ * 改造操作包 - 客户端请求服务端执行改造操作
+ *
+ * 安全性说明：
+ * - 安装操作需要创造模式或足够材料
+ * - 卸载操作验证玩家是否拥有该改造
+ * - 所有操作都在服务端验证
+ */
+public record ModificationActionPacket(
+        Action action,
+        ResourceLocation templateId,
+        String modificationId  // 用于卸载操作
+) implements CustomPacketPayload {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ModificationActionPacket.class);
+
+    public enum Action {
+        INSTALL,    // 安装改造
+        UNINSTALL,  // 卸载改造
+        TOGGLE      // 启用/停用改造
+    }
+
+    public static final CustomPacketPayload.Type<ModificationActionPacket> TYPE =
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "modification_action"));
+
+    public static final StreamCodec<FriendlyByteBuf, ModificationActionPacket> STREAM_CODEC =
+            StreamCodec.of(
+                    ModificationActionPacket::encode,
+                    ModificationActionPacket::decode
+            );
+
+    private static void encode(FriendlyByteBuf buf, ModificationActionPacket packet) {
+        buf.writeEnum(packet.action);
+        if (packet.action == Action.INSTALL) {
+            buf.writeResourceLocation(packet.templateId);
+        }
+        buf.writeUtf(packet.modificationId != null ? packet.modificationId : "");
+    }
+
+    private static ModificationActionPacket decode(FriendlyByteBuf buf) {
+        Action action = buf.readEnum(Action.class);
+        ResourceLocation templateId = action == Action.INSTALL ? buf.readResourceLocation() : null;
+        String modificationId = buf.readUtf();
+        return new ModificationActionPacket(action, templateId, modificationId.isEmpty() ? null : modificationId);
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    /**
+     * 服务端处理
+     */
+    public static void handle(ModificationActionPacket packet, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player) {
+                switch (packet.action) {
+                    case INSTALL -> handleInstall(player, packet.templateId);
+                    case UNINSTALL -> handleUninstall(player, packet.modificationId);
+                    case TOGGLE -> handleToggle(player, packet.modificationId);
+                }
+            }
+        });
+    }
+
+    /**
+     * 统计玩家背包中某物品的总数量
+     */
+    private static int countItem(ServerPlayer player, Item item) {
+        return countMainInventoryItems(player.getInventory().items, item);
+    }
+
+    static int countMainInventoryItems(List<ItemStack> items, Item item) {
+        int count = 0;
+        for (ItemStack stack : items) {
+            if (stack.is(item)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    /**
+     * 从玩家背包消耗指定数量的物品
+     */
+    private static void consumeItem(ServerPlayer player, Item item, int amount) {
+        consumeMainInventoryItems(player.getInventory().items, item, amount);
+    }
+
+    static void consumeMainInventoryItems(List<ItemStack> items, Item item, int amount) {
+        int remaining = amount;
+        for (ItemStack stack : items) {
+            if (remaining <= 0) {
+                return;
+            }
+            if (stack.is(item)) {
+                int take = Math.min(remaining, stack.getCount());
+                stack.shrink(take);
+                remaining -= take;
+            }
+        }
+    }
+
+    /**
+     * 检查玩家是否拥有指定改造
+     */
+    private static boolean ownsModification(ServerPlayer player, String modificationId) {
+        if (modificationId == null) return false;
+
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        return data.getAllModifications().stream()
+                .anyMatch(mod -> mod.getId().equals(modificationId));
+    }
+
+    private static void handleInstall(ServerPlayer player, ResourceLocation templateId) {
+        // 验证模板是否存在
+        ModificationTemplate template = ModificationRegistry.getTemplate(templateId);
+        if (template == null) {
+            ArsenalGraft.LOGGER.warn("玩家 {} 尝试安装不存在的改造模板: {}",
+                    player.getName().getString(), templateId);
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.template_not_found"));
+            return;
+        }
+
+        // 验证外部 mod 依赖
+        if (!template.hasRequiredMods()) {
+            ArsenalGraft.LOGGER.warn("改造 {} 缺少所需 mod {}", templateId, template.getRequiredMods());
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.requires_mods"));
+            return;
+        }
+
+        // 材料校验：创造模式免费；生存模式消耗改造
+        boolean creative = player.isCreative();
+        int chipCost = template.getChipCost();
+        if (!creative) {
+            int grafts = countItem(player, ArsenalGraft.GRAFT.get());
+            if (grafts < chipCost) {
+                player.sendSystemMessage(Component.translatable("message.arsenalgraft.insufficient_materials"));
+                return;
+            }
+        }
+
+        // 执行安装（grantModification 内部会校验数量上限）
+        var installed = ModificationRegistry.grantModification(player, templateId);
+        if (installed != null) {
+            // 安装成功后再扣除材料，避免上限失败时白扣
+            if (!creative && chipCost > 0) {
+                consumeItem(player, ArsenalGraft.GRAFT.get(), chipCost);
+            }
+            ArsenalGraft.LOGGER.info("玩家 {} 安装改造 {}", player.getName().getString(), templateId);
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.modification_installed",
+                    template.getDisplayName()));
+            MechanicalArmWeaponCache.invalidate(player.getUUID());
+            // 同步到客户端
+            PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+        } else {
+            ArsenalGraft.LOGGER.warn("玩家 {} 安装改造 {} 失败（可能已达上限）",
+                    player.getName().getString(), templateId);
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.install_failed"));
+        }
+    }
+
+    /**
+     * 启用/停用已安装改造
+     */
+    private static void handleToggle(ServerPlayer player, String modificationId) {
+        if (modificationId == null || !ownsModification(player, modificationId)) {
+            ArsenalGraft.LOGGER.warn("玩家 {} 尝试切换不属于自己的改造: {}",
+                    player.getName().getString(), modificationId);
+            return;
+        }
+
+        try {
+            java.util.UUID slotId = java.util.UUID.fromString(modificationId);
+            PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+            var mod = data.getModification(slotId);
+            if (mod != null) {
+                if (!toggleModification(player, mod)) {
+                    player.sendSystemMessage(Component.translatable("message.arsenalgraft.toggle_failed"));
+                    return;
+                }
+                syncAfterModificationStateChange(player);
+            }
+        } catch (IllegalArgumentException e) {
+            ArsenalGraft.LOGGER.warn("无效的改造ID: {}", modificationId);
+        }
+    }
+
+    static boolean toggleModification(@Nullable Player player, InstalledModification mod) {
+        if (mod.isActive()) {
+            mod.onUninstall(player);
+            mod.setActive(false);
+            return true;
+        }
+
+        mod.setActive(true);
+        try {
+            mod.onInstall(player);
+            return true;
+        } catch (Exception e) {
+            mod.setActive(false);
+            LOGGER.error("Failed to activate modification {} for player {}, rolled back to inactive",
+                    mod.getTemplateId(), playerName(player), e);
+            return false;
+        }
+    }
+
+    private static String playerName(@Nullable Player player) {
+        return player != null ? player.getName().getString() : "<unknown>";
+    }
+
+    private static void syncAfterModificationStateChange(ServerPlayer player) {
+        MechanicalArmWeaponCache.invalidate(player.getUUID());
+        PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+    }
+
+    private static void handleUninstall(ServerPlayer player, String modificationId) {
+        if (modificationId == null) {
+            ArsenalGraft.LOGGER.warn("卸载改造失败：modificationId 为空");
+            return;
+        }
+
+        // 服务端验证：检查玩家是否拥有该改造
+        if (!ownsModification(player, modificationId)) {
+            ArsenalGraft.LOGGER.warn("玩家 {} 尝试卸载不属于自己的改造: {}",
+                    player.getName().getString(), modificationId);
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.not_your_modification"));
+            return;
+        }
+
+        boolean success = ModificationRegistry.removeModification(player, modificationId);
+        if (success) {
+            MechanicalArmWeaponCache.invalidate(player.getUUID());
+            ArsenalGraft.LOGGER.info("玩家 {} 卸载改造 {}", player.getName().getString(), modificationId);
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.modification_removed", modificationId));
+            // 同步到客户端
+            PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+        } else {
+            ArsenalGraft.LOGGER.warn("玩家 {} 卸载改造 {} 失败", player.getName().getString(), modificationId);
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.uninstall_failed"));
+        }
+    }
+
+    /**
+     * 创建安装请求
+     */
+    public static ModificationActionPacket install(ResourceLocation templateId) {
+        return new ModificationActionPacket(Action.INSTALL, templateId, null);
+    }
+
+    /**
+     * 创建卸载请求
+     */
+    public static ModificationActionPacket uninstall(String modificationId) {
+        return new ModificationActionPacket(Action.UNINSTALL, null, modificationId);
+    }
+
+    /**
+     * 创建启用/停用切换请求
+     */
+    public static ModificationActionPacket toggle(String modificationId) {
+        return new ModificationActionPacket(Action.TOGGLE, null, modificationId);
+    }
+}
