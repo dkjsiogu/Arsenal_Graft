@@ -3,7 +3,21 @@
   "description": "按住攻击键时，按实体分配机械臂并按冷却攻击",
   "slotType": "HEAD",
   "maxInstallCount": 1,
+  "requirements": [
+    { "item": "minecraft:redstone", "count": 8 },
+    { "item": "minecraft:compass", "count": 1 }
+  ],
   "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "actuator",
+    "resources": {
+      "neural_capacity": 3
+    },
+    "listens": ["target_lock", "free_limb", "stored_impact", "combat_stance"],
+    "outputs": ["attack_request", "secondary_attack", "heat"]
+  },
   "components": [
     {
       "type": "auto_attack",

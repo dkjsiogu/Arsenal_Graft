@@ -3,8 +3,23 @@
   "description": "虚相魔法臂：背后悬浮法术书，并以魔法线连接本体手部施法",
   "slotType": "BACK",
   "maxInstallCount": 1,
+  "requirements": [
+    { "item": "minecraft:amethyst_shard", "count": 8 },
+    { "item": "minecraft:ender_pearl", "count": 2 }
+  ],
   "requiresAxiomCore": false,
   "requires": ["irons_spellbooks"],
+  "body": {
+    "route": "magic",
+    "stage": "late",
+    "role": "actuator",
+    "resources": {
+      "neural_capacity": 2,
+      "arcane_stability": 5
+    },
+    "listens": ["target_lock", "cast_request", "spell_channel_ready"],
+    "outputs": ["spell_signature", "arcane_pressure"]
+  },
   "components": [
     {
       "type": "inventory",

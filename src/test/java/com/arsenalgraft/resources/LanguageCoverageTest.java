@@ -1,5 +1,8 @@
 package com.arsenalgraft.resources;
 
+import com.arsenalgraft.body.BodyRoute;
+import com.arsenalgraft.body.BodyStage;
+import com.arsenalgraft.client.gui.panel.BodyRouteGuide;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
@@ -42,6 +45,25 @@ class LanguageCoverageTest {
 
         assertTrue(zh.containsAll(usedKeys), () -> "zh_cn missing: " + missing(usedKeys, zh));
         assertTrue(en.containsAll(usedKeys), () -> "en_us missing: " + missing(usedKeys, en));
+    }
+
+    @Test
+    void routeGrowthGoalKeysExistInBothLanguages() throws IOException {
+        Set<String> expected = new TreeSet<>();
+        for (BodyRoute route : BodyRoute.values()) {
+            if (!BodyRouteGuide.hasGoals(route)) {
+                continue;
+            }
+            for (BodyStage stage : BodyRouteGuide.GOAL_STAGES) {
+                expected.add(BodyRouteGuide.goalKey(route, stage));
+                expected.add(BodyRouteGuide.acquisitionKey(route, stage));
+            }
+        }
+
+        Set<String> zh = languageKeys("zh_cn");
+        Set<String> en = languageKeys("en_us");
+        assertTrue(zh.containsAll(expected), () -> "zh_cn missing route guide keys: " + missing(expected, zh));
+        assertTrue(en.containsAll(expected), () -> "en_us missing route guide keys: " + missing(expected, en));
     }
 
     private static Set<String> languageKeys(String language) throws IOException {

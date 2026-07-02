@@ -3,7 +3,29 @@
   "description": "综合改造：异质移植臂+咒核导管，战斗与施法兼备",
   "slotType": "TORSO",
   "maxInstallCount": 1,
+  "requirements": [
+    { "item": "minecraft:nether_star", "count": 1 },
+    { "item": "minecraft:echo_shard", "count": 2 },
+    { "item": "minecraft:netherite_ingot", "count": 1 }
+  ],
   "requiresAxiomCore": true,
+  "body": {
+    "route": "hybrid",
+    "stage": "endgame",
+    "role": "actuator",
+    "resources": {
+      "neural_capacity": 3,
+      "structural_load": 5,
+      "metabolic_load": 2,
+      "arcane_stability": 4
+    },
+    "governors": {
+      "heat": 1,
+      "arcane_pressure": 1
+    },
+    "listens": ["target_lock", "attack_request", "cast_request", "spell_signature"],
+    "outputs": ["free_limb", "secondary_attack", "spell_signature", "heat", "arcane_pressure"]
+  },
   "components": [
     {
       "type": "heterograft",

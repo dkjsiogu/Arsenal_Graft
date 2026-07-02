@@ -7,11 +7,18 @@ import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
+import com.arsenalgraft.body.BodyHostType;
+import com.arsenalgraft.body.BodySignal;
+import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.component.impl.InventoryComponent;
+import com.arsenalgraft.combat.BodyThreatPredictionHandler;
+import com.arsenalgraft.combat.CombatIntelligenceController;
 import com.arsenalgraft.combat.MagicTargetingController;
+import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import com.arsenalgraft.integration.spell.SpellBridge;
 import com.arsenalgraft.network.MagicTargetingPacket;
 import com.arsenalgraft.network.OpenModificationConfigPacket;
+import com.arsenalgraft.network.SelectBodyHostPacket;
 import com.arsenalgraft.network.SyncModificationDataPacket;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.CameraType;
@@ -27,10 +34,14 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -53,7 +64,21 @@ public final class VoidAspectAutoShot {
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "hex_core_echo_chamber");
     private static final ResourceLocation MAGIC_TARGETING =
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "arcane_targeting_circuit");
+    private static final ResourceLocation SHIELD_ARM =
+            ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "shield_arm");
+    private static final ResourceLocation KINETIC_RESERVOIR =
+            ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "kinetic_reservoir");
+    private static final ResourceLocation MECHANICAL_ARM =
+            ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "mechanical_arm");
+    private static final ResourceLocation COMBAT_INTELLIGENCE =
+            ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "combat_intelligence");
     private static final String QUICK_PLAY_WORLD = System.getProperty("arsenalgraft.quickPlaySingleplayer", "");
+    private static final int VALIDATION_BASE_X = 8;
+    private static final int VALIDATION_BASE_Y = 96;
+    private static final int VALIDATION_BASE_Z = 8;
+    private static final float VALIDATION_BODY_YAW = 210.0f;
+    private static final float VALIDATION_PITCH = 10.0f;
+    private static final int MELEE_VALIDATION_SPAWN_DELAY_TICKS = 12;
     private static int menuTicks = 0;
     private static int ticks = -1;
     private static boolean done = false;
@@ -70,6 +95,8 @@ public final class VoidAspectAutoShot {
     private static UUID serverEchoSlotId = null;
     private static UUID clientMagicTargetingSlotId = null;
     private static UUID serverMagicTargetingSlotId = null;
+    private static final List<UUID> clientDefenseSlotIds = new ArrayList<>();
+    private static final List<UUID> serverDefenseSlotIds = new ArrayList<>();
     private static List<ItemStack> clientInventorySnapshot = null;
     private static List<ItemStack> serverInventorySnapshot = null;
     private static final List<Integer> spawnedTargetIds = new ArrayList<>();
@@ -80,6 +107,17 @@ public final class VoidAspectAutoShot {
     private static String originalLanguage = null;
     private static Float originalServerMana = null;
     private static Map<String, Object> originalServerCooldowns = null;
+    private static BodyHostType originalClientHostType = null;
+    private static BodyHostType originalServerHostType = null;
+    private static boolean hostSelectionSeeded = false;
+    private static boolean defenseSignalValidated = false;
+    private static boolean projectileDefenseValidated = false;
+    private static int defenseValidationTargetId = -1;
+    private static int defenseProjectileId = -1;
+    private static int defenseValidationStartedTick = -1;
+    private static int meleeValidationAttackerId = -1;
+    private static int meleeValidationStartedTick = -1;
+    private static int meleeValidationSpawnTick = -1;
 
     private VoidAspectAutoShot() {
     }
@@ -102,7 +140,7 @@ public final class VoidAspectAutoShot {
         }
         try {
             captureOptions(mc);
-            if (ticks < 60) {
+            if (ticks < 42) {
                 setClientValidationView(mc);
             }
             ticks++;
@@ -110,6 +148,7 @@ public final class VoidAspectAutoShot {
                 ensurePreviewVoidAspect(mc);
                 ensurePreviewEchoChamber(mc);
                 ensurePreviewMagicTargeting(mc);
+                ensurePreviewDefenseChain(mc);
             }
             if (ticks == 20) {
                 mc.setScreen(null);
@@ -122,50 +161,149 @@ public final class VoidAspectAutoShot {
                 setValidationEnvironment(mc);
                 mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
             }
+            if (ticks == 44) {
+                prepareThirdPersonGameplayCapture(mc, 0.0f);
+            }
+            if (ticks == 54) {
+                prepareThirdPersonGameplayCapture(mc, 0.0f);
+            }
             if (ticks == 55) {
                 grab(mc, "void_aspect_back");
             }
-            if (ticks == 64) {
+            if (ticks == 62) {
+                prepareThirdPersonGameplayCapture(mc, -45.0f);
+            }
+            if (ticks == 71) {
+                prepareThirdPersonGameplayCapture(mc, -45.0f);
+            }
+            if (ticks == 72) {
+                grab(mc, "void_aspect_rear_left");
+            }
+            if (ticks == 79) {
+                prepareThirdPersonGameplayCapture(mc, 45.0f);
+            }
+            if (ticks == 88) {
+                prepareThirdPersonGameplayCapture(mc, 45.0f);
+            }
+            if (ticks == 89) {
+                grab(mc, "void_aspect_rear_right");
+            }
+            if (ticks == 96) {
+                prepareThirdPersonGameplayCapture(mc, -90.0f);
+            }
+            if (ticks == 105) {
+                prepareThirdPersonGameplayCapture(mc, -90.0f);
+            }
+            if (ticks == 106) {
+                grab(mc, "void_aspect_side_left");
+            }
+            if (ticks == 113) {
+                prepareThirdPersonGameplayCapture(mc, 90.0f);
+            }
+            if (ticks == 122) {
+                prepareThirdPersonGameplayCapture(mc, 90.0f);
+            }
+            if (ticks == 123) {
+                grab(mc, "void_aspect_side_right");
+            }
+            if (ticks == 130) {
+                prepareThirdPersonGameplayCapture(mc, 180.0f);
+            }
+            if (ticks == 139) {
+                prepareThirdPersonGameplayCapture(mc, 180.0f);
+            }
+            if (ticks == 140) {
+                grab(mc, "void_aspect_front");
+            }
+            if (ticks == 148) {
+                setClientValidationView(mc);
+            }
+            if (ticks == 160) {
                 targetingPitchBefore = mc.player.getXRot();
                 targetingYawBefore = mc.player.getYRot();
                 ArsenalGraft.LOGGER.info("[voidAspectAutoShot] sending real magic targeting hold packet for validation");
                 PacketDistributor.sendToServer(MagicTargetingPacket.create(-1, true, true, false));
             }
-            if (ticks == 76) {
+            if (ticks == 171) {
+                prepareThirdPersonGameplayCapture(mc, 0.0f);
+            }
+            if (ticks == 172) {
                 grab(mc, "void_aspect_targeting");
             }
-            if (ticks == 80) {
+            if (ticks == 176) {
                 assertViewUnchanged(mc);
             }
-            if (ticks == 84) {
+            if (ticks == 180) {
                 PacketDistributor.sendToServer(MagicTargetingPacket.createRelease());
             }
-            if (ticks == 90) {
+            if (ticks == 184) {
+                startDefenseSignalValidation(mc);
+            }
+            if (ticks >= 185 && ticks <= 212) {
+                pollDefenseSignalValidation(mc);
+            }
+            if (ticks == 213 && !defenseSignalValidated) {
+                throw new IllegalStateException("[voidAspectAutoShot] 盾臂预判验收失败: 服务端未在命中前格挡箭矢");
+            }
+            if (ticks == 188) {
                 mc.options.setCameraType(CameraType.FIRST_PERSON);
                 mc.options.hideGui = false;
                 mc.options.fov().set(70);
             }
-            if (ticks == 100) {
+            if (ticks == 198) {
                 mc.options.hideGui = false;
             }
-            if (ticks == 118) {
+            if (ticks == 215) {
+                prepareFirstPersonGameplayCapture(mc);
+            }
+            if (ticks == 216) {
                 grab(mc, "void_aspect_first_person");
             }
-            if (ticks == 138) {
+            if (ticks == 232) {
+                selectValidationHost(mc);
+            }
+            if (ticks == 236) {
                 mc.options.hideGui = false;
+                ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.HOSTS);
+            }
+            if (ticks == 276) {
+                grab(mc, "void_aspect_hosts");
+            }
+            if (ticks == 286) {
+                mc.options.hideGui = false;
+                ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.MECHANICAL);
+            }
+            if (ticks == 326) {
+                grab(mc, "void_aspect_mechanical");
+            }
+            if (ticks == 336) {
                 ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.MAGIC);
             }
-            if (ticks == 178) {
+            if (ticks == 376) {
                 grab(mc, "void_aspect_magic");
             }
-            if (ticks == 188) {
+            if (ticks == 386) {
+                ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.CATALOG);
+            }
+            if (ticks == 426) {
+                grab(mc, "void_aspect_catalog");
+            }
+            if (ticks == 436) {
                 openVoidAspectConfig(mc);
             }
-            if (ticks == 228) {
+            if (ticks == 550) {
                 grab(mc, "void_aspect_config");
+            }
+            if (ticks >= 558 && ticks <= 566) {
+                driveInertiaValidationMotion(mc, ticks - 558);
+            }
+            if (ticks == 567) {
+                grab(mc, "void_aspect_inertia_turn");
+            }
+            if (ticks == 574) {
                 finish(mc);
             }
-            if (ticks > 260) {
+            if (ticks > 620) {
                 ArsenalGraft.LOGGER.warn("[voidAspectAutoShot] timed out");
                 finish(mc);
             }
@@ -346,6 +484,57 @@ public final class VoidAspectAutoShot {
         }
     }
 
+    private static void ensurePreviewDefenseChain(Minecraft mc) {
+        if (mc.player != null) {
+            installDefenseModification(mc.player, SHIELD_ARM, "client shield arm", clientDefenseSlotIds);
+            installDefenseModification(mc.player, KINETIC_RESERVOIR, "client kinetic reservoir", clientDefenseSlotIds);
+            installDefenseModification(mc.player, MECHANICAL_ARM, "client mechanical arm", clientDefenseSlotIds);
+            installDefenseModification(mc.player, COMBAT_INTELLIGENCE, "client combat intelligence", clientDefenseSlotIds);
+            seedTemporaryMechanicalWeapon(mc.player, clientDefenseSlotIds, "client");
+        }
+        if (mc.getSingleplayerServer() == null || mc.player == null) {
+            return;
+        }
+        ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+        if (serverPlayer == null) {
+            return;
+        }
+        installDefenseModification(serverPlayer, SHIELD_ARM, "server shield arm", serverDefenseSlotIds);
+        installDefenseModification(serverPlayer, KINETIC_RESERVOIR, "server kinetic reservoir", serverDefenseSlotIds);
+        installDefenseModification(serverPlayer, MECHANICAL_ARM, "server mechanical arm", serverDefenseSlotIds);
+        installDefenseModification(serverPlayer, COMBAT_INTELLIGENCE, "server combat intelligence", serverDefenseSlotIds);
+        seedTemporaryMechanicalWeapon(serverPlayer, serverDefenseSlotIds, "server");
+        MechanicalArmWeaponCache.invalidate(serverPlayer.getUUID());
+        PacketDistributor.sendToPlayer(serverPlayer, SyncModificationDataPacket.fromPlayer(serverPlayer));
+    }
+
+    private static void installDefenseModification(Player player, ResourceLocation templateId, String label,
+                                                   List<UUID> installedSlots) {
+        if (findModification(player, templateId) != null) {
+            return;
+        }
+        InstalledModification installed = installModification(player, templateId, label);
+        if (installed != null) {
+            installedSlots.add(installed.getSlotId());
+        }
+    }
+
+    private static void seedTemporaryMechanicalWeapon(Player player, List<UUID> installedSlots, String side) {
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        for (UUID slotId : installedSlots) {
+            InstalledModification modification = data.getModification(slotId);
+            if (modification == null || !MECHANICAL_ARM.equals(modification.getTemplateId())) {
+                continue;
+            }
+            if (modification.getComponent(InventoryComponent.TYPE) instanceof InventoryComponent inventory
+                    && inventory.getSlotCount() > 0) {
+                inventory.setItemUnchecked(0, new ItemStack(Items.DIAMOND_SWORD));
+                ArsenalGraft.LOGGER.info("[voidAspectAutoShot] seeded {} temporary mechanical arm with diamond sword",
+                        side);
+            }
+        }
+    }
+
     @Nullable
     private static InstalledModification installModification(Player player, ResourceLocation templateId, String label) {
         ModificationTemplate template = ModificationRegistry.getTemplate(templateId);
@@ -461,10 +650,73 @@ public final class VoidAspectAutoShot {
     }
 
     private static void setClientValidationView(Minecraft mc) {
-        mc.player.setXRot(10.0f);
-        mc.player.setYRot(210.0f);
-        mc.player.yBodyRot = 210.0f;
-        mc.player.yHeadRot = 210.0f;
+        setValidationView(mc, VALIDATION_BODY_YAW, VALIDATION_BODY_YAW, VALIDATION_PITCH);
+    }
+
+    private static void prepareThirdPersonGameplayCapture(Minecraft mc, float cameraYawOffset) {
+        mc.setScreen(null);
+        mc.options.hideGui = true;
+        mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        mc.options.fov().set(55);
+        setOrbitValidationView(mc, cameraYawOffset);
+    }
+
+    private static void prepareFirstPersonGameplayCapture(Minecraft mc) {
+        mc.setScreen(null);
+        mc.options.hideGui = false;
+        mc.options.setCameraType(CameraType.FIRST_PERSON);
+        mc.options.fov().set(70);
+        setClientValidationView(mc);
+    }
+
+    private static void setOrbitValidationView(Minecraft mc, float cameraYawOffset) {
+        setValidationView(mc, VALIDATION_BODY_YAW + cameraYawOffset, VALIDATION_BODY_YAW, VALIDATION_PITCH);
+    }
+
+    private static void setValidationView(Minecraft mc, float cameraYaw, float bodyYaw, float pitch) {
+        mc.player.setXRot(pitch);
+        mc.player.setYRot(cameraYaw);
+        mc.player.yBodyRot = bodyYaw;
+        mc.player.yHeadRot = bodyYaw;
+    }
+
+    private static void driveInertiaValidationMotion(Minecraft mc, int step) {
+        if (step == 0) {
+            ArsenalGraft.LOGGER.info("[voidAspectAutoShot] driving Void Aspect book inertia validation");
+        }
+        mc.setScreen(null);
+        mc.options.hideGui = true;
+        mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+        mc.options.fov().set(55);
+        double[] lateralOffsets = {0.0, 0.24, 0.54, 0.86, 1.04, 0.88, 0.58, 0.30, 0.10};
+        float[] yawOffsets = {0.0f, 10.0f, 26.0f, 42.0f, 28.0f, 12.0f, -4.0f, -12.0f, -6.0f};
+        int clamped = Math.max(0, Math.min(step, lateralOffsets.length - 1));
+        double yawRad = Math.toRadians(VALIDATION_BODY_YAW);
+        double rightX = -Math.cos(yawRad);
+        double rightZ = -Math.sin(yawRad);
+        double lateral = lateralOffsets[clamped];
+        float yaw = VALIDATION_BODY_YAW + yawOffsets[clamped];
+        moveValidationPlayer(mc,
+                VALIDATION_BASE_X + 0.5 + rightX * lateral,
+                VALIDATION_BASE_Y,
+                VALIDATION_BASE_Z + 0.5 + rightZ * lateral,
+                yaw,
+                VALIDATION_PITCH);
+    }
+
+    private static void moveValidationPlayer(Minecraft mc, double x, double y, double z, float yaw, float pitch) {
+        if (mc.player == null) {
+            return;
+        }
+        if (mc.getSingleplayerServer() != null) {
+            ServerLevel overworld = mc.getSingleplayerServer().overworld();
+            ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+            if (serverPlayer != null) {
+                serverPlayer.teleportTo(overworld, x, y, z, yaw, pitch);
+            }
+        }
+        mc.player.setPos(x, y, z);
+        setValidationView(mc, yaw, yaw, pitch);
     }
 
     private static void assertViewUnchanged(Minecraft mc) {
@@ -484,6 +736,171 @@ public final class VoidAspectAutoShot {
         ArsenalGraft.LOGGER.info("[voidAspectAutoShot] verified {} concurrent Void Aspect channels", castCount);
     }
 
+    private static void startDefenseSignalValidation(Minecraft mc) {
+        if (defenseSignalValidated || defenseProjectileId >= 0
+                || mc.getSingleplayerServer() == null || mc.player == null) {
+            return;
+        }
+        ServerLevel level = mc.getSingleplayerServer().overworld();
+        ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+        if (serverPlayer == null) {
+            return;
+        }
+        cleanupValidationTargets(mc);
+        Mob target = spawnValidationTarget(level,
+                VALIDATION_BASE_X + 1.5, VALIDATION_BASE_Y, VALIDATION_BASE_Z + 1.5,
+                "蓄压目标");
+        Mob shooter = spawnValidationTarget(level,
+                VALIDATION_BASE_X - 4.5, VALIDATION_BASE_Y, VALIDATION_BASE_Z + 1.5,
+                "预判射手");
+        defenseValidationTargetId = target.getId();
+        defenseProjectileId = firePredictedValidationArrowAtPlayer(serverPlayer, shooter);
+        defenseValidationStartedTick = ticks;
+    }
+
+    private static void pollDefenseSignalValidation(Minecraft mc) {
+        if (defenseSignalValidated || defenseProjectileId < 0
+                || mc.getSingleplayerServer() == null || mc.player == null) {
+            return;
+        }
+        ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+        if (serverPlayer == null) {
+            return;
+        }
+        if (projectileDefenseValidated) {
+            pollMeleeSignalValidation(mc, serverPlayer);
+            return;
+        }
+        if (!BodyThreatPredictionHandler.wasPredictedProjectile(serverPlayer, defenseProjectileId)) {
+            if (defenseValidationStartedTick >= 0 && ticks - defenseValidationStartedTick > 24) {
+                throw new IllegalStateException("[voidAspectAutoShot] 盾臂预判验收失败: projectile="
+                        + defenseProjectileId + " 未被预判扫描器处理");
+            }
+            return;
+        }
+
+        double storedImpact = PlayerBodySignalRuntime.network(serverPlayer)
+                .read(BodySignal.STORED_IMPACT)
+                .map(value -> value.strength())
+                .orElse(0.0);
+        if (storedImpact <= 0.0) {
+            throw new IllegalStateException("[voidAspectAutoShot] 盾臂/蓄压器预判验收失败: 未产生 stored_impact");
+        }
+        LivingEntity target = null;
+        if (defenseValidationTargetId >= 0) {
+            var entity = serverPlayer.serverLevel().getEntity(defenseValidationTargetId);
+            if (entity instanceof LivingEntity living && living.isAlive()) {
+                target = living;
+            }
+        }
+        if (target == null) {
+            throw new IllegalStateException("[voidAspectAutoShot] 机械臂验收失败: 蓄压目标丢失");
+        }
+
+        float healthBefore = target.getHealth();
+        CombatIntelligenceController.handlePrimaryAttack(serverPlayer, target);
+        double storedAfterAttack = PlayerBodySignalRuntime.network(serverPlayer)
+                .read(BodySignal.STORED_IMPACT)
+                .map(value -> value.strength())
+                .orElse(0.0);
+        if (storedAfterAttack > 0.0) {
+            throw new IllegalStateException("[voidAspectAutoShot] 机械臂验收失败: stored_impact 未被消费");
+        }
+        float damage = Math.max(0.0F, healthBefore - target.getHealth());
+        if (damage <= 0.0F) {
+            throw new IllegalStateException("[voidAspectAutoShot] 机械臂验收失败: 蓄压攻击未造成伤害");
+        }
+
+        projectileDefenseValidated = true;
+        ArsenalGraft.LOGGER.info("[voidAspectAutoShot] verified predicted projectile shield/kinetic/mechanical chain "
+                + "projectile={} storedImpact={} damage={}", defenseProjectileId, storedImpact, damage);
+        meleeValidationSpawnTick = ticks + MELEE_VALIDATION_SPAWN_DELAY_TICKS;
+        ArsenalGraft.LOGGER.info("[voidAspectAutoShot] scheduled predicted melee validation at tick {}",
+                meleeValidationSpawnTick);
+    }
+
+    private static void startMeleeSignalValidation(Minecraft mc, ServerPlayer serverPlayer) {
+        ServerLevel level = serverPlayer.serverLevel();
+        discardSpawnedTargets(level);
+        cleanupExistingValidationTargets(level, VALIDATION_BASE_X, VALIDATION_BASE_Y, VALIDATION_BASE_Z);
+        Mob attacker = spawnValidationTarget(level,
+                serverPlayer.getX() + 1.6, serverPlayer.getY(), serverPlayer.getZ(),
+                "近战预判者");
+        attacker.setTarget(serverPlayer);
+        meleeValidationAttackerId = attacker.getId();
+        meleeValidationStartedTick = ticks;
+        meleeValidationSpawnTick = -1;
+        ArsenalGraft.LOGGER.info("[voidAspectAutoShot] spawned predicted melee validation attacker {}",
+                meleeValidationAttackerId);
+    }
+
+    private static void pollMeleeSignalValidation(Minecraft mc, ServerPlayer serverPlayer) {
+        if (meleeValidationAttackerId < 0) {
+            if (meleeValidationSpawnTick >= 0 && ticks >= meleeValidationSpawnTick) {
+                startMeleeSignalValidation(mc, serverPlayer);
+            }
+            return;
+        }
+        if (!BodyThreatPredictionHandler.wasPredictedAttack(serverPlayer, meleeValidationAttackerId)) {
+            if (meleeValidationStartedTick >= 0 && ticks - meleeValidationStartedTick > 24) {
+                throw new IllegalStateException("[voidAspectAutoShot] 盾臂近战预判验收失败: attacker="
+                        + meleeValidationAttackerId + " 未被预判扫描器处理");
+            }
+            return;
+        }
+
+        double storedImpact = PlayerBodySignalRuntime.network(serverPlayer)
+                .read(BodySignal.STORED_IMPACT)
+                .map(value -> value.strength())
+                .orElse(0.0);
+        if (storedImpact <= 0.0) {
+            throw new IllegalStateException("[voidAspectAutoShot] 盾臂近战预判验收失败: 未产生 stored_impact");
+        }
+        var entity = serverPlayer.serverLevel().getEntity(meleeValidationAttackerId);
+        if (!(entity instanceof LivingEntity attacker) || !attacker.isAlive()) {
+            throw new IllegalStateException("[voidAspectAutoShot] 盾臂近战预判验收失败: 攻击者丢失");
+        }
+
+        float healthBefore = attacker.getHealth();
+        CombatIntelligenceController.handlePrimaryAttack(serverPlayer, attacker);
+        double storedAfterAttack = PlayerBodySignalRuntime.network(serverPlayer)
+                .read(BodySignal.STORED_IMPACT)
+                .map(value -> value.strength())
+                .orElse(0.0);
+        if (storedAfterAttack > 0.0) {
+            throw new IllegalStateException("[voidAspectAutoShot] 近战预判机械臂验收失败: stored_impact 未被消费");
+        }
+        float damage = Math.max(0.0F, healthBefore - attacker.getHealth());
+        if (damage <= 0.0F) {
+            throw new IllegalStateException("[voidAspectAutoShot] 近战预判机械臂验收失败: 蓄压攻击未造成伤害");
+        }
+
+        defenseSignalValidated = true;
+        ArsenalGraft.LOGGER.info("[voidAspectAutoShot] verified predicted melee shield/kinetic/mechanical chain "
+                + "attacker={} storedImpact={} damage={}", meleeValidationAttackerId, storedImpact, damage);
+        attacker.discard();
+        spawnedTargetIds.remove(Integer.valueOf(meleeValidationAttackerId));
+        meleeValidationAttackerId = -1;
+        meleeValidationStartedTick = -1;
+    }
+
+    private static int firePredictedValidationArrowAtPlayer(ServerPlayer player, LivingEntity shooter) {
+        Arrow arrow = EntityType.ARROW.create(player.serverLevel());
+        if (arrow == null) {
+            throw new IllegalStateException("[voidAspectAutoShot] 无法生成防御验证箭矢");
+        }
+        arrow.setOwner(shooter);
+        Vec3 start = new Vec3(player.getX() - 6.0, player.getEyeY(), player.getZ());
+        Vec3 target = player.getBoundingBox().getCenter();
+        Vec3 delta = target.subtract(start);
+        arrow.setPos(start.x, start.y, start.z);
+        arrow.shoot(delta.x, delta.y, delta.z, 1.2F, 0.0F);
+        player.serverLevel().addFreshEntity(arrow);
+        ArsenalGraft.LOGGER.info("[voidAspectAutoShot] launched predicted shield validation arrow {} "
+                + "from {}, {}, {}", arrow.getId(), start.x, start.y, start.z);
+        return arrow.getId();
+    }
+
     private static void openVoidAspectConfig(Minecraft mc) {
         InstalledModification target = findTarget(mc);
         if (target == null) {
@@ -492,6 +909,27 @@ public final class VoidAspectAutoShot {
         }
         PacketDistributor.sendToServer(new OpenModificationConfigPacket(target.getId()));
         ArsenalGraft.LOGGER.info("[voidAspectAutoShot] requested void aspect config screen");
+    }
+
+    private static void selectValidationHost(Minecraft mc) {
+        if (hostSelectionSeeded || mc.player == null) {
+            return;
+        }
+        PlayerModificationData clientData = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        originalClientHostType = clientData.getSelectedBodyHostType();
+        clientData.setSelectedBodyHostType(BodyHostType.MAGIC_GOLEM);
+
+        if (mc.getSingleplayerServer() != null) {
+            ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+            if (serverPlayer != null) {
+                PlayerModificationData serverData = serverPlayer.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+                originalServerHostType = serverData.getSelectedBodyHostType();
+            }
+        }
+        PacketDistributor.sendToServer(new SelectBodyHostPacket(BodyHostType.MAGIC_GOLEM));
+        hostSelectionSeeded = true;
+        ArsenalGraft.LOGGER.info("[voidAspectAutoShot] selected temporary validation body host {}",
+                BodyHostType.MAGIC_GOLEM.id());
     }
 
     private static void setValidationEnvironment(Minecraft mc) {
@@ -508,9 +946,9 @@ public final class VoidAspectAutoShot {
         if (serverPlayer == null) {
             return;
         }
-        int baseX = 8;
-        int baseY = 96;
-        int baseZ = 8;
+        int baseX = VALIDATION_BASE_X;
+        int baseY = VALIDATION_BASE_Y;
+        int baseZ = VALIDATION_BASE_Z;
         cleanupExistingValidationTargets(overworld, baseX, baseY, baseZ);
         for (int x = -4; x <= 4; x++) {
             for (int z = -6; z <= 4; z++) {
@@ -520,23 +958,28 @@ public final class VoidAspectAutoShot {
                 }
             }
         }
-        serverPlayer.teleportTo(overworld, baseX + 0.5, baseY, baseZ + 0.5, 210.0f, 10.0f);
+        serverPlayer.teleportTo(overworld, baseX + 0.5, baseY, baseZ + 0.5,
+                VALIDATION_BODY_YAW, VALIDATION_PITCH);
         prepareServerMagicState(serverPlayer);
         spawnValidationTargets(overworld, baseX, baseY, baseZ);
-        mc.player.setPos(baseX + 0.5, baseY, baseZ + 0.5);
-        mc.player.setYRot(210.0f);
-        mc.player.setXRot(10.0f);
-        mc.player.yBodyRot = 210.0f;
-        mc.player.yHeadRot = 210.0f;
+        moveValidationPlayer(mc, baseX + 0.5, baseY, baseZ + 0.5,
+                VALIDATION_BODY_YAW, VALIDATION_PITCH);
     }
 
     private static void cleanupExistingValidationTargets(ServerLevel level, int baseX, int baseY, int baseZ) {
         AABB area = new AABB(baseX - 8, baseY - 2, baseZ - 8, baseX + 8, baseY + 8, baseZ + 8);
         for (Mob mob : level.getEntitiesOfClass(Mob.class, area)) {
-            if (mob.getCustomName() != null && mob.getCustomName().getString().startsWith("灵视目标")) {
+            if (mob.getCustomName() != null && isValidationTargetName(mob.getCustomName().getString())) {
                 mob.discard();
             }
         }
+    }
+
+    private static boolean isValidationTargetName(String name) {
+        return name.startsWith("灵视目标")
+                || name.equals("蓄压目标")
+                || name.equals("预判射手")
+                || name.equals("近战预判者");
     }
 
     @SuppressWarnings("unchecked")
@@ -576,7 +1019,7 @@ public final class VoidAspectAutoShot {
         spawnValidationTarget(level, baseX + 0.5, baseY, baseZ - 4.5, "灵视目标三");
     }
 
-    private static void spawnValidationTarget(ServerLevel level, double x, double y, double z, String name) {
+    private static Mob spawnValidationTarget(ServerLevel level, double x, double y, double z, String name) {
         Mob mob = EntityType.HUSK.create(level);
         if (mob == null) {
             throw new IllegalStateException("[voidAspectAutoShot] 无法生成魔法目标验证实体");
@@ -589,6 +1032,7 @@ public final class VoidAspectAutoShot {
         spawnedTargetIds.add(mob.getId());
         ArsenalGraft.LOGGER.info("[voidAspectAutoShot] spawned magic targeting validation mob {} at {}, {}, {}",
                 mob.getId(), x, y, z);
+        return mob;
     }
 
     private static void grab(Minecraft mc, String name) {
@@ -652,6 +1096,7 @@ public final class VoidAspectAutoShot {
 
     private static void cleanupPreviewArtifacts(Minecraft mc) {
         if (mc.player != null) {
+            restoreClientHost(mc.player);
             restoreInventorySnapshot(findTarget(mc), clientInventorySnapshot);
             if (clientPreviewSlotId != null) {
                 PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
@@ -668,6 +1113,8 @@ public final class VoidAspectAutoShot {
                 data.uninstallModification(clientMagicTargetingSlotId);
                 clientMagicTargetingSlotId = null;
             }
+            uninstallTemporarySlots(mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA),
+                    clientDefenseSlotIds);
         }
         if (mc.getSingleplayerServer() == null || mc.player == null) {
             return;
@@ -693,7 +1140,37 @@ public final class VoidAspectAutoShot {
             data.uninstallModification(serverMagicTargetingSlotId);
             serverMagicTargetingSlotId = null;
         }
+        uninstallTemporarySlots(serverPlayer.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA),
+                serverDefenseSlotIds);
+        restoreServerHost(serverPlayer);
+        MechanicalArmWeaponCache.invalidate(serverPlayer.getUUID());
         PacketDistributor.sendToPlayer(serverPlayer, SyncModificationDataPacket.fromPlayer(serverPlayer));
+    }
+
+    private static void restoreClientHost(Player player) {
+        if (originalClientHostType == null) {
+            return;
+        }
+        player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                .setSelectedBodyHostType(originalClientHostType);
+        originalClientHostType = null;
+    }
+
+    private static void restoreServerHost(ServerPlayer player) {
+        if (originalServerHostType == null) {
+            return;
+        }
+        player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                .setSelectedBodyHostType(originalServerHostType);
+        PlayerBodySignalRuntime.refreshInstalledLoad(player);
+        originalServerHostType = null;
+    }
+
+    private static void uninstallTemporarySlots(PlayerModificationData data, List<UUID> slotIds) {
+        for (UUID slotId : slotIds) {
+            data.uninstallModification(slotId);
+        }
+        slotIds.clear();
     }
 
     @SuppressWarnings("unchecked")
@@ -731,11 +1208,36 @@ public final class VoidAspectAutoShot {
     }
 
     private static void cleanupValidationTargets(Minecraft mc) {
-        if (spawnedTargetIds.isEmpty() || mc.getSingleplayerServer() == null) {
+        if ((spawnedTargetIds.isEmpty() && defenseProjectileId < 0 && meleeValidationAttackerId < 0)
+                || mc.getSingleplayerServer() == null) {
             spawnedTargetIds.clear();
+            projectileDefenseValidated = false;
+            defenseValidationTargetId = -1;
+            defenseProjectileId = -1;
+            defenseValidationStartedTick = -1;
+            meleeValidationAttackerId = -1;
+            meleeValidationStartedTick = -1;
+            meleeValidationSpawnTick = -1;
             return;
         }
         ServerLevel level = mc.getSingleplayerServer().overworld();
+        discardSpawnedTargets(level);
+        if (defenseProjectileId >= 0) {
+            var projectile = level.getEntity(defenseProjectileId);
+            if (projectile != null) {
+                projectile.discard();
+            }
+        }
+        projectileDefenseValidated = false;
+        defenseValidationTargetId = -1;
+        defenseProjectileId = -1;
+        defenseValidationStartedTick = -1;
+        meleeValidationAttackerId = -1;
+        meleeValidationStartedTick = -1;
+        meleeValidationSpawnTick = -1;
+    }
+
+    private static void discardSpawnedTargets(ServerLevel level) {
         for (int id : spawnedTargetIds) {
             var entity = level.getEntity(id);
             if (entity != null) {

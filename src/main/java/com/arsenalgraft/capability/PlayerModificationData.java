@@ -4,6 +4,8 @@ import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.api.SlotType;
+import com.arsenalgraft.body.BodyHostProfile;
+import com.arsenalgraft.body.BodyHostType;
 import com.arsenalgraft.component.impl.SkillComponent;
 
 import net.minecraft.core.HolderLookup;
@@ -43,6 +45,9 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
     /** 最大改造数量 */
     private int maxModifications = 10;
+
+    /** 当前承载这组身体改造协议的宿主。 */
+    private BodyHostType selectedBodyHost = BodyHostType.PLAYER_BODY;
 
     /** 技能装配槽：有序绑定到技能键 1/2（null 表示未绑定） */
     public static final int SKILL_LOADOUT_SIZE = 2;
@@ -227,6 +232,20 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         this.maxModifications = maxModifications;
     }
 
+    @Nonnull
+    public BodyHostType getSelectedBodyHostType() {
+        return selectedBodyHost;
+    }
+
+    public void setSelectedBodyHostType(@Nonnull BodyHostType selectedBodyHost) {
+        this.selectedBodyHost = Objects.requireNonNull(selectedBodyHost, "selectedBodyHost");
+    }
+
+    @Nonnull
+    public BodyHostProfile selectedBodyHostProfile() {
+        return BodyHostProfile.forType(selectedBodyHost);
+    }
+
     // ==================== 技能装配 ====================
 
     /**
@@ -327,6 +346,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         }
 
         tag.putInt("MaxModifications", maxModifications);
+        tag.putString("SelectedBodyHost", selectedBodyHost.id());
 
         // 序列化技能装配（定长，空槽写空串）
         ListTag loadoutList = new ListTag();
@@ -358,6 +378,15 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         maxModifications = tag.getInt("MaxModifications");
         if (maxModifications <= 0) {
             maxModifications = 10;
+        }
+
+        selectedBodyHost = BodyHostType.PLAYER_BODY;
+        if (tag.contains("SelectedBodyHost", Tag.TAG_STRING)) {
+            try {
+                selectedBodyHost = BodyHostType.fromId(tag.getString("SelectedBodyHost"));
+            } catch (IllegalArgumentException e) {
+                LOGGER.warn("跳过无效身体宿主ID: {}", tag.getString("SelectedBodyHost"));
+            }
         }
 
         // 反序列化技能装配

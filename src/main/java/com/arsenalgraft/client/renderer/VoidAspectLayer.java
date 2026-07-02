@@ -12,7 +12,6 @@ import com.arsenalgraft.integration.spell.SpellBridge;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
@@ -58,72 +57,64 @@ public class VoidAspectLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
         poseStack.pushPose();
         getParentModel().body.translateAndRotate(poseStack);
         int bookCount = target.books().size();
-        float windPitch = MechanicalArmInertia.pitch(player.getId(), partialTicks);
-        float windYaw = MechanicalArmInertia.yaw(player.getId(), partialTicks);
-        Vector3f hub = backHubAnchor(ageInTicks, windPitch, windYaw);
-        Vector3f wrist = castingWristAnchor(getParentModel());
-        VoidAspectColorLoader.Color selectedColor = null;
+        Vector3f backRelay = backRelayAnchor(bookCount);
+        VoidAspectColorLoader.Color relayColor = null;
+        long gameTime = player.level().getGameTime();
         for (int i = 0; i < bookCount; i++) {
             BookTarget book = target.books().get(i);
-            Vector3f anchor = bookAnchor(i, bookCount, ageInTicks, windPitch, windYaw);
+            VoidAspectBookInertia.Motion motion = VoidAspectBookInertia.motion(player.getId(), i, bookCount,
+                    partialTicks);
+            Vector3f baseAnchor = bookAnchor(i, bookCount, motion);
+            Vec3 targetPos = VoidAspectTargetingState.targetFor(player.getId(), book.slot());
+            TargetLook rawLook = targetLook(player, partialTicks, baseAnchor, targetPos);
+            VoidAspectBookInertia.Aim aim = VoidAspectBookInertia.aim(player.getId(), book.slot(),
+                    rawLook.yawDegrees(), rawLook.pitchDegrees(), rawLook.strength(), gameTime, partialTicks);
+            TargetLook targetLook = new TargetLook(aim.yawDegrees(), aim.pitchDegrees(), aim.strength());
+            VoidAspectCastingPose.Pose castPose = VoidAspectCastingPose.resolve(i, bookCount, baseAnchor,
+                    targetLook.strength(), book.selected(), ageInTicks);
+            Vector3f anchor = castPose.anchor();
             Vector3f beamStart = new Vector3f(anchor).add(0.0f, 0.12f, -0.035f);
-            Vector3f bookControl = bookToHubControl(i, bookCount, beamStart, hub);
-            float channelAge = ageInTicks + i * 13.0f;
-            float channelAlpha = book.selected() ? 1.0f : 0.56f;
-            VoidAspectBeamRenderer.render(poseStack, buffer, beamStart, bookControl, hub, book.color(),
-                    channelAlpha, channelAge, book.selected() ? 0.028f : 0.016f);
-            VoidAspectBeamRenderer.renderMoteChain(poseStack, buffer, beamStart, bookControl, hub, book.color(),
-                    book.selected() ? 1.0f : 0.62f, ageInTicks + i * 17.0f,
-                    book.selected() ? 0.044f : 0.024f);
-            VoidAspectBeamRenderer.renderGlyph(poseStack, buffer, beamStart, book.color(),
-                    book.selected() ? 0.96f : 0.56f, book.selected() ? 0.070f : 0.046f,
-                    ageInTicks, i * 0.72f);
-            if (book.selected()) {
-                selectedColor = book.color();
-                Vector3f handControl = hubToWristControl(hub, wrist);
-                VoidAspectBeamRenderer.render(poseStack, buffer, hub, handControl, wrist, book.color(),
-                        1.0f, ageInTicks + i * 13.0f + 5.0f, 0.030f);
-                VoidAspectBeamRenderer.renderMoteChain(poseStack, buffer, hub, handControl, wrist, book.color(),
-                        1.0f, ageInTicks + i * 17.0f, 0.050f);
+            boolean sel = book.selected();
+            float age = ageInTicks + i * 13.0f;
+            Vector3f backControl = backControl(beamStart, backRelay, motion.beamSlack());
+            VoidAspectBeamRenderer.render(poseStack, buffer, beamStart, backControl, backRelay,
+                    book.color(), castPose.beamAlpha(), age, castPose.beamWidth());
+            if (castPose.moteAlpha() > 0.0f) {
+                if (sel || relayColor == null) {
+                    relayColor = book.color();
+                }
+                VoidAspectBeamRenderer.renderMoteChain(poseStack, buffer, beamStart, backControl, backRelay,
+                        book.color(), castPose.moteAlpha(), ageInTicks + i * 17.0f, castPose.moteSize());
             }
+            VoidAspectBeamRenderer.renderGlyph(poseStack, buffer, beamStart, book.color(),
+                    castPose.glyphAlpha(), castPose.glyphSize(), ageInTicks, i * 0.72f);
         }
-        if (selectedColor != null) {
-            VoidAspectBeamRenderer.renderNode(poseStack, buffer, hub, selectedColor, 1.0f, 0.080f, ageInTicks);
-            VoidAspectBeamRenderer.renderNode(poseStack, buffer, wrist, selectedColor, 1.0f, 0.064f,
-                    ageInTicks + 7.0f);
-            VoidAspectBeamRenderer.renderGlyph(poseStack, buffer, hub, selectedColor, 1.0f, 0.108f,
-                    ageInTicks, 0.25f);
-            VoidAspectBeamRenderer.renderGlyph(poseStack, buffer, wrist, selectedColor, 0.92f, 0.078f,
+        if (relayColor != null) {
+            VoidAspectBeamRenderer.renderNode(poseStack, buffer, backRelay, relayColor, 0.76f, 0.060f,
+                    ageInTicks);
+            VoidAspectBeamRenderer.renderGlyph(poseStack, buffer, backRelay, relayColor, 0.74f, 0.074f,
                     ageInTicks + 5.0f, 0.55f);
         }
         for (int i = 0; i < bookCount; i++) {
             BookTarget book = target.books().get(i);
-            Vector3f anchor = bookAnchor(i, bookCount, ageInTicks, windPitch, windYaw);
+            VoidAspectBookInertia.Motion motion = VoidAspectBookInertia.motion(player.getId(), i, bookCount,
+                    partialTicks);
+            Vector3f baseAnchor = bookAnchor(i, bookCount, motion);
             Vec3 targetPos = VoidAspectTargetingState.targetFor(player.getId(), book.slot());
-            TargetLook targetLook = targetLook(player, partialTicks, anchor, targetPos);
+            TargetLook rawLook = targetLook(player, partialTicks, baseAnchor, targetPos);
+            VoidAspectBookInertia.Aim aim = VoidAspectBookInertia.aim(player.getId(), book.slot(),
+                    rawLook.yawDegrees(), rawLook.pitchDegrees(), rawLook.strength(), gameTime, partialTicks);
+            TargetLook targetLook = new TargetLook(aim.yawDegrees(), aim.pitchDegrees(), aim.strength());
+            VoidAspectCastingPose.Pose castPose = VoidAspectCastingPose.resolve(i, bookCount, baseAnchor,
+                    targetLook.strength(), book.selected(), ageInTicks);
+            Vector3f anchor = castPose.anchor();
             poseStack.pushPose();
             poseStack.translate(anchor.x, anchor.y, anchor.z);
             VoidAspectBookRenderer.renderBackHoverBook(poseStack, buffer, packedLight, book.stack(),
-                    ageInTicks + i * 9.0f, book.selected() ? 0.55f : 0.46f,
-                    bookYaw(i, bookCount), lookYaw(anchor, wrist), targetLook.yawDegrees(),
-                    targetLook.pitchDegrees(), targetLook.strength(), windPitch, windYaw, book.selected());
+                    castPose.bookScale(), bookYaw(i, bookCount), targetLook.yawDegrees(),
+                    targetLook.pitchDegrees(), targetLook.strength(), motion, book.selected());
             poseStack.popPose();
         }
-        poseStack.popPose();
-    }
-
-    public static void renderFirstPersonHand(PoseStack poseStack, MultiBufferSource buffer,
-                                             AbstractClientPlayer player, float ageInTicks) {
-        VoidAspectRenderTarget target = find(player);
-        if (target == null) {
-            return;
-        }
-
-        poseStack.pushPose();
-        VoidAspectBeamRenderer.render(poseStack, buffer,
-                new Vector3f(0.24f, -0.18f, -0.34f),
-                new Vector3f(0.60f, -0.56f, -0.42f),
-                target.books().getFirst().color(), 0.62f, ageInTicks, 0.022f);
         poseStack.popPose();
     }
 
@@ -185,73 +176,33 @@ public class VoidAspectLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
         return books;
     }
 
-    private static Vector3f bookAnchor(int index, int count, float ageInTicks, float windPitch, float windYaw) {
+    private static Vector3f bookAnchor(int index, int count, VoidAspectBookInertia.Motion motion) {
         if (count <= 1) {
-            return MechanicalArmKinematics.workToVanillaBodyModel(windBookPosition(
-                    new Vector3f(-0.22f, 0.90f, 0.52f), index, ageInTicks, windPitch, windYaw));
+            return MechanicalArmKinematics.workToVanillaBodyModel(
+                    new Vector3f(0.0f, 1.02f, 0.90f).add(motion.offset()));
         }
         float center = (count - 1) * 0.5f;
-        float spread = 0.66f;
-        float x = -0.22f + (index - center) * spread;
-        float y = 0.90f + (Math.abs(index - center) > 0.25f ? -0.02f : 0.04f);
-        float z = 0.52f + Math.abs(index - center) * 0.05f;
-        return MechanicalArmKinematics.workToVanillaBodyModel(windBookPosition(
-                new Vector3f(x, y, z), index, ageInTicks, windPitch, windYaw));
+        float lane = index - center;
+        float absLane = Math.abs(lane);
+        float spread = count >= 3 ? 0.96f : 0.82f;
+        float x = lane * spread;
+        float y = 1.08f + (absLane < 0.25f ? 0.74f : 0.05f);
+        float z = 1.12f + (absLane < 0.25f ? 0.52f : 0.10f);
+        return MechanicalArmKinematics.workToVanillaBodyModel(new Vector3f(x, y, z).add(motion.offset()));
     }
 
-    private static Vector3f windBookPosition(Vector3f base, int index, float ageInTicks,
-                                             float windPitch, float windYaw) {
-        float phase = ageInTicks * 0.055f + index * 2.17f;
-        float slow = ageInTicks * 0.019f + index * 1.31f;
-        return base.add(
-                (float) Math.sin(phase) * 0.045f - windYaw * 0.10f,
-                (float) Math.sin(slow) * 0.050f + (float) Math.cos(phase * 0.7f) * 0.018f,
-                (float) Math.cos(phase) * 0.030f + windPitch * 0.12f
-        );
+    private static Vector3f backRelayAnchor(int bookCount) {
+        float extraRows = Math.max(0.0f, (bookCount - 1) * 0.012f);
+        return MechanicalArmKinematics.workToVanillaBodyModel(new Vector3f(0.0f, 0.34f + extraRows, 0.23f));
     }
 
-    private static Vector3f backHubAnchor(float ageInTicks, float windPitch, float windYaw) {
-        Vector3f base = new Vector3f(0.03f, 0.24f, 0.56f);
-        base.add(
-                (float) Math.sin(ageInTicks * 0.045f) * 0.018f - windYaw * 0.04f,
-                (float) Math.cos(ageInTicks * 0.037f) * 0.015f,
-                windPitch * 0.045f
-        );
-        return MechanicalArmKinematics.workToVanillaBodyModel(base);
-    }
-
-    private static Vector3f castingWristAnchor() {
-        return MechanicalArmKinematics.workToVanillaBodyModel(new Vector3f(0.64f, -0.64f, 0.42f));
-    }
-
-    private static Vector3f castingWristAnchor(PlayerModel<?> model) {
-        ModelPart arm = model.rightArm;
-        Vector3f hand = new Vector3f(-0.35f / 16.0f, 12.3f / 16.0f, -1.2f / 16.0f);
-        hand.rotateZ(arm.zRot);
-        hand.rotateY(arm.yRot);
-        hand.rotateX(arm.xRot);
-        hand.add(arm.x / 16.0f, arm.y / 16.0f, arm.z / 16.0f);
-        hand.add(-0.018f, -0.010f, -0.010f);
-        return hand;
-    }
-
-    private static Vector3f bookToHubControl(int index, int count, Vector3f start, Vector3f end) {
-        float visibleSide = sideForBook(index, count);
-        Vector3f arc = MechanicalArmKinematics.workToVanillaBodyModel(
-                new Vector3f(visibleSide * 0.12f, 0.22f, 0.18f));
-        return new Vector3f(start).lerp(end, 0.48f).add(arc);
-    }
-
-    private static Vector3f hubToWristControl(Vector3f start, Vector3f end) {
-        Vector3f arc = MechanicalArmKinematics.workToVanillaBodyModel(new Vector3f(0.28f, -0.08f, 0.24f));
-        return new Vector3f(start).lerp(end, 0.56f).add(arc);
-    }
-
-    private static float sideForBook(int index, int count) {
-        if (count <= 1) {
-            return 1.0f;
+    private static Vector3f backControl(Vector3f start, Vector3f end, float slack) {
+        float side = Math.signum(start.x - end.x);
+        if (side == 0.0f) {
+            side = 1.0f;
         }
-        return index - (count - 1) * 0.5f < -0.25f ? -1.0f : 1.0f;
+        return new Vector3f(start).lerp(end, 0.58f)
+                .add(side * (0.035f + slack), -0.045f - slack * 0.45f, 0.055f + slack * 0.65f);
     }
 
     private static float bookYaw(int index, int count) {
@@ -259,12 +210,7 @@ public class VoidAspectLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
             return 0.0f;
         }
         float center = (count - 1) * 0.5f;
-        return (index - center) * 12.0f;
-    }
-
-    private static float lookYaw(Vector3f anchor, Vector3f wrist) {
-        Vector3f delta = new Vector3f(wrist).sub(anchor);
-        return (float) Math.toDegrees(Math.atan2(delta.x, delta.z));
+        return (index - center) * 17.0f;
     }
 
     private static TargetLook targetLook(AbstractClientPlayer player, float partialTicks,

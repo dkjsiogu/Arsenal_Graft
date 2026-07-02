@@ -94,6 +94,12 @@ public class ArsenalNetwork {
         );
 
         registrar.playToServer(
+                SelectBodyHostPacket.TYPE,
+                SelectBodyHostPacket.STREAM_CODEC,
+                SelectBodyHostPacket::handle
+        );
+
+        registrar.playToServer(
                 OpenModificationConfigPacket.TYPE,
                 OpenModificationConfigPacket.STREAM_CODEC,
                 OpenModificationConfigPacket::handle

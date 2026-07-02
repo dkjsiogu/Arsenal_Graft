@@ -33,6 +33,7 @@ class SlotFilterTest {
     @Test
     void translationKeyFormat() {
         assertEquals("slot_filter.arsenalgraft.weapon", SlotFilter.WEAPON.getTranslationKey());
+        assertEquals("slot_filter.arsenalgraft.shield", SlotFilter.SHIELD.getTranslationKey());
         assertEquals("slot_filter.arsenalgraft.spell_book", SlotFilter.SPELL_BOOK.getTranslationKey());
     }
 }

@@ -127,8 +127,9 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
         float inertiaPitch = MechanicalArmInertia.pitch(player.getId(), partialTick);
         float inertiaYaw = MechanicalArmInertia.yaw(player.getId(), partialTick);
 
-        // 第一人称与第三人称使用同一套武器列表。
-        for (int i = 0; i < weapons.size(); i++) {
+        // 第一人称只给玩家保留可读的前景动作,完整多臂阵列留给第三人称展示。
+        int visibleArms = Math.min(weapons.size(), 2);
+        for (int i = 0; i < visibleArms; i++) {
             ItemStack weapon = weapons.get(i);
             if (weapon.isEmpty()) {
                 continue;
@@ -145,7 +146,7 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
             swingProgress = MechanicalArmDebug.swingProgress(swingProgress);
 
             MechanicalArmKinematics.ArmSolution solution =
-                    MechanicalArmKinematics.solve(i, weapons.size(), swingProgress, ageInTicks,
+                    MechanicalArmKinematics.solve(i, visibleArms, swingProgress, ageInTicks,
                             targetLocal, dp);
 
             poseStack.pushPose();
@@ -165,15 +166,13 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
     }
 
     /**
-     * 第一人称:忠实复用第三人称那套"挂在身上"的工作坐标姿态(work space 与镜头同向:+X 右/+Y 上/-Z 前),
-     * 把臂根锚到镜头下方略后的肩部。于是**待命(deploy→0)时臂收向背后上方=视野外、不挡视野**,
-     * 出击(deploy→1)时才从肩后向前甩入画面。不再像握持物那样强行怼在镜头正前。
+     * 第一人称只展示低位前景臂。完整机械背架和多臂阵列放在第三人称,避免和 HUD/准星抢空间。
      */
     private static void applyFirstPersonArmTransform(PoseStack poseStack,
                                                      MechanicalArmKinematics.ArmSolution solution) {
         float lane = solution.sideIndex();
-        poseStack.translate(0.0f, -0.28f - lane * 0.02f, 0.16f + lane * 0.02f);
-        poseStack.scale(0.62f, 0.62f, 0.62f);
+        poseStack.translate(solution.side() * 0.16f, 0.30f + lane * 0.04f, -0.24f - lane * 0.03f);
+        poseStack.scale(0.34f, 0.34f, 0.34f);
     }
 
     private void renderMechanicalArm(PoseStack poseStack, MultiBufferSource buffer, int packedLight,

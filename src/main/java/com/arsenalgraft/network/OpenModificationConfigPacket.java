@@ -5,6 +5,7 @@ import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.menu.ModificationComponentMenu;
+import com.arsenalgraft.progression.ArsenalProgression;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
@@ -67,6 +68,7 @@ public record OpenModificationConfigPacket(String modificationId) implements Cus
                             modification, target.componentType()),
                     target.title()
             ), buf -> ModificationComponentMenu.writeOpenData(buf, modification, target.componentType()));
+            ArsenalProgression.recordConfiguration(player);
         }, () -> player.sendSystemMessage(Component.translatable("message.arsenalgraft.no_configurable_component")));
     }
 

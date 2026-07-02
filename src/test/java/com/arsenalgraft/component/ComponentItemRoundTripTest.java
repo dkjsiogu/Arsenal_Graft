@@ -49,6 +49,10 @@ class ComponentItemRoundTripTest {
                 "ANY 拒绝空物品");
         assertFalse(SlotFilter.ARMOR.accepts(new ItemStack(Items.DIRT)),
                 "泥土不是护甲");
+        assertTrue(SlotFilter.SHIELD.accepts(new ItemStack(Items.SHIELD)),
+                "原版盾牌应被 SHIELD 接受");
+        assertFalse(SlotFilter.SHIELD.accepts(new ItemStack(Items.DIAMOND_SWORD)),
+                "武器不应进入 SHIELD 槽");
     }
 
     @Test

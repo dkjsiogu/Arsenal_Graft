@@ -3,7 +3,23 @@
   "description": "异质移植：纯战斗配置，4条主动武器臂",
   "slotType": "HAND",
   "maxInstallCount": 2,
+  "requirements": [
+    { "item": "minecraft:slime_ball", "count": 4 },
+    { "item": "minecraft:iron_block", "count": 1 }
+  ],
   "requiresAxiomCore": false,
+  "body": {
+    "route": "heterograft",
+    "stage": "mid",
+    "role": "actuator",
+    "resources": {
+      "neural_capacity": 1,
+      "structural_load": 4,
+      "metabolic_load": 2
+    },
+    "listens": ["attack_request", "grip_state"],
+    "outputs": ["free_limb", "secondary_attack", "heat", "rejection"]
+  },
   "components": [
     {
       "type": "heterograft",

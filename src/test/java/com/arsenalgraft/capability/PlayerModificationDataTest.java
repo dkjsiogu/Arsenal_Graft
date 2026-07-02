@@ -4,6 +4,7 @@ import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.api.SlotType;
+import com.arsenalgraft.body.BodyHostType;
 import com.arsenalgraft.component.BaseComponent;
 import com.arsenalgraft.component.IModificationComponent;
 import com.arsenalgraft.component.impl.SkillComponent;
@@ -48,6 +49,7 @@ class PlayerModificationDataTest {
         PlayerModificationData original = new PlayerModificationData();
         original.installModification(template);
         original.setSkillLoadout(0, skillId);
+        original.setSelectedBodyHostType(BodyHostType.MAGIC_GOLEM);
 
         CompoundTag tag = original.serializeNBT(provider);
         PlayerModificationData restored = new PlayerModificationData();
@@ -55,6 +57,8 @@ class PlayerModificationDataTest {
 
         assertEquals(1, restored.getAllModifications().size());
         assertEquals(skillId, restored.getSkillLoadout(0));
+        assertEquals(BodyHostType.MAGIC_GOLEM, restored.getSelectedBodyHostType());
+        assertEquals(BodyHostType.MAGIC_GOLEM, restored.selectedBodyHostProfile().type());
         assertEquals(1, restored.getModificationsBySlotType(SlotType.HAND).size());
         InstalledModification restoredMod = restored.getModificationsBySlotType(SlotType.HAND).get(0);
         assertEquals(templateId, restoredMod.getTemplateId());
@@ -69,11 +73,24 @@ class PlayerModificationDataTest {
         PlayerModificationData data = new PlayerModificationData();
         data.setSkillLoadout(0, ResourceLocation.fromNamespaceAndPath("arsenalgraft_test", "first"));
         data.setSkillLoadout(1, ResourceLocation.fromNamespaceAndPath("arsenalgraft_test", "second"));
+        data.setSelectedBodyHostType(BodyHostType.MECHANICAL_AUTOMATON);
 
         data.clearAllModifications(null);
 
         assertNull(data.getSkillLoadout(0));
         assertNull(data.getSkillLoadout(1));
+        assertEquals(BodyHostType.MECHANICAL_AUTOMATON, data.getSelectedBodyHostType());
+    }
+
+    @Test
+    void invalidSelectedBodyHostFallsBackToPlayerBody() {
+        PlayerModificationData data = new PlayerModificationData();
+        CompoundTag tag = new CompoundTag();
+        tag.putString("SelectedBodyHost", "missing_host");
+
+        data.deserializeNBT(McBootstrap.provider(), tag);
+
+        assertEquals(BodyHostType.PLAYER_BODY, data.getSelectedBodyHostType());
     }
 
     @Test

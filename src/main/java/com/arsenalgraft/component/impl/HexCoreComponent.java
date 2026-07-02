@@ -1,6 +1,7 @@
 package com.arsenalgraft.component.impl;
 
 import com.arsenalgraft.api.CastingConduit;
+import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.component.BaseComponent;
 import com.arsenalgraft.component.IModificationComponent;
 import com.arsenalgraft.component.MechanicalArmItemResolver;
@@ -9,6 +10,7 @@ import com.arsenalgraft.integration.spell.SpellBridge;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -120,6 +122,11 @@ public class HexCoreComponent extends BaseComponent implements CastingConduit {
 
         // 增加施法计数
         currentCastingCount++;
+        if (player instanceof ServerPlayer serverPlayer) {
+            PlayerBodySignalRuntime.refreshInstalledLoad(serverPlayer);
+            PlayerBodySignalRuntime.recordCastRequest(serverPlayer, null);
+            PlayerBodySignalRuntime.recordSpellChannels(serverPlayer, maxConcurrentCasts);
+        }
 
         try {
             // 通过法术桥执行施法

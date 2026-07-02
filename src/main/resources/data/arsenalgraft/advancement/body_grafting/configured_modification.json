@@ -1,0 +1,23 @@
+{
+  "parent": "arsenalgraft:body_grafting/installed_modification",
+  "display": {
+    "icon": {
+      "id": "minecraft:chest"
+    },
+    "title": {
+      "translate": "advancements.arsenalgraft.configured_modification.title"
+    },
+    "description": {
+      "translate": "advancements.arsenalgraft.configured_modification.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

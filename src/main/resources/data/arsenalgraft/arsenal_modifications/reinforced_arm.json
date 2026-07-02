@@ -3,7 +3,20 @@
   "description": "提供额外的攻击力",
   "slotType": "HAND",
   "maxInstallCount": 2,
+  "requirements": [
+    { "item": "minecraft:iron_ingot", "count": 4 }
+  ],
   "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "early",
+    "role": "actuator",
+    "resources": {
+      "structural_load": 2
+    },
+    "listens": ["attack_request"],
+    "outputs": ["free_limb", "heat"]
+  },
   "components": [
     {
       "type": "attribute",

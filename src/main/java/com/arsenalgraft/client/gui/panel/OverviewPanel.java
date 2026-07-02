@@ -3,6 +3,8 @@ package com.arsenalgraft.client.gui.panel;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.api.SlotType;
+import com.arsenalgraft.body.BodyHostProfile;
+import com.arsenalgraft.body.BodyLoadSnapshot;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.ClientModificationCatalog;
@@ -181,8 +183,11 @@ public class OverviewPanel extends ArsenalPanel {
         // 右侧：人体状态图 + 详情
         int rightX = x + LEFT_W + GAP;
         int rightW = w - LEFT_W - GAP;
+        BodyHostProfile host = BodyProfilePanelSupport.selectedHostProfile();
+        BodyLoadSnapshot snapshot = BodyProfilePanelSupport.loadSnapshot(mods, host);
+        BodyProfilePanelSupport.renderLoad(g, font, rightX, y + 16, Math.min(178, rightW), snapshot, host);
         renderBody(g, rightX, y + 16, rightW, mouseX, mouseY);
-        renderDetail(g, rightX, y + 92, rightW);
+        renderDetail(g, rightX, y + 104, rightW);
     }
 
     private void renderList(GuiGraphics g, int mouseX, int mouseY) {
@@ -310,6 +315,8 @@ public class OverviewPanel extends ArsenalPanel {
             g.drawString(font, "· " + type, dx + 4, cy, ArsenalScreenStyle.TEXT_DIM, false);
             cy += 10;
         }
+        BodyProfilePanelSupport.renderProfile(g, font, BodyProfilePanelSupport.profileFor(sel),
+                dx, cy + 2, dw, ArsenalScreenStyle.ACCENT);
     }
 
     private String displayName(InstalledModification mod) {

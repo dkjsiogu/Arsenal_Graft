@@ -2,14 +2,19 @@ package com.arsenalgraft.network;
 
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.api.TemplateRequirement;
 import com.arsenalgraft.component.BaseComponent;
 import com.arsenalgraft.component.IModificationComponent;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -84,6 +89,41 @@ class ModificationActionPacketTest {
         assertEquals(ModificationActionPacket.Action.TOGGLE, decodedToggle.action());
         assertEquals(modId, decodedToggle.modificationId());
         assertNull(decodedToggle.templateId());
+    }
+
+    @Test
+    void templateRequirementsRequireAllDeclaredItems() {
+        List<ItemStack> inventory = new ArrayList<>(List.of(
+                new ItemStack(Items.DIAMOND, 2),
+                new ItemStack(Items.SHIELD, 1)
+        ));
+        List<TemplateRequirement> requirements = List.of(
+                new TemplateRequirement(ResourceLocation.withDefaultNamespace("diamond"), 2),
+                new TemplateRequirement(ResourceLocation.withDefaultNamespace("shield"), 1)
+        );
+
+        assertTrue(ModificationActionPacket.hasTemplateRequirements(inventory, requirements));
+
+        List<TemplateRequirement> tooExpensive = List.of(
+                new TemplateRequirement(ResourceLocation.withDefaultNamespace("diamond"), 3)
+        );
+        assertFalse(ModificationActionPacket.hasTemplateRequirements(inventory, tooExpensive));
+    }
+
+    @Test
+    void templateRequirementsAreConsumedAfterSuccessfulInstall() {
+        ItemStack diamonds = new ItemStack(Items.DIAMOND, 3);
+        ItemStack shield = new ItemStack(Items.SHIELD, 1);
+        List<ItemStack> inventory = new ArrayList<>(List.of(diamonds, shield));
+        List<TemplateRequirement> requirements = List.of(
+                new TemplateRequirement(ResourceLocation.withDefaultNamespace("diamond"), 2),
+                new TemplateRequirement(ResourceLocation.withDefaultNamespace("shield"), 1)
+        );
+
+        ModificationActionPacket.consumeTemplateRequirements(inventory, requirements);
+
+        assertEquals(1, diamonds.getCount());
+        assertTrue(shield.isEmpty());
     }
 
     private static ModificationActionPacket roundTrip(ModificationActionPacket packet) {

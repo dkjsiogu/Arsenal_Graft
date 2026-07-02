@@ -1,8 +1,10 @@
 package com.arsenalgraft.client.gui.panel;
 
 import com.arsenalgraft.ArsenalGraft;
-import com.arsenalgraft.api.SlotType;
+import com.arsenalgraft.api.TemplateRequirement;
 import com.arsenalgraft.api.TemplateSummary;
+import com.arsenalgraft.body.BodyRoute;
+import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.client.ClientModificationCatalog;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
@@ -12,6 +14,7 @@ import com.arsenalgraft.network.ModificationActionPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -21,7 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * CatalogPanel - 改造库：按槽位分组浏览全部已注册模板，查看材料需求并安装。
+ * CatalogPanel - 改造库：按身体路线与成长阶段浏览全部已注册模板。
  *
  * 数据来源是客户端缓存 {@link ClientModificationCatalog}（由服务端 SyncCatalogPacket 下发）。
  */
@@ -33,21 +36,7 @@ public class CatalogPanel extends ArsenalPanel {
     private static final ResourceLocation VOID_ASPECT_ID =
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "void_aspect");
 
-    private enum AspectGroup {
-        MECHANICAL("gui.arsenalgraft.aspect_mechanical"),
-        MAGIC("gui.arsenalgraft.aspect_magic"),
-        GENERAL("gui.arsenalgraft.aspect_general");
-
-        final String key;
-
-        AspectGroup(String key) {
-            this.key = key;
-        }
-    }
-
-    private record Row(AspectGroup aspect, SlotType slot, TemplateSummary summary) {}
-
-    private final List<Row> rows = new ArrayList<>();
+    private final List<CatalogRouteLayout.Row> rows = new ArrayList<>();
     private ResourceLocation selectedId = null;
     private int scroll = 0;
     private int maxScroll = 0;
@@ -78,22 +67,7 @@ public class CatalogPanel extends ArsenalPanel {
             return;
         }
         rows.clear();
-        for (AspectGroup aspect : AspectGroup.values()) {
-            boolean wroteAspect = false;
-            for (SlotType slot : SlotType.values()) {
-                List<TemplateSummary> inSlot = byAspectAndSlot(aspect, slot);
-                if (!inSlot.isEmpty()) {
-                    if (!wroteAspect) {
-                        rows.add(new Row(aspect, null, null));
-                        wroteAspect = true;
-                    }
-                    rows.add(new Row(null, slot, null));
-                    for (TemplateSummary s : inSlot) {
-                        rows.add(new Row(null, null, s));
-                    }
-                }
-            }
-        }
+        rows.addAll(CatalogRouteLayout.buildRows(ClientModificationCatalog.all()));
         int listH = h;
         maxScroll = Math.max(0, rows.size() * ENTRY_H - listH);
         if (selectedId == null) {
@@ -106,10 +80,17 @@ public class CatalogPanel extends ArsenalPanel {
 
     private void selectDefaultVoidAspect(int listH) {
         for (int i = 0; i < rows.size(); i++) {
-            Row row = rows.get(i);
-            if (row.summary != null && VOID_ASPECT_ID.equals(row.summary.id())) {
+            CatalogRouteLayout.Row row = rows.get(i);
+            if (row.summary() != null && VOID_ASPECT_ID.equals(row.summary().id())) {
                 selectedId = VOID_ASPECT_ID;
-                scroll = Math.max(0, i * ENTRY_H - listH / 2);
+                int routeStart = i;
+                for (int j = i; j >= 0; j--) {
+                    if (rows.get(j).route() != null) {
+                        routeStart = j;
+                        break;
+                    }
+                }
+                scroll = Math.max(0, routeStart * ENTRY_H - 2);
                 return;
             }
         }
@@ -142,21 +123,22 @@ public class CatalogPanel extends ArsenalPanel {
 
         g.enableScissor(listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
         int ry = listY + 2 - scroll;
-        for (Row row : rows) {
+        for (CatalogRouteLayout.Row row : rows) {
             if (ry + ENTRY_H >= listY && ry < listY + listH) {
-                if (row.aspect != null) {
-                    g.drawString(font, Component.translatable(row.aspect.key).getString().toUpperCase(),
+                if (row.route() != null) {
+                    g.drawString(font, Component.translatable(row.route().translationKey()).getString().toUpperCase(),
                             listX + 4, ry + 3, ArsenalScreenStyle.ACCENT, false);
-                } else if (row.slot != null) {
-                    g.drawString(font, Component.translatable(row.slot.getTranslationKey()).getString().toUpperCase(),
-                            listX + 4, ry + 3, ArsenalScreenStyle.ACCENT_DIM, false);
+                } else if (row.stage() != null) {
+                    g.drawString(font, Component.translatable(row.stage().translationKey()).getString().toUpperCase(),
+                            listX + 10, ry + 3, ArsenalScreenStyle.ACCENT_DIM, false);
                 } else {
-                    TemplateSummary s = row.summary;
+                    TemplateSummary s = row.summary();
                     boolean isSel = s.id().equals(selectedId);
                     boolean hov = mouseX >= listX && mouseX < listX + listW && mouseY >= ry && mouseY < ry + ENTRY_H;
                     int statusColor = s.requiresAxiomCore() ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.TEXT_DIM;
                     ArsenalScreenStyle.drawListRow(g, listX + 1, ry, listW - 2, ENTRY_H - 1, isSel, hov, statusColor);
-                    g.drawString(font, ClientTextUtil.trimToWidth(font, s.name(), listW - 16), listX + 7, ry + 2, ArsenalScreenStyle.TEXT, false);
+                    g.drawString(font, ClientTextUtil.trimToWidth(font, s.name(), listW - 22),
+                            listX + 16, ry + 2, ArsenalScreenStyle.TEXT, false);
                 }
             }
             ry += ENTRY_H;
@@ -185,34 +167,56 @@ public class CatalogPanel extends ArsenalPanel {
                 dx, dy + 12, ArsenalScreenStyle.TEXT_DIM, false);
 
         int ly = dy + 24;
+        boolean hasAcquisition = BodyRouteGuide.hasGoals(s.bodyProfile().route());
+        Minecraft mc = Minecraft.getInstance();
+        boolean creative = mc.player != null && mc.player.isCreative();
+        boolean modsOk = s.hasRequiredMods();
+        boolean itemRequirementsOk = creative || hasItemRequirements(s);
+        int materialLines = 1 + s.requirements().size() + (modsOk ? 0 : 1);
+        int materialY = y + h - ArsenalScreenStyle.BUTTON_H - 14 - materialLines * 10;
+        int acquisitionY = hasAcquisition ? materialY - 10 : -1;
+        int contentMaxY = (hasAcquisition ? acquisitionY : materialY) - 4;
+        ly = renderRouteGoals(g, dx, ly, dw, s.bodyProfile().route()) + 2;
+        boolean canDrawMore = true;
         for (String line : s.description()) {
             for (var fLine : font.split(Component.literal(line), dw)) {
+                if (ly + 10 > contentMaxY) {
+                    canDrawMore = false;
+                    break;
+                }
                 g.drawString(font, fLine, dx, ly, ArsenalScreenStyle.TEXT_DIM, false);
                 ly += 10;
             }
+            if (!canDrawMore) {
+                break;
+            }
         }
-
-        // 组件
-        ly += 2;
-        g.drawString(font, Component.translatable("gui.arsenalgraft.components"), dx, ly, ArsenalScreenStyle.ACCENT, false);
-        ly += 10;
-        for (String type : s.componentTypes()) {
-            g.drawString(font, "· " + type, dx + 4, ly, ArsenalScreenStyle.TEXT_DIM, false);
-            ly += 10;
-        }
+        renderCompactBodyProfile(g, dx, ly + 2, dw, s, contentMaxY);
 
         // 材料需求
-        Minecraft mc = Minecraft.getInstance();
-        boolean creative = mc.player != null && mc.player.isCreative();
         int grafts = cachedCount(ArsenalGraft.GRAFT.get());
-        boolean requirementsOk = s.hasRequiredMods();
+        boolean requirementsOk = modsOk && itemRequirementsOk;
 
-        int costY = y + h - ArsenalScreenStyle.BUTTON_H - 24;
+        int costY = materialY;
+        if (hasAcquisition) {
+            Component acquisition = Component.translatable("gui.arsenalgraft.acquisition",
+                    Component.translatable(BodyRouteGuide.acquisitionKey(
+                            s.bodyProfile().route(), s.bodyProfile().stage())));
+            g.drawString(font, ClientTextUtil.trimToWidth(font, acquisition.getString(), dw),
+                    dx, acquisitionY, ArsenalScreenStyle.TEXT_DIM, false);
+        }
         g.drawString(font, Component.translatable("gui.arsenalgraft.materials"), dx, costY, ArsenalScreenStyle.ACCENT, false);
         costY += 10;
         boolean chipOk = creative || grafts >= s.chipCost();
         g.drawString(font, materialLine("item.arsenalgraft.graft", s.chipCost(), grafts),
                 dx + 4, costY, chipOk ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
+        for (TemplateRequirement requirement : s.requirements()) {
+            int have = count(requirement.itemId());
+            boolean ok = creative || have >= requirement.count();
+            costY += 10;
+            g.drawString(font, materialLine(requirement.itemId(), requirement.count(), have),
+                    dx + 4, costY, ok ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
+        }
         if (!requirementsOk) {
             costY += 10;
             g.drawString(font, Component.translatable("tooltip.arsenalgraft.requires_mods", s.missingRequiredMods()),
@@ -223,8 +227,80 @@ public class CatalogPanel extends ArsenalPanel {
         installBtn.active = requirementsOk && (creative || chipOk);
     }
 
+    private int renderCompactBodyProfile(GuiGraphics g, int dx, int y, int dw, TemplateSummary summary, int maxY) {
+        var profile = summary.bodyProfile();
+        if (y + 10 > maxY) {
+            return y;
+        }
+        Component identity = Component.translatable("gui.arsenalgraft.body_summary",
+                Component.translatable(profile.route().translationKey()),
+                Component.translatable(profile.stage().translationKey()),
+                Component.translatable(profile.role().translationKey()));
+        g.drawString(font, ClientTextUtil.trimToWidth(font, identity.getString(), dw),
+                dx, y, ArsenalScreenStyle.ACCENT, false);
+        int ly = y + 10;
+        if (ly + 10 > maxY) {
+            return ly;
+        }
+        if (!profile.resources().isEmpty()) {
+            String resources = profile.resources().entrySet().stream()
+                    .map(entry -> Component.translatable(entry.getKey().translationKey()).getString()
+                            + " " + entry.getValue())
+                    .collect(java.util.stream.Collectors.joining("  "));
+            g.drawString(font, ClientTextUtil.trimToWidth(font, resources, dw),
+                    dx, ly, ArsenalScreenStyle.TEXT_DIM, false);
+            ly += 10;
+        }
+        if (ly + 10 > maxY) {
+            return ly;
+        }
+        Component signals = Component.translatable("gui.arsenalgraft.signal_contract",
+                profile.listens().size(), profile.outputs().size());
+        g.drawString(font, signals, dx, ly, ArsenalScreenStyle.TEXT_DIM, false);
+        ly += 10;
+        return ly;
+    }
+
+    private int renderRouteGoals(GuiGraphics g, int dx, int y, int dw, BodyRoute route) {
+        if (!BodyRouteGuide.hasGoals(route)) {
+            return y;
+        }
+        g.drawString(font, Component.translatable("gui.arsenalgraft.route_goals"),
+                dx, y, ArsenalScreenStyle.ACCENT, false);
+        int ly = y + 10;
+        for (BodyStage stage : BodyRouteGuide.GOAL_STAGES) {
+            Component line = Component.translatable("gui.arsenalgraft.route_goal_line",
+                    Component.translatable(stage.translationKey()),
+                    Component.translatable(BodyRouteGuide.goalKey(route, stage)));
+            g.drawString(font, ClientTextUtil.trimToWidth(font, line.getString(), dw),
+                    dx + 4, ly, ArsenalScreenStyle.TEXT_DIM, false);
+            ly += 10;
+        }
+        return ly;
+    }
+
     private String materialLine(String itemKey, int need, int have) {
         return Component.translatable(itemKey).getString() + "  " + have + " / " + need;
+    }
+
+    private String materialLine(ResourceLocation itemId, int need, int have) {
+        return itemName(itemId) + "  " + have + " / " + need;
+    }
+
+    private String itemName(ResourceLocation itemId) {
+        if (!BuiltInRegistries.ITEM.containsKey(itemId)) {
+            return itemId.toString();
+        }
+        return BuiltInRegistries.ITEM.get(itemId).getDescription().getString();
+    }
+
+    private boolean hasItemRequirements(TemplateSummary summary) {
+        for (TemplateRequirement requirement : summary.requirements()) {
+            if (count(requirement.itemId()) < requirement.count()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private int count(Item item) {
@@ -234,6 +310,19 @@ public class CatalogPanel extends ArsenalPanel {
         var inv = mc.player.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
             if (inv.getItem(i).is(item)) {
+                c += inv.getItem(i).getCount();
+            }
+        }
+        return c;
+    }
+
+    private int count(ResourceLocation itemId) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return 0;
+        int c = 0;
+        var inv = mc.player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (itemId.equals(BuiltInRegistries.ITEM.getKey(inv.getItem(i).getItem()))) {
                 c += inv.getItem(i).getCount();
             }
         }
@@ -258,9 +347,9 @@ public class CatalogPanel extends ArsenalPanel {
         if (mouseX >= listX && mouseX < listX + listW && mouseY >= listY && mouseY < listY + listH) {
             int idx = (int) ((mouseY - listY - 2 + scroll) / ENTRY_H);
             if (idx >= 0 && idx < rows.size()) {
-                Row row = rows.get(idx);
-                if (row.summary != null) {
-                    selectedId = row.summary.id();
+                CatalogRouteLayout.Row row = rows.get(idx);
+                if (row.summary() != null) {
+                    selectedId = row.summary().id();
                     return true;
                 }
             }
@@ -285,33 +374,4 @@ public class CatalogPanel extends ArsenalPanel {
         }
     }
 
-    private List<TemplateSummary> byAspectAndSlot(AspectGroup aspect, SlotType slot) {
-        List<TemplateSummary> result = new ArrayList<>();
-        for (TemplateSummary summary : ClientModificationCatalog.bySlot(slot)) {
-            if (aspectOf(summary) == aspect) {
-                result.add(summary);
-            }
-        }
-        return result;
-    }
-
-    private AspectGroup aspectOf(TemplateSummary summary) {
-        boolean mechanical = false;
-        boolean magic = false;
-        for (String type : summary.componentTypes()) {
-            if ("heterograft".equals(type) || "auto_attack".equals(type)) {
-                mechanical = true;
-            }
-            if ("hex_core".equals(type) || "void_aspect".equals(type) || "spell_targeting".equals(type)) {
-                magic = true;
-            }
-        }
-        if (magic && !mechanical) {
-            return AspectGroup.MAGIC;
-        }
-        if (mechanical) {
-            return AspectGroup.MECHANICAL;
-        }
-        return AspectGroup.GENERAL;
-    }
 }

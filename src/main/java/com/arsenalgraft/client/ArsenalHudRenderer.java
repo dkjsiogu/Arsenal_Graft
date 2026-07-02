@@ -120,7 +120,6 @@ public class ArsenalHudRenderer {
                 Component.translatable("gui.arsenalgraft.hud_mods", cachedActiveMods, cachedTotalMods),
                 HUD_X + 6, y + 5, ArsenalScreenStyle.TEXT_DIM, false);
 
-        renderFirstPersonVoidAspectBeam(graphics, mc);
         renderVoidAspectLine(graphics, mc, y + 18);
         renderVoidAspectBook(graphics, mc);
     }
@@ -157,70 +156,4 @@ public class ArsenalHudRenderer {
         graphics.renderItem(bookStack, x, y);
     }
 
-    private static void renderFirstPersonVoidAspectBeam(GuiGraphics graphics, Minecraft mc) {
-        if (mc.screen != null || !mc.options.getCameraType().isFirstPerson()
-                || cachedVoidAspect.bookStack().isEmpty() || cachedVoidAspect.spellId() == null) {
-            return;
-        }
-
-        int w = mc.getWindow().getGuiScaledWidth();
-        int h = mc.getWindow().getGuiScaledHeight();
-        float age = mc.player == null ? 0.0f : mc.player.tickCount;
-        float sx = w - 38.0f;
-        float sy = h - 92.0f;
-        float cx = w - 74.0f + (float) Math.sin(age * 0.12f) * 7.0f;
-        float cy = h - 116.0f + (float) Math.cos(age * 0.10f) * 3.0f;
-        float ex = w - 118.0f;
-        float ey = h - 58.0f;
-        int main = argb(cachedVoidAspect.color(), 190);
-        int glow = argb(cachedVoidAspect.color(), 96);
-        int filament = argb(cachedVoidAspect.color(), 225);
-
-        float px = sx;
-        float py = sy;
-        for (int i = 1; i <= 18; i++) {
-            float t = i / 18.0f;
-            float x = quad(sx, cx, ex, t);
-            float y = quad(sy, cy, ey, t);
-            drawBeamSegment(graphics, px, py, x, y, glow, 4);
-            drawBeamSegment(graphics, px, py, x, y, main, 1);
-            float wave = (float) Math.sin(age * 0.24f + t * 22.0f) * 3.0f;
-            drawBeamSegment(graphics, px, py + wave, x, y - wave * 0.35f, filament, 1);
-            drawBeamSegment(graphics, px, py - wave * 0.55f, x, y + wave * 0.25f, main, 1);
-            px = x;
-            py = y;
-        }
-
-        for (int i = 0; i < 4; i++) {
-            float t = (age * 0.04f + i * 0.25f) % 1.0f;
-            int x = Math.round(quad(sx, cx, ex, t));
-            int y = Math.round(quad(sy, cy, ey, t)
-                    + (float) Math.sin(age * 0.20f + i) * 3.0f);
-            graphics.fill(x - 3, y - 3, x + 4, y + 4, argb(cachedVoidAspect.color(), 88));
-            graphics.fill(x - 1, y - 1, x + 2, y + 2, argb(cachedVoidAspect.color(), 235));
-        }
-    }
-
-    private static float quad(float a, float b, float c, float t) {
-        float inv = 1.0f - t;
-        return a * inv * inv + b * 2.0f * inv * t + c * t * t;
-    }
-
-    private static void drawBeamSegment(GuiGraphics graphics, float ax, float ay, float bx, float by,
-                                        int color, int radius) {
-        int steps = Math.max(1, (int) Math.ceil(Math.hypot(bx - ax, by - ay) / 2.0));
-        for (int i = 0; i <= steps; i++) {
-            float t = i / (float) steps;
-            int x = Math.round(ax + (bx - ax) * t);
-            int y = Math.round(ay + (by - ay) * t);
-            graphics.fill(x - radius, y - radius, x + radius + 1, y + radius + 1, color);
-        }
-    }
-
-    private static int argb(VoidAspectColorLoader.Color color, int alpha) {
-        return (alpha & 0xFF) << 24
-                | (color.red() & 0xFF) << 16
-                | (color.green() & 0xFF) << 8
-                | (color.blue() & 0xFF);
-    }
 }

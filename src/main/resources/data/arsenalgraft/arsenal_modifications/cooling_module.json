@@ -1,0 +1,36 @@
+{
+  "displayName": "脊背散热鳍",
+  "description": "Governor：为重型机械构筑排出热量，降低过热迟滞风险",
+  "slotType": "BACK",
+  "maxInstallCount": 1,
+  "requirements": [
+    { "item": "minecraft:copper_ingot", "count": 6 },
+    { "item": "minecraft:water_bucket", "count": 1 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "governor",
+    "resources": {
+      "neural_capacity": 1,
+      "structural_load": 1
+    },
+    "governors": {
+      "heat": 4
+    },
+    "listens": ["heat"],
+    "outputs": ["cooling"]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:armor": {
+          "amount": 1.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ]
+}

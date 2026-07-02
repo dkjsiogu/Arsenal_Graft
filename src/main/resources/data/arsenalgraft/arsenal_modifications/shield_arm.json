@@ -1,0 +1,40 @@
+{
+  "displayName": "盾牌握持臂",
+  "description": "识别来袭投射物并自动格挡，把成功格挡转成冲击吸收信号",
+  "slotType": "HAND",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    { "item": "minecraft:shield", "count": 1 },
+    { "item": "minecraft:iron_ingot", "count": 2 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "actuator",
+    "resources": {
+      "neural_capacity": 1,
+      "structural_load": 2
+    },
+    "listens": ["incoming_projectile", "incoming_attack", "target_lock"],
+    "outputs": ["parry_request", "impact_absorbed", "heat"]
+  },
+  "components": [
+    {
+      "type": "inventory",
+      "slots": 1,
+      "slotType": "HAND",
+      "slotFilter": "SHIELD"
+    },
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:armor": {
+          "amount": 1.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ]
+}

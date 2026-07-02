@@ -3,7 +3,10 @@ package com.arsenalgraft.client.gui.panel;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.api.TemplateRequirement;
 import com.arsenalgraft.api.TemplateSummary;
+import com.arsenalgraft.body.BodyHostProfile;
+import com.arsenalgraft.body.BodyLoadSnapshot;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.ClientModificationCatalog;
@@ -21,6 +24,7 @@ import com.arsenalgraft.network.OpenModificationConfigPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
@@ -257,12 +261,12 @@ public class DomainPanel extends ArsenalPanel {
         ArsenalScreenStyle.drawInset(g, dx, dy, dw, h - ArsenalScreenStyle.BUTTON_H - 4);
         InstalledModification installed = selectedInstalled();
         TemplateSummary template = selectedTemplate();
+        BodyHostProfile host = BodyProfilePanelSupport.selectedHostProfile();
+        BodyLoadSnapshot snapshot = BodyProfilePanelSupport.loadSnapshot(allInstalledModifications(), host);
+        int loadBottom = BodyProfilePanelSupport.renderLoad(g, font, dx + 6, dy + 6, dw - 12, snapshot, host);
+        ArsenalScreenStyle.drawSeparator(g, dx + 6, loadBottom + 2, dw - 12);
 
-        if (domain == Domain.MAGIC) {
-            renderVoidAspectStatus(g, dx + 6, dy + 6, dw - 12);
-        }
-
-        int detailY = domain == Domain.MAGIC ? dy + 76 : dy + 8;
+        int detailY = loadBottom + 10;
         if (installed != null) {
             renderInstalledDetail(g, installed, dx + 6, detailY, dw - 12);
         } else if (template != null) {
@@ -278,18 +282,27 @@ public class DomainPanel extends ArsenalPanel {
         int detailH = h - ArsenalScreenStyle.BUTTON_H * 2 - 10;
         ArsenalScreenStyle.drawMagicInset(g, dx, dy, dw, detailH);
         renderVoidAspectStatus(g, dx + 8, dy + 8, dw - 16);
+        BodyHostProfile host = BodyProfilePanelSupport.selectedHostProfile();
+        BodyLoadSnapshot snapshot = BodyProfilePanelSupport.loadSnapshot(allInstalledModifications(), host);
+        int loadBottom = BodyProfilePanelSupport.renderLoad(g, font, dx + 8, dy + 70, dw - 16, snapshot, host,
+                ArsenalScreenStyle.MAGIC_ACCENT);
 
         InstalledModification installed = selectedInstalled();
         TemplateSummary template = selectedTemplate();
-        int detailY = dy + 82;
+        int detailY = loadBottom + 4;
         g.fill(dx + 8, detailY - 6, dx + dw - 8, detailY - 5, ArsenalScreenStyle.MAGIC_LINE);
-        if (installed != null) {
-            renderMagicInstalledDetail(g, installed, dx + 8, detailY, dw - 16);
-        } else if (template != null) {
-            renderMagicTemplateDetail(g, template, dx + 8, detailY, dw - 16);
-        } else {
-            g.drawString(font, Component.translatable("gui.arsenalgraft.select_magic_modification"),
-                    dx + 8, detailY, ArsenalScreenStyle.TEXT_FAINT, false);
+        int detailBottom = dy + detailH - 2;
+        if (detailY < detailBottom) {
+            g.enableScissor(dx + 8, detailY, dx + dw - 8, detailBottom);
+            if (installed != null) {
+                renderMagicInstalledDetail(g, installed, dx + 8, detailY, dw - 16);
+            } else if (template != null) {
+                renderMagicTemplateDetail(g, template, dx + 8, detailY, dw - 16);
+            } else {
+                g.drawString(font, Component.translatable("gui.arsenalgraft.select_magic_modification"),
+                        dx + 8, detailY, ArsenalScreenStyle.TEXT_FAINT, false);
+            }
+            g.disableScissor();
         }
         updateButtons(installed);
     }
@@ -384,6 +397,8 @@ public class DomainPanel extends ArsenalPanel {
         g.drawString(font, Component.translatable("gui.arsenalgraft.status",
                         Component.translatable(mod.isActive() ? "gui.arsenalgraft.status_active" : "gui.arsenalgraft.status_inactive")),
                 dx, dy + 24, mod.isActive() ? ArsenalScreenStyle.MAGIC_RUNE : ArsenalScreenStyle.INACTIVE, false);
+        BodyProfilePanelSupport.renderProfile(g, font, BodyProfilePanelSupport.profileFor(mod),
+                dx, dy + 38, dw, ArsenalScreenStyle.MAGIC_ACCENT);
     }
 
     private void renderMagicTemplateDetail(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
@@ -402,6 +417,8 @@ public class DomainPanel extends ArsenalPanel {
                 }
             }
         }
+        BodyProfilePanelSupport.renderProfile(g, font, summary.bodyProfile(), dx, cy + 2, dw,
+                ArsenalScreenStyle.MAGIC_ACCENT);
     }
 
     private void renderInstalledDetail(GuiGraphics g, InstalledModification mod, int dx, int dy, int dw) {
@@ -417,6 +434,8 @@ public class DomainPanel extends ArsenalPanel {
             g.drawString(font, "- " + type, dx + 4, cy, ArsenalScreenStyle.TEXT_DIM, false);
             cy += 10;
         }
+        BodyProfilePanelSupport.renderProfile(g, font, BodyProfilePanelSupport.profileFor(mod),
+                dx, cy + 2, dw, ArsenalScreenStyle.ACCENT);
     }
 
     private void renderTemplateDetail(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
@@ -431,8 +450,21 @@ public class DomainPanel extends ArsenalPanel {
                 cy += 10;
             }
         }
+        cy = BodyProfilePanelSupport.renderProfile(g, font, summary.bodyProfile(), dx, cy + 2, dw,
+                ArsenalScreenStyle.ACCENT);
         cy = renderTemplateComponents(g, summary, dx, cy + 2);
         renderMaterials(g, summary, dx, dw);
+    }
+
+    private List<InstalledModification> allInstalledModifications() {
+        Minecraft mc = Minecraft.getInstance();
+        List<InstalledModification> installed = new ArrayList<>();
+        if (mc.player == null) {
+            return installed;
+        }
+        PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        installed.addAll(data.getAllModifications());
+        return installed;
     }
 
     private int renderTemplateComponents(GuiGraphics g, TemplateSummary summary, int dx, int cy) {
@@ -449,15 +481,23 @@ public class DomainPanel extends ArsenalPanel {
         Minecraft mc = Minecraft.getInstance();
         boolean creative = mc.player != null && mc.player.isCreative();
         int grafts = cachedCount(ArsenalGraft.GRAFT.get());
-        boolean requirementsOk = summary.hasRequiredMods();
-        int costY = y + h - ArsenalScreenStyle.BUTTON_H - 24;
+        boolean modsOk = summary.hasRequiredMods();
+        int materialLines = 1 + summary.requirements().size() + (modsOk ? 0 : 1);
+        int costY = y + h - ArsenalScreenStyle.BUTTON_H - 14 - materialLines * 10;
 
         g.drawString(font, Component.translatable("gui.arsenalgraft.materials"), dx, costY, ArsenalScreenStyle.ACCENT, false);
         costY += 10;
         boolean chipOk = creative || grafts >= summary.chipCost();
         g.drawString(font, materialLine("item.arsenalgraft.graft", summary.chipCost(), grafts),
                 dx + 4, costY, chipOk ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
-        if (!requirementsOk) {
+        for (TemplateRequirement requirement : summary.requirements()) {
+            int have = count(requirement.itemId());
+            boolean ok = creative || have >= requirement.count();
+            costY += 10;
+            g.drawString(font, materialLine(requirement.itemId(), requirement.count(), have),
+                    dx + 4, costY, ok ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
+        }
+        if (!modsOk) {
             costY += 10;
             g.drawString(font, Component.translatable("tooltip.arsenalgraft.requires_mods", summary.missingRequiredMods()),
                     dx + 4, costY, ArsenalScreenStyle.DANGER, false);
@@ -471,6 +511,7 @@ public class DomainPanel extends ArsenalPanel {
         boolean creative = Minecraft.getInstance().player != null && Minecraft.getInstance().player.isCreative();
         boolean canInstall = hasTemplate
                 && template.hasRequiredMods()
+                && (creative || hasItemRequirements(template))
                 && (creative || cachedCount(ArsenalGraft.GRAFT.get()) >= template.chipCost());
 
         primaryBtn.visible = hasTemplate || hasInstalled;
@@ -614,6 +655,26 @@ public class DomainPanel extends ArsenalPanel {
         return Component.translatable(itemKey).getString() + "  " + have + " / " + need;
     }
 
+    private String materialLine(ResourceLocation itemId, int need, int have) {
+        return itemName(itemId) + "  " + have + " / " + need;
+    }
+
+    private String itemName(ResourceLocation itemId) {
+        if (!BuiltInRegistries.ITEM.containsKey(itemId)) {
+            return itemId.toString();
+        }
+        return BuiltInRegistries.ITEM.get(itemId).getDescription().getString();
+    }
+
+    private boolean hasItemRequirements(TemplateSummary summary) {
+        for (TemplateRequirement requirement : summary.requirements()) {
+            if (count(requirement.itemId()) < requirement.count()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private int cachedCount(Item item) {
         Minecraft mc = Minecraft.getInstance();
         long tick = mc.level != null ? mc.level.getGameTime() : 0;
@@ -634,6 +695,21 @@ public class DomainPanel extends ArsenalPanel {
         var inventory = mc.player.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             if (inventory.getItem(i).is(item)) {
+                count += inventory.getItem(i).getCount();
+            }
+        }
+        return count;
+    }
+
+    private int count(ResourceLocation itemId) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return 0;
+        }
+        int count = 0;
+        var inventory = mc.player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (itemId.equals(BuiltInRegistries.ITEM.getKey(inventory.getItem(i).getItem()))) {
                 count += inventory.getItem(i).getCount();
             }
         }

@@ -2,6 +2,8 @@ package com.arsenalgraft.client.gui.panel;
 
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.TemplateSummary;
+import com.arsenalgraft.body.BodyRoute;
+import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -16,16 +18,21 @@ final class DomainClassifier {
     }
 
     static boolean belongsTo(DomainPanel.Domain domain, InstalledModification mod) {
-        return belongsTo(domain, mod.getTemplateId(), new ArrayList<>(mod.getComponents().keySet()));
+        return belongsTo(domain, BodyProfilePanelSupport.profileFor(mod),
+                mod.getTemplateId(), new ArrayList<>(mod.getComponents().keySet()));
     }
 
     static boolean belongsTo(DomainPanel.Domain domain, TemplateSummary summary) {
-        return belongsTo(domain, summary.id(), summary.componentTypes());
+        return belongsTo(domain, summary.bodyProfile(), summary.id(), summary.componentTypes());
     }
 
-    private static boolean belongsTo(DomainPanel.Domain domain, ResourceLocation id, List<String> componentTypes) {
-        boolean magic = containsAny(componentTypes, MAGIC_MARKERS);
+    private static boolean belongsTo(DomainPanel.Domain domain, ModificationBodyProfile profile,
+                                     ResourceLocation id, List<String> componentTypes) {
+        boolean magic = profile.route() == BodyRoute.MAGIC || containsAny(componentTypes, MAGIC_MARKERS);
         boolean mechanical = containsAny(componentTypes, MECHANICAL_MARKERS)
+                || profile.route() == BodyRoute.MECHANICAL
+                || profile.route() == BodyRoute.HETEROGRAFT
+                || profile.route() == BodyRoute.HYBRID
                 || id.getPath().contains("mechanical")
                 || id.getPath().contains("combat")
                 || id.getPath().contains("heterograft");

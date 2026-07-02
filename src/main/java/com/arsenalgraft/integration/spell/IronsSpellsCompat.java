@@ -1,6 +1,7 @@
 package com.arsenalgraft.integration.spell;
 
 import com.arsenalgraft.api.CastingConduit;
+import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
@@ -131,6 +132,8 @@ public class IronsSpellsCompat implements ISpellCompat {
                     player, "SPELLBOOK", true, DEFAULT_VOID_ASPECT_SLOT);
 
             if (result) {
+                PlayerBodySignalRuntime.recordHexCoreOvercast((ServerPlayer) player,
+                        overcast.bonus(), spellId.toString());
                 LOGGER.info("Iron's Spells: 成功施放法术 {} Lv.{}{}",
                         spellId,
                         overcast.finalLevel(),
@@ -156,6 +159,8 @@ public class IronsSpellsCompat implements ISpellCompat {
             boolean result = invokeAttemptInitiateCast(spellEntry.spell(), bookStack, overcast.finalLevel(),
                     player.level(), player, "SPELLBOOK", true, castingEquipmentSlot);
             if (result) {
+                PlayerBodySignalRuntime.recordHexCoreOvercast((ServerPlayer) player,
+                        overcast.bonus(), spellEntry.spellId().toString());
                 LOGGER.info("Iron's Spells: 法术书释放 {} Lv.{}{} via {}",
                         spellEntry.spellId(),
                         overcast.finalLevel(),
@@ -209,6 +214,8 @@ public class IronsSpellsCompat implements ISpellCompat {
                     boolean.class
             );
             castSpell.invoke(spellEntry.spell(), player.level(), overcast.finalLevel(), serverPlayer, castSource, true);
+            PlayerBodySignalRuntime.recordHexCoreOvercast(serverPlayer,
+                    overcast.bonus(), spellEntry.spellId().toString());
             LOGGER.debug("Iron's Spells: 虚相追加通道释放 {} Lv.{}{}",
                     spellEntry.spellId(),
                     overcast.finalLevel(),

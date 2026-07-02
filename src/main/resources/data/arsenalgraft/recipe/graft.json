@@ -1,13 +1,13 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    " E ",
+    " C ",
     "RIR",
-    " E "
+    " C "
   ],
   "key": {
-    "E": {
-      "item": "minecraft:echo_shard"
+    "C": {
+      "item": "minecraft:copper_ingot"
     },
     "R": {
       "item": "minecraft:redstone"

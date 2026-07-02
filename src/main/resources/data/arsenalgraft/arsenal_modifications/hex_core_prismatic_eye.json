@@ -3,7 +3,22 @@
   "description": "咒核：眼部施法单元，冷却-20%，精准施法",
   "slotType": "HEAD",
   "maxInstallCount": 1,
+  "requirements": [
+    { "item": "minecraft:amethyst_shard", "count": 4 },
+    { "item": "minecraft:lapis_lazuli", "count": 4 }
+  ],
   "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "early",
+    "role": "sensor",
+    "resources": {
+      "neural_capacity": 2,
+      "arcane_stability": 2
+    },
+    "listens": ["cast_request"],
+    "outputs": ["target_lock", "spell_channel_ready", "arcane_pressure"]
+  },
   "components": [
     {
       "type": "hex_core",

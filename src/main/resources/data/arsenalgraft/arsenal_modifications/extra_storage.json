@@ -3,7 +3,20 @@
   "description": "提供额外的物品存储槽位",
   "slotType": "CHEST",
   "maxInstallCount": 3,
+  "requirements": [
+    { "item": "minecraft:chest", "count": 1 }
+  ],
   "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "early",
+    "role": "support",
+    "resources": {
+      "structural_load": 1,
+      "metabolic_load": 1
+    },
+    "outputs": ["grip_state"]
+  },
   "components": [
     {
       "type": "inventory",

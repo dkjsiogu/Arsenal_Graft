@@ -2,6 +2,7 @@ package com.arsenalgraft.client.gui.panel;
 
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.api.TemplateSummary;
+import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
@@ -45,9 +46,11 @@ class DomainClassifierTest {
                 List.of(),
                 SlotType.BACK,
                 1,
+                List.of(),
                 false,
                 List.of(),
-                components
+                components,
+                ModificationBodyProfile.EMPTY
         );
     }
 }

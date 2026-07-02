@@ -3,7 +3,24 @@
   "description": "缓慢恢复生命值",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
+  "requirements": [
+    { "item": "minecraft:golden_apple", "count": 1 },
+    { "item": "minecraft:glistering_melon_slice", "count": 4 }
+  ],
   "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "early",
+    "role": "governor",
+    "resources": {
+      "metabolic_load": 3
+    },
+    "governors": {
+      "rejection": 2
+    },
+    "listens": ["incoming_attack", "rejection"],
+    "outputs": ["suppression"]
+  },
   "components": [
     {
       "type": "effect",

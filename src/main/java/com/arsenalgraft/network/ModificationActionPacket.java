@@ -4,13 +4,16 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.api.TemplateRequirement;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
+import com.arsenalgraft.progression.ArsenalProgression;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -22,6 +25,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.annotation.Nullable;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -165,6 +169,10 @@ public record ModificationActionPacket(
                 player.sendSystemMessage(Component.translatable("message.arsenalgraft.insufficient_materials"));
                 return;
             }
+            if (!hasTemplateRequirements(player.getInventory().items, template.getRequirements())) {
+                player.sendSystemMessage(Component.translatable("message.arsenalgraft.missing_template_requirements"));
+                return;
+            }
         }
 
         // 执行安装（grantModification 内部会校验数量上限）
@@ -174,16 +182,59 @@ public record ModificationActionPacket(
             if (!creative && chipCost > 0) {
                 consumeItem(player, ArsenalGraft.GRAFT.get(), chipCost);
             }
+            if (!creative) {
+                consumeTemplateRequirements(player.getInventory().items, template.getRequirements());
+            }
             ArsenalGraft.LOGGER.info("玩家 {} 安装改造 {}", player.getName().getString(), templateId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.modification_installed",
                     template.getDisplayName()));
             MechanicalArmWeaponCache.invalidate(player.getUUID());
+            ArsenalProgression.recordInstallation(player);
             // 同步到客户端
             PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
         } else {
             ArsenalGraft.LOGGER.warn("玩家 {} 安装改造 {} 失败（可能已达上限）",
                     player.getName().getString(), templateId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.install_failed"));
+        }
+    }
+
+    static boolean hasTemplateRequirements(List<ItemStack> items, Collection<TemplateRequirement> requirements) {
+        for (TemplateRequirement requirement : requirements) {
+            if (countMainInventoryItems(items, requirement.itemId()) < requirement.count()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static void consumeTemplateRequirements(List<ItemStack> items, Collection<TemplateRequirement> requirements) {
+        for (TemplateRequirement requirement : requirements) {
+            consumeMainInventoryItems(items, requirement.itemId(), requirement.count());
+        }
+    }
+
+    private static int countMainInventoryItems(List<ItemStack> items, ResourceLocation itemId) {
+        int count = 0;
+        for (ItemStack stack : items) {
+            if (itemId.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    private static void consumeMainInventoryItems(List<ItemStack> items, ResourceLocation itemId, int amount) {
+        int remaining = amount;
+        for (ItemStack stack : items) {
+            if (remaining <= 0) {
+                return;
+            }
+            if (itemId.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
+                int take = Math.min(remaining, stack.getCount());
+                stack.shrink(take);
+                remaining -= take;
+            }
         }
     }
 
@@ -206,6 +257,7 @@ public record ModificationActionPacket(
                     player.sendSystemMessage(Component.translatable("message.arsenalgraft.toggle_failed"));
                     return;
                 }
+                ArsenalProgression.recordBodyLoad(player);
                 syncAfterModificationStateChange(player);
             }
         } catch (IllegalArgumentException e) {

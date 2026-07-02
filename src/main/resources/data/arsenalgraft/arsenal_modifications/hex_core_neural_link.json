@@ -3,7 +3,22 @@
   "description": "咒核：神经导管，可同时施放3个法术（魔力消耗+20%）",
   "slotType": "HEAD",
   "maxInstallCount": 1,
+  "requirements": [
+    { "item": "minecraft:echo_shard", "count": 2 },
+    { "item": "minecraft:ender_eye", "count": 2 }
+  ],
   "requiresAxiomCore": true,
+  "body": {
+    "route": "magic",
+    "stage": "late",
+    "role": "converter",
+    "resources": {
+      "neural_capacity": 4,
+      "arcane_stability": 4
+    },
+    "listens": ["cast_request", "spell_signature"],
+    "outputs": ["spell_channel_ready", "arcane_pressure", "neural_overload"]
+  },
   "components": [
     {
       "type": "hex_core",

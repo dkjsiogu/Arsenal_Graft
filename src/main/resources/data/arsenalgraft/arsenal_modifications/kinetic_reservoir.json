@@ -1,0 +1,33 @@
+{
+  "displayName": "动能蓄压器",
+  "description": "读取冲击吸收信号并储存为下一次机械臂重击的蓄压冲击",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    { "item": "minecraft:amethyst_shard", "count": 4 },
+    { "item": "minecraft:copper_ingot", "count": 4 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "reservoir",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": ["impact_absorbed"],
+    "outputs": ["stored_impact"]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:knockback_resistance": {
+          "amount": 0.05,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ]
+}

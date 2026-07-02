@@ -4,6 +4,8 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.api.SlotType;
+import com.arsenalgraft.api.TemplateRequirement;
+import com.arsenalgraft.body.ModificationBodyProfile;
 import com.arsenalgraft.component.ComponentFactory;
 import com.arsenalgraft.component.IModificationComponent;
 import com.google.gson.Gson;
@@ -95,6 +97,7 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
         SlotType slotType = SlotType.fromId(json.get("slotType").getAsString());
         int maxInstallCount = json.has("maxInstallCount") ? json.get("maxInstallCount").getAsInt() : 1;
         int chipCost = json.has("chipCost") ? json.get("chipCost").getAsInt() : 1;
+        List<TemplateRequirement> requirements = parseRequirements(json);
         boolean requiresAxiomCore = json.has("requiresAxiomCore") && json.get("requiresAxiomCore").getAsBoolean();
         List<String> requiredMods = parseRequiredMods(json, requiresAxiomCore);
 
@@ -104,8 +107,10 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
                 .slotType(slotType)
                 .maxInstallCount(maxInstallCount)
                 .chipCost(chipCost)
+                .requirements(requirements)
                 .requiresAxiomCore(requiresAxiomCore)
-                .requiresMods(requiredMods);
+                .requiresMods(requiredMods)
+                .bodyProfile(parseBodyProfile(json));
 
         // 解析组件
         if (json.has("components")) {
@@ -127,6 +132,13 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
     private IModificationComponent parseComponent(JsonObject json) {
         String type = json.get("type").getAsString();
         return ComponentFactory.createFromJson(type, json);
+    }
+
+    private ModificationBodyProfile parseBodyProfile(JsonObject json) {
+        if (!json.has("body") || !json.get("body").isJsonObject()) {
+            return ModificationBodyProfile.EMPTY;
+        }
+        return ModificationBodyProfile.fromJson(json.getAsJsonObject("body"));
     }
 
     private Component parseText(JsonObject json, String literalField, String keyField,
@@ -158,5 +170,20 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
             }
         }
         return mods;
+    }
+
+    private List<TemplateRequirement> parseRequirements(JsonObject json) {
+        List<TemplateRequirement> requirements = new ArrayList<>();
+        if (!json.has("requirements")) {
+            return requirements;
+        }
+        JsonArray array = json.getAsJsonArray("requirements");
+        for (JsonElement element : array) {
+            JsonObject requirement = element.getAsJsonObject();
+            ResourceLocation itemId = ResourceLocation.parse(requirement.get("item").getAsString());
+            int count = requirement.has("count") ? requirement.get("count").getAsInt() : 1;
+            requirements.add(new TemplateRequirement(itemId, count));
+        }
+        return requirements;
     }
 }

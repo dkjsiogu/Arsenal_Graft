@@ -11,6 +11,7 @@ import com.arsenalgraft.client.renderer.MechanicalArmDebug;
 import com.arsenalgraft.client.renderer.MechanicalArmInertia;
 import com.arsenalgraft.client.renderer.MechanicalArmLayer;
 import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
+import com.arsenalgraft.client.renderer.VoidAspectBookInertia;
 import com.arsenalgraft.client.renderer.VoidAspectLayer;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import com.arsenalgraft.component.VoidAspectAccess;
@@ -30,8 +31,10 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -42,6 +45,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
@@ -74,6 +78,7 @@ public class ClientEventHandler {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             invalidateLocalCaches();
+            VoidAspectBookInertia.clear();
             ArsenalGuidance.resetSession();
             return;
         }
@@ -85,8 +90,10 @@ public class ClientEventHandler {
         for (AbstractClientPlayer levelPlayer : mc.level.players()) {
             activePlayerIds.add(levelPlayer.getId());
             MechanicalArmInertia.tick(levelPlayer);
+            VoidAspectBookInertia.tick(levelPlayer);
         }
         MechanicalArmInertia.retainOnly(activePlayerIds);
+        VoidAspectBookInertia.retainOnly(activePlayerIds);
         ArsenalGuidance.tick(mc.player);
 
         if (mc.screen != null) {
@@ -155,17 +162,6 @@ public class ClientEventHandler {
             );
             event.getPoseStack().popPose();
         }
-
-        if (mc.screen == null) {
-            event.getPoseStack().pushPose();
-            VoidAspectLayer.renderFirstPersonHand(
-                    event.getPoseStack(),
-                    event.getMultiBufferSource(),
-                    mc.player,
-                    mc.player.tickCount + event.getPartialTick()
-            );
-            event.getPoseStack().popPose();
-        }
     }
 
     private static void handleAutoAttack(Minecraft mc, LocalPlayer player) {
@@ -222,7 +218,7 @@ public class ClientEventHandler {
             return false;
         }
 
-        int targetEntityId = getCrosshairTargetId(mc);
+        int targetEntityId = pickAimTarget(player, targeting.getMaxTargetDistance());
         long currentTick = player.level().getGameTime();
         boolean shouldSend = targeting.shouldSendClientRequest(
                 castDown,
@@ -281,6 +277,36 @@ public class ClientEventHandler {
             }
         }
         return -1;
+    }
+
+    /**
+     * 沿玩家视线在 maxRange 内拾取瞄准的生物目标(带容差),用于魔法自动索敌。
+     * 取代 mc.hitResult(仅交互距离约 3 格)——让最大索敌距离内的远敌也能被准星锁定。
+     * 仅做实体拾取、不判方块遮挡;遮挡由服务端软 LOS 兜底。
+     */
+    private static int pickAimTarget(LocalPlayer player, double maxRange) {
+        Vec3 eye = player.getEyePosition(1.0F);
+        Vec3 reach = player.getViewVector(1.0F).normalize().scale(maxRange);
+        Vec3 end = eye.add(reach);
+        AABB searchBox = player.getBoundingBox().expandTowards(reach).inflate(1.0);
+        double bestSqr = maxRange * maxRange;
+        Entity best = null;
+        for (Entity entity : player.level().getEntities(player, searchBox,
+                e -> e instanceof LivingEntity living && living.isAlive() && !e.isSpectator())) {
+            AABB box = entity.getBoundingBox().inflate(0.35);
+            if (box.contains(eye)) {
+                return entity.getId();
+            }
+            Optional<Vec3> clip = box.clip(eye, end);
+            if (clip.isPresent()) {
+                double distSqr = eye.distanceToSqr(clip.get());
+                if (distSqr < bestSqr) {
+                    bestSqr = distSqr;
+                    best = entity;
+                }
+            }
+        }
+        return best != null ? best.getId() : -1;
     }
 
     private static AutoAttackComponent getAutoAttackComponent(LocalPlayer player) {

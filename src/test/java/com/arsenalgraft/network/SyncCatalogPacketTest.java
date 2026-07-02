@@ -4,6 +4,7 @@ import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.api.TemplateSummary;
+import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -45,9 +46,11 @@ class SyncCatalogPacketTest {
                 List.of(),
                 SlotType.UNIVERSAL,
                 0,
+                List.of(),
                 false,
                 List.of(),
-                List.of()
+                List.of(),
+                ModificationBodyProfile.EMPTY
         );
 
         assertThrows(IllegalArgumentException.class,
@@ -62,9 +65,11 @@ class SyncCatalogPacketTest {
                 List.of(),
                 SlotType.UNIVERSAL,
                 0,
+                List.of(),
                 false,
                 List.of(),
-                List.of()
+                List.of(),
+                ModificationBodyProfile.EMPTY
         );
 
         assertThrows(IllegalArgumentException.class,

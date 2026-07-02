@@ -1,5 +1,6 @@
 package com.arsenalgraft.network;
 
+import com.arsenalgraft.body.BodyHostType;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -47,6 +48,12 @@ class PacketCodecRoundTripTest {
         assertEquals(cleared, roundTrip(cleared, SkillLoadoutPacket.STREAM_CODEC));
         // 清槽位时 skillId 经编解码后应为 null（writeUtf 空串 → null）
         assertNull(roundTrip(cleared, SkillLoadoutPacket.STREAM_CODEC).skillId());
+    }
+
+    @Test
+    void selectBodyHostRoundTrip() {
+        SelectBodyHostPacket original = new SelectBodyHostPacket(BodyHostType.MECHANICAL_AUTOMATON);
+        assertEquals(original, roundTrip(original, SelectBodyHostPacket.STREAM_CODEC));
     }
 
     @Test
@@ -121,6 +128,14 @@ class PacketCodecRoundTripTest {
         ModificationActionPacket install = ModificationActionPacket.install(id("no_op_template"));
         assertDoesNotThrow(() -> ModificationActionPacket.handle(install, ctx));
         // enqueueWork 应被调用一次（守卫内部 instanceof 为 false 直接跳过）
+        assertEquals(1, ctx.enqueuedCount);
+    }
+
+    @Test
+    void selectBodyHostHandleIgnoresNonServerPlayerContext() {
+        NonServerContext ctx = new NonServerContext();
+        assertDoesNotThrow(() -> SelectBodyHostPacket.handle(
+                new SelectBodyHostPacket(BodyHostType.FLESH_GOLEM), ctx));
         assertEquals(1, ctx.enqueuedCount);
     }
 

@@ -3,7 +3,21 @@
   "description": "提高移动速度",
   "slotType": "LEGS",
   "maxInstallCount": 1,
+  "requirements": [
+    { "item": "minecraft:sugar", "count": 4 }
+  ],
   "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "early",
+    "role": "actuator",
+    "resources": {
+      "neural_capacity": 1,
+      "metabolic_load": 2
+    },
+    "listens": ["combat_stance"],
+    "outputs": ["heat"]
+  },
   "components": [
     {
       "type": "attribute",

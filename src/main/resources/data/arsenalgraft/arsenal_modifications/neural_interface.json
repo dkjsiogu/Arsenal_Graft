@@ -3,7 +3,24 @@
   "description": "连接到仙窍能源网络",
   "slotType": "HEAD",
   "maxInstallCount": 1,
+  "requirements": [
+    { "item": "minecraft:ender_eye", "count": 1 },
+    { "item": "minecraft:redstone_block", "count": 1 }
+  ],
   "requiresAxiomCore": true,
+  "body": {
+    "route": "hybrid",
+    "stage": "mid",
+    "role": "governor",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "governors": {
+      "neural_overload": 3
+    },
+    "listens": ["neural_overload"],
+    "outputs": ["combat_stance"]
+  },
   "components": [
     {
       "type": "attribute",

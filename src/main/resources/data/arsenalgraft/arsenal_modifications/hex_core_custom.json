@@ -3,7 +3,22 @@
   "description": "咒核：自定义手部施法单元，平衡型强化",
   "slotType": "HAND",
   "maxInstallCount": 2,
+  "requirements": [
+    { "item": "minecraft:amethyst_shard", "count": 6 },
+    { "item": "minecraft:blaze_rod", "count": 1 }
+  ],
   "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "neural_capacity": 1,
+      "arcane_stability": 3
+    },
+    "listens": ["cast_request", "spell_signature"],
+    "outputs": ["spell_channel_ready", "arcane_pressure"]
+  },
   "components": [
     {
       "type": "hex_core",

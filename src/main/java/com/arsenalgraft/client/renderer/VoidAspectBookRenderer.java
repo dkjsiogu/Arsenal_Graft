@@ -13,11 +13,10 @@ public final class VoidAspectBookRenderer {
     }
 
     public static void renderBackHoverBook(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-                                           ItemStack bookStack, float ageInTicks, float scale,
-                                           float yawDegrees, float lookYawDegrees,
+                                           ItemStack bookStack, float scale, float yawDegrees,
                                            float targetYawDegrees, float targetPitchDegrees,
                                            float targetStrength,
-                                           float windPitch, float windYaw, boolean selected) {
+                                           VoidAspectBookInertia.Motion motion, boolean selected) {
         if (bookStack.isEmpty()) {
             return;
         }
@@ -26,31 +25,38 @@ public final class VoidAspectBookRenderer {
             return;
         }
 
-        float bob = (float) Math.sin(ageInTicks * 0.065f) * 0.080f
-                + (float) Math.sin(ageInTicks * 0.021f) * 0.026f;
-        float drift = (float) Math.cos(ageInTicks * 0.041f) * 0.032f;
-        float sway = (float) Math.sin(ageInTicks * 0.038f) * 5.2f + (float) Math.toDegrees(windYaw) * 0.42f;
-        float roll = (float) Math.sin(ageInTicks * 0.046f) * 4.2f - (float) Math.toDegrees(windYaw) * 0.22f;
-        float flutter = (float) Math.sin(ageInTicks * 0.21f) * (selected ? 3.2f : 1.8f)
-                + (float) Math.sin(ageInTicks * 0.37f) * (selected ? 1.1f : 0.5f);
-        float castLean = selected ? -7.0f + (float) Math.sin(ageInTicks * 0.13f) * 2.0f : -1.5f;
-        float handYaw = selected ? lookYawDegrees * 0.10f : 0.0f;
         float aim = Math.max(0.0f, Math.min(1.0f, targetStrength));
-        float targetYaw = Math.max(-70.0f, Math.min(70.0f, targetYawDegrees * 0.96f)) * aim;
-        float targetPitch = Math.max(-42.0f, Math.min(42.0f, -targetPitchDegrees * 0.72f)) * aim;
-        float focusLift = aim * 0.030f;
+        float selectedFocus = selected ? 1.0f : 0.0f;
+        float focus = smoothStep(aim);
+        float channelFocus = focus * (selected ? 1.0f : 0.74f);
+        float castWeight = Math.max(channelFocus, selected ? 0.34f : 0.0f);
+        float motionDamp = (selected ? 0.92f : 1.0f) * (1.0f - channelFocus * 0.42f);
+        float sway = motion.yawDegrees() * motionDamp;
+        float roll = motion.rollDegrees() * motionDamp;
+        float flutter = (motion.pageFlutterDegrees() + castWeight * 1.20f) * (1.0f - channelFocus * 0.25f);
+        float castLean = -1.5f - castWeight * (selected ? 14.5f : 10.5f);
+        float targetYaw = Math.max(-126.0f, Math.min(126.0f, targetYawDegrees)) * channelFocus;
+        float targetPitch = Math.max(-72.0f, Math.min(72.0f, -targetPitchDegrees)) * channelFocus;
+        float focusLift = castWeight * 0.075f + selectedFocus * 0.006f;
+        float focusBrace = castWeight * 0.045f;
+        float focusRoll = Math.max(-16.0f, Math.min(16.0f, targetYawDegrees * 0.075f)) * channelFocus;
+        float inertiaPitch = motion.pitchDegrees() * motionDamp;
 
         poseStack.pushPose();
-        poseStack.translate(drift, bob + focusLift, (float) Math.sin(ageInTicks * 0.033f) * 0.022f);
-        poseStack.mulPose(Axis.YP.rotationDegrees(180.0f + yawDegrees + sway + handYaw + targetYaw));
-        poseStack.mulPose(Axis.XP.rotationDegrees(17.0f + castLean + flutter + targetPitch
-                + (float) Math.toDegrees(windPitch) * 0.20f));
-        poseStack.mulPose(Axis.ZP.rotationDegrees(roll));
+        poseStack.translate(0.0f, focusLift, -focusBrace - motion.beamSlack() * 0.35f);
+        poseStack.mulPose(Axis.YP.rotationDegrees(180.0f + yawDegrees + sway + targetYaw));
+        poseStack.mulPose(Axis.XP.rotationDegrees(17.0f + castLean + flutter + targetPitch + inertiaPitch));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(roll + focusRoll));
         poseStack.scale(scale * 1.05f, scale * 1.05f, scale * 1.05f);
 
         mc.getItemRenderer().renderStatic(bookStack, ItemDisplayContext.HEAD,
                 Math.max(packedLight, 0x00F000F0), OverlayTexture.NO_OVERLAY,
                 poseStack, buffer, mc.level, 0);
         poseStack.popPose();
+    }
+
+    private static float smoothStep(float value) {
+        float clamped = Math.max(0.0f, Math.min(1.0f, value));
+        return clamped * clamped * (3.0f - 2.0f * clamped);
     }
 }

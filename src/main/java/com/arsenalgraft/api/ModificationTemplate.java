@@ -1,6 +1,7 @@
 package com.arsenalgraft.api;
 
 import com.arsenalgraft.component.IModificationComponent;
+import com.arsenalgraft.body.ModificationBodyProfile;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -38,6 +39,9 @@ public class ModificationTemplate {
     /** 安装所需的改造芯片数量（生存模式消耗） */
     private final int chipCost;
 
+    /** 安装所需的额外物品门槛（生存模式消耗） */
+    private final List<TemplateRequirement> requirements;
+
     /** 是否需要 AxiomCore */
     private final boolean requiresAxiomCore;
 
@@ -47,6 +51,9 @@ public class ModificationTemplate {
     /** 图标物品（用于GUI显示） */
     @Nullable
     private final ResourceLocation iconItem;
+
+    /** 身体协议元数据：路线、资源、压力调节和信号合同。 */
+    private final ModificationBodyProfile bodyProfile;
 
     // ==================== 构造函数 ====================
 
@@ -58,9 +65,11 @@ public class ModificationTemplate {
         this.components = Collections.unmodifiableMap(new HashMap<>(builder.components));
         this.maxInstallCount = builder.maxInstallCount;
         this.chipCost = builder.chipCost;
+        this.requirements = List.copyOf(builder.requirements);
         this.requiresAxiomCore = builder.requiresAxiomCore;
         this.requiredMods = Collections.unmodifiableSet(new LinkedHashSet<>(builder.requiredMods));
         this.iconItem = builder.iconItem;
+        this.bodyProfile = builder.bodyProfile;
     }
 
     // ==================== Getter ====================
@@ -104,6 +113,12 @@ public class ModificationTemplate {
         return chipCost;
     }
 
+    /** 安装所需的额外物品门槛（生存模式消耗）。 */
+    @Nonnull
+    public List<TemplateRequirement> getRequirements() {
+        return requirements;
+    }
+
     public boolean requiresAxiomCore() {
         return requiresAxiomCore;
     }
@@ -127,6 +142,11 @@ public class ModificationTemplate {
         return iconItem;
     }
 
+    @Nonnull
+    public ModificationBodyProfile getBodyProfile() {
+        return bodyProfile;
+    }
+
     // ==================== Builder ====================
 
     public static Builder builder(ResourceLocation id) {
@@ -141,9 +161,11 @@ public class ModificationTemplate {
         private final Map<String, IModificationComponent> components = new HashMap<>();
         private int maxInstallCount = 1;
         private int chipCost = 1;
+        private final List<TemplateRequirement> requirements = new ArrayList<>();
         private boolean requiresAxiomCore = false;
         private final Set<String> requiredMods = new LinkedHashSet<>();
         private ResourceLocation iconItem;
+        private ModificationBodyProfile bodyProfile = ModificationBodyProfile.EMPTY;
 
         public Builder(ResourceLocation id) {
             this.id = id;
@@ -188,6 +210,20 @@ public class ModificationTemplate {
         /** 安装所需的改造芯片数量（生存模式消耗）；0 表示免费。 */
         public Builder chipCost(int count) {
             this.chipCost = Math.max(0, count);
+            return this;
+        }
+
+        public Builder requirement(TemplateRequirement requirement) {
+            if (requirement != null) {
+                this.requirements.add(requirement);
+            }
+            return this;
+        }
+
+        public Builder requirements(Collection<TemplateRequirement> requirements) {
+            for (TemplateRequirement requirement : requirements) {
+                requirement(requirement);
+            }
             return this;
         }
 
@@ -239,6 +275,11 @@ public class ModificationTemplate {
 
         public Builder iconItem(ResourceLocation item) {
             this.iconItem = item;
+            return this;
+        }
+
+        public Builder bodyProfile(ModificationBodyProfile bodyProfile) {
+            this.bodyProfile = bodyProfile != null ? bodyProfile : ModificationBodyProfile.EMPTY;
             return this;
         }
 

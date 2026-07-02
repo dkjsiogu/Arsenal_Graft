@@ -1,0 +1,30 @@
+{
+  "display": {
+    "icon": {
+      "id": "arsenalgraft:graft"
+    },
+    "title": {
+      "translate": "advancements.arsenalgraft.root.title"
+    },
+    "description": {
+      "translate": "advancements.arsenalgraft.root.description"
+    },
+    "background": "minecraft:textures/block/copper_block.png",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "has_graft": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "arsenalgraft:graft"
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,6 +1,7 @@
 package com.arsenalgraft.api;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.network.FriendlyByteBuf;
 import io.netty.handler.codec.DecoderException;
 
@@ -22,9 +23,11 @@ public record TemplateSummary(
         List<String> description,
         SlotType slot,
         int chipCost,
+        List<TemplateRequirement> requirements,
         boolean requiresAxiomCore,
         List<String> requiredMods,
-        List<String> componentTypes
+        List<String> componentTypes,
+        ModificationBodyProfile bodyProfile
 ) {
     private static final int MAX_STRING_LIST_SIZE = 128;
 
@@ -41,9 +44,11 @@ public record TemplateSummary(
                 desc,
                 template.getSlotType(),
                 template.getChipCost(),
+                template.getRequirements(),
                 template.requiresAxiomCore(),
                 List.copyOf(template.getRequiredMods()),
-                comps
+                comps,
+                template.getBodyProfile()
         );
     }
 
@@ -55,16 +60,20 @@ public record TemplateSummary(
         writeStringList(buf, description);
         buf.writeEnum(slot);
         buf.writeVarInt(chipCost);
+        writeRequirementList(buf, requirements);
         buf.writeBoolean(requiresAxiomCore);
         writeStringList(buf, requiredMods);
         writeStringList(buf, componentTypes);
+        bodyProfile.write(buf);
     }
 
     public int encodedTextChars() {
         return name.length()
                 + description.stream().mapToInt(String::length).sum()
+                + requirements.stream().mapToInt(TemplateRequirement::encodedTextChars).sum()
                 + requiredMods.stream().mapToInt(String::length).sum()
-                + componentTypes.stream().mapToInt(String::length).sum();
+                + componentTypes.stream().mapToInt(String::length).sum()
+                + bodyProfile.encodedTextChars();
     }
 
     public boolean hasRequiredMods() {
@@ -92,10 +101,13 @@ public record TemplateSummary(
         List<String> desc = readStringList(buf);
         SlotType slot = buf.readEnum(SlotType.class);
         int chipCost = buf.readVarInt();
+        List<TemplateRequirement> requirements = readRequirementList(buf);
         boolean requires = buf.readBoolean();
         List<String> requiredMods = readStringList(buf);
         List<String> comps = readStringList(buf);
-        return new TemplateSummary(id, name, desc, slot, chipCost, requires, requiredMods, comps);
+        ModificationBodyProfile bodyProfile = ModificationBodyProfile.read(buf);
+        return new TemplateSummary(id, name, desc, slot, chipCost, requirements,
+                requires, requiredMods, comps, bodyProfile);
     }
 
     private static void writeStringList(FriendlyByteBuf buf, List<String> list) {
@@ -113,6 +125,25 @@ public record TemplateSummary(
         List<String> list = new ArrayList<>(n);
         for (int i = 0; i < n; i++) {
             list.add(buf.readUtf());
+        }
+        return list;
+    }
+
+    private static void writeRequirementList(FriendlyByteBuf buf, List<TemplateRequirement> list) {
+        buf.writeVarInt(list.size());
+        for (TemplateRequirement requirement : list) {
+            requirement.write(buf);
+        }
+    }
+
+    private static List<TemplateRequirement> readRequirementList(FriendlyByteBuf buf) {
+        int n = buf.readVarInt();
+        if (n < 0 || n > MAX_STRING_LIST_SIZE) {
+            throw new DecoderException("Invalid template requirement count: " + n);
+        }
+        List<TemplateRequirement> list = new ArrayList<>(n);
+        for (int i = 0; i < n; i++) {
+            list.add(TemplateRequirement.read(buf));
         }
         return list;
     }

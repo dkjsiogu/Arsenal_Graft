@@ -2,6 +2,7 @@ package com.arsenalgraft.combat;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.component.VoidAspectAccess;
@@ -16,7 +17,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -49,6 +52,7 @@ public final class MagicTargetingController {
             LOCK_STATES.remove(playerId);
             LAST_REQUEST_TICK.remove(playerId);
             LAST_SUCCESSFUL_CAST_COUNTS.remove(playerId);
+            PlayerBodySignalRuntime.clearTargeting(player);
             syncTargets(player, List.of(), player.level().getGameTime());
             return;
         }
@@ -128,17 +132,26 @@ public final class MagicTargetingController {
 
     private static int processTargeting(ServerPlayer player, MagicTargetingComponent component,
                                         int preferredTargetId, boolean castDown) {
+        PlayerBodySignalRuntime.refreshInstalledLoad(player);
         VoidAspectAccess.Instance instance = VoidAspectAccess.findFirst(player).orElse(null);
-        if (instance == null) {
-            return 0;
-        }
 
         if (component.getTargetMode() == MagicTargetingComponent.TargetMode.LOCK) {
             LivingEntity target = resolveLockTarget(player, component, preferredTargetId, castDown);
             if (target == null) {
+                // 索敌可靠化后仍找不到目标 = 真无目标:不再朝准星方向空放(用户反馈"朝指向位置放"是误判)。
+                PlayerBodySignalRuntime.clearTargeting(player);
                 syncTargets(player, List.of(), player.level().getGameTime());
-                return VoidAspectAccess.castConcurrentSpells(player, instance);
+                return 0;
             }
+            PlayerBodySignalRuntime.recordTargetLock(player, target,
+                    PlayerBodySignalRuntime.threatScore(player, target, component.getMaxTargetDistance()));
+            PlayerBodySignalRuntime.recordCastRequest(player, target);
+            if (instance == null) {
+                PlayerBodySignalRuntime.logSnapshot(player, "magic_targeting_sensor_only");
+                return 0;
+            }
+            PlayerBodySignalRuntime.recordSpellChannels(player,
+                    Math.min(orderedBookSlots(instance).size(), instance.aspect().getMaxConcurrentCasts()));
             List<TargetAssignment> assignments = lockAssignments(instance, target);
             syncTargets(player, assignments, player.level().getGameTime() + TARGET_STATE_TICKS);
             int castCount = 0;
@@ -147,17 +160,30 @@ public final class MagicTargetingController {
                     castCount++;
                 }
             }
+            PlayerBodySignalRuntime.recordVoidAspectCast(player, castCount, target);
+            PlayerBodySignalRuntime.logSnapshot(player, "magic_targeting_lock");
             return castCount;
         }
 
         List<LivingEntity> targets = findTargetsAroundPlayer(player, component, preferredTargetId);
         if (targets.isEmpty()) {
+            PlayerBodySignalRuntime.clearTargeting(player);
             syncTargets(player, List.of(), player.level().getGameTime());
-            return VoidAspectAccess.castConcurrentSpells(player, instance);
+            return 0;
+        }
+
+        LivingEntity primaryTarget = targets.getFirst();
+        PlayerBodySignalRuntime.recordTargetLock(player, primaryTarget,
+                PlayerBodySignalRuntime.threatScore(player, primaryTarget, component.getMaxTargetDistance()));
+        PlayerBodySignalRuntime.recordCastRequest(player, primaryTarget);
+        if (instance == null) {
+            PlayerBodySignalRuntime.logSnapshot(player, "magic_targeting_sensor_only");
+            return 0;
         }
 
         List<Integer> slots = orderedBookSlots(instance);
         int limit = Math.min(Math.min(slots.size(), targets.size()), instance.aspect().getMaxConcurrentCasts());
+        PlayerBodySignalRuntime.recordSpellChannels(player, limit);
         List<TargetAssignment> assignments = new ArrayList<>(limit);
         int castCount = 0;
         for (int i = 0; i < limit; i++) {
@@ -169,6 +195,8 @@ public final class MagicTargetingController {
             }
         }
         syncTargets(player, assignments, player.level().getGameTime() + TARGET_STATE_TICKS);
+        PlayerBodySignalRuntime.recordVoidAspectCast(player, castCount, primaryTarget);
+        PlayerBodySignalRuntime.logSnapshot(player, "magic_targeting_aoe");
         return castCount;
     }
 
@@ -270,7 +298,7 @@ public final class MagicTargetingController {
         return entities.stream()
                 .sorted(Comparator.comparingDouble(target -> targetScore(player, target, preferredTargetId)))
                 .limit(MAX_LINE_OF_SIGHT_CHECKS)
-                .filter(player::hasLineOfSight)
+                .filter(target -> hasSoftLineOfSight(player, target))
                 .toList();
     }
 
@@ -286,7 +314,7 @@ public final class MagicTargetingController {
         if (player.distanceToSqr(target) > range * range) {
             return false;
         }
-        if (requireLineOfSight && !player.hasLineOfSight(target)) {
+        if (requireLineOfSight && !hasSoftLineOfSight(player, target)) {
             return false;
         }
 
@@ -332,6 +360,33 @@ public final class MagicTargetingController {
             score -= 6.0;
         }
         return score;
+    }
+
+    /**
+     * 多点软 LOS:先走原版单射线快路;失败则对目标包围盒多个采样点各打一条射线,
+     * 任一无遮挡即视为可见。修复"目标眼睛恰被一格边缘/树叶挡住→整体被判不可见"的间歇性丢目标。
+     */
+    private static boolean hasSoftLineOfSight(ServerPlayer player, LivingEntity target) {
+        if (player.hasLineOfSight(target)) {
+            return true;
+        }
+        Vec3 eyes = player.getEyePosition();
+        AABB box = target.getBoundingBox();
+        Vec3 center = box.getCenter();
+        Vec3[] samples = {
+                center,
+                new Vec3(center.x, box.maxY - 0.1, center.z),
+                new Vec3(center.x, box.minY + 0.1, center.z),
+                new Vec3(box.minX, center.y, box.minZ),
+                new Vec3(box.maxX, center.y, box.maxZ),
+        };
+        for (Vec3 sample : samples) {
+            if (player.level().clip(new ClipContext(eyes, sample,
+                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static double crosshairScore(ServerPlayer player, LivingEntity target) {

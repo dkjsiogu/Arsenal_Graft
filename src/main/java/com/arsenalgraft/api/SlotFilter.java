@@ -94,6 +94,14 @@ public enum SlotFilter {
         }
     },
 
+    /** 盾牌 */
+    SHIELD("shield") {
+        @Override
+        public boolean accepts(ItemStack stack) {
+            return !stack.isEmpty() && stack.is(Items.SHIELD);
+        }
+    },
+
     /** Iron's Spells 法术容器物品。 */
     SPELL_BOOK("spell_book") {
         @Override

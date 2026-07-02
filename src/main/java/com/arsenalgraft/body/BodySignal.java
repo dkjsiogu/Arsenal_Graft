@@ -1,0 +1,61 @@
+package com.arsenalgraft.body;
+
+import java.util.Locale;
+
+/** Canonical signals understood by the Arsenal Graft body protocol. */
+public enum BodySignal {
+    TARGET_LOCK("target_lock", BodySignalCategory.SENSE, BodySignalLifecycle.STATE),
+    THREAT_SCORE("threat_score", BodySignalCategory.SENSE, BodySignalLifecycle.STATE),
+    INCOMING_PROJECTILE("incoming_projectile", BodySignalCategory.SENSE, BodySignalLifecycle.PULSE),
+    INCOMING_ATTACK("incoming_attack", BodySignalCategory.SENSE, BodySignalLifecycle.PULSE),
+    ATTACK_REQUEST("attack_request", BodySignalCategory.REQUEST, BodySignalLifecycle.PULSE),
+    CAST_REQUEST("cast_request", BodySignalCategory.REQUEST, BodySignalLifecycle.PULSE),
+    PARRY_REQUEST("parry_request", BodySignalCategory.REQUEST, BodySignalLifecycle.PULSE),
+    SECONDARY_ATTACK("secondary_attack", BodySignalCategory.REQUEST, BodySignalLifecycle.PULSE),
+    FREE_LIMB("free_limb", BodySignalCategory.CAPABILITY, BodySignalLifecycle.STATE),
+    GRIP_STATE("grip_state", BodySignalCategory.CAPABILITY, BodySignalLifecycle.STATE),
+    SPELL_CHANNEL_READY("spell_channel_ready", BodySignalCategory.CAPABILITY, BodySignalLifecycle.STATE),
+    IMPACT_ABSORBED("impact_absorbed", BodySignalCategory.RESERVOIR, BodySignalLifecycle.PULSE),
+    STORED_IMPACT("stored_impact", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
+    SPELL_SIGNATURE("spell_signature", BodySignalCategory.RESERVOIR, BodySignalLifecycle.STATE),
+    HEAT("heat", BodySignalCategory.PRESSURE, BodySignalLifecycle.DECAYING_STATE),
+    REJECTION("rejection", BodySignalCategory.PRESSURE, BodySignalLifecycle.STATE),
+    ARCANE_PRESSURE("arcane_pressure", BodySignalCategory.PRESSURE, BodySignalLifecycle.DECAYING_STATE),
+    NEURAL_OVERLOAD("neural_overload", BodySignalCategory.PRESSURE, BodySignalLifecycle.STATE),
+    COOLING("cooling", BodySignalCategory.GOVERNOR, BodySignalLifecycle.PULSE),
+    SUPPRESSION("suppression", BodySignalCategory.GOVERNOR, BodySignalLifecycle.PULSE),
+    STABILIZING("stabilizing", BodySignalCategory.GOVERNOR, BodySignalLifecycle.PULSE),
+    COMBAT_STANCE("combat_stance", BodySignalCategory.STANCE, BodySignalLifecycle.STATE);
+
+    private final String id;
+    private final BodySignalCategory category;
+    private final BodySignalLifecycle lifecycle;
+
+    BodySignal(String id, BodySignalCategory category, BodySignalLifecycle lifecycle) {
+        this.id = id;
+        this.category = category;
+        this.lifecycle = lifecycle;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public BodySignalCategory category() {
+        return category;
+    }
+
+    public BodySignalLifecycle lifecycle() {
+        return lifecycle;
+    }
+
+    public static BodySignal fromId(String id) {
+        String normalized = id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
+        for (BodySignal signal : values()) {
+            if (signal.id.equals(normalized)) {
+                return signal;
+            }
+        }
+        throw new IllegalArgumentException("Unknown body signal: " + id);
+    }
+}

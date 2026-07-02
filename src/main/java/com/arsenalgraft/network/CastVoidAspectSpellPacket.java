@@ -1,6 +1,7 @@
 package com.arsenalgraft.network;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.component.VoidAspectAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -32,8 +33,17 @@ public record CastVoidAspectSpellPacket() implements CustomPacketPayload {
 
     private static void cast(ServerPlayer player) {
         var instance = VoidAspectAccess.findFirst(player).orElse(null);
+        PlayerBodySignalRuntime.refreshInstalledLoad(player);
+        if (instance != null) {
+            PlayerBodySignalRuntime.recordCastRequest(player, null);
+            PlayerBodySignalRuntime.recordSpellChannels(player,
+                    Math.min(VoidAspectAccess.availableBookSlots(instance.inventory()).size(),
+                            instance.aspect().getMaxConcurrentCasts()));
+        }
         int castCount = instance == null ? 0 : VoidAspectAccess.castConcurrentSpells(player, instance);
         if (castCount > 0) {
+            PlayerBodySignalRuntime.recordVoidAspectCast(player, castCount, null);
+            PlayerBodySignalRuntime.logSnapshot(player, "void_aspect_direct");
             ArsenalGraft.LOGGER.info("[voidAspectCast] {} released {} spell channel(s)",
                     player.getGameProfile().getName(), castCount);
             return;

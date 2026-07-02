@@ -2,9 +2,11 @@ package com.arsenalgraft.events;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.ModificationRegistry;
+import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
+import com.arsenalgraft.combat.BodyThreatPredictionHandler;
 import com.arsenalgraft.combat.MultiWeaponAttackHandler;
 import com.arsenalgraft.combat.SecondaryWeaponAttributeHandler;
 import com.arsenalgraft.combat.WeaponCooldownManager;
@@ -55,6 +57,8 @@ public class PlayerDataSyncHandler {
             // 清理自动攻击频率限制记录
             AutoAttackPacket.cleanupPlayer(player.getUUID());
             MagicTargetingPacket.cleanupPlayer(player.getUUID());
+            BodyThreatPredictionHandler.cleanupPlayer(player.getUUID());
+            PlayerBodySignalRuntime.cleanupPlayer(player.getUUID());
             // 清理副武器属性修饰符
             SecondaryWeaponAttributeHandler.onPlayerLogout(player);
             ArsenalGraft.LOGGER.debug("玩家 {} 登出，已清理缓存数据", player.getName().getString());
@@ -103,6 +107,8 @@ public class PlayerDataSyncHandler {
         MechanicalArmWeaponCache.invalidate(player.getUUID());
         AutoAttackPacket.cleanupPlayer(player.getUUID());
         MagicTargetingPacket.cleanupPlayer(player.getUUID());
+        BodyThreatPredictionHandler.cleanupPlayer(player.getUUID());
+        PlayerBodySignalRuntime.cleanupPlayer(player.getUUID());
         SecondaryWeaponAttributeHandler.invalidatePlayerCache(player.getUUID());
     }
 
@@ -112,6 +118,8 @@ public class PlayerDataSyncHandler {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         ModificationRegistry.tickAllPlayers(event.getServer());
+        BodyThreatPredictionHandler.tick(event.getServer());
+        PlayerBodySignalRuntime.tick(event.getServer());
     }
 
     /**

@@ -3,6 +3,7 @@ package com.arsenalgraft.combat;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.GripType;
 import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache.WeaponSlotInfo;
@@ -35,6 +36,8 @@ public final class CombatIntelligenceController {
     private static final String MAIN_HAND_MODIFICATION_ID = "player_mainhand";
     private static final int MIN_REQUEST_INTERVAL = 1;
     private static final int MAX_LINE_OF_SIGHT_CHECKS = 16;
+    private static final float STORED_IMPACT_DAMAGE_MULTIPLIER = 1.5F;
+    private static final float MAX_STORED_IMPACT_DAMAGE = 12.0F;
     private static final Map<UUID, Long> LAST_REQUEST_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> ATTACK_DOWN_STATES = new ConcurrentHashMap<>();
     private static final Map<UUID, LockState> LOCK_STATES = new ConcurrentHashMap<>();
@@ -92,6 +95,8 @@ public final class CombatIntelligenceController {
                                            boolean attackDown, @Nullable LivingEntity primaryTarget,
                                            boolean includeMainHand) {
         UUID playerId = player.getUUID();
+        int signalPreferredTargetId = PlayerBodySignalRuntime.preferredTargetId(player, preferredTargetId);
+        PlayerBodySignalRuntime.refreshInstalledLoad(player);
 
         long currentTick = player.level().getGameTime();
         int minInterval = Math.max(MIN_REQUEST_INTERVAL, autoAttack.getAuraScanInterval());
@@ -107,14 +112,20 @@ public final class CombatIntelligenceController {
         }
 
         if (autoAttack.getTargetMode() == AutoAttackComponent.TargetMode.LOCK) {
-            LivingEntity target = resolveLockTarget(player, autoAttack, preferredTargetId, attackDown);
+            LivingEntity target = resolveLockTarget(player, autoAttack, signalPreferredTargetId, attackDown);
             if (target != null) {
-                executeAssignments(player, autoAttack, List.of(new AttackAssignment(target, readyWeapons)), currentTick);
+                PlayerBodySignalRuntime.recordAttackRequest(player, target, readyWeapons.size());
+                AttackExecutionResult result = executeAssignments(player, autoAttack,
+                        List.of(new AttackAssignment(target, readyWeapons)), currentTick);
+                double storedImpact = PlayerBodySignalRuntime.recordSecondaryAttack(player, target,
+                        result.attackCount(), result.canConsumeStoredImpact());
+                applyStoredImpactDamage(player, result.firstTarget(), storedImpact);
+                PlayerBodySignalRuntime.logSnapshot(player, "combat_intelligence_lock");
             }
             return;
         }
 
-        List<LivingEntity> targets = findTargetsAroundPlayer(player, autoAttack, preferredTargetId);
+        List<LivingEntity> targets = findTargetsAroundPlayer(player, autoAttack, signalPreferredTargetId);
         if (targets.isEmpty()) {
             return;
         }
@@ -129,7 +140,15 @@ public final class CombatIntelligenceController {
         List<AttackAssignment> attackAssignments = assignments.entrySet().stream()
                 .map(entry -> new AttackAssignment(entry.getKey(), entry.getValue()))
                 .toList();
-        executeAssignments(player, autoAttack, attackAssignments, currentTick);
+        for (AttackAssignment assignment : attackAssignments) {
+            PlayerBodySignalRuntime.recordAttackRequest(player, assignment.target(), assignment.weapons().size());
+        }
+        AttackExecutionResult result = executeAssignments(player, autoAttack, attackAssignments, currentTick);
+        LivingEntity signalTarget = result.firstTarget() != null ? result.firstTarget() : attackAssignments.getFirst().target();
+        double storedImpact = PlayerBodySignalRuntime.recordSecondaryAttack(player, signalTarget,
+                result.attackCount(), result.canConsumeStoredImpact());
+        applyStoredImpactDamage(player, result.firstTarget(), storedImpact);
+        PlayerBodySignalRuntime.logSnapshot(player, "combat_intelligence_aoe");
     }
 
     public static boolean hasActiveAutoAttack(ServerPlayer player) {
@@ -360,8 +379,8 @@ public final class CombatIntelligenceController {
         return (1.0 - alignment) * 1024.0 + distance * 0.05;
     }
 
-    private static void executeAssignments(ServerPlayer player, AutoAttackComponent autoAttack,
-                                           List<AttackAssignment> assignments, long currentTick) {
+    private static AttackExecutionResult executeAssignments(ServerPlayer player, AutoAttackComponent autoAttack,
+                                                            List<AttackAssignment> assignments, long currentTick) {
         WeaponCooldownManager cooldownManager = WeaponCooldownManager.getForPlayer(player.getUUID());
         Map<LivingEntity, List<WeaponSlotInfo>> attacked = new HashMap<>();
 
@@ -430,9 +449,42 @@ public final class CombatIntelligenceController {
                     .toList();
             MultiWeaponAttackHandler.sendWeaponSwingPacket(player, entry.getKey(), slots, entry.getValue());
         }
+        int attackCount = attacked.values().stream().mapToInt(List::size).sum();
+        boolean mechanicalAttack = attacked.values().stream()
+                .flatMap(List::stream)
+                .anyMatch(info -> MultiWeaponAttackHandler.isMechanicalArmSwingSlot(info.slotIndex()));
+        LivingEntity firstTarget = attacked.keySet().stream()
+                .filter(LivingEntity::isAlive)
+                .findFirst()
+                .orElse(null);
+        return new AttackExecutionResult(attackCount, mechanicalAttack, firstTarget);
+    }
+
+    private static void applyStoredImpactDamage(ServerPlayer player, @Nullable LivingEntity target,
+                                                double storedImpact) {
+        if (target == null || !target.isAlive() || storedImpact <= 0.0) {
+            return;
+        }
+        float bonusDamage = (float) Math.min(MAX_STORED_IMPACT_DAMAGE,
+                storedImpact * STORED_IMPACT_DAMAGE_MULTIPLIER);
+        MultiWeaponAttackHandler.runSecondaryAttack(player, () -> {
+            try (VanillaSecondaryAttackExecutor.ConcurrentDamageWindow damageWindow =
+                         VanillaSecondaryAttackExecutor.ConcurrentDamageWindow.capture(target)) {
+                damageWindow.openHit();
+                target.hurt(player.damageSources().playerAttack(player), bonusDamage);
+                damageWindow.captureHitResult();
+            }
+        });
     }
 
     private record AttackAssignment(LivingEntity target, List<WeaponSlotInfo> weapons) {
+    }
+
+    private record AttackExecutionResult(int attackCount, boolean mechanicalAttack,
+                                         @Nullable LivingEntity firstTarget) {
+        private boolean canConsumeStoredImpact() {
+            return mechanicalAttack && firstTarget != null;
+        }
     }
 
     private static final class LockState {

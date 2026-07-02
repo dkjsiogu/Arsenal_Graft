@@ -2,6 +2,7 @@ package com.arsenalgraft.client;
 
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.api.TemplateSummary;
+import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
@@ -21,9 +22,11 @@ class ClientModificationCatalogTest {
                 List.of(),
                 SlotType.HAND,
                 1,
+                List.of(),
                 false,
                 List.of(),
-                List.of()
+                List.of(),
+                ModificationBodyProfile.EMPTY
         );
 
         ClientModificationCatalog.accept(List.of(summary));
