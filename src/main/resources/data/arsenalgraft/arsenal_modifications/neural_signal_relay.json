@@ -1,0 +1,22 @@
+{
+  "displayName": "神经信号中继器",
+  "description": "支援改造：把本体的稳定目标锁定同步给附近兼容 Body，允许傀儡按同一协议协同施法或压制",
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "requirements": [
+    { "item": "minecraft:redstone", "count": 6 },
+    { "item": "minecraft:copper_ingot", "count": 4 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "mid",
+    "role": "support",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "listens": ["target_lock", "threat_score"],
+    "outputs": ["target_lock", "threat_score"]
+  },
+  "components": []
+}

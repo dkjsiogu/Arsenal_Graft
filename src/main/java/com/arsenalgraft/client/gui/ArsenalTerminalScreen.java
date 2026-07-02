@@ -4,6 +4,8 @@ import com.arsenalgraft.client.gui.panel.ArsenalPanel;
 import com.arsenalgraft.client.gui.panel.CatalogPanel;
 import com.arsenalgraft.client.gui.panel.DomainPanel;
 import com.arsenalgraft.client.gui.panel.HostPanel;
+import com.arsenalgraft.client.gui.panel.OverviewPanel;
+import com.arsenalgraft.client.gui.panel.RiftPanel;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -23,8 +25,10 @@ import java.util.Map;
 public class ArsenalTerminalScreen extends ArsenalBaseScreen {
 
     public enum Tab {
+        OVERVIEW("gui.arsenalgraft.tab_overview"),
         CATALOG("gui.arsenalgraft.tab_catalog"),
         HOSTS("gui.arsenalgraft.tab_hosts"),
+        RIFT("gui.arsenalgraft.tab_rift"),
         MECHANICAL("gui.arsenalgraft.tab_mechanical"),
         MAGIC("gui.arsenalgraft.tab_magic");
 
@@ -71,8 +75,10 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
 
         // 首次创建面板
         if (panels.isEmpty()) {
+            panels.put(Tab.OVERVIEW, new OverviewPanel(this));
             panels.put(Tab.CATALOG, new CatalogPanel(this));
             panels.put(Tab.HOSTS, new HostPanel(this));
+            panels.put(Tab.RIFT, new RiftPanel(this));
             panels.put(Tab.MECHANICAL, new DomainPanel(this, DomainPanel.Domain.MECHANICAL));
             panels.put(Tab.MAGIC, new DomainPanel(this, DomainPanel.Domain.MAGIC));
         }
@@ -133,10 +139,14 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         }
         Component screenTitle = Component.translatable(magic
                 ? "gui.arsenalgraft.magic_terminal"
+                : activeTab == Tab.OVERVIEW
+                ? "gui.arsenalgraft.modification_manager"
                 : activeTab == Tab.CATALOG
                 ? "gui.arsenalgraft.catalog_terminal"
                 : activeTab == Tab.HOSTS
                 ? "gui.arsenalgraft.host_terminal"
+                : activeTab == Tab.RIFT
+                ? "gui.arsenalgraft.rift_terminal"
                 : "gui.arsenalgraft.mechanical_terminal");
         g.drawString(font, screenTitle, leftPos + 12, topPos + 6,
                 magic ? ArsenalScreenStyle.MAGIC_TEXT : ArsenalScreenStyle.TEXT, false);

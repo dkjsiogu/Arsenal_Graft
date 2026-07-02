@@ -160,7 +160,7 @@ public final class MagicTargetingController {
                     castCount++;
                 }
             }
-            PlayerBodySignalRuntime.recordVoidAspectCast(player, castCount, target);
+            recordVoidAspectOutcome(player, castCount, target);
             PlayerBodySignalRuntime.logSnapshot(player, "magic_targeting_lock");
             return castCount;
         }
@@ -195,9 +195,18 @@ public final class MagicTargetingController {
             }
         }
         syncTargets(player, assignments, player.level().getGameTime() + TARGET_STATE_TICKS);
-        PlayerBodySignalRuntime.recordVoidAspectCast(player, castCount, primaryTarget);
+        recordVoidAspectOutcome(player, castCount, primaryTarget);
         PlayerBodySignalRuntime.logSnapshot(player, "magic_targeting_aoe");
         return castCount;
+    }
+
+    private static void recordVoidAspectOutcome(ServerPlayer player, int castCount, LivingEntity target) {
+        PlayerBodySignalRuntime.recordVoidAspectCast(player, castCount, target);
+        int echoed = PlayerBodySignalRuntime.recordSpellSignatureEchoes(player);
+        if (echoed > 0) {
+            ArsenalGraft.LOGGER.info("[magicTargeting] {} echoed {} spell signature(s) through Body signals",
+                    player.getGameProfile().getName(), echoed);
+        }
     }
 
     private static boolean castTowardTarget(ServerPlayer player, VoidAspectAccess.Instance instance,

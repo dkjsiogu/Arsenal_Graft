@@ -13,8 +13,10 @@ import net.minecraft.world.entity.LivingEntity;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -24,6 +26,7 @@ import java.util.concurrent.ConcurrentMap;
 /** Server-side per-player body signal blackboard used by migrated organs. */
 public final class PlayerBodySignalRuntime {
     private static final String ENTITY_SUBJECT_PREFIX = "entity:";
+    private static final String BODY_LOAD_SOURCE = "body_load";
     private static final double TICK_DECAY = 0.25;
     private static final ConcurrentMap<UUID, BodySignalNetwork> NETWORKS = new ConcurrentHashMap<>();
 
@@ -58,6 +61,7 @@ public final class PlayerBodySignalRuntime {
      */
     public static void cleanupPlayer(@Nonnull UUID playerId) {
         NETWORKS.remove(playerId);
+        BodyInertiaSignals.cleanupPlayer(playerId);
     }
 
     /**
@@ -67,9 +71,21 @@ public final class PlayerBodySignalRuntime {
      */
     public static void tick(@Nonnull MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            Collection<ModificationBodyProfile> profiles = activeProfiles(player);
             BodySignalNetwork network = NETWORKS.get(player.getUUID());
+            if (network == null && BodyInertiaSignals.hasInertialFlywheel(profiles)) {
+                network = network(player);
+            }
             if (network != null) {
                 network.endTick(TICK_DECAY);
+                int regulated = applyRuntimeGovernors(network, profiles);
+                if (regulated > 0) {
+                    logSnapshot(player, "governor_runtime");
+                }
+                double inertiaStored = BodyInertiaSignals.tickPlayer(player, network, profiles);
+                if (inertiaStored > 0.0D) {
+                    logSnapshot(player, "inertial_flywheel");
+                }
             }
         }
     }
@@ -110,23 +126,59 @@ public final class PlayerBodySignalRuntime {
             int pressureValue = snapshot.pressure(pressure);
             Optional<BodySignalValue> current = network.read(signal);
             if (pressureValue <= 0) {
-                if (current.map(value -> "body_load".equals(value.source())).orElse(false)) {
+                if (current.map(value -> BODY_LOAD_SOURCE.equals(value.source())).orElse(false)) {
                     network.clear(signal);
                 }
                 continue;
             }
             if (current.isPresent()
-                    && !"body_load".equals(current.get().source())
+                    && !BODY_LOAD_SOURCE.equals(current.get().source())
                     && current.get().strength() > pressureValue) {
                 continue;
             }
             if (signal.lifecycle() == BodySignalLifecycle.DECAYING_STATE) {
-                network.setDecayingState(signal, pressureValue, "body_load", pressure.id());
+                network.setDecayingState(signal, pressureValue, BODY_LOAD_SOURCE, pressure.id());
             } else {
-                network.setState(signal, pressureValue, "body_load", pressure.id());
+                network.setState(signal, pressureValue, BODY_LOAD_SOURCE, pressure.id());
             }
         }
         return network;
+    }
+
+    /**
+     * Applies installed Governor organs to pressure produced by live actions.
+     *
+     * @param network Body signal network to regulate.
+     * @param profiles Active body profiles.
+     * @return Number of pressure signals reduced.
+     */
+    public static int applyRuntimeGovernors(@Nonnull BodySignalNetwork network,
+                                            @Nonnull Collection<ModificationBodyProfile> profiles) {
+        Map<BodyPressure, Integer> relief = runtimeGovernorRelief(profiles);
+        int regulated = 0;
+        for (BodyPressure pressure : BodyPressure.values()) {
+            int amount = relief.getOrDefault(pressure, 0);
+            if (amount <= 0) {
+                continue;
+            }
+            Optional<BodySignalValue> current = network.read(pressure.signal());
+            if (current.isEmpty() || BODY_LOAD_SOURCE.equals(current.get().source())) {
+                continue;
+            }
+            double reduced = current.get().strength() - amount;
+            emitGovernorPulse(network, pressure, Math.min(current.get().strength(), amount),
+                    current.get().subject());
+            if (reduced <= 0.0) {
+                network.clear(pressure.signal());
+            } else if (pressure.signal().lifecycle() == BodySignalLifecycle.DECAYING_STATE) {
+                network.setDecayingState(pressure.signal(), reduced, current.get().source(),
+                        current.get().subject());
+            } else {
+                network.setState(pressure.signal(), reduced, current.get().source(), current.get().subject());
+            }
+            regulated++;
+        }
+        return regulated;
     }
 
     /**
@@ -192,6 +244,28 @@ public final class PlayerBodySignalRuntime {
     public static void recordVoidAspectCast(@Nonnull ServerPlayer player, int castCount,
                                             @Nullable LivingEntity target) {
         recordVoidAspectCast(network(player), castCount, target != null ? subject(target) : null);
+    }
+
+    public static int recordSpellSignatureEchoes(@Nonnull BodySignalNetwork network,
+                                                 @Nonnull Collection<ModificationBodyProfile> profiles) {
+        Optional<BodySignalValue> signature = network.read(BodySignal.SPELL_SIGNATURE);
+        if (signature.isEmpty() || signature.get().strength() <= 0.0) {
+            return 0;
+        }
+        int echoCount = spellSignatureEchoCount(profiles);
+        if (echoCount <= 0) {
+            return 0;
+        }
+        BodySignalValue value = signature.get();
+        network.setState(BodySignal.SPELL_SIGNATURE, value.strength() + echoCount,
+                "spell_echo", value.subject());
+        network.addDecayingState(BodySignal.ARCANE_PRESSURE, echoCount,
+                "spell_echo", value.subject());
+        return echoCount;
+    }
+
+    public static int recordSpellSignatureEchoes(@Nonnull ServerPlayer player) {
+        return recordSpellSignatureEchoes(network(player), activeProfiles(player));
     }
 
     public static void recordHexCoreOvercast(@Nonnull BodySignalNetwork network, int overcastBonus,
@@ -398,7 +472,8 @@ public final class PlayerBodySignalRuntime {
         BodySignalNetwork network = network(player);
         ArsenalGraft.LOGGER.info("[bodySignal] {} {} target={} incomingProjectiles={} parryPulses={} "
                         + "impactPulses={} storedImpact={} castPulses={} attackPulses={} secondaryPulses={} "
-                        + "spellSignature={} heat={} arcane={}",
+                        + "spellSignature={} heat={} arcane={} coolingPulses={} suppressionPulses={} "
+                        + "stabilizingPulses={}",
                 player.getGameProfile().getName(),
                 source,
                 network.read(BodySignal.TARGET_LOCK).map(BodySignalValue::subject).orElse("-"),
@@ -411,7 +486,10 @@ public final class PlayerBodySignalRuntime {
                 network.pulses(BodySignal.SECONDARY_ATTACK).size(),
                 network.read(BodySignal.SPELL_SIGNATURE).map(BodySignalValue::strength).orElse(0.0),
                 network.read(BodySignal.HEAT).map(BodySignalValue::strength).orElse(0.0),
-                network.read(BodySignal.ARCANE_PRESSURE).map(BodySignalValue::strength).orElse(0.0));
+                network.read(BodySignal.ARCANE_PRESSURE).map(BodySignalValue::strength).orElse(0.0),
+                network.pulses(BodySignal.COOLING).size(),
+                network.pulses(BodySignal.SUPPRESSION).size(),
+                network.pulses(BodySignal.STABILIZING).size());
     }
 
     private static Collection<ModificationBodyProfile> activeProfiles(Collection<InstalledModification> modifications) {
@@ -426,6 +504,52 @@ public final class PlayerBodySignalRuntime {
             }
         }
         return profiles;
+    }
+
+    private static int spellSignatureEchoCount(Collection<ModificationBodyProfile> profiles) {
+        int count = 0;
+        for (ModificationBodyProfile profile : profiles) {
+            if (profile.listens().contains(BodySignal.SPELL_SIGNATURE)
+                    && profile.outputs().contains(BodySignal.SPELL_SIGNATURE)
+                    && profile.outputs().contains(BodySignal.ARCANE_PRESSURE)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static Map<BodyPressure, Integer> runtimeGovernorRelief(
+            Collection<ModificationBodyProfile> profiles) {
+        Map<BodyPressure, Integer> relief = new EnumMap<>(BodyPressure.class);
+        for (ModificationBodyProfile profile : profiles) {
+            for (var entry : profile.governors().entrySet()) {
+                BodyPressure pressure = entry.getKey();
+                if (!profile.listens().contains(pressure.signal())) {
+                    continue;
+                }
+                Optional<BodySignal> governorSignal = governorSignal(pressure);
+                if (governorSignal.isPresent() && !profile.outputs().contains(governorSignal.get())) {
+                    continue;
+                }
+                relief.merge(pressure, Math.max(0, entry.getValue()), Integer::sum);
+            }
+        }
+        return relief;
+    }
+
+    private static void emitGovernorPulse(BodySignalNetwork network, BodyPressure pressure,
+                                          double strength, @Nullable String subject) {
+        governorSignal(pressure).ifPresent(signal ->
+                network.pulse(signal, Math.max(0.1, strength), "governor", subject));
+    }
+
+    private static Optional<BodySignal> governorSignal(BodyPressure pressure) {
+        return switch (pressure) {
+            case HEAT -> Optional.of(BodySignal.COOLING);
+            case REJECTION -> Optional.of(BodySignal.SUPPRESSION);
+            case ARCANE_PRESSURE -> Optional.of(BodySignal.STABILIZING);
+            case NEURAL_OVERLOAD -> Optional.empty();
+        };
     }
 
     private static double clampStrength(double value) {

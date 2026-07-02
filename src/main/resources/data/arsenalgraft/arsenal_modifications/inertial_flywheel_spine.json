@@ -1,0 +1,32 @@
+{
+  "displayName": "惯性飞轮脊",
+  "description": "用脊柱飞轮储存移动和急转产生的机械惯性，给下一次机械臂重击充能但会发热",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    { "item": "minecraft:minecart", "count": 1 },
+    { "item": "minecraft:copper_ingot", "count": 6 },
+    { "item": "minecraft:redstone", "count": 4 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "late",
+    "role": "reservoir",
+    "resources": {
+      "structural_load": 3,
+      "neural_capacity": 1
+    },
+    "listens": [
+      "attack_request",
+      "parry_request",
+      "free_limb"
+    ],
+    "outputs": [
+      "stored_impact",
+      "heat"
+    ]
+  },
+  "components": []
+}

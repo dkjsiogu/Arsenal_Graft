@@ -63,6 +63,53 @@ class PlayerBodySignalRuntimeTest {
     }
 
     @Test
+    void spellSignatureEchoRequiresMatchingContract() {
+        BodySignalNetwork network = new BodySignalNetwork();
+
+        PlayerBodySignalRuntime.recordVoidAspectCast(network, 3, "entity:7");
+        int echoed = PlayerBodySignalRuntime.recordSpellSignatureEchoes(network, List.of());
+
+        assertEquals(0, echoed);
+        assertEquals(3.0, network.read(BodySignal.SPELL_SIGNATURE).orElseThrow().strength());
+        assertEquals(3.0, network.read(BodySignal.ARCANE_PRESSURE).orElseThrow().strength());
+    }
+
+    @Test
+    void echoChamberCopiesSpellSignatureThroughBodyContract() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        ModificationBodyProfile echoChamber = profile(
+                List.of(BodySignal.SPELL_SIGNATURE),
+                List.of(BodySignal.SPELL_SIGNATURE, BodySignal.ARCANE_PRESSURE)
+        );
+
+        PlayerBodySignalRuntime.recordVoidAspectCast(network, 3, "entity:7");
+        int echoed = PlayerBodySignalRuntime.recordSpellSignatureEchoes(network, List.of(echoChamber));
+
+        assertEquals(1, echoed);
+        assertEquals(4.0, network.read(BodySignal.SPELL_SIGNATURE).orElseThrow().strength());
+        assertEquals("spell_echo", network.read(BodySignal.SPELL_SIGNATURE).orElseThrow().source());
+        assertEquals("entity:7", network.read(BodySignal.SPELL_SIGNATURE).orElseThrow().subject());
+        assertEquals(4.0, network.read(BodySignal.ARCANE_PRESSURE).orElseThrow().strength());
+        assertEquals("spell_echo", network.read(BodySignal.ARCANE_PRESSURE).orElseThrow().source());
+    }
+
+    @Test
+    void spellSignatureEchoRequiresSignatureOutput() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        ModificationBodyProfile pressureOnlyConduit = profile(
+                List.of(BodySignal.SPELL_SIGNATURE),
+                List.of(BodySignal.ARCANE_PRESSURE)
+        );
+
+        PlayerBodySignalRuntime.recordVoidAspectCast(network, 3, "entity:7");
+        int echoed = PlayerBodySignalRuntime.recordSpellSignatureEchoes(network, List.of(pressureOnlyConduit));
+
+        assertEquals(0, echoed);
+        assertEquals(3.0, network.read(BodySignal.SPELL_SIGNATURE).orElseThrow().strength());
+        assertEquals(3.0, network.read(BodySignal.ARCANE_PRESSURE).orElseThrow().strength());
+    }
+
+    @Test
     void autoAttackCanUseTargetLockAsPreferredTarget() {
         BodySignalNetwork network = new BodySignalNetwork();
 
@@ -215,6 +262,52 @@ class PlayerBodySignalRuntimeTest {
     }
 
     @Test
+    void inertialFlywheelStoresMotionAsImpactAndHeat() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        ModificationBodyProfile flywheel = profile(
+                List.of(BodySignal.ATTACK_REQUEST, BodySignal.PARRY_REQUEST, BodySignal.FREE_LIMB),
+                List.of(BodySignal.STORED_IMPACT, BodySignal.HEAT)
+        );
+
+        double stored = BodyInertiaSignals.recordImpulse(network, List.of(flywheel),
+                0.4, 35.0, "motion");
+
+        assertEquals(0.535, stored, 0.0001);
+        assertEquals("inertial_flywheel", network.read(BodySignal.STORED_IMPACT).orElseThrow().source());
+        assertEquals(0.535, network.read(BodySignal.STORED_IMPACT).orElseThrow().strength(), 0.0001);
+        assertEquals(0.13375, network.read(BodySignal.HEAT).orElseThrow().strength(), 0.0001);
+
+        double consumed = PlayerBodySignalRuntime.recordSecondaryAttack(network, 1, "entity:12", true);
+
+        assertEquals(0.535, consumed, 0.0001);
+        assertFalse(network.has(BodySignal.STORED_IMPACT));
+        assertEquals(1.535, network.pulses(BodySignal.SECONDARY_ATTACK).getFirst().strength(), 0.0001);
+    }
+
+    @Test
+    void inertialFlywheelRequiresFullContractAndMeaningfulMotion() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        ModificationBodyProfile storedOnlyReservoir = profile(
+                List.of(BodySignal.IMPACT_ABSORBED),
+                List.of(BodySignal.STORED_IMPACT)
+        );
+        ModificationBodyProfile flywheel = profile(
+                List.of(BodySignal.ATTACK_REQUEST, BodySignal.PARRY_REQUEST, BodySignal.FREE_LIMB),
+                List.of(BodySignal.STORED_IMPACT, BodySignal.HEAT)
+        );
+
+        double withoutContract = BodyInertiaSignals.recordImpulse(network, List.of(storedOnlyReservoir),
+                0.6, 45.0, "motion");
+        double tooSmall = BodyInertiaSignals.recordImpulse(network, List.of(flywheel),
+                0.05, 5.0, "motion");
+
+        assertEquals(0.0, withoutContract);
+        assertEquals(0.0, tooSmall);
+        assertFalse(network.has(BodySignal.STORED_IMPACT));
+        assertFalse(network.has(BodySignal.HEAT));
+    }
+
+    @Test
     void installedLoadRefreshReplacesPreviousPressureSignals() {
         BodySignalNetwork network = new BodySignalNetwork();
         ModificationBodyProfile heavyMagic = new ModificationBodyProfile(
@@ -255,6 +348,63 @@ class PlayerBodySignalRuntimeTest {
     }
 
     @Test
+    void runtimeGovernorReducesActionPressureAndEmitsPulse() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        network.addDecayingState(BodySignal.ARCANE_PRESSURE, 6.0, "void_aspect", "entity:7");
+        ModificationBodyProfile stabilizer = governorProfile(BodyPressure.ARCANE_PRESSURE, 4,
+                BodySignal.STABILIZING);
+
+        int regulated = PlayerBodySignalRuntime.applyRuntimeGovernors(network, List.of(stabilizer));
+
+        assertEquals(1, regulated);
+        assertEquals(2.0, network.read(BodySignal.ARCANE_PRESSURE).orElseThrow().strength());
+        assertEquals("void_aspect", network.read(BodySignal.ARCANE_PRESSURE).orElseThrow().source());
+        assertEquals(1, network.pulses(BodySignal.STABILIZING).size());
+        assertEquals(4.0, network.pulses(BodySignal.STABILIZING).getFirst().strength());
+    }
+
+    @Test
+    void runtimeGovernorClearsActionPressureWhenReliefCoversIt() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        network.addDecayingState(BodySignal.HEAT, 1.5, "combat_intelligence", "entity:8");
+        ModificationBodyProfile cooling = governorProfile(BodyPressure.HEAT, 4, BodySignal.COOLING);
+
+        int regulated = PlayerBodySignalRuntime.applyRuntimeGovernors(network, List.of(cooling));
+
+        assertEquals(1, regulated);
+        assertFalse(network.has(BodySignal.HEAT));
+        assertEquals(1.5, network.pulses(BodySignal.COOLING).getFirst().strength());
+    }
+
+    @Test
+    void runtimeGovernorDoesNotEraseBodyLoadPressure() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        network.setDecayingState(BodySignal.ARCANE_PRESSURE, 6.0, "body_load", "arcane_pressure");
+        ModificationBodyProfile stabilizer = governorProfile(BodyPressure.ARCANE_PRESSURE, 4,
+                BodySignal.STABILIZING);
+
+        int regulated = PlayerBodySignalRuntime.applyRuntimeGovernors(network, List.of(stabilizer));
+
+        assertEquals(0, regulated);
+        assertEquals(6.0, network.read(BodySignal.ARCANE_PRESSURE).orElseThrow().strength());
+        assertEquals(0, network.pulses(BodySignal.STABILIZING).size());
+    }
+
+    @Test
+    void runtimeGovernorRequiresMatchingOutputContract() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        network.addDecayingState(BodySignal.ARCANE_PRESSURE, 6.0, "void_aspect", "entity:7");
+        ModificationBodyProfile malformed = governorProfile(BodyPressure.ARCANE_PRESSURE, 4, BodySignal.COOLING);
+
+        int regulated = PlayerBodySignalRuntime.applyRuntimeGovernors(network, List.of(malformed));
+
+        assertEquals(0, regulated);
+        assertEquals(6.0, network.read(BodySignal.ARCANE_PRESSURE).orElseThrow().strength());
+        assertEquals(0, network.pulses(BodySignal.COOLING).size());
+        assertEquals(0, network.pulses(BodySignal.STABILIZING).size());
+    }
+
+    @Test
     void invalidEntitySubjectsDoNotOverrideFallbackTargets() {
         BodySignalNetwork network = new BodySignalNetwork();
 
@@ -273,6 +423,19 @@ class PlayerBodySignalRuntimeTest {
                 Map.of(),
                 listens,
                 outputs
+        );
+    }
+
+    private static ModificationBodyProfile governorProfile(BodyPressure pressure, int relief,
+                                                           BodySignal output) {
+        return new ModificationBodyProfile(
+                BodyRoute.GENERAL,
+                BodyStage.MID,
+                BodyOrganRole.GOVERNOR,
+                Map.of(),
+                Map.of(pressure, relief),
+                List.of(pressure.signal()),
+                List.of(output)
         );
     }
 }

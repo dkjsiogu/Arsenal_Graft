@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "bonus_rolls": 0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "arsenalgraft:rift_mechanical_altar"
+        }
+      ],
+      "rolls": 1
+    }
+  ],
+  "random_sequence": "arsenalgraft:blocks/rift_mechanical_altar"
+}

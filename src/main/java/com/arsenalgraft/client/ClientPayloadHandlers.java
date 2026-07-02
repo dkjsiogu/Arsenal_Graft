@@ -4,11 +4,13 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
+import com.arsenalgraft.client.rift.ClientRiftRitualState;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import com.arsenalgraft.combat.WeaponSwingPacket;
 import com.arsenalgraft.integration.spell.SpellBridge;
 import com.arsenalgraft.network.SyncCatalogPacket;
 import com.arsenalgraft.network.SyncModificationDataPacket;
+import com.arsenalgraft.network.SyncRiftRitualStatePacket;
 import com.arsenalgraft.network.SyncVoidAspectTargetsPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
@@ -46,5 +48,9 @@ public final class ClientPayloadHandlers {
 
     public static void handleVoidAspectTargets(SyncVoidAspectTargetsPacket packet) {
         VoidAspectTargetingState.accept(packet);
+    }
+
+    public static void handleSyncRiftRitualState(SyncRiftRitualStatePacket packet) {
+        ClientRiftRitualState.accept(packet.state());
     }
 }

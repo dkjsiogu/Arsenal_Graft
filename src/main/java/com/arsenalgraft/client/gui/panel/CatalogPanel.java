@@ -172,7 +172,7 @@ public class CatalogPanel extends ArsenalPanel {
         boolean creative = mc.player != null && mc.player.isCreative();
         boolean modsOk = s.hasRequiredMods();
         boolean itemRequirementsOk = creative || hasItemRequirements(s);
-        int materialLines = 1 + s.requirements().size() + (modsOk ? 0 : 1);
+        int materialLines = 2 + s.requirements().size() + (modsOk ? 0 : 1);
         int materialY = y + h - ArsenalScreenStyle.BUTTON_H - 14 - materialLines * 10;
         int acquisitionY = hasAcquisition ? materialY - 10 : -1;
         int contentMaxY = (hasAcquisition ? acquisitionY : materialY) - 4;

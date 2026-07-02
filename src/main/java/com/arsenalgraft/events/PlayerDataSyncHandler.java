@@ -14,6 +14,7 @@ import com.arsenalgraft.network.AutoAttackPacket;
 import com.arsenalgraft.network.MagicTargetingPacket;
 import com.arsenalgraft.network.SyncCatalogPacket;
 import com.arsenalgraft.network.SyncModificationDataPacket;
+import com.arsenalgraft.rift.RiftRitualRuntime;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -37,6 +38,7 @@ public class PlayerDataSyncHandler {
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             syncPlayerData(player, "登录");
+            RiftRitualRuntime.syncPlayer(player);
             // 下发改造库摘要（专用服上客户端注册表为空，需显式同步）
             PacketDistributor.sendToPlayer(player, SyncCatalogPacket.create());
         }
@@ -59,6 +61,7 @@ public class PlayerDataSyncHandler {
             MagicTargetingPacket.cleanupPlayer(player.getUUID());
             BodyThreatPredictionHandler.cleanupPlayer(player.getUUID());
             PlayerBodySignalRuntime.cleanupPlayer(player.getUUID());
+            RiftRitualRuntime.cleanupPlayer(player.getUUID());
             // 清理副武器属性修饰符
             SecondaryWeaponAttributeHandler.onPlayerLogout(player);
             ArsenalGraft.LOGGER.debug("玩家 {} 登出，已清理缓存数据", player.getName().getString());
@@ -73,6 +76,7 @@ public class PlayerDataSyncHandler {
         if (event.getEntity() instanceof ServerPlayer player) {
             cleanupTransientPlayerState(player);
             syncPlayerData(player, "重生");
+            RiftRitualRuntime.syncPlayer(player);
         }
     }
 
@@ -83,6 +87,7 @@ public class PlayerDataSyncHandler {
     public static void onPlayerChangeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             syncPlayerData(player, "切换维度");
+            RiftRitualRuntime.syncPlayer(player);
         }
     }
 
@@ -120,6 +125,7 @@ public class PlayerDataSyncHandler {
         ModificationRegistry.tickAllPlayers(event.getServer());
         BodyThreatPredictionHandler.tick(event.getServer());
         PlayerBodySignalRuntime.tick(event.getServer());
+        RiftRitualRuntime.tick(event.getServer());
     }
 
     /**

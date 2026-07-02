@@ -54,6 +54,12 @@ public class ArsenalNetwork {
                 SyncVoidAspectTargetsPacket::handle
         );
 
+        registrar.playToClient(
+                SyncRiftRitualStatePacket.TYPE,
+                SyncRiftRitualStatePacket.STREAM_CODEC,
+                SyncRiftRitualStatePacket::handle
+        );
+
         // 注册改造操作包（客户端→服务端）
         registrar.playToServer(
                 ModificationActionPacket.TYPE,
@@ -122,6 +128,12 @@ public class ArsenalNetwork {
                 MagicTargetingPacket.TYPE,
                 MagicTargetingPacket.STREAM_CODEC,
                 MagicTargetingPacket::handle
+        );
+
+        registrar.playToServer(
+                RiftRitualActionPacket.TYPE,
+                RiftRitualActionPacket.STREAM_CODEC,
+                RiftRitualActionPacket::handle
         );
 
         // 注册武器挥舞动画包（服务端→客户端）

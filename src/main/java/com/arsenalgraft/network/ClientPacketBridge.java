@@ -33,6 +33,10 @@ public final class ClientPacketBridge {
         invoke("handleVoidAspectTargets", SyncVoidAspectTargetsPacket.class, packet);
     }
 
+    public static void handleSyncRiftRitualState(SyncRiftRitualStatePacket packet) {
+        invoke("handleSyncRiftRitualState", SyncRiftRitualStatePacket.class, packet);
+    }
+
     private static <T> void invoke(String methodName, Class<T> packetType, T packet) {
         if (FMLEnvironment.dist != Dist.CLIENT) {
             return;

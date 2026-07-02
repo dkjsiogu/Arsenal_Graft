@@ -185,9 +185,14 @@ public class OverviewPanel extends ArsenalPanel {
         int rightW = w - LEFT_W - GAP;
         BodyHostProfile host = BodyProfilePanelSupport.selectedHostProfile();
         BodyLoadSnapshot snapshot = BodyProfilePanelSupport.loadSnapshot(mods, host);
-        BodyProfilePanelSupport.renderLoad(g, font, rightX, y + 16, Math.min(178, rightW), snapshot, host);
-        renderBody(g, rightX, y + 16, rightW, mouseX, mouseY);
-        renderDetail(g, rightX, y + 104, rightW);
+        int bodyW = Math.min(58, Math.max(48, rightW / 3));
+        int loadW = Math.max(108, rightW - bodyW - GAP);
+        int topY = y + 14;
+        int loadBottom = BodyProfilePanelSupport.renderLoad(g, font, rightX, topY, loadW, snapshot, host);
+        renderBody(g, rightX + loadW + GAP, topY + 2, bodyW, mouseX, mouseY);
+        int diagnosticsY = Math.max(loadBottom + 4, topY + 78);
+        int detailY = renderSignalDiagnostics(g, rightX, diagnosticsY, rightW) + 4;
+        renderDetail(g, rightX, detailY, rightW);
     }
 
     private void renderList(GuiGraphics g, int mouseX, int mouseY) {
@@ -279,6 +284,13 @@ public class OverviewPanel extends ArsenalPanel {
     }
 
     private void renderDetail(GuiGraphics g, int dx, int dy, int dw) {
+        int maxY = y + h - ArsenalScreenStyle.BUTTON_H - 4;
+        if (dy + 10 > maxY) {
+            configureBtn.visible = false;
+            toggleBtn.visible = false;
+            uninstallBtn.visible = false;
+            return;
+        }
         InstalledModification sel = selected();
         if (sel == null) {
             configureBtn.visible = false;
@@ -317,6 +329,48 @@ public class OverviewPanel extends ArsenalPanel {
         }
         BodyProfilePanelSupport.renderProfile(g, font, BodyProfilePanelSupport.profileFor(sel),
                 dx, cy + 2, dw, ArsenalScreenStyle.ACCENT);
+    }
+
+    private int renderSignalDiagnostics(GuiGraphics g, int dx, int dy, int dw) {
+        int maxY = y + h - ArsenalScreenStyle.BUTTON_H - 4;
+        if (dy + 22 > maxY) {
+            return dy;
+        }
+        BodySignalDiagnostics.Summary summary = BodySignalDiagnostics.summarize(mods);
+        int boxH = summary.enabled() ? 54 : 24;
+        boxH = Math.min(boxH, maxY - dy);
+        ArsenalScreenStyle.drawInset(g, dx, dy, dw, boxH);
+        g.drawString(font, Component.translatable("gui.arsenalgraft.signal_diagnostics"),
+                dx + 4, dy + 4, ArsenalScreenStyle.ACCENT, false);
+        if (!summary.enabled()) {
+            g.drawString(font, ClientTextUtil.trimToWidth(font,
+                            Component.translatable("gui.arsenalgraft.signal_diagnostics_locked").getString(),
+                            dw - 8),
+                    dx + 4, dy + 14, ArsenalScreenStyle.TEXT_FAINT, false);
+            return dy + boxH;
+        }
+
+        int cy = dy + 14;
+        drawDiagnosticLine(g, dx + 4, cy, dw - 8,
+                Component.translatable("gui.arsenalgraft.signal_diagnostics_variables",
+                        summary.variablesLine()).getString(), ArsenalScreenStyle.TEXT_DIM);
+        cy += 10;
+        drawDiagnosticLine(g, dx + 4, cy, dw - 8,
+                Component.translatable("gui.arsenalgraft.signal_diagnostics_contract",
+                        summary.listensOutputsLine()).getString(), ArsenalScreenStyle.TEXT_DIM);
+        cy += 10;
+        drawDiagnosticLine(g, dx + 4, cy, dw - 8,
+                Component.translatable("gui.arsenalgraft.signal_diagnostics_pressure",
+                        summary.pressureLine()).getString(), ArsenalScreenStyle.DANGER);
+        cy += 10;
+        drawDiagnosticLine(g, dx + 4, cy, dw - 8,
+                Component.translatable("gui.arsenalgraft.signal_diagnostics_governors",
+                        summary.governorLine()).getString(), ArsenalScreenStyle.OK);
+        return dy + boxH;
+    }
+
+    private void drawDiagnosticLine(GuiGraphics g, int dx, int dy, int dw, String line, int color) {
+        g.drawString(font, ClientTextUtil.trimToWidth(font, line, dw), dx, dy, color, false);
     }
 
     private String displayName(InstalledModification mod) {

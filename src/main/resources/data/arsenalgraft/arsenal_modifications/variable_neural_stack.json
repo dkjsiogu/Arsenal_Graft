@@ -1,0 +1,40 @@
+{
+  "displayName": "变量神经栈",
+  "description": "把身体信号抽象成可读变量槽，帮助玩家诊断压力、目标与调节通道",
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    { "item": "minecraft:comparator", "count": 1 },
+    { "item": "minecraft:redstone", "count": 8 },
+    { "item": "minecraft:amethyst_shard", "count": 4 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "late",
+    "role": "converter",
+    "resources": {
+      "neural_capacity": 2,
+      "arcane_stability": 1
+    },
+    "listens": [
+      "heat",
+      "arcane_pressure",
+      "rejection",
+      "neural_overload",
+      "threat_score",
+      "vibration_map"
+    ],
+    "outputs": [
+      "signal_variable",
+      "diagnostic_trace",
+      "cooling",
+      "stabilizing",
+      "suppression",
+      "combat_stance",
+      "neural_overload"
+    ]
+  },
+  "components": []
+}

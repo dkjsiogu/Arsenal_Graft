@@ -1,0 +1,338 @@
+package com.arsenalgraft.entity;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.body.BodyHostProfile;
+import com.arsenalgraft.body.BodyLoadSnapshot;
+import com.arsenalgraft.body.BodySignal;
+import com.arsenalgraft.body.BodySignalLink;
+import com.arsenalgraft.body.BodySignalNetwork;
+import com.arsenalgraft.body.BodySignalValue;
+import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.body.ModificationBodyProfile;
+import com.arsenalgraft.body.PlayerBodySignalRuntime;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+
+import javax.annotation.Nullable;
+import java.util.Collection;
+import java.util.List;
+
+/** A real non-player Body shell that owns a host profile and signal blackboard. */
+public class BodyHostEntity extends PathfinderMob {
+    private static final String MODIFICATIONS_TAG = "BodyHostModifications";
+    private static final double AUTONOMY_SCAN_RANGE = 12.0D;
+    private static final double NEURAL_LINK_RANGE = 16.0D;
+    private static final double AUTONOMY_MELEE_RANGE_SQR = 6.25D;
+    private static final double AUTONOMY_NAVIGATION_SPEED = 1.0D;
+    private static final double SIGNAL_DECAY_PER_TICK = 0.25D;
+    private static final int RELAY_VISUAL_INTERVAL_TICKS = 8;
+    private static final int RELAY_VISUAL_LINGER_TICKS = 18;
+    private static final int RELAY_PULSE_ABSENT = -200;
+    private static final EntityDataAccessor<Integer> DATA_RELAY_PULSE_TICK =
+            SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_RELAY_SOURCE_ID =
+            SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_RELAY_COPIED =
+            SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
+    private static final List<BodySignal> NEURAL_LINK_SIGNALS =
+            List.of(BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE);
+
+    private final BodyHostEntitySpec spec;
+    private final BodySignalNetwork signalNetwork = new BodySignalNetwork();
+    private final BodyHostModificationInventory modificationInventory;
+    private int lastCombatLogTargetId = Integer.MIN_VALUE;
+    private long lastCombatLogTick = Long.MIN_VALUE;
+    private int lastLinkLogTargetId = Integer.MIN_VALUE;
+    private long lastLinkLogTick = Long.MIN_VALUE;
+
+    public BodyHostEntity(EntityType<? extends BodyHostEntity> entityType, Level level, BodyHostEntitySpec spec) {
+        super(entityType, level);
+        this.spec = spec;
+        this.modificationInventory = new BodyHostModificationInventory(spec.profile());
+        setPersistenceRequired();
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_RELAY_PULSE_TICK, RELAY_PULSE_ABSENT);
+        builder.define(DATA_RELAY_SOURCE_ID, -1);
+        builder.define(DATA_RELAY_COPIED, 0);
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(5, new WaterAvoidingRandomStrollGoal(this, 0.8D));
+        goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        goalSelector.addGoal(7, new RandomLookAroundGoal(this));
+    }
+
+    public BodyHostEntitySpec bodyHostSpec() {
+        return spec;
+    }
+
+    public BodyHostProfile bodyHostProfile() {
+        return spec.profile();
+    }
+
+    public BodySignalNetwork signalNetwork() {
+        return signalNetwork;
+    }
+
+    public BodyHostModificationInventory modificationInventory() {
+        return modificationInventory;
+    }
+
+    public InstalledModification installModification(ModificationTemplate template) {
+        InstalledModification installed = modificationInventory.installModification(template);
+        if (installed != null) {
+            refreshInstalledLoad();
+        }
+        return installed;
+    }
+
+    public BodyLoadSnapshot bodyLoadSnapshot() {
+        return modificationInventory.loadSnapshot();
+    }
+
+    public BodySignalNetwork refreshInstalledLoad() {
+        return modificationInventory.refreshLoadSignals(signalNetwork);
+    }
+
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        if (level() instanceof ServerLevel serverLevel) {
+            tickAutonomousCombat(serverLevel);
+        }
+    }
+
+    private void tickAutonomousCombat(ServerLevel level) {
+        signalNetwork.endTick(SIGNAL_DECAY_PER_TICK);
+        refreshInstalledLoad();
+        Collection<ModificationBodyProfile> profiles = modificationInventory.activeProfiles();
+        relayNearbyPlayerSignals(level, profiles);
+
+        LivingEntity target = selectAutonomyTarget(level, profiles);
+        String subject = target != null ? PlayerBodySignalRuntime.subject(target) : null;
+        BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(signalNetwork,
+                profiles, bodyHostProfile(), subject, threatScore(target));
+        if (target != null && result.acted()) {
+            setTarget(target);
+            getLookControl().setLookAt(target, 30.0F, 30.0F);
+            if (result.attackRequests() > 0 || result.secondaryAttacks() > 0) {
+                getNavigation().moveTo(target, AUTONOMY_NAVIGATION_SPEED);
+                strikeIfInRange(target);
+            }
+        }
+        PlayerBodySignalRuntime.applyRuntimeGovernors(signalNetwork, modificationInventory.activeProfiles());
+        logAutonomySnapshot(level, target, result);
+    }
+
+    private int relayNearbyPlayerSignals(ServerLevel level, Collection<ModificationBodyProfile> hostProfiles) {
+        if (!supportsNeuralRelay(hostProfiles)) {
+            return 0;
+        }
+        int copied = 0;
+        AABB searchBox = getBoundingBox().inflate(NEURAL_LINK_RANGE);
+        for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, searchBox,
+                player -> player.isAlive() && !player.isRemoved() && hasLineOfSight(player))) {
+            Collection<ModificationBodyProfile> playerProfiles = PlayerBodySignalRuntime.activeProfiles(player);
+            if (!supportsNeuralRelay(playerProfiles)) {
+                continue;
+            }
+            BodySignalNetwork playerNetwork = PlayerBodySignalRuntime.network(player);
+            int relayed = BodySignalLink.relayStates(playerNetwork, signalNetwork, NEURAL_LINK_SIGNALS,
+                    "neural_link:" + player.getUUID());
+            if (relayed > 0) {
+                copied += relayed;
+                markNeuralRelayPulse(player, relayed);
+                logNeuralLinkSnapshot(level, player, relayed);
+            }
+        }
+        return copied;
+    }
+
+    private void markNeuralRelayPulse(ServerPlayer player, int copied) {
+        int previousTick = entityData.get(DATA_RELAY_PULSE_TICK);
+        if (tickCount - previousTick < RELAY_VISUAL_INTERVAL_TICKS) {
+            return;
+        }
+        entityData.set(DATA_RELAY_PULSE_TICK, tickCount);
+        entityData.set(DATA_RELAY_SOURCE_ID, player.getId());
+        entityData.set(DATA_RELAY_COPIED, Math.max(1, copied));
+    }
+
+    public int neuralRelayPulseAge() {
+        int pulseTick = entityData.get(DATA_RELAY_PULSE_TICK);
+        if (pulseTick <= RELAY_PULSE_ABSENT) {
+            return Integer.MAX_VALUE;
+        }
+        return Math.max(0, tickCount - pulseTick);
+    }
+
+    public boolean hasRecentNeuralRelayPulse() {
+        return neuralRelayPulseAge() <= RELAY_VISUAL_LINGER_TICKS;
+    }
+
+    public int neuralRelaySourceEntityId() {
+        return entityData.get(DATA_RELAY_SOURCE_ID);
+    }
+
+    public int neuralRelayCopiedSignals() {
+        return entityData.get(DATA_RELAY_COPIED);
+    }
+
+    private static boolean supportsNeuralRelay(Collection<ModificationBodyProfile> profiles) {
+        return PlayerBodySignalRuntime.hasActiveSignalContract(profiles, BodySignal.TARGET_LOCK,
+                BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE);
+    }
+
+    @Nullable
+    private LivingEntity selectAutonomyTarget(ServerLevel level, Collection<ModificationBodyProfile> profiles) {
+        boolean requireLineOfSight = !supportsVibrationHearing(profiles);
+        LivingEntity current = getTarget();
+        if (isAutonomyTarget(current, requireLineOfSight)) {
+            return current;
+        }
+
+        AABB searchBox = getBoundingBox().inflate(AUTONOMY_SCAN_RANGE);
+        LivingEntity nearest = null;
+        double nearestDistance = Double.MAX_VALUE;
+        for (Monster candidate : level.getEntitiesOfClass(Monster.class, searchBox,
+                candidate -> isAutonomyTarget(candidate, requireLineOfSight))) {
+            double distance = distanceToSqr(candidate);
+            if (distance < nearestDistance) {
+                nearest = candidate;
+                nearestDistance = distance;
+            }
+        }
+        return nearest;
+    }
+
+    private static boolean supportsVibrationHearing(Collection<ModificationBodyProfile> profiles) {
+        return PlayerBodySignalRuntime.hasActiveSignalContract(profiles, BodySignal.COMBAT_STANCE,
+                BodySignal.VIBRATION_MAP, BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE);
+    }
+
+    private boolean isAutonomyTarget(@Nullable LivingEntity candidate, boolean requireLineOfSight) {
+        return candidate != null
+                && candidate != this
+                && candidate.isAlive()
+                && !candidate.isRemoved()
+                && !(candidate instanceof BodyHostEntity)
+                && !isAlliedTo(candidate)
+                && distanceToSqr(candidate) <= AUTONOMY_SCAN_RANGE * AUTONOMY_SCAN_RANGE
+                && (!requireLineOfSight || hasLineOfSight(candidate));
+    }
+
+    private double threatScore(@Nullable LivingEntity target) {
+        if (target == null) {
+            return 0.0D;
+        }
+        double distance = Math.sqrt(distanceToSqr(target));
+        return Math.max(0.0D, Math.min(1.0D, 1.0D - distance / AUTONOMY_SCAN_RANGE));
+    }
+
+    private void strikeIfInRange(LivingEntity target) {
+        if (distanceToSqr(target) > AUTONOMY_MELEE_RANGE_SQR || getAttackAnim(0.0F) > 0.0F) {
+            return;
+        }
+        swing(InteractionHand.MAIN_HAND);
+        doHurtTarget(target);
+    }
+
+    private void logNeuralLinkSnapshot(ServerLevel level, ServerPlayer player, int copied) {
+        if (!Boolean.getBoolean("arsenalgraft.bodySignalDebug")) {
+            return;
+        }
+        int targetId = PlayerBodySignalRuntime.targetEntityId(signalNetwork).orElse(-1);
+        long gameTime = level.getGameTime();
+        if (targetId == lastLinkLogTargetId && gameTime - lastLinkLogTick < 20L) {
+            return;
+        }
+        lastLinkLogTargetId = targetId;
+        lastLinkLogTick = gameTime;
+        ArsenalGraft.LOGGER.info("[bodyHostLink] entity={} type={} player={} copied={} target={} threat={}",
+                getId(), spec.hostType().id(), player.getGameProfile().getName(), copied,
+                signalNetwork.read(BodySignal.TARGET_LOCK).map(BodySignalValue::subject).orElse("-"),
+                signalNetwork.read(BodySignal.THREAT_SCORE).map(BodySignalValue::strength).orElse(0.0));
+    }
+
+    private void logAutonomySnapshot(ServerLevel level, @Nullable LivingEntity target,
+                                     BodyHostCombatBrain.Result result) {
+        if (!Boolean.getBoolean("arsenalgraft.bodySignalDebug") || !result.acted()) {
+            return;
+        }
+        int targetId = target != null ? target.getId() : -1;
+        long gameTime = level.getGameTime();
+        if (targetId == lastCombatLogTargetId && gameTime - lastCombatLogTick < 40L) {
+            return;
+        }
+        lastCombatLogTargetId = targetId;
+        lastCombatLogTick = gameTime;
+        ArsenalGraft.LOGGER.info("[bodyHostCombat] entity={} type={} target={} stance={} targetLock={} "
+                        + "targetSource={} vibration={} neuralOverload={} castPulses={} attackPulses={} "
+                        + "secondaryPulses={} storedImpactConsumed={} spellSignature={} heat={} arcane={} "
+                        + "coolingPulses={} suppressionPulses={} stabilizingPulses={}",
+                getId(), spec.hostType().id(), targetId,
+                result.stanceStrength(), result.targetLocked(),
+                signalNetwork.read(BodySignal.TARGET_LOCK).map(BodySignalValue::source).orElse("-"),
+                signalNetwork.read(BodySignal.VIBRATION_MAP).map(BodySignalValue::strength).orElse(0.0),
+                signalNetwork.read(BodySignal.NEURAL_OVERLOAD).map(BodySignalValue::strength).orElse(0.0),
+                signalNetwork.pulses(BodySignal.CAST_REQUEST).size(),
+                signalNetwork.pulses(BodySignal.ATTACK_REQUEST).size(),
+                signalNetwork.pulses(BodySignal.SECONDARY_ATTACK).size(),
+                result.storedImpactConsumed(),
+                signalNetwork.read(BodySignal.SPELL_SIGNATURE).map(BodySignalValue::strength).orElse(0.0),
+                signalNetwork.read(BodySignal.HEAT).map(BodySignalValue::strength).orElse(0.0),
+                signalNetwork.read(BodySignal.ARCANE_PRESSURE).map(BodySignalValue::strength).orElse(0.0),
+                signalNetwork.pulses(BodySignal.COOLING).size(),
+                signalNetwork.pulses(BodySignal.SUPPRESSION).size(),
+                signalNetwork.pulses(BodySignal.STABILIZING).size());
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.put(MODIFICATIONS_TAG, modificationInventory.serializeNBT(registryAccess()));
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains(MODIFICATIONS_TAG, Tag.TAG_COMPOUND)) {
+            modificationInventory.deserializeNBT(registryAccess(), tag.getCompound(MODIFICATIONS_TAG));
+            refreshInstalledLoad();
+        }
+    }
+
+    public static AttributeSupplier.Builder createAttributes(BodyHostEntitySpec spec) {
+        return PathfinderMob.createMobAttributes()
+                .add(Attributes.MAX_HEALTH, spec.maxHealth())
+                .add(Attributes.ATTACK_DAMAGE, 3.0D)
+                .add(Attributes.MOVEMENT_SPEED, spec.movementSpeed())
+                .add(Attributes.FOLLOW_RANGE, 24.0D);
+    }
+}

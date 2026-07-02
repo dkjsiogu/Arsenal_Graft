@@ -6,6 +6,7 @@ import java.util.Locale;
 public enum BodySignal {
     TARGET_LOCK("target_lock", BodySignalCategory.SENSE, BodySignalLifecycle.STATE),
     THREAT_SCORE("threat_score", BodySignalCategory.SENSE, BodySignalLifecycle.STATE),
+    VIBRATION_MAP("vibration_map", BodySignalCategory.SENSE, BodySignalLifecycle.STATE),
     INCOMING_PROJECTILE("incoming_projectile", BodySignalCategory.SENSE, BodySignalLifecycle.PULSE),
     INCOMING_ATTACK("incoming_attack", BodySignalCategory.SENSE, BodySignalLifecycle.PULSE),
     ATTACK_REQUEST("attack_request", BodySignalCategory.REQUEST, BodySignalLifecycle.PULSE),
@@ -15,6 +16,7 @@ public enum BodySignal {
     FREE_LIMB("free_limb", BodySignalCategory.CAPABILITY, BodySignalLifecycle.STATE),
     GRIP_STATE("grip_state", BodySignalCategory.CAPABILITY, BodySignalLifecycle.STATE),
     SPELL_CHANNEL_READY("spell_channel_ready", BodySignalCategory.CAPABILITY, BodySignalLifecycle.STATE),
+    SIGNAL_VARIABLE("signal_variable", BodySignalCategory.CAPABILITY, BodySignalLifecycle.STATE),
     IMPACT_ABSORBED("impact_absorbed", BodySignalCategory.RESERVOIR, BodySignalLifecycle.PULSE),
     STORED_IMPACT("stored_impact", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
     SPELL_SIGNATURE("spell_signature", BodySignalCategory.RESERVOIR, BodySignalLifecycle.STATE),
@@ -25,6 +27,7 @@ public enum BodySignal {
     COOLING("cooling", BodySignalCategory.GOVERNOR, BodySignalLifecycle.PULSE),
     SUPPRESSION("suppression", BodySignalCategory.GOVERNOR, BodySignalLifecycle.PULSE),
     STABILIZING("stabilizing", BodySignalCategory.GOVERNOR, BodySignalLifecycle.PULSE),
+    DIAGNOSTIC_TRACE("diagnostic_trace", BodySignalCategory.SENSE, BodySignalLifecycle.DECAYING_STATE),
     COMBAT_STANCE("combat_stance", BodySignalCategory.STANCE, BodySignalLifecycle.STATE);
 
     private final String id;

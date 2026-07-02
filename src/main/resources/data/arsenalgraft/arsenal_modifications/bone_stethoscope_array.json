@@ -1,0 +1,31 @@
+{
+  "displayName": "震骨听诊阵",
+  "description": "把颅骨和胸腔改造成振动共鸣结构，听见附近敌对行为并把非视觉目标写入身体信号网络",
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    { "item": "minecraft:sculk_sensor", "count": 1 },
+    { "item": "minecraft:amethyst_shard", "count": 2 },
+    { "item": "minecraft:white_wool", "count": 2 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "mid",
+    "role": "sensor",
+    "resources": {
+      "neural_capacity": 2,
+      "arcane_stability": 1
+    },
+    "listens": ["combat_stance", "incoming_attack", "incoming_projectile"],
+    "outputs": [
+      "vibration_map",
+      "target_lock",
+      "threat_score",
+      "incoming_attack",
+      "incoming_projectile",
+      "neural_overload"
+    ]
+  }
+}

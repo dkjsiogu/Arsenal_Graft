@@ -9,6 +9,10 @@ import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import com.arsenalgraft.network.SyncCatalogPacket;
 import com.arsenalgraft.network.SyncModificationDataPacket;
+import com.arsenalgraft.rift.RiftRitualPhase;
+import com.arsenalgraft.rift.RiftRitualRoute;
+import com.arsenalgraft.rift.RiftRitualRuntime;
+import com.arsenalgraft.rift.RiftRitualState;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -34,6 +38,18 @@ public class ArsenalCommands {
     private static final SuggestionProvider<CommandSourceStack> TEMPLATE_SUGGESTIONS = (context, builder) -> {
         for (ResourceLocation id : ModificationRegistry.getAllTemplateIds()) {
             builder.suggest(id.toString());
+        }
+        return builder.buildFuture();
+    };
+    private static final SuggestionProvider<CommandSourceStack> RIFT_ROUTE_SUGGESTIONS = (context, builder) -> {
+        for (RiftRitualRoute route : RiftRitualRoute.values()) {
+            builder.suggest(route.id());
+        }
+        return builder.buildFuture();
+    };
+    private static final SuggestionProvider<CommandSourceStack> RIFT_PHASE_SUGGESTIONS = (context, builder) -> {
+        for (RiftRitualPhase phase : RiftRitualPhase.values()) {
+            builder.suggest(phase.id());
         }
         return builder.buildFuture();
     };
@@ -65,6 +81,21 @@ public class ArsenalCommands {
                                 .executes(ArsenalCommands::clearModifications)))
                 .then(Commands.literal("reload")
                         .executes(ArsenalCommands::reloadData))
+                .then(Commands.literal("rift")
+                        .then(Commands.literal("start")
+                                .then(Commands.argument("route", StringArgumentType.word())
+                                        .suggests(RIFT_ROUTE_SUGGESTIONS)
+                                        .executes(ArsenalCommands::startRiftDemo)))
+                        .then(Commands.literal("phase")
+                                .then(Commands.argument("phase", StringArgumentType.word())
+                                        .suggests(RIFT_PHASE_SUGGESTIONS)
+                                        .executes(ArsenalCommands::setRiftPhase)))
+                        .then(Commands.literal("return")
+                                .executes(ArsenalCommands::returnRift))
+                        .then(Commands.literal("stop")
+                                .executes(ArsenalCommands::stopRift))
+                        .then(Commands.literal("status")
+                                .executes(ArsenalCommands::riftStatus)))
                 .then(Commands.literal("status")
                         .executes(ArsenalCommands::showStatus))
         );
@@ -229,6 +260,82 @@ public class ArsenalCommands {
                         axiomCoreLoaded ? ChatFormatting.GREEN : ChatFormatting.GRAY)), false);
 
         return 1;
+    }
+
+    private static int startRiftDemo(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            RiftRitualRoute route = RiftRitualRoute.fromId(StringArgumentType.getString(context, "route"));
+            RiftRitualState state = RiftRitualRuntime.startDemo(player, route);
+            source.sendSuccess(() -> colored(
+                    "镇守仪式已启动: " + state.route().id() + " / " + state.phase().id(),
+                    ChatFormatting.GREEN), true);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("启动镇守仪式失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int setRiftPhase(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            RiftRitualPhase phase = RiftRitualPhase.fromId(StringArgumentType.getString(context, "phase"));
+            RiftRitualState state = RiftRitualRuntime.setPhase(player, phase);
+            source.sendSuccess(() -> colored(
+                    "镇守仪式阶段: " + state.phase().id(),
+                    ChatFormatting.YELLOW), true);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("切换镇守仪式阶段失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int returnRift(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            RiftRitualRuntime.requestReturn(player);
+            source.sendSuccess(() -> colored("镇守仪式进入归还", ChatFormatting.AQUA), true);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("归还镇守仪式失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int stopRift(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            RiftRitualRuntime.stop(player);
+            source.sendSuccess(() -> colored("镇守仪式已停止", ChatFormatting.GRAY), true);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("停止镇守仪式失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int riftStatus(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            RiftRitualState state = RiftRitualRuntime.current(player);
+            source.sendSuccess(() -> colored("===== 镇守仪式 =====", ChatFormatting.GOLD), false);
+            source.sendSuccess(() -> statusLine("维度: ", state.dimensionKey().toString()), false);
+            source.sendSuccess(() -> statusLine("路线: ", state.route().id()), false);
+            source.sendSuccess(() -> statusLine("阶段: ", state.phase().id()), false);
+            source.sendSuccess(() -> statusLine("抽取: ", Integer.toString(Math.round(state.extractionRate() * 100))), false);
+            source.sendSuccess(() -> statusLine("容器: ", Integer.toString(Math.round(state.vesselFill() * 100))), false);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("读取镇守仪式失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
     }
 
     private static Component statusLine(String label, String value) {

@@ -1,6 +1,9 @@
 package com.arsenalgraft.network;
 
 import com.arsenalgraft.body.BodyHostType;
+import com.arsenalgraft.rift.RiftRitualPhase;
+import com.arsenalgraft.rift.RiftRitualRoute;
+import com.arsenalgraft.rift.RiftRitualState;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -84,6 +87,32 @@ class PacketCodecRoundTripTest {
     void magicTargetingRoundTrip() {
         MagicTargetingPacket original = MagicTargetingPacket.create(7, false, true, true);
         assertEquals(original, roundTrip(original, MagicTargetingPacket.STREAM_CODEC));
+    }
+
+    @Test
+    void riftRitualActionRoundTrip() {
+        for (RiftRitualActionPacket.Action action : RiftRitualActionPacket.Action.values()) {
+            RiftRitualActionPacket original = new RiftRitualActionPacket(action);
+            assertEquals(original, roundTrip(original, RiftRitualActionPacket.STREAM_CODEC));
+        }
+    }
+
+    @Test
+    void syncRiftRitualStateRoundTrip() {
+        RiftRitualState state = new RiftRitualState(
+                ResourceLocation.fromNamespaceAndPath("minecraft", "the_end"),
+                RiftRitualRoute.HYBRID,
+                RiftRitualPhase.CRITICAL,
+                0.93F,
+                0.82F,
+                0.97F,
+                0.41F,
+                12,
+                3
+        );
+        SyncRiftRitualStatePacket original = new SyncRiftRitualStatePacket(state);
+
+        assertEquals(original, roundTrip(original, SyncRiftRitualStatePacket.STREAM_CODEC));
     }
 
     @Test

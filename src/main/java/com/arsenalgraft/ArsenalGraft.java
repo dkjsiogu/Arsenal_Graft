@@ -26,8 +26,11 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.block.ArsenalBlocks;
 import com.arsenalgraft.data.ModificationDataLoader;
 import com.arsenalgraft.data.VoidAspectColorLoader;
+import com.arsenalgraft.entity.ArsenalEntityTypes;
+import com.arsenalgraft.entity.BodyHostEntitySpec;
 import com.arsenalgraft.integration.AxiomCoreIntegration;
 import com.arsenalgraft.integration.spell.SpellBridge;
 import com.arsenalgraft.menu.ModificationComponentMenu;
@@ -88,6 +91,11 @@ public class ArsenalGraft {
                     .icon(() -> GRAFT.get().getDefaultInstance())
                     .displayItems((parameters, output) -> {
                         output.accept(GRAFT.get());
+                        output.accept(ArsenalBlocks.RIFT_MECHANICAL_ALTAR_ITEM.get());
+                        output.accept(ArsenalBlocks.RIFT_VESSEL_ITEM.get());
+                        for (BodyHostEntitySpec spec : BodyHostEntitySpec.values()) {
+                            output.accept(ArsenalEntityTypes.spawnEgg(spec).get());
+                        }
                     }).build());
 
     // ==================== 状态标记 ====================
@@ -114,6 +122,8 @@ public class ArsenalGraft {
         ITEMS.register(modEventBus);
         MENUS.register(modEventBus);
         CREATIVE_MODE_TABS.register(modEventBus);
+        ArsenalBlocks.register(modEventBus);
+        ArsenalEntityTypes.register(modEventBus);
 
         // 注册能力系统
         ArsenalCapabilities.register(modEventBus);

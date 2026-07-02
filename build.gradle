@@ -62,6 +62,8 @@ neoForge {
                     System.getProperty('arsenalgraft.voidAspectAutoShot', 'false')
             systemProperty 'arsenalgraft.arsNouveauAutoShot',
                     System.getProperty('arsenalgraft.arsNouveauAutoShot', 'false')
+            systemProperty 'arsenalgraft.riftAutoShot',
+                    System.getProperty('arsenalgraft.riftAutoShot', 'false')
             systemProperty 'arsenalgraft.bodySignalDebug',
                     System.getProperty('arsenalgraft.bodySignalDebug', 'false')
             systemProperty 'arsenalgraft.quickPlaySingleplayer',

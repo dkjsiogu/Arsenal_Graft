@@ -1,6 +1,11 @@
 package com.arsenalgraft.client.renderer;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.block.ArsenalBlocks;
+import com.arsenalgraft.client.rift.RiftMechanicalAltarRenderer;
+import com.arsenalgraft.client.rift.RiftVesselRenderer;
+import com.arsenalgraft.entity.ArsenalEntityTypes;
+import com.arsenalgraft.entity.BodyHostEntitySpec;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -13,6 +18,16 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 @SuppressWarnings("removal")
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public class ArsenalRendererRegistry {
+    @SubscribeEvent
+    public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        for (BodyHostEntitySpec spec : BodyHostEntitySpec.values()) {
+            event.registerEntityRenderer(ArsenalEntityTypes.type(spec).get(), BodyHostEntityRenderer::new);
+        }
+        event.registerBlockEntityRenderer(ArsenalBlocks.RIFT_MECHANICAL_ALTAR_ENTITY.get(),
+                RiftMechanicalAltarRenderer::new);
+        event.registerBlockEntityRenderer(ArsenalBlocks.RIFT_VESSEL_ENTITY.get(),
+                RiftVesselRenderer::new);
+    }
 
     /**
      * 添加渲染层到玩家渲染器

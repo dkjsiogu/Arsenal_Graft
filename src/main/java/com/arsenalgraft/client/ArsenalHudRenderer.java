@@ -5,6 +5,7 @@ import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
+import com.arsenalgraft.client.rift.RiftHudRenderer;
 import com.arsenalgraft.component.VoidAspectAccess;
 import com.arsenalgraft.component.impl.VoidAspectComponent;
 import com.arsenalgraft.data.VoidAspectColorLoader;
@@ -58,6 +59,7 @@ public class ArsenalHudRenderer {
 
         updateCache(mc.player);
         renderHud(event.getGuiGraphics(), mc);
+        RiftHudRenderer.render(event.getGuiGraphics(), mc);
     }
 
     private static void updateCache(LocalPlayer player) {

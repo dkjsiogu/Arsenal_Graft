@@ -7,6 +7,8 @@ import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
 import com.arsenalgraft.client.gui.MechanicalArmDebugScreen;
 import com.arsenalgraft.client.guidance.ArsenalGuidance;
+import com.arsenalgraft.client.rift.ClientRiftRitualState;
+import com.arsenalgraft.client.rift.RiftRitualSoundscape;
 import com.arsenalgraft.client.renderer.MechanicalArmDebug;
 import com.arsenalgraft.client.renderer.MechanicalArmInertia;
 import com.arsenalgraft.client.renderer.MechanicalArmLayer;
@@ -70,6 +72,8 @@ public class ClientEventHandler {
         ArsenalHudRenderer.invalidateCache();
         SpellBridge.invalidateCaches();
         VoidAspectTargetingState.clear();
+        ClientRiftRitualState.clear();
+        RiftRitualSoundscape.reset();
         VoidAspectLayer.invalidateCache();
     }
 
@@ -95,6 +99,7 @@ public class ClientEventHandler {
         MechanicalArmInertia.retainOnly(activePlayerIds);
         VoidAspectBookInertia.retainOnly(activePlayerIds);
         ArsenalGuidance.tick(mc.player);
+        RiftRitualSoundscape.tick(mc);
 
         if (mc.screen != null) {
             handleAttackReleaseOnly(mc);
