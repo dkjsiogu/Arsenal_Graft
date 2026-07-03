@@ -16,20 +16,34 @@ class RiftRitualStateTest {
                 ResourceLocation.fromNamespaceAndPath("minecraft", "the_nether"),
                 RiftRitualRoute.HYBRID,
                 RiftRitualPhase.CRITICAL,
+                50000,
                 1.5F,
                 -0.25F,
                 Float.NaN,
+                1.4F,
+                2.0F,
                 2.0F,
                 120,
-                -3
+                120,
+                120,
+                -3,
+                new RiftRitualStructure(200, 99, 99, 99, 99, 99, 99, 99)
         );
 
         assertEquals(1.0F, state.extractionRate());
+        assertEquals(24000, state.phaseTicks());
         assertEquals(0.0F, state.dimensionDepletion());
         assertEquals(0.0F, state.vesselFill());
+        assertEquals(1.0F, state.vesselExposure());
+        assertEquals(1.0F, state.governorStability());
         assertEquals(1.0F, state.altarIntegrity());
+        assertEquals(80, state.altarHitTicks());
+        assertEquals(80, state.maintenanceTicks());
         assertEquals(99, state.backlashThreat());
         assertEquals(0, state.deployedHosts());
+        assertEquals(81, state.structure().footprintBlocks());
+        assertEquals(32, state.structure().connectedNodes());
+        assertEquals(8, state.structure().pipelineNodes());
         assertTrue(state.visible());
     }
 
@@ -159,6 +173,129 @@ class RiftRitualStateTest {
     }
 
     @Test
+    void altarHitPulseStaysAuthoritativeDuringVisualSync() {
+        RiftRitualState oldState = state(RiftRitualRoute.MECHANICAL, RiftRitualPhase.CRITICAL,
+                0.91F, 0.82F, 0.94F, 0.42F, 12, 0);
+        RiftRitualState hitState = new RiftRitualState(
+                ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
+                RiftRitualRoute.MECHANICAL,
+                RiftRitualPhase.CRITICAL,
+                0.91F,
+                0.82F,
+                0.94F,
+                0.0F,
+                0.0F,
+                0.32F,
+                34,
+                24,
+                0
+        );
+
+        RiftRitualVisualState visual = RiftRitualVisualState.interpolate(oldState, hitState, 1.0F,
+                RiftRitualVisualState.transitionDurationTicks(oldState, hitState));
+
+        assertEquals(34, visual.altarHitTicks());
+        assertEquals(34, visual.asRitualState().altarHitTicks());
+        assertTrue(visual.visible());
+    }
+
+    @Test
+    void maintenancePulseStaysAuthoritativeDuringVisualSync() {
+        RiftRitualState oldState = state(RiftRitualRoute.MECHANICAL, RiftRitualPhase.INTERRUPTED,
+                0.0F, 0.48F, 0.35F, 0.12F, 20, 0);
+        RiftRitualState maintained = new RiftRitualState(
+                ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
+                RiftRitualRoute.MECHANICAL,
+                RiftRitualPhase.RUNNING,
+                0.46F,
+                0.22F,
+                0.25F,
+                0.0F,
+                0.0F,
+                0.82F,
+                0,
+                44,
+                3,
+                0
+        );
+
+        RiftRitualVisualState visual = RiftRitualVisualState.interpolate(oldState, maintained, 1.0F,
+                RiftRitualVisualState.transitionDurationTicks(oldState, maintained));
+
+        assertEquals(44, visual.maintenanceTicks());
+        assertEquals(44, visual.asRitualState().maintenanceTicks());
+        assertTrue(visual.visible());
+    }
+
+    @Test
+    void phaseTicksStayAuthoritativeDuringVisualSync() {
+        RiftRitualState oldState = state(RiftRitualRoute.MECHANICAL, RiftRitualPhase.RUNNING,
+                0.42F, 0.20F, 0.30F, 0.90F, 3, 0);
+        RiftRitualState nextState = new RiftRitualState(
+                ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
+                RiftRitualRoute.MECHANICAL,
+                RiftRitualPhase.RUNNING,
+                37,
+                0.48F,
+                0.24F,
+                0.36F,
+                0.0F,
+                0.0F,
+                0.88F,
+                0,
+                0,
+                4,
+                0
+        );
+
+        RiftRitualVisualState visual = RiftRitualVisualState.interpolate(oldState, nextState, 1.0F,
+                RiftRitualVisualState.transitionDurationTicks(oldState, nextState));
+
+        assertEquals(37, visual.phaseTicks());
+        assertEquals(37, visual.asRitualState().phaseTicks());
+    }
+
+    @Test
+    void structureSnapshotDefinesCompleteStronghold() {
+        RiftRitualStructure complete = new RiftRitualStructure(25, 13, 1, 4, 4, 2, 1, 1);
+        RiftRitualStructure missingBoundary = new RiftRitualStructure(25, 12, 1, 4, 3, 2, 1, 1);
+
+        assertTrue(complete.completeStronghold());
+        assertFalse(missingBoundary.completeStronghold());
+        assertTrue(complete.hasAnyNodes());
+    }
+
+    @Test
+    void structureSnapshotStaysAuthoritativeDuringVisualSync() {
+        RiftRitualState oldState = state(RiftRitualRoute.MECHANICAL, RiftRitualPhase.RUNNING,
+                0.42F, 0.20F, 0.30F, 0.90F, 3, 0);
+        RiftRitualStructure structure = new RiftRitualStructure(25, 13, 1, 4, 4, 2, 1, 1);
+        RiftRitualState structured = new RiftRitualState(
+                ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
+                RiftRitualRoute.MECHANICAL,
+                RiftRitualPhase.RUNNING,
+                42,
+                0.48F,
+                0.24F,
+                0.36F,
+                0.0F,
+                0.0F,
+                0.88F,
+                0,
+                0,
+                4,
+                0,
+                structure
+        );
+
+        RiftRitualVisualState visual = RiftRitualVisualState.interpolate(oldState, structured, 1.0F,
+                RiftRitualVisualState.transitionDurationTicks(oldState, structured));
+
+        assertEquals(structure, visual.structure());
+        assertEquals(structure, visual.asRitualState().structure());
+    }
+
+    @Test
     void maintenanceRepairsBacklashDamageBelowInterruptThreshold() {
         float damaged = RiftRitualRuntime.applyBacklashDamage(0.55F, RiftRitualPhase.CRITICAL, 4);
         assertTrue(RiftRitualRuntime.shouldInterruptFromBacklash(RiftRitualPhase.CRITICAL, damaged));
@@ -167,6 +304,26 @@ class RiftRitualStateTest {
 
         assertFalse(RiftRitualRuntime.shouldInterruptFromBacklash(RiftRitualPhase.RUNNING, repaired));
         assertTrue(repaired < damaged);
+    }
+
+    @Test
+    void stabilizerRepairReducesDamageButKeepsExistingMaintenanceSeparate() {
+        float damaged = RiftRitualRuntime.applyBacklashDamage(0.50F, RiftRitualPhase.CRITICAL, 4);
+
+        float stabilized = RiftRitualRuntime.stabilizedDamage(damaged);
+
+        assertTrue(stabilized < damaged);
+        assertTrue(stabilized > RiftRitualRuntime.maintainedDamage(damaged));
+    }
+
+    @Test
+    void deployedHostsReflectScannedWorldBodiesInsteadOfRouteDefaults() {
+        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.INACTIVE, 3));
+        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.RUNNING, -2));
+        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.CRITICAL, 0));
+        assertEquals(3, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.CRITICAL, 3));
+        assertEquals(3, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.INTERRUPTED, 3));
+        assertEquals(32, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.RETURNING, 40));
     }
 
     @Test
@@ -209,6 +366,8 @@ class RiftRitualStateTest {
                 extractionRate,
                 dimensionDepletion,
                 vesselFill,
+                0.0F,
+                0.0F,
                 altarIntegrity,
                 backlashThreat,
                 deployedHosts

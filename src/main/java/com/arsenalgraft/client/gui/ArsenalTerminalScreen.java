@@ -6,6 +6,7 @@ import com.arsenalgraft.client.gui.panel.DomainPanel;
 import com.arsenalgraft.client.gui.panel.HostPanel;
 import com.arsenalgraft.client.gui.panel.OverviewPanel;
 import com.arsenalgraft.client.gui.panel.RiftPanel;
+import com.arsenalgraft.client.gui.panel.RiftPanelLayout;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -36,9 +37,6 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         Tab(String key) { this.key = key; }
     }
 
-    private static final int GUI_W = 360;
-    private static final int GUI_H = 230;
-
     private int leftPos;
     private int topPos;
 
@@ -65,13 +63,13 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
     @Override
     protected void init() {
         super.init();
-        this.leftPos = (this.width - GUI_W) / 2;
-        this.topPos = (this.height - GUI_H) / 2;
+        this.leftPos = (this.width - RiftPanelLayout.TERMINAL_W) / 2;
+        this.topPos = (this.height - RiftPanelLayout.TERMINAL_H) / 2;
 
-        this.tabBarX = leftPos + 8;
-        this.tabBarY = topPos + 18;
-        this.tabW = (GUI_W - 16) / Tab.values().length;
-        this.footerY = topPos + GUI_H - 22;
+        this.tabBarX = RiftPanelLayout.contentX(leftPos);
+        this.tabBarY = topPos + RiftPanelLayout.TAB_BAR_Y_OFFSET;
+        this.tabW = RiftPanelLayout.tabWidth();
+        this.footerY = RiftPanelLayout.footerY(topPos);
 
         // 首次创建面板
         if (panels.isEmpty()) {
@@ -92,15 +90,15 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
 
         // 关闭按钮（底部右侧）
         addRenderableWidget(ArsenalButton.of(
-                leftPos + GUI_W - 58, footerY, 50, ArsenalScreenStyle.BUTTON_H,
+                RiftPanelLayout.closeX(rightEdge()), footerY, RiftPanelLayout.CLOSE_W, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.close"),
                 b -> onClose(), ArsenalScreenStyle.DANGER));
 
         // 内容区域
-        int contentX = leftPos + 8;
-        int contentY = tabBarY + TAB_H + 4;
-        int contentW = GUI_W - 16;
-        int contentH = footerY - contentY - 4;
+        int contentX = RiftPanelLayout.contentX(leftPos);
+        int contentY = RiftPanelLayout.contentY(topPos);
+        int contentW = RiftPanelLayout.contentW();
+        int contentH = RiftPanelLayout.contentH(footerY, contentY);
         activePanel.setBounds(contentX, contentY, contentW, contentH);
         activePanel.init();
     }
@@ -124,7 +122,7 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
     }
 
     public int leftPos() { return leftPos; }
-    public int rightEdge() { return leftPos + GUI_W; }
+    public int rightEdge() { return leftPos + RiftPanelLayout.TERMINAL_W; }
 
     @Override
     public void render(@Nonnull GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -133,9 +131,11 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
 
         boolean magic = activeTab == Tab.MAGIC;
         if (magic) {
-            ArsenalScreenStyle.drawMagicPanel(g, leftPos, topPos, GUI_W, GUI_H);
+            ArsenalScreenStyle.drawMagicPanel(g, leftPos, topPos,
+                    RiftPanelLayout.TERMINAL_W, RiftPanelLayout.TERMINAL_H);
         } else {
-            ArsenalScreenStyle.drawPanel(g, leftPos, topPos, GUI_W, GUI_H);
+            ArsenalScreenStyle.drawPanel(g, leftPos, topPos,
+                    RiftPanelLayout.TERMINAL_W, RiftPanelLayout.TERMINAL_H);
         }
         Component screenTitle = Component.translatable(magic
                 ? "gui.arsenalgraft.magic_terminal"
@@ -156,9 +156,12 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
 
         // 底部分隔线
         if (magic) {
-            g.fill(leftPos + 8, footerY - 4, leftPos + GUI_W - 8, footerY - 3, ArsenalScreenStyle.MAGIC_LINE);
+            g.fill(leftPos + RiftPanelLayout.TERMINAL_INSET, footerY - 4,
+                    leftPos + RiftPanelLayout.TERMINAL_W - RiftPanelLayout.TERMINAL_INSET,
+                    footerY - 3, ArsenalScreenStyle.MAGIC_LINE);
         } else {
-            ArsenalScreenStyle.drawSeparator(g, leftPos + 8, footerY - 4, GUI_W - 16);
+            ArsenalScreenStyle.drawSeparator(g, leftPos + RiftPanelLayout.TERMINAL_INSET,
+                    footerY - 4, RiftPanelLayout.contentW());
         }
 
         // 当前面板

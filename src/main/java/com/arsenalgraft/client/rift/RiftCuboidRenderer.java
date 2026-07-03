@@ -2,6 +2,7 @@ package com.arsenalgraft.client.rift;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -47,6 +48,30 @@ final class RiftCuboidRenderer {
     void boxAt(int light, int color, float x, float y, float z, float sx, float sy, float sz) {
         poseStack.pushPose();
         poseStack.translate(x, y, z);
+        box(light, color, sx, sy, sz);
+        poseStack.popPose();
+    }
+
+    void boxAtRotated(int color, float x, float y, float z,
+                      float pitchDegrees, float yawDegrees, float rollDegrees,
+                      float sx, float sy, float sz) {
+        boxAtRotated(packedLight, color, x, y, z, pitchDegrees, yawDegrees, rollDegrees, sx, sy, sz);
+    }
+
+    void boxAtRotated(int light, int color, float x, float y, float z,
+                      float pitchDegrees, float yawDegrees, float rollDegrees,
+                      float sx, float sy, float sz) {
+        poseStack.pushPose();
+        poseStack.translate(x, y, z);
+        if (yawDegrees != 0.0F) {
+            poseStack.mulPose(Axis.YP.rotationDegrees(yawDegrees));
+        }
+        if (pitchDegrees != 0.0F) {
+            poseStack.mulPose(Axis.XP.rotationDegrees(pitchDegrees));
+        }
+        if (rollDegrees != 0.0F) {
+            poseStack.mulPose(Axis.ZP.rotationDegrees(rollDegrees));
+        }
         box(light, color, sx, sy, sz);
         poseStack.popPose();
     }

@@ -22,9 +22,9 @@ public final class RiftRitualBlockExtraction {
             new BlockPos(4, -1, 2)
     };
 
-    static final int MARK_TICKS = 10;
-    static final int STRIP_TICKS = 22;
-    static final int TARGET_STAGGER_TICKS = 9;
+    public static final int MARK_TICKS = 10;
+    public static final int STRIP_TICKS = 22;
+    public static final int TARGET_STAGGER_TICKS = 9;
     static final int RETURN_INTERVAL_TICKS = 5;
 
     private RiftRitualBlockExtraction() {
@@ -86,11 +86,11 @@ public final class RiftRitualBlockExtraction {
         };
     }
 
-    static int startTick(int targetIndex) {
+    public static int startTick(int targetIndex) {
         return Math.max(0, targetIndex) * TARGET_STAGGER_TICKS;
     }
 
-    static ExtractionStage stageAt(int age, boolean depleted) {
+    public static ExtractionStage stageAt(int age, boolean depleted) {
         if (depleted) {
             return ExtractionStage.DEPLETED;
         }

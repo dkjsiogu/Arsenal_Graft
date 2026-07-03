@@ -16,6 +16,7 @@ import java.util.List;
 public final class RiftRitualSoundscape {
     private static final boolean LOG_CUES = Boolean.getBoolean("arsenalgraft.riftAutoShot");
     private static final RiftRitualSoundPlanner PLANNER = new RiftRitualSoundPlanner();
+    private static final RiftRitualSoundValidation VALIDATION = new RiftRitualSoundValidation();
     private static BlockPos cachedAltar;
 
     private RiftRitualSoundscape() {
@@ -52,7 +53,16 @@ public final class RiftRitualSoundscape {
     /** Clears cached rhythm and altar location when the client world changes. */
     public static void reset() {
         PLANNER.reset();
+        VALIDATION.reset();
         cachedAltar = null;
+    }
+
+    public static void requireAutoShotCoverage() {
+        if (!VALIDATION.hasRequiredAutoShotCoverage()) {
+            throw new IllegalStateException("[riftSound] missing required sound coverage: "
+                    + VALIDATION.missingAutoShotCoverage());
+        }
+        ArsenalGraft.LOGGER.info("[riftSound] validation coverage {}", VALIDATION.summary());
     }
 
     private static void playCue(Minecraft mc, RiftRitualVisualState visual, Vec3 source, Cue cue) {
@@ -68,6 +78,7 @@ public final class RiftRitualSoundscape {
                 false
         );
         if (LOG_CUES) {
+            VALIDATION.record(cue);
             ArsenalGraft.LOGGER.info(
                     "[riftSound] layer={} side={} phase={} tick={} interval={} extraction={} threat={} sound={} volume={} pitch={} distorted={}",
                     cue.layer(),

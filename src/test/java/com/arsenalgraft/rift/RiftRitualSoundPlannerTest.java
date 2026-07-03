@@ -63,6 +63,18 @@ class RiftRitualSoundPlannerTest {
     }
 
     @Test
+    void openVesselLowersExtractionLayerVolume() {
+        RiftRitualSoundPlanner planner = new RiftRitualSoundPlanner();
+        float closed = extractionVolume(planner.plan(0L, state(RiftRitualRoute.MECHANICAL,
+                RiftRitualPhase.RUNNING, 0.62F, 0.35F, 0.62F, 0.0F, 0.90F, 4)));
+        planner.reset();
+        float open = extractionVolume(planner.plan(0L, state(RiftRitualRoute.MECHANICAL,
+                RiftRitualPhase.RUNNING, 0.62F, 0.35F, 0.62F, 1.0F, 0.90F, 12)));
+
+        assertTrue(open < closed * 0.70F);
+    }
+
+    @Test
     void criticalDropTriggersAltarHitDangerAndSoftFullCue() {
         RiftRitualSoundPlanner planner = new RiftRitualSoundPlanner();
         planner.plan(0L, state(RiftRitualRoute.HYBRID,
@@ -109,6 +121,14 @@ class RiftRitualSoundPlannerTest {
                                                float extractionRate, float dimensionDepletion,
                                                float vesselFill, float altarIntegrity,
                                                int backlashThreat) {
+        return state(route, phase, extractionRate, dimensionDepletion, vesselFill, 0.0F,
+                altarIntegrity, backlashThreat);
+    }
+
+    private static RiftRitualVisualState state(RiftRitualRoute route, RiftRitualPhase phase,
+                                               float extractionRate, float dimensionDepletion,
+                                               float vesselFill, float vesselExposure,
+                                               float altarIntegrity, int backlashThreat) {
         return new RiftRitualVisualState(
                 ResourceLocation.fromNamespaceAndPath("minecraft", "overworld"),
                 route,
@@ -116,6 +136,8 @@ class RiftRitualSoundPlannerTest {
                 extractionRate,
                 dimensionDepletion,
                 vesselFill,
+                vesselExposure,
+                0.0F,
                 altarIntegrity,
                 backlashThreat,
                 2,
@@ -134,5 +156,13 @@ class RiftRitualSoundPlannerTest {
                 .findFirst()
                 .orElseThrow()
                 .pitch();
+    }
+
+    private static float extractionVolume(List<Cue> cues) {
+        return cues.stream()
+                .filter(cue -> cue.layer() == Layer.EXTRACTION)
+                .findFirst()
+                .orElseThrow()
+                .volume();
     }
 }

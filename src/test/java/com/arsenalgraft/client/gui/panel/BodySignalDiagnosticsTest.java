@@ -87,6 +87,47 @@ class BodySignalDiagnosticsTest {
         assertEquals("-", summary.variablesLine());
     }
 
+    @Test
+    void copperLampMemoryLungAppearsInVariableStackDiagnostics() {
+        ModificationTemplate stack = template("variable_neural_stack", SlotType.HEAD,
+                new ModificationBodyProfile(
+                        BodyRoute.HYBRID,
+                        BodyStage.LATE,
+                        BodyOrganRole.CONVERTER,
+                        Map.of(BodyResource.NEURAL_CAPACITY, 2),
+                        Map.of(),
+                        List.of(BodySignal.HEAT, BodySignal.ARCANE_PRESSURE, BodySignal.NEURAL_OVERLOAD),
+                        List.of(BodySignal.SIGNAL_VARIABLE, BodySignal.DIAGNOSTIC_TRACE)
+                ));
+        ModificationTemplate copperLamp = template("copper_lamp_memory_lung", SlotType.CHEST,
+                new ModificationBodyProfile(
+                        BodyRoute.SURVIVAL,
+                        BodyStage.MID,
+                        BodyOrganRole.RESERVOIR,
+                        Map.of(BodyResource.STRUCTURAL_LOAD, 2, BodyResource.NEURAL_CAPACITY, 1),
+                        Map.of(),
+                        List.of(BodySignal.COMBAT_STANCE, BodySignal.INCOMING_ATTACK,
+                                BodySignal.HEAT, BodySignal.REJECTION, BodySignal.ARCANE_PRESSURE),
+                        List.of(BodySignal.SIGNAL_VARIABLE, BodySignal.DIAGNOSTIC_TRACE,
+                                BodySignal.COOLING, BodySignal.SUPPRESSION, BodySignal.STABILIZING,
+                                BodySignal.HEAT, BodySignal.NEURAL_OVERLOAD)
+                ));
+        ModificationRegistry.registerTemplate(stack);
+        ModificationRegistry.registerTemplate(copperLamp);
+
+        BodySignalDiagnostics.Summary summary = BodySignalDiagnostics.summarize(List.of(
+                new InstalledModification(stack),
+                new InstalledModification(copperLamp)
+        ));
+
+        assertTrue(summary.enabled());
+        assertTrue(summary.outputs().contains(BodySignal.SIGNAL_VARIABLE));
+        assertTrue(summary.outputs().contains(BodySignal.DIAGNOSTIC_TRACE));
+        assertTrue(summary.pressureOutputs().contains(BodySignal.HEAT));
+        assertTrue(summary.pressureOutputs().contains(BodySignal.NEURAL_OVERLOAD));
+        assertEquals("cooling, suppress, stabilize", summary.governorLine());
+    }
+
     private static ModificationTemplate template(String path, SlotType slot, ModificationBodyProfile profile) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath("arsenalgraft", path);
         return ModificationTemplate.builder(id)

@@ -210,7 +210,8 @@ public final class RiftRitualSoundPlanner {
         float intensity = clamp01(Math.max(visual.extractionRate(), visual.backlashThreat() / 16.0F));
         return switch (layer) {
             case AMBIENT -> 0.20F + intensity * 0.14F;
-            case EXTRACTION -> 0.36F + clamp01(visual.extractionRate()) * 0.34F;
+            case EXTRACTION -> (0.36F + clamp01(visual.extractionRate()) * 0.34F)
+                    * (1.0F - clamp01(visual.vesselExposure()) * 0.42F);
             case ALTAR_HIT -> 1.05F;
             case EMERGENCY_STOP -> 0.92F + Math.min(0.18F, visual.backlashThreat() * 0.012F);
             case CRITICAL -> 0.62F + Math.min(0.24F, visual.backlashThreat() * 0.015F);

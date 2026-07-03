@@ -1,0 +1,46 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "stone": "minecraft:block/chiseled_deepslate",
+    "dark": "minecraft:block/deepslate_tiles",
+    "cap": "minecraft:block/iron_block"
+  },
+  "elements": [
+    {
+      "from": [2, 0, 2],
+      "to": [14, 3, 14],
+      "faces": {
+        "north": {"texture": "#dark"},
+        "south": {"texture": "#dark"},
+        "east": {"texture": "#dark"},
+        "west": {"texture": "#dark"},
+        "up": {"texture": "#stone"},
+        "down": {"texture": "#dark"}
+      }
+    },
+    {
+      "from": [6, 3, 6],
+      "to": [10, 15, 10],
+      "faces": {
+        "north": {"texture": "#stone"},
+        "south": {"texture": "#stone"},
+        "east": {"texture": "#stone"},
+        "west": {"texture": "#stone"},
+        "up": {"texture": "#cap"},
+        "down": {"texture": "#dark"}
+      }
+    },
+    {
+      "from": [4, 8, 4],
+      "to": [12, 10, 12],
+      "faces": {
+        "north": {"texture": "#cap"},
+        "south": {"texture": "#cap"},
+        "east": {"texture": "#cap"},
+        "west": {"texture": "#cap"},
+        "up": {"texture": "#cap"},
+        "down": {"texture": "#stone"}
+      }
+    }
+  ]
+}

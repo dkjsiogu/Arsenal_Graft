@@ -3,6 +3,7 @@ package com.arsenalgraft.client.rift;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.RiftRitualState;
+import com.arsenalgraft.rift.RiftRitualStructure;
 import net.minecraft.resources.ResourceLocation;
 
 /** Read-only presentation snapshot derived from the synced rift ritual state. */
@@ -10,12 +11,18 @@ public record RiftRitualVisualState(
         ResourceLocation dimensionKey,
         RiftRitualRoute route,
         RiftRitualPhase phase,
+        int phaseTicks,
         float extractionRate,
         float dimensionDepletion,
         float vesselFill,
+        float vesselExposure,
+        float governorStability,
         float altarIntegrity,
+        int altarHitTicks,
+        int maintenanceTicks,
         int backlashThreat,
         int deployedHosts,
+        RiftRitualStructure structure,
         int primaryColor,
         int accentColor,
         RiftRitualRoute previousRoute,
@@ -32,12 +39,18 @@ public record RiftRitualVisualState(
         dimensionKey = dimensionKey == null ? RiftRitualState.OVERWORLD : dimensionKey;
         route = route == null ? RiftRitualRoute.MECHANICAL : route;
         phase = phase == null ? RiftRitualPhase.INACTIVE : phase;
+        phaseTicks = Math.max(0, Math.min(24000, phaseTicks));
         extractionRate = clamp01(extractionRate);
         dimensionDepletion = clamp01(dimensionDepletion);
         vesselFill = clamp01(vesselFill);
+        vesselExposure = clamp01(vesselExposure);
+        governorStability = clamp01(governorStability);
         altarIntegrity = clamp01(altarIntegrity);
+        altarHitTicks = Math.max(0, Math.min(80, altarHitTicks));
+        maintenanceTicks = Math.max(0, Math.min(80, maintenanceTicks));
         backlashThreat = Math.max(0, Math.min(99, backlashThreat));
         deployedHosts = Math.max(0, Math.min(32, deployedHosts));
+        structure = structure == null ? RiftRitualStructure.NONE : structure;
         previousRoute = previousRoute == null ? route : previousRoute;
         previousPhase = previousPhase == null ? phase : previousPhase;
         transitionProgress = clamp01(transitionProgress);
@@ -50,14 +63,17 @@ public record RiftRitualVisualState(
             float extractionRate,
             float dimensionDepletion,
             float vesselFill,
+            float vesselExposure,
+            float governorStability,
             float altarIntegrity,
             int backlashThreat,
             int deployedHosts,
             int primaryColor,
             int accentColor
     ) {
-        this(dimensionKey, route, phase, extractionRate, dimensionDepletion, vesselFill, altarIntegrity,
-                backlashThreat, deployedHosts, primaryColor, accentColor, route, phase, 1.0F);
+        this(dimensionKey, route, phase, 0, extractionRate, dimensionDepletion, vesselFill, vesselExposure,
+                governorStability, altarIntegrity, 0, 0, backlashThreat, deployedHosts,
+                RiftRitualStructure.NONE, primaryColor, accentColor, route, phase, 1.0F);
     }
 
     public static RiftRitualVisualState from(RiftRitualState state) {
@@ -85,12 +101,18 @@ public record RiftRitualVisualState(
                 current.packetSafeDimensionKey(),
                 current.route(),
                 current.phase(),
+                current.phaseTicks(),
                 lerp(previous.extractionRate(), current.extractionRate(), blend),
                 lerp(previous.dimensionDepletion(), current.dimensionDepletion(), blend),
                 lerp(previous.vesselFill(), current.vesselFill(), blend),
+                lerp(previous.vesselExposure(), current.vesselExposure(), blend),
+                lerp(previous.governorStability(), current.governorStability(), blend),
                 lerp(previous.altarIntegrity(), current.altarIntegrity(), blend),
+                current.altarHitTicks(),
+                current.maintenanceTicks(),
                 Math.round(lerp(previous.backlashThreat(), current.backlashThreat(), blend)),
                 Math.round(lerp(previous.deployedHosts(), current.deployedHosts(), blend)),
+                current.structure(),
                 lerpColor(previous.routeColor(), current.routeColor(), blend),
                 lerpColor(previous.route().accentColor(), current.route().accentColor(), blend),
                 previous.route(),
@@ -142,9 +164,10 @@ public record RiftRitualVisualState(
         boolean wasDangerous = previousPhase.dangerous();
         boolean dangerous = phase.dangerous();
         if (wasDangerous == dangerous) {
-            return dangerous ? 1.0F : 0.0F;
+            return dangerous ? clamp01(1.0F - governorStability * 0.85F) : 0.0F;
         }
-        return dangerous ? smoothStep(transitionProgress) : 1.0F - smoothStep(transitionProgress);
+        float danger = dangerous ? smoothStep(transitionProgress) : 1.0F - smoothStep(transitionProgress);
+        return clamp01(danger * (1.0F - governorStability * 0.85F));
     }
 
     public boolean visible() {
@@ -153,12 +176,18 @@ public record RiftRitualVisualState(
                 || extractionRate > 0.0F
                 || dimensionDepletion > 0.0F
                 || vesselFill > 0.0F
-                || backlashThreat > 0;
+                || vesselExposure > 0.0F
+                || governorStability > 0.0F
+                || altarHitTicks > 0
+                || maintenanceTicks > 0
+                || backlashThreat > 0
+                || structure.hasAnyNodes();
     }
 
     public RiftRitualState asRitualState() {
-        return new RiftRitualState(dimensionKey, route, phase, extractionRate, dimensionDepletion,
-                vesselFill, altarIntegrity, backlashThreat, deployedHosts);
+        return new RiftRitualState(dimensionKey, route, phase, phaseTicks, extractionRate, dimensionDepletion,
+                vesselFill, vesselExposure, governorStability, altarIntegrity,
+                altarHitTicks, maintenanceTicks, backlashThreat, deployedHosts, structure);
     }
 
     public DepletionBand depletionBand() {
@@ -182,9 +211,14 @@ public record RiftRitualVisualState(
         return Math.abs(previous.extractionRate() - current.extractionRate()) > 0.001F
                 || Math.abs(previous.dimensionDepletion() - current.dimensionDepletion()) > 0.001F
                 || Math.abs(previous.vesselFill() - current.vesselFill()) > 0.001F
+                || Math.abs(previous.vesselExposure() - current.vesselExposure()) > 0.001F
+                || Math.abs(previous.governorStability() - current.governorStability()) > 0.001F
                 || Math.abs(previous.altarIntegrity() - current.altarIntegrity()) > 0.001F
+                || previous.altarHitTicks() != current.altarHitTicks()
+                || previous.maintenanceTicks() != current.maintenanceTicks()
                 || previous.backlashThreat() != current.backlashThreat()
-                || previous.deployedHosts() != current.deployedHosts();
+                || previous.deployedHosts() != current.deployedHosts()
+                || !previous.structure().equals(current.structure());
     }
 
     private static float smoothStep(float value) {

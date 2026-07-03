@@ -13,6 +13,7 @@ import com.arsenalgraft.entity.BodyHostEntitySpec;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.RiftRitualRuntime;
+import com.arsenalgraft.rift.RiftRitualStructureScanner;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -31,6 +32,10 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public record RiftRitualActionPacket(Action action) implements CustomPacketPayload {
     private static final String BACKLASH_AUTOSHOT_TAG = ArsenalGraft.MODID + "_rift_autoshot_backlash";
     private static final String HOST_AUTOSHOT_TAG = ArsenalGraft.MODID + "_rift_autoshot_host";
+    private static final double HOST_AUTOSHOT_CLEANUP_HORIZONTAL = 128.0D;
+    private static final double HOST_AUTOSHOT_CLEANUP_VERTICAL = 32.0D;
+    private static final int AUTOSHOT_ALTAR_X_OFFSET = 0;
+    private static final int AUTOSHOT_ALTAR_Z_OFFSET = 16;
     private static final ResourceLocation VOID_ASPECT =
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "void_aspect");
     private static final ResourceLocation MAGIC_TARGETING =
@@ -47,6 +52,8 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "heterograft_combat");
     private static final ResourceLocation BONE_STETHOSCOPE_ARRAY =
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "bone_stethoscope_array");
+    private static final ResourceLocation ARCANE_STABILIZER =
+            ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "arcane_stabilizer");
 
     public static final Type<RiftRitualActionPacket> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "rift_ritual_action"));
@@ -81,6 +88,8 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
                 case PREPARE_BACKLASH_SCENE -> prepareBacklashScene(player);
                 case PREPARE_NETHER_BACKLASH_SCENE -> prepareNetherBacklashScene(player);
                 case PREPARE_HOST_RELAY_SCENE -> prepareHostRelayScene(player);
+                case PREPARE_HYBRID_STABILIZER -> ensurePlayerStabilizerLoadout(player);
+                case CLAIM_AUTOSHOT_VESSEL -> claimAutoShotVessel(player);
                 case START_MECHANICAL -> RiftRitualRuntime.startDemo(player, RiftRitualRoute.MECHANICAL);
                 case START_MAGIC -> RiftRitualRuntime.startDemo(player, RiftRitualRoute.MAGIC);
                 case START_SURVIVAL -> RiftRitualRuntime.startDemo(player, RiftRitualRoute.SURVIVAL);
@@ -89,6 +98,7 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
                 case SET_CRITICAL -> RiftRitualRuntime.setPhase(player, RiftRitualPhase.CRITICAL);
                 case INTERRUPT -> RiftRitualRuntime.setPhase(player, RiftRitualPhase.INTERRUPTED);
                 case MAINTAIN -> RiftRitualRuntime.maintain(player);
+                case STABILIZE -> RiftRitualRuntime.stabilize(player);
                 case RETURN -> RiftRitualRuntime.requestReturn(player);
             }
         });
@@ -99,19 +109,19 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
             return;
         }
         ServerLevel level = player.serverLevel();
-        BlockPos origin = player.blockPosition().offset(0, 0, 5);
+        BlockPos origin = autoShotAltar(player);
         cleanupBacklashMobs(level, origin);
         cleanupHostSceneMobs(level, origin);
-        for (int x = -3; x <= 5; x++) {
-            for (int z = -3; z <= 3; z++) {
+        for (int x = -7; x <= 7; x++) {
+            for (int z = -7; z <= 7; z++) {
                 level.setBlockAndUpdate(origin.offset(x, -1, z), Blocks.DEEPSLATE_TILES.defaultBlockState());
-                for (int y = 0; y <= 4; y++) {
+                for (int y = 0; y <= 10; y++) {
                     level.setBlockAndUpdate(origin.offset(x, y, z), Blocks.AIR.defaultBlockState());
                 }
             }
         }
-        level.setBlockAndUpdate(origin, ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get().defaultBlockState());
-        level.setBlockAndUpdate(origin.east(2), ArsenalBlocks.RIFT_VESSEL.get().defaultBlockState());
+        prepareRiftStronghold(level, origin);
+        RiftRitualRuntime.syncPreparedStructure(player, origin);
         ArsenalGraft.LOGGER.info("[riftAutoShot] prepared mechanical rift scene at {}", origin);
     }
 
@@ -120,7 +130,7 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
             return;
         }
         ServerLevel level = player.serverLevel();
-        BlockPos altar = player.blockPosition().offset(0, 0, 5);
+        BlockPos altar = autoShotAltar(player);
         cleanupBacklashMobs(level, altar);
         cleanupHostSceneMobs(level, altar);
         spawnBacklashMob(level, EntityType.ZOMBIE, altar.offset(-2, 0, -1), altar);
@@ -135,7 +145,7 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
             return;
         }
         ServerLevel level = player.serverLevel();
-        BlockPos altar = player.blockPosition().offset(0, 0, 5);
+        BlockPos altar = autoShotAltar(player);
         cleanupBacklashMobs(level, altar);
         cleanupHostSceneMobs(level, altar);
         spawnBacklashMob(level, EntityType.ZOMBIFIED_PIGLIN, altar.offset(-2, 0, -1), altar);
@@ -150,25 +160,92 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
             return;
         }
         ServerLevel level = player.serverLevel();
-        BlockPos altar = player.blockPosition().offset(0, 0, 5);
+        BlockPos altar = autoShotAltar(player);
         cleanupBacklashMobs(level, altar);
         cleanupHostSceneMobs(level, altar);
         prepareHostRelayFloor(level, altar);
+        prepareRiftStronghold(level, altar);
         ensurePlayerRelayLoadout(player);
 
-        Mob target = spawnHostRelayTarget(level, altar.offset(0, 0, 13), altar);
+        Mob target = spawnHostRelayTarget(level, altar.offset(0, 0, 8), altar);
         PlayerBodySignalRuntime.recordTargetLock(player, target,
                 PlayerBodySignalRuntime.threatScore(player, target, 14.0D));
         PlayerBodySignalRuntime.recordSpellChannels(player, 1);
 
-        spawnHost(level, BodyHostEntitySpec.MAGIC_GOLEM, altar.offset(0, 0, 9), player.blockPosition(),
+        spawnHost(level, BodyHostEntitySpec.MAGIC_GOLEM, altar.offset(-2, 0, -2), player.blockPosition(),
                 "镇守链路宿主-魔法", NEURAL_SIGNAL_RELAY, VOID_ASPECT);
-        spawnHost(level, BodyHostEntitySpec.MECHANICAL_AUTOMATON, altar.offset(-6, 0, 8), player.blockPosition(),
+        BodyHostEntity mechanical = spawnHost(level, BodyHostEntitySpec.MECHANICAL_AUTOMATON,
+                altar.offset(-6, 0, 4), player.blockPosition(),
                 "镇守部署宿主-机械", BONE_STETHOSCOPE_ARRAY, COMBAT_INTELLIGENCE, SHIELD_ARM, KINETIC_RESERVOIR);
-        spawnHost(level, BodyHostEntitySpec.FLESH_GOLEM, altar.offset(6, 0, 8), player.blockPosition(),
+        mechanical.setHealth(mechanical.getMaxHealth() * 0.62F);
+        spawnHost(level, BodyHostEntitySpec.FLESH_GOLEM, altar.offset(6, 0, 4), player.blockPosition(),
                 "镇守部署宿主-生体", MAGIC_TARGETING, COMBAT_INTELLIGENCE, HETEROGRAFT_COMBAT);
+        RiftRitualRuntime.refreshDeployedHosts(player);
         ArsenalGraft.LOGGER.info("[riftAutoShot] prepared host relay scene around {} target={}", altar,
                 target.getId());
+    }
+
+    private static void prepareRiftStronghold(ServerLevel level, BlockPos altar) {
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                level.setBlockAndUpdate(altar.offset(x, -1, z), Blocks.DEEPSLATE_TILES.defaultBlockState());
+            }
+        }
+        level.setBlockAndUpdate(altar, ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get().defaultBlockState());
+        setNodes(level, altar, RiftRitualStructureScanner.VESSEL_OFFSETS, ArsenalBlocks.RIFT_VESSEL.get());
+        setNodes(level, altar, RiftRitualStructureScanner.PIPELINE_OFFSETS,
+                ArsenalBlocks.RIFT_PIPELINE_NODE.get());
+        setNodes(level, altar, RiftRitualStructureScanner.BOUNDARY_OFFSETS,
+                ArsenalBlocks.RIFT_BOUNDARY_PYLON.get());
+        setNodes(level, altar, RiftRitualStructureScanner.HOST_DEPLOYMENT_OFFSETS,
+                ArsenalBlocks.RIFT_HOST_DEPLOYMENT_NODE.get());
+        setNodes(level, altar, RiftRitualStructureScanner.MAINTENANCE_OFFSETS,
+                ArsenalBlocks.RIFT_MAINTENANCE_TABLE.get());
+        setNodes(level, altar, RiftRitualStructureScanner.STABILIZER_OFFSETS,
+                ArsenalBlocks.RIFT_STABILIZER_NODE.get());
+    }
+
+    private static BlockPos autoShotAltar(ServerPlayer player) {
+        return player.blockPosition().offset(AUTOSHOT_ALTAR_X_OFFSET, 0, AUTOSHOT_ALTAR_Z_OFFSET);
+    }
+
+    private static void claimAutoShotVessel(ServerPlayer player) {
+        if (!Boolean.getBoolean("arsenalgraft.riftAutoShot")) {
+            return;
+        }
+        BlockPos vessel = autoShotAltar(player).east(2);
+        RiftRitualRuntime.claimVessel(player, vessel);
+    }
+
+    private static void setNodes(ServerLevel level, BlockPos altar, BlockPos[] offsets,
+                                 net.minecraft.world.level.block.Block block) {
+        for (BlockPos offset : offsets) {
+            level.setBlockAndUpdate(altar.offset(offset), block.defaultBlockState());
+        }
+    }
+
+    private static void ensurePlayerStabilizerLoadout(ServerPlayer player) {
+        if (!Boolean.getBoolean("arsenalgraft.riftAutoShot")) {
+            return;
+        }
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        if (data.hasModification(ARCANE_STABILIZER)) {
+            PlayerBodySignalRuntime.refreshInstalledLoad(player);
+            ArsenalGraft.LOGGER.info("[riftStabilize] validation player already has arcane_stabilizer");
+            return;
+        }
+        ModificationTemplate template = ModificationRegistry.getTemplate(ARCANE_STABILIZER);
+        if (template == null) {
+            throw new IllegalStateException("[riftAutoShot] missing arcane_stabilizer template");
+        }
+        if (data.getInstalledCount() >= data.getMaxModifications()) {
+            data.setMaxModifications(data.getInstalledCount() + 1);
+        }
+        if (data.installModification(template) == null) {
+            throw new IllegalStateException("[riftAutoShot] failed to install player arcane_stabilizer template");
+        }
+        PlayerBodySignalRuntime.refreshInstalledLoad(player);
+        ArsenalGraft.LOGGER.info("[riftStabilize] installed temporary player arcane_stabilizer");
     }
 
     private static void cleanupBacklashMobs(ServerLevel level, BlockPos altar) {
@@ -201,10 +278,23 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
     }
 
     private static void cleanupHostSceneMobs(ServerLevel level, BlockPos altar) {
-        AABB area = AABB.ofSize(altar.getCenter(), 32.0D, 16.0D, 32.0D);
+        AABB area = AABB.ofSize(altar.getCenter(), HOST_AUTOSHOT_CLEANUP_HORIZONTAL,
+                HOST_AUTOSHOT_CLEANUP_VERTICAL, HOST_AUTOSHOT_CLEANUP_HORIZONTAL);
+        int removedHosts = 0;
+        for (BodyHostEntity host : level.getEntitiesOfClass(BodyHostEntity.class, area,
+                entity -> entity.isAlive() && !entity.isRemoved())) {
+            host.discard();
+            removedHosts++;
+        }
+        int removedTaggedMobs = 0;
         for (Mob mob : level.getEntitiesOfClass(Mob.class, area,
                 entity -> entity.getTags().contains(HOST_AUTOSHOT_TAG))) {
             mob.discard();
+            removedTaggedMobs++;
+        }
+        if (removedHosts > 0 || removedTaggedMobs > 0) {
+            ArsenalGraft.LOGGER.info("[riftAutoShot] cleaned host scene hosts={} taggedMobs={} around {}",
+                    removedHosts, removedTaggedMobs, altar);
         }
     }
 
@@ -309,6 +399,8 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
         PREPARE_BACKLASH_SCENE,
         PREPARE_NETHER_BACKLASH_SCENE,
         PREPARE_HOST_RELAY_SCENE,
+        PREPARE_HYBRID_STABILIZER,
+        CLAIM_AUTOSHOT_VESSEL,
         START_MECHANICAL,
         START_MAGIC,
         START_SURVIVAL,
@@ -317,6 +409,7 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
         SET_CRITICAL,
         INTERRUPT,
         MAINTAIN,
+        STABILIZE,
         RETURN
     }
 }

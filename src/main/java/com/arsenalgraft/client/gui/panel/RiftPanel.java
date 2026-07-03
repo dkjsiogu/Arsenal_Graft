@@ -5,12 +5,18 @@ import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import com.arsenalgraft.client.rift.ClientRiftRitualState;
 import com.arsenalgraft.client.rift.RiftRitualVisualState;
+import com.arsenalgraft.entity.BodyHostEntity;
 import com.arsenalgraft.network.RiftRitualActionPacket;
 import com.arsenalgraft.rift.RiftRitualPhase;
+import com.arsenalgraft.rift.RiftRitualStructure;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.Comparator;
+import java.util.List;
 
 /** Terminal page for the rift warding ritual. */
 public class RiftPanel extends ArsenalPanel {
@@ -28,9 +34,10 @@ public class RiftPanel extends ArsenalPanel {
                 RiftRitualActionPacket.Action.START_SURVIVAL, 0xFFB86A70);
         routeButton(RiftPanelLayout.routeX(screen.leftPos(), 3), "gui.arsenalgraft.rift_start_hybrid",
                 RiftRitualActionPacket.Action.START_HYBRID, 0xFFE1C46A);
+        int actionY = RiftPanelLayout.actionY(screen.footerY());
         screen.addWidget(ArsenalButton.of(
                 RiftPanelLayout.interruptX(screen.rightEdge()),
-                screen.footerY(),
+                actionY,
                 RiftPanelLayout.BUTTON_W,
                 ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.rift_interrupt"),
@@ -38,8 +45,17 @@ public class RiftPanel extends ArsenalPanel {
                         RiftRitualActionPacket.Action.INTERRUPT)),
                 ArsenalScreenStyle.DANGER));
         screen.addWidget(ArsenalButton.of(
+                RiftPanelLayout.stabilizeX(screen.rightEdge()),
+                actionY,
+                RiftPanelLayout.BUTTON_W,
+                ArsenalScreenStyle.BUTTON_H,
+                Component.translatable("gui.arsenalgraft.rift_stabilize"),
+                button -> PacketDistributor.sendToServer(new RiftRitualActionPacket(
+                        RiftRitualActionPacket.Action.STABILIZE)),
+                0xFF9FD8FF));
+        screen.addWidget(ArsenalButton.of(
                 RiftPanelLayout.maintainX(screen.rightEdge()),
-                screen.footerY(),
+                actionY,
                 RiftPanelLayout.BUTTON_W,
                 ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.rift_maintain"),
@@ -48,7 +64,7 @@ public class RiftPanel extends ArsenalPanel {
                 ArsenalScreenStyle.OK));
         screen.addWidget(ArsenalButton.of(
                 RiftPanelLayout.returnX(screen.rightEdge()),
-                screen.footerY(),
+                actionY,
                 RiftPanelLayout.BUTTON_W,
                 ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.rift_return"),
@@ -73,10 +89,11 @@ public class RiftPanel extends ArsenalPanel {
         ArsenalScreenStyle.drawInset(g, x, y, w, h);
         RiftRitualVisualState state = ClientRiftRitualState.visual(Minecraft.getInstance(), partialTick);
 
-        int leftW = 138;
-        drawStatusStack(g, state, x + 8, y + 8, leftW);
-        drawBars(g, state, x + leftW + 16, y + 8, w - leftW - 24);
-        drawHostsAndWarnings(g, state, x + leftW + 16, y + 74, w - leftW - 24);
+        int rightX = RiftPanelLayout.rightColumnX(x);
+        int rightW = RiftPanelLayout.rightColumnW(w);
+        drawStatusStack(g, state, x + 8, y + 8, RiftPanelLayout.STATUS_COLUMN_W);
+        drawBars(g, state, rightX, y + 8, rightW);
+        drawHostsAndWarnings(g, state, rightX, RiftPanelLayout.hostCardY(y), rightW);
     }
 
     private void drawStatusStack(GuiGraphics g, RiftRitualVisualState state, int sx, int sy, int sw) {
@@ -99,6 +116,16 @@ public class RiftPanel extends ArsenalPanel {
         g.drawString(font, Component.translatable("gui.arsenalgraft.rift_integrity",
                         percent(state.altarIntegrity())),
                 sx, sy + 12, ArsenalScreenStyle.TEXT_FAINT, false);
+        RiftRitualStructure structure = state.structure();
+        int structureColor = structure.completeStronghold() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER;
+        g.drawString(font, Component.translatable("gui.arsenalgraft.rift_structure",
+                        structure.footprintBlocks(), structure.connectedNodes()),
+                sx, sy + 24, structureColor, false);
+        g.drawString(font, Component.translatable("gui.arsenalgraft.rift_structure_nodes",
+                        structure.pipelineNodes(), structure.boundaryNodes(),
+                        structure.hostDeploymentNodes(), structure.maintenanceNodes(),
+                        structure.stabilizerNodes()),
+                sx, sy + 36, ArsenalScreenStyle.TEXT_FAINT, false);
     }
 
     private void drawBars(GuiGraphics g, RiftRitualVisualState state, int bx, int by, int bw) {
@@ -113,7 +140,7 @@ public class RiftPanel extends ArsenalPanel {
     }
 
     private void drawHostsAndWarnings(GuiGraphics g, RiftRitualVisualState state, int bx, int by, int bw) {
-        ArsenalScreenStyle.drawCard(g, bx, by, bw, 58, state.phase().dangerous());
+        ArsenalScreenStyle.drawCard(g, bx, by, bw, RiftPanelLayout.HOST_CARD_H, state.phase().dangerous());
         g.drawString(font, Component.translatable("gui.arsenalgraft.rift_threat",
                         state.backlashThreat()),
                 bx + 7, by + 6, state.phase().dangerous() ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.TEXT_DIM,
@@ -127,8 +154,38 @@ public class RiftPanel extends ArsenalPanel {
         g.drawString(font, Component.translatable("gui.arsenalgraft.rift_host_link", linkState),
                 bx + 7, by + 30, state.deployedHosts() > 0 ? state.accentColor() : ArsenalScreenStyle.TEXT_FAINT,
                 false);
-        g.drawString(font, Component.translatable("gui.arsenalgraft.rift_host_routes"),
-                bx + 7, by + 42, ArsenalScreenStyle.TEXT_DIM, false);
+        List<BodyHostEntity> hosts = visibleHosts();
+        if (state.deployedHosts() > 0 && hosts.isEmpty()) {
+            g.drawString(font, Component.translatable("gui.arsenalgraft.rift_host_syncing"),
+                    bx + 7, by + 44, ArsenalScreenStyle.TEXT_FAINT, false);
+            return;
+        }
+        if (hosts.isEmpty()) {
+            Component bottom = state.governorStability() > 0.05F
+                    ? Component.translatable("gui.arsenalgraft.rift_governor_stability",
+                    percent(state.governorStability()))
+                    : state.vesselExposure() > 0.05F
+                    ? Component.translatable("gui.arsenalgraft.rift_vessel_open",
+                    percent(state.vesselExposure()))
+                    : Component.translatable("gui.arsenalgraft.rift_host_routes");
+            g.drawString(font, bottom, bx + 7, by + 44,
+                    state.governorStability() > 0.05F
+                            ? 0xFF9FD8FF
+                            : state.vesselExposure() > 0.05F ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.TEXT_DIM,
+                    false);
+            return;
+        }
+        for (int i = 0; i < Math.min(RiftPanelLayout.HOST_ROWS_VISIBLE, hosts.size()); i++) {
+            BodyHostEntity host = hosts.get(i);
+            Component name = Component.translatable(RiftPanelLayout.hostShortNameKey(
+                    host.bodyHostSpec().entityId()));
+            Component mode = Component.translatable(host.hasRecentNeuralRelayPulse()
+                    ? "gui.arsenalgraft.rift_host_relay_short"
+                    : "gui.arsenalgraft.rift_host_autonomous_short");
+            Component row = Component.translatable("gui.arsenalgraft.rift_host_row",
+                    i + 1, name, percent(hostHealth(host)), mode);
+            g.drawString(font, row, bx + 7, by + 44 + i * 10, hostColor(host), false);
+        }
     }
 
     private void metric(GuiGraphics g, int x, int y, int w, String key, float value, int color) {
@@ -152,5 +209,33 @@ public class RiftPanel extends ArsenalPanel {
 
     private static int percent(float value) {
         return Math.round(Math.max(0.0F, Math.min(1.0F, value)) * 100.0F);
+    }
+
+    private static float hostHealth(BodyHostEntity host) {
+        float max = host.getMaxHealth();
+        return max <= 0.0F ? 0.0F : host.getHealth() / max;
+    }
+
+    private static int hostColor(BodyHostEntity host) {
+        return switch (host.bodyHostSpec().hostType()) {
+            case MAGIC_GOLEM -> 0xFFB8A2FF;
+            case MECHANICAL_AUTOMATON -> 0xFFFFB247;
+            case FLESH_GOLEM -> 0xFFB86A70;
+            case PLAYER_BODY -> 0xFFD8F4FF;
+        };
+    }
+
+    private static List<BodyHostEntity> visibleHosts() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            return List.of();
+        }
+        AABB area = AABB.ofSize(mc.player.position(), 128.0D, 32.0D, 128.0D);
+        return mc.level.getEntitiesOfClass(BodyHostEntity.class, area,
+                        host -> host.isAlive() && !host.isRemoved())
+                .stream()
+                .sorted(Comparator.comparingDouble(host -> host.distanceToSqr(mc.player)))
+                .limit(RiftPanelLayout.HOST_ROWS_VISIBLE)
+                .toList();
     }
 }

@@ -35,6 +35,26 @@ public final class ArsenalBlocks {
                             .sound(SoundType.METAL)
                             .lightLevel(state -> 3)));
 
+    public static final DeferredHolder<Block, Block> RIFT_PIPELINE_NODE =
+            BLOCKS.register("rift_pipeline_node", () -> new Block(
+                    nodeProperties(SoundType.METAL, 2)));
+
+    public static final DeferredHolder<Block, Block> RIFT_BOUNDARY_PYLON =
+            BLOCKS.register("rift_boundary_pylon", () -> new Block(
+                    nodeProperties(SoundType.STONE, 2)));
+
+    public static final DeferredHolder<Block, Block> RIFT_HOST_DEPLOYMENT_NODE =
+            BLOCKS.register("rift_host_deployment_node", () -> new Block(
+                    nodeProperties(SoundType.METAL, 2)));
+
+    public static final DeferredHolder<Block, Block> RIFT_MAINTENANCE_TABLE =
+            BLOCKS.register("rift_maintenance_table", () -> new Block(
+                    nodeProperties(SoundType.METAL, 1)));
+
+    public static final DeferredHolder<Block, Block> RIFT_STABILIZER_NODE =
+            BLOCKS.register("rift_stabilizer_node", () -> new Block(
+                    nodeProperties(SoundType.AMETHYST, 3)));
+
     public static final DeferredHolder<Item, BlockItem> RIFT_MECHANICAL_ALTAR_ITEM =
             ITEMS.register("rift_mechanical_altar",
                     () -> new BlockItem(RIFT_MECHANICAL_ALTAR.get(), new Item.Properties()));
@@ -42,6 +62,26 @@ public final class ArsenalBlocks {
     public static final DeferredHolder<Item, BlockItem> RIFT_VESSEL_ITEM =
             ITEMS.register("rift_vessel",
                     () -> new BlockItem(RIFT_VESSEL.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Item, BlockItem> RIFT_PIPELINE_NODE_ITEM =
+            ITEMS.register("rift_pipeline_node",
+                    () -> new BlockItem(RIFT_PIPELINE_NODE.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Item, BlockItem> RIFT_BOUNDARY_PYLON_ITEM =
+            ITEMS.register("rift_boundary_pylon",
+                    () -> new BlockItem(RIFT_BOUNDARY_PYLON.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Item, BlockItem> RIFT_HOST_DEPLOYMENT_NODE_ITEM =
+            ITEMS.register("rift_host_deployment_node",
+                    () -> new BlockItem(RIFT_HOST_DEPLOYMENT_NODE.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Item, BlockItem> RIFT_MAINTENANCE_TABLE_ITEM =
+            ITEMS.register("rift_maintenance_table",
+                    () -> new BlockItem(RIFT_MAINTENANCE_TABLE.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Item, BlockItem> RIFT_STABILIZER_NODE_ITEM =
+            ITEMS.register("rift_stabilizer_node",
+                    () -> new BlockItem(RIFT_STABILIZER_NODE.get(), new Item.Properties()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RiftMechanicalAltarBlockEntity>>
             RIFT_MECHANICAL_ALTAR_ENTITY = BLOCK_ENTITY_TYPES.register("rift_mechanical_altar",
@@ -60,5 +100,13 @@ public final class ArsenalBlocks {
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         BLOCK_ENTITY_TYPES.register(modEventBus);
+    }
+
+    private static BlockBehaviour.Properties nodeProperties(SoundType sound, int light) {
+        return BlockBehaviour.Properties.of()
+                .strength(3.0F, 6.0F)
+                .requiresCorrectToolForDrops()
+                .sound(sound)
+                .lightLevel(state -> light);
     }
 }

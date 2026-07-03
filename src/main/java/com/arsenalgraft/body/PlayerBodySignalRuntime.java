@@ -15,6 +15,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Optional;
@@ -27,6 +28,7 @@ import java.util.concurrent.ConcurrentMap;
 public final class PlayerBodySignalRuntime {
     private static final String ENTITY_SUBJECT_PREFIX = "entity:";
     private static final String BODY_LOAD_SOURCE = "body_load";
+    private static final String COPPER_LAMP_MEMORY_SOURCE = "copper_lamp_memory";
     private static final double TICK_DECAY = 0.25;
     private static final ConcurrentMap<UUID, BodySignalNetwork> NETWORKS = new ConcurrentHashMap<>();
 
@@ -81,6 +83,10 @@ public final class PlayerBodySignalRuntime {
                 int regulated = applyRuntimeGovernors(network, profiles);
                 if (regulated > 0) {
                     logSnapshot(player, "governor_runtime");
+                }
+                int memoryPulses = recordCopperLampMemory(network, profiles);
+                if (memoryPulses > 0) {
+                    logSnapshot(player, "copper_lamp_memory");
                 }
                 double inertiaStored = BodyInertiaSignals.tickPlayer(player, network, profiles);
                 if (inertiaStored > 0.0D) {
@@ -179,6 +185,69 @@ public final class PlayerBodySignalRuntime {
             regulated++;
         }
         return regulated;
+    }
+
+    /**
+     * Records the copper lamp memory lung's latched body state.
+     *
+     * <p>The organ is intentionally contract-driven rather than id-driven: any active profile that listens to
+     * stance/threat stress and exposes variable/trace outputs can participate. The latch is readable by the
+     * Variable Neural Stack through existing diagnostic signals, so a single organ does not need private
+     * protocol signals yet.</p>
+     *
+     * @param network Body signal network to update.
+     * @param profiles Active body profiles.
+     * @return Number of fixed-state output pulses emitted.
+     */
+    public static int recordCopperLampMemory(@Nonnull BodySignalNetwork network,
+                                             @Nonnull Collection<ModificationBodyProfile> profiles) {
+        Collection<ModificationBodyProfile> memoryLungs = copperLampMemoryProfiles(profiles);
+        if (memoryLungs.isEmpty()) {
+            return 0;
+        }
+
+        double stance = network.read(BodySignal.COMBAT_STANCE)
+                .map(BodySignalValue::strength)
+                .orElse(0.0D);
+        double incoming = pulseStrength(network, BodySignal.INCOMING_ATTACK);
+        double heat = signalStrengthExcluding(network, BodySignal.HEAT, COPPER_LAMP_MEMORY_SOURCE);
+        double rejection = signalStrengthExcluding(network, BodySignal.REJECTION, COPPER_LAMP_MEMORY_SOURCE);
+        double arcane = signalStrengthExcluding(network, BodySignal.ARCANE_PRESSURE, COPPER_LAMP_MEMORY_SOURCE);
+        double neural = signalStrengthExcluding(network, BodySignal.NEURAL_OVERLOAD, COPPER_LAMP_MEMORY_SOURCE);
+        double stress = Math.max(incoming, Math.max(Math.max(heat, rejection), Math.max(arcane, neural)));
+        if (stance <= 0.0D && incoming <= 0.0D && stress <= 0.0D) {
+            clearCopperLampOverload(network);
+            return 0;
+        }
+
+        EnumSet<BodySignal> outputs = memoryOutputs(memoryLungs);
+        String previousLatch = network.read(BodySignal.SIGNAL_VARIABLE)
+                .filter(value -> COPPER_LAMP_MEMORY_SOURCE.equals(value.source()))
+                .map(BodySignalValue::subject)
+                .orElse("");
+        String latch = copperLampLatch(stance, incoming, stress, neural);
+        boolean transition = !latch.equals(previousLatch) || incoming > 0.0D;
+        double traceStrength = Math.min(8.0D, Math.max(1.0D, stance + incoming + stress));
+        network.setState(BodySignal.SIGNAL_VARIABLE, traceStrength,
+                COPPER_LAMP_MEMORY_SOURCE, latch);
+        network.setDecayingState(BodySignal.DIAGNOSTIC_TRACE, traceStrength,
+                COPPER_LAMP_MEMORY_SOURCE, "oxidation:" + copperLampOxidationBand(traceStrength));
+
+        int emitted = 0;
+        emitted += emitMemoryPulse(network, outputs, fixedGovernorSignal(latch),
+                Math.max(0.5D, Math.min(3.0D, traceStrength * 0.5D)), latch);
+        if (transition && outputs.contains(BodySignal.HEAT)
+                && ("guard".equals(latch) || "flare".equals(latch))) {
+            emitCopperLampHeat(network, "flare".equals(latch) ? 0.75D : 0.35D, latch);
+        }
+        if (transition && outputs.contains(BodySignal.NEURAL_OVERLOAD)
+                && ("flare".equals(latch) || neural >= 3.0D || incoming >= 3.0D)) {
+            network.setState(BodySignal.NEURAL_OVERLOAD, Math.max(1.0D, Math.min(4.0D, traceStrength * 0.4D)),
+                    COPPER_LAMP_MEMORY_SOURCE, latch);
+        } else if (!"flare".equals(latch)) {
+            clearCopperLampOverload(network);
+        }
+        return emitted;
     }
 
     /**
@@ -504,6 +573,101 @@ public final class PlayerBodySignalRuntime {
             }
         }
         return profiles;
+    }
+
+    private static Collection<ModificationBodyProfile> copperLampMemoryProfiles(
+            Collection<ModificationBodyProfile> profiles) {
+        Collection<ModificationBodyProfile> matches = new ArrayList<>();
+        for (ModificationBodyProfile profile : profiles) {
+            if (profile.listens().contains(BodySignal.COMBAT_STANCE)
+                    && profile.listens().contains(BodySignal.INCOMING_ATTACK)
+                    && profile.outputs().contains(BodySignal.SIGNAL_VARIABLE)
+                    && profile.outputs().contains(BodySignal.DIAGNOSTIC_TRACE)
+                    && (profile.outputs().contains(BodySignal.COOLING)
+                    || profile.outputs().contains(BodySignal.SUPPRESSION)
+                    || profile.outputs().contains(BodySignal.STABILIZING))) {
+                matches.add(profile);
+            }
+        }
+        return matches;
+    }
+
+    private static EnumSet<BodySignal> memoryOutputs(Collection<ModificationBodyProfile> profiles) {
+        EnumSet<BodySignal> outputs = EnumSet.noneOf(BodySignal.class);
+        for (ModificationBodyProfile profile : profiles) {
+            outputs.addAll(profile.outputs());
+        }
+        return outputs;
+    }
+
+    private static double signalStrengthExcluding(BodySignalNetwork network, BodySignal signal, String source) {
+        return network.read(signal)
+                .filter(value -> !source.equals(value.source()))
+                .map(BodySignalValue::strength)
+                .orElse(0.0D);
+    }
+
+    private static double pulseStrength(BodySignalNetwork network, BodySignal signal) {
+        double total = 0.0D;
+        for (BodySignalValue pulse : network.pulses(signal)) {
+            total += Math.max(0.0D, pulse.strength());
+        }
+        return total;
+    }
+
+    private static String copperLampLatch(double stance, double incoming, double stress, double neural) {
+        if (neural >= 3.0D || incoming >= 3.0D || stress >= 5.0D) {
+            return "flare";
+        }
+        if (incoming > 0.0D || stance >= 0.7D || stress >= 2.0D) {
+            return "guard";
+        }
+        if (stance <= 0.15D && stress <= 0.5D) {
+            return "sleep";
+        }
+        return "cruise";
+    }
+
+    private static String copperLampOxidationBand(double strength) {
+        if (strength >= 5.0D) {
+            return "weathered";
+        }
+        if (strength >= 2.5D) {
+            return "exposed";
+        }
+        return "fresh";
+    }
+
+    private static BodySignal fixedGovernorSignal(String latch) {
+        return switch (latch) {
+            case "sleep" -> BodySignal.SUPPRESSION;
+            case "guard" -> BodySignal.STABILIZING;
+            case "flare" -> BodySignal.COOLING;
+            default -> BodySignal.SUPPRESSION;
+        };
+    }
+
+    private static int emitMemoryPulse(BodySignalNetwork network, EnumSet<BodySignal> outputs,
+                                       BodySignal signal, double strength, String subject) {
+        if (!outputs.contains(signal)) {
+            return 0;
+        }
+        network.pulse(signal, strength, COPPER_LAMP_MEMORY_SOURCE, subject);
+        return 1;
+    }
+
+    private static void emitCopperLampHeat(BodySignalNetwork network, double strength, String latch) {
+        Optional<BodySignalValue> current = network.read(BodySignal.HEAT);
+        if (current.isPresent() && !COPPER_LAMP_MEMORY_SOURCE.equals(current.get().source())) {
+            return;
+        }
+        network.addDecayingState(BodySignal.HEAT, strength, COPPER_LAMP_MEMORY_SOURCE, latch);
+    }
+
+    private static void clearCopperLampOverload(BodySignalNetwork network) {
+        network.read(BodySignal.NEURAL_OVERLOAD)
+                .filter(value -> COPPER_LAMP_MEMORY_SOURCE.equals(value.source()))
+                .ifPresent(ignored -> network.clear(BodySignal.NEURAL_OVERLOAD));
     }
 
     private static int spellSignatureEchoCount(Collection<ModificationBodyProfile> profiles) {

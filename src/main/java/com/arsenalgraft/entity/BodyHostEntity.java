@@ -47,12 +47,18 @@ public class BodyHostEntity extends PathfinderMob {
     private static final double SIGNAL_DECAY_PER_TICK = 0.25D;
     private static final int RELAY_VISUAL_INTERVAL_TICKS = 8;
     private static final int RELAY_VISUAL_LINGER_TICKS = 18;
+    private static final int COMBAT_VISUAL_LINGER_TICKS = 28;
     private static final int RELAY_PULSE_ABSENT = -200;
+    private static final int COMBAT_VISUAL_ABSENT = -200;
     private static final EntityDataAccessor<Integer> DATA_RELAY_PULSE_TICK =
             SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_RELAY_SOURCE_ID =
             SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_RELAY_COPIED =
+            SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_COMBAT_TARGET_ID =
+            SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_COMBAT_PULSE_TICK =
             SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
     private static final List<BodySignal> NEURAL_LINK_SIGNALS =
             List.of(BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE);
@@ -78,6 +84,8 @@ public class BodyHostEntity extends PathfinderMob {
         builder.define(DATA_RELAY_PULSE_TICK, RELAY_PULSE_ABSENT);
         builder.define(DATA_RELAY_SOURCE_ID, -1);
         builder.define(DATA_RELAY_COPIED, 0);
+        builder.define(DATA_COMBAT_TARGET_ID, -1);
+        builder.define(DATA_COMBAT_PULSE_TICK, COMBAT_VISUAL_ABSENT);
     }
 
     @Override
@@ -139,6 +147,7 @@ public class BodyHostEntity extends PathfinderMob {
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(signalNetwork,
                 profiles, bodyHostProfile(), subject, threatScore(target));
         if (target != null && result.acted()) {
+            markCombatVisual(target);
             setTarget(target);
             getLookControl().setLookAt(target, 30.0F, 30.0F);
             if (result.attackRequests() > 0 || result.secondaryAttacks() > 0) {
@@ -148,6 +157,11 @@ public class BodyHostEntity extends PathfinderMob {
         }
         PlayerBodySignalRuntime.applyRuntimeGovernors(signalNetwork, modificationInventory.activeProfiles());
         logAutonomySnapshot(level, target, result);
+    }
+
+    private void markCombatVisual(LivingEntity target) {
+        entityData.set(DATA_COMBAT_TARGET_ID, target.getId());
+        entityData.set(DATA_COMBAT_PULSE_TICK, tickCount);
     }
 
     private int relayNearbyPlayerSignals(ServerLevel level, Collection<ModificationBodyProfile> hostProfiles) {
@@ -202,6 +216,22 @@ public class BodyHostEntity extends PathfinderMob {
 
     public int neuralRelayCopiedSignals() {
         return entityData.get(DATA_RELAY_COPIED);
+    }
+
+    public int combatVisualAge() {
+        int pulseTick = entityData.get(DATA_COMBAT_PULSE_TICK);
+        if (pulseTick <= COMBAT_VISUAL_ABSENT) {
+            return Integer.MAX_VALUE;
+        }
+        return Math.max(0, tickCount - pulseTick);
+    }
+
+    public boolean hasRecentCombatVisual() {
+        return combatVisualAge() <= COMBAT_VISUAL_LINGER_TICKS;
+    }
+
+    public int combatVisualTargetEntityId() {
+        return entityData.get(DATA_COMBAT_TARGET_ID);
     }
 
     private static boolean supportsNeuralRelay(Collection<ModificationBodyProfile> profiles) {

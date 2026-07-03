@@ -1,0 +1,40 @@
+{
+  "displayName": "铜灯记忆肺",
+  "description": "用肺叶内的铜灯腔室闩锁身体姿态，把压力记成变量和诊断痕迹；稳定但会发热并可能造成神经过载",
+  "slotType": "CHEST",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    { "item": "minecraft:copper_bulb", "count": 1 },
+    { "item": "minecraft:honeycomb", "count": 2 },
+    { "item": "minecraft:redstone", "count": 4 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "mid",
+    "role": "reservoir",
+    "resources": {
+      "structural_load": 2,
+      "neural_capacity": 1
+    },
+    "listens": [
+      "combat_stance",
+      "incoming_attack",
+      "heat",
+      "rejection",
+      "arcane_pressure",
+      "neural_overload"
+    ],
+    "outputs": [
+      "signal_variable",
+      "diagnostic_trace",
+      "cooling",
+      "suppression",
+      "stabilizing",
+      "heat",
+      "neural_overload"
+    ]
+  },
+  "components": []
+}

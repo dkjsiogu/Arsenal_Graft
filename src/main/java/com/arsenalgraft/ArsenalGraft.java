@@ -93,6 +93,11 @@ public class ArsenalGraft {
                         output.accept(GRAFT.get());
                         output.accept(ArsenalBlocks.RIFT_MECHANICAL_ALTAR_ITEM.get());
                         output.accept(ArsenalBlocks.RIFT_VESSEL_ITEM.get());
+                        output.accept(ArsenalBlocks.RIFT_PIPELINE_NODE_ITEM.get());
+                        output.accept(ArsenalBlocks.RIFT_BOUNDARY_PYLON_ITEM.get());
+                        output.accept(ArsenalBlocks.RIFT_HOST_DEPLOYMENT_NODE_ITEM.get());
+                        output.accept(ArsenalBlocks.RIFT_MAINTENANCE_TABLE_ITEM.get());
+                        output.accept(ArsenalBlocks.RIFT_STABILIZER_NODE_ITEM.get());
                         for (BodyHostEntitySpec spec : BodyHostEntitySpec.values()) {
                             output.accept(ArsenalEntityTypes.spawnEgg(spec).get());
                         }

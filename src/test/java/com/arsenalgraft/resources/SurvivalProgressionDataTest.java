@@ -126,6 +126,7 @@ class SurvivalProgressionDataTest {
         assertTrue(requirementItems("bone_stethoscope_array").contains("minecraft:sculk_sensor"));
         assertTrue(requirementItems("variable_neural_stack").contains("minecraft:comparator"));
         assertTrue(requirementItems("inertial_flywheel_spine").contains("minecraft:minecart"));
+        assertTrue(requirementItems("copper_lamp_memory_lung").contains("minecraft:copper_bulb"));
         assertTrue(requirementItems("neural_signal_relay").contains("minecraft:redstone"));
         assertTrue(requirementItems("heterograft_six_arms").contains("minecraft:echo_shard"));
         assertTrue(requirementItems("arcane_warframe").contains("minecraft:nether_star"));

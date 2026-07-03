@@ -1,0 +1,46 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "copper": "minecraft:block/copper_block",
+    "dark": "minecraft:block/deepslate_tiles",
+    "band": "minecraft:block/iron_block"
+  },
+  "elements": [
+    {
+      "from": [1, 0, 6],
+      "to": [15, 4, 10],
+      "faces": {
+        "north": {"texture": "#copper"},
+        "south": {"texture": "#copper"},
+        "east": {"texture": "#copper"},
+        "west": {"texture": "#copper"},
+        "up": {"texture": "#copper"},
+        "down": {"texture": "#dark"}
+      }
+    },
+    {
+      "from": [6, 0, 1],
+      "to": [10, 4, 15],
+      "faces": {
+        "north": {"texture": "#copper"},
+        "south": {"texture": "#copper"},
+        "east": {"texture": "#copper"},
+        "west": {"texture": "#copper"},
+        "up": {"texture": "#copper"},
+        "down": {"texture": "#dark"}
+      }
+    },
+    {
+      "from": [4, 0, 4],
+      "to": [12, 5, 12],
+      "faces": {
+        "north": {"texture": "#band"},
+        "south": {"texture": "#band"},
+        "east": {"texture": "#band"},
+        "west": {"texture": "#band"},
+        "up": {"texture": "#band"},
+        "down": {"texture": "#dark"}
+      }
+    }
+  ]
+}

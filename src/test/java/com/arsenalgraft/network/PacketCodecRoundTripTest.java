@@ -4,6 +4,7 @@ import com.arsenalgraft.body.BodyHostType;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.RiftRitualState;
+import com.arsenalgraft.rift.RiftRitualStructure;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -103,12 +104,18 @@ class PacketCodecRoundTripTest {
                 ResourceLocation.fromNamespaceAndPath("minecraft", "the_end"),
                 RiftRitualRoute.HYBRID,
                 RiftRitualPhase.CRITICAL,
+                144,
                 0.93F,
                 0.82F,
                 0.97F,
+                0.55F,
+                0.75F,
                 0.41F,
+                18,
+                27,
                 12,
-                3
+                3,
+                new RiftRitualStructure(25, 13, 1, 4, 4, 2, 1, 1)
         );
         SyncRiftRitualStatePacket original = new SyncRiftRitualStatePacket(state);
 

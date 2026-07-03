@@ -2,6 +2,10 @@ package com.arsenalgraft.rift;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.block.ArsenalBlocks;
+import com.arsenalgraft.body.BodySignal;
+import com.arsenalgraft.body.BodySignalNetwork;
+import com.arsenalgraft.body.PlayerBodySignalRuntime;
+import com.arsenalgraft.entity.BodyHostEntity;
 import com.arsenalgraft.network.SyncRiftRitualStatePacket;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -13,7 +17,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -33,6 +41,13 @@ public final class RiftRitualRuntime {
     private static final double BACKLASH_ATTACK_RADIUS = 3.35D;
     private static final float BACKLASH_INTERRUPT_DAMAGE = 0.62F;
     private static final float MAINTAIN_REPAIR = 0.54F;
+    private static final int MAINTENANCE_RECONNECT_TICKS = 44;
+    private static final int VESSEL_EXPOSURE_TICKS = 90;
+    private static final float VESSEL_CLAIM_FILL = 0.24F;
+    private static final float VESSEL_OPEN_DAMAGE = 0.08F;
+    private static final int GOVERNOR_STABILIZE_TICKS = 100;
+    private static final double GOVERNOR_STABILIZE_PRESSURE = 4.0D;
+    private static final float GOVERNOR_STABILIZE_REPAIR = 0.22F;
     private static final Map<UUID, RuntimeEntry> ENTRIES = new ConcurrentHashMap<>();
 
     private RiftRitualRuntime() {
@@ -52,6 +67,7 @@ public final class RiftRitualRuntime {
             entry.extractionNodes.putAll(previous.extractionNodes);
         }
         ENTRIES.put(player.getUUID(), entry);
+        entry.refreshDeployedHosts(player.serverLevel());
         sync(player, entry.recompute());
         return entry.state;
     }
@@ -69,8 +85,27 @@ public final class RiftRitualRuntime {
             entry.altarDamage = Math.max(entry.altarDamage, BACKLASH_INTERRUPT_DAMAGE);
             entry.recentHitTicks = RECENT_HIT_TICKS;
         }
+        entry.refreshDeployedHosts(player.serverLevel());
         sync(player, entry.recompute());
         return entry.state;
+    }
+
+    public static RiftRitualState syncPreparedStructure(ServerPlayer player, BlockPos altarPos) {
+        RiftRitualStructure structure = RiftRitualStructureScanner.scan(player.level(), altarPos);
+        RiftRitualState state = RiftRitualState.inactive(player.level().dimension().location(), structure);
+        sync(player, state);
+        ArsenalGraft.LOGGER.info(
+                "[riftStructure] prepared footprint={} nodes={} vessel={} pipe={} boundary={} host={} maintenance={} stabilizer={} complete={}",
+                structure.footprintBlocks(),
+                structure.connectedNodes(),
+                structure.vesselNodes(),
+                structure.pipelineNodes(),
+                structure.boundaryNodes(),
+                structure.hostDeploymentNodes(),
+                structure.maintenanceNodes(),
+                structure.stabilizerNodes(),
+                structure.completeStronghold());
+        return state;
     }
 
     public static RiftRitualState maintain(ServerPlayer player) {
@@ -85,6 +120,7 @@ public final class RiftRitualRuntime {
         entry.dimensionKey = player.level().dimension().location();
         entry.altarPos = refreshAltar(player.serverLevel(), player.blockPosition(), entry.altarPos);
         entry.altarDamage = maintainedDamage(entry.altarDamage);
+        entry.maintenanceTicks = MAINTENANCE_RECONNECT_TICKS;
         entry.hitCooldown = BACKLASH_HIT_COOLDOWN_TICKS;
         entry.recentHitTicks = 0;
         entry.lastBacklashAttackers = 0;
@@ -92,6 +128,7 @@ public final class RiftRitualRuntime {
             entry.phase = RiftRitualPhase.RUNNING;
             entry.ticks = 0;
         }
+        entry.refreshDeployedHosts(player.serverLevel());
         RiftRitualState state = entry.recompute();
         sync(player, state);
         ArsenalGraft.LOGGER.info("[riftMaintain] player={} phase={} extraction={} integrity={} damage={}",
@@ -100,6 +137,78 @@ public final class RiftRitualRuntime {
                 String.format("%.2f", state.extractionRate()),
                 String.format("%.2f", state.altarIntegrity()),
                 String.format("%.2f", entry.altarDamage));
+        return state;
+    }
+
+    public static RiftRitualState stabilize(ServerPlayer player) {
+        RuntimeEntry entry = ENTRIES.get(player.getUUID());
+        if (entry == null || !entry.state.visible()) {
+            player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_no_active")
+                    .withStyle(ChatFormatting.GRAY), true);
+            RiftRitualState inactive = RiftRitualState.inactive(player.level().dimension().location());
+            sync(player, inactive);
+            return inactive;
+        }
+        entry.dimensionKey = player.level().dimension().location();
+        entry.altarPos = refreshAltar(player.serverLevel(), player.blockPosition(), entry.altarPos);
+        entry.refreshDeployedHosts(player.serverLevel());
+        RiftRitualState before = entry.recompute();
+        if (entry.route != RiftRitualRoute.HYBRID
+                || entry.phase != RiftRitualPhase.CRITICAL && entry.phase != RiftRitualPhase.STRAINED) {
+            player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_stabilizer_wrong_phase")
+                    .withStyle(ChatFormatting.GRAY), true);
+            sync(player, before);
+            return before;
+        }
+
+        BodySignalNetwork network = PlayerBodySignalRuntime.network(player);
+        int previousPulses = network.pulses(BodySignal.STABILIZING).size();
+        network.addDecayingState(BodySignal.ARCANE_PRESSURE, GOVERNOR_STABILIZE_PRESSURE,
+                "rift_hybrid", "hybrid_phase");
+        int regulated = PlayerBodySignalRuntime.applyRuntimeGovernors(network,
+                PlayerBodySignalRuntime.activeProfiles(player));
+        int pulses = Math.max(0, network.pulses(BodySignal.STABILIZING).size() - previousPulses);
+        double arcanePressure = network.read(BodySignal.ARCANE_PRESSURE)
+                .map(value -> value.strength())
+                .orElse(0.0D);
+        if (regulated <= 0 || pulses <= 0) {
+            player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_stabilizer_missing")
+                    .withStyle(ChatFormatting.GRAY), true);
+            RiftRitualState state = entry.recompute();
+            sync(player, state);
+            ArsenalGraft.LOGGER.info("[riftStabilize] blocked player={} route={} phase={} regulated={} pulses={} arcane={}",
+                    player.getGameProfile().getName(),
+                    entry.route,
+                    entry.phase,
+                    regulated,
+                    pulses,
+                    String.format("%.2f", arcanePressure));
+            return state;
+        }
+
+        entry.phase = RiftRitualPhase.STRAINED;
+        entry.ticks = 0;
+        entry.governorStabilizedTicks = GOVERNOR_STABILIZE_TICKS;
+        entry.altarDamage = stabilizedDamage(entry.altarDamage);
+        entry.recentHitTicks = 0;
+        entry.lastBacklashAttackers = 0;
+        entry.hitCooldown = BACKLASH_HIT_COOLDOWN_TICKS * 2;
+
+        RiftRitualState state = entry.recompute();
+        sync(player, state);
+        player.playNotifySound(SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.75F, 1.25F);
+        player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_stabilizer_engaged")
+                .withStyle(ChatFormatting.AQUA), true);
+        ArsenalGraft.LOGGER.info("[riftStabilize] player={} route={} phase={} regulated={} pulses={} arcane={} stability={} threat={} integrity={}",
+                player.getGameProfile().getName(),
+                state.route(),
+                state.phase(),
+                regulated,
+                pulses,
+                String.format("%.2f", arcanePressure),
+                String.format("%.2f", state.governorStability()),
+                state.backlashThreat(),
+                String.format("%.2f", state.altarIntegrity()));
         return state;
     }
 
@@ -113,7 +222,71 @@ public final class RiftRitualRuntime {
         }
         entry.phase = RiftRitualPhase.RETURNING;
         entry.ticks = 0;
+        entry.maintenanceTicks = 0;
+        entry.refreshDeployedHosts(player.serverLevel());
         sync(player, entry.recompute());
+    }
+
+    public static RiftRitualState claimVessel(ServerPlayer player, BlockPos vesselPos) {
+        RuntimeEntry entry = ENTRIES.get(player.getUUID());
+        if (entry == null || !entry.state.visible()) {
+            player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_no_active")
+                    .withStyle(ChatFormatting.GRAY), true);
+            RiftRitualState inactive = RiftRitualState.inactive(player.level().dimension().location());
+            sync(player, inactive);
+            return inactive;
+        }
+        entry.dimensionKey = player.level().dimension().location();
+        entry.altarPos = refreshAltar(player.serverLevel(), player.blockPosition(), entry.altarPos);
+        entry.refreshDeployedHosts(player.serverLevel());
+        if (!linkedVessel(entry.altarPos, vesselPos)) {
+            player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_vessel_unlinked")
+                    .withStyle(ChatFormatting.GRAY), true);
+            RiftRitualState state = entry.recompute();
+            sync(player, state);
+            return state;
+        }
+
+        RiftRitualState before = entry.recompute();
+        float claimed = Math.min(VESSEL_CLAIM_FILL, before.vesselFill());
+        if (claimed <= 0.04F) {
+            entry.vesselExposureTicks = Math.max(entry.vesselExposureTicks, VESSEL_EXPOSURE_TICKS / 2);
+            player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_vessel_empty")
+                    .withStyle(ChatFormatting.GRAY), true);
+            RiftRitualState state = entry.recompute();
+            sync(player, state);
+            return state;
+        }
+
+        entry.vesselClaimedFill = clamp01(entry.vesselClaimedFill + claimed);
+        entry.vesselExposureTicks = VESSEL_EXPOSURE_TICKS;
+        entry.recentHitTicks = Math.max(entry.recentHitTicks, RECENT_HIT_TICKS);
+        entry.altarDamage = clamp01(entry.altarDamage + VESSEL_OPEN_DAMAGE);
+
+        int count = Math.max(1, Math.round(claimed * 8.0F));
+        ItemStack reward = new ItemStack(Items.ECHO_SHARD, count);
+        if (!player.addItem(reward)) {
+            player.drop(reward, false);
+        }
+        player.playNotifySound(SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.BLOCKS, 0.85F, 0.72F);
+        player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_vessel_claimed", count)
+                .withStyle(ChatFormatting.GOLD), true);
+
+        RiftRitualState state = entry.recompute();
+        sync(player, state);
+        ArsenalGraft.LOGGER.info(
+                "[riftVesselClaim] player={} pos={} phase={} route={} claimed={} before={} after={} exposure={} threat={} reward=minecraft:echo_shardx{}",
+                player.getGameProfile().getName(),
+                vesselPos,
+                state.phase(),
+                state.route(),
+                String.format("%.2f", claimed),
+                String.format("%.2f", before.vesselFill()),
+                String.format("%.2f", state.vesselFill()),
+                String.format("%.2f", state.vesselExposure()),
+                state.backlashThreat(),
+                count);
+        return state;
     }
 
     public static void stop(ServerPlayer player) {
@@ -129,6 +302,24 @@ public final class RiftRitualRuntime {
         sync(player, current(player));
     }
 
+    public static RiftRitualState refreshDeployedHosts(ServerPlayer player) {
+        RuntimeEntry entry = ENTRIES.get(player.getUUID());
+        if (entry == null) {
+            RiftRitualState inactive = RiftRitualState.inactive(player.level().dimension().location());
+            sync(player, inactive);
+            return inactive;
+        }
+        entry.dimensionKey = player.level().dimension().location();
+        entry.altarPos = refreshAltar(player.serverLevel(), player.blockPosition(), entry.altarPos);
+        entry.refreshDeployedHosts(player.serverLevel());
+        RiftRitualState state = entry.recompute();
+        sync(player, state);
+        ArsenalGraft.LOGGER.info("[riftHosts] refreshed player={} route={} phase={} hosts={} threat={}",
+                player.getGameProfile().getName(), state.route(), state.phase(),
+                state.deployedHosts(), state.backlashThreat());
+        return state;
+    }
+
     public static void tick(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             RuntimeEntry entry = ENTRIES.get(player.getUUID());
@@ -137,6 +328,15 @@ public final class RiftRitualRuntime {
             }
             entry.dimensionKey = player.level().dimension().location();
             entry.ticks++;
+            if (entry.vesselExposureTicks > 0) {
+                entry.vesselExposureTicks--;
+            }
+            if (entry.governorStabilizedTicks > 0) {
+                entry.governorStabilizedTicks--;
+            }
+            if (entry.maintenanceTicks > 0) {
+                entry.maintenanceTicks--;
+            }
             if (entry.phase == RiftRitualPhase.PRIMING && entry.ticks > 60) {
                 entry.phase = RiftRitualPhase.RUNNING;
                 entry.ticks = 0;
@@ -145,6 +345,7 @@ public final class RiftRitualRuntime {
             entry.altarPos = refreshAltar(player.serverLevel(), player.blockPosition(), entry.altarPos);
             RiftRitualBlockExtraction.tick(player, entry.altarPos, entry.phase, entry.ticks,
                     entry.extractionNodes);
+            entry.refreshDeployedHosts(player.serverLevel());
             RiftRitualState state = entry.recompute();
             if (attacked || player.tickCount % 10 == 0) {
                 sync(player, state);
@@ -254,6 +455,10 @@ public final class RiftRitualRuntime {
         return left != null && right != null && left.equals(right);
     }
 
+    private static boolean linkedVessel(BlockPos altarPos, BlockPos vesselPos) {
+        return altarPos != null && vesselPos != null && vesselPos.distSqr(altarPos) <= 16.0D;
+    }
+
     static boolean acceptsBacklashDamage(RiftRitualPhase phase) {
         return phase == RiftRitualPhase.PRIMING
                 || phase == RiftRitualPhase.RUNNING
@@ -284,6 +489,10 @@ public final class RiftRitualRuntime {
         return Math.max(0.0F, clamp01(currentDamage) - MAINTAIN_REPAIR);
     }
 
+    static float stabilizedDamage(float currentDamage) {
+        return Math.max(0.0F, clamp01(currentDamage) - GOVERNOR_STABILIZE_REPAIR);
+    }
+
     private static float integrityAfterDamage(float baseIntegrity, float altarDamage, RiftRitualPhase phase) {
         if (phase == RiftRitualPhase.INTERRUPTED) {
             return Math.min(0.18F, Math.max(0.08F, 0.22F - clamp01(altarDamage) * 0.18F));
@@ -294,6 +503,22 @@ public final class RiftRitualRuntime {
     private static int boostedThreat(int baseThreat, int attackers, int recentHitTicks) {
         int hitBoost = recentHitTicks > 0 ? 2 : 0;
         return Math.min(99, baseThreat + Math.min(16, attackers * 3) + hitBoost);
+    }
+
+    static int effectiveDeployedHosts(RiftRitualPhase phase, int scannedHosts) {
+        if (phase == RiftRitualPhase.INACTIVE) {
+            return 0;
+        }
+        return Math.max(0, Math.min(32, scannedHosts));
+    }
+
+    private static int countDeployedHosts(ServerLevel level, BlockPos altarPos) {
+        if (altarPos == null) {
+            return 0;
+        }
+        AABB area = AABB.ofSize(Vec3.atCenterOf(altarPos), 48.0D, 18.0D, 48.0D);
+        return level.getEntitiesOfClass(BodyHostEntity.class, area,
+                host -> host.isAlive() && !host.isRemoved()).size();
     }
 
     private static float clamp01(float value) {
@@ -311,8 +536,14 @@ public final class RiftRitualRuntime {
         private int ticks;
         private int hitCooldown;
         private int recentHitTicks;
+        private int maintenanceTicks;
         private int lastBacklashAttackers;
+        private int vesselExposureTicks;
+        private int governorStabilizedTicks;
+        private int deployedHostCount;
         private float altarDamage;
+        private float vesselClaimedFill;
+        private RiftRitualStructure structure = RiftRitualStructure.NONE;
         private RiftRitualState state;
         private final Map<BlockPos, RiftRitualBlockExtraction.Node> extractionNodes = new LinkedHashMap<>();
 
@@ -326,6 +557,11 @@ public final class RiftRitualRuntime {
             this.state = RiftRitualState.inactive(dimensionKey);
         }
 
+        private void refreshDeployedHosts(ServerLevel level) {
+            deployedHostCount = countDeployedHosts(level, altarPos);
+            structure = RiftRitualStructureScanner.scan(level, altarPos);
+        }
+
         private RiftRitualState recompute() {
             float wave = (float) ((Math.sin(ticks / 12.0) + 1.0) * 0.5);
             float extraction;
@@ -333,7 +569,6 @@ public final class RiftRitualRuntime {
             float fill;
             float integrity;
             int threat;
-            int hosts;
             switch (phase) {
                 case INACTIVE -> {
                     extraction = 0.0F;
@@ -341,7 +576,6 @@ public final class RiftRitualRuntime {
                     fill = 0.0F;
                     integrity = 1.0F;
                     threat = 0;
-                    hosts = 0;
                 }
                 case PRIMING -> {
                     extraction = Math.min(0.24F, 0.05F + ticks / 260.0F);
@@ -349,7 +583,6 @@ public final class RiftRitualRuntime {
                     fill = Math.min(0.18F, ticks / 360.0F);
                     integrity = 0.95F;
                     threat = 1;
-                    hosts = route == RiftRitualRoute.MECHANICAL ? 1 : 0;
                 }
                 case RUNNING -> {
                     extraction = 0.42F + wave * 0.06F;
@@ -357,7 +590,6 @@ public final class RiftRitualRuntime {
                     fill = Math.min(0.68F, 0.24F + ticks / 900.0F);
                     integrity = 0.88F + wave * 0.04F;
                     threat = 3 + (ticks / 100) % 3;
-                    hosts = route == RiftRitualRoute.MAGIC ? 1 : 2;
                 }
                 case STRAINED -> {
                     extraction = 0.72F + wave * 0.08F;
@@ -365,7 +597,6 @@ public final class RiftRitualRuntime {
                     fill = 0.76F + wave * 0.08F;
                     integrity = 0.62F + wave * 0.06F;
                     threat = 7;
-                    hosts = 2;
                 }
                 case CRITICAL -> {
                     extraction = 0.91F + wave * 0.07F;
@@ -373,7 +604,6 @@ public final class RiftRitualRuntime {
                     fill = 0.94F;
                     integrity = 0.38F + wave * 0.08F;
                     threat = 12;
-                    hosts = route == RiftRitualRoute.HYBRID ? 3 : 2;
                 }
                 case INTERRUPTED -> {
                     extraction = 0.0F;
@@ -381,7 +611,6 @@ public final class RiftRitualRuntime {
                     fill = 0.35F;
                     integrity = 0.14F;
                     threat = 5;
-                    hosts = 0;
                 }
                 case RETURNING -> {
                     extraction = 0.18F;
@@ -389,14 +618,25 @@ public final class RiftRitualRuntime {
                     fill = Math.max(0.0F, 0.76F - ticks / 500.0F);
                     integrity = 0.74F + wave * 0.05F;
                     threat = Math.max(0, 4 - ticks / 80);
-                    hosts = route == RiftRitualRoute.HYBRID ? 2 : 1;
                 }
                 default -> throw new IllegalStateException("Unhandled rift phase: " + phase);
             }
             integrity = integrityAfterDamage(integrity, altarDamage, phase);
+            fill = Math.max(0.0F, fill - vesselClaimedFill);
+            float vesselExposure = vesselExposureTicks <= 0 ? 0.0F
+                    : vesselExposureTicks / (float) VESSEL_EXPOSURE_TICKS;
+            float governorStability = governorStabilizedTicks <= 0 ? 0.0F
+                    : governorStabilizedTicks / (float) GOVERNOR_STABILIZE_TICKS;
+            if (governorStability > 0.0F) {
+                integrity = clamp01(integrity + governorStability * 0.18F);
+                threat = Math.max(0, threat - Math.round(governorStability * 6.0F));
+            }
             threat = boostedThreat(threat, lastBacklashAttackers, recentHitTicks);
-            state = new RiftRitualState(dimensionKey, route, phase, extraction, depletion,
-                    fill, integrity, threat, hosts);
+            threat = Math.min(99, threat + Math.round(vesselExposure * 8.0F));
+            int hosts = effectiveDeployedHosts(phase, deployedHostCount);
+            state = new RiftRitualState(dimensionKey, route, phase, ticks, extraction, depletion,
+                    fill, vesselExposure, governorStability, integrity,
+                    recentHitTicks, maintenanceTicks, threat, hosts, structure);
             return state;
         }
     }

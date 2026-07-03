@@ -1,6 +1,7 @@
 package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -31,6 +32,8 @@ public final class RiftBacklashVisuals {
     private static final int MAGIC_DANGER = 0xFFE04BD8;
     private static final int BIO_DANGER = 0xFF5C1830;
     private static final int BIO_VEIN = 0xFFB86A70;
+    private static final int VALIDATION_MAX_AGE_TICKS = 20;
+    private static final RiftBacklashVisualValidation VALIDATION = new RiftBacklashVisualValidation();
 
     private static BlockPos cachedAltar;
 
@@ -83,11 +86,32 @@ public final class RiftBacklashVisuals {
                 break;
             }
         }
-        renderAltarImpact(matrix, consumer, altarCenter.add(0.0, 1.08, 0.0),
-                color, ticks, visual.backlashThreat(), visual.route().visualSide());
+        long gameTime = mc.level.getGameTime();
+        VALIDATION.record(visual.route().visualSide(), visual.phase(), rendered, gameTime);
+        int impactFeatures = renderAltarImpact(matrix, consumer, altarCenter.add(0.0, 1.08, 0.0),
+                color, ticks, visual.backlashThreat(), visual.altarHitTicks(), visual.route().visualSide());
+        if (visual.altarHitTicks() > 0) {
+            RiftVisualCoverageValidation.recordGlobal(RiftVisualCoverageValidation.Layer.ALTAR_IMPACT,
+                    visual.route().visualSide(), visual.phase(), impactFeatures, gameTime);
+        }
 
         poseStack.popPose();
         buffer.endBatch(RenderType.lightning());
+    }
+
+    public static boolean hasFreshModifierCoverage(RiftRitualRoute.VisualSide side, int minMobs, long gameTime) {
+        return VALIDATION.hasFreshCoverage(side, RiftRitualPhase.CRITICAL,
+                minMobs, gameTime, VALIDATION_MAX_AGE_TICKS);
+    }
+
+    public static void requireFreshModifierCoverage(RiftRitualRoute.VisualSide side, int minMobs, long gameTime) {
+        if (!hasFreshModifierCoverage(side, minMobs, gameTime)) {
+            throw new IllegalStateException("[riftBacklashVisual] missing modifier coverage: "
+                    + VALIDATION.describeFreshCoverage(side, RiftRitualPhase.CRITICAL,
+                    minMobs, gameTime, VALIDATION_MAX_AGE_TICKS));
+        }
+        ArsenalGraft.LOGGER.info("[riftBacklashVisual] modifier side={} mobs={} coverage={}",
+                side, VALIDATION.mobCount(side), VALIDATION.summary(gameTime));
     }
 
     private static List<Monster> nearbyMonsters(ClientLevel level, Vec3 altarCenter) {
@@ -291,15 +315,17 @@ public final class RiftBacklashVisuals {
         }
     }
 
-    private static void renderAltarImpact(Matrix4f matrix, VertexConsumer consumer, Vec3 altarCore,
-                                          int color, float ticks, int threat, RiftRitualRoute.VisualSide side) {
+    private static int renderAltarImpact(Matrix4f matrix, VertexConsumer consumer, Vec3 altarCore,
+                                         int color, float ticks, int threat, int hitTicks,
+                                         RiftRitualRoute.VisualSide side) {
+        float hit = Math.min(1.0F, hitTicks / 34.0F);
         int sparks = Math.min(7, 3 + threat / 3);
         for (int i = 0; i < sparks; i++) {
             double angle = ticks * 0.18D + i * Math.PI * 2.0D / sparks;
             Vec3 point = altarCore.add(Math.cos(angle) * 0.74D, Math.sin(ticks * 0.21D + i) * 0.22D,
                     Math.sin(angle) * 0.74D);
             drawPipe(matrix, consumer, point, point.add(Math.cos(angle) * 0.28D, 0.08D,
-                    Math.sin(angle) * 0.28D), color, 0.86F, 0.040F);
+                    Math.sin(angle) * 0.28D), color, 0.58F + hit * 0.34F, 0.034F + hit * 0.012F);
             if (side == RiftRitualRoute.VisualSide.MAGIC) {
                 drawDiamondGlyph(matrix, consumer, point, color, 0.82F, 0.13F);
             } else {
@@ -315,9 +341,19 @@ public final class RiftBacklashVisuals {
         drawPipe(matrix, consumer, east, south, color, 0.54F, 0.028F);
         drawPipe(matrix, consumer, south, west, color, 0.54F, 0.028F);
         drawPipe(matrix, consumer, west, north, color, 0.54F, 0.028F);
+        if (hitTicks > 0) {
+            int white = 0xFFFFFFFF;
+            drawPipe(matrix, consumer, altarCore.add(-0.62, -0.08, -0.22),
+                    altarCore.add(0.56, 0.18, 0.28), white, 0.74F + hit * 0.24F, 0.022F);
+            drawPipe(matrix, consumer, altarCore.add(0.42, -0.12, -0.50),
+                    altarCore.add(-0.48, 0.22, 0.46), white, 0.64F + hit * 0.22F, 0.020F);
+            drawPipe(matrix, consumer, altarCore.add(-0.18, 0.28, -0.62),
+                    altarCore.add(0.20, -0.18, 0.62), white, 0.58F + hit * 0.24F, 0.018F);
+        }
         if (side == RiftRitualRoute.VisualSide.BIO) {
             drawFootRing(matrix, consumer, altarCore.add(0.0, -0.18D, 0.0), BIO_DANGER, 0.48F, 1.16F);
         }
+        return sparks + 4 + (hitTicks > 0 ? 3 : 0) + (side == RiftRitualRoute.VisualSide.BIO ? 1 : 0);
     }
 
     private static void drawDiamondGlyph(Matrix4f matrix, VertexConsumer consumer, Vec3 center,

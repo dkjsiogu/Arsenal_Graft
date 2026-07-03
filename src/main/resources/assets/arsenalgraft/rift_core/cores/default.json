@@ -1,0 +1,354 @@
+{
+  "cores": {
+    "mechanical": [
+      { "group": "lower segmented pressure bed", "material": "shadow", "at": [0.0, 0.08, 0.0], "size": [8.7, 0.16, 8.7], "tags": ["lower", "platform"] },
+      { "group": "lower segmented pressure bed", "material": "steel", "at": [0.0, 0.28, 4.23], "size": [8.4, 0.20, 0.24], "tags": ["lower", "edge"] },
+      { "group": "lower segmented pressure bed", "material": "steel", "at": [0.0, 0.28, -4.23], "size": [8.4, 0.20, 0.24], "tags": ["lower", "edge"] },
+      { "group": "lower segmented pressure bed", "material": "steel", "at": [4.23, 0.28, 0.0], "size": [0.24, 0.20, 8.4], "tags": ["lower", "edge"] },
+      { "group": "lower segmented pressure bed", "material": "steel", "at": [-4.23, 0.28, 0.0], "size": [0.24, 0.20, 8.4], "tags": ["lower", "edge"] },
+      {
+        "group": "four corner pressure feet",
+        "material": "iron_dark",
+        "tags": ["lower", "foot"],
+        "repeat": {
+          "count": 4,
+          "yawOffset": 45.0,
+          "parts": [
+            { "at": [0.0, 0.65, 4.58], "size": [0.70, 0.72, 0.56] },
+            { "material": "steel", "at": [0.0, 1.12, 4.58], "size": [1.05, 0.16, 0.74] },
+            { "material": "copper", "at": [-0.34, 1.02, 4.12], "size": [0.14, 0.30, 0.14] },
+            { "material": "copper", "at": [0.34, 1.02, 4.12], "size": [0.14, 0.30, 0.14] },
+            { "material": "heat", "light": "full_bright", "at": [0.0, 1.26, 4.18], "size": [0.56, 0.08, 0.12] }
+          ]
+        }
+      },
+      {
+        "group": "outer pipe receiving ports",
+        "material": "iron_dark",
+        "tags": ["middle", "port"],
+        "repeat": {
+          "count": 4,
+          "parts": [
+            { "at": [0.0, 2.35, 4.48], "size": [1.35, 0.34, 0.42] },
+            { "material": "steel", "at": [0.0, 2.80, 4.35], "size": [1.05, 0.20, 0.20] },
+            { "material": "copper", "at": [-0.58, 3.10, 4.42], "size": [0.16, 0.68, 0.16] },
+            { "material": "copper", "at": [0.58, 3.10, 4.42], "size": [0.16, 0.68, 0.16] },
+            { "material": "gold", "at": [-0.34, 3.55, 4.43], "size": [0.22, 0.18, 0.16] },
+            { "material": "gold", "at": [0.34, 3.55, 4.43], "size": [0.22, 0.18, 0.16] },
+            { "material": "heat", "light": "full_bright", "at": [0.0, 3.34, 4.64], "size": [0.78, 0.08, 0.10] },
+            { "material": "danger", "light": "full_bright", "at": [0.0, 2.12, 4.66], "size": [0.36, 0.08, 0.10] }
+          ]
+        }
+      },
+      {
+        "group": "central pressure vessel cage",
+        "material": "iron",
+        "tags": ["middle", "vessel"],
+        "repeat": {
+          "count": 4,
+          "yawOffset": 45.0,
+          "parts": [
+            { "at": [0.0, 3.35, 1.62], "size": [0.16, 3.90, 0.16] },
+            { "material": "steel", "at": [0.0, 1.48, 1.62], "size": [1.22, 0.16, 0.16] },
+            { "material": "steel", "at": [0.0, 5.25, 1.62], "size": [1.22, 0.16, 0.16] },
+            { "material": "glass", "at": [0.0, 3.35, 1.36], "size": [0.62, 2.90, 0.08] },
+            { "material": "heat", "light": "full_bright", "at": [0.0, 3.10, 1.25], "size": [0.48, 2.05, 0.06] }
+          ]
+        }
+      },
+      { "group": "visible pressure fill", "material": "heat", "light": "full_bright", "at": [0.0, 3.42, 0.0], "size": [1.42, 2.72, 1.42], "tags": ["middle", "vessel", "capacity"] },
+      { "group": "visible pressure fill", "material": "glass", "at": [0.0, 3.42, 0.0], "size": [1.92, 3.15, 1.92], "tags": ["middle", "vessel"] },
+      {
+        "group": "upper governor crown",
+        "material": "steel",
+        "tags": ["upper", "crown"],
+        "repeat": {
+          "count": 8,
+          "parts": [
+            { "at": [0.0, 7.08, 2.72], "size": [0.18, 0.18, 1.38] },
+            { "material": "iron_dark", "at": [0.0, 7.82, 3.72], "size": [0.20, 1.24, 0.20] },
+            { "material": "brass", "at": [0.0, 8.46, 3.72], "size": [0.46, 0.12, 0.46] },
+            { "material": "heat", "light": "full_bright", "at": [0.0, 8.96, 3.72], "size": [0.34, 0.22, 0.34] }
+          ]
+        }
+      },
+      {
+        "group": "control panel rivets",
+        "material": "iron_dark",
+        "tags": ["middle", "panel"],
+        "repeat": {
+          "count": 6,
+          "yawOffset": -18.0,
+          "yawStep": 12.0,
+          "parts": [
+            { "at": [0.0, 3.92, -4.56], "size": [0.12, 0.12, 0.12] },
+            { "material": "gold", "at": [0.0, 4.18, -4.58], "size": [0.16, 0.16, 0.08] }
+          ]
+        }
+      }
+    ],
+    "magic": [
+      { "group": "broken ritual floor", "material": "arcane_dark", "at": [0.0, 0.05, 0.0], "size": [8.55, 0.10, 8.55], "tags": ["lower", "platform"] },
+      {
+        "group": "outer broken circle",
+        "material": "magic",
+        "light": "full_bright",
+        "tags": ["lower", "rune"],
+        "repeat": {
+          "count": 24,
+          "parts": [
+            { "at": [0.0, 0.24, 4.42], "size": [0.52, 0.055, 0.10] }
+          ]
+        }
+      },
+      {
+        "group": "inner counter circle",
+        "material": "magic_flow",
+        "light": "full_bright",
+        "tags": ["middle", "rune"],
+        "repeat": {
+          "count": 16,
+          "yawOffset": 8.0,
+          "parts": [
+            { "at": [0.0, 3.64, 2.78], "size": [0.42, 0.055, 0.08] },
+            { "material": "magic_echo", "at": [0.0, 4.92, 3.22], "size": [0.34, 0.055, 0.10] }
+          ]
+        }
+      },
+      {
+        "group": "eight rune pylons",
+        "material": "arcane_plate",
+        "tags": ["middle", "port"],
+        "repeat": {
+          "count": 8,
+          "parts": [
+            { "at": [0.0, 3.38, 4.34], "size": [0.24, 5.45, 0.24] },
+            { "material": "magic", "light": "full_bright", "at": [0.0, 5.12, 4.46], "size": [0.58, 0.10, 0.12] },
+            { "material": "rune_white", "light": "full_bright", "at": [0.0, 6.58, 4.40], "size": [0.38, 0.08, 0.38] },
+            { "material": "magic_echo", "light": "full_bright", "at": [0.0, 1.04, 4.44], "size": [0.46, 0.10, 0.20] }
+          ]
+        }
+      },
+      {
+        "group": "floating torn pages",
+        "material": "rune_white",
+        "tags": ["middle", "page"],
+        "repeat": {
+          "count": 12,
+          "yawOffset": 15.0,
+          "parts": [
+            { "at": [0.0, 4.20, 2.05], "rot": [0.0, 0.0, 18.0], "size": [0.50, 0.035, 0.72] },
+            { "material": "magic_echo", "light": "full_bright", "at": [0.0, 4.21, 2.05], "rot": [0.0, 0.0, 18.0], "size": [0.08, 0.040, 0.58] }
+          ]
+        }
+      },
+      {
+        "group": "central hollow rune vessel",
+        "material": "magic",
+        "light": "full_bright",
+        "tags": ["middle", "vessel"],
+        "repeat": {
+          "count": 8,
+          "parts": [
+            { "at": [0.0, 4.18, 1.30], "size": [0.22, 2.95, 0.18] },
+            { "material": "magic_flow", "at": [0.0, 2.72, 1.30], "size": [0.58, 0.08, 0.18] },
+            { "material": "magic_flow", "at": [0.0, 5.64, 1.30], "size": [0.58, 0.08, 0.18] }
+          ]
+        }
+      },
+      {
+        "group": "central hollow rune vessel shadow ribs",
+        "material": "arcane_dark",
+        "tags": ["middle", "vessel"],
+        "repeat": {
+          "count": 8,
+          "yawOffset": 22.5,
+          "parts": [
+            { "at": [0.0, 4.18, 0.92], "size": [0.24, 2.70, 0.12] }
+          ]
+        }
+      },
+      { "group": "central hollow rune vessel", "material": "magic_flow", "light": "full_bright", "at": [0.0, 4.18, 0.0], "size": [0.52, 3.85, 0.52], "tags": ["middle", "vessel", "capacity"] },
+      {
+        "group": "upper sigil crown",
+        "material": "magic_echo",
+        "light": "full_bright",
+        "tags": ["upper", "crown"],
+        "repeat": {
+          "count": 18,
+          "yawOffset": 5.0,
+          "parts": [
+            { "at": [0.0, 7.86, 3.32], "size": [0.30, 0.055, 0.72] },
+            { "material": "rune_white", "at": [0.0, 8.68, 4.42], "size": [0.22, 0.48, 0.08] }
+          ]
+        }
+      }
+    ],
+    "bio": [
+      { "group": "rooted lower membrane", "material": "bio_dark", "at": [0.0, 0.08, 0.0], "size": [5.15, 0.18, 5.85], "tags": ["lower", "platform"] },
+      {
+        "group": "asymmetric root bed",
+        "material": "bio_vein",
+        "light": "full_bright",
+        "tags": ["lower", "root"],
+        "repeat": {
+          "count": 12,
+          "yawOffset": 7.0,
+          "parts": [
+            { "at": [0.0, 0.45, 2.58], "rot": [0.0, 0.0, 6.0], "size": [0.13, 0.12, 4.12] },
+            { "material": "bio_tissue", "at": [-0.34, 0.56, 3.82], "rot": [0.0, 0.0, -14.0], "size": [0.16, 0.16, 1.38] },
+            { "material": "bio_green", "at": [0.28, 0.70, 4.34], "size": [0.32, 0.16, 0.32] }
+          ]
+        }
+      },
+      {
+        "group": "blood intake mouths",
+        "material": "bio_dark",
+        "tags": ["middle", "port"],
+        "repeat": {
+          "count": 8,
+          "yawOffset": 22.5,
+          "parts": [
+            { "at": [0.0, 2.28, 4.46], "size": [0.98, 0.42, 0.28] },
+            { "material": "bone", "at": [-0.42, 2.62, 4.54], "rot": [0.0, 0.0, 12.0], "size": [0.12, 0.74, 0.12] },
+            { "material": "bone", "at": [0.42, 2.62, 4.54], "rot": [0.0, 0.0, -12.0], "size": [0.12, 0.74, 0.12] },
+            { "material": "bio_vein", "light": "full_bright", "at": [0.0, 3.06, 4.58], "size": [0.58, 0.10, 0.10] }
+          ]
+        }
+      },
+      {
+        "group": "central graft sac outer petals",
+        "material": "bio_tissue",
+        "tags": ["middle", "vessel"],
+        "repeat": {
+          "count": 10,
+          "yawOffset": 10.0,
+          "parts": [
+            { "at": [0.0, 4.02, 1.18], "rot": [7.0, 0.0, 0.0], "size": [0.66, 3.55, 0.20] },
+            { "material": "bio_dark", "at": [0.0, 5.16, 1.36], "rot": [-10.0, 0.0, 0.0], "size": [0.36, 1.72, 0.16] },
+            { "material": "bio_green", "light": "full_bright", "at": [0.0, 3.58, 1.02], "size": [0.22, 2.48, 0.10] }
+          ]
+        }
+      },
+      { "group": "central graft sac visible fluid", "material": "bio_green", "light": "full_bright", "at": [0.0, 4.12, 0.0], "size": [0.86, 3.20, 0.86], "tags": ["middle", "vessel", "capacity"] },
+      {
+        "group": "central graft sac outer dark membrane",
+        "material": "bio_dark",
+        "tags": ["middle", "vessel"],
+        "repeat": {
+          "count": 10,
+          "yawOffset": 18.0,
+          "parts": [
+            { "at": [0.0, 4.12, 1.04], "rot": [-5.0, 0.0, 0.0], "size": [0.30, 3.62, 0.14] }
+          ]
+        }
+      },
+      {
+        "group": "rib crown and spore nodes",
+        "material": "bone",
+        "tags": ["upper", "crown"],
+        "repeat": {
+          "count": 12,
+          "yawOffset": 15.0,
+          "parts": [
+            { "at": [0.0, 6.95, 3.78], "rot": [18.0, 0.0, 0.0], "size": [0.14, 2.96, 0.14] },
+            { "material": "bio_green", "light": "full_bright", "at": [0.0, 8.84, 4.18], "size": [0.42, 0.34, 0.42] },
+            { "material": "sickly", "light": "full_bright", "at": [0.0, 7.72, 3.24], "size": [0.18, 0.18, 0.18] }
+          ]
+        }
+      }
+    ],
+    "hybrid": [
+      { "group": "tri-material lower rail", "material": "hybrid_plate", "at": [0.0, 0.08, 0.0], "size": [8.8, 0.16, 8.8], "tags": ["lower", "platform"] },
+      {
+        "group": "outer mechanical containment frame",
+        "material": "iron_dark",
+        "tags": ["middle", "frame"],
+        "repeat": {
+          "count": 4,
+          "yawOffset": 45.0,
+          "parts": [
+            { "at": [0.0, 4.20, 4.42], "size": [0.30, 7.35, 0.30] },
+            { "material": "steel", "at": [0.0, 2.04, 3.42], "size": [0.22, 0.18, 2.30] },
+            { "material": "steel", "at": [0.0, 5.32, 3.20], "size": [0.20, 0.16, 2.10] },
+            { "material": "steel", "at": [0.0, 7.58, 2.90], "size": [0.18, 0.16, 1.72] },
+            { "material": "governor_blue", "light": "full_bright", "at": [0.0, 4.50, 4.57], "size": [0.64, 0.08, 0.14] },
+            { "material": "heat", "light": "full_bright", "at": [0.0, 1.18, 4.42], "size": [0.48, 0.08, 0.26] }
+          ]
+        }
+      },
+      {
+        "group": "six production ports",
+        "material": "hybrid_plate",
+        "tags": ["middle", "port"],
+        "repeat": {
+          "count": 6,
+          "parts": [
+            { "at": [0.0, 2.65, 4.58], "size": [0.82, 0.38, 0.30] },
+            { "material": "magic", "light": "full_bright", "at": [0.0, 3.22, 4.68], "size": [0.52, 0.08, 0.10] },
+            { "material": "bio_tissue", "light": "full_bright", "at": [0.0, 2.18, 4.69], "size": [0.42, 0.10, 0.12] }
+          ]
+        }
+      },
+      {
+        "group": "central bio-mechanical vessel cage",
+        "material": "steel",
+        "tags": ["middle", "vessel"],
+        "repeat": {
+          "count": 6,
+          "yawOffset": 30.0,
+          "parts": [
+            { "at": [0.0, 4.22, 1.44], "size": [0.18, 3.26, 0.16] },
+            { "material": "bio_tissue", "at": [0.0, 4.20, 1.02], "size": [0.48, 2.24, 0.16] },
+            { "material": "governor_blue", "light": "full_bright", "at": [0.0, 4.18, 0.88], "size": [0.20, 2.74, 0.08] }
+          ]
+        }
+      },
+      { "group": "central bio-mechanical vessel", "material": "bio_tissue", "light": "full_bright", "at": [0.0, 4.18, 0.0], "size": [1.18, 2.70, 1.18], "tags": ["middle", "vessel", "capacity"] },
+      { "group": "central bio-mechanical vessel", "material": "magic_flow", "light": "full_bright", "at": [0.0, 4.18, 0.0], "size": [0.46, 3.35, 0.46], "tags": ["middle", "vessel"] },
+      {
+        "group": "suspended rune gimbal rings",
+        "material": "magic",
+        "light": "full_bright",
+        "tags": ["upper", "ring"],
+        "repeat": {
+          "count": 16,
+          "yawOffset": 4.0,
+          "parts": [
+            { "at": [0.0, 6.62, 3.02], "size": [0.30, 0.055, 0.70] },
+            { "material": "governor_blue", "at": [0.0, 7.46, 2.52], "size": [0.22, 0.050, 0.52] }
+          ]
+        }
+      },
+      {
+        "group": "governor lock and sync scale",
+        "material": "gold",
+        "tags": ["upper", "governor"],
+        "repeat": {
+          "count": 8,
+          "parts": [
+            { "at": [0.0, 8.40, 4.16], "size": [0.28, 0.36, 0.12] },
+            { "material": "danger", "light": "full_bright", "at": [0.0, 8.86, 4.22], "size": [0.18, 0.16, 0.16] },
+            { "material": "rune_white", "light": "full_bright", "at": [0.0, 7.88, 3.80], "size": [0.12, 0.08, 0.34] }
+          ]
+        }
+      },
+      {
+        "group": "three height production rails",
+        "material": "heat",
+        "light": "full_bright",
+        "tags": ["middle", "rail"],
+        "repeat": {
+          "count": 3,
+          "yawOffset": 20.0,
+          "yawStep": 120.0,
+          "parts": [
+            { "at": [0.0, 2.28, 3.62], "size": [0.16, 0.14, 3.95] },
+            { "material": "magic_flow", "at": [0.0, 4.34, 3.42], "size": [0.16, 0.12, 3.54] },
+            { "material": "bio_green", "at": [0.0, 6.18, 3.24], "size": [0.16, 0.12, 3.10] }
+          ]
+        }
+      }
+    ]
+  }
+}

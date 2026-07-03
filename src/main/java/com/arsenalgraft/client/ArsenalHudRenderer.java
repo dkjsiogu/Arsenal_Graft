@@ -5,6 +5,7 @@ import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
+import com.arsenalgraft.client.rift.RiftEnvironmentVisuals;
 import com.arsenalgraft.client.rift.RiftHudRenderer;
 import com.arsenalgraft.component.VoidAspectAccess;
 import com.arsenalgraft.component.impl.VoidAspectComponent;
@@ -32,6 +33,7 @@ public class ArsenalHudRenderer {
     private static final int HUD_X = 10;
     private static final int HUD_W = 92;
     private static final int HUD_H = 36;
+    private static final int CENTER_SAFE_W = 340;
 
     private static VoidAspectHudEntry cachedVoidAspect = new VoidAspectHudEntry(
             null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
@@ -58,6 +60,7 @@ public class ArsenalHudRenderer {
         }
 
         updateCache(mc.player);
+        RiftEnvironmentVisuals.render(event.getGuiGraphics(), mc);
         renderHud(event.getGuiGraphics(), mc);
         RiftHudRenderer.render(event.getGuiGraphics(), mc);
     }
@@ -115,7 +118,7 @@ public class ArsenalHudRenderer {
             return;
         }
 
-        int y = Math.max(10, mc.getWindow().getGuiScaledHeight() - 58);
+        int y = hudY(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
         ArsenalScreenStyle.drawInset(graphics, HUD_X, y, HUD_W, HUD_H);
 
         graphics.drawString(mc.font,
@@ -156,6 +159,15 @@ public class ArsenalHudRenderer {
         int x = mc.getWindow().getGuiScaledWidth() - 42;
         int y = Math.max(24, mc.getWindow().getGuiScaledHeight() - 96);
         graphics.renderItem(bookStack, x, y);
+    }
+
+    private static int hudY(int screenW, int screenH) {
+        int y = Math.max(10, screenH - 58);
+        int centerX = screenW / 2;
+        if (HUD_X + HUD_W > centerX - CENTER_SAFE_W / 2) {
+            return Math.max(10, screenH - HUD_H - 116);
+        }
+        return y;
     }
 
 }

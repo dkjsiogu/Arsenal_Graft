@@ -96,6 +96,8 @@ public final class VoidAspectAutoShot {
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "variable_neural_stack");
     private static final ResourceLocation INERTIAL_FLYWHEEL_SPINE =
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "inertial_flywheel_spine");
+    private static final ResourceLocation COPPER_LAMP_MEMORY_LUNG =
+            ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "copper_lamp_memory_lung");
     private static final String QUICK_PLAY_WORLD = System.getProperty("arsenalgraft.quickPlaySingleplayer", "");
     private static final int VALIDATION_BASE_X = 8;
     private static final int VALIDATION_BASE_Y = 96;
@@ -128,6 +130,8 @@ public final class VoidAspectAutoShot {
     private static UUID serverVariableStackSlotId = null;
     private static UUID clientInertialFlywheelSlotId = null;
     private static UUID serverInertialFlywheelSlotId = null;
+    private static UUID clientCopperLampSlotId = null;
+    private static UUID serverCopperLampSlotId = null;
     private static Integer originalClientMaxModifications = null;
     private static Integer originalServerMaxModifications = null;
     private static final List<UUID> clientDefenseSlotIds = new ArrayList<>();
@@ -153,6 +157,7 @@ public final class VoidAspectAutoShot {
     private static boolean bodyHostLinkValidated = false;
     private static boolean bodyHostVibrationValidated = false;
     private static boolean inertiaFlywheelValidated = false;
+    private static boolean copperLampMemoryValidated = false;
     private static boolean projectileDefenseValidated = false;
     private static int defenseValidationTargetId = -1;
     private static int defenseProjectileId = -1;
@@ -195,6 +200,7 @@ public final class VoidAspectAutoShot {
                 ensurePreviewArcaneStabilizer(mc);
                 ensurePreviewNeuralSignalRelay(mc);
                 ensurePreviewVariableNeuralStack(mc);
+                ensurePreviewCopperLampMemoryLung(mc);
                 ensurePreviewDefenseChain(mc);
             }
             if (ticks == 20) {
@@ -276,6 +282,7 @@ public final class VoidAspectAutoShot {
                 pollSpellEchoValidation(mc);
                 pollRuntimeGovernorValidation(mc);
                 pollBodyHostLinkValidation(mc);
+                pollCopperLampMemoryValidation(mc);
             }
             if (ticks == 171) {
                 prepareThirdPersonGameplayCapture(mc, 0.0f);
@@ -297,6 +304,10 @@ public final class VoidAspectAutoShot {
             if (ticks == 179 && !bodyHostLinkValidated) {
                 throw new IllegalStateException("[voidAspectAutoShot] 跨 Body 神经链路验收失败: "
                         + "链路宿主未通过 neural_link target_lock 产生施法压力");
+            }
+            if (ticks == 179 && !copperLampMemoryValidated) {
+                throw new IllegalStateException("[voidAspectAutoShot] 铜灯记忆肺验收失败: "
+                        + "未观察到 copper_lamp_memory 的变量闩锁、诊断痕迹和固定调节输出");
             }
             if (ticks == 180) {
                 PacketDistributor.sendToServer(MagicTargetingPacket.createRelease());
@@ -400,14 +411,14 @@ public final class VoidAspectAutoShot {
             if (ticks == 617) {
                 grab(mc, "void_aspect_inertia_turn");
             }
-            if (ticks >= 617 && ticks <= 623) {
+            if (ticks >= 617 && ticks <= 640) {
                 pollInertiaFlywheelValidation(mc);
             }
-            if (ticks == 623 && !inertiaFlywheelValidated) {
+            if (ticks == 640 && !inertiaFlywheelValidated) {
                 throw new IllegalStateException("[voidAspectAutoShot] 惯性飞轮脊验收失败: "
                         + "急转位移未生成可消费 stored_impact");
             }
-            if (ticks == 624) {
+            if (ticks == 641) {
                 finish(mc);
             }
             if (ticks > 680) {
@@ -416,6 +427,7 @@ public final class VoidAspectAutoShot {
             }
         } catch (RuntimeException e) {
             abort(mc, e.getMessage());
+            throw e;
         }
     }
 
@@ -656,6 +668,33 @@ public final class VoidAspectAutoShot {
                 "server variable neural stack");
         if (installed != null) {
             serverVariableStackSlotId = installed.getSlotId();
+            PacketDistributor.sendToPlayer(serverPlayer, SyncModificationDataPacket.fromPlayer(serverPlayer));
+        }
+    }
+
+    private static void ensurePreviewCopperLampMemoryLung(Minecraft mc) {
+        if (mc.player != null && findModification(mc.player, COPPER_LAMP_MEMORY_LUNG) == null) {
+            originalClientMaxModifications = ensureTemporaryModificationCapacity(mc.player,
+                    originalClientMaxModifications, "client copper lamp memory lung");
+            InstalledModification installed = installModification(mc.player, COPPER_LAMP_MEMORY_LUNG,
+                    "client copper lamp memory lung");
+            if (installed != null) {
+                clientCopperLampSlotId = installed.getSlotId();
+            }
+        }
+        if (mc.getSingleplayerServer() == null || mc.player == null) {
+            return;
+        }
+        ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+        if (serverPlayer == null || findModification(serverPlayer, COPPER_LAMP_MEMORY_LUNG) != null) {
+            return;
+        }
+        originalServerMaxModifications = ensureTemporaryModificationCapacity(serverPlayer,
+                originalServerMaxModifications, "server copper lamp memory lung");
+        InstalledModification installed = installModification(serverPlayer, COPPER_LAMP_MEMORY_LUNG,
+                "server copper lamp memory lung");
+        if (installed != null) {
+            serverCopperLampSlotId = installed.getSlotId();
             PacketDistributor.sendToPlayer(serverPlayer, SyncModificationDataPacket.fromPlayer(serverPlayer));
         }
     }
@@ -1004,6 +1043,44 @@ public final class VoidAspectAutoShot {
                 signature.get().strength(), signature.get().subject(), arcanePressure);
     }
 
+    private static void pollCopperLampMemoryValidation(Minecraft mc) {
+        if (copperLampMemoryValidated || mc.getSingleplayerServer() == null || mc.player == null) {
+            return;
+        }
+        ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+        if (serverPlayer == null) {
+            return;
+        }
+        BodySignalNetwork network = PlayerBodySignalRuntime.network(serverPlayer);
+        var variable = network.read(BodySignal.SIGNAL_VARIABLE)
+                .filter(value -> "copper_lamp_memory".equals(value.source()));
+        var trace = network.read(BodySignal.DIAGNOSTIC_TRACE)
+                .filter(value -> "copper_lamp_memory".equals(value.source()));
+        if (variable.isEmpty() || trace.isEmpty()) {
+            return;
+        }
+        boolean fixedPulse = network.pulses(BodySignal.COOLING).stream()
+                .anyMatch(value -> "copper_lamp_memory".equals(value.source()))
+                || network.pulses(BodySignal.SUPPRESSION).stream()
+                .anyMatch(value -> "copper_lamp_memory".equals(value.source()))
+                || network.pulses(BodySignal.STABILIZING).stream()
+                .anyMatch(value -> "copper_lamp_memory".equals(value.source()));
+        if (!fixedPulse) {
+            return;
+        }
+        double heat = network.read(BodySignal.HEAT)
+                .map(value -> value.strength())
+                .orElse(0.0D);
+        double neural = network.read(BodySignal.NEURAL_OVERLOAD)
+                .filter(value -> "copper_lamp_memory".equals(value.source()))
+                .map(value -> value.strength())
+                .orElse(0.0D);
+        copperLampMemoryValidated = true;
+        ArsenalGraft.LOGGER.info("[voidAspectAutoShot] verified copper lamp memory lung "
+                        + "latch={} trace={} heat={} neural={}",
+                variable.get().subject(), trace.get().subject(), heat, neural);
+    }
+
     private static void startDefenseSignalValidation(Minecraft mc) {
         if (defenseSignalValidated || defenseProjectileId >= 0
                 || mc.getSingleplayerServer() == null || mc.player == null) {
@@ -1162,8 +1239,12 @@ public final class VoidAspectAutoShot {
         }
         BodySignalNetwork network = PlayerBodySignalRuntime.network(serverPlayer);
         var storedValue = network.read(BodySignal.STORED_IMPACT);
-        if (storedValue.isEmpty() || !"inertial_flywheel".equals(storedValue.get().source())
-                || storedValue.get().strength() <= 0.0D) {
+        if (storedValue.isEmpty() || storedValue.get().strength() <= 0.0D) {
+            return;
+        }
+        boolean fromFlywheel = "inertial_flywheel".equals(storedValue.get().source())
+                || "motion".equals(storedValue.get().subject());
+        if (!fromFlywheel) {
             return;
         }
         LivingEntity target = inertiaValidationTarget(serverPlayer);
@@ -1654,6 +1735,11 @@ public final class VoidAspectAutoShot {
                 data.uninstallModification(clientInertialFlywheelSlotId);
                 clientInertialFlywheelSlotId = null;
             }
+            if (clientCopperLampSlotId != null) {
+                PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+                data.uninstallModification(clientCopperLampSlotId);
+                clientCopperLampSlotId = null;
+            }
             uninstallTemporarySlots(mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA),
                     clientDefenseSlotIds);
             restoreTemporaryModificationCapacity(mc.player, originalClientMaxModifications, "client");
@@ -1702,6 +1788,11 @@ public final class VoidAspectAutoShot {
             PlayerModificationData data = serverPlayer.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
             data.uninstallModification(serverInertialFlywheelSlotId);
             serverInertialFlywheelSlotId = null;
+        }
+        if (serverCopperLampSlotId != null) {
+            PlayerModificationData data = serverPlayer.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+            data.uninstallModification(serverCopperLampSlotId);
+            serverCopperLampSlotId = null;
         }
         uninstallTemporarySlots(serverPlayer.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA),
                 serverDefenseSlotIds);

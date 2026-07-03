@@ -30,22 +30,36 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
         float fill = visual.phase() == RiftRitualPhase.INACTIVE ? 0.0F : visual.vesselFill();
         int flowColor = visual.dangerIntensity() > 0.50F ? RiftCuboidRenderer.DANGER : RiftCuboidRenderer.GOLD;
         boolean full = fill >= 0.88F;
+        float exposure = visual.vesselExposure();
 
         poseStack.pushPose();
         poseStack.translate(0.5F, 0.0F, 0.5F);
         RiftCuboidRenderer cube = RiftCuboidRenderer.metal(poseStack, buffer, packedLight);
 
-        switch (visual.route().visualSide()) {
+        int features = switch (visual.route().visualSide()) {
             case MECHANICAL -> {
                 renderTank(cube, fill, full, flowColor, time);
                 renderGauge(cube, fill, full, flowColor);
                 renderInlet(poseStack, cube, time, fill, flowColor);
+                yield 3;
             }
-            case MAGIC -> renderMagicVessel(poseStack, cube, time, fill, full);
-            case BIO -> renderBioVessel(poseStack, cube, time, fill, full,
-                    visual.route().id().equals("heterograft"));
-            case HYBRID -> renderHybridVessel(poseStack, cube, time, fill, full, flowColor);
-        }
+            case MAGIC -> {
+                renderMagicVessel(poseStack, cube, time, fill, full);
+                yield 4;
+            }
+            case BIO -> {
+                renderBioVessel(poseStack, cube, time, fill, full,
+                        visual.route().id().equals("heterograft"));
+                yield 4;
+            }
+            case HYBRID -> {
+                renderHybridVessel(poseStack, cube, time, fill, full, flowColor);
+                yield 5;
+            }
+        };
+        renderExposure(cube, time, exposure, visual.primaryColor());
+        RiftVisualCoverageValidation.recordGlobal(RiftVisualCoverageValidation.Layer.VESSEL,
+                visual.route().visualSide(), visual.phase(), features + (exposure > 0.04F ? 1 : 0), gameTime);
 
         poseStack.popPose();
     }
@@ -227,6 +241,26 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, color, 0.0F, y, radius,
                     0.44F, 0.050F, 0.075F);
             poseStack.popPose();
+        }
+    }
+
+    private static void renderExposure(RiftCuboidRenderer cube, float time, float exposure, int sideColor) {
+        if (exposure <= 0.04F) {
+            return;
+        }
+        float open = Math.min(1.0F, exposure * 1.35F);
+        int warning = exposure > 0.45F ? RiftCuboidRenderer.DANGER : sideColor;
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, warning,
+                -0.26F, 1.52F + open * 0.08F, -0.24F, 0.38F, 0.055F, 0.20F);
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, warning,
+                0.28F, 1.37F, 0.0F, 0.08F, 0.38F * open, 0.08F);
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, 0xFFD8DCFF,
+                -0.34F, 1.16F, 0.30F, 0.06F, 0.28F * open, 0.06F);
+        for (int i = 0; i < 4; i++) {
+            float drift = ((time * 0.05F) + i * 0.25F) % 1.0F;
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, warning,
+                    -0.42F + i * 0.24F, 1.32F - drift * 0.36F, 0.42F,
+                    0.045F, 0.045F, 0.045F);
         }
     }
 }

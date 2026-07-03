@@ -1,0 +1,58 @@
+{
+  "ambientocclusion": false,
+  "textures": {
+    "crystal": "minecraft:block/amethyst_block",
+    "metal": "minecraft:block/iron_block",
+    "dark": "minecraft:block/deepslate_tiles"
+  },
+  "elements": [
+    {
+      "from": [2, 0, 2],
+      "to": [14, 3, 14],
+      "faces": {
+        "north": {"texture": "#dark"},
+        "south": {"texture": "#dark"},
+        "east": {"texture": "#dark"},
+        "west": {"texture": "#dark"},
+        "up": {"texture": "#metal"},
+        "down": {"texture": "#dark"}
+      }
+    },
+    {
+      "from": [6, 3, 6],
+      "to": [10, 15, 10],
+      "faces": {
+        "north": {"texture": "#crystal"},
+        "south": {"texture": "#crystal"},
+        "east": {"texture": "#crystal"},
+        "west": {"texture": "#crystal"},
+        "up": {"texture": "#crystal"},
+        "down": {"texture": "#metal"}
+      }
+    },
+    {
+      "from": [4, 7, 7],
+      "to": [12, 9, 9],
+      "faces": {
+        "north": {"texture": "#metal"},
+        "south": {"texture": "#metal"},
+        "east": {"texture": "#metal"},
+        "west": {"texture": "#metal"},
+        "up": {"texture": "#metal"},
+        "down": {"texture": "#metal"}
+      }
+    },
+    {
+      "from": [7, 7, 4],
+      "to": [9, 9, 12],
+      "faces": {
+        "north": {"texture": "#metal"},
+        "south": {"texture": "#metal"},
+        "east": {"texture": "#metal"},
+        "west": {"texture": "#metal"},
+        "up": {"texture": "#metal"},
+        "down": {"texture": "#metal"}
+      }
+    }
+  ]
+}

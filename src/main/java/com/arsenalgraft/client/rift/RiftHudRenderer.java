@@ -1,15 +1,21 @@
 package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
-import com.arsenalgraft.rift.RiftRitualPhase;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 
 /** HUD strip for active rift rituals. */
 public final class RiftHudRenderer {
-    private static final int HUD_W = 132;
-    private static final int HUD_H = 56;
+    static final int HUD_W = 164;
+    static final int HUD_H = 68;
+    static final int RIGHT_MARGIN = 10;
+    static final int BOTTOM_MARGIN = 12;
+    static final int TEXT_X = 6;
+    static final int PHASE_X = 86;
+    static final int METRIC_BAR_X = 74;
+    static final int METRIC_BAR_W = 78;
+    static final int BOTTOM_RIGHT_X = 92;
 
     private RiftHudRenderer() {
     }
@@ -19,54 +25,51 @@ public final class RiftHudRenderer {
             return;
         }
         RiftRitualVisualState state = ClientRiftRitualState.visual(mc, 0.0F);
-        renderWorldTint(graphics, mc, state);
-        int x = Math.max(8, mc.getWindow().getGuiScaledWidth() - HUD_W - 10);
-        int y = Math.max(10, mc.getWindow().getGuiScaledHeight() - HUD_H - 12);
+        int screenW = mc.getWindow().getGuiScaledWidth();
+        int screenH = mc.getWindow().getGuiScaledHeight();
+        int x = hudX(screenW);
+        int y = hudY(screenW, screenH);
 
         ArsenalScreenStyle.drawInset(graphics, x, y, HUD_W, HUD_H);
         graphics.drawString(mc.font, Component.translatable("gui.arsenalgraft.rift_hud_title"),
-                x + 6, y + 5, state.primaryColor(), false);
+                x + TEXT_X, y + 5, state.primaryColor(), false);
         graphics.drawString(mc.font, Component.translatable("gui.arsenalgraft.rift_hud_phase",
                         phaseName(state.phase().id())),
-                x + 66, y + 5, ArsenalScreenStyle.TEXT_DIM, false);
+                x + PHASE_X, y + 5, ArsenalScreenStyle.TEXT_DIM, false);
 
-        drawMetric(graphics, mc, x + 6, y + 18, "gui.arsenalgraft.rift_extraction",
+        drawMetric(graphics, mc, x + TEXT_X, y + 18, "gui.arsenalgraft.rift_extraction",
                 state.extractionRate(), state.primaryColor());
-        drawMetric(graphics, mc, x + 6, y + 30, "gui.arsenalgraft.rift_vessel",
+        drawMetric(graphics, mc, x + TEXT_X, y + 30, "gui.arsenalgraft.rift_vessel",
                 state.vesselFill(), state.accentColor());
-        graphics.drawString(mc.font, Component.translatable("gui.arsenalgraft.rift_hud_threat",
-                        state.backlashThreat()),
-                x + 6, y + 43, state.phase().dangerous() ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.TEXT_DIM,
-                false);
+        drawMetric(graphics, mc, x + TEXT_X, y + 42, "gui.arsenalgraft.rift_hud_integrity",
+                state.altarIntegrity(),
+                state.phase().dangerous() || state.altarIntegrity() < 0.45F
+                        ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.OK);
+        Component threatText = state.governorStability() > 0.05F
+                ? Component.translatable("gui.arsenalgraft.rift_hud_stabilizing",
+                percent(state.governorStability()))
+                : state.vesselExposure() > 0.05F
+                ? Component.translatable("gui.arsenalgraft.rift_hud_vessel_open",
+                        percent(state.vesselExposure()))
+                : Component.translatable("gui.arsenalgraft.rift_hud_threat", state.backlashThreat());
+        int threatColor = state.governorStability() > 0.05F
+                ? 0xFF9FD8FF
+                : state.vesselExposure() > 0.05F || state.phase().dangerous()
+                ? ArsenalScreenStyle.DANGER
+                : ArsenalScreenStyle.TEXT_DIM;
+        graphics.drawString(mc.font, threatText, x + TEXT_X, y + 55, threatColor, false);
         graphics.drawString(mc.font, Component.translatable("gui.arsenalgraft.rift_hud_depletion",
                         Component.translatable(state.depletionBand().translationKey()),
                         percent(state.dimensionDepletion())),
-                x + 68, y + 43, ArsenalScreenStyle.TEXT_DIM, false);
-    }
-
-    private static void renderWorldTint(GuiGraphics graphics, Minecraft mc, RiftRitualVisualState state) {
-        int width = mc.getWindow().getGuiScaledWidth();
-        int height = mc.getWindow().getGuiScaledHeight();
-        if (state.phase() == RiftRitualPhase.RETURNING) {
-            graphics.fill(0, 0, width, height, 0x22173C2A);
-            int bandY = Math.max(12, height / 5);
-            graphics.fill(0, bandY, width, bandY + 2, 0x6676B06A);
-            graphics.fill(0, height - bandY, width, height - bandY + 2, 0x4476B06A);
-            return;
-        }
-        if (state.dimensionDepletion() >= 0.85F) {
-            graphics.fill(0, 0, width, height, 0x6610141E);
-            graphics.fill(0, 0, width, Math.max(10, height / 6), 0x77202434);
-        } else if (state.dimensionDepletion() >= 0.55F) {
-            graphics.fill(0, 0, width, height, 0x33121A28);
-        }
+                x + BOTTOM_RIGHT_X, y + 55, ArsenalScreenStyle.TEXT_DIM, false);
     }
 
     private static void drawMetric(GuiGraphics graphics, Minecraft mc, int x, int y,
                                    String key, float progress, int color) {
         graphics.drawString(mc.font, Component.translatable(key, percent(progress)),
                 x, y, ArsenalScreenStyle.TEXT_DIM, false);
-        ArsenalScreenStyle.drawProgressBar(graphics, x + 58, y - 1, 62, 8, progress, color);
+        ArsenalScreenStyle.drawProgressBar(graphics, x + METRIC_BAR_X - TEXT_X, y - 1,
+                METRIC_BAR_W, 8, progress, color);
     }
 
     private static Component phaseName(String id) {
@@ -75,5 +78,22 @@ public final class RiftHudRenderer {
 
     private static int percent(float value) {
         return Math.round(Math.max(0.0F, Math.min(1.0F, value)) * 100.0F);
+    }
+
+    static int hudX(int screenW) {
+        return Math.max(8, screenW - HUD_W - RIGHT_MARGIN);
+    }
+
+    static int hudY(int screenH) {
+        return Math.max(10, screenH - HUD_H - BOTTOM_MARGIN);
+    }
+
+    static int hudY(int screenW, int screenH) {
+        int x = hudX(screenW);
+        int centerX = screenW / 2;
+        if (x < centerX + 180) {
+            return Math.max(10, screenH - HUD_H - 116);
+        }
+        return hudY(screenH);
     }
 }
