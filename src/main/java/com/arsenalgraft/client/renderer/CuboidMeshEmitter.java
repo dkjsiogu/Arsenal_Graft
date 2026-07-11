@@ -13,6 +13,44 @@ public final class CuboidMeshEmitter {
 
     public static void cube(PoseStack.Pose pose, VertexConsumer consumer, int light, int color,
                             float sx, float sy, float sz, Vector3f normalScratch) {
+        cube(pose, consumer, light, color, sx, sy, sz, normalScratch, false);
+    }
+
+    public static void cube(PoseStack.Pose pose, VertexConsumer consumer, int light, int color,
+                            float sx, float sy, float sz, Vector3f normalScratch, boolean normalizedUv) {
+        float r = ((color >> 16) & 0xFF) / 255.0F;
+        float g = ((color >> 8) & 0xFF) / 255.0F;
+        float b = (color & 0xFF) / 255.0F;
+        float a = ((color >> 24) & 0xFF) / 255.0F;
+        float hx = sx * 0.5F;
+        float hy = sy * 0.5F;
+        float hz = sz * 0.5F;
+        float uX = normalizedUv ? 1.0F : sx;
+        float uY = normalizedUv ? 1.0F : sy;
+        float uZ = normalizedUv ? 1.0F : sz;
+
+        addQuad(pose, consumer, normalScratch, light, r, g, b, a,
+                -hx, hy, hz, hx, hy, hz, hx, hy, -hz, -hx, hy, -hz,
+                0, 1, 0, uX, uZ);
+        addQuad(pose, consumer, normalScratch, light, r, g, b, a,
+                -hx, -hy, -hz, hx, -hy, -hz, hx, -hy, hz, -hx, -hy, hz,
+                0, -1, 0, uX, uZ);
+        addQuad(pose, consumer, normalScratch, light, r, g, b, a,
+                -hx, -hy, hz, hx, -hy, hz, hx, hy, hz, -hx, hy, hz,
+                0, 0, 1, uX, uY);
+        addQuad(pose, consumer, normalScratch, light, r, g, b, a,
+                hx, -hy, -hz, -hx, -hy, -hz, -hx, hy, -hz, hx, hy, -hz,
+                0, 0, -1, uX, uY);
+        addQuad(pose, consumer, normalScratch, light, r, g, b, a,
+                hx, -hy, hz, hx, -hy, -hz, hx, hy, -hz, hx, hy, hz,
+                1, 0, 0, uZ, uY);
+        addQuad(pose, consumer, normalScratch, light, r, g, b, a,
+                -hx, -hy, -hz, -hx, -hy, hz, -hx, hy, hz, -hx, hy, -hz,
+                -1, 0, 0, uZ, uY);
+    }
+
+    public static void plate(PoseStack.Pose pose, VertexConsumer consumer, int light, int color,
+                             float sx, float sy, float sz, Vector3f normalScratch) {
         float r = ((color >> 16) & 0xFF) / 255.0F;
         float g = ((color >> 8) & 0xFF) / 255.0F;
         float b = (color & 0xFF) / 255.0F;
@@ -21,24 +59,30 @@ public final class CuboidMeshEmitter {
         float hy = sy * 0.5F;
         float hz = sz * 0.5F;
 
-        addQuad(pose, consumer, normalScratch, light, r, g, b, a,
-                -hx, hy, hz, hx, hy, hz, hx, hy, -hz, -hx, hy, -hz,
-                0, 1, 0, sx, sz);
-        addQuad(pose, consumer, normalScratch, light, r, g, b, a,
-                -hx, -hy, -hz, hx, -hy, -hz, hx, -hy, hz, -hx, -hy, hz,
-                0, -1, 0, sx, sz);
+        if (sy <= sx && sy <= sz) {
+            addQuad(pose, consumer, normalScratch, light, r, g, b, a,
+                    -hx, hy, hz, hx, hy, hz, hx, hy, -hz, -hx, hy, -hz,
+                    0, 1, 0, 1, 1);
+            addQuad(pose, consumer, normalScratch, light, r, g, b, a,
+                    -hx, -hy, -hz, hx, -hy, -hz, hx, -hy, hz, -hx, -hy, hz,
+                    0, -1, 0, 1, 1);
+            return;
+        }
+        if (sx <= sz) {
+            addQuad(pose, consumer, normalScratch, light, r, g, b, a,
+                    hx, -hy, hz, hx, -hy, -hz, hx, hy, -hz, hx, hy, hz,
+                    1, 0, 0, 1, 1);
+            addQuad(pose, consumer, normalScratch, light, r, g, b, a,
+                    -hx, -hy, -hz, -hx, -hy, hz, -hx, hy, hz, -hx, hy, -hz,
+                    -1, 0, 0, 1, 1);
+            return;
+        }
         addQuad(pose, consumer, normalScratch, light, r, g, b, a,
                 -hx, -hy, hz, hx, -hy, hz, hx, hy, hz, -hx, hy, hz,
-                0, 0, 1, sx, sy);
+                0, 0, 1, 1, 1);
         addQuad(pose, consumer, normalScratch, light, r, g, b, a,
                 hx, -hy, -hz, -hx, -hy, -hz, -hx, hy, -hz, hx, hy, -hz,
-                0, 0, -1, sx, sy);
-        addQuad(pose, consumer, normalScratch, light, r, g, b, a,
-                hx, -hy, hz, hx, -hy, -hz, hx, hy, -hz, hx, hy, hz,
-                1, 0, 0, sz, sy);
-        addQuad(pose, consumer, normalScratch, light, r, g, b, a,
-                -hx, -hy, -hz, -hx, -hy, hz, -hx, hy, hz, -hx, hy, -hz,
-                -1, 0, 0, sz, sy);
+                0, 0, -1, 1, 1);
     }
 
     private static void addQuad(PoseStack.Pose pose, VertexConsumer consumer, Vector3f normalScratch, int light,

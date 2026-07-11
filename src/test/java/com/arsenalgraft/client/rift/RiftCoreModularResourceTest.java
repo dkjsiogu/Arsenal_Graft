@@ -10,6 +10,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -42,6 +43,8 @@ class RiftCoreModularResourceTest {
             JsonObject resource = resources.getAsJsonObject(name);
             assertFalse(resource.has("reference"),
                     name + " must keep concept references in tools/rift-art-acceptance, not runtime assets");
+            assertFalse(resource.has("sourceResources"),
+                    name + " must use runtime groups/resourceRef only; sourceResources is not parsed by RiftCorePartTemplate");
             JsonArray groups = resource.getAsJsonArray("groups");
             assertNotNull(groups, name + " must have groups array");
             assertFalse(groups.isEmpty(), name + " must have at least one runtime group");
@@ -66,6 +69,67 @@ class RiftCoreModularResourceTest {
     }
 
     @Test
+    void modularMagicMaterialsUseNeutralTextureWithoutChangingCoreMaterialDefaults() {
+        JsonObject root = JsonParser.parseString("""
+                {
+                  "modularResources": {
+                    "sample": {
+                      "groups": [
+                        {
+                          "group": "sample glow",
+                          "material": "magic_echo",
+                          "at": [0.0, 0.0, 0.0],
+                          "size": [1.0, 1.0, 1.0]
+                        }
+                      ]
+                    }
+                  }
+                }
+                """).getAsJsonObject();
+
+        Map<String, RiftCorePartTemplate.Core> resources = RiftCorePartTemplate.parseModularResources(root);
+
+        assertTrue(resources.get("sample").parts().getFirst().texture().toString()
+                        .endsWith("textures/block/white_concrete.png"),
+                "modular magic material rendering should use neutral texture so material color is not double-tinted");
+        assertTrue(RiftCorePartTemplate.texture("magic_echo").toString().endsWith("textures/block/lapis_block.png"),
+                "main core material defaults must keep their texture variety gate");
+    }
+
+    @Test
+    void floatingPageSurfaceStaysTranslucentSoItCannotOccludeTheCreationStar() {
+        JsonObject cores = loadJson(CORE_ASSET);
+        Map<String, RiftCorePartTemplate.Core> resources = RiftCorePartTemplate.parseModularResources(cores);
+        RiftCorePartTemplate.Part pageSurface = resources.get("floating_page").parts().stream()
+                .filter(part -> part.group().equals("floating page rune surface"))
+                .findFirst()
+                .orElseThrow();
+
+        int alpha = (pageSurface.color() >>> 24) & 0xFF;
+        assertTrue(alpha > 0 && alpha < 0xD0,
+                "floating page surface must remain visible but translucent in front of the hollow vessel");
+        assertTrue(pageSurface.fullBright(),
+                "translucent page runes must keep their full-bright magical identity");
+    }
+
+    @Test
+    void wholeMagicCoreUsesCompactBlueCrownLampsInsteadOfFullPylonLamps() {
+        JsonObject cores = loadJson(CORE_ASSET);
+        Map<String, RiftCorePartTemplate.Core> resources = RiftCorePartTemplate.parseModularResources(cores);
+        var crownLamps = resources.get("magic_core_modular_skeleton").parts().stream()
+                .filter(part -> part.hasTag("crown") && part.hasTag("lamp"))
+                .toList();
+
+        assertFalse(crownLamps.isEmpty(), "whole magic core must retain its four crown anchor lamps");
+        assertTrue(crownLamps.stream().noneMatch(part -> part.material().equals("glass")
+                        || part.material().equals("rune_white")),
+                "crown anchors must not duplicate the full white pylon crystal lamp assembly");
+        assertTrue(crownLamps.stream().filter(RiftCorePartTemplate.Part::fullBright)
+                        .allMatch(part -> part.material().equals("magic_echo")),
+                "crown anchor light must stay on the restrained blue-violet material");
+    }
+
+    @Test
     @EnabledIfSystemProperty(named = "arsenalgraft.artAudit", matches = "true")
     void modularResourcesSchemaDefined() {
         JsonObject acceptance = loadJson(ACCEPTANCE_ASSET);
@@ -86,7 +150,7 @@ class RiftCoreModularResourceTest {
             assertTrue(gate.has("requiredTags"), name + " gate must require tags");
             assertTrue(gate.has("requiredSubgroups"), name + " gate must require subgroups");
             assertTrue(gate.has("machineSignOffThreshold"),
-                    name + " gate must define machine sign-off threshold (no human sign-off)");
+                    name + " gate must define the machine regression threshold used before manual screenshot review");
             assertFalse(resource.has("reference"), name + " runtime resource must not reference concept docs");
             assertTrue(resource.has("groups"), name + " resource must have groups array");
         }

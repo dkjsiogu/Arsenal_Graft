@@ -37,6 +37,21 @@ final class RiftVfxRenderTypes extends RenderType {
                     .setCullState(NO_CULL)
                     .createCompositeState(false));
 
+    static final RenderType VORTEX_OCCLUSION = create(
+            "arsenalgraft_rift_vortex_occlusion",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.TRIANGLES,
+            8192,
+            false,
+            true,
+            CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+
     static final RenderType VORTEX_GLOW = create(
             "arsenalgraft_rift_vortex_glow",
             DefaultVertexFormat.POSITION_COLOR,
@@ -54,6 +69,51 @@ final class RiftVfxRenderTypes extends RenderType {
 
     static final RenderType VORTEX_LENS_GLOW = create(
             "arsenalgraft_rift_vortex_lens_glow",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.TRIANGLES,
+            4096,
+            false,
+            true,
+            CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+
+    static final RenderType VORTEX_OVERLAY_GLOW = create(
+            "arsenalgraft_rift_vortex_overlay_glow",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.TRIANGLES,
+            4096,
+            false,
+            true,
+            CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setDepthTestState(NO_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+
+    static final RenderType VORTEX_TRANSLUCENT = create(
+            "arsenalgraft_rift_vortex_translucent",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.TRIANGLES,
+            4096,
+            false,
+            true,
+            CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+
+    static final RenderType VORTEX_STAR_GLOW = create(
+            "arsenalgraft_rift_vortex_star_glow",
             DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.TRIANGLES,
             4096,

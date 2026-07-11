@@ -34,7 +34,7 @@ const MATERIALS = {
   brass: 0xffc99b45,
   copper: 0xffc77345,
   shadow: 0xff171b1d,
-  arcane_dark: 0xff201a2a,
+  arcane_dark: 0xff352943,
   arcane_plate: 0xff3c315c,
   magic: 0xff8f6ee8,
   magic_flow: 0xffd8dcff,

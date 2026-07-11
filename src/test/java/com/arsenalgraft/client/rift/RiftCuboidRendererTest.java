@@ -7,6 +7,8 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,6 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RiftCuboidRendererTest {
     private static final ResourceLocation IRON_TEXTURE =
             ResourceLocation.withDefaultNamespace("textures/block/iron_block.png");
+    private static final ResourceLocation RIFT_SURFACE_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath("arsenalgraft", "textures/rift_core/pylon_shoulder_surface.png");
+    private static final ResourceLocation RIFT_ALPHA_RUNE_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath("arsenalgraft", "textures/rift_core/pylon_glowing_rune.png");
+    private static final ResourceLocation RIFT_RING_RUNE_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath("arsenalgraft", "textures/rift_core/ring_segment_runes.png");
+    private static final ResourceLocation RIFT_DYNAMIC_LAYER_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath("arsenalgraft", "textures/rift_core/dynamic_state_layer.png");
 
     @Test
     void emittedCubeFacesHaveWindingThatMatchesTheirNormals() {
@@ -50,6 +60,18 @@ class RiftCuboidRendererTest {
                 RiftCuboidRenderer.renderTypeFor(IRON_TEXTURE, 0xFFFFFFFF, false).toString());
         assertEquals(RenderType.entityCutoutNoCull(IRON_TEXTURE).toString(),
                 RiftCuboidRenderer.renderTypeFor(IRON_TEXTURE, 0xFFFFFFFF, true).toString());
+        assertEquals(RenderType.entitySolid(RIFT_SURFACE_TEXTURE).toString(),
+                RiftCuboidRenderer.renderTypeFor(RIFT_SURFACE_TEXTURE, 0xFFFFFFFF, false).toString());
+        assertEquals(RenderType.entityCutoutNoCull(RIFT_SURFACE_TEXTURE).toString(),
+                RiftCuboidRenderer.renderTypeFor(RIFT_SURFACE_TEXTURE, 0xFFFFFFFF, true).toString());
+        assertEquals(RenderType.entityCutout(RIFT_ALPHA_RUNE_TEXTURE).toString(),
+                RiftCuboidRenderer.renderTypeFor(RIFT_ALPHA_RUNE_TEXTURE, 0xFFFFFFFF, false).toString());
+        assertEquals(RenderType.entityCutoutNoCull(RIFT_ALPHA_RUNE_TEXTURE).toString(),
+                RiftCuboidRenderer.renderTypeFor(RIFT_ALPHA_RUNE_TEXTURE, 0xFFFFFFFF, true).toString());
+        assertEquals(RenderType.entitySolid(RIFT_RING_RUNE_TEXTURE).toString(),
+                RiftCuboidRenderer.renderTypeFor(RIFT_RING_RUNE_TEXTURE, 0xFFFFFFFF, false).toString());
+        assertEquals(RenderType.entitySolid(RIFT_DYNAMIC_LAYER_TEXTURE).toString(),
+                RiftCuboidRenderer.renderTypeFor(RIFT_DYNAMIC_LAYER_TEXTURE, 0xFFFFFFFF, false).toString());
         assertEquals(RenderType.entityTranslucentCull(IRON_TEXTURE).toString(),
                 RiftCuboidRenderer.renderTypeFor(IRON_TEXTURE, 0x80FFFFFF, false).toString());
         assertEquals(RenderType.entityTranslucent(IRON_TEXTURE).toString(),
@@ -66,6 +88,98 @@ class RiftCuboidRendererTest {
 
         assertEquals(1, buffer.requests);
         assertTrue(buffer.consumer.vertices.size() > 24);
+    }
+
+    @Test
+    void riftOverlayTexturesUseTextureColorInsteadOfDoubleTinting() {
+        CapturingBufferSource vanillaBuffer = new CapturingBufferSource();
+        RiftCuboidRenderer vanilla = RiftCuboidRenderer.textured(new PoseStack(), vanillaBuffer, 0, IRON_TEXTURE);
+        vanilla.box(0x80304A96, 1.0F, 1.0F, 1.0F);
+
+        CapturingBufferSource riftSurfaceBuffer = new CapturingBufferSource();
+        RiftCuboidRenderer riftSurface = RiftCuboidRenderer.textured(
+                new PoseStack(), riftSurfaceBuffer, 0, RIFT_SURFACE_TEXTURE);
+        riftSurface.box(0x80304A96, 1.0F, 1.0F, 1.0F);
+
+        CapturingBufferSource alphaRuneBuffer = new CapturingBufferSource();
+        RiftCuboidRenderer alphaRune = RiftCuboidRenderer.textured(
+                new PoseStack(), alphaRuneBuffer, 0, RIFT_ALPHA_RUNE_TEXTURE);
+        alphaRune.box(0x80304A96, 1.0F, 1.0F, 1.0F);
+
+        CapturingBufferSource ringRuneBuffer = new CapturingBufferSource();
+        RiftCuboidRenderer ringRune = RiftCuboidRenderer.textured(
+                new PoseStack(), ringRuneBuffer, 0, RIFT_RING_RUNE_TEXTURE);
+        ringRune.box(0x80304A96, 1.0F, 1.0F, 1.0F);
+
+        assertEquals(0x80304A96, vanillaBuffer.consumer.vertices.getFirst().color);
+        assertEquals(0x80304A96, riftSurfaceBuffer.consumer.vertices.getFirst().color);
+        assertEquals(0x80FFFFFF, alphaRuneBuffer.consumer.vertices.getFirst().color);
+        assertEquals(0x80304A96, ringRuneBuffer.consumer.vertices.getFirst().color);
+    }
+
+    @Test
+    void onlyAlphaCutoutRuneUsesNormalizedUvInsteadOfWorldScaleTiling() {
+        CapturingBufferSource vanillaBuffer = new CapturingBufferSource();
+        RiftCuboidRenderer vanilla = RiftCuboidRenderer.textured(new PoseStack(), vanillaBuffer, 0, IRON_TEXTURE);
+        vanilla.box(0xFFFFFFFF, 2.0F, 3.0F, 4.0F);
+
+        CapturingBufferSource riftSurfaceBuffer = new CapturingBufferSource();
+        RiftCuboidRenderer riftSurface = RiftCuboidRenderer.textured(
+                new PoseStack(), riftSurfaceBuffer, 0, RIFT_SURFACE_TEXTURE);
+        riftSurface.box(0xFFFFFFFF, 2.0F, 3.0F, 4.0F);
+
+        CapturingBufferSource alphaRuneBuffer = new CapturingBufferSource();
+        RiftCuboidRenderer alphaRune = RiftCuboidRenderer.textured(
+                new PoseStack(), alphaRuneBuffer, 0, RIFT_ALPHA_RUNE_TEXTURE);
+        alphaRune.box(0xFFFFFFFF, 2.0F, 3.0F, 4.0F);
+
+        CapturingBufferSource ringRuneBuffer = new CapturingBufferSource();
+        RiftCuboidRenderer ringRune = RiftCuboidRenderer.textured(
+                new PoseStack(), ringRuneBuffer, 0, RIFT_RING_RUNE_TEXTURE);
+        ringRune.box(0xFFFFFFFF, 2.0F, 3.0F, 4.0F);
+
+        assertEquals(2.0F, vanillaBuffer.consumer.vertices.get(1).u);
+        assertEquals(4.0F, vanillaBuffer.consumer.vertices.get(2).v);
+        assertEquals(2.0F, riftSurfaceBuffer.consumer.vertices.get(1).u);
+        assertEquals(4.0F, riftSurfaceBuffer.consumer.vertices.get(2).v);
+        assertEquals(1.0F, alphaRuneBuffer.consumer.vertices.get(1).u);
+        assertEquals(1.0F, alphaRuneBuffer.consumer.vertices.get(2).v);
+        assertEquals(2.0F, ringRuneBuffer.consumer.vertices.get(1).u);
+        assertEquals(4.0F, ringRuneBuffer.consumer.vertices.get(2).v);
+    }
+
+    @Test
+    void riftOverlayTextureAssetsExposeTransparentBackgrounds() throws Exception {
+        assertHasTransparentPixels("assets/arsenalgraft/textures/rift_core/pylon_glowing_rune.png");
+    }
+
+    @Test
+    void onlyAlphaCutoutRuneRendersAsTwoSidedPlate() {
+        CapturingBufferSource riftSurfaceBuffer = new CapturingBufferSource();
+        RiftCuboidRenderer riftSurface = RiftCuboidRenderer.textured(
+                new PoseStack(), riftSurfaceBuffer, 0, RIFT_SURFACE_TEXTURE);
+        riftSurface.box(0xFFFFFFFF, 1.0F, 0.1F, 1.0F);
+
+        CapturingBufferSource ringRuneBuffer = new CapturingBufferSource();
+        RiftCuboidRenderer ringRune = RiftCuboidRenderer.textured(
+                new PoseStack(), ringRuneBuffer, 0, RIFT_RING_RUNE_TEXTURE);
+        ringRune.box(0xFFFFFFFF, 1.0F, 0.1F, 1.0F);
+
+        assertEquals(24, riftSurfaceBuffer.consumer.vertices.size());
+        assertEquals(24, ringRuneBuffer.consumer.vertices.size());
+    }
+
+    private static void assertHasTransparentPixels(String path) throws Exception {
+        BufferedImage image = ImageIO.read(Thread.currentThread().getContextClassLoader().getResource(path));
+        int transparentPixels = 0;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if (((image.getRGB(x, y) >>> 24) & 0xFF) == 0) {
+                    transparentPixels++;
+                }
+            }
+        }
+        assertTrue(transparentPixels > 0, path + " must keep a transparent background for cutout rendering");
     }
 
     private static final class CapturingBufferSource implements MultiBufferSource {
@@ -90,11 +204,19 @@ class RiftCuboidRendererTest {
 
         @Override
         public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            CapturedVertex vertex = vertices.get(vertices.size() - 1);
+            vertex.color = ((alpha & 0xFF) << 24)
+                    | ((red & 0xFF) << 16)
+                    | ((green & 0xFF) << 8)
+                    | (blue & 0xFF);
             return this;
         }
 
         @Override
         public VertexConsumer setUv(float u, float v) {
+            CapturedVertex vertex = vertices.get(vertices.size() - 1);
+            vertex.u = u;
+            vertex.v = v;
             return this;
         }
 
@@ -122,9 +244,12 @@ class RiftCuboidRendererTest {
         private final float x;
         private final float y;
         private final float z;
+        private int color;
         private float nx;
         private float ny;
         private float nz;
+        private float u;
+        private float v;
 
         private CapturedVertex(float x, float y, float z) {
             this.x = x;

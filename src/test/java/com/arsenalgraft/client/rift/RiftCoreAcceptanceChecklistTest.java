@@ -49,6 +49,10 @@ class RiftCoreAcceptanceChecklistTest {
                 "mechanical core visual command must not use the full rift auto-shot flow");
         assertCommandContains(commands, "runClientMagicCoreVisual",
                 "runClientMagicCoreVisual");
+        assertCommandContains(commands, "runClientMagicCoreVisual",
+                "-Darsenalgraft.artAudit=true");
+        assertCommandContains(commands, "runClientMagicCoreVisual",
+                "magic-hollow-rune-vessel-activated-orthographic-v3.png");
         assertFalse(commands.get("runClientMagicCoreVisual").getAsString()
                         .contains("riftAutoShot=true"),
                 "magic core visual command must not use the full rift auto-shot flow");
@@ -250,8 +254,20 @@ class RiftCoreAcceptanceChecklistTest {
                 .resolve("src/main/java/com/arsenalgraft/client/rift/RiftMechanicalAltarRenderer.java");
         Path libraryFile = Path.of(System.getProperty("arsenalgraft.projectDir", "."))
                 .resolve("src/main/java/com/arsenalgraft/client/rift/RiftCorePartLibrary.java");
+        Path primitiveFile = Path.of(System.getProperty("arsenalgraft.projectDir", "."))
+                .resolve("src/main/java/com/arsenalgraft/client/rift/RiftMagicCorePrimitiveRenderer.java");
+        Path vesselFile = Path.of(System.getProperty("arsenalgraft.projectDir", "."))
+                .resolve("src/main/java/com/arsenalgraft/client/rift/RiftMagicCoreVesselRenderer.java");
+        Path renderTypesFile = Path.of(System.getProperty("arsenalgraft.projectDir", "."))
+                .resolve("src/main/java/com/arsenalgraft/client/rift/RiftVfxRenderTypes.java");
         String renderer = Files.readString(rendererFile, StandardCharsets.UTF_8);
         String library = Files.readString(libraryFile, StandardCharsets.UTF_8);
+        String primitive = Files.readString(primitiveFile, StandardCharsets.UTF_8);
+        String vessel = Files.readString(vesselFile, StandardCharsets.UTF_8);
+        String renderTypes = Files.readString(renderTypesFile, StandardCharsets.UTF_8);
+        String starRenderType = renderTypes.substring(
+                renderTypes.indexOf("static final RenderType VORTEX_STAR_GLOW"),
+                renderTypes.indexOf("private RiftVfxRenderTypes"));
         String renderBody = methodBody(renderer, "public void render(",
                 "@Override\n    public boolean shouldRenderOffScreen");
 
@@ -259,6 +275,33 @@ class RiftCoreAcceptanceChecklistTest {
                 "magic whole-core render path should target the signed-off modular skeleton");
         assertTrue(renderBody.contains("RiftCorePartLibrary.renderMagicModularCore"),
                 "magic render path should draw the modular skeleton resource");
+        assertTrue(library.contains("RiftMagicCorePrimitiveRenderer.render"),
+                "magic modular skeleton should add high-order ring/energy primitives beyond cuboids");
+        assertTrue(primitive.contains("EnergyVfxPrimitives.coloredVertex")
+                        && primitive.contains("EnergyVfxPrimitives.cameraFacingBeam"),
+                "magic primitive layer should reuse shared triangle-safe energy vertex helpers");
+        assertFalse(primitive.contains("EnergyVfxPrimitives.quad")
+                        || primitive.contains("EnergyVfxPrimitives.spark")
+                        || primitive.contains("EnergyVfxPrimitives.segmentXZ"),
+                "magic primitive layer uses TRIANGLES RenderTypes and must not emit quad-topology helpers");
+        assertTrue(primitive.contains("RiftMagicCoreVesselRenderer.renderOcclusion")
+                        && primitive.contains("RiftMagicCoreVesselRenderer.renderTranslucent"),
+                "magic vessel must keep distinct dark-shell and depth-tested luminous passes");
+        assertTrue(renderer.contains("RiftMagicVortexRenderer.render")
+                        && renderer.contains("RiftMagicCorePrimitiveRenderer.renderCreationStar"),
+                "creation star must render after the dark vortex so the hollow chamber cannot erase it");
+        assertTrue(primitive.contains("buffer.getBuffer(RiftVfxRenderTypes.VORTEX_STAR_GLOW)")
+                        && primitive.contains("drawCreationStar(star, matrix, time)")
+                        && primitive.contains("drawCreationStarHalo(halo, matrix, time)"),
+                "creation star body must use a late depth-tested pass while only its low-alpha halo bypasses depth");
+        assertFalse(primitive.contains("drawCreationStar(overlay, matrix, time)"),
+                "the full creation star must never return to the no-depth overlay pass");
+        assertTrue(starRenderType.contains("LEQUAL_DEPTH_TEST")
+                        && !starRenderType.contains("NO_DEPTH_TEST"),
+                "the dedicated creation-star batch must retain real depth testing");
+        assertTrue(vessel.contains("int alpha = shadow ? 58 : 94")
+                        && vessel.contains("float width = shadow ? 0.045F : 0.030F"),
+                "vessel aperture locks must retain the reduced shadow accumulation contract");
         assertTrue(renderBody.contains("RiftCorePartLibrary.magicModularCoreMetrics"),
                 "magic scale validation should record modular skeleton metrics");
         assertTrue(renderBody.contains("RiftDebugPreviewState.modularResourcePreview(dimension, altar.getBlockPos())"),
@@ -273,6 +316,25 @@ class RiftCoreAcceptanceChecklistTest {
                 "rift renderer must not keep private lightning segment emitters beside EnergyVfxPrimitives");
         assertFalse(renderer.contains("consumer.addVertex(matrix"),
                 "rift renderer must route low-level lightning vertices through shared primitives");
+    }
+
+    @Test
+    void magicCoreKeepsNarrowOuterDiscAndOrderedPageDepthTracks() {
+        float outerDiscWidth = RiftMagicCorePrimitiveRenderer.OUTER_DISC_OUTER_RADIUS
+                - RiftMagicCorePrimitiveRenderer.OUTER_DISC_INNER_RADIUS;
+
+        assertTrue(outerDiscWidth > 0.0F && outerDiscWidth <= 0.30F,
+                "outer ritual glow must stay a narrow rail instead of returning to a solid purple disc");
+        assertTrue(RiftMagicCorePrimitiveRenderer.PAGE_ORBIT_MIDDLE_RADIUS
+                        - RiftMagicCorePrimitiveRenderer.PAGE_ORBIT_NEAR_RADIUS >= 0.60F,
+                "near and middle page tracks need visible radial separation");
+        assertTrue(RiftMagicCorePrimitiveRenderer.PAGE_ORBIT_FAR_RADIUS
+                        - RiftMagicCorePrimitiveRenderer.PAGE_ORBIT_MIDDLE_RADIUS >= 0.60F,
+                "middle and far page tracks need visible radial separation");
+        assertTrue(RiftMagicCorePrimitiveRenderer.CREATION_STAR_BASE_RADIUS >= 1.0F,
+                "creation star must remain large enough to lead the hollow vessel silhouette");
+        assertEquals(3, RiftMagicCorePrimitiveRenderer.UPPER_CROWN_TIER_COUNT,
+                "upper crown must retain three solid dark tiers behind its restrained glow");
     }
 
     @Test
@@ -322,8 +384,14 @@ class RiftCoreAcceptanceChecklistTest {
                 "rift renderer must not keep a divergent cuboid face emitter");
         assertFalse(arm.contains("private void addQuad"),
                 "mechanical arm renderer must not keep a divergent cuboid face emitter");
-        assertTrue(rift.contains("RenderType.entitySolid(texture)"),
-                "opaque rift cuboids should stay on the culled solid fast path");
+        assertTrue(rift.contains("RenderType.entitySolid(texture)")
+                        && rift.contains("RenderType.entityCutout(texture)"),
+                "opaque vanilla/custom rift cuboids should keep the solid fast path while rune overlays use cutout");
+        assertTrue(rift.contains("isRiftOverlayTexture")
+                        && rift.contains("textures/rift_core/pylon_glowing_rune.png")
+                        && rift.contains("textures/rift_core/ring_segment_runes.png")
+                        && rift.contains("textures/rift_core/dynamic_state_layer.png"),
+                "rift renderer must classify overlay cutouts by concrete transparent textures, not by the whole rift_core directory");
         assertTrue(arm.contains("RenderType.entitySolid(METAL_TEXTURE)"),
                 "mechanical arm cuboids should stay on the culled solid fast path");
         assertTrue(shared.contains("0, 1, 0") && shared.contains("0, -1, 0")
@@ -468,6 +536,11 @@ class RiftCoreAcceptanceChecklistTest {
         JsonObject art = spec.getAsJsonObject("sides").getAsJsonObject("magic");
         Set<String> requiredGroups = strings(art.getAsJsonArray("requiredAssetGroups"));
         Set<String> requiredScreenshots = strings(art.getAsJsonArray("requiredScreenshots"));
+        JsonObject visualRuns = art.getAsJsonObject("visualRuns");
+        Set<String> dedicatedScreenshots = strings(visualRuns.getAsJsonObject("dedicatedThreeView")
+                .getAsJsonArray("requiredScreenshots"));
+        Set<String> fullFlowScreenshots = strings(visualRuns.getAsJsonObject("fullStateFlow")
+                .getAsJsonArray("requiredScreenshots"));
         String positiveText = sideAcceptanceText(spec, art).toLowerCase(java.util.Locale.ROOT);
         String negativeText = strings(art.getAsJsonArray("failureModes")).toString()
                 .toLowerCase(java.util.Locale.ROOT);
@@ -503,6 +576,24 @@ class RiftCoreAcceptanceChecklistTest {
         assertTrue(requiredScreenshots.contains("rift_core_full.png"));
         assertTrue(requiredScreenshots.contains("rift_core_under_attack.png"));
         assertTrue(requiredScreenshots.contains("rift_returning_ritual.png"));
+        assertEquals("runClientMagicCoreVisual",
+                visualRuns.getAsJsonObject("dedicatedThreeView").get("commandRef").getAsString());
+        assertEquals(Set.of(
+                        "rift_magic_core_front.png",
+                        "rift_magic_core_side.png",
+                        "rift_magic_core_top.png",
+                        "rift_magic_core_pylon_close.png",
+                        "rift_magic_core_pylon_base_close.png",
+                        "rift_magic_core_center_close.png",
+                        "rift_magic_core_three_view.png",
+                        "rift_magic_core_concept_comparison.png"),
+                dedicatedScreenshots,
+                "dedicated magic visual run must describe exactly the screenshots it produces");
+        assertEquals("runClient",
+                visualRuns.getAsJsonObject("fullStateFlow").get("commandRef").getAsString());
+        assertTrue(fullFlowScreenshots.contains("rift_magic_core_running.png")
+                        && fullFlowScreenshots.contains("rift_returning_ritual.png"),
+                "full state-flow evidence must remain separate from the dedicated three-view run");
 
         assertTrue(positiveText.contains("hollow rune vessel"));
         assertTrue(positiveText.contains("rough broken obsidian arch"));

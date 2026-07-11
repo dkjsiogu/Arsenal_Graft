@@ -42,7 +42,7 @@ final class RiftCorePartTemplate {
             RiftRitualRoute.VisualSide side = side(entry.getKey());
             List<Part> parts = new ArrayList<>();
             parseElements(entry.getValue().getAsJsonArray(), Defaults.empty(), Transform.identity(), null, Set.of(),
-                    parts);
+                    false, parts);
             Core core = new Core(side, parts);
             core.validate();
             parsed.put(side, core);
@@ -69,7 +69,8 @@ final class RiftCorePartTemplate {
                 continue;
             }
             List<Part> parts = new ArrayList<>();
-            parseElements(groups, Defaults.empty(), Transform.identity(), resources, Set.of(entry.getKey()), parts);
+            parseElements(groups, Defaults.empty(), Transform.identity(), resources, Set.of(entry.getKey()), true,
+                    parts);
             Core core = new Core(RiftRitualRoute.VisualSide.MAGIC, parts);
             core.validate();
             parsed.put(entry.getKey(), core);
@@ -103,14 +104,14 @@ final class RiftCorePartTemplate {
     }
 
     private static void parseElements(JsonArray elements, Defaults defaults, Transform transform, JsonObject resources,
-                                      Set<String> stack, List<Part> out) {
+                                      Set<String> stack, boolean modularResource, List<Part> out) {
         for (JsonElement element : elements) {
-            parseElement(element.getAsJsonObject(), defaults, transform, resources, stack, out);
+            parseElement(element.getAsJsonObject(), defaults, transform, resources, stack, modularResource, out);
         }
     }
 
     private static void parseElement(JsonObject json, Defaults defaults, Transform transform, JsonObject resources,
-                                     Set<String> stack, List<Part> out) {
+                                     Set<String> stack, boolean modularResource, List<Part> out) {
         if (json.has("enabled") && !json.get("enabled").getAsBoolean()) {
             return;
         }
@@ -127,7 +128,8 @@ final class RiftCorePartTemplate {
                 throw new IllegalArgumentException("repeat needs count > 0 and parts[]");
             }
             for (int i = 0; i < count; i++) {
-                parseElements(parts, inherited, shifted.withYaw(start + yawStep * i), resources, stack, out);
+                parseElements(parts, inherited, shifted.withYaw(start + yawStep * i), resources, stack,
+                        modularResource, out);
             }
             return;
         }
@@ -146,13 +148,13 @@ final class RiftCorePartTemplate {
             }
             Set<String> nextStack = new HashSet<>(stack);
             nextStack.add(name);
-            parseElements(groups, inherited, shifted, resources, nextStack, out);
+            parseElements(groups, inherited, shifted, resources, nextStack, modularResource, out);
             return;
         }
-        out.add(parsePart(json, inherited, shifted));
+        out.add(parsePart(json, inherited, shifted, modularResource));
     }
 
-    private static Part parsePart(JsonObject json, Defaults defaults, Transform transform) {
+    private static Part parsePart(JsonObject json, Defaults defaults, Transform transform, boolean modularResource) {
         JsonArray at = json.getAsJsonArray("at");
         JsonArray size = json.getAsJsonArray("size");
         if (at == null || at.size() != 3 || size == null || size.size() != 3) {
@@ -162,7 +164,7 @@ final class RiftCorePartTemplate {
             throw new IllegalArgumentException("rift core part missing material");
         }
         ResourceLocation texture = defaults.texture() == null
-                ? texture(defaults.material())
+                ? texture(defaults.material(), modularResource)
                 : ResourceLocation.parse(defaults.texture());
         JsonArray rot = json.getAsJsonArray("rot");
         float x = at.get(0).getAsFloat() + transform.x();
@@ -225,7 +227,7 @@ final class RiftCorePartTemplate {
             case "brass" -> 0xFFC99B45;
             case "copper" -> 0xFFC77345;
             case "shadow" -> 0xFF171B1D;
-            case "arcane_dark" -> 0xFF3F315A;
+            case "arcane_dark" -> 0xFF493A63;
             case "arcane_plate" -> 0xFF4C3C78;
             case "arcane_lit" -> 0xFF6D5CC8;
             case "magic" -> 0xFF8F6EE8;
@@ -246,6 +248,13 @@ final class RiftCorePartTemplate {
     }
 
     static ResourceLocation texture(String material) {
+        return texture(material, false);
+    }
+
+    private static ResourceLocation texture(String material, boolean modularResource) {
+        if (modularResource && usesNeutralModularTexture(material)) {
+            return texturePath("white_concrete");
+        }
         return switch (material) {
             case "iron", "steel" -> texturePath("iron_block");
             case "iron_dark", "shadow", "hybrid_plate", "arcane_dark" -> texturePath("deepslate_tiles");
@@ -262,6 +271,14 @@ final class RiftCorePartTemplate {
             case "bio_green", "sickly" -> texturePath("moss_block");
             case "bone" -> texturePath("bone_block_side");
             default -> throw new IllegalArgumentException("unknown rift core material texture: " + material);
+        };
+    }
+
+    private static boolean usesNeutralModularTexture(String material) {
+        return switch (material) {
+            case "magic", "magic_flow", "magic_echo", "governor_blue", "rift_blue",
+                    "arcane_plate", "arcane_lit", "rune_white" -> true;
+            default -> false;
         };
     }
 

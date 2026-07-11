@@ -50,6 +50,9 @@ final class RiftCuboidRenderer {
         if (translucent) {
             return noCull ? RenderType.entityTranslucent(texture) : RenderType.entityTranslucentCull(texture);
         }
+        if (isAlphaCutoutRiftTexture(texture)) {
+            return noCull ? RenderType.entityCutoutNoCull(texture) : RenderType.entityCutout(texture);
+        }
         return noCull ? RenderType.entityCutoutNoCull(texture) : RenderType.entitySolid(texture);
     }
 
@@ -143,7 +146,45 @@ final class RiftCuboidRenderer {
     }
 
     private void renderCube(VertexConsumer consumer, int light, int color, float sx, float sy, float sz) {
-        CuboidMeshEmitter.cube(poseStack.last(), consumer, light, color, sx, sy, sz, normalScratch);
+        int vertexColor = vertexColor(color);
+        if (isAlphaCutoutRiftTexture(texture)) {
+            CuboidMeshEmitter.plate(poseStack.last(), consumer, light, vertexColor, sx, sy, sz, normalScratch);
+            return;
+        }
+        CuboidMeshEmitter.cube(poseStack.last(), consumer, light, vertexColor,
+                sx, sy, sz, normalScratch, usesNormalizedUv(texture));
+    }
+
+    private int vertexColor(int color) {
+        if (!isAlphaCutoutRiftTexture(texture)) {
+            return color;
+        }
+        return (color & 0xFF000000) | 0x00FFFFFF;
+    }
+
+    private static boolean usesNormalizedUv(ResourceLocation texture) {
+        return isAlphaCutoutRiftTexture(texture);
+    }
+
+    private static boolean isRiftOverlayTexture(ResourceLocation texture) {
+        if (!"arsenalgraft".equals(texture.getNamespace())) {
+            return false;
+        }
+        String path = texture.getPath();
+        return switch (path) {
+            case "textures/rift_core/pylon_glowing_rune.png",
+                    "textures/rift_core/pylon_rune_slot.png",
+                    "textures/rift_core/ring_segment_runes.png",
+                    "textures/rift_core/dynamic_state_layer.png",
+                    "textures/rift_core/vessel_arch_runes.png",
+                    "textures/rift_core/glowing_facet.png" -> true;
+            default -> false;
+        };
+    }
+
+    private static boolean isAlphaCutoutRiftTexture(ResourceLocation texture) {
+        return isRiftOverlayTexture(texture)
+                && "textures/rift_core/pylon_glowing_rune.png".equals(texture.getPath());
     }
 
     private void renderSurfaceStrata(VertexConsumer consumer, int light, int color,

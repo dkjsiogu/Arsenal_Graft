@@ -57,6 +57,9 @@ final class RiftCorePartLibrary {
             return;
         }
         core.render(poseStack, buffer, packedLight);
+        if (MAGIC_CORE_MODULAR_SKELETON.equals(name)) {
+            RiftMagicCorePrimitiveRenderer.render(poseStack, buffer);
+        }
     }
 
     static void renderMagicModularCore(PoseStack poseStack, MultiBufferSource buffer, int packedLight) {

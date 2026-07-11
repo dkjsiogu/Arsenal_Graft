@@ -20,6 +20,7 @@ import com.arsenalgraft.client.rift.RiftRitualVisualState;
 import com.arsenalgraft.client.rift.RiftVisualCoverageValidation;
 import com.arsenalgraft.entity.BodyHostEntity;
 import com.arsenalgraft.network.RiftRitualActionPacket;
+import com.arsenalgraft.rift.RiftDebugPreviewState;
 import com.arsenalgraft.rift.RiftRitualBlockExtraction;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualRoute;
@@ -1713,9 +1714,9 @@ public final class RiftAcceptanceAutoShot {
         Vec3 center = Vec3.atCenterOf(altar);
         Vec3 target = center.add(0.0D, view.targetY, 0.0D);
         Vec3 eye = switch (view) {
-            case FRONT -> center.add(0.0D, 7.20D, -24.0D);
-            case SIDE -> center.add(-24.0D, 7.20D, 0.0D);
-            case TOP -> center.add(0.0D, 37.0D, -0.02D);
+            case FRONT -> center.add(8.42D, 8.10D, -20.33D);
+            case SIDE -> center.add(-20.33D, 8.10D, -8.42D);
+            case TOP -> center.add(0.0D, 22.0D, -0.18D);
         };
         Vec3 feet = eye.subtract(0.0D, mc.player.getEyeHeight(), 0.0D);
         Vec3 delta = target.subtract(eye);
@@ -1951,8 +1952,8 @@ public final class RiftAcceptanceAutoShot {
         }
         if ("magic_core_outer_ward_focus".equals(MODULAR_RESOURCE_PREVIEW)) {
             return switch (view) {
-                case FRONT, SIDE -> 38;
-                case TOP -> 34;
+                case FRONT, SIDE -> 34;
+                case TOP -> 32;
             };
         }
         if ("magic_core_lower_skirt_focus".equals(MODULAR_RESOURCE_PREVIEW)) {
@@ -2129,8 +2130,8 @@ public final class RiftAcceptanceAutoShot {
         }
         if ("magic_core_outer_ward_focus".equals(MODULAR_RESOURCE_PREVIEW)) {
             return switch (view) {
-                case FRONT, SIDE -> 2.10D;
-                case TOP -> 2.35D;
+                case FRONT, SIDE -> 1.62D;
+                case TOP -> 1.55D;
             };
         }
         if ("magic_core_lower_skirt_focus".equals(MODULAR_RESOURCE_PREVIEW)) {
@@ -2186,6 +2187,11 @@ public final class RiftAcceptanceAutoShot {
         if ("magic_core_inner_cage_focus".equals(MODULAR_RESOURCE_PREVIEW)) {
             return switch (view) {
                 case FRONT, SIDE, TOP -> 2.80D;
+            };
+        }
+        if ("magic_core_outer_ward_focus".equals(MODULAR_RESOURCE_PREVIEW)) {
+            return switch (view) {
+                case FRONT, SIDE, TOP -> 0.0D;
             };
         }
         if ("magic_core_throat_occlusion_focus".equals(MODULAR_RESOURCE_PREVIEW)) {
@@ -2337,8 +2343,8 @@ public final class RiftAcceptanceAutoShot {
         }
         if ("magic_core_outer_ward_focus".equals(MODULAR_RESOURCE_PREVIEW)) {
             return switch (view) {
-                case FRONT, SIDE -> 4.50D;
-                case TOP -> 34.0D;
+                case FRONT, SIDE -> 2.45D;
+                case TOP -> 7.6D;
             };
         }
         if ("magic_core_lower_skirt_focus".equals(MODULAR_RESOURCE_PREVIEW)) {
@@ -2521,7 +2527,7 @@ public final class RiftAcceptanceAutoShot {
         }
         if ("magic_core_outer_ward_focus".equals(MODULAR_RESOURCE_PREVIEW)) {
             return switch (view) {
-                case FRONT, SIDE -> 13.0D;
+                case FRONT, SIDE -> 5.5D;
                 case TOP -> 0.02D;
             };
         }
@@ -2552,7 +2558,7 @@ public final class RiftAcceptanceAutoShot {
         if ("magic_core_modular_skeleton".equals(MODULAR_RESOURCE_PREVIEW)) {
             return switch (view) {
                 case FRONT, SIDE -> 24.0D;
-                case TOP -> 0.02D;
+                case TOP -> 4.0D;
             };
         }
         return switch (view) {
@@ -3394,6 +3400,14 @@ public final class RiftAcceptanceAutoShot {
     }
 
     private static BlockPos findAltar(ClientLevel level, BlockPos center) {
+        if (MODULAR_PREVIEW_ENABLED) {
+            BlockPos previewAltar = RiftDebugPreviewState.previewAltarPos(level.dimension());
+            if (previewAltar != null
+                    && level.getBlockState(previewAltar).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) {
+                cachedAltar = previewAltar;
+                return previewAltar;
+            }
+        }
         BlockPos expected = center.offset(AUTOSHOT_ALTAR_X_OFFSET, 0, AUTOSHOT_ALTAR_Z_OFFSET);
         if (level.getBlockState(expected).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) {
             cachedAltar = expected;
@@ -3476,9 +3490,9 @@ public final class RiftAcceptanceAutoShot {
     }
 
     private enum MagicCoreView {
-        FRONT(42, 4.10D, -5.0F),
-        SIDE(42, 4.10D, -4.0F),
-        TOP(38, 3.30D, 89.0F);
+        FRONT(38, 4.60D, -8.0F),
+        SIDE(38, 4.60D, -8.0F),
+        TOP(58, 3.80D, 88.0F);
 
         private final int fov;
         private final double targetY;
@@ -3494,7 +3508,7 @@ public final class RiftAcceptanceAutoShot {
     private enum MagicCoreFocusView {
         PYLON_CLOSE(31, -3.08D, 3.52D, -7.38D, -5.45D, 4.05D, -13.20D, -4.0F),
         PYLON_BASE(42, -3.08D, 0.86D, -7.38D, -6.20D, 1.95D, -15.20D, 2.0F),
-        CENTER_CLOSE(34, 0.0D, 4.10D, 0.0D, 0.0D, 6.45D, -14.80D, -4.0F);
+        CENTER_CLOSE(34, 0.0D, 4.10D, 0.0D, 5.66D, 6.45D, -13.66D, -4.0F);
 
         private final int fov;
         private final double targetX;

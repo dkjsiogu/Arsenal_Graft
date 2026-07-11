@@ -81,6 +81,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             case MAGIC -> {
                 RiftMagicVortexRenderer.render(poseStack, buffer, time, extraction,
                         visual.vesselFill(), visual.phase(), danger);
+                RiftMagicCorePrimitiveRenderer.renderCreationStar(poseStack, buffer);
                 yield featureCount(coreMetrics, visual.phase() == RiftRitualPhase.INACTIVE ? 10 : 16);
             }
             case BIO -> {

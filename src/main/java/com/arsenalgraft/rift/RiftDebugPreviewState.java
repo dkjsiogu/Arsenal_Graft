@@ -37,6 +37,13 @@ public final class RiftDebugPreviewState {
         altarPos = pos.immutable();
     }
 
+    public static BlockPos previewAltarPos(ResourceKey<Level> currentDimension) {
+        if (currentDimension == null || dimension == null || altarPos == null || !dimension.equals(currentDimension)) {
+            return null;
+        }
+        return altarPos;
+    }
+
     public static void clear() {
         modularResource = "";
         dimension = null;
