@@ -1,6 +1,15 @@
 package com.arsenalgraft.combat;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.body.BodyRoute;
+import com.arsenalgraft.body.PlayerBodySignalRuntime;
+import com.arsenalgraft.body.event.BodyEvent;
+import com.arsenalgraft.body.event.BodyEventDispatcher;
+import com.arsenalgraft.body.event.BodyEventFlag;
+import com.arsenalgraft.body.event.BodyEventType;
+import com.arsenalgraft.body.event.BodySourceArchetype;
+import com.arsenalgraft.body.organ.BodyContext;
+import com.arsenalgraft.body.organ.BodyTickPipeline;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache.WeaponSlotInfo;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
@@ -114,7 +123,53 @@ public class MultiWeaponAttackHandler {
             }
         });
 
+        if (!attackedSlots.isEmpty()) {
+            PlayerBodySignalRuntime.refreshInstalledLoad(player);
+            double storedImpact = recordMechanicalBurstSignals(
+                    player,
+                    attackedSlots.size(),
+                    PlayerBodySignalRuntime.subject(target),
+                    true);
+            CombatIntelligenceController.applyStoredImpactDamage(player, target, storedImpact);
+            PlayerBodySignalRuntime.logSnapshot(player, "mechanical_arm_burst");
+        }
         sendWeaponSwingPacket(player, target, attackedSlots, weapons);
+    }
+
+    /**
+     * Emits the mechanical-arm burst's body signals by dispatching a real ATTACK event on the body
+     * event bus, instead of writing signals unconditionally. Source/modifier/reactor organs are
+     * contract-gated, so the writes only happen for a body whose installed organs source the attack.
+     *
+     * @return stored impact spent into this burst (applied downstream as bonus damage).
+     */
+    static double recordMechanicalBurstSignals(ServerPlayer player, int attackCount,
+                                               String targetSubject, boolean consumeStoredImpact) {
+        if (attackCount <= 0) {
+            return 0.0;
+        }
+        return dispatchAttackBurst(BodyTickPipeline.contextFor(player), attackCount, targetSubject,
+                consumeStoredImpact);
+    }
+
+    /**
+     * Dispatches one mechanical burst as an ATTACK body event against a resolved context.
+     * Separated from the player overload so it is unit-testable with a detached context.
+     *
+     * @return stored impact spent into this burst.
+     */
+    static double dispatchAttackBurst(BodyContext context, int attackCount, String targetSubject,
+                                      boolean consumeStoredImpact) {
+        if (attackCount <= 0) {
+            return 0.0;
+        }
+        BodyEvent event = new BodyEvent(BodyEventType.ATTACK, BodySourceArchetype.LIMB,
+                BodyRoute.MECHANICAL, attackCount, targetSubject);
+        if (consumeStoredImpact) {
+            event.addFlag(BodyEventFlag.CONSUME_STORED_IMPACT);
+        }
+        BodyEventDispatcher.dispatch(context, event);
+        return event.bonus();
     }
 
     static void sendWeaponSwingPacket(ServerPlayer player, LivingEntity target,

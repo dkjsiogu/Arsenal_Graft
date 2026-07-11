@@ -4,7 +4,6 @@ import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -38,12 +37,6 @@ public final class BodyThreatPredictionHandler {
     private BodyThreatPredictionHandler() {
     }
 
-    public static void tick(@Nonnull MinecraftServer server) {
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            scanPlayer(player);
-        }
-    }
-
     public static void cleanupPlayer(@Nonnull UUID playerId) {
         LAST_PREDICTED_PROJECTILES.remove(playerId);
         LAST_PREDICTED_ATTACKS.keySet().removeIf(key -> key.playerId().equals(playerId));
@@ -57,10 +50,10 @@ public final class BodyThreatPredictionHandler {
         return LAST_PREDICTED_ATTACKS.containsKey(new ThreatKey(player.getUUID(), attackerId));
     }
 
-    private static void scanPlayer(@Nonnull ServerPlayer player) {
-        Collection<ModificationBodyProfile> profiles = PlayerBodySignalRuntime.activeProfiles(player);
-        BodySignalNetwork network = PlayerBodySignalRuntime.refreshInstalledLoad(
-                PlayerBodySignalRuntime.network(player), profiles);
+    /** Scans one player's surroundings; installed-load refresh happens earlier in the SENSE phase. */
+    public static void scanPlayer(@Nonnull ServerPlayer player,
+                                  @Nonnull Collection<ModificationBodyProfile> profiles,
+                                  @Nonnull BodySignalNetwork network) {
         if (PlayerBodySignalRuntime.hasActiveSignalOutput(profiles, BodySignal.INCOMING_PROJECTILE)
                 && scanProjectiles(player, profiles, network)) {
             return;

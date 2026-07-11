@@ -27,6 +27,9 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.block.ArsenalBlocks;
+import com.arsenalgraft.body.organ.BodyOrgans;
+import com.arsenalgraft.body.event.BodyEventOrgans;
+import com.arsenalgraft.data.BodyTuningLoader;
 import com.arsenalgraft.data.ModificationDataLoader;
 import com.arsenalgraft.data.VoidAspectColorLoader;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
@@ -78,6 +81,14 @@ public class ArsenalGraft {
      */
     public static final DeferredHolder<Item, Item> GRAFT = ITEMS.register("graft",
             () -> new Item(new Item.Properties().stacksTo(16)));
+
+    /**
+     * A whole structure (e.g. a mountain) phase-compressed into a single item by the magic mining
+     * route. The block count is stored in its {@code minecraft:custom_data}; what it unpacks into is
+     * future work.
+     */
+    public static final DeferredHolder<Item, Item> COMPRESSED_STRUCTURE = ITEMS.register("compressed_structure",
+            () -> new Item(new Item.Properties().stacksTo(64)));
 
     public static final DeferredHolder<MenuType<?>, MenuType<ModificationComponentMenu>> MODIFICATION_COMPONENT_MENU =
             MENUS.register("modification_component", () -> IMenuTypeExtension.create(ModificationComponentMenu::new));
@@ -136,6 +147,11 @@ public class ArsenalGraft {
         // 注册网络包
         ArsenalNetwork.register(modEventBus);
 
+        // 注册身体器官行为（信号流水线）
+        BodyOrgans.bootstrap();
+        // 注册身体事件器官（事件总线：发起/修饰/响应）
+        BodyEventOrgans.bootstrap();
+
         // 注册游戏事件
         NeoForge.EVENT_BUS.register(this);
 
@@ -172,6 +188,7 @@ public class ArsenalGraft {
     @SubscribeEvent
     public void onAddReloadListener(AddReloadListenerEvent event) {
         event.addListener(new ModificationDataLoader());
+        event.addListener(new BodyTuningLoader());
         event.addListener(new VoidAspectColorLoader());
         LOGGER.debug("Arsenal Graft: 数据加载器已注册");
     }

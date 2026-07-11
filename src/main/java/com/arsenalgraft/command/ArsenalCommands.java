@@ -4,10 +4,12 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.block.ArsenalBlocks;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import com.arsenalgraft.network.SyncCatalogPacket;
+import com.arsenalgraft.network.SyncRiftDebugPreviewPacket;
 import com.arsenalgraft.network.SyncModificationDataPacket;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualRoute;
@@ -22,18 +24,29 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Collection;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @EventBusSubscriber(modid = ArsenalGraft.MODID)
 public class ArsenalCommands {
+    private static final String CUBOID_DIAGNOSTIC_RESOURCE = "cuboid_solid_diagnostic_strip";
+    private static final Map<UUID, DebugPreviewAnchor> DEBUG_PREVIEW_ANCHORS = new ConcurrentHashMap<>();
 
     private static final SuggestionProvider<CommandSourceStack> TEMPLATE_SUGGESTIONS = (context, builder) -> {
         for (ResourceLocation id : ModificationRegistry.getAllTemplateIds()) {
@@ -96,6 +109,13 @@ public class ArsenalCommands {
                                 .executes(ArsenalCommands::stopRift))
                         .then(Commands.literal("status")
                                 .executes(ArsenalCommands::riftStatus)))
+                .then(Commands.literal("debug")
+                        .then(Commands.literal("cuboids")
+                                .executes(ArsenalCommands::showCuboidDebugPreview))
+                        .then(Commands.literal("magic")
+                                .executes(ArsenalCommands::restoreMagicCorePreview))
+                        .then(Commands.literal("clear")
+                                .executes(ArsenalCommands::clearDebugPreview)))
                 .then(Commands.literal("status")
                         .executes(ArsenalCommands::showStatus))
         );
@@ -262,11 +282,183 @@ public class ArsenalCommands {
         return 1;
     }
 
+    private static int showCuboidDebugPreview(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            ServerLevel level = player.serverLevel();
+            clearDebugPreviewSite(player);
+
+            BlockPos origin = player.blockPosition().offset(0, 0, 14);
+            prepareCuboidDebugSpace(level, origin);
+            level.setBlockAndUpdate(origin, ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get().defaultBlockState());
+            DEBUG_PREVIEW_ANCHORS.put(player.getUUID(), new DebugPreviewAnchor(level.dimension(), origin));
+
+            RiftRitualRuntime.stop(player);
+            PacketDistributor.sendToPlayer(player,
+                    new SyncRiftDebugPreviewPacket(CUBOID_DIAGNOSTIC_RESOURCE, level.dimension(), origin));
+            teleportToCuboidDebugView(player, level, origin);
+
+            source.sendSuccess(() -> colored(
+                    "Cuboid diagnostic preview spawned. Use /arsenal debug magic to restore the magic core.",
+                    ChatFormatting.GREEN), false);
+            source.sendSuccess(() -> colored(
+                    "Front order left-to-right: thin shell, no-cull thick shell, culled cube, layered cube, layered deep cuboid, separated slices, voxel fill, hollow frame, rotated layered cube.",
+                    ChatFormatting.AQUA), false);
+            source.sendSuccess(() -> colored(
+                    "Back row: vanilla blocks for comparison.",
+                    ChatFormatting.GRAY), false);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("Cuboid diagnostic preview failed: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int clearDebugPreview(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            int cleared = clearDebugPreviewSite(player);
+            source.sendSuccess(() -> colored("Cuboid diagnostic preview cleared. Removed sites: " + cleared,
+                    ChatFormatting.GRAY), false);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("Clearing cuboid diagnostic preview failed: " + e.getMessage(),
+                    ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int restoreMagicCorePreview(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            clearDebugPreviewSelection(player);
+            RiftRitualState state = RiftRitualRuntime.startDemo(player, RiftRitualRoute.MAGIC);
+            source.sendSuccess(() -> colored(
+                    "Magic core restored: " + state.route().id() + " / " + state.phase().id(),
+                    ChatFormatting.GREEN), true);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("Restoring magic core failed: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static void prepareCuboidDebugSpace(ServerLevel level, BlockPos origin) {
+        level.setDayTime(6000L);
+        level.setWeatherParameters(0, 0, false, false);
+        for (int x = -12; x <= 12; x++) {
+            for (int z = -20; z <= 4; z++) {
+                level.setBlockAndUpdate(origin.offset(x, -1, z), Blocks.DEEPSLATE_TILES.defaultBlockState());
+                for (int y = 0; y <= 5; y++) {
+                    level.setBlockAndUpdate(origin.offset(x, y, z), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        placeCuboidDebugReferenceBlocks(level, origin);
+    }
+
+    private static void placeCuboidDebugReferenceBlocks(ServerLevel level, BlockPos origin) {
+        level.setBlockAndUpdate(origin.offset(-8, 0, 3), Blocks.MAGMA_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(origin.offset(-6, 0, 3), Blocks.GOLD_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(origin.offset(-4, 0, 3), Blocks.IRON_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(origin.offset(-2, 0, 3), Blocks.PURPUR_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(origin.offset(0, 0, 3), Blocks.LAPIS_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(origin.offset(2, 0, 3), Blocks.QUARTZ_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(origin.offset(4, 0, 3), Blocks.COPPER_BLOCK.defaultBlockState());
+        level.setBlockAndUpdate(origin.offset(6, 0, 3), Blocks.DEEPSLATE_TILES.defaultBlockState());
+        level.setBlockAndUpdate(origin.offset(8, 0, 3), Blocks.AMETHYST_BLOCK.defaultBlockState());
+    }
+
+    private static void teleportToCuboidDebugView(ServerPlayer player, ServerLevel level, BlockPos origin) {
+        Vec3 feet = new Vec3(origin.getX() + 0.5D, origin.getY(), origin.getZ() - 18.0D);
+        Vec3 eye = feet.add(0.0D, player.getEyeHeight(), 0.0D);
+        Vec3 target = Vec3.atCenterOf(origin).add(0.0D, 1.05D, 0.0D);
+        Vec3 delta = target.subtract(eye);
+        double horizontal = Math.sqrt(delta.x * delta.x + delta.z * delta.z);
+        float yaw = (float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90.0D);
+        float pitch = (float) -Math.toDegrees(Math.atan2(delta.y, horizontal));
+        player.teleportTo(level, feet.x, feet.y, feet.z, yaw, pitch);
+        player.setDeltaMovement(0.0D, 0.0D, 0.0D);
+        player.setNoGravity(false);
+    }
+
+    private static int clearDebugPreviewAnchor(ServerPlayer player) {
+        DebugPreviewAnchor anchor = DEBUG_PREVIEW_ANCHORS.remove(player.getUUID());
+        if (anchor == null) {
+            return 0;
+        }
+        ServerLevel level = player.getServer().getLevel(anchor.dimension());
+        if (level != null && clearCuboidDebugSite(level, anchor.pos())) {
+            return 1;
+        }
+        return 0;
+    }
+
+    private static void clearDebugPreviewSelection(ServerPlayer player) {
+        PacketDistributor.sendToPlayer(player,
+                new SyncRiftDebugPreviewPacket("", player.serverLevel().dimension(), BlockPos.ZERO));
+    }
+
+    private static int clearDebugPreviewSite(ServerPlayer player) {
+        int cleared = clearDebugPreviewAnchor(player);
+        cleared += clearNearbyCuboidDebugSites(player);
+        PacketDistributor.sendToPlayer(player,
+                new SyncRiftDebugPreviewPacket("", player.serverLevel().dimension(), BlockPos.ZERO));
+        return cleared;
+    }
+
+    private static int clearNearbyCuboidDebugSites(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        int cleared = 0;
+        BlockPos playerPos = player.blockPosition();
+        for (BlockPos candidate : BlockPos.betweenClosed(
+                playerPos.offset(-32, -6, -32),
+                playerPos.offset(32, 8, 32))) {
+            BlockPos pos = candidate.immutable();
+            if (isCuboidDebugSite(level, pos) && clearCuboidDebugSite(level, pos)) {
+                cleared++;
+            }
+        }
+        return cleared;
+    }
+
+    private static boolean isCuboidDebugSite(ServerLevel level, BlockPos origin) {
+        return level.getBlockState(origin).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())
+                && level.getBlockState(origin.offset(-8, 0, 3)).is(Blocks.MAGMA_BLOCK)
+                && level.getBlockState(origin.offset(-6, 0, 3)).is(Blocks.GOLD_BLOCK)
+                && level.getBlockState(origin.offset(-4, 0, 3)).is(Blocks.IRON_BLOCK)
+                && level.getBlockState(origin.offset(-2, 0, 3)).is(Blocks.PURPUR_BLOCK)
+                && level.getBlockState(origin.offset(0, 0, 3)).is(Blocks.LAPIS_BLOCK)
+                && level.getBlockState(origin.offset(2, 0, 3)).is(Blocks.QUARTZ_BLOCK)
+                && level.getBlockState(origin.offset(4, 0, 3)).is(Blocks.COPPER_BLOCK)
+                && level.getBlockState(origin.offset(6, 0, 3)).is(Blocks.DEEPSLATE_TILES)
+                && level.getBlockState(origin.offset(8, 0, 3)).is(Blocks.AMETHYST_BLOCK);
+    }
+
+    private static boolean clearCuboidDebugSite(ServerLevel level, BlockPos origin) {
+        if (!level.getBlockState(origin).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) {
+            return false;
+        }
+        level.setBlockAndUpdate(origin, Blocks.AIR.defaultBlockState());
+        clearCuboidDebugReferenceBlocks(level, origin);
+        return true;
+    }
+
+    private static void clearCuboidDebugReferenceBlocks(ServerLevel level, BlockPos origin) {
+        for (int x = -8; x <= 8; x += 2) {
+            level.setBlockAndUpdate(origin.offset(x, 0, 3), Blocks.AIR.defaultBlockState());
+        }
+    }
+
     private static int startRiftDemo(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
         try {
             ServerPlayer player = source.getPlayerOrException();
             RiftRitualRoute route = RiftRitualRoute.fromId(StringArgumentType.getString(context, "route"));
+            clearDebugPreviewSelection(player);
             RiftRitualState state = RiftRitualRuntime.startDemo(player, route);
             source.sendSuccess(() -> colored(
                     "镇守仪式已启动: " + state.route().id() + " / " + state.phase().id(),
@@ -298,6 +490,7 @@ public class ArsenalCommands {
         CommandSourceStack source = context.getSource();
         try {
             ServerPlayer player = source.getPlayerOrException();
+            clearDebugPreviewSelection(player);
             RiftRitualRuntime.requestReturn(player);
             source.sendSuccess(() -> colored("镇守仪式进入归还", ChatFormatting.AQUA), true);
             return 1;
@@ -311,6 +504,7 @@ public class ArsenalCommands {
         CommandSourceStack source = context.getSource();
         try {
             ServerPlayer player = source.getPlayerOrException();
+            clearDebugPreviewSelection(player);
             RiftRitualRuntime.stop(player);
             source.sendSuccess(() -> colored("镇守仪式已停止", ChatFormatting.GRAY), true);
             return 1;
@@ -346,5 +540,8 @@ public class ArsenalCommands {
 
     private static Component colored(String text, ChatFormatting color) {
         return Component.literal(text).withStyle(color);
+    }
+
+    private record DebugPreviewAnchor(ResourceKey<Level> dimension, BlockPos pos) {
     }
 }

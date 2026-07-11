@@ -173,6 +173,14 @@ class RiftRitualStateTest {
     }
 
     @Test
+    void interruptedBacklashKeepsCollapsePressureForScreenshotWindow() {
+        assertTrue(RiftRitualRuntime.preservesInterruptedCollapsePressure(RiftRitualPhase.INTERRUPTED, 12));
+        assertFalse(RiftRitualRuntime.preservesInterruptedCollapsePressure(RiftRitualPhase.INTERRUPTED, 0));
+        assertFalse(RiftRitualRuntime.preservesInterruptedCollapsePressure(RiftRitualPhase.RETURNING, 12));
+        assertEquals(19, RiftRitualRuntime.boostedThreat(5, 4, 12));
+    }
+
+    @Test
     void altarHitPulseStaysAuthoritativeDuringVisualSync() {
         RiftRitualState oldState = state(RiftRitualRoute.MECHANICAL, RiftRitualPhase.CRITICAL,
                 0.91F, 0.82F, 0.94F, 0.42F, 12, 0);

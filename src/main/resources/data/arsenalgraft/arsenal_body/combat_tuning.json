@@ -1,0 +1,7 @@
+{
+  "_comment": "Legacy combat constants moved to data for pressure/consequence balancing.",
+  "melee_parry_ratio": 0.4,
+  "max_melee_parry": 4.0,
+  "stored_impact_damage_multiplier": 1.5,
+  "max_stored_impact_damage": 12.0
+}

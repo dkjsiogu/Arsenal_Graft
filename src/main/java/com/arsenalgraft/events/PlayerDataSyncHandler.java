@@ -3,6 +3,7 @@ package com.arsenalgraft.events;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
+import com.arsenalgraft.body.organ.BodyTickPipeline;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
@@ -119,12 +120,14 @@ public class PlayerDataSyncHandler {
 
     /**
      * 服务端tick - 处理改造tick逻辑
+     *
+     * <p>身体信号走六相位流水线（感知→中枢→执行→调节→后果→衰减），
+     * 威胁预判在流水线的感知相位内执行。</p>
      */
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         ModificationRegistry.tickAllPlayers(event.getServer());
-        BodyThreatPredictionHandler.tick(event.getServer());
-        PlayerBodySignalRuntime.tick(event.getServer());
+        BodyTickPipeline.tickAllPlayers(event.getServer());
         RiftRitualRuntime.tick(event.getServer());
     }
 

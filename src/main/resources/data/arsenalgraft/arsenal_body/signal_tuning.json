@@ -1,0 +1,9 @@
+{
+  "_comment": "Per-tick decay rates for DECAYING_STATE body signals. 0.25 preserves the legacy global decay.",
+  "decay_rates": {
+    "stored_impact": 0.25,
+    "heat": 0.25,
+    "arcane_pressure": 0.25,
+    "diagnostic_trace": 0.25
+  }
+}

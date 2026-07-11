@@ -1,0 +1,72 @@
+package com.arsenalgraft.body.event;
+
+import com.arsenalgraft.body.organ.BodyContext;
+
+import javax.annotation.Nonnull;
+
+/**
+ * Runs one body event through its organs in fixed {@code SOURCE → MODIFIER → REACTOR} order.
+ *
+ * <p>The load-bearing rule: if no {@code SOURCE} organ matches, the event is a no-op — nothing
+ * modifies or reacts. Pull the organ that sources the action and the action stops, instead of the
+ * old unconditional signal writes that ran whether or not a matching organ was installed.</p>
+ */
+public final class BodyEventDispatcher {
+
+    private BodyEventDispatcher() {}
+
+    /**
+     * Dispatches {@code event} against {@code context} in one shot (source then resolve). The same
+     * event instance is mutated in place and returned so the caller can read back accumulated
+     * magnitude/bonus/flags.
+     *
+     * <p>For actions whose real execution happens between the request and its consequences (e.g. the
+     * combat-intelligence chip), call {@link #source} before the execution and {@link #resolve}
+     * after, so modifiers/reactors see the actual resolved count.</p>
+     *
+     * @return the dispatched event (unchanged reference).
+     */
+    @Nonnull
+    public static BodyEvent dispatch(@Nonnull BodyContext context, @Nonnull BodyEvent event) {
+        source(context, event);
+        return resolve(context, event);
+    }
+
+    /**
+     * Runs the SOURCE role. Marks the event sourced if any source organ matched; if none do, the
+     * event is a no-op and {@link #resolve} will skip (the load-bearing rule).
+     */
+    @Nonnull
+    public static BodyEvent source(@Nonnull BodyContext context, @Nonnull BodyEvent event) {
+        for (BodyEventOrgan source : BodyEventRegistry.forEventRole(event.type(), BodyEventRole.SOURCE)) {
+            if (source.matches(context, event)) {
+                source.onEvent(context, event);
+                event.markSourced();
+            }
+        }
+        return event;
+    }
+
+    /** Runs MODIFIER then REACTOR, but only if a source authorised the event and it is not cancelled. */
+    @Nonnull
+    public static BodyEvent resolve(@Nonnull BodyContext context, @Nonnull BodyEvent event) {
+        if (!event.isSourced() || event.isCancelled()) {
+            return event;
+        }
+        runRole(context, event, BodyEventRole.MODIFIER);
+        if (event.isCancelled()) {
+            return event;
+        }
+        runRole(context, event, BodyEventRole.REACTOR);
+        return event;
+    }
+
+    private static void runRole(@Nonnull BodyContext context, @Nonnull BodyEvent event,
+                                @Nonnull BodyEventRole role) {
+        for (BodyEventOrgan organ : BodyEventRegistry.forEventRole(event.type(), role)) {
+            if (organ.matches(context, event)) {
+                organ.onEvent(context, event);
+            }
+        }
+    }
+}

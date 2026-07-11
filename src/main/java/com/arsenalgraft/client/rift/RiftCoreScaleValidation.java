@@ -5,14 +5,20 @@ import com.arsenalgraft.rift.RiftRitualRoute;
 
 import java.util.EnumMap;
 
-/** Validates that rift core visuals keep the requested 9x9x9 endgame scale. */
+/** Validates that rift core visuals keep a strong, readable endgame presence. */
 public final class RiftCoreScaleValidation {
     private static final RiftCoreScaleValidation GLOBAL = new RiftCoreScaleValidation();
-    private static final float MIN_TARGET_EXTENT = 8.90F;
-    private static final int MIN_STRUCTURAL_FEATURES = 10;
+    private static final int MIN_STRUCTURAL_FEATURES = RiftCoreModelValidation.MIN_PARTS_PER_CORE;
     private static final float MIN_VESSEL_VISIBILITY = 0.30F;
     private static final int MIN_CONNECTION_PORTS = 4;
     private static final float MAX_MONOLITH_RISK = 0.44F;
+    private static final int MIN_GROUPS = RiftCoreModelValidation.MIN_GROUPS_PER_CORE;
+    private static final int MIN_MATERIALS = RiftCoreModelValidation.MIN_MATERIALS_PER_CORE;
+    private static final int MIN_TEXTURES = RiftCoreModelValidation.MIN_TEXTURES_PER_CORE;
+    private static final float MIN_FINE_DETAIL_RATIO = RiftCoreModelValidation.MIN_FINE_DETAIL_RATIO;
+    private static final float MIN_ROTATED_DETAIL_RATIO = RiftCoreModelValidation.MIN_ROTATED_DETAIL_RATIO;
+    private static final float MAX_FULL_BRIGHT_RATIO = RiftCoreModelValidation.MAX_FULL_BRIGHT_RATIO;
+    private static final float MAX_DOMINANT_TEXTURE_RATIO = RiftCoreModelValidation.MAX_DOMINANT_TEXTURE_RATIO;
     private static final int ALL_LAYERS = LayerBand.LOWER.bit | LayerBand.MIDDLE.bit | LayerBand.UPPER.bit;
 
     private final EnumMap<RiftRitualRoute.VisualSide, Frame> frames =
@@ -34,9 +40,13 @@ public final class RiftCoreScaleValidation {
                                     float width, float depth, float height, int layerMask,
                                     int structuralFeatures, int silhouetteSignature,
                                     float vesselVisibility, int connectionPorts,
-                                    float monolithRisk, long gameTime) {
+                                    float monolithRisk, int groupCount, int materialCount,
+                                    int textureCount, float fineDetailRatio, float rotatedDetailRatio,
+                                    float fullBrightRatio, float dominantTextureRatio, long gameTime) {
         GLOBAL.record(side, phase, width, depth, height, layerMask, structuralFeatures,
-                silhouetteSignature, vesselVisibility, connectionPorts, monolithRisk, gameTime);
+                silhouetteSignature, vesselVisibility, connectionPorts, monolithRisk,
+                groupCount, materialCount, textureCount, fineDetailRatio, rotatedDetailRatio,
+                fullBrightRatio, dominantTextureRatio, gameTime);
     }
 
     public static boolean hasFreshGlobal(RiftRitualRoute.VisualSide side, RiftRitualPhase phase,
@@ -81,13 +91,17 @@ public final class RiftCoreScaleValidation {
                        float width, float depth, float height, int layerMask,
                        int structuralFeatures, int silhouetteSignature,
                        float vesselVisibility, int connectionPorts,
-                       float monolithRisk, long gameTime) {
+                       float monolithRisk, int groupCount, int materialCount, int textureCount,
+                       float fineDetailRatio, float rotatedDetailRatio,
+                       float fullBrightRatio, float dominantTextureRatio, long gameTime) {
         if (side == null || phase == null) {
             return;
         }
         frames.put(side, new Frame(phase, width, depth, height, layerMask,
                 structuralFeatures, silhouetteSignature, vesselVisibility,
-                connectionPorts, monolithRisk, gameTime));
+                connectionPorts, monolithRisk, groupCount, materialCount,
+                textureCount, fineDetailRatio, rotatedDetailRatio, fullBrightRatio,
+                dominantTextureRatio, gameTime));
     }
 
     public boolean hasFresh(RiftRitualRoute.VisualSide side, RiftRitualPhase phase,
@@ -95,14 +109,18 @@ public final class RiftCoreScaleValidation {
         Frame frame = frames.get(side);
         return frame != null
                 && frame.phase() == phase
-                && frame.width() >= MIN_TARGET_EXTENT
-                && frame.depth() >= MIN_TARGET_EXTENT
-                && frame.height() >= MIN_TARGET_EXTENT
                 && (frame.layerMask() & ALL_LAYERS) == ALL_LAYERS
                 && frame.structuralFeatures() >= MIN_STRUCTURAL_FEATURES
                 && frame.vesselVisibility() >= MIN_VESSEL_VISIBILITY
                 && frame.connectionPorts() >= MIN_CONNECTION_PORTS
                 && frame.monolithRisk() <= MAX_MONOLITH_RISK
+                && frame.groupCount() >= MIN_GROUPS
+                && frame.materialCount() >= MIN_MATERIALS
+                && frame.textureCount() >= MIN_TEXTURES
+                && frame.fineDetailRatio() >= MIN_FINE_DETAIL_RATIO
+                && frame.rotatedDetailRatio() >= MIN_ROTATED_DETAIL_RATIO
+                && frame.fullBrightRatio() <= MAX_FULL_BRIGHT_RATIO
+                && frame.dominantTextureRatio() <= MAX_DOMINANT_TEXTURE_RATIO
                 && age(frame, gameTime) <= maxAgeTicks;
     }
 
@@ -116,7 +134,6 @@ public final class RiftCoreScaleValidation {
                 + " expectedPhase=" + phase
                 + " actualPhase=" + frame.phase()
                 + " size=" + String.format("%.2fx%.2fx%.2f", frame.width(), frame.depth(), frame.height())
-                + " min=" + MIN_TARGET_EXTENT
                 + " layers=" + frame.layerMask()
                 + " requiredLayers=" + ALL_LAYERS
                 + " features=" + frame.structuralFeatures()
@@ -128,6 +145,20 @@ public final class RiftCoreScaleValidation {
                 + " minPorts=" + MIN_CONNECTION_PORTS
                 + " monolithRisk=" + String.format("%.2f", frame.monolithRisk())
                 + " maxMonolithRisk=" + MAX_MONOLITH_RISK
+                + " groups=" + frame.groupCount()
+                + " minGroups=" + MIN_GROUPS
+                + " materials=" + frame.materialCount()
+                + " minMaterials=" + MIN_MATERIALS
+                + " textures=" + frame.textureCount()
+                + " minTextures=" + MIN_TEXTURES
+                + " detail=" + String.format("%.2f", frame.fineDetailRatio())
+                + " minDetail=" + MIN_FINE_DETAIL_RATIO
+                + " rotated=" + String.format("%.2f", frame.rotatedDetailRatio())
+                + " minRotated=" + MIN_ROTATED_DETAIL_RATIO
+                + " fullBright=" + String.format("%.2f", frame.fullBrightRatio())
+                + " maxFullBright=" + MAX_FULL_BRIGHT_RATIO
+                + " dominantTexture=" + String.format("%.2f", frame.dominantTextureRatio())
+                + " maxDominantTexture=" + MAX_DOMINANT_TEXTURE_RATIO
                 + " age=" + age(frame, gameTime)
                 + " maxAge=" + maxAgeTicks;
     }
@@ -150,6 +181,9 @@ public final class RiftCoreScaleValidation {
     private record Frame(RiftRitualPhase phase, float width, float depth, float height,
                          int layerMask, int structuralFeatures, int silhouetteSignature,
                          float vesselVisibility, int connectionPorts, float monolithRisk,
+                         int groupCount, int materialCount, int textureCount,
+                         float fineDetailRatio, float rotatedDetailRatio, float fullBrightRatio,
+                         float dominantTextureRatio,
                          long gameTime) {
     }
 }

@@ -26,6 +26,7 @@ import com.arsenalgraft.network.ChangeVoidAspectSpellPacket;
 import com.arsenalgraft.network.AutoAttackPacket;
 import com.arsenalgraft.network.CombatModePacket;
 import com.arsenalgraft.network.MagicTargetingPacket;
+import com.arsenalgraft.rift.RiftDebugPreviewState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
@@ -82,6 +83,7 @@ public class ClientEventHandler {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             invalidateLocalCaches();
+            RiftDebugPreviewState.clear();
             VoidAspectBookInertia.clear();
             ArsenalGuidance.resetSession();
             return;

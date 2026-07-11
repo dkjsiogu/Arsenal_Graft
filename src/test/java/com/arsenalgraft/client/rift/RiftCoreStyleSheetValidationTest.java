@@ -82,14 +82,27 @@ class RiftCoreStyleSheetValidationTest {
             }
             case HYBRID -> {
                 graphics.setColor(new Color(26, 26, 26));
-                graphics.fillRect(cx - 118, cy + 42, 236, 38);
-                graphics.fillRect(cx - 88, cy - 92, 30, 160);
-                graphics.fillRect(cx + 58, cy - 92, 30, 160);
+                int[] baseX = {cx, cx - 135, cx + 135};
+                int[] baseY = {cy - 126, cy + 88, cy + 88};
+                graphics.drawPolygon(baseX, baseY, 3);
+                graphics.drawPolygon(new int[]{cx, cx - 92, cx + 92},
+                        new int[]{cy - 82, cy + 62, cy + 62}, 3);
+                graphics.fillRect(cx - 15, cy - 132, 30, 210);
+                graphics.fillPolygon(new int[]{cx - 126, cx - 72, cx - 100},
+                        new int[]{cy + 78, cy + 78, cy - 48}, 3);
+                graphics.fillPolygon(new int[]{cx + 126, cx + 72, cx + 100},
+                        new int[]{cy + 78, cy + 78, cy - 48}, 3);
                 graphics.setColor(new Color(218, 218, 218));
-                graphics.drawOval(cx - 120, cy - 82, 240, 150);
+                graphics.drawPolygon(new int[]{cx, cx - 116, cx + 116},
+                        new int[]{cy - 104, cy + 78, cy + 78}, 3);
                 graphics.setColor(new Color(110, 110, 110));
-                graphics.fillOval(cx - 54, cy - 26, 108, 86);
-                graphics.fillRect(cx - 12, cy - 132, 24, 188);
+                graphics.fillPolygon(new int[]{cx, cx - 58, cx + 58},
+                        new int[]{cy - 42, cy + 58, cy + 58}, 3);
+                graphics.setColor(new Color(238, 238, 238));
+                graphics.drawLine(cx - 132, cy + 86, cx + 20, cy - 118);
+                graphics.drawLine(cx + 132, cy + 86, cx - 20, cy - 118);
+                graphics.drawLine(cx - 84, cy + 24, cx + 92, cy + 24);
+                graphics.drawLine(cx - 56, cy - 22, cx + 56, cy + 48);
             }
         }
         graphics.dispose();

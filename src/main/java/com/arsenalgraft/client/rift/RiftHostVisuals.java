@@ -3,6 +3,7 @@ package com.arsenalgraft.client.rift;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.block.ArsenalBlocks;
 import com.arsenalgraft.body.BodyHostType;
+import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.arsenalgraft.entity.BodyHostEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -370,38 +371,13 @@ public final class RiftHostVisuals {
 
     private static void drawPipe(Matrix4f matrix, VertexConsumer consumer, Vec3 a, Vec3 b,
                                  int color, float alpha, float width) {
-        drawSegment(matrix, consumer, a, b, SHADOW, alpha * 0.46F, width * 2.0F);
-        drawSegment(matrix, consumer, a, b, color, alpha, width);
-    }
-
-    private static void drawSegment(Matrix4f matrix, VertexConsumer consumer, Vec3 a, Vec3 b,
-                                    int color, float alpha, float width) {
-        Vec3 dir = b.subtract(a);
-        Vec3 side = new Vec3(-dir.z, 0.0, dir.x);
-        if (side.lengthSqr() < 0.000001D) {
-            side = new Vec3(width, 0.0, 0.0);
-        } else {
-            side = side.normalize().scale(width);
-        }
-        vertex(matrix, consumer, a.add(side), color, alpha);
-        vertex(matrix, consumer, a.subtract(side), color, alpha);
-        vertex(matrix, consumer, b.subtract(side), color, alpha);
-        vertex(matrix, consumer, b.add(side), color, alpha);
+        EnergyVfxPrimitives.shadowedSegment(matrix, consumer, a, b,
+                EnergyVfxPrimitives.argb(SHADOW), EnergyVfxPrimitives.argb(color),
+                alpha, width, 0.46F, 2.0F);
     }
 
     private static void drawSpark(Matrix4f matrix, VertexConsumer consumer, Vec3 point,
                                   int color, float alpha, float radius) {
-        vertex(matrix, consumer, point.add(-radius, 0.0, 0.0), color, alpha);
-        vertex(matrix, consumer, point.add(0.0, radius, 0.0), color, alpha);
-        vertex(matrix, consumer, point.add(radius, 0.0, 0.0), color, alpha);
-        vertex(matrix, consumer, point.add(0.0, -radius, 0.0), color, alpha);
-    }
-
-    private static void vertex(Matrix4f matrix, VertexConsumer consumer, Vec3 point, int color, float alpha) {
-        float r = ((color >> 16) & 0xFF) / 255.0F;
-        float g = ((color >> 8) & 0xFF) / 255.0F;
-        float b = (color & 0xFF) / 255.0F;
-        consumer.addVertex(matrix, (float) point.x, (float) point.y, (float) point.z)
-                .setColor(r, g, b, Math.max(0.0F, Math.min(1.0F, alpha)));
+        EnergyVfxPrimitives.spark(matrix, consumer, point, EnergyVfxPrimitives.argb(color), alpha, radius);
     }
 }

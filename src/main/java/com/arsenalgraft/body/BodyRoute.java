@@ -9,7 +9,9 @@ public enum BodyRoute {
     HETEROGRAFT("heterograft"),
     SURVIVAL("survival"),
     HYBRID("hybrid"),
-    GENERAL("general");
+    GENERAL("general"),
+    /** Gene-ascension / apex-organism route: the body itself is the tool and weapon. */
+    FLESH("flesh");
 
     private final String id;
 

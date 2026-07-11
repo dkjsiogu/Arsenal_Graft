@@ -25,7 +25,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /** Client request for direct ritual operations exposed by the terminal page. */
@@ -85,16 +87,18 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
             }
             switch (packet.action()) {
                 case PREPARE_MECHANICAL_SCENE -> prepareMechanicalScene(player);
+                case PREPARE_MAGIC_CORE_VISUAL_SCENE -> prepareMagicCoreVisualScene(player);
                 case PREPARE_BACKLASH_SCENE -> prepareBacklashScene(player);
                 case PREPARE_NETHER_BACKLASH_SCENE -> prepareNetherBacklashScene(player);
                 case PREPARE_HOST_RELAY_SCENE -> prepareHostRelayScene(player);
                 case PREPARE_HYBRID_STABILIZER -> ensurePlayerStabilizerLoadout(player);
+                case FORCE_BACKLASH_PULSE -> RiftRitualRuntime.forceBacklashPulse(player, 4);
                 case CLAIM_AUTOSHOT_VESSEL -> claimAutoShotVessel(player);
-                case START_MECHANICAL -> RiftRitualRuntime.startDemo(player, RiftRitualRoute.MECHANICAL);
-                case START_MAGIC -> RiftRitualRuntime.startDemo(player, RiftRitualRoute.MAGIC);
-                case START_SURVIVAL -> RiftRitualRuntime.startDemo(player, RiftRitualRoute.SURVIVAL);
-                case START_HETEROGRAFT -> RiftRitualRuntime.startDemo(player, RiftRitualRoute.HETEROGRAFT);
-                case START_HYBRID -> RiftRitualRuntime.startDemo(player, RiftRitualRoute.HYBRID);
+                case START_MECHANICAL -> startRift(player, RiftRitualRoute.MECHANICAL);
+                case START_MAGIC -> startRift(player, RiftRitualRoute.MAGIC);
+                case START_SURVIVAL -> startRift(player, RiftRitualRoute.SURVIVAL);
+                case START_HETEROGRAFT -> startRift(player, RiftRitualRoute.HETEROGRAFT);
+                case START_HYBRID -> startRift(player, RiftRitualRoute.HYBRID);
                 case SET_CRITICAL -> RiftRitualRuntime.setPhase(player, RiftRitualPhase.CRITICAL);
                 case INTERRUPT -> RiftRitualRuntime.setPhase(player, RiftRitualPhase.INTERRUPTED);
                 case MAINTAIN -> RiftRitualRuntime.maintain(player);
@@ -105,24 +109,118 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
     }
 
     private static void prepareMechanicalScene(ServerPlayer player) {
-        if (!Boolean.getBoolean("arsenalgraft.riftAutoShot")) {
+        boolean mechanicalVisualShot = Boolean.getBoolean("arsenalgraft.mechanicalCoreVisualShot");
+        if (!Boolean.getBoolean("arsenalgraft.riftAutoShot")
+                && !mechanicalVisualShot) {
             return;
         }
+        prepareVisualScene(player,
+                mechanicalVisualShot ? "[mechanicalCoreVisualShot]" : "[riftAutoShot]",
+                mechanicalVisualShot ? "mechanical visual rift" : "rift auto-shot",
+                Blocks.DEEPSLATE_TILES.defaultBlockState(),
+                7,
+                7,
+                10);
+    }
+
+    private static void prepareMagicCoreVisualScene(ServerPlayer player) {
+        String modularPreview = System.getProperty("arsenalgraft.modularResourcePreview", "").trim();
+        if (!Boolean.getBoolean("arsenalgraft.magicCoreVisualShot") && modularPreview.isBlank()) {
+            return;
+        }
+        if (!modularPreview.isBlank()) {
+            prepareModularPreviewScene(player, modularPreview);
+            return;
+        }
+        String logPrefix = Boolean.getBoolean("arsenalgraft.magicCoreVisualShot")
+                ? "[magicCoreVisualShot]" : "[modularResourcePreview]";
+        prepareVisualScene(player, logPrefix, "magic visual rift",
+                Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState(),
+                12,
+                28,
+                24);
+    }
+
+    private static void prepareVisualScene(ServerPlayer player, String logPrefix, String sceneName,
+                                           BlockState floorState, int floorRadius, int clearRadius, int clearHeight) {
         ServerLevel level = player.serverLevel();
         BlockPos origin = autoShotAltar(player);
+        RiftRitualRuntime.stop(player);
+        level.setDayTime(6000L);
+        level.setWeatherParameters(0, 0, false, false);
+        ArsenalGraft.LOGGER.info("{} prepared fixed daylight clear-weather scene", logPrefix);
         cleanupBacklashMobs(level, origin);
         cleanupHostSceneMobs(level, origin);
-        for (int x = -7; x <= 7; x++) {
-            for (int z = -7; z <= 7; z++) {
-                level.setBlockAndUpdate(origin.offset(x, -1, z), Blocks.DEEPSLATE_TILES.defaultBlockState());
-                for (int y = 0; y <= 10; y++) {
+        for (int x = -floorRadius; x <= floorRadius; x++) {
+            for (int z = -floorRadius; z <= floorRadius; z++) {
+                level.setBlockAndUpdate(origin.offset(x, -1, z), floorState);
+            }
+        }
+        int boundedClearHeight = Math.min(clearHeight, level.getMaxBuildHeight() - origin.getY() - 1);
+        for (int x = -clearRadius; x <= clearRadius; x++) {
+            for (int z = -clearRadius; z <= clearRadius; z++) {
+                for (int y = 0; y <= boundedClearHeight; y++) {
                     level.setBlockAndUpdate(origin.offset(x, y, z), Blocks.AIR.defaultBlockState());
                 }
             }
         }
         prepareRiftStronghold(level, origin);
+        prepareObservationPad(level, origin);
         RiftRitualRuntime.syncPreparedStructure(player, origin);
-        ArsenalGraft.LOGGER.info("[riftAutoShot] prepared mechanical rift scene at {}", origin);
+        PacketDistributor.sendToPlayer(player,
+                new SyncRiftDebugPreviewPacket("", level.dimension(), BlockPos.ZERO));
+        player.teleportTo(level, origin.getX() + 0.5D, origin.getY(), origin.getZ() - 15.5D, 0.0F, 18.0F);
+        player.setDeltaMovement(0.0D, 0.0D, 0.0D);
+        player.setNoGravity(false);
+        ArsenalGraft.LOGGER.info("{} prepared {} scene at {}", logPrefix, sceneName, origin);
+    }
+
+    private static void prepareModularPreviewScene(ServerPlayer player, String modularPreview) {
+        ServerLevel level = player.serverLevel();
+        BlockPos base = autoShotAltar(player);
+        int previewY = Math.max(level.getMinBuildHeight() + 8,
+                Math.min(260, level.getMaxBuildHeight() - 32));
+        BlockPos origin = new BlockPos(base.getX(), previewY, base.getZ());
+        RiftRitualRuntime.stop(player);
+        level.setDayTime(6000L);
+        level.setWeatherParameters(0, 0, false, false);
+        cleanupBacklashMobs(level, origin);
+        cleanupHostSceneMobs(level, origin);
+        int clearRadius = 18;
+        int boundedClearHeight = Math.min(24, level.getMaxBuildHeight() - origin.getY() - 1);
+        for (int x = -clearRadius; x <= clearRadius; x++) {
+            for (int z = -clearRadius; z <= clearRadius; z++) {
+                for (int y = -1; y <= boundedClearHeight; y++) {
+                    level.setBlockAndUpdate(origin.offset(x, y, z), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+        level.setBlockAndUpdate(origin, ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get().defaultBlockState());
+        PacketDistributor.sendToPlayer(player,
+                new SyncRiftDebugPreviewPacket(modularPreview, level.dimension(), origin));
+        player.teleportTo(level, origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() - 7.5D,
+                0.0F, 14.0F);
+        player.setDeltaMovement(0.0D, 0.0D, 0.0D);
+        player.setNoGravity(true);
+        ArsenalGraft.LOGGER.info("[modularResourcePreview] prepared isolated modular scene at {}", origin);
+    }
+
+    private static void startRift(ServerPlayer player, RiftRitualRoute route) {
+        PacketDistributor.sendToPlayer(player,
+                new SyncRiftDebugPreviewPacket("", player.serverLevel().dimension(), BlockPos.ZERO));
+        RiftRitualRuntime.startDemo(player, route);
+    }
+
+    private static void prepareObservationPad(ServerLevel level, BlockPos altar) {
+        BlockPos observer = altar.offset(0, 0, -16);
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                level.setBlockAndUpdate(observer.offset(x, -1, z), Blocks.DEEPSLATE_TILES.defaultBlockState());
+                for (int y = 0; y <= 3; y++) {
+                    level.setBlockAndUpdate(observer.offset(x, y, z), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
     }
 
     private static void prepareBacklashScene(ServerPlayer player) {
@@ -137,6 +235,7 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
         spawnBacklashMob(level, EntityType.SKELETON, altar.offset(2, 0, -1), altar);
         spawnBacklashMob(level, EntityType.ZOMBIE, altar.offset(-1, 0, 2), altar);
         spawnBacklashMob(level, EntityType.SKELETON, altar.offset(2, 0, 2), altar);
+        RiftRitualRuntime.forceBacklashPulse(player, 4);
         ArsenalGraft.LOGGER.info("[riftAutoShot] prepared overworld backlash mobs around {}", altar);
     }
 
@@ -206,7 +305,18 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
     }
 
     private static BlockPos autoShotAltar(ServerPlayer player) {
-        return player.blockPosition().offset(AUTOSHOT_ALTAR_X_OFFSET, 0, AUTOSHOT_ALTAR_Z_OFFSET);
+        BlockPos playerPos = player.blockPosition();
+        int minY = player.serverLevel().getMinBuildHeight() + 1;
+        int maxY = player.serverLevel().getMaxBuildHeight() - 11;
+        int safeY = Math.max(minY, Math.min(playerPos.getY(), maxY));
+        if (safeY != playerPos.getY()) {
+            ArsenalGraft.LOGGER.info("[riftAutoShot] clamped visual scene y from {} to {}",
+                    playerPos.getY(), safeY);
+        }
+        return new BlockPos(
+                playerPos.getX() + AUTOSHOT_ALTAR_X_OFFSET,
+                safeY,
+                playerPos.getZ() + AUTOSHOT_ALTAR_Z_OFFSET);
     }
 
     private static void claimAutoShotVessel(ServerPlayer player) {
@@ -396,10 +506,12 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
 
     public enum Action {
         PREPARE_MECHANICAL_SCENE,
+        PREPARE_MAGIC_CORE_VISUAL_SCENE,
         PREPARE_BACKLASH_SCENE,
         PREPARE_NETHER_BACKLASH_SCENE,
         PREPARE_HOST_RELAY_SCENE,
         PREPARE_HYBRID_STABILIZER,
+        FORCE_BACKLASH_PULSE,
         CLAIM_AUTOSHOT_VESSEL,
         START_MECHANICAL,
         START_MAGIC,

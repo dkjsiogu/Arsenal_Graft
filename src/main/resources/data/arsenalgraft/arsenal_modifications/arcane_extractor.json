@@ -1,0 +1,31 @@
+{
+  "displayName": "奥术摄取环",
+  "description": "把魔法的空间相位表达到挖掘上：破开一块方块时，相位摄取周围地形，掉落物直接送进背包，代价是奥术压力",
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    { "item": "minecraft:amethyst_shard", "count": 4 },
+    { "item": "minecraft:ender_pearl", "count": 1 },
+    { "item": "minecraft:redstone", "count": 2 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 3,
+      "neural_capacity": 1
+    },
+    "listens": [],
+    "outputs": [
+      "phase_charge",
+      "arcane_pressure"
+    ],
+    "consumes": [
+      "arsenalgraft:compressed_structure"
+    ]
+  },
+  "components": []
+}

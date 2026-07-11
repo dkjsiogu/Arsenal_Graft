@@ -14,9 +14,6 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
 @EventBusSubscriber(modid = ArsenalGraft.MODID)
 public final class BodyDefenseSignalHandler {
-    private static final double MELEE_PARRY_RATIO = 0.4;
-    private static final double MAX_MELEE_PARRY = 4.0;
-
     private BodyDefenseSignalHandler() {
     }
 
@@ -59,6 +56,6 @@ public final class BodyDefenseSignalHandler {
         if (projectile) {
             return incomingStrength;
         }
-        return Math.min(MAX_MELEE_PARRY, incomingStrength * MELEE_PARRY_RATIO);
+        return Math.min(CombatTuning.maxMeleeParry(), incomingStrength * CombatTuning.meleeParryRatio());
     }
 }

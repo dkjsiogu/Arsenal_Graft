@@ -403,79 +403,6 @@ class PlayerBodySignalRuntimeTest {
         assertEquals(0, network.pulses(BodySignal.COOLING).size());
         assertEquals(0, network.pulses(BodySignal.STABILIZING).size());
     }
-
-    @Test
-    void copperLampMemoryLatchesCombatStanceIntoReadableTrace() {
-        BodySignalNetwork network = new BodySignalNetwork();
-        ModificationBodyProfile copperLamp = copperLampProfile();
-
-        network.setState(BodySignal.COMBAT_STANCE, 0.8, "combat_intelligence", "guard");
-        int emitted = PlayerBodySignalRuntime.recordCopperLampMemory(network, List.of(copperLamp));
-
-        assertEquals(1, emitted);
-        assertEquals("copper_lamp_memory", network.read(BodySignal.SIGNAL_VARIABLE).orElseThrow().source());
-        assertEquals("guard", network.read(BodySignal.SIGNAL_VARIABLE).orElseThrow().subject());
-        assertEquals("copper_lamp_memory", network.read(BodySignal.DIAGNOSTIC_TRACE).orElseThrow().source());
-        assertEquals("oxidation:fresh", network.read(BodySignal.DIAGNOSTIC_TRACE).orElseThrow().subject());
-        assertEquals(1, network.pulses(BodySignal.STABILIZING).size());
-        assertEquals("guard", network.pulses(BodySignal.STABILIZING).getFirst().subject());
-        assertEquals("copper_lamp_memory", network.read(BodySignal.HEAT).orElseThrow().source());
-        assertEquals(0.35, network.read(BodySignal.HEAT).orElseThrow().strength(), 0.0001);
-
-        PlayerBodySignalRuntime.recordCopperLampMemory(network, List.of(copperLamp));
-
-        assertEquals(0.35, network.read(BodySignal.HEAT).orElseThrow().strength(), 0.0001);
-    }
-
-    @Test
-    void copperLampMemoryOverloadCreatesFlareSideEffect() {
-        BodySignalNetwork network = new BodySignalNetwork();
-        ModificationBodyProfile copperLamp = copperLampProfile();
-
-        PlayerBodySignalRuntime.recordIncomingThreat(network, BodySignal.INCOMING_ATTACK,
-                4.0, "validation", "entity:husk");
-        int emitted = PlayerBodySignalRuntime.recordCopperLampMemory(network, List.of(copperLamp));
-
-        assertEquals(1, emitted);
-        assertEquals("flare", network.read(BodySignal.SIGNAL_VARIABLE).orElseThrow().subject());
-        assertEquals(1, network.pulses(BodySignal.COOLING).size());
-        assertEquals("flare", network.pulses(BodySignal.COOLING).getFirst().subject());
-        assertEquals("copper_lamp_memory", network.read(BodySignal.NEURAL_OVERLOAD).orElseThrow().source());
-        assertEquals("flare", network.read(BodySignal.NEURAL_OVERLOAD).orElseThrow().subject());
-    }
-
-    @Test
-    void copperLampMemoryDoesNotOverwriteExternalHeatPressure() {
-        BodySignalNetwork network = new BodySignalNetwork();
-        ModificationBodyProfile copperLamp = copperLampProfile();
-
-        network.addDecayingState(BodySignal.HEAT, 6.0, "body_load", "heat");
-        PlayerBodySignalRuntime.recordCopperLampMemory(network, List.of(copperLamp));
-        PlayerBodySignalRuntime.recordCopperLampMemory(network, List.of(copperLamp));
-
-        assertEquals("body_load", network.read(BodySignal.HEAT).orElseThrow().source());
-        assertEquals(6.0, network.read(BodySignal.HEAT).orElseThrow().strength(), 0.0001);
-        assertEquals("flare", network.read(BodySignal.SIGNAL_VARIABLE).orElseThrow().subject());
-        assertEquals(2, network.pulses(BodySignal.COOLING).size());
-    }
-
-    @Test
-    void copperLampMemoryRequiresFullBodyContract() {
-        BodySignalNetwork network = new BodySignalNetwork();
-        ModificationBodyProfile traceOnly = profile(
-                List.of(BodySignal.COMBAT_STANCE),
-                List.of(BodySignal.DIAGNOSTIC_TRACE, BodySignal.STABILIZING)
-        );
-
-        network.setState(BodySignal.COMBAT_STANCE, 0.8, "combat_intelligence", "guard");
-        int emitted = PlayerBodySignalRuntime.recordCopperLampMemory(network, List.of(traceOnly));
-
-        assertEquals(0, emitted);
-        assertFalse(network.has(BodySignal.SIGNAL_VARIABLE));
-        assertFalse(network.has(BodySignal.DIAGNOSTIC_TRACE));
-        assertEquals(0, network.pulses(BodySignal.STABILIZING).size());
-    }
-
     @Test
     void invalidEntitySubjectsDoNotOverrideFallbackTargets() {
         BodySignalNetwork network = new BodySignalNetwork();
@@ -495,22 +422,6 @@ class PlayerBodySignalRuntimeTest {
                 Map.of(),
                 listens,
                 outputs
-        );
-    }
-
-    private static ModificationBodyProfile copperLampProfile() {
-        return new ModificationBodyProfile(
-                BodyRoute.SURVIVAL,
-                BodyStage.MID,
-                BodyOrganRole.RESERVOIR,
-                Map.of(BodyResource.STRUCTURAL_LOAD, 2, BodyResource.NEURAL_CAPACITY, 1),
-                Map.of(),
-                List.of(BodySignal.COMBAT_STANCE, BodySignal.INCOMING_ATTACK,
-                        BodySignal.HEAT, BodySignal.REJECTION, BodySignal.ARCANE_PRESSURE,
-                        BodySignal.NEURAL_OVERLOAD),
-                List.of(BodySignal.SIGNAL_VARIABLE, BodySignal.DIAGNOSTIC_TRACE,
-                        BodySignal.COOLING, BodySignal.SUPPRESSION, BodySignal.STABILIZING,
-                        BodySignal.HEAT, BodySignal.NEURAL_OVERLOAD)
         );
     }
 

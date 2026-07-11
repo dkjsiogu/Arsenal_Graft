@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -19,11 +20,13 @@ public record ModificationBodyProfile(
         Map<BodyResource, Integer> resources,
         Map<BodyPressure, Integer> governors,
         List<BodySignal> listens,
-        List<BodySignal> outputs
+        List<BodySignal> outputs,
+        List<ResourceLocation> consumes
 ) {
     private static final int MAX_RESOURCE_ENTRIES = BodyResource.values().length;
     private static final int MAX_PRESSURE_ENTRIES = BodyPressure.values().length;
     private static final int MAX_SIGNAL_ENTRIES = BodySignal.values().length;
+    private static final int MAX_CONSUME_ENTRIES = 16;
 
     public static final ModificationBodyProfile EMPTY = new ModificationBodyProfile(
             BodyRoute.GENERAL, BodyStage.MID, BodyOrganRole.SUPPORT,
@@ -34,10 +37,24 @@ public record ModificationBodyProfile(
         governors = copyPressureMap(governors);
         listens = List.copyOf(listens);
         outputs = List.copyOf(outputs);
+        consumes = List.copyOf(consumes);
+    }
+
+    /** Back-compatible constructor for the many call sites that predate the item consumption contract. */
+    public ModificationBodyProfile(BodyRoute route, BodyStage stage, BodyOrganRole role,
+                                   Map<BodyResource, Integer> resources, Map<BodyPressure, Integer> governors,
+                                   List<BodySignal> listens, List<BodySignal> outputs) {
+        this(route, stage, role, resources, governors, listens, outputs, List.of());
     }
 
     public boolean hasLoadData() {
-        return !resources.isEmpty() || !governors.isEmpty() || !listens.isEmpty() || !outputs.isEmpty();
+        return !resources.isEmpty() || !governors.isEmpty() || !listens.isEmpty() || !outputs.isEmpty()
+                || !consumes.isEmpty();
+    }
+
+    /** True when this organ declares it consumes the given item (the item-side consumption contract). */
+    public boolean consumesItem(ResourceLocation item) {
+        return consumes.contains(item);
     }
 
     public static ModificationBodyProfile fromJson(JsonObject json) {
@@ -54,7 +71,8 @@ public record ModificationBodyProfile(
                 parseResources(json.getAsJsonObject("resources")),
                 parseGovernors(json.getAsJsonObject("governors")),
                 parseSignals(json.getAsJsonArray("listens")),
-                parseSignals(json.getAsJsonArray("outputs"))
+                parseSignals(json.getAsJsonArray("outputs")),
+                parseConsumes(json.getAsJsonArray("consumes"))
         );
     }
 
@@ -66,6 +84,7 @@ public record ModificationBodyProfile(
         writePressureMap(buf, governors);
         writeSignals(buf, listens);
         writeSignals(buf, outputs);
+        writeConsumes(buf, consumes);
     }
 
     public static ModificationBodyProfile read(FriendlyByteBuf buf) {
@@ -76,7 +95,8 @@ public record ModificationBodyProfile(
         Map<BodyPressure, Integer> governors = readPressureMap(buf);
         List<BodySignal> listens = readSignals(buf);
         List<BodySignal> outputs = readSignals(buf);
-        return new ModificationBodyProfile(route, stage, role, resources, governors, listens, outputs);
+        List<ResourceLocation> consumes = readConsumes(buf);
+        return new ModificationBodyProfile(route, stage, role, resources, governors, listens, outputs, consumes);
     }
 
     public int encodedTextChars() {
@@ -117,6 +137,39 @@ public record ModificationBodyProfile(
         }
         for (JsonElement element : array) {
             values.add(BodySignal.fromId(element.getAsString()));
+        }
+        return values;
+    }
+
+    private static List<ResourceLocation> parseConsumes(JsonArray array) {
+        List<ResourceLocation> values = new ArrayList<>();
+        if (array == null) {
+            return values;
+        }
+        for (JsonElement element : array) {
+            ResourceLocation id = ResourceLocation.tryParse(element.getAsString());
+            if (id != null) {
+                values.add(id);
+            }
+        }
+        return values;
+    }
+
+    private static void writeConsumes(FriendlyByteBuf buf, List<ResourceLocation> values) {
+        buf.writeVarInt(values.size());
+        for (ResourceLocation id : values) {
+            buf.writeResourceLocation(id);
+        }
+    }
+
+    private static List<ResourceLocation> readConsumes(FriendlyByteBuf buf) {
+        int count = buf.readVarInt();
+        if (count < 0 || count > MAX_CONSUME_ENTRIES) {
+            throw new DecoderException("Body profile consume list is too large: " + count);
+        }
+        List<ResourceLocation> values = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            values.add(buf.readResourceLocation());
         }
         return values;
     }

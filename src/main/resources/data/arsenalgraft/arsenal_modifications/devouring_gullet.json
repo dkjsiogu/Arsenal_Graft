@@ -1,0 +1,26 @@
+{
+  "displayName": "吞噬肠腔",
+  "description": "把血肉的基因飞升表达到挖掘上：破开一块方块时，身体吞噬周围地形转化为生物质，代价是饥饿",
+  "slotType": "CHEST",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    { "item": "minecraft:rotten_flesh", "count": 6 },
+    { "item": "minecraft:slime_ball", "count": 2 },
+    { "item": "minecraft:redstone", "count": 2 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "metabolic_load": 3
+    },
+    "listens": [],
+    "outputs": [
+      "biomass"
+    ]
+  },
+  "components": []
+}

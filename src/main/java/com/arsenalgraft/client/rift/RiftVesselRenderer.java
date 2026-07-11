@@ -44,8 +44,7 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
                 yield 3;
             }
             case MAGIC -> {
-                renderMagicVessel(poseStack, cube, time, fill, full);
-                yield 4;
+                yield renderMagicVessel(poseStack, cube, time, fill, full);
             }
             case BIO -> {
                 renderBioVessel(poseStack, cube, time, fill, full,
@@ -137,8 +136,8 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
         poseStack.popPose();
     }
 
-    private static void renderMagicVessel(PoseStack poseStack, RiftCuboidRenderer cube,
-                                          float time, float fill, boolean full) {
+    private static int renderMagicVessel(PoseStack poseStack, RiftCuboidRenderer cube,
+                                         float time, float fill, boolean full) {
         int rim = full && ((int) (time / 7.0F) % 2 == 0) ? 0xFFE04BD8 : MAGIC;
         cube.boxAt(0xFF1E1A2A, 0.0F, 0.12F, 0.0F, 0.94F, 0.16F, 0.94F);
         renderRuneRing(poseStack, cube, time * 0.72F, 0.40F, 0.64F, MAGIC, 10);
@@ -166,6 +165,19 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
                         0.50F + offset * 0.36F, 0.0F, 0.08F, 0.030F, 0.08F);
             }
         }
+        if (full) {
+            int warning = ((int) (time / 5.0F) % 2 == 0) ? RiftCuboidRenderer.DANGER : MAGIC_FLOW;
+            renderRuneRing(poseStack, cube, time * 1.35F, 1.34F, 0.36F, warning, 6);
+            for (int i = 0; i < 4; i++) {
+                poseStack.pushPose();
+                poseStack.mulPose(Axis.YP.rotationDegrees(i * 90.0F - time * 1.8F));
+                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, warning,
+                        0.0F, 1.18F + (i % 2) * 0.10F, 0.52F, 0.16F, 0.055F, 0.30F);
+                poseStack.popPose();
+            }
+            return 5;
+        }
+        return 4;
     }
 
     private static void renderBioVessel(PoseStack poseStack, RiftCuboidRenderer cube,

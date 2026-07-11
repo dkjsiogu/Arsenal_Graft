@@ -60,6 +60,12 @@ public class ArsenalNetwork {
                 SyncRiftRitualStatePacket::handle
         );
 
+        registrar.playToClient(
+                SyncRiftDebugPreviewPacket.TYPE,
+                SyncRiftDebugPreviewPacket.STREAM_CODEC,
+                SyncRiftDebugPreviewPacket::handle
+        );
+
         // 注册改造操作包（客户端→服务端）
         registrar.playToServer(
                 ModificationActionPacket.TYPE,

@@ -1,13 +1,12 @@
 package com.arsenalgraft.client.rift;
 
+import com.arsenalgraft.client.renderer.CuboidMeshEmitter;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
-import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 final class RiftCuboidRenderer {
@@ -22,23 +21,36 @@ final class RiftCuboidRenderer {
 
     private static final ResourceLocation METAL_TEXTURE =
             ResourceLocation.withDefaultNamespace("textures/block/iron_block.png");
-    private static final Vector3f NORMAL = new Vector3f();
 
     private final PoseStack poseStack;
-    private final VertexConsumer consumer;
+    private final MultiBufferSource buffer;
+    private final ResourceLocation texture;
     private final int packedLight;
+    private final Vector3f normalScratch = new Vector3f();
 
-    private RiftCuboidRenderer(PoseStack poseStack, VertexConsumer consumer, int packedLight) {
+    private RiftCuboidRenderer(PoseStack poseStack, MultiBufferSource buffer,
+                               ResourceLocation texture, int packedLight) {
         this.poseStack = poseStack;
-        this.consumer = consumer;
+        this.buffer = buffer;
+        this.texture = texture;
         this.packedLight = packedLight;
     }
 
     static RiftCuboidRenderer metal(PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-        return new RiftCuboidRenderer(
-                poseStack,
-                buffer.getBuffer(RenderType.entitySolid(METAL_TEXTURE)),
-                packedLight);
+        return textured(poseStack, buffer, packedLight, METAL_TEXTURE);
+    }
+
+    static RiftCuboidRenderer textured(PoseStack poseStack, MultiBufferSource buffer,
+                                       int packedLight, ResourceLocation texture) {
+        return new RiftCuboidRenderer(poseStack, buffer, texture, packedLight);
+    }
+
+    static RenderType renderTypeFor(ResourceLocation texture, int color, boolean noCull) {
+        boolean translucent = ((color >>> 24) & 0xFF) < 0xFF;
+        if (translucent) {
+            return noCull ? RenderType.entityTranslucent(texture) : RenderType.entityTranslucentCull(texture);
+        }
+        return noCull ? RenderType.entityCutoutNoCull(texture) : RenderType.entitySolid(texture);
     }
 
     void boxAt(int color, float x, float y, float z, float sx, float sy, float sz) {
@@ -48,7 +60,7 @@ final class RiftCuboidRenderer {
     void boxAt(int light, int color, float x, float y, float z, float sx, float sy, float sz) {
         poseStack.pushPose();
         poseStack.translate(x, y, z);
-        box(light, color, sx, sy, sz);
+        box(light, color, sx, sy, sz, false);
         poseStack.popPose();
     }
 
@@ -61,6 +73,30 @@ final class RiftCuboidRenderer {
     void boxAtRotated(int light, int color, float x, float y, float z,
                       float pitchDegrees, float yawDegrees, float rollDegrees,
                       float sx, float sy, float sz) {
+        boxAtRotated(light, color, x, y, z, pitchDegrees, yawDegrees, rollDegrees, sx, sy, sz, false, false);
+    }
+
+    void noCullBoxAtRotated(int light, int color, float x, float y, float z,
+                            float pitchDegrees, float yawDegrees, float rollDegrees,
+                            float sx, float sy, float sz) {
+        boxAtRotated(light, color, x, y, z, pitchDegrees, yawDegrees, rollDegrees, sx, sy, sz, false, true);
+    }
+
+    void layeredBoxAtRotated(int light, int color, float x, float y, float z,
+                             float pitchDegrees, float yawDegrees, float rollDegrees,
+                             float sx, float sy, float sz) {
+        boxAtRotated(light, color, x, y, z, pitchDegrees, yawDegrees, rollDegrees, sx, sy, sz, true, false);
+    }
+
+    void layeredNoCullBoxAtRotated(int light, int color, float x, float y, float z,
+                                   float pitchDegrees, float yawDegrees, float rollDegrees,
+                                   float sx, float sy, float sz) {
+        boxAtRotated(light, color, x, y, z, pitchDegrees, yawDegrees, rollDegrees, sx, sy, sz, true, true);
+    }
+
+    private void boxAtRotated(int light, int color, float x, float y, float z,
+                              float pitchDegrees, float yawDegrees, float rollDegrees,
+                              float sx, float sy, float sz, boolean layered, boolean noCull) {
         poseStack.pushPose();
         poseStack.translate(x, y, z);
         if (yawDegrees != 0.0F) {
@@ -72,7 +108,11 @@ final class RiftCuboidRenderer {
         if (rollDegrees != 0.0F) {
             poseStack.mulPose(Axis.ZP.rotationDegrees(rollDegrees));
         }
-        box(light, color, sx, sy, sz);
+        if (layered) {
+            layeredBox(light, color, sx, sy, sz, noCull);
+        } else {
+            box(light, color, sx, sy, sz, noCull);
+        }
         poseStack.popPose();
     }
 
@@ -81,55 +121,75 @@ final class RiftCuboidRenderer {
     }
 
     void box(int light, int color, float sx, float sy, float sz) {
+        box(light, color, sx, sy, sz, false);
+    }
+
+    private void box(int light, int color, float sx, float sy, float sz, boolean noCull) {
         poseStack.pushPose();
-        renderCube(light, color, sx, sy, sz);
+        renderCube(consumerFor(color, noCull), light, color, sx, sy, sz);
         poseStack.popPose();
     }
 
-    private void renderCube(int light, int color, float sx, float sy, float sz) {
-        PoseStack.Pose pose = poseStack.last();
-        float r = ((color >> 16) & 0xFF) / 255.0F;
-        float g = ((color >> 8) & 0xFF) / 255.0F;
-        float b = (color & 0xFF) / 255.0F;
-        float a = ((color >> 24) & 0xFF) / 255.0F;
+    private void layeredBox(int light, int color, float sx, float sy, float sz, boolean noCull) {
+        poseStack.pushPose();
+        VertexConsumer consumer = consumerFor(color, noCull);
+        renderCube(consumer, light, color, sx, sy, sz);
+        renderSurfaceStrata(consumer, light, shade(color, 0.48F), sx, sy, sz);
+        poseStack.popPose();
+    }
+
+    private VertexConsumer consumerFor(int color, boolean noCull) {
+        return buffer.getBuffer(renderTypeFor(texture, color, noCull));
+    }
+
+    private void renderCube(VertexConsumer consumer, int light, int color, float sx, float sy, float sz) {
+        CuboidMeshEmitter.cube(poseStack.last(), consumer, light, color, sx, sy, sz, normalScratch);
+    }
+
+    private void renderSurfaceStrata(VertexConsumer consumer, int light, int color,
+                                     float sx, float sy, float sz) {
+        float seam = Math.max(0.018F, Math.min(Math.min(sx, Math.min(sy, sz)) * 0.065F, 0.045F));
+        float eps = seam * 0.54F;
         float hx = sx * 0.5F;
         float hy = sy * 0.5F;
         float hz = sz * 0.5F;
+        int zCuts = cutCount(sz);
+        int yCuts = cutCount(sy);
 
-        addQuad(pose, light, r, g, b, a,
-                -hx, hy, -hz, hx, hy, -hz, hx, hy, hz, -hx, hy, hz, 0, 1, 0, sx, sz);
-        addQuad(pose, light, r, g, b, a,
-                -hx, -hy, hz, hx, -hy, hz, hx, -hy, -hz, -hx, -hy, -hz, 0, -1, 0, sx, sz);
-        addQuad(pose, light, r, g, b, a,
-                -hx, -hy, hz, hx, -hy, hz, hx, hy, hz, -hx, hy, hz, 0, 0, 1, sx, sy);
-        addQuad(pose, light, r, g, b, a,
-                hx, -hy, -hz, -hx, -hy, -hz, -hx, hy, -hz, hx, hy, -hz, 0, 0, -1, sx, sy);
-        addQuad(pose, light, r, g, b, a,
-                hx, -hy, hz, hx, -hy, -hz, hx, hy, -hz, hx, hy, hz, 1, 0, 0, sz, sy);
-        addQuad(pose, light, r, g, b, a,
-                -hx, -hy, -hz, -hx, -hy, hz, -hx, hy, hz, -hx, hy, -hz, -1, 0, 0, sz, sy);
+        for (int i = 1; i <= zCuts; i++) {
+            float z = -hz + sz * i / (zCuts + 1.0F);
+            renderStratum(consumer, light, color, 0.0F, hy + eps, z, sx + seam * 2.0F, seam, seam);
+            renderStratum(consumer, light, color, 0.0F, -hy - eps, z, sx + seam * 2.0F, seam, seam);
+            renderStratum(consumer, light, color, hx + eps, 0.0F, z, seam, sy + seam * 2.0F, seam);
+            renderStratum(consumer, light, color, -hx - eps, 0.0F, z, seam, sy + seam * 2.0F, seam);
+        }
+        for (int i = 1; i <= yCuts; i++) {
+            float y = -hy + sy * i / (yCuts + 1.0F);
+            renderStratum(consumer, light, color, 0.0F, y, hz + eps, sx + seam * 2.0F, seam, seam);
+            renderStratum(consumer, light, color, 0.0F, y, -hz - eps, sx + seam * 2.0F, seam, seam);
+            renderStratum(consumer, light, color, hx + eps, y, 0.0F, seam, seam, sz + seam * 2.0F);
+            renderStratum(consumer, light, color, -hx - eps, y, 0.0F, seam, seam, sz + seam * 2.0F);
+        }
     }
 
-    private void addQuad(PoseStack.Pose pose, int light,
-                         float r, float g, float b, float a,
-                         float x1, float y1, float z1,
-                         float x2, float y2, float z2,
-                         float x3, float y3, float z3,
-                         float x4, float y4, float z4,
-                         float nx, float ny, float nz,
-                         float u2, float v2) {
-        Matrix4f matrix = pose.pose();
-        Vector3f normal = pose.normal().transform(NORMAL.set(nx, ny, nz)).normalize();
-        float tx = normal.x();
-        float ty = normal.y();
-        float tz = normal.z();
-        consumer.addVertex(matrix, x1, y1, z1).setColor(r, g, b, a).setUv(0, 0)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(tx, ty, tz);
-        consumer.addVertex(matrix, x2, y2, z2).setColor(r, g, b, a).setUv(u2, 0)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(tx, ty, tz);
-        consumer.addVertex(matrix, x3, y3, z3).setColor(r, g, b, a).setUv(u2, v2)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(tx, ty, tz);
-        consumer.addVertex(matrix, x4, y4, z4).setColor(r, g, b, a).setUv(0, v2)
-                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(tx, ty, tz);
+    private void renderStratum(VertexConsumer consumer, int light, int color, float x, float y, float z,
+                               float sx, float sy, float sz) {
+        poseStack.pushPose();
+        poseStack.translate(x, y, z);
+        renderCube(consumer, light, color, sx, sy, sz);
+        poseStack.popPose();
     }
+
+    private static int cutCount(float size) {
+        return Math.max(1, Math.min(4, (int) (size / 0.42F)));
+    }
+
+    private static int shade(int color, float factor) {
+        int a = (color >>> 24) & 0xFF;
+        int r = Math.max(0, Math.min(255, Math.round(((color >> 16) & 0xFF) * factor)));
+        int g = Math.max(0, Math.min(255, Math.round(((color >> 8) & 0xFF) * factor)));
+        int b = Math.max(0, Math.min(255, Math.round((color & 0xFF) * factor)));
+        return (a << 24) | (r << 16) | (g << 8) | b;
+    }
+
 }

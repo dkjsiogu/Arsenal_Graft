@@ -7,6 +7,16 @@ import java.util.Collection;
 public final class BodySignalLink {
     private BodySignalLink() {}
 
+    public static boolean supportsStableRelay(@Nonnull Collection<ModificationBodyProfile> profiles,
+                                              @Nonnull BodySignal listened,
+                                              @Nonnull Collection<BodySignal> signals) {
+        if (signals.isEmpty() || signals.stream().anyMatch(signal -> signal.lifecycle() != BodySignalLifecycle.STATE)) {
+            return false;
+        }
+        return PlayerBodySignalRuntime.hasActiveSignalContract(profiles, listened,
+                signals.toArray(BodySignal[]::new));
+    }
+
     public static int relayStates(@Nonnull BodySignalNetwork source,
                                   @Nonnull BodySignalNetwork target,
                                   @Nonnull Collection<BodySignal> signals,

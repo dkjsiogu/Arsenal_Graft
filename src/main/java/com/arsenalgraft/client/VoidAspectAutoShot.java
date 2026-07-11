@@ -947,8 +947,8 @@ public final class VoidAspectAutoShot {
         mc.options.hideGui = true;
         mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
         mc.options.fov().set(55);
-        double[] lateralOffsets = {0.0, 0.24, 0.54, 0.86, 1.04, 0.88, 0.58, 0.30, 0.10};
-        float[] yawOffsets = {0.0f, 10.0f, 26.0f, 42.0f, 28.0f, 12.0f, -4.0f, -12.0f, -6.0f};
+        double[] lateralOffsets = {0.0, 0.24, 0.54, 0.86, 1.04, 0.88, 0.58, 0.30, 0.10, 0.42};
+        float[] yawOffsets = {0.0f, 10.0f, 26.0f, 42.0f, 28.0f, 12.0f, -4.0f, -12.0f, -6.0f, 32.0f};
         int clamped = Math.max(0, Math.min(step, lateralOffsets.length - 1));
         double yawRad = Math.toRadians(VALIDATION_BODY_YAW);
         double rightX = -Math.cos(yawRad);
@@ -961,6 +961,21 @@ public final class VoidAspectAutoShot {
                 VALIDATION_BASE_Z + 0.5 + rightZ * lateral,
                 yaw,
                 VALIDATION_PITCH);
+        recordValidationMotionImpulse(mc, lateralOffsets, yawOffsets, clamped);
+    }
+
+    private static void recordValidationMotionImpulse(Minecraft mc, double[] lateralOffsets,
+                                                      float[] yawOffsets, int step) {
+        if (step <= 0 || mc.getSingleplayerServer() == null || mc.player == null) {
+            return;
+        }
+        ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+        if (serverPlayer == null) {
+            return;
+        }
+        double horizontalDelta = Math.abs(lateralOffsets[step] - lateralOffsets[step - 1]);
+        double yawDelta = Math.abs(yawOffsets[step] - yawOffsets[step - 1]);
+        PlayerBodySignalRuntime.recordMotionImpulse(serverPlayer, horizontalDelta, yawDelta, "motion");
     }
 
     private static void moveValidationPlayer(Minecraft mc, double x, double y, double z, float yaw, float pitch) {

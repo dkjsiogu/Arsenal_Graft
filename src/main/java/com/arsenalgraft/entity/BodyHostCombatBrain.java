@@ -3,6 +3,7 @@ package com.arsenalgraft.entity;
 import com.arsenalgraft.body.BodyControlMode;
 import com.arsenalgraft.body.BodyHostProfile;
 import com.arsenalgraft.body.BodySignal;
+import com.arsenalgraft.body.BodySignalLink;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
@@ -10,6 +11,7 @@ import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 /** Signal-level combat stance driver for non-player Body hosts. */
@@ -18,6 +20,8 @@ public final class BodyHostCombatBrain {
     private static final String SENSOR_SOURCE = "body_host_sensor";
     private static final String VIBRATION_SOURCE = "body_host_vibration";
     private static final String NEURAL_LINK_SOURCE = "neural_link";
+    private static final List<BodySignal> NEURAL_LINK_SIGNALS =
+            List.of(BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE);
 
     private BodyHostCombatBrain() {
     }
@@ -48,7 +52,7 @@ public final class BodyHostCombatBrain {
         double stanceStrength = localTargetAvailable || linkedTargetAvailable ? 1.0 : 0.25;
         network.setState(BodySignal.COMBAT_STANCE, stanceStrength, AI_SOURCE, host.type().id());
         if (!localTargetAvailable && !linkedTargetAvailable) {
-            return new Result(stanceStrength, false, 0, 0, 0, 0);
+            return new Result(stanceStrength, false, 0, 0, 0);
         }
 
         boolean targetLocked = false;
@@ -90,14 +94,12 @@ public final class BodyHostCombatBrain {
         }
 
         int secondaryAttacks = 0;
-        double storedImpact = 0.0;
         if (attackRequests > 0 && PlayerBodySignalRuntime.hasActiveSignalContract(profiles,
                 BodySignal.ATTACK_REQUEST, BodySignal.SECONDARY_ATTACK, BodySignal.HEAT)) {
             secondaryAttacks = Math.max(1, countAttackActuators(profiles));
-            storedImpact = PlayerBodySignalRuntime.recordSecondaryAttack(network, secondaryAttacks, effectiveTarget);
         }
 
-        return new Result(stanceStrength, targetLocked, castRequests, attackRequests, secondaryAttacks, storedImpact);
+        return new Result(stanceStrength, targetLocked, castRequests, attackRequests, secondaryAttacks);
     }
 
     private static boolean hasTarget(@Nullable String targetSubject) {
@@ -148,8 +150,7 @@ public final class BodyHostCombatBrain {
 
     private static Optional<String> linkedTargetSubject(BodySignalNetwork network,
                                                         Collection<ModificationBodyProfile> profiles) {
-        if (!PlayerBodySignalRuntime.hasActiveSignalContract(profiles, BodySignal.TARGET_LOCK,
-                BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE)) {
+        if (!BodySignalLink.supportsStableRelay(profiles, BodySignal.TARGET_LOCK, NEURAL_LINK_SIGNALS)) {
             return Optional.empty();
         }
         return network.read(BodySignal.TARGET_LOCK)
@@ -170,11 +171,10 @@ public final class BodyHostCombatBrain {
             boolean targetLocked,
             int castRequests,
             int attackRequests,
-            int secondaryAttacks,
-            double storedImpactConsumed
+            int secondaryAttacks
     ) {
         public static Result idle() {
-            return new Result(0.0, false, 0, 0, 0, 0.0);
+            return new Result(0.0, false, 0, 0, 0);
         }
 
         public boolean acted() {

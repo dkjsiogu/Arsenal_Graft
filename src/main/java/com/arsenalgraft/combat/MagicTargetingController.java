@@ -14,12 +14,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -34,7 +28,6 @@ import java.util.concurrent.ConcurrentHashMap;
 /** 服务端魔法目标演算：为虚相施法提供锁定、AOE 分配和朝向。 */
 public final class MagicTargetingController {
     private static final int MIN_REQUEST_INTERVAL = 1;
-    private static final int MAX_LINE_OF_SIGHT_CHECKS = 16;
     private static final int TARGET_STATE_TICKS = 30;
     private static final Map<UUID, Long> LAST_REQUEST_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> CAST_DOWN_STATES = new ConcurrentHashMap<>();
@@ -281,66 +274,15 @@ public final class MagicTargetingController {
     @Nullable
     private static LivingEntity findLockCandidate(ServerPlayer player, MagicTargetingComponent component,
                                                   int preferredTargetId) {
-        double range = Math.max(1.0, component.getMaxTargetDistance());
-        Entity preferred = preferredTargetId >= 0 ? player.serverLevel().getEntity(preferredTargetId) : null;
-        if (preferred instanceof LivingEntity living
-                && isValidTarget(player, living, component, range, true)) {
-            return living;
-        }
-
-        return findTargetsAroundPlayer(player, component, preferredTargetId).stream()
-                .min(Comparator.comparingDouble(target -> crosshairScore(player, target)))
-                .orElse(null);
+        return CombatTargeting.findLockCandidate(player, preferredTargetId,
+                CombatTargeting.forMagic(component));
     }
 
     private static List<LivingEntity> findTargetsAroundPlayer(ServerPlayer player,
                                                               MagicTargetingComponent component,
                                                               int preferredTargetId) {
-        double range = Math.max(1.0, component.getMaxTargetDistance());
-        AABB searchBox = player.getBoundingBox().inflate(range);
-        List<LivingEntity> entities = player.level().getEntitiesOfClass(
-                LivingEntity.class,
-                searchBox,
-                entity -> isValidTarget(player, entity, component, range, false)
-        );
-
-        return entities.stream()
-                .sorted(Comparator.comparingDouble(target -> targetScore(player, target, preferredTargetId)))
-                .limit(MAX_LINE_OF_SIGHT_CHECKS)
-                .filter(target -> hasSoftLineOfSight(player, target))
-                .toList();
-    }
-
-    private static boolean isValidTarget(ServerPlayer player, LivingEntity target,
-                                         MagicTargetingComponent component, double range,
-                                         boolean requireLineOfSight) {
-        if (target == player || !target.isAlive() || target.isSpectator() || !target.isPickable()) {
-            return false;
-        }
-        if (target.isAlliedTo(player) || target.isPassengerOfSameVehicle(player)) {
-            return false;
-        }
-        if (player.distanceToSqr(target) > range * range) {
-            return false;
-        }
-        if (requireLineOfSight && !hasSoftLineOfSight(player, target)) {
-            return false;
-        }
-
-        if (target instanceof Player targetPlayer) {
-            return component.canTargetPlayers()
-                    && !targetPlayer.isCreative()
-                    && !targetPlayer.isSpectator()
-                    && player.canHarmPlayer(targetPlayer);
-        }
-
-        if (target instanceof Enemy) {
-            return true;
-        }
-        if (target instanceof Mob mob && mob.getTarget() == player) {
-            return true;
-        }
-        return component.canTargetNeutralMobs();
+        return CombatTargeting.findTargetsAroundPlayer(player, preferredTargetId,
+                CombatTargeting.forMagic(component));
     }
 
     private static List<Integer> orderedBookSlots(VoidAspectAccess.Instance instance) {
@@ -352,62 +294,6 @@ public final class MagicTargetingController {
         }
         order.sort(Comparator.comparingInt(i -> i == selected ? -1 : Math.floorMod(i - selected, slots.size())));
         return order.stream().map(slots::get).toList();
-    }
-
-    private static double targetScore(ServerPlayer player, LivingEntity target, int preferredTargetId) {
-        double score = player.distanceToSqr(target);
-        if (target.getId() == preferredTargetId) {
-            score -= 144.0;
-        }
-        if (target == player.getLastHurtMob()) {
-            score -= 24.0;
-        }
-        if (target.getLastHurtByMob() == player) {
-            score -= 12.0;
-        }
-        if (target instanceof Enemy) {
-            score -= 6.0;
-        }
-        return score;
-    }
-
-    /**
-     * 多点软 LOS:先走原版单射线快路;失败则对目标包围盒多个采样点各打一条射线,
-     * 任一无遮挡即视为可见。修复"目标眼睛恰被一格边缘/树叶挡住→整体被判不可见"的间歇性丢目标。
-     */
-    private static boolean hasSoftLineOfSight(ServerPlayer player, LivingEntity target) {
-        if (player.hasLineOfSight(target)) {
-            return true;
-        }
-        Vec3 eyes = player.getEyePosition();
-        AABB box = target.getBoundingBox();
-        Vec3 center = box.getCenter();
-        Vec3[] samples = {
-                center,
-                new Vec3(center.x, box.maxY - 0.1, center.z),
-                new Vec3(center.x, box.minY + 0.1, center.z),
-                new Vec3(box.minX, center.y, box.minZ),
-                new Vec3(box.maxX, center.y, box.maxZ),
-        };
-        for (Vec3 sample : samples) {
-            if (player.level().clip(new ClipContext(eyes, sample,
-                    ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private static double crosshairScore(ServerPlayer player, LivingEntity target) {
-        Vec3 eyes = player.getEyePosition(1.0F);
-        Vec3 view = player.getViewVector(1.0F).normalize();
-        Vec3 toTarget = target.getBoundingBox().getCenter().subtract(eyes);
-        double distance = Math.max(0.001, toTarget.length());
-        double alignment = view.dot(toTarget.scale(1.0 / distance));
-        if (alignment <= 0.0) {
-            return Double.MAX_VALUE;
-        }
-        return (1.0 - alignment) * 1024.0 + distance * 0.05;
     }
 
     private static void faceTargetServerOnly(ServerPlayer player, LivingEntity target) {

@@ -3,7 +3,9 @@ package com.arsenalgraft.client.rift;
 import com.arsenalgraft.ArsenalGraft;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -12,35 +14,61 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.Map;
 
 /** Client-side cache for rift core JSON assets. */
 final class RiftCorePartLibrary {
+    static final String MAGIC_CORE_MODULAR_SKELETON = "magic_core_modular_skeleton";
+
     private static final ResourceLocation DEFAULT_CORES =
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "rift_core/cores/default.json");
 
     private static ResourceManager loadedFrom;
-    private static Library library = new Library(Map.of(), Map.of());
+    private static Library library = new Library(Map.of(), Map.of(), Map.of(), Map.of());
 
     private RiftCorePartLibrary() {
     }
 
     static void clearCache() {
         loadedFrom = null;
-        library = new Library(Map.of(), Map.of());
+        library = new Library(Map.of(), Map.of(), Map.of(), Map.of());
     }
 
-    static void render(com.arsenalgraft.rift.RiftRitualRoute.VisualSide side, RiftCuboidRenderer boxes) {
+    static void render(com.arsenalgraft.rift.RiftRitualRoute.VisualSide side,
+                       PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         RiftCorePartTemplate.Core core = library().cores().get(side);
         if (core == null) {
             ArsenalGraft.LOGGER.error("Missing rift core part asset: {}", side);
             return;
         }
-        core.render(boxes);
+        core.render(poseStack, buffer, packedLight);
+    }
+
+    /**
+     * 方向③:渲染单个 modular resource(如 single_rune_pylon)。
+     * 用于 runClientModularResourcePreview 实机里程碑验证,只画指定资源的 cuboid,不叠加整座核心动态层。
+     */
+    static void renderModularResource(String name,
+                                      PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        RiftCorePartTemplate.Core core = library().modularResources().get(name);
+        if (core == null) {
+            ArsenalGraft.LOGGER.warn("Missing modular resource: {}", name);
+            return;
+        }
+        core.render(poseStack, buffer, packedLight);
+    }
+
+    static void renderMagicModularCore(PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        renderModularResource(MAGIC_CORE_MODULAR_SKELETON, poseStack, buffer, packedLight);
     }
 
     static RiftCoreModelValidation.Metrics metrics(com.arsenalgraft.rift.RiftRitualRoute.VisualSide side) {
         return library().metrics().get(side);
+    }
+
+    static RiftCoreModelValidation.Metrics magicModularCoreMetrics() {
+        return library().modularMetrics().get(MAGIC_CORE_MODULAR_SKELETON);
     }
 
     private static Library library() {
@@ -68,18 +96,26 @@ final class RiftCorePartLibrary {
                         RiftCorePartTemplate.Core> entry : loaded.entrySet()) {
                     loadedMetrics.put(entry.getKey(), RiftCoreModelValidation.metrics(entry.getValue()));
                 }
-                ArsenalGraft.LOGGER.info("Loaded rift core part assets {}: {} sides",
-                        DEFAULT_CORES, loaded.size());
-                return new Library(loaded, Map.copyOf(loadedMetrics));
+                Map<String, RiftCorePartTemplate.Core> modular =
+                        RiftCorePartTemplate.parseModularResources(root);
+                Map<String, RiftCoreModelValidation.Metrics> modularMetrics = new HashMap<>();
+                for (Map.Entry<String, RiftCorePartTemplate.Core> entry : modular.entrySet()) {
+                    modularMetrics.put(entry.getKey(), RiftCoreModelValidation.metrics(entry.getValue()));
+                }
+                ArsenalGraft.LOGGER.info("Loaded rift core part assets {}: {} sides, {} modular resources",
+                        DEFAULT_CORES, loaded.size(), modular.size());
+                return new Library(loaded, Map.copyOf(loadedMetrics), modular, Map.copyOf(modularMetrics));
             }
         } catch (Exception ex) {
             ArsenalGraft.LOGGER.error("Failed to load rift core part assets: {}", DEFAULT_CORES, ex);
-            return new Library(Map.of(), Map.of());
+            return new Library(Map.of(), Map.of(), Map.of(), Map.of());
         }
     }
 
     private record Library(
             Map<com.arsenalgraft.rift.RiftRitualRoute.VisualSide, RiftCorePartTemplate.Core> cores,
-            Map<com.arsenalgraft.rift.RiftRitualRoute.VisualSide, RiftCoreModelValidation.Metrics> metrics) {
+            Map<com.arsenalgraft.rift.RiftRitualRoute.VisualSide, RiftCoreModelValidation.Metrics> metrics,
+            Map<String, RiftCorePartTemplate.Core> modularResources,
+            Map<String, RiftCoreModelValidation.Metrics> modularMetrics) {
     }
 }

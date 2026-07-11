@@ -91,6 +91,14 @@ public class BodySignalNetwork {
         decayingStates.entrySet().removeIf(entry -> entry.getValue().strength() <= 0.0);
     }
 
+    /** Same as {@link #endTick(double)} but each decaying signal decays at its own rate. */
+    public void endTick(@Nonnull java.util.function.ToDoubleFunction<BodySignal> decayFor) {
+        pulses.clear();
+        decayingStates.replaceAll((signal, value) ->
+                value.withStrength(value.strength() - Math.max(0.0, decayFor.applyAsDouble(signal))));
+        decayingStates.entrySet().removeIf(entry -> entry.getValue().strength() <= 0.0);
+    }
+
     private static void requireLifecycle(BodySignal signal, BodySignalLifecycle expected) {
         if (signal.lifecycle() != expected) {
             throw new IllegalArgumentException(signal.id() + " is " + signal.lifecycle() + ", not " + expected);

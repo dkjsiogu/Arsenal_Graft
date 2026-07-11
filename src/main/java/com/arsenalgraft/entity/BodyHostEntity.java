@@ -11,6 +11,11 @@ import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
+import com.arsenalgraft.body.organ.BodyContext;
+import com.arsenalgraft.body.organ.BodyTickPhase;
+import com.arsenalgraft.body.organ.BodyTickPipeline;
+import com.arsenalgraft.combat.CombatTargeting;
+import com.arsenalgraft.combat.StoredImpactFollowUp;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -28,7 +33,6 @@ import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
-import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
@@ -44,7 +48,6 @@ public class BodyHostEntity extends PathfinderMob {
     private static final double NEURAL_LINK_RANGE = 16.0D;
     private static final double AUTONOMY_MELEE_RANGE_SQR = 6.25D;
     private static final double AUTONOMY_NAVIGATION_SPEED = 1.0D;
-    private static final double SIGNAL_DECAY_PER_TICK = 0.25D;
     private static final int RELAY_VISUAL_INTERVAL_TICKS = 8;
     private static final int RELAY_VISUAL_LINGER_TICKS = 18;
     private static final int COMBAT_VISUAL_LINGER_TICKS = 28;
@@ -137,26 +140,29 @@ public class BodyHostEntity extends PathfinderMob {
     }
 
     private void tickAutonomousCombat(ServerLevel level) {
-        signalNetwork.endTick(SIGNAL_DECAY_PER_TICK);
-        refreshInstalledLoad();
         Collection<ModificationBodyProfile> profiles = modificationInventory.activeProfiles();
+        BodyContext context = BodyTickPipeline.contextForHost(signalNetwork, profiles, bodyHostProfile(),
+                this, level.getGameTime());
+        BodyTickPipeline.decayBody(context);
+        BodyTickPipeline.tickPhase(context, BodyTickPhase.SENSE);
         relayNearbyPlayerSignals(level, profiles);
 
-        LivingEntity target = selectAutonomyTarget(level, profiles);
+        LivingEntity target = selectAutonomyTarget(profiles);
         String subject = target != null ? PlayerBodySignalRuntime.subject(target) : null;
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(signalNetwork,
                 profiles, bodyHostProfile(), subject, threatScore(target));
+        double storedImpactConsumed = 0.0D;
         if (target != null && result.acted()) {
             markCombatVisual(target);
             setTarget(target);
             getLookControl().setLookAt(target, 30.0F, 30.0F);
             if (result.attackRequests() > 0 || result.secondaryAttacks() > 0) {
                 getNavigation().moveTo(target, AUTONOMY_NAVIGATION_SPEED);
-                strikeIfInRange(target);
+                storedImpactConsumed = strikeIfInRange(target, result);
             }
         }
-        PlayerBodySignalRuntime.applyRuntimeGovernors(signalNetwork, modificationInventory.activeProfiles());
-        logAutonomySnapshot(level, target, result);
+        BodyTickPipeline.tickPhases(context, BodyTickPhase.HUB, BodyTickPhase.GOVERN);
+        logAutonomySnapshot(level, target, result, storedImpactConsumed);
     }
 
     private void markCombatVisual(LivingEntity target) {
@@ -165,7 +171,7 @@ public class BodyHostEntity extends PathfinderMob {
     }
 
     private int relayNearbyPlayerSignals(ServerLevel level, Collection<ModificationBodyProfile> hostProfiles) {
-        if (!supportsNeuralRelay(hostProfiles)) {
+        if (!BodySignalLink.supportsStableRelay(hostProfiles, BodySignal.TARGET_LOCK, NEURAL_LINK_SIGNALS)) {
             return 0;
         }
         int copied = 0;
@@ -173,7 +179,7 @@ public class BodyHostEntity extends PathfinderMob {
         for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, searchBox,
                 player -> player.isAlive() && !player.isRemoved() && hasLineOfSight(player))) {
             Collection<ModificationBodyProfile> playerProfiles = PlayerBodySignalRuntime.activeProfiles(player);
-            if (!supportsNeuralRelay(playerProfiles)) {
+            if (!BodySignalLink.supportsStableRelay(playerProfiles, BodySignal.TARGET_LOCK, NEURAL_LINK_SIGNALS)) {
                 continue;
             }
             BodySignalNetwork playerNetwork = PlayerBodySignalRuntime.network(player);
@@ -234,47 +240,21 @@ public class BodyHostEntity extends PathfinderMob {
         return entityData.get(DATA_COMBAT_TARGET_ID);
     }
 
-    private static boolean supportsNeuralRelay(Collection<ModificationBodyProfile> profiles) {
-        return PlayerBodySignalRuntime.hasActiveSignalContract(profiles, BodySignal.TARGET_LOCK,
-                BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE);
-    }
-
     @Nullable
-    private LivingEntity selectAutonomyTarget(ServerLevel level, Collection<ModificationBodyProfile> profiles) {
+    private LivingEntity selectAutonomyTarget(Collection<ModificationBodyProfile> profiles) {
         boolean requireLineOfSight = !supportsVibrationHearing(profiles);
         LivingEntity current = getTarget();
-        if (isAutonomyTarget(current, requireLineOfSight)) {
+        if (CombatTargeting.isAutonomousHostileTarget(this, current,
+                AUTONOMY_SCAN_RANGE, requireLineOfSight)) {
             return current;
         }
-
-        AABB searchBox = getBoundingBox().inflate(AUTONOMY_SCAN_RANGE);
-        LivingEntity nearest = null;
-        double nearestDistance = Double.MAX_VALUE;
-        for (Monster candidate : level.getEntitiesOfClass(Monster.class, searchBox,
-                candidate -> isAutonomyTarget(candidate, requireLineOfSight))) {
-            double distance = distanceToSqr(candidate);
-            if (distance < nearestDistance) {
-                nearest = candidate;
-                nearestDistance = distance;
-            }
-        }
-        return nearest;
+        return CombatTargeting.findNearestAutonomousHostile(this,
+                AUTONOMY_SCAN_RANGE, requireLineOfSight);
     }
 
     private static boolean supportsVibrationHearing(Collection<ModificationBodyProfile> profiles) {
         return PlayerBodySignalRuntime.hasActiveSignalContract(profiles, BodySignal.COMBAT_STANCE,
                 BodySignal.VIBRATION_MAP, BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE);
-    }
-
-    private boolean isAutonomyTarget(@Nullable LivingEntity candidate, boolean requireLineOfSight) {
-        return candidate != null
-                && candidate != this
-                && candidate.isAlive()
-                && !candidate.isRemoved()
-                && !(candidate instanceof BodyHostEntity)
-                && !isAlliedTo(candidate)
-                && distanceToSqr(candidate) <= AUTONOMY_SCAN_RANGE * AUTONOMY_SCAN_RANGE
-                && (!requireLineOfSight || hasLineOfSight(candidate));
     }
 
     private double threatScore(@Nullable LivingEntity target) {
@@ -285,12 +265,19 @@ public class BodyHostEntity extends PathfinderMob {
         return Math.max(0.0D, Math.min(1.0D, 1.0D - distance / AUTONOMY_SCAN_RANGE));
     }
 
-    private void strikeIfInRange(LivingEntity target) {
+    private double strikeIfInRange(LivingEntity target, BodyHostCombatBrain.Result result) {
         if (distanceToSqr(target) > AUTONOMY_MELEE_RANGE_SQR || getAttackAnim(0.0F) > 0.0F) {
-            return;
+            return 0.0D;
         }
         swing(InteractionHand.MAIN_HAND);
-        doHurtTarget(target);
+        boolean hit = doHurtTarget(target);
+        if (!hit || result.secondaryAttacks() <= 0) {
+            return 0.0D;
+        }
+        double storedImpact = PlayerBodySignalRuntime.recordSecondaryAttack(signalNetwork,
+                result.secondaryAttacks(), PlayerBodySignalRuntime.subject(target), true);
+        StoredImpactFollowUp.applyDamage(this, target, storedImpact);
+        return storedImpact;
     }
 
     private void logNeuralLinkSnapshot(ServerLevel level, ServerPlayer player, int copied) {
@@ -311,7 +298,8 @@ public class BodyHostEntity extends PathfinderMob {
     }
 
     private void logAutonomySnapshot(ServerLevel level, @Nullable LivingEntity target,
-                                     BodyHostCombatBrain.Result result) {
+                                     BodyHostCombatBrain.Result result,
+                                     double storedImpactConsumed) {
         if (!Boolean.getBoolean("arsenalgraft.bodySignalDebug") || !result.acted()) {
             return;
         }
@@ -334,7 +322,7 @@ public class BodyHostEntity extends PathfinderMob {
                 signalNetwork.pulses(BodySignal.CAST_REQUEST).size(),
                 signalNetwork.pulses(BodySignal.ATTACK_REQUEST).size(),
                 signalNetwork.pulses(BodySignal.SECONDARY_ATTACK).size(),
-                result.storedImpactConsumed(),
+                storedImpactConsumed,
                 signalNetwork.read(BodySignal.SPELL_SIGNATURE).map(BodySignalValue::strength).orElse(0.0),
                 signalNetwork.read(BodySignal.HEAT).map(BodySignalValue::strength).orElse(0.0),
                 signalNetwork.read(BodySignal.ARCANE_PRESSURE).map(BodySignalValue::strength).orElse(0.0),

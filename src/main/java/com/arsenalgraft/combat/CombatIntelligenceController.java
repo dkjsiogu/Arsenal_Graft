@@ -4,6 +4,10 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.GripType;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
+import com.arsenalgraft.body.event.BodyAttackEvents;
+import com.arsenalgraft.body.event.BodyEvent;
+import com.arsenalgraft.body.organ.BodyContext;
+import com.arsenalgraft.body.organ.BodyTickPipeline;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache.WeaponSlotInfo;
@@ -14,17 +18,11 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,9 +33,6 @@ public final class CombatIntelligenceController {
     private static final int MAIN_HAND_SLOT_INDEX = -1000;
     private static final String MAIN_HAND_MODIFICATION_ID = "player_mainhand";
     private static final int MIN_REQUEST_INTERVAL = 1;
-    private static final int MAX_LINE_OF_SIGHT_CHECKS = 16;
-    private static final float STORED_IMPACT_DAMAGE_MULTIPLIER = 1.5F;
-    private static final float MAX_STORED_IMPACT_DAMAGE = 12.0F;
     private static final Map<UUID, Long> LAST_REQUEST_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> ATTACK_DOWN_STATES = new ConcurrentHashMap<>();
     private static final Map<UUID, LockState> LOCK_STATES = new ConcurrentHashMap<>();
@@ -114,10 +109,12 @@ public final class CombatIntelligenceController {
         if (autoAttack.getTargetMode() == AutoAttackComponent.TargetMode.LOCK) {
             LivingEntity target = resolveLockTarget(player, autoAttack, signalPreferredTargetId, attackDown);
             if (target != null) {
-                PlayerBodySignalRuntime.recordAttackRequest(player, target, readyWeapons.size());
+                BodyContext context = BodyTickPipeline.contextFor(player);
+                BodyEvent event = BodyAttackEvents.begin(context, readyWeapons.size(),
+                        PlayerBodySignalRuntime.subject(target));
                 AttackExecutionResult result = executeAssignments(player, autoAttack,
                         List.of(new AttackAssignment(target, readyWeapons)), currentTick);
-                double storedImpact = PlayerBodySignalRuntime.recordSecondaryAttack(player, target,
+                double storedImpact = BodyAttackEvents.resolve(context, event,
                         result.attackCount(), result.canConsumeStoredImpact());
                 applyStoredImpactDamage(player, result.firstTarget(), storedImpact);
                 PlayerBodySignalRuntime.logSnapshot(player, "combat_intelligence_lock");
@@ -140,12 +137,11 @@ public final class CombatIntelligenceController {
         List<AttackAssignment> attackAssignments = assignments.entrySet().stream()
                 .map(entry -> new AttackAssignment(entry.getKey(), entry.getValue()))
                 .toList();
-        for (AttackAssignment assignment : attackAssignments) {
-            PlayerBodySignalRuntime.recordAttackRequest(player, assignment.target(), assignment.weapons().size());
-        }
+        BodyContext context = BodyTickPipeline.contextFor(player);
+        BodyEvent event = BodyAttackEvents.begin(context, readyWeapons.size(),
+                PlayerBodySignalRuntime.subject(attackAssignments.getFirst().target()));
         AttackExecutionResult result = executeAssignments(player, autoAttack, attackAssignments, currentTick);
-        LivingEntity signalTarget = result.firstTarget() != null ? result.firstTarget() : attackAssignments.getFirst().target();
-        double storedImpact = PlayerBodySignalRuntime.recordSecondaryAttack(player, signalTarget,
+        double storedImpact = BodyAttackEvents.resolve(context, event,
                 result.attackCount(), result.canConsumeStoredImpact());
         applyStoredImpactDamage(player, result.firstTarget(), storedImpact);
         PlayerBodySignalRuntime.logSnapshot(player, "combat_intelligence_aoe");
@@ -287,96 +283,14 @@ public final class CombatIntelligenceController {
     @Nullable
     private static LivingEntity findLockCandidate(ServerPlayer player, AutoAttackComponent autoAttack,
                                                   int preferredTargetId) {
-        double range = Math.max(1.0, autoAttack.getMaxTargetDistance());
-        Entity preferred = preferredTargetId >= 0 ? player.serverLevel().getEntity(preferredTargetId) : null;
-        if (preferred instanceof LivingEntity living
-                && isValidTarget(player, living, autoAttack, range, true)) {
-            return living;
-        }
-
-        return findTargetsAroundPlayer(player, autoAttack, preferredTargetId).stream()
-                .min(Comparator.comparingDouble(target -> crosshairScore(player, target)))
-                .orElse(null);
+        return CombatTargeting.findLockCandidate(player, preferredTargetId,
+                CombatTargeting.forMechanical(autoAttack));
     }
 
     private static List<LivingEntity> findTargetsAroundPlayer(ServerPlayer player, AutoAttackComponent autoAttack,
                                                               int preferredTargetId) {
-        double range = Math.max(1.0, autoAttack.getMaxTargetDistance());
-        AABB searchBox = player.getBoundingBox().inflate(range);
-        List<LivingEntity> entities = player.level().getEntitiesOfClass(
-                LivingEntity.class,
-                searchBox,
-                entity -> isValidTarget(player, entity, autoAttack, range, false)
-        );
-
-        return entities.stream()
-                .sorted(Comparator.comparingDouble(target -> targetScore(player, target, preferredTargetId)))
-                .limit(MAX_LINE_OF_SIGHT_CHECKS)
-                .filter(player::hasLineOfSight)
-                .toList();
-    }
-
-    private static boolean isValidTarget(ServerPlayer player, LivingEntity target,
-                                         AutoAttackComponent autoAttack, double range,
-                                         boolean requireLineOfSight) {
-        if (target == player || !target.isAlive() || target.isSpectator() || !target.isPickable()) {
-            return false;
-        }
-        if (target.isAlliedTo(player) || target.isPassengerOfSameVehicle(player)) {
-            return false;
-        }
-        if (player.distanceToSqr(target) > range * range) {
-            return false;
-        }
-        if (requireLineOfSight && !player.hasLineOfSight(target)) {
-            return false;
-        }
-
-        if (target instanceof Player targetPlayer) {
-            return autoAttack.canTargetPlayers()
-                    && !targetPlayer.isCreative()
-                    && !targetPlayer.isSpectator()
-                    && player.canHarmPlayer(targetPlayer);
-        }
-
-        if (target instanceof Enemy) {
-            return true;
-        }
-
-        if (target instanceof Mob mob && mob.getTarget() == player) {
-            return true;
-        }
-
-        return autoAttack.canTargetNeutralMobs();
-    }
-
-    private static double targetScore(ServerPlayer player, LivingEntity target, int preferredTargetId) {
-        double score = player.distanceToSqr(target);
-        if (target.getId() == preferredTargetId) {
-            score -= 64.0;
-        }
-        if (target == player.getLastHurtMob()) {
-            score -= 16.0;
-        }
-        if (target.getLastHurtByMob() == player) {
-            score -= 8.0;
-        }
-        if (target instanceof Enemy) {
-            score -= 4.0;
-        }
-        return score;
-    }
-
-    private static double crosshairScore(ServerPlayer player, LivingEntity target) {
-        Vec3 eyes = player.getEyePosition(1.0F);
-        Vec3 view = player.getViewVector(1.0F).normalize();
-        Vec3 toTarget = target.getBoundingBox().getCenter().subtract(eyes);
-        double distance = Math.max(0.001, toTarget.length());
-        double alignment = view.dot(toTarget.scale(1.0 / distance));
-        if (alignment <= 0.0) {
-            return Double.MAX_VALUE;
-        }
-        return (1.0 - alignment) * 1024.0 + distance * 0.05;
+        return CombatTargeting.findTargetsAroundPlayer(player, preferredTargetId,
+                CombatTargeting.forMechanical(autoAttack));
     }
 
     private static AttackExecutionResult executeAssignments(ServerPlayer player, AutoAttackComponent autoAttack,
@@ -460,21 +374,9 @@ public final class CombatIntelligenceController {
         return new AttackExecutionResult(attackCount, mechanicalAttack, firstTarget);
     }
 
-    private static void applyStoredImpactDamage(ServerPlayer player, @Nullable LivingEntity target,
-                                                double storedImpact) {
-        if (target == null || !target.isAlive() || storedImpact <= 0.0) {
-            return;
-        }
-        float bonusDamage = (float) Math.min(MAX_STORED_IMPACT_DAMAGE,
-                storedImpact * STORED_IMPACT_DAMAGE_MULTIPLIER);
-        MultiWeaponAttackHandler.runSecondaryAttack(player, () -> {
-            try (VanillaSecondaryAttackExecutor.ConcurrentDamageWindow damageWindow =
-                         VanillaSecondaryAttackExecutor.ConcurrentDamageWindow.capture(target)) {
-                damageWindow.openHit();
-                target.hurt(player.damageSources().playerAttack(player), bonusDamage);
-                damageWindow.captureHitResult();
-            }
-        });
+    static void applyStoredImpactDamage(ServerPlayer player, @Nullable LivingEntity target,
+                                        double storedImpact) {
+        StoredImpactFollowUp.applyDamage(player, target, storedImpact);
     }
 
     private record AttackAssignment(LivingEntity target, List<WeaponSlotInfo> weapons) {

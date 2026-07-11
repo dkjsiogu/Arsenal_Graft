@@ -3,6 +3,9 @@ package com.arsenalgraft.body;
 import com.arsenalgraft.api.SlotType;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
@@ -67,6 +70,37 @@ class BodyHostProfileTest {
     }
 
     @Test
+    void signalLinkOwnsRelayEndpointContract() {
+        ModificationBodyProfile relay = profile(
+                List.of(BodySignal.TARGET_LOCK),
+                List.of(BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE));
+        ModificationBodyProfile incomplete = profile(
+                List.of(BodySignal.TARGET_LOCK),
+                List.of(BodySignal.TARGET_LOCK));
+
+        assertTrue(BodySignalLink.supportsStableRelay(List.of(relay), BodySignal.TARGET_LOCK,
+                List.of(BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE)));
+        assertFalse(BodySignalLink.supportsStableRelay(List.of(incomplete), BodySignal.TARGET_LOCK,
+                List.of(BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE)));
+        assertFalse(BodySignalLink.supportsStableRelay(List.of(relay), BodySignal.TARGET_LOCK,
+                List.of(BodySignal.TARGET_LOCK, BodySignal.CAST_REQUEST)));
+    }
+
+    @Test
+    void hostRelayCallersUseSharedRelayContractGate() throws Exception {
+        Path project = Path.of(System.getProperty("arsenalgraft.projectDir", "."));
+        String host = Files.readString(project.resolve(
+                "src/main/java/com/arsenalgraft/entity/BodyHostEntity.java"), StandardCharsets.UTF_8);
+        String brain = Files.readString(project.resolve(
+                "src/main/java/com/arsenalgraft/entity/BodyHostCombatBrain.java"), StandardCharsets.UTF_8);
+
+        assertTrue(host.contains("BodySignalLink.supportsStableRelay"));
+        assertTrue(brain.contains("BodySignalLink.supportsStableRelay"));
+        assertFalse(host.contains("supportsNeuralRelay"));
+        assertFalse(brain.contains("hasActiveSignalContract(profiles, BodySignal.TARGET_LOCK"));
+    }
+
+    @Test
     void installedLoadRefreshCanUseNonPlayerHostCapacity() {
         BodySignalNetwork network = new BodySignalNetwork();
         ModificationBodyProfile heavyArcane = profile(Map.of(BodyResource.ARCANE_STABILITY, 14));
@@ -74,6 +108,18 @@ class BodyHostProfileTest {
         PlayerBodySignalRuntime.refreshInstalledLoad(network, List.of(heavyArcane), BodyHostProfile.MAGIC_GOLEM);
 
         assertFalse(network.has(BodySignal.ARCANE_PRESSURE));
+    }
+
+    private static ModificationBodyProfile profile(List<BodySignal> listens, List<BodySignal> outputs) {
+        return new ModificationBodyProfile(
+                BodyRoute.GENERAL,
+                BodyStage.MID,
+                BodyOrganRole.SUPPORT,
+                Map.of(BodyResource.NEURAL_CAPACITY, 1),
+                Map.of(),
+                listens,
+                outputs
+        );
     }
 
     private static ModificationBodyProfile profile(Map<BodyResource, Integer> resources) {

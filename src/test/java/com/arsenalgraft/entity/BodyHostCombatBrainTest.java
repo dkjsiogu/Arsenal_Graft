@@ -56,7 +56,7 @@ class BodyHostCombatBrainTest {
     }
 
     @Test
-    void mechanicalHostCombatStanceChainsTargetLockIntoAttackSignals() {
+    void mechanicalHostCombatStanceChainsTargetLockIntoAttackIntent() {
         BodySignalNetwork network = new BodySignalNetwork();
 
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
@@ -68,9 +68,8 @@ class BodyHostCombatBrainTest {
         assertEquals(1, result.attackRequests());
         assertEquals(1, result.secondaryAttacks());
         assertEquals(1, network.pulses(BodySignal.ATTACK_REQUEST).size());
-        assertEquals(1, network.pulses(BodySignal.SECONDARY_ATTACK).size());
-        assertEquals("entity:77", network.pulses(BodySignal.SECONDARY_ATTACK).getFirst().subject());
-        assertEquals(1.0, network.read(BodySignal.HEAT).orElseThrow().strength());
+        assertEquals(0, network.pulses(BodySignal.SECONDARY_ATTACK).size());
+        assertFalse(network.has(BodySignal.HEAT));
     }
 
     @Test
@@ -88,8 +87,24 @@ class BodyHostCombatBrainTest {
         assertEquals(0.65, network.read(BodySignal.VIBRATION_MAP).orElseThrow().strength());
         assertEquals(0.35, network.read(BodySignal.NEURAL_OVERLOAD).orElseThrow().strength(), 0.0001);
         assertEquals(1, network.pulses(BodySignal.ATTACK_REQUEST).size());
-        assertEquals(1, network.pulses(BodySignal.SECONDARY_ATTACK).size());
-        assertEquals(1.0, network.read(BodySignal.HEAT).orElseThrow().strength());
+        assertEquals(1, result.secondaryAttacks());
+        assertEquals(0, network.pulses(BodySignal.SECONDARY_ATTACK).size());
+        assertFalse(network.has(BodySignal.HEAT));
+    }
+
+    @Test
+    void mechanicalHostDoesNotConsumeStoredImpactBeforeARealHit() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        network.addDecayingState(BodySignal.STORED_IMPACT, 2.25, "kinetic_reservoir", "entity:77");
+
+        BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
+                List.of(sensor(), combatIntelligence(), mechanicalArm()),
+                BodyHostProfile.MECHANICAL_AUTOMATON, "entity:77", 1.0);
+
+        assertTrue(result.acted());
+        assertEquals(1, result.secondaryAttacks());
+        assertEquals(2.25, network.read(BodySignal.STORED_IMPACT).orElseThrow().strength());
+        assertEquals(0, network.pulses(BodySignal.SECONDARY_ATTACK).size());
     }
 
     @Test

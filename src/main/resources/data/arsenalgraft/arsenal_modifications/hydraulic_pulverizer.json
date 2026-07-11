@@ -1,0 +1,28 @@
+{
+  "displayName": "液压粉碎肢",
+  "description": "把机械臂的能量输出表达到挖掘上：破开一块方块时，同一份输出震碎周围岩层并倾泻热量",
+  "slotType": "HAND",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    { "item": "minecraft:piston", "count": 1 },
+    { "item": "minecraft:iron_ingot", "count": 4 },
+    { "item": "minecraft:redstone", "count": 4 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "structural_load": 3,
+      "neural_capacity": 1
+    },
+    "listens": [],
+    "outputs": [
+      "kinetic_output",
+      "heat"
+    ]
+  },
+  "components": []
+}

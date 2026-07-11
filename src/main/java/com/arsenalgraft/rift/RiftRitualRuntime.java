@@ -36,6 +36,8 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class RiftRitualRuntime {
     private static final String BACKLASH_ATTACKER_TAG = ArsenalGraft.MODID + "_rift_autoshot_backlash";
     private static final int ALTAR_SCAN_RADIUS = 16;
+    private static final int AUTOSHOT_ALTAR_X_OFFSET = 0;
+    private static final int AUTOSHOT_ALTAR_Z_OFFSET = 16;
     private static final int BACKLASH_HIT_COOLDOWN_TICKS = 24;
     private static final int RECENT_HIT_TICKS = 34;
     private static final double BACKLASH_ATTACK_RADIUS = 3.35D;
@@ -227,6 +229,30 @@ public final class RiftRitualRuntime {
         sync(player, entry.recompute());
     }
 
+    public static RiftRitualState forceBacklashPulse(ServerPlayer player, int attackers) {
+        RuntimeEntry entry = ENTRIES.get(player.getUUID());
+        if (entry == null || !acceptsBacklashDamage(entry.phase)) {
+            RiftRitualState state = current(player);
+            sync(player, state);
+            return state;
+        }
+        int pressure = Math.max(1, attackers);
+        entry.lastBacklashAttackers = pressure;
+        entry.recentHitTicks = RECENT_HIT_TICKS;
+        entry.hitCooldown = BACKLASH_HIT_COOLDOWN_TICKS + BACKLASH_HIT_COOLDOWN_TICKS / 2;
+        entry.altarDamage = applyBacklashDamage(entry.altarDamage, entry.phase, pressure);
+        RiftRitualState state = entry.recompute();
+        sync(player, state);
+        ArsenalGraft.LOGGER.info("[riftBacklash] forced validation pulse player={} pos={} attackers={} phase={} damage={} integrity={}",
+                player.getGameProfile().getName(),
+                entry.altarPos,
+                pressure,
+                entry.phase,
+                String.format("%.2f", entry.altarDamage),
+                String.format("%.2f", state.altarIntegrity()));
+        return state;
+    }
+
     public static RiftRitualState claimVessel(ServerPlayer player, BlockPos vesselPos) {
         RuntimeEntry entry = ENTRIES.get(player.getUUID());
         if (entry == null || !entry.state.visible()) {
@@ -359,7 +385,12 @@ public final class RiftRitualRuntime {
 
     private static boolean processBacklashPressure(ServerPlayer player, RuntimeEntry entry) {
         if (!acceptsBacklashDamage(entry.phase)) {
-            entry.lastBacklashAttackers = 0;
+            if (entry.recentHitTicks > 0) {
+                entry.recentHitTicks--;
+            }
+            if (!preservesInterruptedCollapsePressure(entry.phase, entry.recentHitTicks)) {
+                entry.lastBacklashAttackers = 0;
+            }
             return false;
         }
         ServerLevel level = player.serverLevel();
@@ -430,6 +461,13 @@ public final class RiftRitualRuntime {
 
     private static BlockPos findAltar(ServerLevel level, BlockPos origin) {
         Block altar = ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get();
+        if (Boolean.getBoolean("arsenalgraft.riftAutoShot")
+                || Boolean.getBoolean("arsenalgraft.mechanicalCoreVisualShot")) {
+            BlockPos expected = origin.offset(AUTOSHOT_ALTAR_X_OFFSET, 0, AUTOSHOT_ALTAR_Z_OFFSET);
+            if (level.getBlockState(expected).is(altar)) {
+                return expected.immutable();
+            }
+        }
         BlockPos best = null;
         double bestDistance = Double.MAX_VALUE;
         for (BlockPos pos : BlockPos.betweenClosed(
@@ -500,7 +538,11 @@ public final class RiftRitualRuntime {
         return Math.max(0.08F, baseIntegrity - clamp01(altarDamage));
     }
 
-    private static int boostedThreat(int baseThreat, int attackers, int recentHitTicks) {
+    static boolean preservesInterruptedCollapsePressure(RiftRitualPhase phase, int recentHitTicks) {
+        return phase == RiftRitualPhase.INTERRUPTED && recentHitTicks > 0;
+    }
+
+    static int boostedThreat(int baseThreat, int attackers, int recentHitTicks) {
         int hitBoost = recentHitTicks > 0 ? 2 : 0;
         return Math.min(99, baseThreat + Math.min(16, attackers * 3) + hitBoost);
     }

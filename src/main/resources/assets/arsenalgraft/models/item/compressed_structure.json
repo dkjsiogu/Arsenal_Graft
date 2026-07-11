@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "arsenalgraft:item/compressed_structure",
+    "layer1": "arsenalgraft:item/compressed_structure_emissive"
+  }
+}

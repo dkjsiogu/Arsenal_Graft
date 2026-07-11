@@ -1,6 +1,7 @@
 package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -60,12 +61,6 @@ public final class RiftBacklashVisuals {
             return;
         }
         cachedAltar = altar;
-        Vec3 altarCenter = Vec3.atCenterOf(altar);
-        List<Monster> monsters = nearbyMonsters(mc.level, altarCenter);
-        if (monsters.isEmpty()) {
-            return;
-        }
-
         MultiBufferSource.BufferSource buffer = mc.renderBuffers().bufferSource();
         VertexConsumer consumer = buffer.getBuffer(RenderType.lightning());
         PoseStack poseStack = event.getPoseStack();
@@ -77,7 +72,16 @@ public final class RiftBacklashVisuals {
         Matrix4f matrix = poseStack.last().pose();
         float ticks = mc.player.tickCount + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         int color = routeDangerColor(visual);
+        Vec3 altarCenter = Vec3.atCenterOf(altar);
+        long gameTime = mc.level.getGameTime();
+        int impactFeatures = renderAltarImpact(matrix, consumer, altarCenter.add(0.0, 1.08, 0.0),
+                color, ticks, visual.backlashThreat(), visual.altarHitTicks(), visual.route().visualSide());
+        if (visual.altarHitTicks() > 0) {
+            RiftVisualCoverageValidation.recordGlobal(RiftVisualCoverageValidation.Layer.ALTAR_IMPACT,
+                    visual.route().visualSide(), visual.phase(), impactFeatures, gameTime);
+        }
 
+        List<Monster> monsters = nearbyMonsters(mc.level, altarCenter);
         int rendered = 0;
         for (Monster monster : monsters) {
             renderMobMarker(matrix, consumer, monster, altarCenter, visual, color, ticks);
@@ -86,13 +90,8 @@ public final class RiftBacklashVisuals {
                 break;
             }
         }
-        long gameTime = mc.level.getGameTime();
-        VALIDATION.record(visual.route().visualSide(), visual.phase(), rendered, gameTime);
-        int impactFeatures = renderAltarImpact(matrix, consumer, altarCenter.add(0.0, 1.08, 0.0),
-                color, ticks, visual.backlashThreat(), visual.altarHitTicks(), visual.route().visualSide());
-        if (visual.altarHitTicks() > 0) {
-            RiftVisualCoverageValidation.recordGlobal(RiftVisualCoverageValidation.Layer.ALTAR_IMPACT,
-                    visual.route().visualSide(), visual.phase(), impactFeatures, gameTime);
+        if (rendered > 0) {
+            VALIDATION.record(visual.route().visualSide(), visual.phase(), rendered, gameTime);
         }
 
         poseStack.popPose();
@@ -372,38 +371,14 @@ public final class RiftBacklashVisuals {
 
     private static void drawPipe(Matrix4f matrix, VertexConsumer consumer, Vec3 a, Vec3 b,
                                  int color, float alpha, float width) {
-        drawSegment(matrix, consumer, a, b, SHADOW, alpha * 0.42F, width * 2.0F);
-        drawSegment(matrix, consumer, a, b, color, alpha, width);
-    }
-
-    private static void drawSegment(Matrix4f matrix, VertexConsumer consumer, Vec3 a, Vec3 b,
-                                    int color, float alpha, float width) {
-        Vec3 dir = b.subtract(a);
-        Vec3 side = new Vec3(-dir.z, 0.0, dir.x);
-        if (side.lengthSqr() < 0.000001D) {
-            side = new Vec3(width, 0.0, 0.0);
-        } else {
-            side = side.normalize().scale(width);
-        }
-        vertex(matrix, consumer, a.add(side), color, alpha);
-        vertex(matrix, consumer, a.subtract(side), color, alpha);
-        vertex(matrix, consumer, b.subtract(side), color, alpha);
-        vertex(matrix, consumer, b.add(side), color, alpha);
+        EnergyVfxPrimitives.shadowedSegment(matrix, consumer, a, b,
+                EnergyVfxPrimitives.argb(SHADOW), EnergyVfxPrimitives.argb(color),
+                alpha, width, 0.42F, 2.0F);
     }
 
     private static void drawSpark(Matrix4f matrix, VertexConsumer consumer, Vec3 point,
                                   int color, float alpha, float radius) {
-        vertex(matrix, consumer, point.add(-radius, 0.0, 0.0), color, alpha);
-        vertex(matrix, consumer, point.add(0.0, radius, 0.0), color, alpha);
-        vertex(matrix, consumer, point.add(radius, 0.0, 0.0), color, alpha);
-        vertex(matrix, consumer, point.add(0.0, -radius, 0.0), color, alpha);
-    }
-
-    private static void vertex(Matrix4f matrix, VertexConsumer consumer, Vec3 point, int color, float alpha) {
-        float r = ((color >> 16) & 0xFF) / 255.0F;
-        float g = ((color >> 8) & 0xFF) / 255.0F;
-        float b = (color & 0xFF) / 255.0F;
-        consumer.addVertex(matrix, (float) point.x, (float) point.y, (float) point.z)
-                .setColor(r, g, b, Math.max(0.0F, Math.min(1.0F, alpha)));
+        EnergyVfxPrimitives.spark(matrix, consumer, point,
+                EnergyVfxPrimitives.argb(color), alpha, radius);
     }
 }

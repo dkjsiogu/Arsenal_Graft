@@ -11,7 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 /** Converts recent body motion into spendable mechanical inertia. */
-final class BodyInertiaSignals {
+public final class BodyInertiaSignals {
     private static final String SOURCE = "inertial_flywheel";
     private static final double MIN_GAIN = 0.20D;
     private static final double MAX_GAIN = 1.50D;
@@ -24,7 +24,7 @@ final class BodyInertiaSignals {
      *
      * @param playerId Player UUID.
      */
-    static void cleanupPlayer(@Nonnull UUID playerId) {
+    public static void cleanupPlayer(@Nonnull UUID playerId) {
         SNAPSHOTS.remove(playerId);
     }
 
@@ -36,9 +36,9 @@ final class BodyInertiaSignals {
      * @param profiles Active body profiles.
      * @return Stored inertia strength emitted this tick.
      */
-    static double tickPlayer(@Nonnull ServerPlayer player,
-                             @Nonnull BodySignalNetwork network,
-                             @Nonnull Collection<ModificationBodyProfile> profiles) {
+    public static double tickPlayer(@Nonnull ServerPlayer player,
+                                    @Nonnull BodySignalNetwork network,
+                                    @Nonnull Collection<ModificationBodyProfile> profiles) {
         MotionSnapshot current = MotionSnapshot.capture(player);
         MotionSnapshot previous = SNAPSHOTS.put(player.getUUID(), current);
         if (previous == null || !previous.dimension.equals(current.dimension)) {
@@ -61,11 +61,11 @@ final class BodyInertiaSignals {
      * @param subject Optional signal subject.
      * @return Stored inertia strength emitted by the flywheel.
      */
-    static double recordImpulse(@Nonnull BodySignalNetwork network,
-                                @Nonnull Collection<ModificationBodyProfile> profiles,
-                                double horizontalDelta,
-                                double yawDeltaDegrees,
-                                @Nullable String subject) {
+    public static double recordImpulse(@Nonnull BodySignalNetwork network,
+                                       @Nonnull Collection<ModificationBodyProfile> profiles,
+                                       double horizontalDelta,
+                                       double yawDeltaDegrees,
+                                       @Nullable String subject) {
         if (!hasInertialFlywheel(profiles)) {
             return 0.0D;
         }
@@ -80,7 +80,7 @@ final class BodyInertiaSignals {
         return gain;
     }
 
-    static boolean hasInertialFlywheel(Collection<ModificationBodyProfile> profiles) {
+    public static boolean hasInertialFlywheel(Collection<ModificationBodyProfile> profiles) {
         for (ModificationBodyProfile profile : profiles) {
             if (profile.listens().contains(BodySignal.ATTACK_REQUEST)
                     && profile.listens().contains(BodySignal.PARRY_REQUEST)

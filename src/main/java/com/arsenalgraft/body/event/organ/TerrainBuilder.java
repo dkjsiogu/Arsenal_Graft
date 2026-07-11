@@ -1,0 +1,99 @@
+package com.arsenalgraft.body.event.organ;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+import javax.annotation.Nonnull;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.function.IntConsumer;
+
+import com.arsenalgraft.ArsenalGraft;
+
+/**
+ * Re-materialises a volume of blocks (a phase-compressed structure) over per-tick batches, the
+ * inverse of {@link TerrainDemolisher}. Only fills air / replaceable positions so a redeployed
+ * mountain rises into open space instead of erasing whatever is already there.
+ */
+@EventBusSubscriber(modid = ArsenalGraft.MODID)
+public final class TerrainBuilder {
+
+    private static final int MAX_BLOCKS_PER_TICK = 4000;
+    private static final int SET_BLOCK_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+    private static final Deque<Job> JOBS = new ArrayDeque<>();
+
+    private TerrainBuilder() {}
+
+    /**
+     * Queues a spherical build of {@code block} centred on {@code center}, filled inside-out.
+     *
+     * @param onComplete called on the server thread with the number of blocks actually placed.
+     */
+    public static void buildSphere(@Nonnull ServerLevel level, @Nonnull BlockPos center, int radius,
+                                   @Nonnull BlockState block, @Nonnull IntConsumer onComplete) {
+        JOBS.add(new Job(level, sphere(center, radius), block, onComplete));
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        Job job = JOBS.peek();
+        if (job == null) {
+            return;
+        }
+        int processed = 0;
+        while (job.index < job.positions.size() && processed < MAX_BLOCKS_PER_TICK) {
+            BlockPos pos = job.positions.get(job.index++);
+            processed++;
+            BlockState current = job.level.getBlockState(pos);
+            if (!current.isAir() && !current.canBeReplaced()) {
+                continue;
+            }
+            job.level.setBlock(pos, job.block, SET_BLOCK_FLAGS);
+            job.placed++;
+        }
+        if (job.index >= job.positions.size()) {
+            JOBS.poll();
+            job.onComplete.accept(job.placed);
+        }
+    }
+
+    private static List<BlockPos> sphere(BlockPos center, int radius) {
+        List<BlockPos> positions = new ArrayList<>();
+        int r2 = radius * radius;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dy = -radius; dy <= radius; dy++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    if (dx * dx + dy * dy + dz * dz <= r2) {
+                        positions.add(center.offset(dx, dy, dz));
+                    }
+                }
+            }
+        }
+        positions.sort((a, b) -> Double.compare(a.distSqr(center), b.distSqr(center)));
+        return positions;
+    }
+
+    private static final class Job {
+        private final ServerLevel level;
+        private final List<BlockPos> positions;
+        private final BlockState block;
+        private final IntConsumer onComplete;
+        private int index;
+        private int placed;
+
+        private Job(ServerLevel level, List<BlockPos> positions, BlockState block, IntConsumer onComplete) {
+            this.level = level;
+            this.positions = positions;
+            this.block = block;
+            this.onComplete = onComplete;
+        }
+    }
+}

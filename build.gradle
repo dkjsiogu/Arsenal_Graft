@@ -30,9 +30,28 @@ base {
 
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-def useRunModsValidation = Boolean.parseBoolean(System.getProperty('arsenalgraft.useRunMods', 'false'))
+def requestedGradleTasks = gradle.startParameter.taskNames.collect { it.toString() }
+def mechanicalCoreVisualValidation = requestedGradleTasks.any {
+    it == 'runClientMechanicalCoreVisual' || it.endsWith(':runClientMechanicalCoreVisual')
+} || Boolean.parseBoolean(System.getProperty('arsenalgraft.mechanicalCoreVisualShot', 'false'))
+def magicCoreVisualValidation = requestedGradleTasks.any {
+    it == 'runClientMagicCoreVisual' || it.endsWith(':runClientMagicCoreVisual')
+} || Boolean.parseBoolean(System.getProperty('arsenalgraft.magicCoreVisualShot', 'false'))
+def modularResourcePreviewValidation = requestedGradleTasks.any {
+    it == 'runClientModularResourcePreview' || it.endsWith(':runClientModularResourcePreview')
+} || System.getProperty('arsenalgraft.modularResourcePreview', '') != ''
+if (mechanicalCoreVisualValidation && magicCoreVisualValidation) {
+    throw new GradleException('Mechanical and magic core visual validation are mutually exclusive; run one focused visual task at a time.')
+}
+if (modularResourcePreviewValidation && (mechanicalCoreVisualValidation || magicCoreVisualValidation)) {
+    throw new GradleException('Modular resource preview is mutually exclusive with mechanical/magic core visual validation; run one focused visual task at a time.')
+}
+def focusedCoreVisualValidation = mechanicalCoreVisualValidation || magicCoreVisualValidation || modularResourcePreviewValidation
+def useRunModsValidation = focusedCoreVisualValidation ||
+        Boolean.parseBoolean(System.getProperty('arsenalgraft.useRunMods', 'false'))
 def includeArsNouveauRuntime = Boolean.parseBoolean(
-        System.getProperty('arsenalgraft.includeArsNouveauRuntime', 'true'))
+        System.getProperty('arsenalgraft.includeArsNouveauRuntime',
+                focusedCoreVisualValidation ? 'false' : 'true'))
 
 neoForge {
     version = project.neo_version
@@ -56,6 +75,8 @@ neoForge {
                     System.getProperty('arsenalgraft.mechanicalArmDebugSwing', '0.40')
             systemProperty 'arsenalgraft.autoShot',
                     System.getProperty('arsenalgraft.autoShot', 'false')
+            systemProperty 'arsenalgraft.miningAutoShot',
+                    System.getProperty('arsenalgraft.miningAutoShot', 'false')
             systemProperty 'arsenalgraft.configAutoShot',
                     System.getProperty('arsenalgraft.configAutoShot', 'false')
             systemProperty 'arsenalgraft.voidAspectAutoShot',
@@ -64,12 +85,25 @@ neoForge {
                     System.getProperty('arsenalgraft.arsNouveauAutoShot', 'false')
             systemProperty 'arsenalgraft.riftAutoShot',
                     System.getProperty('arsenalgraft.riftAutoShot', 'false')
+            systemProperty 'arsenalgraft.mechanicalCoreVisualShot',
+                    String.valueOf(mechanicalCoreVisualValidation)
+            systemProperty 'arsenalgraft.magicCoreVisualShot',
+                    String.valueOf(magicCoreVisualValidation)
+            systemProperty 'arsenalgraft.modularResourcePreview',
+                    System.getProperty('arsenalgraft.modularResourcePreview', '')
+            systemProperty 'arsenalgraft.artAudit',
+                    System.getProperty('arsenalgraft.artAudit', 'false')
+            systemProperty 'arsenalgraft.mechanicalCoreConceptThreeView',
+                    System.getProperty('arsenalgraft.mechanicalCoreConceptThreeView', '')
+            systemProperty 'arsenalgraft.magicCoreConceptThreeView',
+                    System.getProperty('arsenalgraft.magicCoreConceptThreeView', '')
             systemProperty 'arsenalgraft.bodySignalDebug',
                     System.getProperty('arsenalgraft.bodySignalDebug', 'false')
-            systemProperty 'arsenalgraft.quickPlaySingleplayer',
-                    System.getProperty('arsenalgraft.quickPlaySingleplayer', '')
+            systemProperty 'arsenalgraft.projectDir', project.projectDir.absolutePath
 
-            def quickPlayWorld = System.getProperty('arsenalgraft.quickPlaySingleplayer')
+            def quickPlayWorld = System.getProperty('arsenalgraft.quickPlaySingleplayer',
+                    focusedCoreVisualValidation ? 'devworld' : '')
+            systemProperty 'arsenalgraft.quickPlaySingleplayer', quickPlayWorld
             if (quickPlayWorld != null && !quickPlayWorld.isBlank()) {
                 programArguments.addAll '--quickPlaySingleplayer', quickPlayWorld
                 programArguments.addAll '--width', '1600', '--height', '900'
@@ -195,6 +229,58 @@ test {
             System.getProperty('arsenalgraft.enableMinecraftItemRoundTrip', 'true')
 }
 
+tasks.register('disableMinecraftJUnitConfigWatcher') {
+    group = 'verification'
+    description = 'Disables FML config watching in the generated NeoForge JUnit workdir.'
+    dependsOn tasks.named('prepareNeoForgeTestFiles')
+    def configFile = layout.buildDirectory.file('minecraft-junit/config/fml.toml')
+    doLast {
+        def target = configFile.get().asFile
+        if (!target.exists()) {
+            return
+        }
+        def text = target.getText('UTF-8')
+        target.setText(text.replace('disableConfigWatcher = false', 'disableConfigWatcher = true'), 'UTF-8')
+    }
+}
+
+tasks.named('test').configure {
+    dependsOn tasks.named('disableMinecraftJUnitConfigWatcher')
+}
+
+tasks.register('disableRunClientConfigWatcher') {
+    group = 'verification'
+    description = 'Disables FML config watching in the runClient workdir for screenshot validation.'
+    dependsOn tasks.named('prepareClientRun')
+    def configFile = layout.projectDirectory.file('run/config/fml.toml')
+    doLast {
+        def target = configFile.asFile
+        if (!target.exists()) {
+            return
+        }
+        def text = target.getText('UTF-8')
+        target.setText(text.replace('disableConfigWatcher = false', 'disableConfigWatcher = true'), 'UTF-8')
+    }
+}
+
+tasks.register('runClientMechanicalCoreVisual') {
+    group = 'verification'
+    description = 'Runs the real client mechanical core visual three-view screenshot flow.'
+    dependsOn tasks.named('runClient')
+}
+
+tasks.register('runClientMagicCoreVisual') {
+    group = 'verification'
+    description = 'Runs the real client magic core visual three-view screenshot flow.'
+    dependsOn tasks.named('runClient')
+}
+
+tasks.register('runClientModularResourcePreview') {
+    group = 'verification'
+    description = 'Runs the real client modular resource preview three-view screenshot flow (direction 3).'
+    dependsOn tasks.named('runClient')
+}
+
 tasks.register('mechanicalArmVisualCheck', Exec) {
     group = 'verification'
     description = 'Runs the cross-platform Node visual check for mechanical arm vanilla body coordinates.'
@@ -269,6 +355,7 @@ tasks.register('syncRunMods', Copy) {
 }
 
 tasks.named('runClient').configure {
+    dependsOn tasks.named('disableRunClientConfigWatcher')
     if (useRunModsValidation) {
         dependsOn tasks.named('syncRunMods')
         systemProperty 'arsenalgraft.useRunMods', 'true'

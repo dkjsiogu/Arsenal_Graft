@@ -1,7 +1,7 @@
 package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.ArsenalGraft;
-import com.arsenalgraft.block.ArsenalBlocks;
+import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.arsenalgraft.rift.RiftRitualBlockExtraction;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -121,19 +121,10 @@ public final class RiftExtractionEffectRenderer {
     }
 
     private static BlockPos findAltar(ClientLevel level, BlockPos center) {
-        if (cachedAltar != null && level.getBlockState(cachedAltar).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) {
+        BlockPos altar = RiftSceneLocator.findMechanicalAltar(level, center, cachedAltar);
+        if (altar != null) {
+            cachedAltar = altar.immutable();
             return cachedAltar;
-        }
-        for (int y = -3; y <= 3; y++) {
-            for (int z = -16; z <= 16; z++) {
-                for (int x = -16; x <= 16; x++) {
-                    BlockPos candidate = center.offset(x, y, z);
-                    if (level.getBlockState(candidate).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) {
-                        cachedAltar = candidate;
-                        return candidate;
-                    }
-                }
-            }
         }
         cachedAltar = null;
         return null;
@@ -440,23 +431,15 @@ public final class RiftExtractionEffectRenderer {
 
     private static void drawSegment(Matrix4f matrix, VertexConsumer consumer, Vec3 a, Vec3 b,
                                     int color, float alpha, float width) {
-        Vec3 dir = b.subtract(a);
-        Vec3 side = new Vec3(-dir.z, 0.0, dir.x);
-        if (side.lengthSqr() < 0.000001) {
-            side = new Vec3(width, 0.0, 0.0);
-        } else {
-            side = side.normalize().scale(width);
-        }
-        vertex(matrix, consumer, a.add(side), color, alpha);
-        vertex(matrix, consumer, a.subtract(side), color, alpha);
-        vertex(matrix, consumer, b.subtract(side), color, alpha);
-        vertex(matrix, consumer, b.add(side), color, alpha);
+        EnergyVfxPrimitives.flatSegment(matrix, consumer, a, b,
+                EnergyVfxPrimitives.argb(color), alpha, width);
     }
 
     private static void drawPipe(Matrix4f matrix, VertexConsumer consumer, Vec3 a, Vec3 b,
                                  int color, float alpha, float width) {
-        drawSegment(matrix, consumer, a, b, SHADOW, alpha * 0.42F, width * 2.1F);
-        drawSegment(matrix, consumer, a, b, color, alpha, width);
+        EnergyVfxPrimitives.shadowedSegment(matrix, consumer, a, b,
+                EnergyVfxPrimitives.argb(SHADOW), EnergyVfxPrimitives.argb(color),
+                alpha, width, 0.42F, 2.1F);
     }
 
     private static void drawDiamond(Matrix4f matrix, VertexConsumer consumer, Vec3 center,
@@ -491,26 +474,14 @@ public final class RiftExtractionEffectRenderer {
 
     private static void drawQuad(Matrix4f matrix, VertexConsumer consumer, Vec3 a, Vec3 b, Vec3 c, Vec3 d,
                                  int color, float alpha) {
-        vertex(matrix, consumer, a, color, alpha);
-        vertex(matrix, consumer, b, color, alpha);
-        vertex(matrix, consumer, c, color, alpha);
-        vertex(matrix, consumer, d, color, alpha);
+        EnergyVfxPrimitives.quad(matrix, consumer, a, b, c, d,
+                EnergyVfxPrimitives.argb(color), alpha);
     }
 
     private static void drawSpark(Matrix4f matrix, VertexConsumer consumer, Vec3 point,
                                   int color, float alpha, float radius) {
-        vertex(matrix, consumer, point.add(-radius, 0.0, 0.0), color, alpha);
-        vertex(matrix, consumer, point.add(0.0, radius, 0.0), color, alpha);
-        vertex(matrix, consumer, point.add(radius, 0.0, 0.0), color, alpha);
-        vertex(matrix, consumer, point.add(0.0, -radius, 0.0), color, alpha);
-    }
-
-    private static void vertex(Matrix4f matrix, VertexConsumer consumer, Vec3 point, int color, float alpha) {
-        float r = ((color >> 16) & 0xFF) / 255.0F;
-        float g = ((color >> 8) & 0xFF) / 255.0F;
-        float b = (color & 0xFF) / 255.0F;
-        consumer.addVertex(matrix, (float) point.x, (float) point.y, (float) point.z)
-                .setColor(r, g, b, Math.max(0.0F, Math.min(1.0F, alpha)));
+        EnergyVfxPrimitives.spark(matrix, consumer, point,
+                EnergyVfxPrimitives.argb(color), alpha, radius);
     }
 
     private static float clamp01(float value) {
