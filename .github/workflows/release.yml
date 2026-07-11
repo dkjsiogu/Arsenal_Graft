@@ -11,6 +11,7 @@ on:
       - 'LICENSE'
       - 'LICENSE.*'
       - '.github/**'
+  workflow_dispatch: {}
 
 permissions:
   contents: write
@@ -44,6 +45,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Bump patch version
+        if: github.event_name == 'workflow_dispatch'
         id: version
         shell: bash
         run: |
@@ -64,6 +66,7 @@ jobs:
           echo "tag=v${next}" >> "$GITHUB_OUTPUT"
 
       - name: Generate release notes
+        if: github.event_name == 'workflow_dispatch'
         id: notes
         shell: bash
         run: |
@@ -106,6 +109,7 @@ jobs:
         run: ./gradlew build --no-daemon
 
       - name: Commit version bump
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -117,6 +121,7 @@ jobs:
           git push origin HEAD:main
 
       - name: Create tag
+        if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
           set -euo pipefail
@@ -126,6 +131,7 @@ jobs:
           git push origin "${{ steps.version.outputs.tag }}"
 
       - name: Locate release jar
+        if: github.event_name == 'workflow_dispatch'
         id: artifact
         shell: bash
         run: |
@@ -146,6 +152,7 @@ jobs:
           echo "jar=${jar}" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
