@@ -11,6 +11,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.AttributeMap;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 
 final class VanillaSecondaryAttackExecutor {
@@ -19,7 +20,7 @@ final class VanillaSecondaryAttackExecutor {
 
     static boolean attack(ServerPlayer player, LivingEntity target, ItemStack weapon,
                           float cooldownProgress, ConcurrentDamageWindow damageWindow) {
-        if (weapon.isEmpty() || !target.isAlive()) {
+        if (weapon.isEmpty() || !target.isAlive() || player.isDeadOrDying()) {
             return false;
         }
 
@@ -29,16 +30,14 @@ final class VanillaSecondaryAttackExecutor {
         AttributeMap attributes = player.getAttributes();
         Multimap<Holder<Attribute>, AttributeModifier> originalModifiers = mainHandModifiers(originalMainHand);
         Multimap<Holder<Attribute>, AttributeModifier> weaponModifiers = mainHandModifiers(weapon);
-        float originalFallDistance = player.fallDistance;
-        boolean originalOnGround = player.onGround();
         boolean originalSprinting = player.isSprinting();
 
         try {
             attributes.removeAttributeModifiers(originalModifiers);
             attributes.addTransientAttributeModifiers(weaponModifiers);
             player.setItemInHand(InteractionHand.MAIN_HAND, weapon);
-            player.fallDistance = 0.0F;
-            player.setOnGround(true);
+            // 只压制冲刺(避免误触发冲刺击退);fallDistance/onGround 保持真实状态,
+            // 让原版自己判定跳劈暴击与地面横扫——强制地面化会永久抹掉暴击条件。
             player.setSprinting(false);
             playerAccess.arsenalgraft$setAttackStrengthTicker(
                     attackStrengthTickerFor(player.getCurrentItemAttackStrengthDelay(), cooldownProgress)
@@ -51,12 +50,44 @@ final class VanillaSecondaryAttackExecutor {
         } finally {
             attributes.removeAttributeModifiers(weaponModifiers);
             attributes.addTransientAttributeModifiers(originalModifiers);
-            player.setItemInHand(InteractionHand.MAIN_HAND, originalMainHand);
-            player.fallDistance = originalFallDistance;
-            player.setOnGround(originalOnGround);
+            restoreMainHand(player, weapon, originalMainHand);
             player.setSprinting(originalSprinting);
             playerAccess.arsenalgraft$setAttackStrengthTicker(originalTicker);
         }
+    }
+
+    /**
+     * Puts the displaced main-hand item back. If the player died mid-swing (thorns and similar),
+     * vanilla death loot already dropped the temporary arm weapon and cleared the slot: the ground
+     * drop and the arm inventory share one ItemStack instance, so decouple the drop onto a copy and
+     * empty the shared instance — the weapon then exists exactly once, on the ground. The displaced
+     * original is dropped too instead of being buried in the already-cleared corpse inventory.
+     */
+    private static void restoreMainHand(ServerPlayer player, ItemStack weapon, ItemStack originalMainHand) {
+        if (!player.isDeadOrDying() || !player.getMainHandItem().isEmpty() || weapon.isEmpty()) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, originalMainHand);
+            return;
+        }
+        ItemEntity droppedWeapon = findDroppedStack(player, weapon);
+        if (droppedWeapon != null) {
+            droppedWeapon.setItem(weapon.copy());
+            weapon.setCount(0);
+        }
+        // If another mod intercepted the death drop we cannot see the stack; leave the arm copy
+        // untouched rather than risk destroying the intercepted one.
+        if (!originalMainHand.isEmpty()) {
+            player.drop(originalMainHand, true, false);
+        }
+    }
+
+    private static ItemEntity findDroppedStack(ServerPlayer player, ItemStack stack) {
+        for (ItemEntity drop : player.serverLevel().getEntitiesOfClass(ItemEntity.class,
+                player.getBoundingBox().inflate(4.0))) {
+            if (drop.getItem() == stack) {
+                return drop;
+            }
+        }
+        return null;
     }
 
     private static Multimap<Holder<Attribute>, AttributeModifier> mainHandModifiers(ItemStack stack) {

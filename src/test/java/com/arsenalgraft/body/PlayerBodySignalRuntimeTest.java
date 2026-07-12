@@ -140,7 +140,8 @@ class PlayerBodySignalRuntimeTest {
                 4.0, "entity:arrow");
         double absorbed = PlayerBodySignalRuntime.recordReactiveParry(network,
                 List.of(shieldArm, kineticReservoir), BodySignal.INCOMING_PROJECTILE, 4.0, "entity:arrow");
-        double stored = PlayerBodySignalRuntime.storeAbsorbedImpact(network, List.of(kineticReservoir));
+        double stored = PlayerBodySignalRuntime.storeAbsorbedImpact(network,
+                List.of(kineticReservoir), absorbed, "entity:arrow");
 
         assertEquals(4.0, absorbed);
         assertEquals(4.0, stored);
@@ -173,10 +174,11 @@ class PlayerBodySignalRuntimeTest {
 
         PlayerBodySignalRuntime.recordIncomingThreat(network, BodySignal.INCOMING_PROJECTILE,
                 3.0, "magic_targeting", "entity:arrow");
-        PlayerBodySignalRuntime.recordReactiveParry(network,
+        double absorbed = PlayerBodySignalRuntime.recordReactiveParry(network,
                 List.of(sensor, shieldArm, kineticReservoir), BodySignal.INCOMING_PROJECTILE,
                 3.0, "entity:arrow");
-        PlayerBodySignalRuntime.storeAbsorbedImpact(network, List.of(sensor, shieldArm, kineticReservoir));
+        PlayerBodySignalRuntime.storeAbsorbedImpact(network,
+                List.of(sensor, shieldArm, kineticReservoir), absorbed, "entity:arrow");
 
         assertEquals(3.0, network.read(BodySignal.STORED_IMPACT).orElseThrow().strength());
     }
@@ -204,10 +206,11 @@ class PlayerBodySignalRuntimeTest {
 
         PlayerBodySignalRuntime.recordIncomingThreat(network, BodySignal.INCOMING_ATTACK,
                 2.5, "magic_targeting", "entity:husk");
-        PlayerBodySignalRuntime.recordReactiveParry(network,
+        double absorbed = PlayerBodySignalRuntime.recordReactiveParry(network,
                 List.of(sensor, shieldArm, kineticReservoir), BodySignal.INCOMING_ATTACK,
                 2.5, "entity:husk");
-        PlayerBodySignalRuntime.storeAbsorbedImpact(network, List.of(sensor, shieldArm, kineticReservoir));
+        PlayerBodySignalRuntime.storeAbsorbedImpact(network,
+                List.of(sensor, shieldArm, kineticReservoir), absorbed, "entity:husk");
 
         assertEquals(2.5, network.read(BodySignal.STORED_IMPACT).orElseThrow().strength());
     }
@@ -236,9 +239,10 @@ class PlayerBodySignalRuntimeTest {
                 List.of(BodySignal.PARRY_REQUEST, BodySignal.IMPACT_ABSORBED)
         );
 
-        PlayerBodySignalRuntime.recordReactiveParry(network,
+        double parried = PlayerBodySignalRuntime.recordReactiveParry(network,
                 List.of(shieldArm), BodySignal.INCOMING_PROJECTILE, 2.0, "entity:arrow");
-        double stored = PlayerBodySignalRuntime.storeAbsorbedImpact(network, List.of());
+        double stored = PlayerBodySignalRuntime.storeAbsorbedImpact(network, List.of(),
+                parried, "entity:arrow");
 
         assertEquals(0.0, stored);
         assertEquals(1, network.pulses(BodySignal.IMPACT_ABSORBED).size());

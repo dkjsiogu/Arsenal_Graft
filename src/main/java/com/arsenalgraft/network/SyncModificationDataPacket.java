@@ -45,10 +45,43 @@ public record SyncModificationDataPacket(CompoundTag data) implements CustomPack
     }
 
     /**
-     * 从玩家数据创建同步包
+     * 从玩家数据创建同步包。
+     *
+     * <p>带大小防护:客户端自定义包上限约 1MiB,54 格改造储物塞满大 NBT 物品(如满潜影盒)会让
+     * 编码超限、玩家每次登录被踢,数据又在存档里 → 账号事实卡死。超限时剥离所有组件的物品列表
+     * ("Items",仅 Inventory/Heterograft 组件使用)再发送:客户端侧物品视图靠原版容器菜单同步,
+     * 这里的降级只影响机械臂渲染的持物显示。</p>
      */
     public static SyncModificationDataPacket fromPlayer(Player player) {
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        return new SyncModificationDataPacket(data.serializeNBT(player.registryAccess()));
+        CompoundTag tag = data.serializeNBT(player.registryAccess());
+        if (tag.sizeInBytes() > MAX_SYNC_NBT_BYTES) {
+            int before = tag.sizeInBytes();
+            stripItemLists(tag);
+            ArsenalGraft.LOGGER.error(
+                    "玩家 {} 的改造数据同步包过大({} 字节 > 上限 {}),已剥离物品列表后发送({} 字节)。"
+                            + "请检查其改造储物内是否堆放了大 NBT 物品。",
+                    player.getName().getString(), before, MAX_SYNC_NBT_BYTES, tag.sizeInBytes());
+        }
+        return new SyncModificationDataPacket(tag);
+    }
+
+    /** 预留头部空间的 NBT 大小上限(客户端 payload 硬限制约 1MiB)。 */
+    private static final int MAX_SYNC_NBT_BYTES = 768 * 1024;
+
+    /** 递归移除所有 "Items" 列表(仅 Inventory/Heterograft 组件序列化使用该键)。 */
+    private static void stripItemLists(CompoundTag tag) {
+        tag.remove("Items");
+        for (String key : tag.getAllKeys()) {
+            if (tag.get(key) instanceof CompoundTag child) {
+                stripItemLists(child);
+            } else if (tag.get(key) instanceof net.minecraft.nbt.ListTag list) {
+                for (int i = 0; i < list.size(); i++) {
+                    if (list.get(i) instanceof CompoundTag entry) {
+                        stripItemLists(entry);
+                    }
+                }
+            }
+        }
     }
 }

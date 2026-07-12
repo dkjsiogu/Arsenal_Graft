@@ -2,7 +2,6 @@ package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -13,8 +12,10 @@ final class RiftMagicCorePylonGlowRenderer {
     private RiftMagicCorePylonGlowRenderer() {
     }
 
-    static void render(VertexConsumer consumer, Matrix4f matrix, float time) {
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+    /**
+     * @param localCameraPos 相机位置(BER 局部空间,与端点同空间;billboard 朝向计算依赖此约定)。
+     */
+    static void render(VertexConsumer consumer, Matrix4f matrix, float time, Vec3 localCameraPos) {
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * 0.064F + 1.1F);
         for (int i = 0; i < 8; i++) {
             float angle = TWO_PI * i / 8.0F;
@@ -23,7 +24,7 @@ final class RiftMagicCorePylonGlowRenderer {
             float z = (float) Math.cos(angle) * radius;
             float y = 6.36F + (float) Math.sin(time * 0.022F + i) * 0.035F;
 
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, camera,
+            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
                     x, y - 0.54F, z, x, y + 0.50F, z,
                     0.072F, 92, 166, 255, (int) (88 + pulse * 26));
             drawDiamondXY(matrix, consumer, x, y, z, 0.34F,

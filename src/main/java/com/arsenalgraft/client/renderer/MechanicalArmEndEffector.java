@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -12,12 +13,21 @@ import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 final class MechanicalArmEndEffector {
     private static final float EPSILON = 0.000001f;
     private static final float PALM_TOP_PX = 3.0f;
     private static final float CUSTOM_WEAPON_END_GRIP_OFFSET_PX = 6.0f;
     private static final float TRIDENT_MODEL_TAIL_Y = 27.5f / 16.0f;
     private static final float TRIDENT_ITEM_ORIGIN = 0.5f;
+    /**
+     * GripProfile 只取决于物品的烘焙模型,按 {@link Item} 缓存(P2):
+     * 避免每帧 2 次 getItemRenderer().getModel。资源重载时由
+     * {@link MechanicalArmRenderCaches#clearAfterModelReload()} 清空。
+     */
+    private static final Map<Item, GripProfile> GRIP_PROFILES = new ConcurrentHashMap<>();
 
     private final Quaternionf baseRotation;
     private final GripProfile grip;
@@ -30,7 +40,23 @@ final class MechanicalArmEndEffector {
     static MechanicalArmEndEffector from(MechanicalArmKinematics.ArmSolution solution, ItemStack weapon) {
         return new MechanicalArmEndEffector(
                 rotationFromPositiveY(solution.bladeForward(), solution.gripUp()),
-                GripProfile.from(weapon));
+                cachedGripProfile(weapon));
+    }
+
+    /** 模型重载后清空按物品缓存的握持姿态。 */
+    static void clearCache() {
+        GRIP_PROFILES.clear();
+    }
+
+    private static GripProfile cachedGripProfile(ItemStack weapon) {
+        if (weapon.isEmpty()) {
+            return GripProfile.EMPTY;
+        }
+        // level 为空时模型判定会走保守分支,结果不可靠 —— 不缓存,直接现算。
+        if (Minecraft.getInstance().level == null) {
+            return GripProfile.from(weapon);
+        }
+        return GRIP_PROFILES.computeIfAbsent(weapon.getItem(), item -> GripProfile.from(weapon));
     }
 
     void applyBasePose(PoseStack poseStack) {

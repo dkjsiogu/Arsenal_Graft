@@ -9,6 +9,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -19,8 +20,12 @@ final class RiftMagicVortexRenderer {
     private RiftMagicVortexRenderer() {
     }
 
+    /**
+     * @param localCameraPos 相机位置,已转换到与本渲染器端点相同的 BER 局部空间
+     *                       (camera-facing 光束的朝向计算要求两者同空间)。
+     */
     static void render(PoseStack poseStack, MultiBufferSource buffer, float time, float extraction,
-                       float vesselFill, RiftRitualPhase phase, boolean danger) {
+                       float vesselFill, RiftRitualPhase phase, boolean danger, Vec3 localCameraPos) {
         float fill = clamp01(vesselFill);
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * (0.16F + extraction * 0.12F));
         float phaseScale = switch (phase) {
@@ -48,19 +53,19 @@ final class RiftMagicVortexRenderer {
                 diskRadius * 1.02F, coreRadius * 1.34F, unstable ? 8 : 5, rotation,
                 unstable ? 146 : 48, unstable ? 24 : 62, unstable ? 226 : 188, unstable ? 34 : 5);
         drawAccretionDiskBands(poseStack, glow, time, diskRadius, coreRadius, unstable, rotation);
-        drawGravitationalLightTraces(glow, matrix, camera, time, diskRadius, coreRadius, unstable);
-        drawPhotonCaustics(glow, matrix, camera, time, diskRadius, coreRadius, unstable);
-        drawTwistedLensingShell(glow, matrix, camera, time, diskRadius, coreRadius, unstable);
-        drawCoreShearSpiralStreams(glow, matrix, camera, time, diskRadius, coreRadius, unstable, false);
-        drawTidalShearVeils(glow, matrix, camera, time, diskRadius, coreRadius, unstable);
+        drawGravitationalLightTraces(glow, matrix, localCameraPos, time, diskRadius, coreRadius, unstable);
+        drawPhotonCaustics(glow, matrix, localCameraPos, time, diskRadius, coreRadius, unstable);
+        drawTwistedLensingShell(glow, matrix, localCameraPos, time, diskRadius, coreRadius, unstable);
+        drawCoreShearSpiralStreams(glow, matrix, localCameraPos, time, diskRadius, coreRadius, unstable, false);
+        drawTidalShearVeils(glow, matrix, localCameraPos, time, diskRadius, coreRadius, unstable);
         if (unstable) {
-            drawFrameDraggingRibbons(glow, matrix, camera, time, diskRadius, coreRadius, true);
-            drawOuterEnergyStreams(glow, matrix, camera, time, diskRadius, true);
+            drawFrameDraggingRibbons(glow, matrix, localCameraPos, time, diskRadius, coreRadius, true);
+            drawOuterEnergyStreams(glow, matrix, camera, localCameraPos, time, diskRadius, true);
         }
-        drawGroundSiphonStreams(glow, matrix, camera, time, diskRadius, coreRadius, unstable);
-        drawVerticalSiphonColumns(glow, matrix, camera, time, diskRadius, coreRadius, unstable);
+        drawGroundSiphonStreams(glow, matrix, localCameraPos, time, diskRadius, coreRadius, unstable);
+        drawVerticalSiphonColumns(glow, matrix, localCameraPos, time, diskRadius, coreRadius, unstable);
         if (unstable) {
-            drawLayeredSiphonWaves(glow, matrix, camera, time, diskRadius, coreRadius, true);
+            drawLayeredSiphonWaves(glow, matrix, camera, localCameraPos, time, diskRadius, coreRadius, true);
         }
 
         renderSegmentedRing(poseStack, glow, CENTER_Y + 0.04F, diskRadius * 0.72F, diskRadius * 0.98F,
@@ -77,14 +82,14 @@ final class RiftMagicVortexRenderer {
         drawEventHorizonBands(glow, matrix, coreRadius, unstable);
         drawLensedPhotonCrescents(glow, matrix, camera, time, coreRadius, unstable);
         drawBillboardTorsionRibbons(glow, matrix, camera, time, coreRadius, unstable, false);
-        drawDepthLensedTorsionArms(glow, matrix, camera, time, coreRadius, unstable);
+        drawDepthLensedTorsionArms(glow, matrix, localCameraPos, time, coreRadius, unstable);
         drawInfallingFilaments(glow, matrix, time, diskRadius, coreRadius, unstable);
         dark = buffer.getBuffer(RiftVfxRenderTypes.VORTEX_DARK);
         drawForegroundVoidCore(dark, matrix, camera, coreRadius * 0.94F, unstable);
         drawForegroundEquatorShadow(dark, matrix, camera, coreRadius, unstable);
         drawOccultationShards(dark, matrix, camera, time, coreRadius, unstable);
 
-        drawRefractionShadowVeils(dark, matrix, camera, time, diskRadius, coreRadius, unstable);
+        drawRefractionShadowVeils(dark, matrix, localCameraPos, time, diskRadius, coreRadius, unstable);
         renderSegmentedRing(poseStack, dark, CENTER_Y + 0.02F, coreRadius * 1.42F, diskRadius * 0.58F, 8,
                 0.50F, 7, 1, 0, unstable ? 5 : 8, unstable ? 218 : 198, 18.0F, rotation * 70.0F);
         drawBillboardCore(dark, matrix, camera, 0.0F, CENTER_Y, 0.0F,
@@ -103,7 +108,12 @@ final class RiftMagicVortexRenderer {
         drawForegroundVoidCore(dark, matrix, camera, coreRadius * 0.56F, unstable);
     }
 
-    static void renderFocusedPreview(PoseStack poseStack, MultiBufferSource buffer, float time) {
+    /**
+     * @param localCameraPos 相机位置,已转换到与本渲染器端点相同的 BER 局部空间
+     *                       (camera-facing 光束的朝向计算要求两者同空间)。
+     */
+    static void renderFocusedPreview(PoseStack poseStack, MultiBufferSource buffer, float time,
+                                     Vec3 localCameraPos) {
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * 0.14F);
         float coreRadius = 0.58F + pulse * 0.030F;
         float diskRadius = 2.00F + pulse * 0.08F;
@@ -138,9 +148,9 @@ final class RiftMagicVortexRenderer {
         if (topDown) {
             drawFocusedTopDownEventDisk(poseStack, glow, time, coreRadius);
         } else {
-            drawFocusedFrameDragThreads(glow, matrix, camera, time, coreRadius);
-            drawCoreShearSpiralStreams(glow, matrix, camera, time, diskRadius, coreRadius, false, true);
-            drawDepthLensedTorsionArms(glow, matrix, camera, time, coreRadius * 1.04F, false);
+            drawFocusedFrameDragThreads(glow, matrix, localCameraPos, time, coreRadius);
+            drawCoreShearSpiralStreams(glow, matrix, localCameraPos, time, diskRadius, coreRadius, false, true);
+            drawDepthLensedTorsionArms(glow, matrix, localCameraPos, time, coreRadius * 1.04F, false);
             drawFocusedPhotonCrescents(glow, matrix, camera, time, coreRadius * 0.88F, false);
             drawInfallingFilaments(glow, matrix, time, diskRadius * 0.66F, coreRadius * 0.88F, false);
             drawEventHorizonBands(glow, matrix, coreRadius * 0.92F, false);
@@ -199,7 +209,7 @@ final class RiftMagicVortexRenderer {
                 focused ? 18 : unstable ? 62 : 30);
     }
 
-    private static void drawDepthLensedTorsionArms(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawDepthLensedTorsionArms(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                                    float time, float coreRadius, boolean unstable) {
         int arms = unstable ? 8 : 6;
         int segments = unstable ? 18 : 16;
@@ -223,7 +233,7 @@ final class RiftMagicVortexRenderer {
                 if (segment > 0) {
                     int alpha = Math.max(0, Math.min(255, (int) ((unstable ? 122 : 46)
                             * (0.24F + fade * 0.76F))));
-                    drawCameraFacingBeam(consumer, matrix, camera, prevX, prevY, prevZ, x, y, z,
+                    drawCameraFacingBeam(consumer, matrix, localCameraPos, prevX, prevY, prevZ, x, y, z,
                             coreRadius * (unstable ? 0.148F : 0.082F) * (0.78F + fade * 0.34F),
                             unstable ? 232 : 118, unstable ? 86 : 138, 255, alpha);
                 }
@@ -238,7 +248,7 @@ final class RiftMagicVortexRenderer {
         return Math.abs(camera.getLookVector().y) > 0.72F;
     }
 
-    private static void drawCoreShearSpiralStreams(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawCoreShearSpiralStreams(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                                    float time, float diskRadius, float coreRadius,
                                                    boolean unstable, boolean focused) {
         int streams = unstable ? 10 : focused ? 7 : 7;
@@ -268,7 +278,7 @@ final class RiftMagicVortexRenderer {
                     int alpha = Math.max(0, Math.min(255, (int) ((unstable ? 74 : focused ? 24 : 26)
                             * (0.10F + fade * 0.72F) * headPulse)));
                     boolean cyan = stream % 3 != 1;
-                    drawCameraFacingBeam(consumer, matrix, camera, prevX, prevY, prevZ, x, y, z,
+                    drawCameraFacingBeam(consumer, matrix, localCameraPos, prevX, prevY, prevZ, x, y, z,
                             coreRadius * (focused ? 0.038F : unstable ? 0.066F : 0.044F)
                                     * (0.58F + fade * 0.62F),
                             cyan ? 72 : 178, cyan ? 162 : 92, 255, alpha);
@@ -299,7 +309,7 @@ final class RiftMagicVortexRenderer {
                 86, 136, 255, 18);
     }
 
-    private static void drawFocusedFrameDragThreads(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawFocusedFrameDragThreads(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                                     float time, float coreRadius) {
         int threads = 6;
         for (int thread = 0; thread < threads; thread++) {
@@ -321,7 +331,7 @@ final class RiftMagicVortexRenderer {
                         + (float) Math.sin(time * 0.024F + thread + t * Math.PI) * 0.10F;
                 if (segment > 0) {
                     int alpha = Math.max(0, Math.min(255, (int) (38.0F * (0.16F + fade * 0.78F))));
-                    drawCameraFacingBeam(consumer, matrix, camera, prevX, prevY, prevZ, x, y, z,
+                    drawCameraFacingBeam(consumer, matrix, localCameraPos, prevX, prevY, prevZ, x, y, z,
                             0.024F * (0.82F + fade * 0.28F),
                             98, 116, 255, alpha);
                 }
@@ -644,7 +654,7 @@ final class RiftMagicVortexRenderer {
         EnergyVfxPrimitives.coloredVertex(matrix, consumer, length, 0.0F, 0.0F, r, g, b, 0);
     }
 
-    private static void drawGravitationalLightTraces(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawGravitationalLightTraces(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                                      float time, float diskRadius, float coreRadius,
                                                      boolean unstable) {
         int primary = unstable ? 6 : 4;
@@ -653,7 +663,7 @@ final class RiftMagicVortexRenderer {
             float anchor = TWO_PI * ray / primary;
             float drift = time * (0.012F + ray % 3 * 0.002F);
             int alpha = unstable ? 34 : 8;
-            drawCurvedTrace(consumer, matrix, camera, anchor + drift, coreRadius * 1.42F, ringReach,
+            drawCurvedTrace(consumer, matrix, localCameraPos, anchor + drift, coreRadius * 1.42F, ringReach,
                     6, unstable ? 0.052F : 0.030F, ray % 3 - 1,
                     unstable ? 190 : 84, unstable ? 48 : 66, 236, alpha);
         }
@@ -661,14 +671,14 @@ final class RiftMagicVortexRenderer {
         for (int ray = 0; ray < secondary; ray++) {
             float anchor = TWO_PI * (ray + 0.5F) / secondary - time * 0.018F;
             float reach = Math.min(7.18F, diskRadius * (1.30F + (ray % 3) * 0.10F));
-            drawCurvedTrace(consumer, matrix, camera, anchor, coreRadius * 1.76F, reach,
+            drawCurvedTrace(consumer, matrix, localCameraPos, anchor, coreRadius * 1.76F, reach,
                     5, unstable ? 0.050F : 0.028F, ray % 2 == 0 ? 1 : -1,
                     unstable ? 208 : 72, unstable ? 72 : 54, unstable ? 236 : 188,
                     unstable ? 28 : 6);
         }
     }
 
-    private static void drawPhotonCaustics(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawPhotonCaustics(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                            float time, float diskRadius, float coreRadius,
                                            boolean unstable) {
         int arcs = unstable ? 10 : 7;
@@ -679,7 +689,7 @@ final class RiftMagicVortexRenderer {
             float radius = Math.min(diskRadius * 1.42F, coreRadius * (2.78F + (arc % 4) * 0.38F));
             float layer = (arc % 3) - 1.0F;
             int alpha = unstable ? 48 : 10;
-            drawPhotonArc(consumer, matrix, camera, baseAngle, span, radius,
+            drawPhotonArc(consumer, matrix, localCameraPos, baseAngle, span, radius,
                     CENTER_Y + layer * 0.34F, 7, unstable ? 0.058F : 0.032F,
                     unstable ? 230 : 92, unstable ? 68 : 104, 255, alpha);
         }
@@ -758,7 +768,7 @@ final class RiftMagicVortexRenderer {
         }
     }
 
-    private static void drawPhotonArc(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawPhotonArc(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                       float baseAngle, float span, float radius, float y,
                                       int segments, float width, int r, int g, int b, int a) {
         float prevX = 0.0F;
@@ -776,7 +786,7 @@ final class RiftMagicVortexRenderer {
             if (i > 0) {
                 float fade = (float) Math.sin(t * Math.PI);
                 int alpha = Math.max(0, Math.min(255, (int) (a * (0.34F + fade * 0.66F))));
-                drawCameraFacingBeam(consumer, matrix, camera, prevX, prevY, prevZ, x, arcY, z,
+                drawCameraFacingBeam(consumer, matrix, localCameraPos, prevX, prevY, prevZ, x, arcY, z,
                         width * (0.78F + fade * 0.34F), r, g, b, alpha);
             }
             prevX = x;
@@ -786,24 +796,25 @@ final class RiftMagicVortexRenderer {
     }
 
     private static void drawOuterEnergyStreams(VertexConsumer consumer, Matrix4f matrix, Camera camera,
-                                               float time, float diskRadius, boolean unstable) {
+                                               Vec3 localCameraPos, float time, float diskRadius,
+                                               boolean unstable) {
         int lanes = 6;
         float innerRadius = diskRadius * 1.18F;
         float outerRadius = 8.08F;
         for (int lane = 0; lane < lanes; lane++) {
             float baseAngle = TWO_PI * lane / lanes + (float) Math.toRadians(22.5F);
             float phase = (time * (unstable ? 0.030F : 0.022F) + lane * 0.17F) % 1.0F;
-            drawPulsedRadialStream(consumer, matrix, camera, baseAngle, innerRadius, outerRadius,
+            drawPulsedRadialStream(consumer, matrix, localCameraPos, baseAngle, innerRadius, outerRadius,
                     1.22F, phase, unstable ? 0.050F : 0.030F,
                     unstable ? 214 : 86, unstable ? 74 : 86, 255, unstable ? 52 : 22);
-            drawPulsedRadialStream(consumer, matrix, camera, baseAngle + 0.055F, innerRadius * 0.94F,
+            drawPulsedRadialStream(consumer, matrix, localCameraPos, baseAngle + 0.055F, innerRadius * 0.94F,
                     outerRadius * 0.86F, 5.72F, (phase + 0.45F) % 1.0F, unstable ? 0.038F : 0.024F,
                     unstable ? 196 : 72, unstable ? 58 : 66, unstable ? 255 : 210, unstable ? 42 : 16);
-            drawPulsedRadialStream(consumer, matrix, camera, baseAngle - 0.035F, innerRadius * 1.04F,
+            drawPulsedRadialStream(consumer, matrix, localCameraPos, baseAngle - 0.035F, innerRadius * 1.04F,
                     outerRadius * 0.94F, 3.28F, (phase + 0.23F) % 1.0F, unstable ? 0.042F : 0.026F,
                     unstable ? 214 : 92, unstable ? 66 : 76, 255, unstable ? 46 : 18);
         }
-        drawOuterOrbitalLace(consumer, matrix, camera, time, unstable);
+        drawOuterOrbitalLace(consumer, matrix, localCameraPos, time, unstable);
         drawOuterPulseNodes(consumer, matrix, camera, time, unstable);
     }
 
@@ -832,7 +843,7 @@ final class RiftMagicVortexRenderer {
         }
     }
 
-    private static void drawTwistedLensingShell(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawTwistedLensingShell(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                                 float time, float diskRadius, float coreRadius,
                                                 boolean unstable) {
         int shells = unstable ? 4 : 3;
@@ -845,7 +856,7 @@ final class RiftMagicVortexRenderer {
                 float baseAngle = rotation + TWO_PI * arc / arcs;
                 float span = 0.58F + shell * 0.10F;
                 float lift = (float) Math.sin(time * 0.033F + arc) * 0.18F;
-                drawLensingArc(consumer, matrix, camera, baseAngle, span, radius,
+                drawLensingArc(consumer, matrix, localCameraPos, baseAngle, span, radius,
                         y + lift, 7, unstable ? 0.066F : 0.046F,
                         unstable ? 238 : 118, unstable ? 70 : 92, 255, unstable ? 82 : 42);
             }
@@ -861,29 +872,29 @@ final class RiftMagicVortexRenderer {
             float z1 = (float) Math.sin(angle + 0.42F) * r1;
             float y0 = CENTER_Y + (float) Math.sin(i * 1.7F + time * 0.026F) * 0.42F;
             float y1 = CENTER_Y + (float) Math.cos(i * 1.3F + time * 0.021F) * 0.72F;
-            drawCameraFacingBeam(consumer, matrix, camera, x0, y0, z0, x1, y1, z1,
+            drawCameraFacingBeam(consumer, matrix, localCameraPos, x0, y0, z0, x1, y1, z1,
                     unstable ? 0.040F : 0.024F,
                     unstable ? 222 : 96, unstable ? 82 : 88, 255, unstable ? 34 : 10);
         }
     }
 
-    private static void drawOuterOrbitalLace(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawOuterOrbitalLace(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                              float time, boolean unstable) {
         int arcs = 8;
         for (int arc = 0; arc < arcs; arc++) {
             float base = TWO_PI * arc / arcs + time * (unstable ? 0.020F : 0.014F);
             float phase = (time * 0.018F + arc * 0.13F) % 1.0F;
             float y = 1.70F + (arc % 2) * 1.22F;
-            drawLensingArc(consumer, matrix, camera, base + 0.18F, 0.46F, 8.24F,
+            drawLensingArc(consumer, matrix, localCameraPos, base + 0.18F, 0.46F, 8.24F,
                     y + (float) Math.sin(phase * TWO_PI) * 0.14F, 5, unstable ? 0.048F : 0.032F,
                     unstable ? 214 : 96, unstable ? 76 : 98, 255, unstable ? 58 : 26);
-            drawLensingArc(consumer, matrix, camera, base - 0.24F, 0.34F, 6.72F,
+            drawLensingArc(consumer, matrix, localCameraPos, base - 0.24F, 0.34F, 6.72F,
                     4.76F + (float) Math.cos(phase * TWO_PI) * 0.18F, 5, unstable ? 0.040F : 0.026F,
                     unstable ? 184 : 82, unstable ? 62 : 72, unstable ? 255 : 214, unstable ? 44 : 20);
         }
     }
 
-    private static void drawTidalShearVeils(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawTidalShearVeils(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                             float time, float diskRadius, float coreRadius,
                                             boolean unstable) {
         int veils = unstable ? 6 : 4;
@@ -907,7 +918,7 @@ final class RiftMagicVortexRenderer {
                         + (float) Math.sin(time * 0.021F + veil + t * Math.PI) * 0.16F;
                 if (segment > 0) {
                     int alpha = Math.max(0, Math.min(255, (int) ((unstable ? 54 : 28) * (0.20F + bow * 0.58F))));
-                    drawCameraFacingBeam(consumer, matrix, camera, prevX, prevY, prevZ, x, y, z,
+                    drawCameraFacingBeam(consumer, matrix, localCameraPos, prevX, prevY, prevZ, x, y, z,
                             (unstable ? 0.090F : 0.060F) * (0.72F + bow * 0.24F),
                             unstable ? 184 : 86, unstable ? 66 : 76, 255, alpha);
                 }
@@ -918,7 +929,7 @@ final class RiftMagicVortexRenderer {
         }
     }
 
-    private static void drawFrameDraggingRibbons(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawFrameDraggingRibbons(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                                  float time, float diskRadius, float coreRadius,
                                                  boolean unstable) {
         int ribbons = unstable ? 5 : 3;
@@ -942,7 +953,7 @@ final class RiftMagicVortexRenderer {
                         + (float) Math.sin(t * TWO_PI + time * 0.031F + ribbon) * 0.18F;
                 if (segment > 0) {
                     int alpha = Math.max(0, Math.min(255, (int) ((unstable ? 34 : 10) * (0.22F + fade * 0.58F))));
-                    drawCameraFacingBeam(consumer, matrix, camera, prevX, prevY, prevZ, x, y, z,
+                    drawCameraFacingBeam(consumer, matrix, localCameraPos, prevX, prevY, prevZ, x, y, z,
                             (unstable ? 0.032F : 0.018F) * (0.84F + fade * 0.28F),
                             unstable ? 194 : 72, unstable ? 76 : 76, 236, alpha);
                 }
@@ -967,16 +978,16 @@ final class RiftMagicVortexRenderer {
             float x2 = (float) Math.cos(angle + 0.46F) * inner;
             float z2 = (float) Math.sin(angle + 0.46F) * inner;
             int alpha = Math.max(0, Math.min(255, (int) ((unstable ? 30 : 8) * pulse)));
-            drawCameraFacingBeam(consumer, matrix, camera, x0, 1.18F, z0, x1, 2.72F, z1,
+            drawCameraFacingBeam(consumer, matrix, localCameraPos, x0, 1.18F, z0, x1, 2.72F, z1,
                     unstable ? 0.026F : 0.016F,
                     unstable ? 178 : 66, unstable ? 68 : 72, 236, alpha);
-            drawCameraFacingBeam(consumer, matrix, camera, x1, 2.72F, z1, x2, CENTER_Y + 0.26F, z2,
+            drawCameraFacingBeam(consumer, matrix, localCameraPos, x1, 2.72F, z1, x2, CENTER_Y + 0.26F, z2,
                     unstable ? 0.030F : 0.018F,
                     unstable ? 196 : 82, unstable ? 78 : 86, 255, Math.min(255, alpha + 4));
         }
     }
 
-    private static void drawRefractionShadowVeils(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawRefractionShadowVeils(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                                   float time, float diskRadius, float coreRadius,
                                                   boolean unstable) {
         int veils = unstable ? 6 : 4;
@@ -999,7 +1010,7 @@ final class RiftMagicVortexRenderer {
                 if (segment > 0) {
                     int alpha = Math.max(0, Math.min(255, (int) ((unstable ? 52 : 24)
                             * (0.22F + bow * 0.78F))));
-                    drawCameraFacingBeam(consumer, matrix, camera, prevX, prevY, prevZ, x, y, z,
+                    drawCameraFacingBeam(consumer, matrix, localCameraPos, prevX, prevY, prevZ, x, y, z,
                             (unstable ? 0.12F : 0.074F) * (0.76F + bow * 0.36F),
                             3, 0, unstable ? 14 : 18, alpha);
                 }
@@ -1010,7 +1021,7 @@ final class RiftMagicVortexRenderer {
         }
     }
 
-    private static void drawLensingArc(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawLensingArc(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                        float baseAngle, float span, float radius, float y,
                                        int segments, float width, int r, int g, int b, int a) {
         float prevX = 0.0F;
@@ -1027,7 +1038,7 @@ final class RiftMagicVortexRenderer {
             if (i > 0) {
                 float fade = (float) Math.sin(t * Math.PI);
                 int alpha = Math.max(0, Math.min(255, (int) (a * (0.24F + fade * 0.76F))));
-                drawCameraFacingBeam(consumer, matrix, camera, prevX, prevY, prevZ, x, arcY, z,
+                drawCameraFacingBeam(consumer, matrix, localCameraPos, prevX, prevY, prevZ, x, arcY, z,
                         width * (0.72F + fade * 0.42F), r, g, b, alpha);
             }
             prevX = x;
@@ -1036,7 +1047,7 @@ final class RiftMagicVortexRenderer {
         }
     }
 
-    private static void drawPulsedRadialStream(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawPulsedRadialStream(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                                float angle, float innerRadius, float outerRadius, float y,
                                                float phase, float width, int r, int g, int b, int a) {
         int segments = 6;
@@ -1054,7 +1065,7 @@ final class RiftMagicVortexRenderer {
             if (i > 0) {
                 float pulse = 0.18F + Math.max(0.0F, wave) * 0.82F;
                 int alpha = Math.max(0, Math.min(255, (int) (a * pulse)));
-                drawCameraFacingBeam(consumer, matrix, camera, prevX, prevY, prevZ, x, streamY, z,
+                drawCameraFacingBeam(consumer, matrix, localCameraPos, prevX, prevY, prevZ, x, streamY, z,
                         width * (0.86F + pulse * 0.28F), r, g, b, alpha);
             }
             prevX = x;
@@ -1063,7 +1074,7 @@ final class RiftMagicVortexRenderer {
         }
     }
 
-    private static void drawGroundSiphonStreams(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawGroundSiphonStreams(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                                 float time, float diskRadius, float coreRadius,
                                                 boolean unstable) {
         int streams = unstable ? 8 : 6;
@@ -1080,10 +1091,10 @@ final class RiftMagicVortexRenderer {
             float z2 = (float) Math.sin(anchor + 0.58F) * coreRadius * 1.34F;
             float pulse = 0.42F + Math.max(0.0F, (float) Math.sin(phase * TWO_PI)) * 0.58F;
             int alpha = Math.max(0, Math.min(255, (int) ((unstable ? 62 : 28) * pulse)));
-            drawCameraFacingBeam(consumer, matrix, camera, x0, 0.82F, z0, x1, 2.26F, z1,
+            drawCameraFacingBeam(consumer, matrix, localCameraPos, x0, 0.82F, z0, x1, 2.26F, z1,
                     unstable ? 0.038F : 0.024F,
                     unstable ? 214 : 82, unstable ? 76 : 86, 255, alpha);
-            drawCameraFacingBeam(consumer, matrix, camera, x1, 2.26F, z1, x2, CENTER_Y - 0.36F, z2,
+            drawCameraFacingBeam(consumer, matrix, localCameraPos, x1, 2.26F, z1, x2, CENTER_Y - 0.36F, z2,
                     unstable ? 0.046F : 0.030F,
                     unstable ? 226 : 104, unstable ? 84 : 98, 255, Math.min(255, alpha + 10));
         }
@@ -1097,7 +1108,7 @@ final class RiftMagicVortexRenderer {
         }
     }
 
-    private static void drawVerticalSiphonColumns(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawVerticalSiphonColumns(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                                   float time, float diskRadius, float coreRadius,
                                                   boolean unstable) {
         int columns = 6;
@@ -1116,18 +1127,18 @@ final class RiftMagicVortexRenderer {
             float z2 = (float) Math.sin(angle + 0.46F + twist) * upperRadius;
             float pulse = 0.34F + Math.max(0.0F, (float) Math.sin(phase * TWO_PI)) * 0.66F;
             int alpha = Math.max(0, Math.min(255, (int) ((unstable ? 56 : 24) * pulse)));
-            drawCameraFacingBeam(consumer, matrix, camera, x0, 1.12F, z0, x1, 2.86F, z1,
+            drawCameraFacingBeam(consumer, matrix, localCameraPos, x0, 1.12F, z0, x1, 2.86F, z1,
                     unstable ? 0.040F : 0.024F,
                     unstable ? 196 : 82, unstable ? 68 : 78, 255, alpha);
-            drawCameraFacingBeam(consumer, matrix, camera, x1, 2.86F, z1, x2, CENTER_Y - 0.18F, z2,
+            drawCameraFacingBeam(consumer, matrix, localCameraPos, x1, 2.86F, z1, x2, CENTER_Y - 0.18F, z2,
                     unstable ? 0.048F : 0.030F,
                     unstable ? 214 : 96, unstable ? 82 : 94, 255, Math.min(255, alpha + 8));
         }
     }
 
     private static void drawLayeredSiphonWaves(VertexConsumer consumer, Matrix4f matrix, Camera camera,
-                                               float time, float diskRadius, float coreRadius,
-                                               boolean unstable) {
+                                               Vec3 localCameraPos, float time, float diskRadius,
+                                               float coreRadius, boolean unstable) {
         int lanes = 6;
         int segments = 9;
         for (int lane = 0; lane < lanes; lane++) {
@@ -1154,7 +1165,7 @@ final class RiftMagicVortexRenderer {
                     int alpha = Math.max(0, Math.min(255, (int) ((unstable ? 50 : 22)
                             * pulse * (0.44F + t * 0.36F))));
                     float width = (unstable ? 0.046F : 0.026F) * (0.84F + bow * 0.28F);
-                    drawCameraFacingBeam(consumer, matrix, camera, prevX, prevY, prevZ, x, y, z,
+                    drawCameraFacingBeam(consumer, matrix, localCameraPos, prevX, prevY, prevZ, x, y, z,
                             width, unstable ? 196 : 74, unstable ? 62 : 66, 255, alpha);
                 }
                 prevX = x;
@@ -1176,7 +1187,7 @@ final class RiftMagicVortexRenderer {
         }
     }
 
-    private static void drawCurvedTrace(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    private static void drawCurvedTrace(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                         float baseAngle, float innerRadius, float outerRadius, int segments,
                                         float baseWidth, int layer, int r, int g, int b, int a) {
         float prevX = 0.0F;
@@ -1196,7 +1207,7 @@ final class RiftMagicVortexRenderer {
             if (i > 0) {
                 float width = baseWidth * (1.15F - t * 0.44F);
                 int alpha = Math.max(0, Math.min(255, (int) (a * (1.0F - t * 0.46F))));
-                drawCameraFacingBeam(consumer, matrix, camera, prevX, prevY, prevZ, x, y, z,
+                drawCameraFacingBeam(consumer, matrix, localCameraPos, prevX, prevY, prevZ, x, y, z,
                         width, r, g, b, alpha);
             }
             prevX = x;
@@ -1205,11 +1216,12 @@ final class RiftMagicVortexRenderer {
         }
     }
 
-    private static void drawCameraFacingBeam(VertexConsumer consumer, Matrix4f matrix, Camera camera,
+    /** localCameraPos 必须与端点 (x0..z1) 同处 BER 局部空间(见 EnergyVfxPrimitives.cameraFacingBeam 契约)。 */
+    private static void drawCameraFacingBeam(VertexConsumer consumer, Matrix4f matrix, Vec3 localCameraPos,
                                              float x0, float y0, float z0,
                                              float x1, float y1, float z1,
                                              float width, int r, int g, int b, int a) {
-        EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, camera.getPosition(),
+        EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
                 x0, y0, z0, x1, y1, z1, width, r, g, b, a);
     }
 

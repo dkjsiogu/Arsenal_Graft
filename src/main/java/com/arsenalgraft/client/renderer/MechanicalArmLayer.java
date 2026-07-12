@@ -19,8 +19,11 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 机械臂玩家渲染层 —— 纯编排。
@@ -32,6 +35,9 @@ import java.util.stream.Collectors;
  */
 @OnlyIn(Dist.CLIENT)
 public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+
+    /** 按玩家缓存的武器渲染列表(P3):键随源列表实例失效,底层缓存 ≤10 tick 刷新一次。 */
+    private static final Map<Integer, CachedWeaponList> WEAPON_LISTS = new ConcurrentHashMap<>();
 
     public MechanicalArmLayer(PlayerRenderer renderer) {
         super(renderer);
@@ -46,7 +52,7 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
             return;
         }
 
-        List<ItemStack> weapons = getWeaponsFromCache(player);
+        List<ItemStack> weapons = cachedWeaponList(player);
         // 调试模式始终用样本武器(剑/斧/镐/方块/三叉戟),不受玩家实际装备影响,便于一图验全部持械姿态。
         if (MechanicalArmDebug.enabled()) {
             weapons = MechanicalArmDebug.previewWeapons();
@@ -241,9 +247,40 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
         return MechanicalArmKinematics.targetWorkPoint((float) localRight, (float) localForward, (float) vertical);
     }
 
-    private List<ItemStack> getWeaponsFromCache(Player player) {
-        return MechanicalArmWeaponCache.getWeapons(player).stream()
-                .map(MechanicalArmWeaponCache.WeaponSlotInfo::weapon)
-                .collect(Collectors.toList());
+    /**
+     * 取按玩家缓存的武器渲染列表:直接映射 {@link MechanicalArmWeaponCache} 返回的
+     * 不可变 {@code List<WeaponSlotInfo>};仅当底层缓存刷新(源列表实例变化,≤ 每 10 tick)
+     * 才重建一次映射,消除逐帧 stream/ArrayList 分配(P3)。返回列表不可变。
+     */
+    public static List<ItemStack> cachedWeaponList(Player player) {
+        List<MechanicalArmWeaponCache.WeaponSlotInfo> source = MechanicalArmWeaponCache.getWeapons(player);
+        if (source.isEmpty()) {
+            WEAPON_LISTS.remove(player.getId());
+            return List.of();
+        }
+        CachedWeaponList entry = WEAPON_LISTS.get(player.getId());
+        if (entry == null || entry.source() != source) {
+            List<ItemStack> mapped = new ArrayList<>(source.size());
+            for (MechanicalArmWeaponCache.WeaponSlotInfo info : source) {
+                mapped.add(info.weapon());
+            }
+            entry = new CachedWeaponList(source, List.copyOf(mapped));
+            WEAPON_LISTS.put(player.getId(), entry);
+        }
+        return entry.weapons();
+    }
+
+    /** 每 client tick 只保留在场玩家的映射,防 entity-id 表膨胀。 */
+    public static void retainWeaponLists(Collection<Integer> playerIds) {
+        WEAPON_LISTS.keySet().retainAll(playerIds);
+    }
+
+    /** 断线/换世界时清空(配合 ClientEventHandler.invalidateLocalCaches)。 */
+    public static void clearWeaponListCache() {
+        WEAPON_LISTS.clear();
+    }
+
+    private record CachedWeaponList(List<MechanicalArmWeaponCache.WeaponSlotInfo> source,
+                                    List<ItemStack> weapons) {
     }
 }

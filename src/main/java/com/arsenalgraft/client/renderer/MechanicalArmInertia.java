@@ -142,4 +142,9 @@ public final class MechanicalArmInertia {
     public static void retainOnly(Collection<Integer> playerIds) {
         STATES.keySet().retainAll(playerIds);
     }
+
+    /** 断线/换世界时清空全部 entity-id 键控状态,避免跨会话残留。 */
+    public static void clearAll() {
+        STATES.clear();
+    }
 }

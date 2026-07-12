@@ -1,5 +1,6 @@
 package com.arsenalgraft.body.event;
 
+import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.body.organ.BodyContext;
 
 import javax.annotation.Nonnull;
@@ -39,8 +40,7 @@ public final class BodyEventDispatcher {
     @Nonnull
     public static BodyEvent source(@Nonnull BodyContext context, @Nonnull BodyEvent event) {
         for (BodyEventOrgan source : BodyEventRegistry.forEventRole(event.type(), BodyEventRole.SOURCE)) {
-            if (source.matches(context, event)) {
-                source.onEvent(context, event);
+            if (runGuarded(source, context, event)) {
                 event.markSourced();
             }
         }
@@ -64,9 +64,29 @@ public final class BodyEventDispatcher {
     private static void runRole(@Nonnull BodyContext context, @Nonnull BodyEvent event,
                                 @Nonnull BodyEventRole role) {
         for (BodyEventOrgan organ : BodyEventRegistry.forEventRole(event.type(), role)) {
-            if (organ.matches(context, event)) {
-                organ.onEvent(context, event);
+            runGuarded(organ, context, event);
+        }
+    }
+
+    /**
+     * Runs one organ's matches/onEvent, isolating its failures: the buses sit inside vanilla
+     * event handlers (damage, block break, right-click), so one broken organ must not abort the
+     * remaining organs or the vanilla action.
+     *
+     * @return true if the organ matched and ran (successfully or not).
+     */
+    private static boolean runGuarded(@Nonnull BodyEventOrgan organ, @Nonnull BodyContext context,
+                                      @Nonnull BodyEvent event) {
+        try {
+            if (!organ.matches(context, event)) {
+                return false;
             }
+            organ.onEvent(context, event);
+            return true;
+        } catch (Exception e) {
+            ArsenalGraft.LOGGER.error("[bodyEvent] organ {} failed on {} event; skipping it",
+                    organ.getClass().getSimpleName(), event.type(), e);
+            return false;
         }
     }
 }

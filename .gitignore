@@ -31,3 +31,6 @@ docs/concepts/imagegen-local.md
 
 # 临时产物（贴图设计脚本、原版贴图参考、预览图等）
 tmp/
+
+# 工具产物(截图/渲染输出)
+output/

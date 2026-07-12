@@ -3,6 +3,9 @@ package com.arsenalgraft.combat;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
+import com.arsenalgraft.body.event.BodyCastEvents;
+import com.arsenalgraft.body.event.BodyEvent;
+import com.arsenalgraft.body.organ.BodyTickPipeline;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.component.VoidAspectAccess;
@@ -56,6 +59,8 @@ public final class MagicTargetingController {
             CAST_DOWN_STATES.put(playerId, true);
         } else {
             CAST_DOWN_STATES.remove(playerId);
+            // 松键即弃锁,下次按下从准星重新取目标。
+            LOCK_STATES.remove(playerId);
             return;
         }
 
@@ -67,7 +72,9 @@ public final class MagicTargetingController {
         long currentTick = player.level().getGameTime();
         int minInterval = Math.max(MIN_REQUEST_INTERVAL, component.getScanInterval());
         Long lastTick = LAST_REQUEST_TICK.get(playerId);
-        if (!serverCastStarted && lastTick != null && currentTick - lastTick < minInterval) {
+        // 节流对"新按下"不豁免:客户端交替发 castDown=true/false 会让每个包都算新按下,
+        // 每包一次完整目标演算(AABB 扫描 + 射线采样)可白嫖服务器 CPU。战斗芯片侧同规则。
+        if (lastTick != null && currentTick - lastTick < minInterval) {
             return;
         }
         LAST_REQUEST_TICK.put(playerId, currentTick);
@@ -75,7 +82,7 @@ public final class MagicTargetingController {
         int castCount = processTargeting(player, component, preferredTargetId, castDown);
         if (castCount > 0) {
             LAST_SUCCESSFUL_CAST_COUNTS.put(playerId, castCount);
-            ArsenalGraft.LOGGER.info("[magicTargeting] {} released {} Void Aspect channel(s) in {} mode",
+            ArsenalGraft.LOGGER.debug("[magicTargeting] {} released {} Void Aspect channel(s) in {} mode",
                     player.getGameProfile().getName(), castCount, component.getTargetMode());
         } else if (serverCastStarted) {
             LAST_SUCCESSFUL_CAST_COUNTS.remove(playerId);
@@ -138,13 +145,12 @@ public final class MagicTargetingController {
             }
             PlayerBodySignalRuntime.recordTargetLock(player, target,
                     PlayerBodySignalRuntime.threatScore(player, target, component.getMaxTargetDistance()));
-            PlayerBodySignalRuntime.recordCastRequest(player, target);
             if (instance == null) {
                 PlayerBodySignalRuntime.logSnapshot(player, "magic_targeting_sensor_only");
                 return 0;
             }
-            PlayerBodySignalRuntime.recordSpellChannels(player,
-                    Math.min(orderedBookSlots(instance).size(), instance.aspect().getMaxConcurrentCasts()));
+            int channels = Math.min(orderedBookSlots(instance).size(), instance.aspect().getMaxConcurrentCasts());
+            BodyEvent castEvent = beginCast(player, channels, target);
             List<TargetAssignment> assignments = lockAssignments(instance, target);
             syncTargets(player, assignments, player.level().getGameTime() + TARGET_STATE_TICKS);
             int castCount = 0;
@@ -153,7 +159,7 @@ public final class MagicTargetingController {
                     castCount++;
                 }
             }
-            recordVoidAspectOutcome(player, castCount, target);
+            recordVoidAspectOutcome(player, castEvent, castCount);
             PlayerBodySignalRuntime.logSnapshot(player, "magic_targeting_lock");
             return castCount;
         }
@@ -168,7 +174,6 @@ public final class MagicTargetingController {
         LivingEntity primaryTarget = targets.getFirst();
         PlayerBodySignalRuntime.recordTargetLock(player, primaryTarget,
                 PlayerBodySignalRuntime.threatScore(player, primaryTarget, component.getMaxTargetDistance()));
-        PlayerBodySignalRuntime.recordCastRequest(player, primaryTarget);
         if (instance == null) {
             PlayerBodySignalRuntime.logSnapshot(player, "magic_targeting_sensor_only");
             return 0;
@@ -176,7 +181,7 @@ public final class MagicTargetingController {
 
         List<Integer> slots = orderedBookSlots(instance);
         int limit = Math.min(Math.min(slots.size(), targets.size()), instance.aspect().getMaxConcurrentCasts());
-        PlayerBodySignalRuntime.recordSpellChannels(player, limit);
+        BodyEvent castEvent = beginCast(player, limit, primaryTarget);
         List<TargetAssignment> assignments = new ArrayList<>(limit);
         int castCount = 0;
         for (int i = 0; i < limit; i++) {
@@ -188,17 +193,21 @@ public final class MagicTargetingController {
             }
         }
         syncTargets(player, assignments, player.level().getGameTime() + TARGET_STATE_TICKS);
-        recordVoidAspectOutcome(player, castCount, primaryTarget);
+        recordVoidAspectOutcome(player, castEvent, castCount);
         PlayerBodySignalRuntime.logSnapshot(player, "magic_targeting_aoe");
         return castCount;
     }
 
-    private static void recordVoidAspectOutcome(ServerPlayer player, int castCount, LivingEntity target) {
-        PlayerBodySignalRuntime.recordVoidAspectCast(player, castCount, target);
-        int echoed = PlayerBodySignalRuntime.recordSpellSignatureEchoes(player);
-        if (echoed > 0) {
-            ArsenalGraft.LOGGER.info("[magicTargeting] {} echoed {} spell signature(s) through Body signals",
-                    player.getGameProfile().getName(), echoed);
+    private static BodyEvent beginCast(ServerPlayer player, int channels, LivingEntity subject) {
+        return BodyCastEvents.begin(BodyTickPipeline.contextFor(player), channels,
+                PlayerBodySignalRuntime.subject(subject));
+    }
+
+    private static void recordVoidAspectOutcome(ServerPlayer player, BodyEvent castEvent, int castCount) {
+        BodyCastEvents.resolve(BodyTickPipeline.contextFor(player), castEvent, castCount);
+        if (castCount > 0) {
+            ArsenalGraft.LOGGER.debug("[magicTargeting] {} resolved {} cast(s) through the CAST bus",
+                    player.getGameProfile().getName(), castCount);
         }
     }
 
@@ -263,10 +272,13 @@ public final class MagicTargetingController {
         }
 
         Entity entity = player.serverLevel().getEntity(state.targetId);
-        if (entity instanceof LivingEntity locked && locked.isAlive()) {
+        if (entity instanceof LivingEntity locked && locked.isAlive()
+                && CombatTargeting.isValidTarget(player, locked,
+                        CombatTargeting.forMagic(component), true)) {
             return locked;
         }
 
+        // 锁定失效(死亡/超距/失去视线):丢锁,与战斗芯片侧同规则,防止维持锁变无限射程。
         state.targetId = -1;
         return null;
     }

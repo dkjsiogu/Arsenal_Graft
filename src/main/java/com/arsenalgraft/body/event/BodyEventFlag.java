@@ -7,5 +7,7 @@ package com.arsenalgraft.body.event;
  */
 public enum BodyEventFlag {
     /** The firing path allows a modifier to spend {@code stored_impact} into the event bonus. */
-    CONSUME_STORED_IMPACT
+    CONSUME_STORED_IMPACT,
+    /** A DEFEND event whose incoming damage came from a projectile (vs a melee attack). */
+    PROJECTILE
 }

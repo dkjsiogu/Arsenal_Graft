@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.world.phys.Vec3;
 
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -48,9 +49,13 @@ final class RiftCorePartLibrary {
     /**
      * 方向③:渲染单个 modular resource(如 single_rune_pylon)。
      * 用于 runClientModularResourcePreview 实机里程碑验证,只画指定资源的 cuboid,不叠加整座核心动态层。
+     *
+     * @param localCameraPos 转换到 BER 局部空间的相机位置(与 cuboid/beam 端点同空间),
+     *                       供魔法骨架的 camera-facing 光束使用。
      */
     static void renderModularResource(String name,
-                                      PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+                                      PoseStack poseStack, MultiBufferSource buffer, int packedLight,
+                                      Vec3 localCameraPos) {
         RiftCorePartTemplate.Core core = library().modularResources().get(name);
         if (core == null) {
             ArsenalGraft.LOGGER.warn("Missing modular resource: {}", name);
@@ -58,12 +63,13 @@ final class RiftCorePartLibrary {
         }
         core.render(poseStack, buffer, packedLight);
         if (MAGIC_CORE_MODULAR_SKELETON.equals(name)) {
-            RiftMagicCorePrimitiveRenderer.render(poseStack, buffer);
+            RiftMagicCorePrimitiveRenderer.render(poseStack, buffer, localCameraPos);
         }
     }
 
-    static void renderMagicModularCore(PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-        renderModularResource(MAGIC_CORE_MODULAR_SKELETON, poseStack, buffer, packedLight);
+    static void renderMagicModularCore(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
+                                       Vec3 localCameraPos) {
+        renderModularResource(MAGIC_CORE_MODULAR_SKELETON, poseStack, buffer, packedLight, localCameraPos);
     }
 
     static RiftCoreModelValidation.Metrics metrics(com.arsenalgraft.rift.RiftRitualRoute.VisualSide side) {

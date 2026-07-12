@@ -542,6 +542,11 @@ public class ArsenalCommands {
         return Component.literal(text).withStyle(color);
     }
 
+    /** 登出清理调试预览锚点:单机同 JVM 换存档后旧世界坐标不应残留到新世界。 */
+    public static void cleanupPlayer(UUID playerId) {
+        DEBUG_PREVIEW_ANCHORS.remove(playerId);
+    }
+
     private record DebugPreviewAnchor(ResourceKey<Level> dimension, BlockPos pos) {
     }
 }

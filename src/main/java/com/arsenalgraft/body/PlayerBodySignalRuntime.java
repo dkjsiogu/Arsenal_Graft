@@ -299,7 +299,12 @@ public final class PlayerBodySignalRuntime {
                 BodySignal.PARRY_REQUEST, BodySignal.IMPACT_ABSORBED)) {
             return 0.0;
         }
-        double absorbed = Math.max(0.1, impactStrength);
+        // Absorb exactly the budget the caller computed — never more (the old 0.1 floor could
+        // out-absorb a sub-0.1 budget and mint stored impact out of nothing).
+        double absorbed = Math.max(0.0, impactStrength);
+        if (absorbed <= 0.0) {
+            return 0.0;
+        }
         network.pulse(BodySignal.PARRY_REQUEST, 1.0, "shield_arm", threatSubject);
         network.pulse(BodySignal.IMPACT_ABSORBED, absorbed, "shield_arm", threatSubject);
         return absorbed;
@@ -314,27 +319,23 @@ public final class PlayerBodySignalRuntime {
                 impactStrength, threat != null ? subject(threat) : null);
     }
 
+    /**
+     * Stores one parry's absorbed impact into {@code stored_impact}, contract-gated on an installed
+     * reservoir. Takes the absorbed amount explicitly instead of rescanning the network's
+     * {@code impact_absorbed} pulses: pulses live until end-of-tick, so a rescan double-counted
+     * every earlier same-tick parry.
+     */
     public static double storeAbsorbedImpact(@Nonnull BodySignalNetwork network,
-                                             @Nonnull Collection<ModificationBodyProfile> profiles) {
-        if (!hasActiveSignalContract(profiles, BodySignal.IMPACT_ABSORBED, BodySignal.STORED_IMPACT)) {
+                                             @Nonnull Collection<ModificationBodyProfile> profiles,
+                                             double absorbedAmount,
+                                             @Nullable String threatSubject) {
+        if (absorbedAmount <= 0.0
+                || !hasActiveSignalContract(profiles, BodySignal.IMPACT_ABSORBED, BodySignal.STORED_IMPACT)) {
             return 0.0;
         }
-        double stored = 0.0;
-        for (BodySignalValue impact : network.pulses(BodySignal.IMPACT_ABSORBED)) {
-            double strength = Math.max(0.0, impact.strength());
-            if (strength <= 0.0) {
-                continue;
-            }
-            network.addDecayingState(BodySignal.STORED_IMPACT, strength,
-                    "kinetic_reservoir", impact.subject());
-            stored += strength;
-        }
-        return stored;
-    }
-
-    public static double storeAbsorbedImpact(@Nonnull ServerPlayer player) {
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        return storeAbsorbedImpact(network(player), activeProfiles(data.getAllModifications()));
+        network.addDecayingState(BodySignal.STORED_IMPACT, absorbedAmount,
+                "kinetic_reservoir", threatSubject);
+        return absorbedAmount;
     }
 
     /**

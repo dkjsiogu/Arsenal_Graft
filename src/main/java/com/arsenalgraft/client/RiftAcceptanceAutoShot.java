@@ -75,6 +75,15 @@ public final class RiftAcceptanceAutoShot {
             || MECHANICAL_CORE_VISUAL_ENABLED
             || MAGIC_CORE_VISUAL_ENABLED
             || MODULAR_PREVIEW_ENABLED;
+
+    /**
+     * 验收录制是否启用(与本类 ENABLED 同源同值)。渲染器在生产路径用它短路各
+     * Validation.recordGlobal 调用,避免每帧分配 Frame record;autoshot 模式下恒真,
+     * 录制与断言行为完全不变。
+     */
+    public static boolean validationRecordingEnabled() {
+        return ENABLED;
+    }
     private static final int MIN_BACKLASH_MODIFIER_MOBS = 4;
     private static final int EXPECTED_RIFT_HOSTS = 3;
     private static final int MIN_HOST_TACTICAL_FEATURES = 28;

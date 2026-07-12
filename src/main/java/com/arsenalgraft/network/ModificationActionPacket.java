@@ -267,7 +267,8 @@ public record ModificationActionPacket(
 
     static boolean toggleModification(@Nullable Player player, InstalledModification mod) {
         if (mod.isActive()) {
-            mod.onUninstall(player);
+            // 停用不是卸载:副作用移除,物品留在组件 NBT 里,重新激活后原样可用。
+            mod.onDeactivate(player);
             mod.setActive(false);
             return true;
         }

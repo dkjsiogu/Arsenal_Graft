@@ -123,6 +123,19 @@ public final class MechanicalArmKinematics {
 
     // ==================== 前向运动学:角度 → 刚性点链 ====================
 
+    /*
+     * 渲染线程单线程,FK 链的中间向量复用静态 scratch(P4),消除每帧 ~50+ Vector3f 分配。
+     * 各 scratch 生命周期不跨出所在方法;对外输出(FkResult / ArmSolution 各字段)仍每次新建,
+     * 防御拷贝语义不变。
+     */
+    private static final Vector3f FK_UPPER_DIR = new Vector3f();
+    private static final Vector3f FK_FORE_DIR = new Vector3f();
+    private static final Vector3f FK_END_DIR = new Vector3f();
+    private static final Vector3f FK_CHAIN = new Vector3f();
+    private static final Vector3f FK_GRIP_HINT = new Vector3f();
+    /** freeSwing / strikeLane 的名义目标点(在 aimAngles 读取完之前有效)。 */
+    private static final Vector3f AIM_TARGET_SCRATCH = new Vector3f();
+
     /**
      * 从一组关节角链出 elbow/wrist/end 与末端朝向。矢状面(局部 X=0,-Z 为前)内:
      * 上臂沿 shoulderPitch 方向、前臂绕局部 X 偏 elbowBend、末端再偏 wristPitch;
@@ -133,21 +146,24 @@ public final class MechanicalArmKinematics {
         float forearm = MechanicalArmRenderConfig.forearmLength();
         float wristLen = MechanicalArmRenderConfig.wristLength();
 
-        Vector3f upperDir = new Vector3f(0.0f, Mth.sin(a.shoulderPitch()), -Mth.cos(a.shoulderPitch()));
-        Vector3f elbow0 = new Vector3f(upperDir).mul(upper);
-        Vector3f foreDir = rotateX(upperDir, a.elbowBend());
-        Vector3f wrist0 = new Vector3f(elbow0).add(new Vector3f(foreDir).mul(forearm));
-        Vector3f endDir = rotateX(foreDir, a.wristPitch());
-        Vector3f end0 = new Vector3f(wrist0).add(new Vector3f(endDir).mul(wristLen));
+        Vector3f upperDir = FK_UPPER_DIR.set(0.0f, Mth.sin(a.shoulderPitch()), -Mth.cos(a.shoulderPitch()));
+        Vector3f foreDir = rotateX(upperDir, a.elbowBend(), FK_FORE_DIR);
+        Vector3f endDir = rotateX(foreDir, a.wristPitch(), FK_END_DIR);
 
-        Vector3f elbow = rotateY(elbow0, a.baseYaw()).add(root);
-        Vector3f wrist = rotateY(wrist0, a.baseYaw()).add(root);
-        Vector3f end = rotateY(end0, a.baseYaw()).add(root);
+        // 链点依次累加:elbow0 → wrist0 → end0,每步转 baseYaw + 平移 root 输出新向量。
+        Vector3f chain = FK_CHAIN.set(upperDir).mul(upper);
+        Vector3f elbow = rotateY(chain, a.baseYaw(), new Vector3f()).add(root);
+        chain.add(foreDir.x * forearm, foreDir.y * forearm, foreDir.z * forearm);
+        Vector3f wrist = rotateY(chain, a.baseYaw(), new Vector3f()).add(root);
+        chain.add(endDir.x * wristLen, endDir.y * wristLen, endDir.z * wristLen);
+        Vector3f end = rotateY(chain, a.baseYaw(), new Vector3f()).add(root);
 
-        Vector3f bladeForward = safeNormalize(rotateY(endDir, a.baseYaw()), new Vector3f(0.0f, 0.0f, -1.0f));
+        Vector3f bladeForward = safeNormalize(rotateY(endDir, a.baseYaw(), FK_END_DIR),
+                0.0f, 0.0f, -1.0f);
         // 握持"上"方向:臂侧向(经 baseYaw 旋转)绕末端轴正交化,gripRoll 额外滚转。
-        Vector3f gripHint = rotateAroundAxis(rotateY(new Vector3f(side, 0.0f, 0.0f), a.baseYaw()),
-                bladeForward, a.gripRoll());
+        Vector3f gripHint = rotateAroundAxis(
+                rotateY(FK_GRIP_HINT.set(side, 0.0f, 0.0f), a.baseYaw(), FK_GRIP_HINT),
+                bladeForward, a.gripRoll(), FK_GRIP_HINT);
         Vector3f gripUp = orthogonalGripUp(gripHint, bladeForward, side);
         return new FkResult(elbow, wrist, end, bladeForward, gripUp);
     }
@@ -158,19 +174,41 @@ public final class MechanicalArmKinematics {
      * 把世界目标点解成关节角,使 FK 的 end 精确落在 target 上(可达时):
      * baseYaw = atan2(-dx,-dz);余弦定理解 shoulderPitch/elbowBend 把 wrist 放到
      * wristTarget = target - wristLen·dir;wristPitch 把末端方向对齐 dir。
+     * 纯 float 展开,零分配(P4)。
      */
     private static ArmAngles aimAngles(Vector3f root, float side, Vector3f target) {
         float upper = MechanicalArmRenderConfig.upperLength();
         float forearm = MechanicalArmRenderConfig.forearmLength();
         float wristLen = MechanicalArmRenderConfig.wristLength();
 
-        Vector3f dir = safeNormalize(new Vector3f(target).sub(root), new Vector3f(side * 0.2f, 0.1f, -1.0f));
-        Vector3f wristTarget = new Vector3f(target).sub(new Vector3f(dir).mul(wristLen));
-        Vector3f diff = new Vector3f(wristTarget).sub(root);
+        // dir = safeNormalize(target - root, fallback = (side*0.2, 0.1, -1))
+        float rawX = target.x - root.x;
+        float rawY = target.y - root.y;
+        float rawZ = target.z - root.z;
+        float dirX;
+        float dirY;
+        float dirZ;
+        float rawLenSq = rawX * rawX + rawY * rawY + rawZ * rawZ;
+        if (rawLenSq < EPSILON * EPSILON) {
+            float fx = side * 0.2f;
+            float inv = 1.0f / (float) Math.sqrt(fx * fx + 0.1f * 0.1f + 1.0f);
+            dirX = fx * inv;
+            dirY = 0.1f * inv;
+            dirZ = -inv;
+        } else {
+            float inv = 1.0f / (float) Math.sqrt(rawLenSq);
+            dirX = rawX * inv;
+            dirY = rawY * inv;
+            dirZ = rawZ * inv;
+        }
+        // diff = wristTarget - root = (target - root) - dir * wristLen
+        float diffX = rawX - dirX * wristLen;
+        float diffY = rawY - dirY * wristLen;
+        float diffZ = rawZ - dirZ * wristLen;
 
-        float baseYaw = (float) Math.atan2(-diff.x, -diff.z);
-        float horiz = (float) Math.sqrt(diff.x * diff.x + diff.z * diff.z);
-        float vert = diff.y;
+        float baseYaw = (float) Math.atan2(-diffX, -diffZ);
+        float horiz = (float) Math.sqrt(diffX * diffX + diffZ * diffZ);
+        float vert = diffY;
 
         float minReach = Math.abs(upper - forearm) + EPSILON;
         float maxReach = upper + forearm - EPSILON;
@@ -182,11 +220,18 @@ public final class MechanicalArmKinematics {
         float cosInterior = Mth.clamp((upper * upper + forearm * forearm - r * r) / (2.0f * upper * forearm), -1.0f, 1.0f);
         float elbowBend = (float) Math.acos(cosInterior) - PI;   // 负角:前臂朝目标回折(肘在上方)
 
-        // wristPitch:把末端方向(局部)从前臂方向旋到 dir 方向。
-        Vector3f upperDir = new Vector3f(0.0f, Mth.sin(shoulderPitch), -Mth.cos(shoulderPitch));
-        Vector3f foreDir = rotateX(upperDir, elbowBend);
-        Vector3f dirLocal = rotateY(dir, -baseYaw);
-        float wristPitch = angleYZ(dirLocal) - angleYZ(foreDir);
+        // wristPitch:把末端方向(局部)从前臂方向旋到 dir 方向(YZ 平面角,同 rotateX 约定)。
+        float upperY = Mth.sin(shoulderPitch);
+        float upperZ = -Mth.cos(shoulderPitch);
+        float bendCos = Mth.cos(elbowBend);
+        float bendSin = Mth.sin(elbowBend);
+        float foreY = upperY * bendCos - upperZ * bendSin;
+        float foreZ = upperY * bendSin + upperZ * bendCos;
+        // dirLocal = rotateY(dir, -baseYaw);YZ 平面角只需 y/z 分量。
+        float yawCos = Mth.cos(-baseYaw);
+        float yawSin = Mth.sin(-baseYaw);
+        float dirLocalZ = -dirX * yawSin + dirZ * yawCos;
+        float wristPitch = (float) Math.atan2(dirLocalZ, dirY) - (float) Math.atan2(foreZ, foreY);
 
         return new ArmAngles(baseYaw, shoulderPitch, elbowBend, wristPitch, 0.0f);
     }
@@ -259,9 +304,9 @@ public final class MechanicalArmKinematics {
 
     // ==================== 无目标自由挥击 / 待机 / 展开 ====================
 
-    /** 无锁定目标:朝身体前方略上一个名义目标做攻击动作。 */
+    /** 无锁定目标:朝身体前方略上一个名义目标做攻击动作(目标点用 scratch,aimAngles 即取即用)。 */
     private static ArmAngles freeSwingAngles(RootState rs, float progress) {
-        Vector3f nominal = new Vector3f(rs.root()).add(
+        Vector3f nominal = AIM_TARGET_SCRATCH.set(rs.root()).add(
                 rs.side() * (0.45f + rs.sideIndex() * 0.06f),
                 0.15f,
                 -MechanicalArmRenderConfig.targetReach() * 0.55f);
@@ -270,7 +315,7 @@ public final class MechanicalArmKinematics {
 
     private static Vector3f strikeLaneTarget(RootState rs, Vector3f target) {
         float lane = rs.sideIndex();
-        return new Vector3f(target).add(
+        return AIM_TARGET_SCRATCH.set(target).add(
                 rs.side() * (MechanicalArmRenderConfig.strikeSideOffset()
                         + lane * MechanicalArmRenderConfig.strikeSideLane()),
                 lane * MechanicalArmRenderConfig.strikeVerticalLane(),
@@ -357,47 +402,73 @@ public final class MechanicalArmKinematics {
 
     // ==================== 几何工具 ====================
 
-    /** 绕 +X 轴旋转(在 YZ 平面;atan2(z,y) 随角增大)。 */
+    /** 绕 +X 轴旋转(在 YZ 平面;atan2(z,y) 随角增大),写入 dest;dest 可与 v 同一实例。 */
+    private static Vector3f rotateX(Vector3f v, float angle, Vector3f dest) {
+        float c = Mth.cos(angle);
+        float s = Mth.sin(angle);
+        float y = v.y * c - v.z * s;
+        float z = v.y * s + v.z * c;
+        return dest.set(v.x, y, z);
+    }
+
+    /** 绕 +X 轴旋转(分配新向量的兼容变体)。 */
     private static Vector3f rotateX(Vector3f v, float angle) {
-        float c = Mth.cos(angle);
-        float s = Mth.sin(angle);
-        return new Vector3f(v.x, v.y * c - v.z * s, v.y * s + v.z * c);
+        return rotateX(v, angle, new Vector3f());
     }
 
-    /** 绕 +Y 轴旋转。 */
+    /** 绕 +Y 轴旋转,写入 dest;dest 可与 v 同一实例。 */
+    private static Vector3f rotateY(Vector3f v, float angle, Vector3f dest) {
+        float c = Mth.cos(angle);
+        float s = Mth.sin(angle);
+        float x = v.x * c + v.z * s;
+        float z = -v.x * s + v.z * c;
+        return dest.set(x, v.y, z);
+    }
+
+    /** 绕 +Y 轴旋转(分配新向量的兼容变体)。 */
     private static Vector3f rotateY(Vector3f v, float angle) {
-        float c = Mth.cos(angle);
-        float s = Mth.sin(angle);
-        return new Vector3f(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
+        return rotateY(v, angle, new Vector3f());
     }
 
-    /** 绕任意单位轴旋转(Rodrigues),用于 gripRoll 滚转。 */
-    private static Vector3f rotateAroundAxis(Vector3f v, Vector3f axis, float angle) {
+    /** 绕任意单位轴旋转(Rodrigues),用于 gripRoll 滚转;写入 dest,dest 可与 v 同一实例。 */
+    private static Vector3f rotateAroundAxis(Vector3f v, Vector3f axis, float angle, Vector3f dest) {
         if (Math.abs(angle) < EPSILON) {
-            return new Vector3f(v);
+            return dest.set(v);
         }
-        Vector3f k = new Vector3f(axis);
-        if (k.lengthSquared() < EPSILON * EPSILON) {
-            return new Vector3f(v);
+        float kx = axis.x;
+        float ky = axis.y;
+        float kz = axis.z;
+        float kLenSq = kx * kx + ky * ky + kz * kz;
+        if (kLenSq < EPSILON * EPSILON) {
+            return dest.set(v);
         }
-        k.normalize();
+        float invLen = 1.0f / (float) Math.sqrt(kLenSq);
+        kx *= invLen;
+        ky *= invLen;
+        kz *= invLen;
         float c = Mth.cos(angle);
         float s = Mth.sin(angle);
-        Vector3f cross = new Vector3f(k).cross(v);
-        float dot = k.dot(v);
-        return new Vector3f(v).mul(c)
-                .add(cross.mul(s))
-                .add(k.mul(dot * (1.0f - c)));
-    }
-
-    /** YZ 平面内的角度(与 {@link #rotateX} 约定一致)。 */
-    private static float angleYZ(Vector3f v) {
-        return (float) Math.atan2(v.z, v.y);
+        float crossX = ky * v.z - kz * v.y;
+        float crossY = kz * v.x - kx * v.z;
+        float crossZ = kx * v.y - ky * v.x;
+        float m = (kx * v.x + ky * v.y + kz * v.z) * (1.0f - c);
+        return dest.set(
+                v.x * c + crossX * s + kx * m,
+                v.y * c + crossY * s + ky * m,
+                v.z * c + crossZ * s + kz * m);
     }
 
     private static Vector3f safeNormalize(Vector3f v, Vector3f fallback) {
         if (v.lengthSquared() < EPSILON * EPSILON) {
             return fallback.normalize(new Vector3f());
+        }
+        return v.normalize(new Vector3f());
+    }
+
+    /** 退化回退方向以分量给出的变体:非退化路径不为 fallback 分配向量。 */
+    private static Vector3f safeNormalize(Vector3f v, float fx, float fy, float fz) {
+        if (v.lengthSquared() < EPSILON * EPSILON) {
+            return new Vector3f(fx, fy, fz).normalize();
         }
         return v.normalize(new Vector3f());
     }
@@ -425,9 +496,13 @@ public final class MechanicalArmKinematics {
     }
 
     private static Vector3f orthogonalGripUp(Vector3f gripUp, Vector3f bladeForward, float side) {
-        Vector3f adjusted = safeNormalize(gripUp, new Vector3f(side, 0.0f, 0.0f));
-        adjusted.sub(new Vector3f(bladeForward).mul(adjusted.dot(bladeForward)));
-        return safeNormalize(adjusted, perpendicularFallback(side, bladeForward));
+        Vector3f adjusted = safeNormalize(gripUp, side, 0.0f, 0.0f);
+        float dot = adjusted.dot(bladeForward);
+        adjusted.sub(bladeForward.x * dot, bladeForward.y * dot, bladeForward.z * dot);
+        if (adjusted.lengthSquared() < EPSILON * EPSILON) {
+            return perpendicularFallback(side, bladeForward).normalize(new Vector3f());
+        }
+        return adjusted.normalize(new Vector3f());
     }
 
     private static float smoothStep(float t) {

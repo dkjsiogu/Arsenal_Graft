@@ -137,6 +137,24 @@ public class InstalledModification {
     }
 
     /**
+     * 停用时调用(GUI 停用、非死亡克隆):移除激活副作用但保留组件内物品。
+     * 卸载改造仍走 {@link #onUninstall}(物品掉落)。
+     */
+    public void onDeactivate(@Nonnull Player player) {
+        for (Map.Entry<String, IModificationComponent> entry : components.entrySet()) {
+            if (!entry.getValue().isActive()) {
+                continue;
+            }
+            try {
+                entry.getValue().onDeactivate(player);
+            } catch (Exception e) {
+                LOGGER.error("Failed to deactivate component {} for modification {}",
+                        entry.getKey(), templateId, e);
+            }
+        }
+    }
+
+    /**
      * 每 tick 调用
      */
     public void tick(@Nonnull Player player) {

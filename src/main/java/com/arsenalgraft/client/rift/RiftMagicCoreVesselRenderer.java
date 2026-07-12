@@ -2,7 +2,6 @@ package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -14,7 +13,8 @@ final class RiftMagicCoreVesselRenderer {
     private RiftMagicCoreVesselRenderer() {
     }
 
-    static void renderOcclusion(VertexConsumer consumer, Matrix4f matrix, float time) {
+    /** localCameraPos:相机位置(BER 局部空间,与端点同空间)。 */
+    static void renderOcclusion(VertexConsumer consumer, Matrix4f matrix, float time, Vec3 localCameraPos) {
         RiftMagicCorePrimitiveRenderer.drawVerticalRing(consumer, matrix,
                 0.0F, CENTER_Y, -0.10F, 0.0F,
                 2.68F, 2.70F, 3.08F, 3.14F, 112,
@@ -31,10 +31,11 @@ final class RiftMagicCoreVesselRenderer {
                 0.0F, CENTER_Y, 0.0F, -45.0F,
                 2.84F, 2.82F, 3.18F, 3.22F, 96,
                 5, 0, 20, 56);
-        drawApertureLocks(consumer, matrix, time, true);
+        drawApertureLocks(consumer, matrix, time, true, localCameraPos);
     }
 
-    static void renderTranslucent(VertexConsumer consumer, Matrix4f matrix, float time) {
+    /** localCameraPos:相机位置(BER 局部空间,与端点同空间)。 */
+    static void renderTranslucent(VertexConsumer consumer, Matrix4f matrix, float time, Vec3 localCameraPos) {
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * 0.052F + 0.7F);
         RiftMagicCorePrimitiveRenderer.drawVerticalRing(consumer, matrix,
                 0.0F, CENTER_Y, -0.16F, 0.0F,
@@ -50,12 +51,11 @@ final class RiftMagicCoreVesselRenderer {
         RiftMagicCorePrimitiveRenderer.drawVerticalArcRunes(consumer, matrix,
                 -0.18F, CENTER_Y, 0.0F, 90.0F, 3.06F,
                 -time * 0.007F, 24, 132, 208, 255, 92);
-        drawApertureLocks(consumer, matrix, time, false);
+        drawApertureLocks(consumer, matrix, time, false, localCameraPos);
     }
 
     private static void drawApertureLocks(VertexConsumer consumer, Matrix4f matrix,
-                                          float time, boolean shadow) {
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+                                          float time, boolean shadow, Vec3 localCameraPos) {
         for (int i = 0; i < 12; i++) {
             float angle = TWO_PI * i / 12.0F + time * (shadow ? 0.0015F : 0.003F);
             float cos = (float) Math.cos(angle);
@@ -70,11 +70,11 @@ final class RiftMagicCoreVesselRenderer {
             int alpha = shadow ? 58 : 94;
             float width = shadow ? 0.045F : 0.030F;
 
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, camera,
+            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
                     outerX, outerY, -0.18F,
                     innerX, innerY, -0.18F,
                     width, red, green, blue, alpha);
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, camera,
+            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
                     -0.18F, outerY, outerX,
                     -0.18F, innerY, innerX,
                     width, red, green, blue, Math.max(24, alpha - 18));

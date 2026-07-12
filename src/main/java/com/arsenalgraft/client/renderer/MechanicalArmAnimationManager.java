@@ -74,6 +74,12 @@ public class MechanicalArmAnimationManager {
         deployStates.remove(playerId);
     }
 
+    /** 断线/换世界时清空两张 entity-id 键控表,避免跨会话残留旧动画与部署状态。 */
+    public static void clearAll() {
+        activeAnimations.clear();
+        deployStates.clear();
+    }
+
     public static void tick() {
         activeAnimations.entrySet().removeIf(entry -> entry.getValue().isExpired(currentGameTick));
         deployStates.entrySet().removeIf(entry -> {

@@ -37,6 +37,9 @@ public final class RiftExtractionEffectRenderer {
             new BlockPos(4, 1, 20)
     };
     private static final int SHADOW = 0xFF1B1712;
+    /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
+    private static final boolean VALIDATION_RECORDING =
+            com.arsenalgraft.client.RiftAcceptanceAutoShot.validationRecordingEnabled();
 
     private static BlockPos cachedAltar;
 
@@ -91,9 +94,11 @@ public final class RiftExtractionEffectRenderer {
             NearExtractionCoverage nearCoverage = renderNearExtraction(matrix, consumer, mc.level, altar,
                     altarCore, color, visual.extractionRate(), visual.phaseTicks(), ticks);
             renderMediumField(matrix, consumer, altar, color, visual.extractionRate(), ticks);
-            RiftExtractionStageVisualValidation.recordGlobal(visual.route().visualSide(), visual.phase(),
-                    nearCoverage.marked(), nearCoverage.stripping(), nearCoverage.depleted(),
-                    nearCoverage.flowFeatures(), mc.level.getGameTime());
+            if (VALIDATION_RECORDING) {
+                RiftExtractionStageVisualValidation.recordGlobal(visual.route().visualSide(), visual.phase(),
+                        nearCoverage.marked(), nearCoverage.stripping(), nearCoverage.depleted(),
+                        nearCoverage.flowFeatures(), mc.level.getGameTime());
+            }
             recordCoverage(RiftVisualCoverageValidation.Layer.EXTRACTION_NEAR, visual,
                     NEAR_OFFSETS.length, mc.level.getGameTime());
             recordCoverage(RiftVisualCoverageValidation.Layer.EXTRACTION_MEDIUM, visual,
@@ -116,6 +121,9 @@ public final class RiftExtractionEffectRenderer {
 
     private static void recordCoverage(RiftVisualCoverageValidation.Layer layer, RiftRitualVisualState visual,
                                        int features, long gameTime) {
+        if (!VALIDATION_RECORDING) {
+            return;
+        }
         RiftVisualCoverageValidation.recordGlobal(layer, visual.route().visualSide(),
                 visual.phase(), features, gameTime);
     }

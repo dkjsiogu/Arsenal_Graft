@@ -253,6 +253,11 @@ public class HeterograftComponent extends BaseComponent {
         }
     }
 
+    @Override
+    public void onDeactivate(@Nonnull Player player) {
+        // 停用保留握持物品:内容随组件 NBT 持久化,重新激活后原样可用。
+    }
+
     // ==================== NBT 序列化 ====================
 
     @Override

@@ -10,5 +10,6 @@ public final class MechanicalArmRenderCaches {
     public static void clearAfterModelReload() {
         MechanicalArmWeaponShape.clearCache();
         MechanicalArmPartLibrary.clearCache();
+        MechanicalArmEndEffector.clearCache();
     }
 }

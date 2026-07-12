@@ -384,3 +384,11 @@ idea {
         downloadJavadoc = true
     }
 }
+
+// 发行 jar 排除离线验收调试类(共 ~5.8k 行,靠 -D 系统属性激活,不应进玩家环境)。
+// jar 验证流程(useRunModsValidation)需要它们随 jar 加载驱动自动截图,此时保留。
+tasks.named('jar').configure {
+    if (!useRunModsValidation) {
+        exclude 'com/arsenalgraft/client/*AutoShot*'
+    }
+}

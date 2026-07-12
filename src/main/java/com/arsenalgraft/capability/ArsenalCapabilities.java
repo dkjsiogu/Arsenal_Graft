@@ -86,7 +86,10 @@ public class ArsenalCapabilities {
         @SubscribeEvent
         public static void onPlayerClone(PlayerEvent.Clone event) {
             if (!event.isWasDeath()) {
-                uninstallActiveModifications(event.getOriginal(),
+                // 末地返回等非死亡克隆:NeoForge 已把 attachment 复制到新实体,这里只清理旧实体的
+                // 属性/效果副作用。绝不能走掉落式卸载——改造储物会在旧维度落地一份、新实体数据里
+                // 再留一份,往返一次即无限复制。
+                deactivateActiveModifications(event.getOriginal(),
                         event.getOriginal().getData(PLAYER_MODIFICATION_DATA));
             }
             Player player = event.getEntity();
@@ -107,22 +110,25 @@ public class ArsenalCapabilities {
                     modification.onInstall(player);
                     reapplied++;
                 } catch (Exception e) {
-                    LOGGER.error("玩家 {} 重生后重应用改造 {} 失败",
+                    // 设计决定(有测试锁定):失败不改 active 标志。onInstall 内部已回滚本次副作用,
+                    // 保持 active=true 让下一次克隆/手动 toggle 自动重试,避免瞬时故障永久停用改造。
+                    // 代价是故障期间 GUI 显示已启用但效果缺失。
+                    LOGGER.error("玩家 {} 重生后重应用改造 {} 失败(副作用已回滚,保持启用待重试)",
                             playerName(player), modification.getTemplateId(), e);
                 }
             }
             return reapplied;
         }
 
-        private static void uninstallActiveModifications(Player player, PlayerModificationData data) {
+        private static void deactivateActiveModifications(Player player, PlayerModificationData data) {
             for (InstalledModification modification : data.getAllModifications()) {
                 if (!modification.isActive()) {
                     continue;
                 }
                 try {
-                    modification.onUninstall(player);
+                    modification.onDeactivate(player);
                 } catch (Exception e) {
-                    LOGGER.error("玩家 {} 克隆前卸载旧实体改造 {} 失败",
+                    LOGGER.error("玩家 {} 克隆前停用旧实体改造 {} 失败",
                             playerName(player), modification.getTemplateId(), e);
                 }
             }

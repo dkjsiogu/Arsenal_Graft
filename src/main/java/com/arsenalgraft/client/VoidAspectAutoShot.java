@@ -182,6 +182,11 @@ public final class VoidAspectAutoShot {
                 abort(mc, "player or level disappeared");
                 return;
             }
+            // When quickPlay is loading a world, wait for it instead of opening our own — otherwise
+            // we race quickPlay into an OverlappingFileLock and hit the fragile menu automation.
+            if (!System.getProperty("arsenalgraft.quickPlaySingleplayer", "").isBlank()) {
+                return;
+            }
             ensureChineseLanguage(mc);
             confirmExperimentalPrompt(mc);
             requestWorldOpen(mc);

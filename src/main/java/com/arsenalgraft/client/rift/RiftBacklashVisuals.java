@@ -35,6 +35,9 @@ public final class RiftBacklashVisuals {
     private static final int BIO_VEIN = 0xFFB86A70;
     private static final int VALIDATION_MAX_AGE_TICKS = 20;
     private static final RiftBacklashVisualValidation VALIDATION = new RiftBacklashVisualValidation();
+    /** 验收录制开关(与 autoshot 同源):生产路径短路验证记录,消除每帧 Frame 分配。 */
+    private static final boolean VALIDATION_RECORDING =
+            com.arsenalgraft.client.RiftAcceptanceAutoShot.validationRecordingEnabled();
 
     private static BlockPos cachedAltar;
 
@@ -76,7 +79,7 @@ public final class RiftBacklashVisuals {
         long gameTime = mc.level.getGameTime();
         int impactFeatures = renderAltarImpact(matrix, consumer, altarCenter.add(0.0, 1.08, 0.0),
                 color, ticks, visual.backlashThreat(), visual.altarHitTicks(), visual.route().visualSide());
-        if (visual.altarHitTicks() > 0) {
+        if (VALIDATION_RECORDING && visual.altarHitTicks() > 0) {
             RiftVisualCoverageValidation.recordGlobal(RiftVisualCoverageValidation.Layer.ALTAR_IMPACT,
                     visual.route().visualSide(), visual.phase(), impactFeatures, gameTime);
         }
@@ -90,7 +93,7 @@ public final class RiftBacklashVisuals {
                 break;
             }
         }
-        if (rendered > 0) {
+        if (VALIDATION_RECORDING && rendered > 0) {
             VALIDATION.record(visual.route().visualSide(), visual.phase(), rendered, gameTime);
         }
 

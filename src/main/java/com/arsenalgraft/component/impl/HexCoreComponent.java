@@ -2,6 +2,8 @@ package com.arsenalgraft.component.impl;
 
 import com.arsenalgraft.api.CastingConduit;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
+import com.arsenalgraft.body.event.BodyCastEvents;
+import com.arsenalgraft.body.organ.BodyTickPipeline;
 import com.arsenalgraft.component.BaseComponent;
 import com.arsenalgraft.component.IModificationComponent;
 import com.arsenalgraft.component.MechanicalArmItemResolver;
@@ -124,8 +126,9 @@ public class HexCoreComponent extends BaseComponent implements CastingConduit {
         currentCastingCount++;
         if (player instanceof ServerPlayer serverPlayer) {
             PlayerBodySignalRuntime.refreshInstalledLoad(serverPlayer);
-            PlayerBodySignalRuntime.recordCastRequest(serverPlayer, null);
-            PlayerBodySignalRuntime.recordSpellChannels(serverPlayer, maxConcurrentCasts);
+            // Emit the cast request onto the CAST event bus (contract-gated); no signature reactor
+            // here — Hex Core's arcane pressure comes via the Iron's overcast integration.
+            BodyCastEvents.begin(BodyTickPipeline.contextFor(serverPlayer), maxConcurrentCasts, null);
         }
 
         try {

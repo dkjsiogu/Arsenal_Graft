@@ -10,6 +10,8 @@ package com.arsenalgraft.body.event;
  */
 public enum BodyEventType {
     ATTACK,
+    CAST,
+    DEFEND,
     MINE,
     PLACE,
     MOVE

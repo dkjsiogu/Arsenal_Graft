@@ -63,6 +63,7 @@ public class PlayerDataSyncHandler {
             BodyThreatPredictionHandler.cleanupPlayer(player.getUUID());
             PlayerBodySignalRuntime.cleanupPlayer(player.getUUID());
             RiftRitualRuntime.cleanupPlayer(player.getUUID());
+            com.arsenalgraft.command.ArsenalCommands.cleanupPlayer(player.getUUID());
             // 清理副武器属性修饰符
             SecondaryWeaponAttributeHandler.onPlayerLogout(player);
             ArsenalGraft.LOGGER.debug("玩家 {} 登出，已清理缓存数据", player.getName().getString());

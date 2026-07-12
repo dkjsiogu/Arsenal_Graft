@@ -2,7 +2,6 @@ package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
@@ -13,8 +12,10 @@ final class RiftMagicCoreCrownRenderer {
     private RiftMagicCoreCrownRenderer() {
     }
 
-    static void renderCantileverOcclusion(VertexConsumer consumer, Matrix4f matrix, float time) {
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+    /** localCameraPos:相机位置(BER 局部空间,与端点同空间;billboard 朝向计算依赖此约定)。 */
+    static void renderCantileverOcclusion(VertexConsumer consumer, Matrix4f matrix, float time,
+                                          Vec3 localCameraPos) {
+        Vec3 camera = localCameraPos;
         for (int i = 0; i < 8; i++) {
             float angle = TWO_PI * i / 8.0F + (float) Math.PI / 8.0F;
             float sway = (float) Math.sin(time * 0.014F + i * 0.73F) * 0.035F;
@@ -47,8 +48,10 @@ final class RiftMagicCoreCrownRenderer {
         }
     }
 
-    static void renderCantileverGlow(VertexConsumer consumer, Matrix4f matrix, float time) {
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+    /** localCameraPos:相机位置(BER 局部空间,与端点同空间)。 */
+    static void renderCantileverGlow(VertexConsumer consumer, Matrix4f matrix, float time,
+                                     Vec3 localCameraPos) {
+        Vec3 camera = localCameraPos;
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * 0.052F + 0.8F);
         for (int i = 0; i < 8; i++) {
             float angle = TWO_PI * i / 8.0F + (float) Math.PI / 8.0F;
@@ -93,8 +96,10 @@ final class RiftMagicCoreCrownRenderer {
         }
     }
 
-    static void renderApexLanternOcclusion(VertexConsumer consumer, Matrix4f matrix, float time) {
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+    /** localCameraPos:相机位置(BER 局部空间,与端点同空间)。 */
+    static void renderApexLanternOcclusion(VertexConsumer consumer, Matrix4f matrix, float time,
+                                           Vec3 localCameraPos) {
+        Vec3 camera = localCameraPos;
         for (int i = 0; i < 8; i++) {
             float angle = TWO_PI * i / 8.0F;
             float radius = 3.48F + (i % 2) * 0.46F;
@@ -124,8 +129,10 @@ final class RiftMagicCoreCrownRenderer {
                 0.16F, 3, 0, 16, 202);
     }
 
-    static void renderApexLanternGlow(VertexConsumer consumer, Matrix4f matrix, float time) {
-        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+    /** localCameraPos:相机位置(BER 局部空间,与端点同空间)。 */
+    static void renderApexLanternGlow(VertexConsumer consumer, Matrix4f matrix, float time,
+                                      Vec3 localCameraPos) {
+        Vec3 camera = localCameraPos;
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * 0.058F + 2.0F);
         for (int i = 0; i < 8; i++) {
             float angle = TWO_PI * i / 8.0F;

@@ -70,6 +70,8 @@ public final class CombatIntelligenceController {
             ATTACK_DOWN_STATES.put(playerId, true);
         } else {
             ATTACK_DOWN_STATES.remove(playerId);
+            // 松键即弃锁:下次按下从准星重新取目标,而不是沿用旧锁。
+            LOCK_STATES.remove(playerId);
         }
 
         AutoAttackComponent autoAttack = findAutoAttackComponent(player);
@@ -91,7 +93,6 @@ public final class CombatIntelligenceController {
                                            boolean includeMainHand) {
         UUID playerId = player.getUUID();
         int signalPreferredTargetId = PlayerBodySignalRuntime.preferredTargetId(player, preferredTargetId);
-        PlayerBodySignalRuntime.refreshInstalledLoad(player);
 
         long currentTick = player.level().getGameTime();
         int minInterval = Math.max(MIN_REQUEST_INTERVAL, autoAttack.getAuraScanInterval());
@@ -100,6 +101,8 @@ public final class CombatIntelligenceController {
             return;
         }
         LAST_REQUEST_TICK.put(playerId, currentTick);
+        // 限频通过后才刷新 BodyLoad,避免每个请求包都触发全量 summarize。
+        PlayerBodySignalRuntime.refreshInstalledLoad(player);
 
         List<WeaponSlotInfo> readyWeapons = getReadyWeapons(player, autoAttack, currentTick, includeMainHand);
         if (readyWeapons.isEmpty()) {
@@ -272,10 +275,14 @@ public final class CombatIntelligenceController {
         }
 
         Entity entity = player.serverLevel().getEntity(state.targetId);
-        if (entity instanceof LivingEntity locked && locked.isAlive()) {
+        if (entity instanceof LivingEntity locked && locked.isAlive()
+                && CombatTargeting.isValidTarget(player, locked,
+                        CombatTargeting.forMechanical(autoAttack), true)) {
             return locked;
         }
 
+        // 锁定失效(死亡/超距/失去视线):丢锁,等待重新按键取准星目标。
+        // 只在首次获取时校验会让维持中的锁变成无限射程。
         state.targetId = -1;
         return null;
     }
@@ -300,6 +307,9 @@ public final class CombatIntelligenceController {
 
         MultiWeaponAttackHandler.runSecondaryAttack(player, () -> {
             for (AttackAssignment assignment : assignments) {
+                if (player.isDeadOrDying()) {
+                    break;
+                }
                 LivingEntity target = assignment.target();
                 if (!target.isAlive()) {
                     continue;
@@ -308,6 +318,9 @@ public final class CombatIntelligenceController {
                 try (VanillaSecondaryAttackExecutor.ConcurrentDamageWindow damageWindow =
                              VanillaSecondaryAttackExecutor.ConcurrentDamageWindow.capture(target)) {
                     for (WeaponSlotInfo weaponInfo : assignment.weapons()) {
+                        if (player.isDeadOrDying()) {
+                            break;
+                        }
                         ItemStack weapon = weaponInfo.weapon();
                         if (weapon.isEmpty() || !target.isAlive()) {
                             continue;

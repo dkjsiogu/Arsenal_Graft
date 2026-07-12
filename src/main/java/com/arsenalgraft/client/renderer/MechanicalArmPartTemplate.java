@@ -38,8 +38,15 @@ final class MechanicalArmPartTemplate {
     }
 
     static Variables variables() {
-        return new Variables();
+        return SHARED_VARIABLES.reset();
     }
+
+    /**
+     * 渲染线程单线程:变量名是固定小集合,复用同一可清空实例,消除每帧多次
+     * new HashMap(P1)。调用方模式为 variables().set(...)*→render(...),
+     * 每次链在下一次 variables() 前用完,不存在并存实例。
+     */
+    private static final Variables SHARED_VARIABLES = new Variables();
 
     int cuboidCount() {
         return cuboids.size();
@@ -129,6 +136,12 @@ final class MechanicalArmPartTemplate {
 
     static final class Variables {
         private final Map<String, Float> values = new HashMap<>();
+
+        /** 清空后复用(见 {@link #variables()});返回自身便于链式调用。 */
+        Variables reset() {
+            values.clear();
+            return this;
+        }
 
         Variables set(String name, float value) {
             values.put(name, value);

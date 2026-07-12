@@ -6,10 +6,12 @@ import com.arsenalgraft.rift.RiftDebugPreviewState;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import com.mojang.math.Axis;
 import net.minecraft.world.phys.AABB;
@@ -18,6 +20,9 @@ import org.joml.Matrix4f;
 
 /** Programmatic renderer for the rift altar visual cores. */
 public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMechanicalAltarBlockEntity> {
+    /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
+    private static final boolean VALIDATION_RECORDING =
+            com.arsenalgraft.client.RiftAcceptanceAutoShot.validationRecordingEnabled();
     private static final int MAGIC = 0xFF8F6EE8;
     private static final int MAGIC_FLOW = 0xFFD8DCFF;
     private static final int MAGIC_ECHO = 0xFF5D7DFF;
@@ -50,13 +55,18 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
 
         poseStack.pushPose();
         poseStack.translate(0.5F, 0.0F, 0.5F);
+        // 魔法核心的 billboard 光束端点在 BER 局部坐标系里(原点 = 方块坐标 + (0.5, 0, 0.5),
+        // 与上一行 translate 对齐)。相机位置必须转换到同一局部空间再传下去,
+        // 否则祭坛远离世界原点时朝向计算错误(光束侧棱化/消失)。
+        Vec3 localCameraPos = localCameraPos(altar.getBlockPos());
         var dimension = altar.getLevel() == null ? null : altar.getLevel().dimension();
         String modularPreview = RiftDebugPreviewState.modularResourcePreview(dimension, altar.getBlockPos());
         if (modularPreview != null && !modularPreview.isBlank()) {
-            RiftCorePartLibrary.renderModularResource(modularPreview, poseStack, buffer, packedLight);
+            RiftCorePartLibrary.renderModularResource(modularPreview, poseStack, buffer, packedLight,
+                    localCameraPos);
             if ("magic_core_center_focus".equals(modularPreview)
                     || "magic_core_throat_occlusion_focus".equals(modularPreview)) {
-                RiftMagicVortexRenderer.renderFocusedPreview(poseStack, buffer, time);
+                RiftMagicVortexRenderer.renderFocusedPreview(poseStack, buffer, time, localCameraPos);
             }
             poseStack.popPose();
             return;
@@ -64,7 +74,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         var side = visual.route().visualSide();
         boolean magicModularCore = side == com.arsenalgraft.rift.RiftRitualRoute.VisualSide.MAGIC;
         if (magicModularCore) {
-            RiftCorePartLibrary.renderMagicModularCore(poseStack, buffer, packedLight);
+            RiftCorePartLibrary.renderMagicModularCore(poseStack, buffer, packedLight, localCameraPos);
         } else {
             RiftCorePartLibrary.render(side, poseStack, buffer, packedLight);
         }
@@ -80,7 +90,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             }
             case MAGIC -> {
                 RiftMagicVortexRenderer.render(poseStack, buffer, time, extraction,
-                        visual.vesselFill(), visual.phase(), danger);
+                        visual.vesselFill(), visual.phase(), danger, localCameraPos);
                 RiftMagicCorePrimitiveRenderer.renderCreationStar(poseStack, buffer);
                 yield featureCount(coreMetrics, visual.phase() == RiftRitualPhase.INACTIVE ? 10 : 16);
             }
@@ -99,11 +109,22 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                 yield featureCount(coreMetrics, visual.phase() == RiftRitualPhase.INACTIVE ? 18 : 22);
             }
         };
-        RiftVisualCoverageValidation.recordGlobal(RiftVisualCoverageValidation.Layer.ALTAR,
-                visual.route().visualSide(), visual.phase(), features, gameTime);
-        recordCoreScale(visual, coreMetrics, gameTime);
+        if (VALIDATION_RECORDING) {
+            RiftVisualCoverageValidation.recordGlobal(RiftVisualCoverageValidation.Layer.ALTAR,
+                    visual.route().visualSide(), visual.phase(), features, gameTime);
+            recordCoreScale(visual, coreMetrics, gameTime);
+        }
 
         poseStack.popPose();
+    }
+
+    /** 把相机世界坐标转换到本 BER 的局部坐标系(端点所在空间);详见 render 内注释。 */
+    private static Vec3 localCameraPos(BlockPos origin) {
+        Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        return new Vec3(
+                camera.x - (origin.getX() + 0.5D),
+                camera.y - origin.getY(),
+                camera.z - (origin.getZ() + 0.5D));
     }
 
     @Override

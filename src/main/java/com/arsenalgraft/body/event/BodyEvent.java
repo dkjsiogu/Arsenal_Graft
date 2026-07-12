@@ -16,6 +16,11 @@ import java.util.Set;
  * <p>{@link #magnitude()} is the base size of the action (e.g. mechanical-arm attack count).
  * {@link #bonus()} is what modifiers add (e.g. spent {@code stored_impact}).
  * {@link #totalMagnitude()} is their sum — the resolved intensity reactors act on.</p>
+ *
+ * <p>Direction caveat: on the ATTACK bus the bonus <em>adds to</em> the output (extra damage),
+ * while on the DEFEND bus it is <em>subtracted from</em> the input (damage absorbed by a parry).
+ * {@link #totalMagnitude()} is therefore only meaningful on output buses (ATTACK/CAST/MINE/PLACE);
+ * a DEFEND reactor must read {@link #bonus()} directly, never totalMagnitude.</p>
  */
 public final class BodyEvent {
 

@@ -10,6 +10,9 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 
 /** Programmatic pressure-vessel renderer for rift output storage. */
 public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEntity> {
+    /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
+    private static final boolean VALIDATION_RECORDING =
+            com.arsenalgraft.client.RiftAcceptanceAutoShot.validationRecordingEnabled();
     private static final int MAGIC = 0xFF8F6EE8;
     private static final int MAGIC_FLOW = 0xFFD8DCFF;
     private static final int MAGIC_ECHO = 0xFF5D7DFF;
@@ -57,8 +60,10 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
             }
         };
         renderExposure(cube, time, exposure, visual.primaryColor());
-        RiftVisualCoverageValidation.recordGlobal(RiftVisualCoverageValidation.Layer.VESSEL,
-                visual.route().visualSide(), visual.phase(), features + (exposure > 0.04F ? 1 : 0), gameTime);
+        if (VALIDATION_RECORDING) {
+            RiftVisualCoverageValidation.recordGlobal(RiftVisualCoverageValidation.Layer.VESSEL,
+                    visual.route().visualSide(), visual.phase(), features + (exposure > 0.04F ? 1 : 0), gameTime);
+        }
 
         poseStack.popPose();
     }

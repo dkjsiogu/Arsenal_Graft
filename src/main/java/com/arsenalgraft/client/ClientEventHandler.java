@@ -15,7 +15,6 @@ import com.arsenalgraft.client.renderer.MechanicalArmLayer;
 import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
 import com.arsenalgraft.client.renderer.VoidAspectBookInertia;
 import com.arsenalgraft.client.renderer.VoidAspectLayer;
-import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import com.arsenalgraft.component.VoidAspectAccess;
 import com.arsenalgraft.component.impl.AutoAttackComponent;
 import com.arsenalgraft.component.impl.MagicTargetingComponent;
@@ -45,7 +44,6 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -62,6 +60,8 @@ public class ClientEventHandler {
     private static long lastMagicTargetingPacketTick = -1;
     private static boolean lastAttackDown = false;
     private static boolean lastCastDown = false;
+    /** 每 tick 复用的在场玩家 id 集合(P7:避免逐 tick new HashSet)。仅客户端 tick 线程使用。 */
+    private static final Set<Integer> ACTIVE_PLAYER_IDS = new HashSet<>();
 
     static void invalidateLocalCaches() {
         cachedAutoAttack = null;
@@ -76,6 +76,9 @@ public class ClientEventHandler {
         ClientRiftRitualState.clear();
         RiftRitualSoundscape.reset();
         VoidAspectLayer.invalidateCache();
+        MechanicalArmInertia.clearAll();
+        MechanicalArmAnimationManager.clearAll();
+        MechanicalArmLayer.clearWeaponListCache();
     }
 
     @SubscribeEvent
@@ -92,14 +95,15 @@ public class ClientEventHandler {
         MechanicalArmAnimationManager.updateTick(mc.level.getGameTime());
         MechanicalArmAnimationManager.tick();
         // 推进每个玩家的机械臂运动惯性(随玩家加速度被甩、阻尼回稳)。
-        Set<Integer> activePlayerIds = new HashSet<>();
+        ACTIVE_PLAYER_IDS.clear();
         for (AbstractClientPlayer levelPlayer : mc.level.players()) {
-            activePlayerIds.add(levelPlayer.getId());
+            ACTIVE_PLAYER_IDS.add(levelPlayer.getId());
             MechanicalArmInertia.tick(levelPlayer);
             VoidAspectBookInertia.tick(levelPlayer);
         }
-        MechanicalArmInertia.retainOnly(activePlayerIds);
-        VoidAspectBookInertia.retainOnly(activePlayerIds);
+        MechanicalArmInertia.retainOnly(ACTIVE_PLAYER_IDS);
+        VoidAspectBookInertia.retainOnly(ACTIVE_PLAYER_IDS);
+        MechanicalArmLayer.retainWeaponLists(ACTIVE_PLAYER_IDS);
         ArsenalGuidance.tick(mc.player);
         RiftRitualSoundscape.tick(mc);
 
@@ -265,10 +269,8 @@ public class ClientEventHandler {
 
     private static List<ItemStack> getFirstPersonMechanicalArmWeapons(LocalPlayer player) {
         // 以真实武器缓存决定渲染数量;挥击进度由动画状态单独提供。
-        List<ItemStack> weapons = new ArrayList<>();
-        for (MechanicalArmWeaponCache.WeaponSlotInfo info : MechanicalArmWeaponCache.getWeapons(player)) {
-            weapons.add(info.weapon());
-        }
+        // 映射结果随武器缓存一起缓存(P3),不再每帧 new ArrayList。
+        List<ItemStack> weapons = MechanicalArmLayer.cachedWeaponList(player);
         if (weapons.isEmpty() && MechanicalArmDebug.enabled()) {
             return MechanicalArmDebug.previewWeapons();
         }

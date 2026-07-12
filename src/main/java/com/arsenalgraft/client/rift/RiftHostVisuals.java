@@ -1,7 +1,6 @@
 package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.ArsenalGraft;
-import com.arsenalgraft.block.ArsenalBlocks;
 import com.arsenalgraft.body.BodyHostType;
 import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.arsenalgraft.entity.BodyHostEntity;
@@ -38,6 +37,12 @@ public final class RiftHostVisuals {
     private static final int FLESH_DARK = 0xFF5C1830;
     private static final int DAMAGE = 0xFFD94A38;
     private static final int REPAIR = 0xFF76B06A;
+    /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
+    private static final boolean VALIDATION_RECORDING =
+            com.arsenalgraft.client.RiftAcceptanceAutoShot.validationRecordingEnabled();
+
+    /** 维修链路的祭坛缓存(配合 RiftSceneLocator 的单次校验 + 失败退避)。 */
+    private static BlockPos cachedAltar;
 
     private RiftHostVisuals() {
     }
@@ -118,8 +123,10 @@ public final class RiftHostVisuals {
         if (host.hasRecentNeuralRelayPulse()) {
             renderNeuralRelay(matrix, consumer, mc, host, chest, ticks);
         }
-        RiftHostTacticalVisualValidation.recordGlobal(1, engaged ? 1 : 0, damaged ? 1 : 0,
-                maintenance ? 1 : 0, features, mc.level.getGameTime());
+        if (VALIDATION_RECORDING) {
+            RiftHostTacticalVisualValidation.recordGlobal(1, engaged ? 1 : 0, damaged ? 1 : 0,
+                    maintenance ? 1 : 0, features, mc.level.getGameTime());
+        }
     }
 
     private static int renderDeploymentRing(Matrix4f matrix, VertexConsumer consumer, Vec3 center,
@@ -274,7 +281,9 @@ public final class RiftHostVisuals {
         drawSpark(matrix, consumer, midpoint, LINK_CORE, 0.72F * fade, 0.12F);
         drawSpark(matrix, consumer, sourceChest, LINK_CORE, 0.66F * fade, 0.10F);
         features += 2;
-        RiftHostRelayVisualValidation.recordGlobal(1, features, mc.level.getGameTime());
+        if (VALIDATION_RECORDING) {
+            RiftHostRelayVisualValidation.recordGlobal(1, features, mc.level.getGameTime());
+        }
     }
 
     private static int drawRelayPulseGlyph(Matrix4f matrix, VertexConsumer consumer, Vec3 center,
@@ -316,18 +325,14 @@ public final class RiftHostVisuals {
         return max <= 0.0F ? 0.0F : host.getHealth() / max;
     }
 
+    /**
+     * 维修链路的祭坛定位:改走 {@link RiftSceneLocator}(缓存命中只做一次 getBlockState 校验,
+     * 失败后 40 tick 退避),取代旧的每帧 33x33x7 无缓存全扫描。
+     */
     private static BlockPos findAltar(ClientLevel level, BlockPos center) {
-        for (int y = -3; y <= 3; y++) {
-            for (int z = -16; z <= 16; z++) {
-                for (int x = -16; x <= 16; x++) {
-                    BlockPos candidate = center.offset(x, y, z);
-                    if (level.getBlockState(candidate).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) {
-                        return candidate;
-                    }
-                }
-            }
-        }
-        return null;
+        BlockPos altar = RiftSceneLocator.findMechanicalAltar(level, center, cachedAltar);
+        cachedAltar = altar == null ? null : altar.immutable();
+        return cachedAltar;
     }
 
     private static Vec3 relaySideOffset(Vec3 sourceChest, Vec3 targetChest, int hostId) {

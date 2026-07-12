@@ -80,7 +80,8 @@ public final class BodyThreatPredictionHandler {
                 continue;
             }
 
-            PlayerBodySignalRuntime.storeAbsorbedImpact(network, profiles);
+            PlayerBodySignalRuntime.storeAbsorbedImpact(network, profiles, absorbed,
+                    PlayerBodySignalRuntime.subject(projectile));
             LAST_PREDICTED_PROJECTILES.put(player.getUUID(), projectile.getId());
             projectile.discard();
             PlayerBodySignalRuntime.logSnapshot(player, "predicted_projectile_parry");
@@ -108,7 +109,7 @@ public final class BodyThreatPredictionHandler {
                 return;
             }
 
-            PlayerBodySignalRuntime.storeAbsorbedImpact(network, profiles);
+            PlayerBodySignalRuntime.storeAbsorbedImpact(network, profiles, absorbed, subject);
             PlayerBodySignalRuntime.logSnapshot(player, "predicted_attack_parry");
             return;
         }

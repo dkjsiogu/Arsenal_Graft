@@ -58,6 +58,11 @@ public final class BodyEventRegistry {
         VIEWS.clear();
     }
 
+    /** True when nothing is registered — lets {@code bootstrap()} recover after a test clear. */
+    static synchronized boolean isEmpty() {
+        return ORGANS.isEmpty();
+    }
+
     private static void rebuildView(@Nonnull BodyEventType type) {
         Map<BodyEventRole, List<BodyEventOrgan>> byRole = ORGANS.getOrDefault(type, Map.of());
         Map<BodyEventRole, List<BodyEventOrgan>> view = new EnumMap<>(BodyEventRole.class);

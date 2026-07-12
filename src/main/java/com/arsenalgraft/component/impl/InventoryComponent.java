@@ -169,6 +169,11 @@ public class InventoryComponent extends BaseComponent {
     }
 
     @Override
+    public void onDeactivate(@Nonnull Player player) {
+        // 停用保留物品:内容随组件 NBT 持久化,重新激活后原样可用。
+    }
+
+    @Override
     protected void saveAdditional(@Nonnull HolderLookup.Provider provider, @Nonnull CompoundTag tag) {
         tag.putInt("SlotCount", slotCount);
         tag.putString("SlotType", slotType.getId());

@@ -1,8 +1,15 @@
 package com.arsenalgraft.combat;
 
 import com.arsenalgraft.ArsenalGraft;
-import com.arsenalgraft.body.BodySignal;
+import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
+import com.arsenalgraft.body.event.BodyEvent;
+import com.arsenalgraft.body.event.BodyEventDispatcher;
+import com.arsenalgraft.body.event.BodyEventFlag;
+import com.arsenalgraft.body.event.BodyEventType;
+import com.arsenalgraft.body.event.BodySourceArchetype;
+import com.arsenalgraft.body.organ.BodyContext;
+import com.arsenalgraft.body.organ.BodyTickPipeline;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -12,6 +19,12 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 
+/**
+ * Bridges incoming damage onto the DEFEND body-event bus. The event's magnitude is the incoming
+ * damage; the shield parry modifier writes the absorbed amount into the event bonus, which this
+ * handler subtracts from the real damage. Removing the shield contract removes the parry — the bus
+ * is load-bearing.
+ */
 @EventBusSubscriber(modid = ArsenalGraft.MODID)
 public final class BodyDefenseSignalHandler {
     private BodyDefenseSignalHandler() {
@@ -25,21 +38,24 @@ public final class BodyDefenseSignalHandler {
 
         DamageSource source = event.getSource();
         boolean projectile = source.getDirectEntity() instanceof Projectile;
-        BodySignal incomingSignal = projectile ? BodySignal.INCOMING_PROJECTILE : BodySignal.INCOMING_ATTACK;
         Entity threat = threatEntity(source);
-        double incomingStrength = PlayerBodySignalRuntime.recordIncomingThreat(player, incomingSignal,
-                event.getAmount(), threat);
-
         PlayerBodySignalRuntime.refreshInstalledLoad(player);
-        double absorptionBudget = absorptionBudget(incomingStrength, projectile);
-        double absorbed = PlayerBodySignalRuntime.recordReactiveParry(player, incomingSignal, absorptionBudget, threat);
+
+        BodyContext context = BodyTickPipeline.contextFor(player);
+        BodyEvent defend = new BodyEvent(BodyEventType.DEFEND, BodySourceArchetype.BODY, BodyRoute.GENERAL,
+                event.getAmount(), threat != null ? PlayerBodySignalRuntime.subject(threat) : null);
+        if (projectile) {
+            defend.addFlag(BodyEventFlag.PROJECTILE);
+        }
+        BodyEventDispatcher.dispatch(context, defend);
+
+        double absorbed = defend.bonus();
         if (absorbed <= 0.0) {
             PlayerBodySignalRuntime.logSnapshot(player,
                     projectile ? "incoming_projectile" : "incoming_attack");
             return;
         }
 
-        PlayerBodySignalRuntime.storeAbsorbedImpact(player);
         event.setAmount(Math.max(0.0F, event.getAmount() - (float) absorbed));
         if (projectile) {
             event.setInvulnerabilityTicks(4);
@@ -50,12 +66,5 @@ public final class BodyDefenseSignalHandler {
 
     private static Entity threatEntity(DamageSource source) {
         return source.getDirectEntity() != null ? source.getDirectEntity() : source.getEntity();
-    }
-
-    private static double absorptionBudget(double incomingStrength, boolean projectile) {
-        if (projectile) {
-            return incomingStrength;
-        }
-        return Math.min(CombatTuning.maxMeleeParry(), incomingStrength * CombatTuning.meleeParryRatio());
     }
 }

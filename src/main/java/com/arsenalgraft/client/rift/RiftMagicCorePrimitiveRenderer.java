@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -22,7 +23,11 @@ final class RiftMagicCorePrimitiveRenderer {
     private RiftMagicCorePrimitiveRenderer() {
     }
 
-    static void render(PoseStack poseStack, MultiBufferSource buffer) {
+    /**
+     * @param localCameraPos 相机位置,已转换到与本渲染器端点相同的 BER 局部空间
+     *                       (camera-facing 光束的朝向计算要求两者同空间)。
+     */
+    static void render(PoseStack poseStack, MultiBufferSource buffer, Vec3 localCameraPos) {
         float time = Minecraft.getInstance().level == null ? 0.0F : Minecraft.getInstance().level.getGameTime();
         Matrix4f matrix = poseStack.last().pose();
         VertexConsumer occlusion = buffer.getBuffer(RiftVfxRenderTypes.VORTEX_OCCLUSION);
@@ -31,12 +36,12 @@ final class RiftMagicCorePrimitiveRenderer {
         drawCentralCoreBackdrop(occlusion, matrix);
         drawCentralFocusWell(occlusion, matrix);
         drawCentralHollowVesselShadow(occlusion, matrix);
-        RiftMagicCoreVesselRenderer.renderOcclusion(occlusion, matrix, time);
+        RiftMagicCoreVesselRenderer.renderOcclusion(occlusion, matrix, time, localCameraPos);
         drawUpperCrownShadowMass(occlusion, matrix, time);
         drawUpperCrownTierPlates(occlusion, matrix, time);
         drawUpperCrownOuterSpireMass(occlusion, matrix, time);
-        RiftMagicCoreCrownRenderer.renderCantileverOcclusion(occlusion, matrix, time);
-        RiftMagicCoreCrownRenderer.renderApexLanternOcclusion(occlusion, matrix, time);
+        RiftMagicCoreCrownRenderer.renderCantileverOcclusion(occlusion, matrix, time, localCameraPos);
+        RiftMagicCoreCrownRenderer.renderApexLanternOcclusion(occlusion, matrix, time, localCameraPos);
 
         VertexConsumer glow = buffer.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW);
         drawContinuousRitualDiscs(glow, matrix, time);
@@ -45,16 +50,16 @@ final class RiftMagicCorePrimitiveRenderer {
         drawCentralHollowVesselOuterCage(glow, matrix, time);
         drawVesselEnergyLattice(glow, matrix, time);
         drawParticleBloom(glow, matrix, time);
-        RiftMagicCorePylonGlowRenderer.render(glow, matrix, time);
+        RiftMagicCorePylonGlowRenderer.render(glow, matrix, time, localCameraPos);
 
         VertexConsumer translucent = buffer.getBuffer(RiftVfxRenderTypes.VORTEX_TRANSLUCENT);
-        RiftMagicCoreVesselRenderer.renderTranslucent(translucent, matrix, time);
-        drawUpperSigilCrown(translucent, matrix, time);
-        drawUpperCrownApex(translucent, matrix, time);
-        drawUpperCrownOuterSpireGlow(translucent, matrix, time);
+        RiftMagicCoreVesselRenderer.renderTranslucent(translucent, matrix, time, localCameraPos);
+        drawUpperSigilCrown(translucent, matrix, time, localCameraPos);
+        drawUpperCrownApex(translucent, matrix, time, localCameraPos);
+        drawUpperCrownOuterSpireGlow(translucent, matrix, time, localCameraPos);
         drawUpperCrownHangingVeil(translucent, matrix, time);
-        RiftMagicCoreCrownRenderer.renderCantileverGlow(translucent, matrix, time);
-        RiftMagicCoreCrownRenderer.renderApexLanternGlow(translucent, matrix, time);
+        RiftMagicCoreCrownRenderer.renderCantileverGlow(translucent, matrix, time, localCameraPos);
+        RiftMagicCoreCrownRenderer.renderApexLanternGlow(translucent, matrix, time, localCameraPos);
         drawFloatingPageHalo(translucent, matrix, time);
         RiftMagicCoreCrownRenderer.renderMidCrownPages(translucent, matrix, time);
     }
@@ -352,7 +357,8 @@ final class RiftMagicCorePrimitiveRenderer {
                 98, 142, 255, (int) (2 + focus));
     }
 
-    private static void drawUpperSigilCrown(VertexConsumer consumer, Matrix4f matrix, float time) {
+    private static void drawUpperSigilCrown(VertexConsumer consumer, Matrix4f matrix, float time,
+                                            Vec3 localCameraPos) {
         float pulse = pulse(time, 0.061F, 2.8F);
         drawHorizontalRing(consumer, matrix, 6.32F, 4.86F, 5.24F, 96,
                 126, 62, 246, (int) (28 + pulse * 8));
@@ -372,14 +378,14 @@ final class RiftMagicCorePrimitiveRenderer {
             float x = (float) Math.cos(angle) * radius;
             float z = (float) Math.sin(angle) * radius;
             float y = 6.68F + (float) Math.sin(time * 0.045F + i) * 0.18F;
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, Minecraft.getInstance().gameRenderer
-                            .getMainCamera().getPosition(),
+            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
                     x, y - 0.34F, z, x * 0.96F, y + 0.24F, z * 0.96F,
                     0.060F, 186, 78, 255, 132);
         }
     }
 
-    private static void drawUpperCrownApex(VertexConsumer consumer, Matrix4f matrix, float time) {
+    private static void drawUpperCrownApex(VertexConsumer consumer, Matrix4f matrix, float time,
+                                           Vec3 localCameraPos) {
         float pulse = pulse(time, 0.054F, 1.7F);
         drawHorizontalRing(consumer, matrix, 8.96F, 3.30F, 3.92F, 96,
                 156, 92, 255, (int) (24 + pulse * 10));
@@ -415,8 +421,7 @@ final class RiftMagicCorePrimitiveRenderer {
             float radius = 1.76F + (i % 2) * 0.28F;
             float x = (float) Math.cos(angle) * radius;
             float z = (float) Math.sin(angle) * radius;
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, Minecraft.getInstance().gameRenderer
-                            .getMainCamera().getPosition(),
+            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
                     x, 8.20F, z, x * 0.82F, 9.22F, z * 0.82F,
                     0.034F, 126, 196, 255, (int) (58 + pulse * 20));
             drawSparkTriangle(matrix, consumer, x * 0.82F, 9.24F, z * 0.82F, 0.070F,
@@ -427,22 +432,21 @@ final class RiftMagicCorePrimitiveRenderer {
             float radius = 2.58F + (i % 2) * 0.34F;
             float x = (float) Math.cos(angle) * radius;
             float z = (float) Math.sin(angle) * radius;
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, Minecraft.getInstance().gameRenderer
-                            .getMainCamera().getPosition(),
+            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
                     x, 8.12F, z, x * 0.94F, 9.54F, z * 0.94F,
                     0.040F, 132, 112, 255, (int) (70 + pulse * 22));
             drawSparkTriangle(matrix, consumer, x * 0.94F, 9.56F, z * 0.94F, 0.084F,
                     154, 216, 255, (int) (96 + pulse * 30));
         }
-        EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, Minecraft.getInstance().gameRenderer
-                        .getMainCamera().getPosition(),
+        EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
                 0.0F, 8.48F, 0.0F, 0.0F, 9.70F, 0.0F,
                 0.052F, 150, 216, 255, (int) (92 + pulse * 32));
         drawSparkTriangle(matrix, consumer, 0.0F, 9.72F, 0.0F, 0.13F,
                 226, 236, 255, (int) (118 + pulse * 38));
     }
 
-    private static void drawUpperCrownOuterSpireGlow(VertexConsumer consumer, Matrix4f matrix, float time) {
+    private static void drawUpperCrownOuterSpireGlow(VertexConsumer consumer, Matrix4f matrix, float time,
+                                                     Vec3 localCameraPos) {
         float pulse = pulse(time, 0.049F, 0.4F);
         for (int i = 0; i < 8; i++) {
             float angle = TWO_PI * i / 8.0F;
@@ -451,8 +455,7 @@ final class RiftMagicCorePrimitiveRenderer {
             float z = (float) Math.sin(angle) * radius;
             float innerX = x * 0.92F;
             float innerZ = z * 0.92F;
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, Minecraft.getInstance().gameRenderer
-                            .getMainCamera().getPosition(),
+            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
                     x, 7.18F, z, innerX, 8.94F, innerZ,
                     0.038F, 126, 66, 244, (int) (60 + pulse * 20));
             drawSparkTriangle(matrix, consumer, innerX, 9.02F, innerZ, 0.094F,
@@ -503,8 +506,7 @@ final class RiftMagicCorePrimitiveRenderer {
             float radius = 5.56F + (i % 2) * 0.22F;
             float x = (float) Math.cos(angle) * radius;
             float z = (float) Math.sin(angle) * radius;
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, Minecraft.getInstance().gameRenderer
-                            .getMainCamera().getPosition(),
+            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
                     x, 7.54F, z, x * 0.98F, 8.70F, z * 0.98F,
                     0.022F, 124, 82, 244, (int) (28 + pulse * 8));
         }

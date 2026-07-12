@@ -88,6 +88,9 @@ public class MultiWeaponAttackHandler {
             try (VanillaSecondaryAttackExecutor.ConcurrentDamageWindow damageWindow =
                          VanillaSecondaryAttackExecutor.ConcurrentDamageWindow.capture(target)) {
                 for (WeaponSlotInfo weaponInfo : weapons) {
+                    if (player.isDeadOrDying()) {
+                        break;
+                    }
                     ItemStack weapon = weaponInfo.weapon();
                     if (weapon.isEmpty() || !target.isAlive()) {
                         continue;
@@ -243,7 +246,7 @@ public class MultiWeaponAttackHandler {
             isProcessingSecondary.put(player.getUUID(), true);
             attack.run();
         } finally {
-            isProcessingSecondary.put(player.getUUID(), false);
+            isProcessingSecondary.remove(player.getUUID());
         }
     }
 

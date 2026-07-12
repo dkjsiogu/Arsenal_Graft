@@ -42,6 +42,17 @@ public interface IModificationComponent extends INBTSerializable<CompoundTag> {
     default void onUninstall(@Nonnull Player player) {}
 
     /**
+     * 停用时调用（GUI 停用开关、非死亡克隆清理旧实体）。
+     * <p>
+     * 与 {@link #onUninstall} 的唯一区别：<b>保留组件内存储的物品</b>——它们随组件 NBT 持久化，
+     * 停用只是让副作用（属性、效果、技能）失效，不是把储物倒在地上。持有物品的组件必须覆写本方法
+     * 跳过掉落；无物品的组件用默认实现即可。
+     */
+    default void onDeactivate(@Nonnull Player player) {
+        onUninstall(player);
+    }
+
+    /**
      * 每 tick 调用（仅当 isActive() 返回 true 时）
      */
     default void tick(@Nonnull Player player) {}
