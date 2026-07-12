@@ -14716,6 +14716,114 @@
           }
         },
         {
+          "group": "arcane conduit docks",
+          "material": "arcane_dark",
+          "tags": [
+            "modular",
+            "assembly",
+            "skeleton",
+            "whole",
+            "port",
+            "conduit",
+            "lower"
+          ],
+          "repeat": {
+            "count": 4,
+            "parts": [
+              {
+                "at": [
+                  0.0,
+                  0.06,
+                  5.66
+                ],
+                "size": [
+                  1.1,
+                  0.16,
+                  0.72
+                ]
+              },
+              {
+                "material": "arcane_plate",
+                "at": [
+                  0.0,
+                  0.42,
+                  5.66
+                ],
+                "size": [
+                  0.94,
+                  0.56,
+                  0.5
+                ]
+              },
+              {
+                "material": "magic_echo",
+                "light": "full_bright",
+                "at": [
+                  0.0,
+                  0.42,
+                  5.94
+                ],
+                "size": [
+                  0.5,
+                  0.3,
+                  0.12
+                ]
+              },
+              {
+                "at": [
+                  0.0,
+                  0.42,
+                  5.28
+                ],
+                "size": [
+                  0.4,
+                  0.34,
+                  0.34
+                ]
+              },
+              {
+                "material": "rune_white",
+                "at": [
+                  -0.36,
+                  0.82,
+                  5.66
+                ],
+                "size": [
+                  0.12,
+                  0.34,
+                  0.12
+                ]
+              },
+              {
+                "material": "rune_white",
+                "at": [
+                  0.36,
+                  0.82,
+                  5.66
+                ],
+                "size": [
+                  0.12,
+                  0.34,
+                  0.12
+                ]
+              },
+              {
+                "material": "magic_flow",
+                "at": [
+                  0.0,
+                  0.74,
+                  5.9
+                ],
+                "size": [
+                  0.62,
+                  0.1,
+                  0.1
+                ]
+              }
+            ]
+          }
+        },
+        {
           "tags": [
             "modular",
             "assembly",

@@ -20,6 +20,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.Difficulty;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
@@ -228,6 +229,7 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
             return;
         }
         ServerLevel level = player.serverLevel();
+        forceMobFriendlyDifficulty(player);
         BlockPos altar = autoShotAltar(player);
         cleanupBacklashMobs(level, altar);
         cleanupHostSceneMobs(level, altar);
@@ -239,11 +241,23 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
         ArsenalGraft.LOGGER.info("[riftAutoShot] prepared overworld backlash mobs around {}", altar);
     }
 
+    /**
+     * 验收场景生成的攻击者全是 Monster:存档若停在 peaceful,checkDespawn 会在生成的下一 tick
+     * 把它们清掉,门永远数到 0。流程必须自足,不依赖 devworld 存档残留的难度设置。
+     */
+    private static void forceMobFriendlyDifficulty(ServerPlayer player) {
+        if (player.server.getWorldData().getDifficulty() == Difficulty.PEACEFUL) {
+            player.server.setDifficulty(Difficulty.NORMAL, true);
+            ArsenalGraft.LOGGER.info("[riftAutoShot] raised difficulty to NORMAL for backlash mob scenes");
+        }
+    }
+
     private static void prepareNetherBacklashScene(ServerPlayer player) {
         if (!Boolean.getBoolean("arsenalgraft.riftAutoShot")) {
             return;
         }
         ServerLevel level = player.serverLevel();
+        forceMobFriendlyDifficulty(player);
         BlockPos altar = autoShotAltar(player);
         cleanupBacklashMobs(level, altar);
         cleanupHostSceneMobs(level, altar);
@@ -259,6 +273,7 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
             return;
         }
         ServerLevel level = player.serverLevel();
+        forceMobFriendlyDifficulty(player);
         BlockPos altar = autoShotAltar(player);
         cleanupBacklashMobs(level, altar);
         cleanupHostSceneMobs(level, altar);

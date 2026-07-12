@@ -139,11 +139,26 @@ public final class RiftAcceptanceAutoShot {
     private static boolean pipelineBlockedGrabbed = false;
     private static boolean interruptedRequested = false;
     private static boolean interruptedGrabbed = false;
+    private static int interruptedReadyTick = -1;
     private static boolean returningRequested = false;
     private static int returningHudReadyTick = -1;
     private static boolean returningGrabbed = false;
     private static boolean mechanicalRestarted = false;
     private static boolean backlashPrepared = false;
+    private static int backlashPreparedTick = -1;
+    // 各瞬态场景的 latch:等待窗口从"请求发出/前置完成"的实际帧起算,而不是绝对帧号——
+    // 绝对帧号在流程变长或软件渲染高帧率下会把异步同步(服务端生成/相位翻转)的窗口压成零。
+    private static int backlashModifierGrabbedTick = -1;
+    private static int altarUnderAttackGrabbedTick = -1;
+    private static int backlashMaintainRequestedTick = -1;
+    private static int magicBacklashCriticalTick = -1;
+    private static int bioBacklashCriticalTick = -1;
+    private static int netherBacklashPreparedTick = -1;
+    private static int hostScenePreparedTick = -1;
+    private static int hostsGrabbedTick = -1;
+    private static int neuralRelayGrabbedTick = -1;
+    private static int vesselFullGrabbedTick = -1;
+    private static int vesselClaimRequestedTick = -1;
     private static boolean backlashOverworldGrabbed = false;
     private static boolean backlashModifierGrabbed = false;
     private static boolean altarUnderAttackGrabbed = false;
@@ -739,10 +754,17 @@ public final class RiftAcceptanceAutoShot {
         }
         if (!interruptedGrabbed && interruptedRequested && ticks > 528
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.INTERRUPTED) {
+            // INTERRUPTED 是瞬时相位:相位同步到客户端后才开始计时,给渲染器留出产出
+            // EXTRACTION_INTERRUPTED 覆盖的帧窗口。绝对帧号死线在流程变长后会把等待窗口
+            // 压成零(请求下一帧即超时崩溃),RETURNING 段的 readyTick latch 是同款先例。
+            if (interruptedReadyTick < 0) {
+                interruptedReadyTick = ticks;
+            }
+            int interruptedDeadline = Math.max(552, interruptedReadyTick + 42);
             RiftRitualVisualState visual = ClientRiftRitualState.visual(mc, 0.0F);
             if (visual.extractionRate() > 0.05F || visual.altarIntegrity() > 0.24F
                     || visual.vesselFill() < 0.30F) {
-                if (ticks <= 552) {
+                if (ticks <= interruptedDeadline) {
                     return;
                 }
                 throw new IllegalStateException("[riftInterrupt] interrupted shutdown state too weak extraction="
@@ -750,7 +772,7 @@ public final class RiftAcceptanceAutoShot {
                         + " vessel=" + visual.vesselFill());
             }
             if (!awaitVisualCoverage(mc, RiftVisualCoverageValidation.Layer.EXTRACTION_INTERRUPTED,
-                    RiftRitualRoute.VisualSide.HYBRID, RiftRitualPhase.INTERRUPTED, 10, 552)) {
+                    RiftRitualRoute.VisualSide.HYBRID, RiftRitualPhase.INTERRUPTED, 10, interruptedDeadline)) {
                 return;
             }
             ArsenalGraft.LOGGER.info(
@@ -824,10 +846,14 @@ public final class RiftAcceptanceAutoShot {
                     RiftRitualActionPacket.Action.PREPARE_BACKLASH_SCENE));
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested overworld backlash scene");
             backlashPrepared = true;
+            backlashPreparedTick = ticks;
         }
-        if (backlashPrepared && !backlashOverworldGrabbed && ticks > 690) {
+        if (backlashPrepared && !backlashOverworldGrabbed && ticks > backlashPreparedTick + 10) {
+            // 从请求发出起算等待窗口:服务端生成怪 + 实体同步回客户端要若干 tick,固定帧号窗口
+            // 在流程变长/软件渲染高帧率下会被压成零(请求后立刻超时崩溃)。
+            int backlashDeadline = Math.max(715, backlashPreparedTick + 60);
             int mobs = nearbyMobTypeCount(mc, EntityType.ZOMBIE, EntityType.SKELETON);
-            if (mobs < 4 && ticks <= 715) {
+            if (mobs < 4 && ticks <= backlashDeadline) {
                 return;
             }
             if (mobs < 4) {
@@ -842,25 +868,28 @@ public final class RiftAcceptanceAutoShot {
         }
         if (backlashOverworldGrabbed && !backlashModifierGrabbed && ticks > 700
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
-            if (!awaitBacklashModifierCoverage(mc, RiftRitualRoute.VisualSide.MECHANICAL, 716)) {
+            if (!awaitBacklashModifierCoverage(mc, RiftRitualRoute.VisualSide.MECHANICAL,
+                    Math.max(716, backlashPreparedTick + 80))) {
                 return;
             }
             clearScreen(mc);
             aimAtScene(mc, 14.0F);
             grabWorld(mc, "rift_backlash_mechanical_modifier");
             backlashModifierGrabbed = true;
+            backlashModifierGrabbedTick = ticks;
         }
-        if (backlashModifierGrabbed && !altarUnderAttackGrabbed && ticks > 708
+        if (backlashModifierGrabbed && !altarUnderAttackGrabbed && ticks > backlashModifierGrabbedTick + 4
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
             RiftRitualVisualState visual = ClientRiftRitualState.visual(mc, 0.0F);
-            if (visual.altarHitTicks() <= 0 && ticks <= 730) {
+            int underAttackDeadline = Math.max(730, backlashModifierGrabbedTick + 30);
+            if (visual.altarHitTicks() <= 0 && ticks <= underAttackDeadline) {
                 return;
             }
             if (visual.altarHitTicks() <= 0) {
                 throw new IllegalStateException("[riftBacklash] altar attack screenshot missing server hit pulse");
             }
             if (!awaitVisualCoverage(mc, RiftVisualCoverageValidation.Layer.ALTAR_IMPACT,
-                    RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.CRITICAL, 10, 730)) {
+                    RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.CRITICAL, 10, underAttackDeadline)) {
                 return;
             }
             ArsenalGraft.LOGGER.info(
@@ -872,13 +901,16 @@ public final class RiftAcceptanceAutoShot {
             aimAtScene(mc, 22.0F);
             grabWorld(mc, "rift_altar_under_attack", "rift_mechanical_core_under_attack");
             altarUnderAttackGrabbed = true;
+            altarUnderAttackGrabbedTick = ticks;
         }
-        if (!backlashInterruptedGrabbed && altarUnderAttackGrabbed && ticks > 724
+        if (!backlashInterruptedGrabbed && altarUnderAttackGrabbed
+                && ticks > altarUnderAttackGrabbedTick + 4
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.INTERRUPTED) {
             RiftRitualVisualState visual = ClientRiftRitualState.visual(mc, 0.0F);
+            int backlashInterruptDeadline = Math.max(752, altarUnderAttackGrabbedTick + 45);
             if (visual.altarHitTicks() <= 0 || visual.extractionRate() > 0.05F
                     || visual.altarIntegrity() > 0.24F || visual.backlashThreat() < 15) {
-                if (ticks <= 752) {
+                if (ticks <= backlashInterruptDeadline) {
                     return;
                 }
                 throw new IllegalStateException("[riftBacklash] interrupted screenshot missing collapse evidence hitTicks="
@@ -886,7 +918,8 @@ public final class RiftAcceptanceAutoShot {
                         + " integrity=" + visual.altarIntegrity() + " threat=" + visual.backlashThreat());
             }
             if (!awaitVisualCoverage(mc, RiftVisualCoverageValidation.Layer.EXTRACTION_INTERRUPTED,
-                    RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.INTERRUPTED, 10, 752)) {
+                    RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.INTERRUPTED, 10,
+                    backlashInterruptDeadline)) {
                 return;
             }
             ArsenalGraft.LOGGER.info(
@@ -908,13 +941,16 @@ public final class RiftAcceptanceAutoShot {
                     RiftRitualActionPacket.Action.MAINTAIN));
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested rift maintenance after backlash interruption");
             backlashMaintainRequested = true;
+            backlashMaintainRequestedTick = ticks;
         }
-        if (!maintainedReconnectGrabbed && backlashMaintainRequested && ticks > 756
+        if (!maintainedReconnectGrabbed && backlashMaintainRequested
+                && ticks > backlashMaintainRequestedTick + 10
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.RUNNING) {
             RiftRitualVisualState visual = ClientRiftRitualState.visual(mc, 0.0F);
+            int maintainDeadline = Math.max(782, backlashMaintainRequestedTick + 50);
             if (visual.maintenanceTicks() <= 0 || visual.extractionRate() < 0.35F
                     || visual.altarIntegrity() < 0.70F || visual.backlashThreat() > 8) {
-                if (ticks <= 782) {
+                if (ticks <= maintainDeadline) {
                     return;
                 }
                 throw new IllegalStateException("[riftMaintain] reconnect screenshot missing maintenance recovery evidence maintenanceTicks="
@@ -922,7 +958,7 @@ public final class RiftAcceptanceAutoShot {
                         + " integrity=" + visual.altarIntegrity() + " threat=" + visual.backlashThreat());
             }
             if (!awaitVisualCoverage(mc, RiftVisualCoverageValidation.Layer.MAINTENANCE_RECONNECT,
-                    RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.RUNNING, 10, 782)) {
+                    RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.RUNNING, 10, maintainDeadline)) {
                 return;
             }
             ArsenalGraft.LOGGER.info(
@@ -951,11 +987,13 @@ public final class RiftAcceptanceAutoShot {
                     RiftRitualActionPacket.Action.SET_CRITICAL));
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested magic backlash critical phase");
             magicBacklashCritical = true;
+            magicBacklashCriticalTick = ticks;
         }
-        if (!magicBacklashGrabbed && magicBacklashCritical && ticks > 755
+        if (!magicBacklashGrabbed && magicBacklashCritical && ticks > magicBacklashCriticalTick + 8
                 && ClientRiftRitualState.current().route() == RiftRitualRoute.MAGIC
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
-            if (!awaitBacklashModifierCoverage(mc, RiftRitualRoute.VisualSide.MAGIC, 790)) {
+            if (!awaitBacklashModifierCoverage(mc, RiftRitualRoute.VisualSide.MAGIC,
+                    Math.max(790, magicBacklashCriticalTick + 48))) {
                 return;
             }
             clearScreen(mc);
@@ -975,11 +1013,13 @@ public final class RiftAcceptanceAutoShot {
                     RiftRitualActionPacket.Action.SET_CRITICAL));
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested bio backlash critical phase");
             bioBacklashCritical = true;
+            bioBacklashCriticalTick = ticks;
         }
-        if (!bioBacklashGrabbed && bioBacklashCritical && ticks > 795
+        if (!bioBacklashGrabbed && bioBacklashCritical && ticks > bioBacklashCriticalTick + 8
                 && ClientRiftRitualState.current().route() == RiftRitualRoute.SURVIVAL
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
-            if (!awaitBacklashModifierCoverage(mc, RiftRitualRoute.VisualSide.BIO, 830)) {
+            if (!awaitBacklashModifierCoverage(mc, RiftRitualRoute.VisualSide.BIO,
+                    Math.max(830, bioBacklashCriticalTick + 48))) {
                 return;
             }
             clearScreen(mc);
@@ -1006,13 +1046,16 @@ public final class RiftAcceptanceAutoShot {
                     RiftRitualActionPacket.Action.PREPARE_NETHER_BACKLASH_SCENE));
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested nether backlash scene");
             netherBacklashPrepared = true;
+            netherBacklashPreparedTick = ticks;
         }
-        if (!netherBacklashGrabbed && netherBacklashPrepared && ticks > 858
+        if (!netherBacklashGrabbed && netherBacklashPrepared
+                && ticks > netherBacklashPreparedTick + 10
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
+            int netherDeadline = Math.max(890, netherBacklashPreparedTick + 60);
             int netherMobs = nearbyMobTypeCount(mc, EntityType.ZOMBIFIED_PIGLIN,
                     EntityType.WITHER_SKELETON, EntityType.BLAZE);
             int blazes = nearbyMobTypeCount(mc, EntityType.BLAZE);
-            if ((netherMobs < 4 || blazes < 1) && ticks <= 890) {
+            if ((netherMobs < 4 || blazes < 1) && ticks <= netherDeadline) {
                 return;
             }
             if (netherMobs < 4 || blazes < 1) {
@@ -1032,13 +1075,15 @@ public final class RiftAcceptanceAutoShot {
                     RiftRitualActionPacket.Action.PREPARE_HOST_RELAY_SCENE));
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested host relay scene");
             hostScenePrepared = true;
+            hostScenePreparedTick = ticks;
         }
-        if (!hostsGrabbed && hostScenePrepared && ticks > 895
+        if (!hostsGrabbed && hostScenePrepared && ticks > hostScenePreparedTick + 10
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
             RiftRitualVisualState visual = ClientRiftRitualState.visual(mc, 0.0F);
+            int hostsDeadline = Math.max(930, hostScenePreparedTick + 55);
             int actualHosts = nearbyHostCount(mc);
             if ((visual.deployedHosts() != EXPECTED_RIFT_HOSTS || actualHosts != EXPECTED_RIFT_HOSTS)
-                    && ticks <= 930) {
+                    && ticks <= hostsDeadline) {
                 return;
             }
             if (visual.deployedHosts() != EXPECTED_RIFT_HOSTS || actualHosts != EXPECTED_RIFT_HOSTS) {
@@ -1048,7 +1093,7 @@ public final class RiftAcceptanceAutoShot {
             clearScreen(mc);
             aimAtScene(mc, 14.0F);
             if (!awaitHostTacticalVisualCoverage(mc, 3, 2, 1, 0,
-                    MIN_HOST_TACTICAL_FEATURES, 930)) {
+                    MIN_HOST_TACTICAL_FEATURES, hostsDeadline)) {
                 return;
             }
             ArsenalGraft.LOGGER.info(
@@ -1061,20 +1106,22 @@ public final class RiftAcceptanceAutoShot {
                     visual.backlashThreat());
             grabWorld(mc, "rift_hosts_deployed");
             hostsGrabbed = true;
+            hostsGrabbedTick = ticks;
         }
-        if (!neuralRelayGrabbed && hostsGrabbed && ticks > 912
+        if (!neuralRelayGrabbed && hostsGrabbed && ticks > hostsGrabbedTick + 4
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
             clearScreen(mc);
             aimAtScene(mc, 12.0F);
             RiftRitualVisualState visual = ClientRiftRitualState.visual(mc, 0.0F);
+            int relayDeadline = Math.max(950, hostsGrabbedTick + 38);
             int relayPulses = recentRelayPulseCount(mc);
-            if (relayPulses <= 0 && ticks <= 950) {
+            if (relayPulses <= 0 && ticks <= relayDeadline) {
                 return;
             }
             if (relayPulses <= 0) {
                 throw new IllegalStateException("[riftHosts] expected a recent neural relay pulse before screenshot");
             }
-            if (!awaitHostRelayVisualCoverage(mc, 1, MIN_HOST_RELAY_FEATURES, 950)) {
+            if (!awaitHostRelayVisualCoverage(mc, 1, MIN_HOST_RELAY_FEATURES, relayDeadline)) {
                 return;
             }
             ArsenalGraft.LOGGER.info(
@@ -1087,11 +1134,13 @@ public final class RiftAcceptanceAutoShot {
                     visual.backlashThreat());
             grabWorld(mc, "rift_neural_relay_flash");
             neuralRelayGrabbed = true;
+            neuralRelayGrabbedTick = ticks;
         }
-        if (!vesselFullGrabbed && neuralRelayGrabbed && ticks > 930
+        if (!vesselFullGrabbed && neuralRelayGrabbed && ticks > neuralRelayGrabbedTick + 4
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
             RiftRitualVisualState visual = ClientRiftRitualState.visual(mc, 0.0F);
-            if (visual.vesselFill() < 0.88F && ticks <= 966) {
+            int vesselDeadline = Math.max(966, neuralRelayGrabbedTick + 36);
+            if (visual.vesselFill() < 0.88F && ticks <= vesselDeadline) {
                 return;
             }
             if (visual.vesselFill() < 0.88F) {
@@ -1099,7 +1148,7 @@ public final class RiftAcceptanceAutoShot {
                         + visual.vesselFill());
             }
             if (!awaitVisualCoverage(mc, RiftVisualCoverageValidation.Layer.VESSEL,
-                    RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.CRITICAL, 3, 966)) {
+                    RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.CRITICAL, 3, vesselDeadline)) {
                 return;
             }
             clearScreen(mc);
@@ -1107,11 +1156,13 @@ public final class RiftAcceptanceAutoShot {
             grabWorld(mc, "rift_vessel_full", "rift_mechanical_core_full");
             mc.options.hideGui = true;
             vesselFullGrabbed = true;
+            vesselFullGrabbedTick = ticks;
         }
-        if (hudReadyTick < 0 && vesselFullGrabbed && ticks > 936
+        if (hudReadyTick < 0 && vesselFullGrabbed && ticks > vesselFullGrabbedTick + 4
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
             RiftRitualVisualState visual = ClientRiftRitualState.visual(mc, 0.0F);
-            if (!RiftHudLayoutValidation.warningStateReady(visual) && ticks <= 970) {
+            if (!RiftHudLayoutValidation.warningStateReady(visual)
+                    && ticks <= Math.max(970, vesselFullGrabbedTick + 34)) {
                 return;
             }
             validateRiftHudLayout(mc, visual);
@@ -1139,8 +1190,9 @@ public final class RiftAcceptanceAutoShot {
                     RiftRitualActionPacket.Action.CLAIM_AUTOSHOT_VESSEL));
             ArsenalGraft.LOGGER.info("[riftVesselClaim] requested autoshot vessel claim");
             vesselClaimRequested = true;
+            vesselClaimRequestedTick = ticks;
         }
-        if (!vesselOpenedGrabbed && vesselClaimRequested && ticks > 950
+        if (!vesselOpenedGrabbed && vesselClaimRequested && ticks > vesselClaimRequestedTick + 4
                 && ClientRiftRitualState.current().vesselExposure() > 0.10F) {
             RiftRitualVisualState visual = ClientRiftRitualState.visual(mc, 0.0F);
             ArsenalGraft.LOGGER.info(
@@ -1150,7 +1202,8 @@ public final class RiftAcceptanceAutoShot {
                     String.format("%.2f", visual.vesselExposure()),
                     visual.backlashThreat());
             if (!awaitVisualCoverage(mc, RiftVisualCoverageValidation.Layer.VESSEL,
-                    RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.CRITICAL, 4, 985)) {
+                    RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.CRITICAL, 4,
+                    Math.max(985, vesselClaimRequestedTick + 40))) {
                 return;
             }
             clearScreen(mc);
@@ -1220,7 +1273,7 @@ public final class RiftAcceptanceAutoShot {
                     mc.screen == null ? "none" : mc.screen.getClass().getSimpleName());
             finish(mc);
         }
-        if (ticks > 1450) {
+        if (ticks > 2600) {
             ArsenalGraft.LOGGER.warn("[riftAutoShot] timed out waiting for rift validation screens");
             finish(mc);
         }
