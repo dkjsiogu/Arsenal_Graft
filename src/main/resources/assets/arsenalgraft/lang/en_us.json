@@ -114,6 +114,8 @@
   "gui.arsenalgraft.tab_overview": "Overview",
   "gui.arsenalgraft.tab_catalog": "Catalog",
   "gui.arsenalgraft.tab_hosts": "Hosts",
+  "gui.arsenalgraft.tab_skills": "Skills",
+  "gui.arsenalgraft.skills_terminal": "Skill Loadout Terminal",
   "gui.arsenalgraft.tab_rift": "Rift",
   "gui.arsenalgraft.tab_mechanical": "Mech",
   "gui.arsenalgraft.tab_magic": "Magic",
@@ -180,6 +182,8 @@
   "gui.arsenalgraft.skill_slot": "Slot %s",
   "gui.arsenalgraft.clear_slot": "Clear %s",
   "gui.arsenalgraft.unbound": "Unbound",
+  "gui.arsenalgraft.hud_pressure_stable": "Body stable",
+  "gui.arsenalgraft.hud_pressure": "%s %s",
   "gui.arsenalgraft.hud_mods": "Active %s/%s",
   "gui.arsenalgraft.hud_void_aspect": "%s: %s",
   "gui.arsenalgraft.hud_void_aspect_empty": "Void: no book",
@@ -419,6 +423,15 @@
   "modification.arsenalgraft.rejection_suppressor.desc": "Governor: suppresses bio and heterograft rejection for high-metabolism builds",
   "modification.arsenalgraft.arcane_stabilizer": "Arcane Phase Stabilizer",
   "modification.arsenalgraft.arcane_stabilizer.desc": "Governor: stabilizes arcane pressure from Void Aspect and Hex Core channels",
+
+  "modification.arsenalgraft.arcane_extractor": "Arcane Extractor Ring",
+  "modification.arsenalgraft.arcane_extractor.desc": "Expresses magic's spatial phase through mining: breaking a block phase-extracts the surrounding terrain straight into your inventory, at the cost of arcane pressure",
+
+  "modification.arsenalgraft.devouring_gullet": "Devouring Gullet",
+  "modification.arsenalgraft.devouring_gullet.desc": "Expresses flesh ascension through mining: breaking a block devours the surrounding terrain into biomass, at the cost of hunger",
+
+  "modification.arsenalgraft.hydraulic_pulverizer": "Hydraulic Pulverizer",
+  "modification.arsenalgraft.hydraulic_pulverizer.desc": "Expresses the mechanical arm's power output through mining: breaking a block shatters the surrounding rock and dumps heat",
 
   "component.arsenalgraft.heterograft": "Heterograft",
   "component.arsenalgraft.heterograft.tooltip": "Multirole mechanical arm component",

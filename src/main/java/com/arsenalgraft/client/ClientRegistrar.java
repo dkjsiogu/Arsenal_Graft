@@ -2,6 +2,7 @@ package com.arsenalgraft.client;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.client.gui.ModificationComponentScreen;
+import com.arsenalgraft.client.gui.ModificationIcons;
 import com.arsenalgraft.client.model.GraftItemModel;
 import com.arsenalgraft.client.renderer.MechanicalArmRenderCaches;
 import net.minecraft.client.resources.model.BakedModel;
@@ -30,6 +31,7 @@ public final class ClientRegistrar {
     /** 替换 graft 物品模型为随机帧模型 */
     private static void modifyBakingResult(ModelEvent.ModifyBakingResult event) {
         MechanicalArmRenderCaches.clearAfterModelReload();
+        ModificationIcons.invalidate();
         ModelResourceLocation graftLocation = ModelResourceLocation.inventory(
                 ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "graft"));
         Map<ModelResourceLocation, BakedModel> models = event.getModels();

@@ -5,6 +5,7 @@ import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
+import com.arsenalgraft.client.gui.ClientTextUtil;
 import com.arsenalgraft.client.rift.RiftEnvironmentVisuals;
 import com.arsenalgraft.client.rift.RiftHudRenderer;
 import com.arsenalgraft.component.VoidAspectAccess;
@@ -30,15 +31,20 @@ import java.util.List;
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
 public class ArsenalHudRenderer {
 
-    private static final int HUD_X = 10;
-    private static final int HUD_W = 92;
-    private static final int HUD_H = 36;
+    // 公开为布局单一来源:RiftHudLayoutValidation 直接引用,避免两份坐标漂移。
+    public static final int HUD_X = 10;
+    public static final int HUD_W = 92;
+    public static final int HUD_H = 48;
     private static final int CENTER_SAFE_W = 340;
+    private static final int BOTTOM_MARGIN = 22;
 
     private static VoidAspectHudEntry cachedVoidAspect = new VoidAspectHudEntry(
             null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
     private static int cachedActiveMods = 0;
     private static int cachedTotalMods = 0;
+    @Nullable
+    private static com.arsenalgraft.body.BodyPressure cachedTopPressure = null;
+    private static int cachedTopPressureValue = 0;
     private static long lastCacheUpdate = -100;
 
     private record VoidAspectHudEntry(@Nullable ResourceLocation spellId, ItemStack bookStack, boolean ready,
@@ -49,6 +55,8 @@ public class ArsenalHudRenderer {
                 null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
         cachedActiveMods = 0;
         cachedTotalMods = 0;
+        cachedTopPressure = null;
+        cachedTopPressureValue = 0;
         lastCacheUpdate = -100;
     }
 
@@ -61,6 +69,9 @@ public class ArsenalHudRenderer {
 
         updateCache(mc.player);
         RiftEnvironmentVisuals.render(event.getGuiGraphics(), mc);
+        if (mc.screen != null) {
+            return;
+        }
         renderHud(event.getGuiGraphics(), mc);
         RiftHudRenderer.render(event.getGuiGraphics(), mc);
     }
@@ -78,6 +89,19 @@ public class ArsenalHudRenderer {
         for (InstalledModification mod : data.getAllModifications()) {
             if (mod.isActive()) {
                 cachedActiveMods++;
+            }
+        }
+
+        // 身体压力摘要:取超载后的最高压力,给玩家 HUD 级的"要不要压压力"信号。
+        cachedTopPressure = null;
+        cachedTopPressureValue = 0;
+        var snapshot = com.arsenalgraft.client.gui.panel.BodyProfilePanelSupport
+                .playerLoadSnapshot(data.getAllModifications());
+        for (com.arsenalgraft.body.BodyPressure pressure : com.arsenalgraft.body.BodyPressure.values()) {
+            int value = snapshot.pressure(pressure);
+            if (value > cachedTopPressureValue) {
+                cachedTopPressureValue = value;
+                cachedTopPressure = pressure;
             }
         }
 
@@ -125,21 +149,48 @@ public class ArsenalHudRenderer {
                 Component.translatable("gui.arsenalgraft.hud_mods", cachedActiveMods, cachedTotalMods),
                 HUD_X + 6, y + 5, ArsenalScreenStyle.TEXT_DIM, false);
 
-        renderVoidAspectLine(graphics, mc, y + 18);
-        renderVoidAspectBook(graphics, mc);
+        renderPressureLine(graphics, mc, y + 17);
+        renderVoidAspectLine(graphics, mc, y + 29);
+        renderVoidAspectBook(graphics, y);
+    }
+
+    /** 最高身体压力摘要;无压力时显示"稳定"。压力越高越偏危险色。 */
+    private static void renderPressureLine(GuiGraphics graphics, Minecraft mc, int y) {
+        Component text;
+        int color;
+        if (cachedTopPressure == null) {
+            text = Component.translatable("gui.arsenalgraft.hud_pressure_stable");
+            color = ArsenalScreenStyle.OK;
+        } else {
+            text = Component.translatable("gui.arsenalgraft.hud_pressure",
+                    Component.translatable(cachedTopPressure.translationKey()), cachedTopPressureValue);
+            color = cachedTopPressureValue >= 60 ? ArsenalScreenStyle.DANGER
+                    : cachedTopPressureValue >= 30 ? ArsenalScreenStyle.ACCENT
+                    : ArsenalScreenStyle.TEXT_DIM;
+        }
+        graphics.drawString(mc.font, trimmedHudText(mc, text, false), HUD_X + 6, y, color, false);
     }
 
     private static void renderVoidAspectLine(GuiGraphics graphics, Minecraft mc, int y) {
         ResourceLocation spellId = cachedVoidAspect.spellId();
         if (spellId == null) {
-            graphics.drawString(mc.font, Component.translatable("gui.arsenalgraft.hud_void_aspect_empty"),
+            graphics.drawString(mc.font, trimmedHudText(mc,
+                            Component.translatable("gui.arsenalgraft.hud_void_aspect_empty"), false),
                     HUD_X + 6, y, ArsenalScreenStyle.TEXT_FAINT, false);
             return;
         }
-        graphics.drawString(mc.font, Component.translatable("gui.arsenalgraft.hud_void_aspect",
-                        cachedVoidAspect.spellIndex() + 1,
-                        translatedSpellName(spellId)),
+        Component text = Component.translatable("gui.arsenalgraft.hud_void_aspect",
+                cachedVoidAspect.spellIndex() + 1, translatedSpellName(spellId));
+        graphics.drawString(mc.font, trimmedHudText(mc, text, !cachedVoidAspect.bookStack().isEmpty()),
                 HUD_X + 6, y, cachedVoidAspect.ready() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.TEXT_DIM, false);
+    }
+
+    static String trimmedHudText(Minecraft mc, Component text, boolean reserveBookIcon) {
+        return ClientTextUtil.trimToWidth(mc.font, text.getString(), hudTextWidth(reserveBookIcon));
+    }
+
+    static int hudTextWidth(boolean reserveBookIcon) {
+        return HUD_W - 12 - (reserveBookIcon ? 18 : 0);
     }
 
     private static Component translatedSpellName(ResourceLocation spellId) {
@@ -151,18 +202,18 @@ public class ArsenalHudRenderer {
         return Component.literal(spellId.getPath().replace('_', ' '));
     }
 
-    private static void renderVoidAspectBook(GuiGraphics graphics, Minecraft mc) {
+    /** 虚相书图标:嵌在 HUD 框右缘、与法术行同行(此前浮在屏幕右侧中下,与主框割裂)。 */
+    private static void renderVoidAspectBook(GuiGraphics graphics, int hudTop) {
         ItemStack bookStack = cachedVoidAspect.bookStack();
-        if (bookStack.isEmpty() || !mc.options.getCameraType().isFirstPerson()) {
+        if (bookStack.isEmpty()) {
             return;
         }
-        int x = mc.getWindow().getGuiScaledWidth() - 42;
-        int y = Math.max(24, mc.getWindow().getGuiScaledHeight() - 96);
-        graphics.renderItem(bookStack, x, y);
+        graphics.renderItem(bookStack, HUD_X + HUD_W - 20, hudTop + HUD_H - 23);
     }
 
-    private static int hudY(int screenW, int screenH) {
-        int y = Math.max(10, screenH - 58);
+    /** HUD 锚点:左下,底边距 {@link #BOTTOM_MARGIN};与中心安全区冲突时上移。布局验证共用此方法。 */
+    public static int hudY(int screenW, int screenH) {
+        int y = Math.max(10, screenH - HUD_H - BOTTOM_MARGIN);
         int centerX = screenW / 2;
         if (HUD_X + HUD_W > centerX - CENTER_SAFE_W / 2) {
             return Math.max(10, screenH - HUD_H - 116);

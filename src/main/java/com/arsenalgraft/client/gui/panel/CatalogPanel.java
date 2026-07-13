@@ -137,8 +137,11 @@ public class CatalogPanel extends ArsenalPanel {
                     boolean hov = mouseX >= listX && mouseX < listX + listW && mouseY >= ry && mouseY < ry + ENTRY_H;
                     int statusColor = s.requiresAxiomCore() ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.TEXT_DIM;
                     ArsenalScreenStyle.drawListRow(g, listX + 1, ry, listW - 2, ENTRY_H - 1, isSel, hov, statusColor);
-                    g.drawString(font, ClientTextUtil.trimToWidth(font, s.name(), listW - 22),
-                            listX + 16, ry + 2, ArsenalScreenStyle.TEXT, false);
+                    boolean hasIcon = com.arsenalgraft.client.gui.ModificationIcons.draw(
+                            g, s.id(), listX + 2, ry + (ENTRY_H - 12) / 2, 12);
+                    int textX = hasIcon ? listX + 16 : listX + 6;
+                    g.drawString(font, ClientTextUtil.trimToWidth(font, s.name(), listW - (textX - listX) - 6),
+                            textX, ry + 2, ArsenalScreenStyle.TEXT, false);
                 }
             }
             ry += ENTRY_H;

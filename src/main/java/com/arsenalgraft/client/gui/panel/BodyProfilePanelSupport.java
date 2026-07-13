@@ -26,9 +26,14 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-final class BodyProfilePanelSupport {
+public final class BodyProfilePanelSupport {
 
     private BodyProfilePanelSupport() {}
+
+    /** Public entry for the HUD: active-modification load snapshot for the local player. */
+    public static BodyLoadSnapshot playerLoadSnapshot(Collection<InstalledModification> modifications) {
+        return loadSnapshot(modifications, BodyHostProfile.PLAYER);
+    }
 
     static BodyLoadSnapshot loadSnapshot(Collection<InstalledModification> modifications) {
         return loadSnapshot(modifications, BodyHostProfile.PLAYER);

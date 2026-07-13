@@ -26,6 +26,8 @@ Thumbs.db
 # Local
 local.properties
 archive/
+!helloagents/archive/
+!helloagents/archive/**
 .reasonix/
 docs/concepts/imagegen-local.md
 

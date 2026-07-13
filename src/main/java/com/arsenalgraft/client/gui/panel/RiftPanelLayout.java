@@ -42,6 +42,11 @@ public final class RiftPanelLayout {
         return (TERMINAL_W - TERMINAL_INSET * 2) / TAB_COUNT;
     }
 
+    /** Tab width for a variable number of visible tabs (the tab set is now player/dev dependent). */
+    public static int tabWidth(int tabCount) {
+        return (TERMINAL_W - TERMINAL_INSET * 2) / Math.max(1, tabCount);
+    }
+
     public static int contentX(int leftPos) {
         return leftPos + TERMINAL_INSET;
     }

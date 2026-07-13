@@ -40,18 +40,24 @@ def magicCoreVisualValidation = requestedGradleTasks.any {
 def modularResourcePreviewValidation = requestedGradleTasks.any {
     it == 'runClientModularResourcePreview' || it.endsWith(':runClientModularResourcePreview')
 } || System.getProperty('arsenalgraft.modularResourcePreview', '') != ''
+def terminalGuiValidation = requestedGradleTasks.any {
+    it == 'runClientTerminalGui' || it.endsWith(':runClientTerminalGui')
+} || Boolean.parseBoolean(System.getProperty('arsenalgraft.terminalShot', 'false'))
 if (mechanicalCoreVisualValidation && magicCoreVisualValidation) {
     throw new GradleException('Mechanical and magic core visual validation are mutually exclusive; run one focused visual task at a time.')
 }
 if (modularResourcePreviewValidation && (mechanicalCoreVisualValidation || magicCoreVisualValidation)) {
     throw new GradleException('Modular resource preview is mutually exclusive with mechanical/magic core visual validation; run one focused visual task at a time.')
 }
+if (terminalGuiValidation && (mechanicalCoreVisualValidation || magicCoreVisualValidation || modularResourcePreviewValidation)) {
+    throw new GradleException('Terminal GUI validation is mutually exclusive with focused core visual validation; run one screenshot flow at a time.')
+}
 def focusedCoreVisualValidation = mechanicalCoreVisualValidation || magicCoreVisualValidation || modularResourcePreviewValidation
 def useRunModsValidation = focusedCoreVisualValidation ||
         Boolean.parseBoolean(System.getProperty('arsenalgraft.useRunMods', 'false'))
 def includeArsNouveauRuntime = Boolean.parseBoolean(
         System.getProperty('arsenalgraft.includeArsNouveauRuntime',
-                focusedCoreVisualValidation ? 'false' : 'true'))
+                focusedCoreVisualValidation || terminalGuiValidation ? 'false' : 'true'))
 
 neoForge {
     version = project.neo_version
@@ -85,6 +91,8 @@ neoForge {
                     System.getProperty('arsenalgraft.arsNouveauAutoShot', 'false')
             systemProperty 'arsenalgraft.riftAutoShot',
                     System.getProperty('arsenalgraft.riftAutoShot', 'false')
+            systemProperty 'arsenalgraft.terminalShot',
+                    String.valueOf(terminalGuiValidation)
             systemProperty 'arsenalgraft.mechanicalCoreVisualShot',
                     String.valueOf(mechanicalCoreVisualValidation)
             systemProperty 'arsenalgraft.magicCoreVisualShot',
@@ -102,7 +110,7 @@ neoForge {
             systemProperty 'arsenalgraft.projectDir', project.projectDir.absolutePath
 
             def quickPlayWorld = System.getProperty('arsenalgraft.quickPlaySingleplayer',
-                    focusedCoreVisualValidation ? 'devworld' : '')
+                    focusedCoreVisualValidation || terminalGuiValidation ? 'devworld' : '')
             systemProperty 'arsenalgraft.quickPlaySingleplayer', quickPlayWorld
             if (quickPlayWorld != null && !quickPlayWorld.isBlank()) {
                 programArguments.addAll '--quickPlaySingleplayer', quickPlayWorld
@@ -278,6 +286,12 @@ tasks.register('runClientMagicCoreVisual') {
 tasks.register('runClientModularResourcePreview') {
     group = 'verification'
     description = 'Runs the real client modular resource preview three-view screenshot flow (direction 3).'
+    dependsOn tasks.named('runClient')
+}
+
+tasks.register('runClientTerminalGui') {
+    group = 'verification'
+    description = 'Runs the real client terminal/HUD screenshot validation flow.'
     dependsOn tasks.named('runClient')
 }
 

@@ -219,9 +219,11 @@ public class OverviewPanel extends ArsenalPanel {
                     boolean hov = mouseX >= listX && mouseX < listX + listW && mouseY >= ry && mouseY < ry + ENTRY_H;
                     int statusColor = mod.isActive() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.INACTIVE;
                     ArsenalScreenStyle.drawListRow(g, listX + 1, ry, listW - 2, ENTRY_H - 1, isSel, hov, statusColor);
-                    String name = displayName(mod);
-                    name = ClientTextUtil.trimToWidth(font, name, listW - 16);
-                    g.drawString(font, name, listX + 7, ry + 2, ArsenalScreenStyle.TEXT, false);
+                    boolean hasIcon = com.arsenalgraft.client.gui.ModificationIcons.draw(
+                            g, mod.getTemplateId(), listX + 2, ry + (ENTRY_H - 12) / 2, 12);
+                    int textX = hasIcon ? listX + 16 : listX + 7;
+                    String name = ClientTextUtil.trimToWidth(font, displayName(mod), listW - (textX - listX) - 6);
+                    g.drawString(font, name, textX, ry + 2, ArsenalScreenStyle.TEXT, false);
                 }
             }
             ry += ENTRY_H;
@@ -337,18 +339,15 @@ public class OverviewPanel extends ArsenalPanel {
             return dy;
         }
         BodySignalDiagnostics.Summary summary = BodySignalDiagnostics.summarize(mods);
-        int boxH = summary.enabled() ? 54 : 24;
-        boxH = Math.min(boxH, maxY - dy);
+        // 诊断是"变量神经栈"器官的解锁功能:装了才显示;没装时不再渲染"未解锁"占位框,
+        // 空间归还给下方详情(占位框对未接触该器官的玩家只是噪音)。
+        if (!summary.enabled()) {
+            return dy;
+        }
+        int boxH = Math.min(54, maxY - dy);
         ArsenalScreenStyle.drawInset(g, dx, dy, dw, boxH);
         g.drawString(font, Component.translatable("gui.arsenalgraft.signal_diagnostics"),
                 dx + 4, dy + 4, ArsenalScreenStyle.ACCENT, false);
-        if (!summary.enabled()) {
-            g.drawString(font, ClientTextUtil.trimToWidth(font,
-                            Component.translatable("gui.arsenalgraft.signal_diagnostics_locked").getString(),
-                            dw - 8),
-                    dx + 4, dy + 14, ArsenalScreenStyle.TEXT_FAINT, false);
-            return dy + boxH;
-        }
 
         int cy = dy + 14;
         drawDiagnosticLine(g, dx + 4, cy, dw - 8,

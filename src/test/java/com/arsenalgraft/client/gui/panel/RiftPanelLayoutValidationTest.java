@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,5 +31,11 @@ class RiftPanelLayoutValidationTest {
                                 RiftPanelLayout.STATUS_COLUMN_W))));
 
         assertTrue(error.getMessage().contains("dimension"));
+    }
+
+    @Test
+    void variableTabWidthUsesVisibleTabCountAndClampsEmptyInput() {
+        assertTrue(RiftPanelLayout.tabWidth(6) > RiftPanelLayout.tabWidth(7));
+        assertEquals(RiftPanelLayout.contentW(), RiftPanelLayout.tabWidth(0));
     }
 }

@@ -76,6 +76,14 @@ public class DomainPanel extends ArsenalPanel {
 
     private record Row(boolean installed, @Nullable InstalledModification mod, @Nullable TemplateSummary summary) {}
 
+    /** Template id for a row's icon, whether it is an installed modification or a catalog entry. */
+    private static net.minecraft.resources.ResourceLocation rowTemplateId(Row row) {
+        if (row.installed() && row.mod() != null) {
+            return row.mod().getTemplateId();
+        }
+        return row.summary() != null ? row.summary().id() : null;
+    }
+
     public DomainPanel(ArsenalTerminalScreen screen, Domain domain) {
         super(screen);
         this.domain = domain;
@@ -202,9 +210,12 @@ public class DomainPanel extends ArsenalPanel {
                         : ArsenalScreenStyle.ACCENT_DIM;
                 ArsenalScreenStyle.drawListRow(g, x + 1, ry, LEFT_W - 2, ENTRY_H - 1, selected, hovered, statusColor);
                 String label = row.installed() ? displayName(row.mod()) : row.summary().name();
-                String prefix = row.installed() ? "* " : "+ ";
-                g.drawString(font, prefix + ClientTextUtil.trimToWidth(font, label, LEFT_W - 20),
-                        x + 7, ry + 2, ArsenalScreenStyle.TEXT, false);
+                boolean hasIcon = com.arsenalgraft.client.gui.ModificationIcons.draw(
+                        g, rowTemplateId(row), x + 2, ry + (ENTRY_H - 12) / 2, 12);
+                int textX = hasIcon ? x + 16 : x + 7;
+                String prefix = hasIcon ? "" : row.installed() ? "* " : "+ ";
+                g.drawString(font, prefix + ClientTextUtil.trimToWidth(font, label, LEFT_W - (textX - x) - 6),
+                        textX, ry + 2, ArsenalScreenStyle.TEXT, false);
             }
             ry += ENTRY_H;
         }
@@ -242,9 +253,12 @@ public class DomainPanel extends ArsenalPanel {
                 ArsenalScreenStyle.drawMagicListRow(g, x + 1, ry, LEFT_W - 2, ENTRY_H - 1,
                         selected, hovered, statusColor);
                 String label = row.installed() ? displayName(row.mod()) : row.summary().name();
-                String prefix = row.installed() ? "◆ " : "＋ ";
-                g.drawString(font, prefix + ClientTextUtil.trimToWidth(font, label, LEFT_W - 22),
-                        x + 8, ry + 2, ArsenalScreenStyle.MAGIC_TEXT, false);
+                boolean hasIcon = com.arsenalgraft.client.gui.ModificationIcons.draw(
+                        g, rowTemplateId(row), x + 2, ry + (ENTRY_H - 12) / 2, 12);
+                int textX = hasIcon ? x + 16 : x + 8;
+                String prefix = hasIcon ? "" : row.installed() ? "◆ " : "＋ ";
+                g.drawString(font, prefix + ClientTextUtil.trimToWidth(font, label, LEFT_W - (textX - x) - 6),
+                        textX, ry + 2, ArsenalScreenStyle.MAGIC_TEXT, false);
             }
             ry += ENTRY_H;
         }

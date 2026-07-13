@@ -17,9 +17,10 @@ public final class RiftHudLayoutValidation {
     private static final int METRIC_LABEL_MAX_W = RiftHudRenderer.METRIC_BAR_X - RiftHudRenderer.TEXT_X - 2;
     private static final int THREAT_MAX_W = RiftHudRenderer.BOTTOM_RIGHT_X - RiftHudRenderer.TEXT_X - 4;
     private static final int DEPLETION_MAX_W = RiftHudRenderer.HUD_W - RiftHudRenderer.BOTTOM_RIGHT_X - 4;
-    private static final int ARSENAL_HUD_X = 10;
-    private static final int ARSENAL_HUD_W = 92;
-    private static final int ARSENAL_HUD_H = 36;
+    // 单一来源:直接引用运行时 HUD 的公开布局常量,避免验证坐标与实际渲染漂移。
+    private static final int ARSENAL_HUD_X = com.arsenalgraft.client.ArsenalHudRenderer.HUD_X;
+    private static final int ARSENAL_HUD_W = com.arsenalgraft.client.ArsenalHudRenderer.HUD_W;
+    private static final int ARSENAL_HUD_H = com.arsenalgraft.client.ArsenalHudRenderer.HUD_H;
 
     private RiftHudLayoutValidation() {
     }
@@ -143,12 +144,8 @@ public final class RiftHudLayoutValidation {
     }
 
     private static int arsenalHudY(int screenW, int screenH) {
-        int y = Math.max(10, screenH - 58);
-        int centerX = screenW / 2;
-        if (ARSENAL_HUD_X + ARSENAL_HUD_W > centerX - 170) {
-            return Math.max(10, screenH - ARSENAL_HUD_H - 116);
-        }
-        return y;
+        // 单一来源:改造 HUD 的锚点直接复用运行时公式。
+        return com.arsenalgraft.client.ArsenalHudRenderer.hudY(screenW, screenH);
     }
 
     private static Component threatText(RiftRitualVisualState visual) {

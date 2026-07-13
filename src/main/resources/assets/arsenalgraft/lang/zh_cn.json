@@ -114,6 +114,8 @@
   "gui.arsenalgraft.tab_overview": "概览",
   "gui.arsenalgraft.tab_catalog": "改造库",
   "gui.arsenalgraft.tab_hosts": "宿主",
+  "gui.arsenalgraft.tab_skills": "技能",
+  "gui.arsenalgraft.skills_terminal": "技能装载终端",
   "gui.arsenalgraft.tab_rift": "镇守",
   "gui.arsenalgraft.tab_mechanical": "机械侧",
   "gui.arsenalgraft.tab_magic": "魔法侧",
@@ -180,6 +182,8 @@
   "gui.arsenalgraft.skill_slot": "槽位 %s",
   "gui.arsenalgraft.clear_slot": "清空 %s",
   "gui.arsenalgraft.unbound": "未绑定",
+  "gui.arsenalgraft.hud_pressure_stable": "机体稳定",
+  "gui.arsenalgraft.hud_pressure": "%s %s",
   "gui.arsenalgraft.hud_mods": "激活 %s/%s",
   "gui.arsenalgraft.hud_void_aspect": "%s: %s",
   "gui.arsenalgraft.hud_void_aspect_empty": "虚相: 未装书",
@@ -419,6 +423,15 @@
   "modification.arsenalgraft.rejection_suppressor.desc": "Governor：压制生体和异质器官排异，让高代谢构筑更稳定",
   "modification.arsenalgraft.arcane_stabilizer": "奥术稳相器",
   "modification.arsenalgraft.arcane_stabilizer.desc": "Governor：稳定虚相和咒核产生的奥术压力，维持多通道施法构筑",
+
+  "modification.arsenalgraft.arcane_extractor": "奥术摄取环",
+  "modification.arsenalgraft.arcane_extractor.desc": "把魔法的空间相位表达到挖掘上：破开一块方块时，相位摄取周围地形，掉落物直接送进背包，代价是奥术压力",
+
+  "modification.arsenalgraft.devouring_gullet": "吞噬肠腔",
+  "modification.arsenalgraft.devouring_gullet.desc": "把血肉的基因飞升表达到挖掘上：破开一块方块时，身体吞噬周围地形转化为生物质，代价是饥饿",
+
+  "modification.arsenalgraft.hydraulic_pulverizer": "液压粉碎肢",
+  "modification.arsenalgraft.hydraulic_pulverizer.desc": "把机械臂的能量输出表达到挖掘上：破开一块方块时，同一份输出震碎周围岩层并倾泻热量",
 
   "component.arsenalgraft.heterograft": "异质移植",
   "component.arsenalgraft.heterograft.tooltip": "多功能机械臂组件",
