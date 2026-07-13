@@ -139,6 +139,11 @@ public class MultiWeaponAttackHandler {
         sendWeaponSwingPacket(player, target, attackedSlots, weapons);
     }
 
+    /** Executes one real mechanical-arm burst against an explicit target. Used by deterministic live validation. */
+    public static void executeMechanicalBurst(ServerPlayer player, LivingEntity target) {
+        executeSameTickBurst(player, target, MechanicalArmWeaponCache.getWeapons(player));
+    }
+
     /**
      * Emits the mechanical-arm burst's body signals by dispatching a real ATTACK event on the body
      * event bus, instead of writing signals unconditionally. Source/modifier/reactor organs are

@@ -5,6 +5,9 @@ import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.body.event.BodyEvent;
+import com.arsenalgraft.body.event.BodyMoveEvents;
+import com.arsenalgraft.body.organ.BodyContext;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -352,8 +355,13 @@ public final class PlayerBodySignalRuntime {
                                              double yawDeltaDegrees,
                                              @Nullable String subject) {
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        return BodyInertiaSignals.recordImpulse(network(player), activeProfiles(data.getAllModifications()),
-                horizontalDelta, yawDeltaDegrees, subject);
+        BodyContext context = new BodyContext(network(player), activeProfiles(data.getAllModifications()),
+                data.selectedBodyHostProfile(), player, player, player.serverLevel().getGameTime());
+        BodyEvent event = BodyMoveEvents.dispatch(context,
+                BodyInertiaSignals.movementImpulse(horizontalDelta, yawDeltaDegrees), subject);
+        return BodyInertiaSignals.hasInertialFlywheel(context.profiles()) && event.isSourced()
+                ? event.totalMagnitude()
+                : 0.0D;
     }
 
     public static double consumeStoredImpact(@Nonnull BodySignalNetwork network) {

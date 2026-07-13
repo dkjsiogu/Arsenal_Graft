@@ -1,5 +1,8 @@
 package com.arsenalgraft.body;
 
+import com.arsenalgraft.body.event.BodyEventOrgans;
+import com.arsenalgraft.body.event.BodyMoveEvents;
+import com.arsenalgraft.body.organ.BodyContext;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -273,8 +276,9 @@ class PlayerBodySignalRuntimeTest {
                 List.of(BodySignal.STORED_IMPACT, BodySignal.HEAT)
         );
 
-        double stored = BodyInertiaSignals.recordImpulse(network, List.of(flywheel),
-                0.4, 35.0, "motion");
+        BodyEventOrgans.bootstrap();
+        double stored = BodyInertiaSignals.movementImpulse(0.4, 35.0);
+        BodyMoveEvents.dispatch(BodyContext.detached(network, List.of(flywheel)), stored, "motion");
 
         assertEquals(0.535, stored, 0.0001);
         assertEquals("inertial_flywheel", network.read(BodySignal.STORED_IMPACT).orElseThrow().source());
@@ -300,12 +304,14 @@ class PlayerBodySignalRuntimeTest {
                 List.of(BodySignal.STORED_IMPACT, BodySignal.HEAT)
         );
 
-        double withoutContract = BodyInertiaSignals.recordImpulse(network, List.of(storedOnlyReservoir),
-                0.6, 45.0, "motion");
-        double tooSmall = BodyInertiaSignals.recordImpulse(network, List.of(flywheel),
-                0.05, 5.0, "motion");
+        BodyEventOrgans.bootstrap();
+        double withoutContract = BodyInertiaSignals.movementImpulse(0.6, 45.0);
+        BodyMoveEvents.dispatch(BodyContext.detached(network, List.of(storedOnlyReservoir)),
+                withoutContract, "motion");
+        double tooSmall = BodyInertiaSignals.movementImpulse(0.05, 5.0);
+        BodyMoveEvents.dispatch(BodyContext.detached(network, List.of(flywheel)), tooSmall, "motion");
 
-        assertEquals(0.0, withoutContract);
+        assertTrue(withoutContract > 0.0);
         assertEquals(0.0, tooSmall);
         assertFalse(network.has(BodySignal.STORED_IMPACT));
         assertFalse(network.has(BodySignal.HEAT));

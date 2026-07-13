@@ -14,11 +14,14 @@ import com.arsenalgraft.body.BodyHostType;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
+import com.arsenalgraft.body.organ.BodyTickPipeline;
 import com.arsenalgraft.component.impl.InventoryComponent;
 import com.arsenalgraft.combat.BodyThreatPredictionHandler;
 import com.arsenalgraft.combat.CombatIntelligenceController;
 import com.arsenalgraft.combat.MagicTargetingController;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
+import com.arsenalgraft.combat.MultiWeaponAttackHandler;
+import com.arsenalgraft.combat.WeaponCooldownManager;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import com.arsenalgraft.entity.BodyHostEntity;
 import com.arsenalgraft.entity.BodyHostEntitySpec;
@@ -62,6 +65,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
 public final class VoidAspectAutoShot {
@@ -165,6 +170,7 @@ public final class VoidAspectAutoShot {
     private static int meleeValidationAttackerId = -1;
     private static int meleeValidationStartedTick = -1;
     private static int meleeValidationSpawnTick = -1;
+    private static CompletableFuture<DefensePollResult> defensePollFuture = null;
     private static int inertiaValidationTargetId = -1;
     private static int linkedBodyHostId = -1;
 
@@ -741,7 +747,7 @@ public final class VoidAspectAutoShot {
             installDefenseModification(mc.player, KINETIC_RESERVOIR, "client kinetic reservoir", clientDefenseSlotIds);
             installDefenseModification(mc.player, MECHANICAL_ARM, "client mechanical arm", clientDefenseSlotIds);
             installDefenseModification(mc.player, COMBAT_INTELLIGENCE, "client combat intelligence", clientDefenseSlotIds);
-            seedTemporaryMechanicalWeapon(mc.player, clientDefenseSlotIds, "client");
+            seedTemporaryMechanicalWeapon(mc.player, "client");
         }
         if (mc.getSingleplayerServer() == null || mc.player == null) {
             return;
@@ -754,7 +760,7 @@ public final class VoidAspectAutoShot {
         installDefenseModification(serverPlayer, KINETIC_RESERVOIR, "server kinetic reservoir", serverDefenseSlotIds);
         installDefenseModification(serverPlayer, MECHANICAL_ARM, "server mechanical arm", serverDefenseSlotIds);
         installDefenseModification(serverPlayer, COMBAT_INTELLIGENCE, "server combat intelligence", serverDefenseSlotIds);
-        seedTemporaryMechanicalWeapon(serverPlayer, serverDefenseSlotIds, "server");
+        seedTemporaryMechanicalWeapon(serverPlayer, "server");
         MechanicalArmWeaponCache.invalidate(serverPlayer.getUUID());
         PacketDistributor.sendToPlayer(serverPlayer, SyncModificationDataPacket.fromPlayer(serverPlayer));
     }
@@ -770,11 +776,10 @@ public final class VoidAspectAutoShot {
         }
     }
 
-    private static void seedTemporaryMechanicalWeapon(Player player, List<UUID> installedSlots, String side) {
+    private static void seedTemporaryMechanicalWeapon(Player player, String side) {
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        for (UUID slotId : installedSlots) {
-            InstalledModification modification = data.getModification(slotId);
-            if (modification == null || !MECHANICAL_ARM.equals(modification.getTemplateId())) {
+        for (InstalledModification modification : data.getAllModifications()) {
+            if (!MECHANICAL_ARM.equals(modification.getTemplateId())) {
                 continue;
             }
             if (modification.getComponent(InventoryComponent.TYPE) instanceof InventoryComponent inventory
@@ -1144,63 +1149,89 @@ public final class VoidAspectAutoShot {
                 || mc.getSingleplayerServer() == null || mc.player == null) {
             return;
         }
-        ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
-        if (serverPlayer == null) {
-            return;
-        }
-        if (projectileDefenseValidated) {
-            pollMeleeSignalValidation(mc, serverPlayer);
-            return;
-        }
-        if (!BodyThreatPredictionHandler.wasPredictedProjectile(serverPlayer, defenseProjectileId)) {
-            if (defenseValidationStartedTick >= 0 && ticks - defenseValidationStartedTick > 24) {
-                throw new IllegalStateException("[voidAspectAutoShot] 盾臂预判验收失败: projectile="
-                        + defenseProjectileId + " 未被预判扫描器处理");
+        if (defensePollFuture != null) {
+            if (!defensePollFuture.isDone()) {
+                return;
+            }
+            DefensePollResult result;
+            try {
+                result = defensePollFuture.join();
+            } catch (CompletionException e) {
+                if (e.getCause() instanceof RuntimeException runtimeException) {
+                    throw runtimeException;
+                }
+                throw e;
+            } finally {
+                defensePollFuture = null;
+            }
+            if (result.phase() == DefensePollPhase.PROJECTILE_COMPLETE) {
+                projectileDefenseValidated = true;
+                meleeValidationSpawnTick = ticks + MELEE_VALIDATION_SPAWN_DELAY_TICKS;
+                ArsenalGraft.LOGGER.info("[voidAspectAutoShot] verified predicted projectile shield/kinetic/mechanical chain "
+                        + "projectile={} storedImpact={} damage={}", defenseProjectileId,
+                        result.storedImpact(), result.damage());
+                ArsenalGraft.LOGGER.info("[voidAspectAutoShot] scheduled predicted melee validation at tick {}",
+                        meleeValidationSpawnTick);
+            } else if (result.phase() == DefensePollPhase.MELEE_COMPLETE) {
+                defenseSignalValidated = true;
+                ArsenalGraft.LOGGER.info("[voidAspectAutoShot] verified predicted melee shield/kinetic/mechanical chain "
+                        + "attacker={} storedImpact={} damage={}", result.entityId(),
+                        result.storedImpact(), result.damage());
             }
             return;
         }
+        if (projectileDefenseValidated && (meleeValidationSpawnTick < 0 || ticks < meleeValidationSpawnTick)) {
+            return;
+        }
+        UUID playerId = mc.player.getUUID();
+        var server = mc.getSingleplayerServer();
+        CompletableFuture<DefensePollResult> future = new CompletableFuture<>();
+        defensePollFuture = future;
+        server.execute(() -> {
+            try {
+                ServerPlayer serverPlayer = server.getPlayerList().getPlayer(playerId);
+                if (serverPlayer == null) {
+                    throw new IllegalStateException("[voidAspectAutoShot] 防御验收失败: 服务端玩家不存在");
+                }
+                DefensePollResult result = projectileDefenseValidated
+                        ? runMeleeSignalValidation(serverPlayer)
+                        : runProjectileSignalValidation(serverPlayer);
+                future.complete(result);
+            } catch (RuntimeException e) {
+                future.completeExceptionally(e);
+            }
+        });
+    }
 
-        double storedImpact = PlayerBodySignalRuntime.network(serverPlayer)
-                .read(BodySignal.STORED_IMPACT)
-                .map(value -> value.strength())
-                .orElse(0.0);
-        if (storedImpact <= 0.0) {
-            throw new IllegalStateException("[voidAspectAutoShot] 盾臂/蓄压器预判验收失败: 未产生 stored_impact");
+    private static DefensePollResult runProjectileSignalValidation(ServerPlayer serverPlayer) {
+        if (!BodyThreatPredictionHandler.wasPredictedProjectile(serverPlayer, defenseProjectileId)) {
+            return DefensePollResult.waiting();
         }
-        LivingEntity target = null;
-        if (defenseValidationTargetId >= 0) {
-            var entity = serverPlayer.serverLevel().getEntity(defenseValidationTargetId);
-            if (entity instanceof LivingEntity living && living.isAlive()) {
-                target = living;
-            }
+        double storedImpact = PlayerBodySignalRuntime.network(serverPlayer).read(BodySignal.STORED_IMPACT)
+                .map(value -> value.strength()).orElse(0.0D);
+        if (storedImpact <= 0.0D) {
+            return DefensePollResult.waiting();
         }
-        if (target == null) {
+        var entity = serverPlayer.serverLevel().getEntity(defenseValidationTargetId);
+        if (!(entity instanceof LivingEntity target) || !target.isAlive()) {
             throw new IllegalStateException("[voidAspectAutoShot] 机械臂验收失败: 蓄压目标丢失");
         }
-
         float healthBefore = target.getHealth();
-        CombatIntelligenceController.handlePrimaryAttack(serverPlayer, target);
-        double storedAfterAttack = PlayerBodySignalRuntime.network(serverPlayer)
-                .read(BodySignal.STORED_IMPACT)
-                .map(value -> value.strength())
-                .orElse(0.0);
-        if (storedAfterAttack > 0.0) {
-            throw new IllegalStateException("[voidAspectAutoShot] 机械臂验收失败: stored_impact 未被消费");
+        WeaponCooldownManager.removePlayer(serverPlayer.getUUID());
+        MechanicalArmWeaponCache.invalidate(serverPlayer.getUUID());
+        MultiWeaponAttackHandler.executeMechanicalBurst(serverPlayer, target);
+        if (PlayerBodySignalRuntime.network(serverPlayer).has(BodySignal.STORED_IMPACT)) {
+            return DefensePollResult.waiting();
         }
         float damage = Math.max(0.0F, healthBefore - target.getHealth());
         if (damage <= 0.0F) {
             throw new IllegalStateException("[voidAspectAutoShot] 机械臂验收失败: 蓄压攻击未造成伤害");
         }
-
-        projectileDefenseValidated = true;
-        ArsenalGraft.LOGGER.info("[voidAspectAutoShot] verified predicted projectile shield/kinetic/mechanical chain "
-                + "projectile={} storedImpact={} damage={}", defenseProjectileId, storedImpact, damage);
-        meleeValidationSpawnTick = ticks + MELEE_VALIDATION_SPAWN_DELAY_TICKS;
-        ArsenalGraft.LOGGER.info("[voidAspectAutoShot] scheduled predicted melee validation at tick {}",
-                meleeValidationSpawnTick);
+        return new DefensePollResult(DefensePollPhase.PROJECTILE_COMPLETE,
+                defenseProjectileId, storedImpact, damage);
     }
 
-    private static void startMeleeSignalValidation(Minecraft mc, ServerPlayer serverPlayer) {
+    private static void startMeleeSignalValidation(ServerPlayer serverPlayer) {
         ServerLevel level = serverPlayer.serverLevel();
         discardSpawnedTargets(level);
         cleanupExistingValidationTargets(level, VALIDATION_BASE_X, VALIDATION_BASE_Y, VALIDATION_BASE_Z);
@@ -1211,23 +1242,18 @@ public final class VoidAspectAutoShot {
         meleeValidationAttackerId = attacker.getId();
         meleeValidationStartedTick = ticks;
         meleeValidationSpawnTick = -1;
+        var context = BodyTickPipeline.contextFor(serverPlayer);
+        BodyThreatPredictionHandler.scanPlayer(serverPlayer, context.profiles(), context.network());
         ArsenalGraft.LOGGER.info("[voidAspectAutoShot] spawned predicted melee validation attacker {}",
                 meleeValidationAttackerId);
     }
 
-    private static void pollMeleeSignalValidation(Minecraft mc, ServerPlayer serverPlayer) {
+    private static DefensePollResult runMeleeSignalValidation(ServerPlayer serverPlayer) {
         if (meleeValidationAttackerId < 0) {
-            if (meleeValidationSpawnTick >= 0 && ticks >= meleeValidationSpawnTick) {
-                startMeleeSignalValidation(mc, serverPlayer);
-            }
-            return;
+            startMeleeSignalValidation(serverPlayer);
         }
         if (!BodyThreatPredictionHandler.wasPredictedAttack(serverPlayer, meleeValidationAttackerId)) {
-            if (meleeValidationStartedTick >= 0 && ticks - meleeValidationStartedTick > 24) {
-                throw new IllegalStateException("[voidAspectAutoShot] 盾臂近战预判验收失败: attacker="
-                        + meleeValidationAttackerId + " 未被预判扫描器处理");
-            }
-            return;
+            return DefensePollResult.waiting();
         }
 
         double storedImpact = PlayerBodySignalRuntime.network(serverPlayer)
@@ -1235,7 +1261,7 @@ public final class VoidAspectAutoShot {
                 .map(value -> value.strength())
                 .orElse(0.0);
         if (storedImpact <= 0.0) {
-            throw new IllegalStateException("[voidAspectAutoShot] 盾臂近战预判验收失败: 未产生 stored_impact");
+            return DefensePollResult.waiting();
         }
         var entity = serverPlayer.serverLevel().getEntity(meleeValidationAttackerId);
         if (!(entity instanceof LivingEntity attacker) || !attacker.isAlive()) {
@@ -1243,26 +1269,27 @@ public final class VoidAspectAutoShot {
         }
 
         float healthBefore = attacker.getHealth();
-        CombatIntelligenceController.handlePrimaryAttack(serverPlayer, attacker);
+        WeaponCooldownManager.removePlayer(serverPlayer.getUUID());
+        MechanicalArmWeaponCache.invalidate(serverPlayer.getUUID());
+        MultiWeaponAttackHandler.executeMechanicalBurst(serverPlayer, attacker);
         double storedAfterAttack = PlayerBodySignalRuntime.network(serverPlayer)
                 .read(BodySignal.STORED_IMPACT)
                 .map(value -> value.strength())
                 .orElse(0.0);
         if (storedAfterAttack > 0.0) {
-            throw new IllegalStateException("[voidAspectAutoShot] 近战预判机械臂验收失败: stored_impact 未被消费");
+            return DefensePollResult.waiting();
         }
         float damage = Math.max(0.0F, healthBefore - attacker.getHealth());
         if (damage <= 0.0F) {
             throw new IllegalStateException("[voidAspectAutoShot] 近战预判机械臂验收失败: 蓄压攻击未造成伤害");
         }
 
-        defenseSignalValidated = true;
-        ArsenalGraft.LOGGER.info("[voidAspectAutoShot] verified predicted melee shield/kinetic/mechanical chain "
-                + "attacker={} storedImpact={} damage={}", meleeValidationAttackerId, storedImpact, damage);
+        int attackerId = meleeValidationAttackerId;
         attacker.discard();
         spawnedTargetIds.remove(Integer.valueOf(meleeValidationAttackerId));
         meleeValidationAttackerId = -1;
         meleeValidationStartedTick = -1;
+        return new DefensePollResult(DefensePollPhase.MELEE_COMPLETE, attackerId, storedImpact, damage);
     }
 
     private static void pollInertiaFlywheelValidation(Minecraft mc) {
@@ -1958,6 +1985,7 @@ public final class VoidAspectAutoShot {
             meleeValidationAttackerId = -1;
             meleeValidationStartedTick = -1;
             meleeValidationSpawnTick = -1;
+            defensePollFuture = null;
             inertiaValidationTargetId = -1;
             return;
         }
@@ -1980,6 +2008,7 @@ public final class VoidAspectAutoShot {
         meleeValidationAttackerId = -1;
         meleeValidationStartedTick = -1;
         meleeValidationSpawnTick = -1;
+        defensePollFuture = null;
         inertiaValidationTargetId = -1;
     }
 
@@ -2044,4 +2073,16 @@ public final class VoidAspectAutoShot {
 
     private record OptionSnapshot(boolean hideGui, double gamma, int fov, CameraType cameraType,
                                   TutorialSteps tutorialStep) {}
+
+    private enum DefensePollPhase {
+        WAITING,
+        PROJECTILE_COMPLETE,
+        MELEE_COMPLETE
+    }
+
+    private record DefensePollResult(DefensePollPhase phase, int entityId, double storedImpact, float damage) {
+        private static DefensePollResult waiting() {
+            return new DefensePollResult(DefensePollPhase.WAITING, -1, 0.0D, 0.0F);
+        }
+    }
 }

@@ -19,7 +19,7 @@ public final class BodyOrgans {
         bootstrapped = true;
         BodyOrganRegistry.register(new InstalledLoadSenseBehavior());
         BodyOrganRegistry.register(new ThreatPredictionSenseBehavior());
-        BodyOrganRegistry.register(new InertiaFlywheelBehavior());
+        BodyOrganRegistry.register(new MoveEventBehavior());
         BodyOrganRegistry.register(new CopperLampMemoryBehavior());
         BodyOrganRegistry.register(new GovernorBehavior());
     }

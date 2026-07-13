@@ -1,9 +1,11 @@
 package com.arsenalgraft.body.event;
 
 import com.arsenalgraft.body.event.organ.ArcanePressureCastReactor;
+import com.arsenalgraft.body.event.organ.BodyMotionSource;
 import com.arsenalgraft.body.event.organ.EchoChamberCastReactor;
 import com.arsenalgraft.body.event.organ.FleshDevourMineOrgan;
 import com.arsenalgraft.body.event.organ.IncomingThreatSource;
+import com.arsenalgraft.body.event.organ.InertialFlywheelMoveReactor;
 import com.arsenalgraft.body.event.organ.KineticStoreReactor;
 import com.arsenalgraft.body.event.organ.MagicPhaseExtractMineOrgan;
 import com.arsenalgraft.body.event.organ.MechanicalHeatReactor;
@@ -46,5 +48,8 @@ public final class BodyEventOrgans {
         BodyEventRegistry.register(new IncomingThreatSource());
         BodyEventRegistry.register(new ShieldParryModifier());
         BodyEventRegistry.register(new KineticStoreReactor());
+        // MOVE bus: natural body motion -> flywheel storage. Future dodge/sprint organs hook here.
+        BodyEventRegistry.register(new BodyMotionSource());
+        BodyEventRegistry.register(new InertialFlywheelMoveReactor());
     }
 }

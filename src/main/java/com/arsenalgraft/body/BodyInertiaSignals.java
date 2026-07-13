@@ -28,17 +28,8 @@ public final class BodyInertiaSignals {
         SNAPSHOTS.remove(playerId);
     }
 
-    /**
-     * Samples server-side player motion and records flywheel inertia when the body has a matching contract.
-     *
-     * @param player Player to sample.
-     * @param network Player body signal network.
-     * @param profiles Active body profiles.
-     * @return Stored inertia strength emitted this tick.
-     */
-    public static double tickPlayer(@Nonnull ServerPlayer player,
-                                    @Nonnull BodySignalNetwork network,
-                                    @Nonnull Collection<ModificationBodyProfile> profiles) {
+    /** Samples one player's horizontal movement and body turn into a MOVE-event magnitude. */
+    public static double samplePlayer(@Nonnull ServerPlayer player) {
         MotionSnapshot current = MotionSnapshot.capture(player);
         MotionSnapshot previous = SNAPSHOTS.put(player.getUUID(), current);
         if (previous == null || !previous.dimension.equals(current.dimension)) {
@@ -48,36 +39,30 @@ public final class BodyInertiaSignals {
         double dz = current.z - previous.z;
         double horizontalDelta = Math.sqrt(dx * dx + dz * dz);
         double yawDelta = Math.abs(wrapDegrees(current.yaw - previous.yaw));
-        return recordImpulse(network, profiles, horizontalDelta, yawDelta, "motion");
+        return movementImpulse(horizontalDelta, yawDelta);
     }
 
     /**
-     * Records a motion impulse as stored impact and heat when an inertial flywheel contract is active.
-     *
-     * @param network Body signal network.
-     * @param profiles Active body profiles.
-     * @param horizontalDelta Horizontal movement since the previous sample, in blocks.
-     * @param yawDeltaDegrees Absolute body yaw change since the previous sample.
-     * @param subject Optional signal subject.
-     * @return Stored inertia strength emitted by the flywheel.
+     * Converts raw horizontal movement and body turn into the canonical MOVE-event magnitude.
      */
-    public static double recordImpulse(@Nonnull BodySignalNetwork network,
-                                       @Nonnull Collection<ModificationBodyProfile> profiles,
-                                       double horizontalDelta,
-                                       double yawDeltaDegrees,
-                                       @Nullable String subject) {
-        if (!hasInertialFlywheel(profiles)) {
-            return 0.0D;
-        }
+    public static double movementImpulse(double horizontalDelta, double yawDeltaDegrees) {
         double movementGain = Math.max(0.0D, horizontalDelta) * 0.65D;
         double turnGain = Math.min(Math.max(0.0D, yawDeltaDegrees), 70.0D) / 70.0D * 0.55D;
         double gain = Math.min(MAX_GAIN, movementGain + turnGain);
-        if (gain < MIN_GAIN) {
+        return gain < MIN_GAIN ? 0.0D : gain;
+    }
+
+    /** Writes a resolved MOVE magnitude into the flywheel's shared impact/heat signals. */
+    public static double recordResolvedImpulse(@Nonnull BodySignalNetwork network,
+                                               double resolvedMagnitude,
+                                               @Nullable String subject) {
+        double stored = Math.max(0.0D, Math.min(MAX_GAIN, resolvedMagnitude));
+        if (stored <= 0.0D) {
             return 0.0D;
         }
-        network.addDecayingState(BodySignal.STORED_IMPACT, gain, SOURCE, subject);
-        network.addDecayingState(BodySignal.HEAT, Math.max(0.10D, gain * 0.25D), SOURCE, subject);
-        return gain;
+        network.addDecayingState(BodySignal.STORED_IMPACT, stored, SOURCE, subject);
+        network.addDecayingState(BodySignal.HEAT, Math.max(0.10D, stored * 0.25D), SOURCE, subject);
+        return stored;
     }
 
     public static boolean hasInertialFlywheel(Collection<ModificationBodyProfile> profiles) {

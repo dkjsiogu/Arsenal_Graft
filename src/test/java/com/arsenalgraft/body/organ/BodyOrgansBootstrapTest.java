@@ -21,9 +21,9 @@ class BodyOrgansBootstrapTest {
                 .<Class<?>>map(Object::getClass).toList();
 
         assertTrue(sense.contains(ThreatPredictionSenseBehavior.class));
-        assertTrue(sense.contains(InertiaFlywheelBehavior.class));
+        assertTrue(sense.contains(MoveEventBehavior.class));
         assertTrue(sense.indexOf(ThreatPredictionSenseBehavior.class)
-                < sense.indexOf(InertiaFlywheelBehavior.class));
+                < sense.indexOf(MoveEventBehavior.class));
         assertTrue(hub.contains(CopperLampMemoryBehavior.class));
         assertTrue(govern.contains(GovernorBehavior.class));
     }

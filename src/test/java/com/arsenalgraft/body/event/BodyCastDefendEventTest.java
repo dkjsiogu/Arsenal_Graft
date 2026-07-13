@@ -202,6 +202,46 @@ class BodyCastDefendEventTest {
         }
     }
 
+    @Test
+    void moveWithoutFlywheelSourcesButProducesNoStoredImpact() {
+        BodyEventOrgans.bootstrap();
+        BodySignalNetwork net = new BodySignalNetwork();
+
+        BodyEvent event = BodyMoveEvents.dispatch(BodyContext.detached(net, List.of()), 0.535D, "motion");
+
+        assertTrue(event.isSourced());
+        assertFalse(net.has(BodySignal.STORED_IMPACT));
+        assertFalse(net.has(BodySignal.HEAT));
+    }
+
+    @Test
+    void moveWithFlywheelContractStoresImpactAndHeat() {
+        BodyEventOrgans.bootstrap();
+        BodySignalNetwork net = new BodySignalNetwork();
+        ModificationBodyProfile flywheel = profile(BodyRoute.MECHANICAL, BodyOrganRole.RESERVOIR,
+                List.of(BodySignal.ATTACK_REQUEST, BodySignal.PARRY_REQUEST, BodySignal.FREE_LIMB),
+                List.of(BodySignal.STORED_IMPACT, BodySignal.HEAT));
+
+        BodyEvent event = BodyMoveEvents.dispatch(
+                BodyContext.detached(net, List.of(flywheel)), 0.535D, "motion");
+
+        assertTrue(event.isSourced());
+        assertEquals(0.535D, net.read(BodySignal.STORED_IMPACT).orElseThrow().strength(), 0.0001D);
+        assertEquals("inertial_flywheel", net.read(BodySignal.STORED_IMPACT).orElseThrow().source());
+        assertEquals(0.13375D, net.read(BodySignal.HEAT).orElseThrow().strength(), 0.0001D);
+    }
+
+    @Test
+    void zeroMagnitudeMoveIsLoadBearingNoOp() {
+        BodyEventOrgans.bootstrap();
+        BodySignalNetwork net = new BodySignalNetwork();
+
+        BodyEvent event = BodyMoveEvents.dispatch(BodyContext.detached(net, List.of()), 0.0D, "motion");
+
+        assertFalse(event.isSourced());
+        assertFalse(net.has(BodySignal.STORED_IMPACT));
+    }
+
     private static BodyEventOrgan organ(BodyEventType type, BodyEventRole role, int priority,
                                         BiConsumer<BodyContext, BodyEvent> action) {
         return new BodyEventOrgan() {

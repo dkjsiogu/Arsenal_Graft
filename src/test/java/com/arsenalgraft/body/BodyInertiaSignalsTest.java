@@ -2,31 +2,23 @@ package com.arsenalgraft.body;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BodyInertiaSignalsTest {
 
     @Test
-    void motionImpulseRequiresInertialFlywheelContract() {
-        BodySignalNetwork network = new BodySignalNetwork();
-
-        double stored = BodyInertiaSignals.recordImpulse(network, List.of(ModificationBodyProfile.EMPTY),
-                0.5D, 45.0D, "motion");
-
-        assertEquals(0.0D, stored);
-        assertTrue(network.read(BodySignal.STORED_IMPACT).isEmpty());
+    void movementImpulseIgnoresNoiseAndClampsLargeMotion() {
+        assertEquals(0.0D, BodyInertiaSignals.movementImpulse(0.05D, 5.0D));
+        assertEquals(1.5D, BodyInertiaSignals.movementImpulse(10.0D, 180.0D));
     }
 
     @Test
-    void motionImpulseStoresFlywheelImpactAndHeat() {
+    void resolvedMoveStoresFlywheelImpactAndHeat() {
         BodySignalNetwork network = new BodySignalNetwork();
+        double magnitude = BodyInertiaSignals.movementImpulse(0.5D, 45.0D);
 
-        double stored = BodyInertiaSignals.recordImpulse(network, List.of(inertialFlywheelProfile()),
-                0.5D, 45.0D, "motion");
+        double stored = BodyInertiaSignals.recordResolvedImpulse(network, magnitude, "motion");
 
         assertTrue(stored > 0.0D);
         BodySignalValue impact = network.read(BodySignal.STORED_IMPACT).orElseThrow();
@@ -35,17 +27,5 @@ class BodyInertiaSignalsTest {
         assertEquals("motion", impact.subject());
         assertEquals(stored, impact.strength());
         assertEquals("inertial_flywheel", heat.source());
-    }
-
-    private static ModificationBodyProfile inertialFlywheelProfile() {
-        return new ModificationBodyProfile(
-                BodyRoute.MECHANICAL,
-                BodyStage.LATE,
-                BodyOrganRole.RESERVOIR,
-                Map.of(BodyResource.STRUCTURAL_LOAD, 3, BodyResource.NEURAL_CAPACITY, 1),
-                Map.of(),
-                List.of(BodySignal.ATTACK_REQUEST, BodySignal.PARRY_REQUEST, BodySignal.FREE_LIMB),
-                List.of(BodySignal.STORED_IMPACT, BodySignal.HEAT)
-        );
     }
 }
