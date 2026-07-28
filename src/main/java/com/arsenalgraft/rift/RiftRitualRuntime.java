@@ -19,6 +19,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -60,11 +61,22 @@ public final class RiftRitualRuntime {
         return entry == null ? RiftRitualState.inactive(player.level().dimension().location()) : entry.state;
     }
 
+    /**
+     * 启动镇守仪式。祭坛核心是唯一硬要求(无锚点=拒绝);外设走软数值,缺件时抽取慢、
+     * 反击猛,但不阻止启动。方法名保留 demo 字样以兼容既有调用方与验收流程。
+     */
     public static RiftRitualState startDemo(ServerPlayer player, RiftRitualRoute route) {
+        BlockPos altar = findAltar(player.serverLevel(), player.blockPosition());
+        if (altar == null) {
+            player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_no_altar")
+                    .withStyle(ChatFormatting.GRAY), true);
+            RiftRitualState state = current(player);
+            sync(player, state);
+            return state;
+        }
         RuntimeEntry previous = ENTRIES.get(player.getUUID());
         RuntimeEntry entry = new RuntimeEntry(route, RiftRitualPhase.PRIMING,
-                player.level().dimension().location(),
-                findAltar(player.serverLevel(), player.blockPosition()));
+                player.level().dimension().location(), altar);
         if (previous != null && sameAltar(previous.altarPos, entry.altarPos)) {
             entry.extractionNodes.putAll(previous.extractionNodes);
         }
@@ -121,7 +133,9 @@ public final class RiftRitualRuntime {
         }
         entry.dimensionKey = player.level().dimension().location();
         entry.altarPos = refreshAltar(player.serverLevel(), player.blockPosition(), entry.altarPos);
-        entry.altarDamage = maintainedDamage(entry.altarDamage);
+        // 先刷新结构再算修复量:维护台在位才有全额抢修效率(软数值)。
+        entry.refreshDeployedHosts(player.serverLevel());
+        entry.altarDamage = maintainedDamage(entry.altarDamage, entry.structure.maintenanceMultiplier());
         entry.maintenanceTicks = MAINTENANCE_RECONNECT_TICKS;
         entry.hitCooldown = BACKLASH_HIT_COOLDOWN_TICKS;
         entry.recentHitTicks = 0;
@@ -130,7 +144,6 @@ public final class RiftRitualRuntime {
             entry.phase = RiftRitualPhase.RUNNING;
             entry.ticks = 0;
         }
-        entry.refreshDeployedHosts(player.serverLevel());
         RiftRitualState state = entry.recompute();
         sync(player, state);
         ArsenalGraft.LOGGER.info("[riftMaintain] player={} phase={} extraction={} integrity={} damage={}",
@@ -190,7 +203,10 @@ public final class RiftRitualRuntime {
 
         entry.phase = RiftRitualPhase.STRAINED;
         entry.ticks = 0;
-        entry.governorStabilizedTicks = GOVERNOR_STABILIZE_TICKS;
+        // 稳相器节点在位 = 全额稳定窗口;缺失时 Governor 只能撑一半时间(软数值)。
+        entry.governorStabilizedTicks = entry.structure.hasStabilizer()
+                ? GOVERNOR_STABILIZE_TICKS
+                : GOVERNOR_STABILIZE_TICKS / 2;
         entry.altarDamage = stabilizedDamage(entry.altarDamage);
         entry.recentHitTicks = 0;
         entry.lastBacklashAttackers = 0;
@@ -274,7 +290,9 @@ public final class RiftRitualRuntime {
         }
 
         RiftRitualState before = entry.recompute();
-        float claimed = Math.min(VESSEL_CLAIM_FILL, before.vesselFill());
+        // 容器数决定单次收取上限;维度产率随维度加成(镇守=可再生 echo_shard 产线)。
+        float claimCap = VESSEL_CLAIM_FILL * entry.structure.claimMultiplier();
+        float claimed = Math.min(claimCap, before.vesselFill());
         if (claimed <= 0.04F) {
             entry.vesselExposureTicks = Math.max(entry.vesselExposureTicks, VESSEL_EXPOSURE_TICKS / 2);
             player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_vessel_empty")
@@ -289,7 +307,7 @@ public final class RiftRitualRuntime {
         entry.recentHitTicks = Math.max(entry.recentHitTicks, RECENT_HIT_TICKS);
         entry.altarDamage = clamp01(entry.altarDamage + VESSEL_OPEN_DAMAGE);
 
-        int count = Math.max(1, Math.round(claimed * 8.0F));
+        int count = Math.max(1, Math.round(claimed * 8.0F * dimensionYieldMultiplier(entry.dimensionKey)));
         ItemStack reward = new ItemStack(Items.ECHO_SHARD, count);
         if (!player.addItem(reward)) {
             player.drop(reward, false);
@@ -524,7 +542,29 @@ public final class RiftRitualRuntime {
     }
 
     static float maintainedDamage(float currentDamage) {
-        return Math.max(0.0F, clamp01(currentDamage) - MAINTAIN_REPAIR);
+        return maintainedDamage(currentDamage, 1.0F);
+    }
+
+    /** 维护修复:修复量随维护台在位倍率缩放(软数值,满配 = 现状 {@link #MAINTAIN_REPAIR})。 */
+    static float maintainedDamage(float currentDamage, float maintenanceMultiplier) {
+        return Math.max(0.0F, clamp01(currentDamage) - MAINTAIN_REPAIR * maintenanceMultiplier);
+    }
+
+    /**
+     * 维度产率倍率:镇守产出 = 维度所失,越危险的维度让渡越多。
+     * 主世界 1.0×,下界 1.25×,末地 1.5×,其他(含模组维度)按主世界基准。
+     */
+    static float dimensionYieldMultiplier(ResourceLocation dimensionKey) {
+        if (dimensionKey == null) {
+            return 1.0F;
+        }
+        if (Level.NETHER.location().equals(dimensionKey)) {
+            return 1.25F;
+        }
+        if (Level.END.location().equals(dimensionKey)) {
+            return 1.5F;
+        }
+        return 1.0F;
     }
 
     static float stabilizedDamage(float currentDamage) {
@@ -664,6 +704,13 @@ public final class RiftRitualRuntime {
                 default -> throw new IllegalStateException("Unhandled rift phase: " + phase);
             }
             integrity = integrityAfterDamage(integrity, altarDamage, phase);
+            // 软数值:管线驱动抽取与容器充能,界桩压制反击基准;满配(autoshot 场景)= 1.0× 现状。
+            if (phase != RiftRitualPhase.INACTIVE) {
+                float extractionScale = structure.extractionMultiplier();
+                extraction = clamp01(extraction * extractionScale);
+                fill = clamp01(fill * extractionScale);
+                threat = Math.round(threat * structure.threatMultiplier());
+            }
             fill = Math.max(0.0F, fill - vesselClaimedFill);
             float vesselExposure = vesselExposureTicks <= 0 ? 0.0F
                     : vesselExposureTicks / (float) VESSEL_EXPOSURE_TICKS;

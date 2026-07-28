@@ -126,6 +126,14 @@ public class RiftPanel extends ArsenalPanel {
                         structure.hostDeploymentNodes(), structure.maintenanceNodes(),
                         structure.stabilizerNodes()),
                 sx, sy + 36, ArsenalScreenStyle.TEXT_FAINT, false);
+        // 软数值摘要:让玩家看见外设在位数换来的实际倍率(抽取/威胁)。
+        int tuningColor = structure.completeStronghold() ? ArsenalScreenStyle.OK
+                : structure.threatMultiplier() > 1.25F ? ArsenalScreenStyle.DANGER
+                : ArsenalScreenStyle.ACCENT;
+        g.drawString(font, Component.translatable("gui.arsenalgraft.rift_structure_tuning",
+                        Math.round(structure.extractionMultiplier() * 100.0F),
+                        Math.round(structure.threatMultiplier() * 100.0F)),
+                sx, sy + 48, tuningColor, false);
     }
 
     private void drawBars(GuiGraphics g, RiftRitualVisualState state, int bx, int by, int bw) {

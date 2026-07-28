@@ -38,6 +38,35 @@ public record RiftRitualStructure(
                 && stabilizerNodes >= 1;
     }
 
+    // ==================== 软数值(生存平衡) ====================
+    // 外设不设启动门槛,而是各管一个机制数值;校准原则:满配 = 现状数值(1.0×),
+    // 这样既有 autoshot 验收场景(全满配)行为不变。标准位数:管线/界桩 ×4、容器/维护台/稳相器 ×1。
+
+    /** 抽取速率与容器充能倍率:管线把维度力量导入据点。0 根 0.4×,满 4 根 1.0×。 */
+    public float extractionMultiplier() {
+        return 0.4F + 0.15F * Math.min(pipelineNodes, 4);
+    }
+
+    /** 维度反击威胁倍率:界桩把反击压力压回基准。0 根 1.5×,满 4 根 1.0×。 */
+    public float threatMultiplier() {
+        return 1.5F - 0.125F * Math.min(boundaryNodes, 4);
+    }
+
+    /** 单次收取上限倍率:容器在位一次能取走全额。0 个 0.5×,满(标准位 1 个)1.0×。 */
+    public float claimMultiplier() {
+        return 0.5F + 0.5F * Math.min(vesselNodes, 1);
+    }
+
+    /** 维护修复量倍率:无维护台时抢修效率减半。 */
+    public float maintenanceMultiplier() {
+        return 0.5F + 0.5F * Math.min(maintenanceNodes, 1);
+    }
+
+    /** 稳相器在位时 Governor 稳定窗口保持现状,缺失时减半。 */
+    public boolean hasStabilizer() {
+        return stabilizerNodes >= 1;
+    }
+
     public boolean hasAnyNodes() {
         return footprintBlocks > 0 || connectedNodes > 0;
     }

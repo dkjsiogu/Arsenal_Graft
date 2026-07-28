@@ -53,4 +53,10 @@ public final class ClientPayloadHandlers {
     public static void handleSyncRiftRitualState(SyncRiftRitualStatePacket packet) {
         ClientRiftRitualState.accept(packet.state());
     }
+
+    /** 祭坛右键 → 服务端请求打开镇守控制台(RIFT 面板);结构状态已先行同步。 */
+    public static void handleOpenRiftConsole(com.arsenalgraft.network.OpenRiftConsolePacket packet) {
+        com.arsenalgraft.client.gui.ArsenalTerminalScreen.open(
+                com.arsenalgraft.client.gui.ArsenalTerminalScreen.Tab.RIFT);
+    }
 }

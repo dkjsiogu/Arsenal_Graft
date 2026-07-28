@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IAI",
+    "CGC",
+    "IGI"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "A": {
+      "item": "minecraft:amethyst_block"
+    },
+    "C": {
+      "item": "minecraft:copper_block"
+    },
+    "G": {
+      "item": "arsenalgraft:graft"
+    }
+  },
+  "result": {
+    "id": "arsenalgraft:rift_mechanical_altar",
+    "count": 1
+  }
+}

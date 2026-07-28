@@ -66,6 +66,13 @@ public class ArsenalNetwork {
                 SyncRiftDebugPreviewPacket::handle
         );
 
+        // 祭坛右键 → 打开镇守控制台(服务端→客户端)
+        registrar.playToClient(
+                OpenRiftConsolePacket.TYPE,
+                OpenRiftConsolePacket.STREAM_CODEC,
+                OpenRiftConsolePacket::handle
+        );
+
         // 注册改造操作包（客户端→服务端）
         registrar.playToServer(
                 ModificationActionPacket.TYPE,

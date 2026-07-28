@@ -93,20 +93,37 @@ public record RiftRitualActionPacket(Action action) implements CustomPacketPaylo
                 case PREPARE_NETHER_BACKLASH_SCENE -> prepareNetherBacklashScene(player);
                 case PREPARE_HOST_RELAY_SCENE -> prepareHostRelayScene(player);
                 case PREPARE_HYBRID_STABILIZER -> ensurePlayerStabilizerLoadout(player);
-                case FORCE_BACKLASH_PULSE -> RiftRitualRuntime.forceBacklashPulse(player, 4);
+                // 纯调试动作:验收流程用来伪造受击脉冲/直接驱动相位,生存端不受理。
+                case FORCE_BACKLASH_PULSE -> {
+                    if (autoShotDebugEnabled()) {
+                        RiftRitualRuntime.forceBacklashPulse(player, 4);
+                    }
+                }
                 case CLAIM_AUTOSHOT_VESSEL -> claimAutoShotVessel(player);
                 case START_MECHANICAL -> startRift(player, RiftRitualRoute.MECHANICAL);
                 case START_MAGIC -> startRift(player, RiftRitualRoute.MAGIC);
                 case START_SURVIVAL -> startRift(player, RiftRitualRoute.SURVIVAL);
                 case START_HETEROGRAFT -> startRift(player, RiftRitualRoute.HETEROGRAFT);
                 case START_HYBRID -> startRift(player, RiftRitualRoute.HYBRID);
-                case SET_CRITICAL -> RiftRitualRuntime.setPhase(player, RiftRitualPhase.CRITICAL);
+                case SET_CRITICAL -> {
+                    if (autoShotDebugEnabled()) {
+                        RiftRitualRuntime.setPhase(player, RiftRitualPhase.CRITICAL);
+                    }
+                }
                 case INTERRUPT -> RiftRitualRuntime.setPhase(player, RiftRitualPhase.INTERRUPTED);
                 case MAINTAIN -> RiftRitualRuntime.maintain(player);
                 case STABILIZE -> RiftRitualRuntime.stabilize(player);
                 case RETURN -> RiftRitualRuntime.requestReturn(player);
             }
         });
+    }
+
+    /** 调试动作门控:仅 autoshot 验收环境受理(与 PREPARE_* 场景同一开关族)。 */
+    private static boolean autoShotDebugEnabled() {
+        return Boolean.getBoolean("arsenalgraft.riftAutoShot")
+                || Boolean.getBoolean("arsenalgraft.mechanicalCoreVisualShot")
+                || Boolean.getBoolean("arsenalgraft.magicCoreVisualShot")
+                || Boolean.getBoolean("arsenalgraft.voidAspectAutoShot");
     }
 
     private static void prepareMechanicalScene(ServerPlayer player) {

@@ -37,6 +37,10 @@ public final class ClientPacketBridge {
         invoke("handleSyncRiftRitualState", SyncRiftRitualStatePacket.class, packet);
     }
 
+    public static void handleOpenRiftConsole(OpenRiftConsolePacket packet) {
+        invoke("handleOpenRiftConsole", OpenRiftConsolePacket.class, packet);
+    }
+
     private static <T> void invoke(String methodName, Class<T> packetType, T packet) {
         if (FMLEnvironment.dist != Dist.CLIENT) {
             return;

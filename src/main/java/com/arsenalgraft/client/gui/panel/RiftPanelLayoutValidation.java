@@ -115,8 +115,10 @@ public final class RiftPanelLayoutValidation {
         addSamples(fits, RiftPanelLayout.CLOSE_W, List.of("关闭", "Close"), "close");
         addSamples(fits, statusW, List.of("镇守状态", "维度: minecraft:the_nether", "侧: 机械侧",
                 "阶段: 临界", "祭坛完整度 100%", "结构 25格/13节点", "管4 桩4 宿2 维1 稳1",
+                "抽取 100% / 威胁 150%",
                 "Rift Status", "Dim:minecraft:the_nether", "Side: Mechanical", "Phase: Critical",
-                "Integrity 100%", "Struct 25/13", "P4 B4 H2 M1 G1"), "status");
+                "Integrity 100%", "Struct 25/13", "P4 B4 H2 M1 G1",
+                "Draw 100% / Threat 150%"), "status");
         addSamples(fits, rightW, List.of("抽取 100%", "瓮 100%", "枯竭 荒芜 100%",
                 "Draw 100%", "Vessel 100%", "Depletion Barren 100%"), "bars");
         addSamples(fits, cardTextW, List.of("反击压力: 15", "已部署宿主: 3", "宿主链路: 中继激活",

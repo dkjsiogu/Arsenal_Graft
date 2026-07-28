@@ -91,6 +91,8 @@ neoForge {
                     System.getProperty('arsenalgraft.arsNouveauAutoShot', 'false')
             systemProperty 'arsenalgraft.riftAutoShot',
                     System.getProperty('arsenalgraft.riftAutoShot', 'false')
+            systemProperty 'arsenalgraft.riftSurvivalShot',
+                    System.getProperty('arsenalgraft.riftSurvivalShot', 'false')
             systemProperty 'arsenalgraft.terminalShot',
                     String.valueOf(terminalGuiValidation)
             systemProperty 'arsenalgraft.mechanicalCoreVisualShot',
