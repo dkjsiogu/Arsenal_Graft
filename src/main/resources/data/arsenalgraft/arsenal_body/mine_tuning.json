@@ -1,0 +1,17 @@
+{
+  "mechanical_kinetic_scale": 0.03,
+  "mechanical_kinetic_cap": 80.0,
+  "mechanical_heat_scale": 0.02,
+  "mechanical_heat_cap": 50.0,
+  "magic_phase_scale": 0.03,
+  "magic_phase_cap": 80.0,
+  "magic_arcane_scale": 0.02,
+  "magic_arcane_cap": 50.0,
+  "flesh_biomass_scale": 0.04,
+  "flesh_biomass_cap": 80.0,
+  "flesh_hunger_scale": 0.01,
+  "flesh_hunger_cap": 20.0,
+  "currency_per_radius": 6.0,
+  "base_radius": 12.0,
+  "max_radius": 18.0
+}

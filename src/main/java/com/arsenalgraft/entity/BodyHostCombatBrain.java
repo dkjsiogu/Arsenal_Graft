@@ -34,6 +34,7 @@ public final class BodyHostCombatBrain {
      * @param host Host profile that owns the network.
      * @param targetSubject Entity subject selected by the host sensor, or null when no target is visible.
      * @param threatScore Target threat score in the range 0..1.
+     * @param stage Host health stage; enraged/desperate intensify the stance.
      * @return Summary of emitted autonomous signals.
      */
     @Nonnull
@@ -41,7 +42,8 @@ public final class BodyHostCombatBrain {
                               @Nonnull Collection<ModificationBodyProfile> profiles,
                               @Nonnull BodyHostProfile host,
                               @Nullable String targetSubject,
-                              double threatScore) {
+                              double threatScore,
+                              @Nonnull HealthStage stage) {
         if (host.controlMode() != BodyControlMode.COMBAT_STANCE_AI || profiles.isEmpty()) {
             return Result.idle();
         }
@@ -50,6 +52,10 @@ public final class BodyHostCombatBrain {
         boolean localTargetAvailable = hasTarget(targetSubject);
         boolean linkedTargetAvailable = linkedTarget.isPresent();
         double stanceStrength = localTargetAvailable || linkedTargetAvailable ? 1.0 : 0.25;
+        // 受压/濒死阶段姿态更强:视觉与压力读数都会反映到战斗强度上。
+        if (stage != HealthStage.NORMAL) {
+            stanceStrength = Math.min(1.0, stanceStrength + (stage == HealthStage.DESPERATE ? 0.35 : 0.2));
+        }
         network.setState(BodySignal.COMBAT_STANCE, stanceStrength, AI_SOURCE, host.type().id());
         if (!localTargetAvailable && !linkedTargetAvailable) {
             return new Result(stanceStrength, false, 0, 0, 0);
@@ -97,6 +103,21 @@ public final class BodyHostCombatBrain {
         if (attackRequests > 0 && PlayerBodySignalRuntime.hasActiveSignalContract(profiles,
                 BodySignal.ATTACK_REQUEST, BodySignal.SECONDARY_ATTACK, BodySignal.HEAT)) {
             secondaryAttacks = Math.max(1, countAttackActuators(profiles));
+        }
+
+        // 多阶段:濒死阶段把每一路信号都抬高(全力反扑),代价由 BodyHostEntity 以更高
+        // 导航速度 + 更重的 HEAT 体现;受压阶段只加进攻通道。
+        if (stage == HealthStage.DESPERATE) {
+            if (attackRequests > 0) {
+                attackRequests += 1;
+                secondaryAttacks += 1;
+            }
+            if (castRequests > 0) {
+                castRequests += 1;
+            }
+            network.addDecayingState(BodySignal.HEAT, 2.0, AI_SOURCE, effectiveTarget);
+        } else if (stage == HealthStage.ENRAGED && attackRequests > 0) {
+            attackRequests += 1;
         }
 
         return new Result(stanceStrength, targetLocked, castRequests, attackRequests, secondaryAttacks);

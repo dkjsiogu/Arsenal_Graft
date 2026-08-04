@@ -12,14 +12,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEntity> {
     /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
     private static final boolean VALIDATION_RECORDING =
-            com.arsenalgraft.client.RiftAcceptanceAutoShot.validationRecordingEnabled();
-    private static final int MAGIC = 0xFF8F6EE8;
-    private static final int MAGIC_FLOW = 0xFFD8DCFF;
-    private static final int MAGIC_ECHO = 0xFF5D7DFF;
-    private static final int BIO = 0xFF7B2633;
-    private static final int BIO_TISSUE = 0xFFB86A70;
-    private static final int BIO_GREEN = 0xFF76B06A;
-    private static final int BIO_DARK = 0xFF5C1830;
+            RiftVisualValidationSwitch.recordingEnabled();
 
     public RiftVesselRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -143,22 +136,22 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
 
     private static int renderMagicVessel(PoseStack poseStack, RiftCuboidRenderer cube,
                                          float time, float fill, boolean full) {
-        int rim = full && ((int) (time / 7.0F) % 2 == 0) ? 0xFFE04BD8 : MAGIC;
+        int rim = full && ((int) (time / 7.0F) % 2 == 0) ? RiftPalette.MAGIC_DANGER : RiftPalette.MAGIC;
         cube.boxAt(0xFF1E1A2A, 0.0F, 0.12F, 0.0F, 0.94F, 0.16F, 0.94F);
-        renderRuneRing(poseStack, cube, time * 0.72F, 0.40F, 0.64F, MAGIC, 10);
+        renderRuneRing(poseStack, cube, time * 0.72F, 0.40F, 0.64F, RiftPalette.MAGIC, 10);
         renderRuneRing(poseStack, cube, -time * 0.58F, 1.02F, 0.50F, rim, 8);
 
         float crystalHeight = 0.16F + fill * 0.82F;
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, fill <= 0.02F ? 0xFF493B6A : MAGIC,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, fill <= 0.02F ? 0xFF493B6A : RiftPalette.MAGIC,
                 0.0F, 0.28F + crystalHeight * 0.5F, 0.0F, 0.42F, crystalHeight, 0.42F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 0.30F + crystalHeight * 0.5F, 0.0F, 0.18F, crystalHeight + 0.18F, 0.18F);
         cube.boxAt(RiftCuboidRenderer.GLASS, 0.0F, 0.70F, 0.0F, 0.56F, 0.86F, 0.56F);
 
         for (int i = 0; i < 6; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 60.0F + time * 1.4F));
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                     0.0F, 0.74F + (i % 2) * 0.14F, 0.70F, 0.46F, 0.045F, 0.24F);
             poseStack.popPose();
         }
@@ -166,12 +159,12 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
         if (fill > 0.02F) {
             for (int i = 0; i < 5; i++) {
                 float offset = ((time * (0.018F + fill * 0.040F)) + i * 0.2F) % 1.0F;
-                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_ECHO, -0.82F + offset * 0.78F,
+                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_ECHO, -0.82F + offset * 0.78F,
                         0.50F + offset * 0.36F, 0.0F, 0.08F, 0.030F, 0.08F);
             }
         }
         if (full) {
-            int warning = ((int) (time / 5.0F) % 2 == 0) ? RiftCuboidRenderer.DANGER : MAGIC_FLOW;
+            int warning = ((int) (time / 5.0F) % 2 == 0) ? RiftCuboidRenderer.DANGER : RiftPalette.MAGIC_FLOW;
             renderRuneRing(poseStack, cube, time * 1.35F, 1.34F, 0.36F, warning, 6);
             for (int i = 0; i < 4; i++) {
                 poseStack.pushPose();
@@ -188,9 +181,9 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
     private static void renderBioVessel(PoseStack poseStack, RiftCuboidRenderer cube,
                                         float time, float fill, boolean full, boolean heterograft) {
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * (0.11F + fill * 0.12F));
-        int tissue = heterograft ? 0xFF8E3144 : BIO_TISSUE;
-        int fluid = fill <= 0.02F ? 0xFF3D1722 : (full ? BIO_GREEN : tissue);
-        cube.boxAt(BIO_DARK, 0.0F, 0.10F, 0.0F, 0.86F, 0.18F, 0.86F);
+        int tissue = heterograft ? 0xFF8E3144 : RiftPalette.BIO_TISSUE;
+        int fluid = fill <= 0.02F ? 0xFF3D1722 : (full ? RiftPalette.BIO_GREEN : tissue);
+        cube.boxAt(RiftPalette.BIO_DARK, 0.0F, 0.10F, 0.0F, 0.86F, 0.18F, 0.86F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, tissue, 0.0F, 0.42F, 0.0F,
                 0.56F + pulse * 0.10F, 0.54F + pulse * 0.06F, 0.56F + pulse * 0.10F);
 
@@ -201,9 +194,9 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
         for (int i = 0; i < 6; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 60.0F));
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, BIO, 0.0F, 0.68F, 0.40F,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.BIO, 0.0F, 0.68F, 0.40F,
                     0.07F, 0.84F, 0.07F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, BIO_DARK, 0.0F, 0.38F, 0.54F,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.BIO_DARK, 0.0F, 0.38F, 0.54F,
                     0.07F, 0.08F, 0.52F);
             poseStack.popPose();
         }
@@ -213,7 +206,7 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
                 poseStack.pushPose();
                 poseStack.mulPose(Axis.YP.rotationDegrees(i * 90.0F + time));
                 float rise = ((time * 0.018F) + i * 0.25F) % 1.0F;
-                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, full ? BIO_GREEN : tissue,
+                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, full ? RiftPalette.BIO_GREEN : tissue,
                         0.0F, 0.30F + rise * 0.72F, 0.48F, 0.06F, 0.06F, 0.06F);
                 poseStack.popPose();
             }
@@ -223,19 +216,19 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
     private static void renderHybridVessel(PoseStack poseStack, RiftCuboidRenderer cube,
                                            float time, float fill, boolean full, int flowColor) {
         renderTank(cube, fill, full, flowColor, time);
-        renderRuneRing(poseStack, cube, time * 0.8F, 0.90F, 0.56F, MAGIC, 8);
+        renderRuneRing(poseStack, cube, time * 0.8F, 0.90F, 0.56F, RiftPalette.MAGIC, 8);
         renderRuneRing(poseStack, cube, -time * 1.05F, 1.08F, 0.42F,
-                full ? RiftCuboidRenderer.DANGER : MAGIC_FLOW, 6);
+                full ? RiftCuboidRenderer.DANGER : RiftPalette.MAGIC_FLOW, 6);
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * (0.10F + fill * 0.12F));
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, BIO_TISSUE,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.BIO_TISSUE,
                 0.0F, 0.62F, 0.0F, 0.30F + pulse * 0.10F, 0.30F + pulse * 0.08F, 0.30F + pulse * 0.10F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 0.62F, 0.0F, 0.16F, 0.62F + fill * 0.22F, 0.16F);
         for (int i = 0; i < 3; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 120.0F + time * (0.72F + i * 0.18F)));
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT,
-                    i == 0 ? RiftCuboidRenderer.HEAT : i == 1 ? MAGIC : BIO_TISSUE,
+                    i == 0 ? RiftCuboidRenderer.HEAT : i == 1 ? RiftPalette.MAGIC : RiftPalette.BIO_TISSUE,
                     0.0F, 0.84F + i * 0.05F, 0.66F, 0.42F, 0.045F, 0.18F);
             poseStack.popPose();
         }

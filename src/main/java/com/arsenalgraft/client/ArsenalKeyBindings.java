@@ -57,6 +57,24 @@ public class ArsenalKeyBindings {
             "key.categories.arsenalgraft"
     );
 
+    /** 激活技能装配槽 1(LoadoutPanel 绑定)。 */
+    public static final KeyMapping ACTIVATE_SKILL_1 = new KeyMapping(
+            "key.arsenalgraft.activate_skill_1",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_C,
+            "key.categories.arsenalgraft"
+    );
+
+    /** 激活技能装配槽 2(LoadoutPanel 绑定)。 */
+    public static final KeyMapping ACTIVATE_SKILL_2 = new KeyMapping(
+            "key.arsenalgraft.activate_skill_2",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_X,
+            "key.categories.arsenalgraft"
+    );
+
     public static final KeyMapping MECHANICAL_ARM_DEBUG = new KeyMapping(
             "key.arsenalgraft.mechanical_arm_debug",
             KeyConflictContext.IN_GAME,
@@ -72,6 +90,8 @@ public class ArsenalKeyBindings {
         event.register(VOID_ASPECT_PREVIOUS);
         event.register(VOID_ASPECT_NEXT);
         event.register(COMBAT_MODE);
+        event.register(ACTIVATE_SKILL_1);
+        event.register(ACTIVATE_SKILL_2);
         event.register(MECHANICAL_ARM_DEBUG);
         ArsenalGraft.LOGGER.info("Arsenal key bindings registered");
     }

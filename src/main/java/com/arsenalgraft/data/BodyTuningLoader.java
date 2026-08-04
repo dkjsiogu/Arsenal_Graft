@@ -3,6 +3,7 @@ package com.arsenalgraft.data;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalTuning;
+import com.arsenalgraft.body.event.organ.MineTuning;
 import com.arsenalgraft.combat.CombatTuning;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -22,6 +23,7 @@ public final class BodyTuningLoader extends SimpleJsonResourceReloadListener {
     private static final String FOLDER = "arsenal_body";
     private static final String SIGNAL_TUNING = "signal_tuning";
     private static final String COMBAT_TUNING = "combat_tuning";
+    private static final String MINE_TUNING = "mine_tuning";
 
     public BodyTuningLoader() {
         super(GSON, FOLDER);
@@ -36,6 +38,7 @@ public final class BodyTuningLoader extends SimpleJsonResourceReloadListener {
     public static void applyTuning(@Nonnull Map<ResourceLocation, JsonElement> data) {
         BodySignalTuning.reset();
         CombatTuning.reset();
+        MineTuning.reset();
 
         int loaded = 0;
         for (Map.Entry<ResourceLocation, JsonElement> entry : data.entrySet()) {
@@ -53,6 +56,9 @@ public final class BodyTuningLoader extends SimpleJsonResourceReloadListener {
                     loaded++;
                 } else if (COMBAT_TUNING.equals(path)) {
                     CombatTuning.accept(parseCombatTuning(root));
+                    loaded++;
+                } else if (MINE_TUNING.equals(path)) {
+                    MineTuning.accept(parseMineTuning(root));
                     loaded++;
                 }
             } catch (RuntimeException e) {
@@ -96,5 +102,26 @@ public final class BodyTuningLoader extends SimpleJsonResourceReloadListener {
             return fallback;
         }
         return root.get(field).getAsDouble();
+    }
+
+    private static MineTuning.Values parseMineTuning(JsonObject root) {
+        MineTuning.Values defaults = MineTuning.DEFAULTS;
+        return new MineTuning.Values(
+                doubleOr(root, "mechanical_kinetic_scale", defaults.mechanicalKineticScale()),
+                doubleOr(root, "mechanical_kinetic_cap", defaults.mechanicalKineticCap()),
+                doubleOr(root, "mechanical_heat_scale", defaults.mechanicalHeatScale()),
+                doubleOr(root, "mechanical_heat_cap", defaults.mechanicalHeatCap()),
+                doubleOr(root, "magic_phase_scale", defaults.magicPhaseScale()),
+                doubleOr(root, "magic_phase_cap", defaults.magicPhaseCap()),
+                doubleOr(root, "magic_arcane_scale", defaults.magicArcaneScale()),
+                doubleOr(root, "magic_arcane_cap", defaults.magicArcaneCap()),
+                doubleOr(root, "flesh_biomass_scale", defaults.fleshBiomassScale()),
+                doubleOr(root, "flesh_biomass_cap", defaults.fleshBiomassCap()),
+                doubleOr(root, "flesh_hunger_scale", defaults.fleshHungerScale()),
+                doubleOr(root, "flesh_hunger_cap", defaults.fleshHungerCap()),
+                doubleOr(root, "currency_per_radius", defaults.currencyPerRadius()),
+                doubleOr(root, "base_radius", defaults.baseRadius()),
+                doubleOr(root, "max_radius", defaults.maxRadius())
+        );
     }
 }

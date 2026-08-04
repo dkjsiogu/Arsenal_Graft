@@ -1,13 +1,12 @@
 package com.arsenalgraft.client.gui;
 
 import com.arsenalgraft.client.gui.panel.ArsenalPanel;
-import com.arsenalgraft.client.gui.panel.CatalogPanel;
-import com.arsenalgraft.client.gui.panel.DomainPanel;
-import com.arsenalgraft.client.gui.panel.HostPanel;
+import com.arsenalgraft.client.gui.panel.HostsPanel;
 import com.arsenalgraft.client.gui.panel.LoadoutPanel;
 import com.arsenalgraft.client.gui.panel.OverviewPanel;
 import com.arsenalgraft.client.gui.panel.RiftPanel;
 import com.arsenalgraft.client.gui.panel.RiftPanelLayout;
+import com.arsenalgraft.client.gui.panel.WorkshopPanel;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -21,31 +20,23 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * ArsenalTerminalScreen - 改造终端主界面
+ * ArsenalTerminalScreen - 改造终端主界面(唯一管理入口)
  *
- * 顶部标签栏切换,内容委托给对应 {@link ArsenalPanel}。玩家可见标签为概览/改造库/宿主/技能/
- * 机械侧/魔法侧;镇守(Rift)控制台是开发者/验收界面,仅在 {@link ArsenalTerminalDebug} 开启时
- * 出现。临床手术风(见 {@link ArsenalScreenStyle})。
+ * 顶部标签栏切换,内容委托给对应 {@link ArsenalPanel}。五个常驻标签:概览/工坊/宿主/技能/镇守。
+ * 镇守(Rift)控制台不再隐藏——右键祭坛切到该标签;宿主标签融合"自身协议"与"部署宿主"两节。
+ * 临床手术风(见 {@link ArsenalScreenStyle})。
  */
 public class ArsenalTerminalScreen extends ArsenalBaseScreen {
 
     public enum Tab {
         OVERVIEW("gui.arsenalgraft.tab_overview"),
-        CATALOG("gui.arsenalgraft.tab_catalog"),
+        WORKSHOP("gui.arsenalgraft.tab_workshop"),
         HOSTS("gui.arsenalgraft.tab_hosts"),
         SKILLS("gui.arsenalgraft.tab_skills"),
-        MECHANICAL("gui.arsenalgraft.tab_mechanical"),
-        MAGIC("gui.arsenalgraft.tab_magic"),
-        /** Developer/acceptance rift ritual console; hidden unless {@link ArsenalTerminalDebug}. */
         RIFT("gui.arsenalgraft.tab_rift");
 
         public final String key;
         Tab(String key) { this.key = key; }
-
-        /** True when this tab is a developer surface not shown to normal players. */
-        public boolean developerOnly() {
-            return this == RIFT;
-        }
     }
 
     private int leftPos;
@@ -85,35 +76,15 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         // 首次创建面板
         if (panels.isEmpty()) {
             panels.put(Tab.OVERVIEW, new OverviewPanel(this));
-            panels.put(Tab.CATALOG, new CatalogPanel(this));
-            panels.put(Tab.HOSTS, new HostPanel(this));
+            panels.put(Tab.WORKSHOP, new WorkshopPanel(this));
+            panels.put(Tab.HOSTS, new HostsPanel(this));
             panels.put(Tab.SKILLS, new LoadoutPanel(this));
             panels.put(Tab.RIFT, new RiftPanel(this));
-            panels.put(Tab.MECHANICAL, new DomainPanel(this, DomainPanel.Domain.MECHANICAL));
-            panels.put(Tab.MAGIC, new DomainPanel(this, DomainPanel.Domain.MAGIC));
         }
-        this.visibleTabs = computeVisibleTabs();
+        this.visibleTabs = new ArrayList<>(List.of(Tab.values()));
         this.tabW = RiftPanelLayout.tabWidth(visibleTabs.size());
         this.activePanel = panels.get(activeTab);
         rebuild();
-    }
-
-    /**
-     * 玩家可见的标签集合。开发者标签(镇守控制台)只在调试开关下出现;若当前激活的正是
-     * 开发者标签(如验收流程直接 open(Tab.RIFT)),也保留它,避免高亮悬空。
-     */
-    private List<Tab> computeVisibleTabs() {
-        return visibleTabs(ArsenalTerminalDebug.showDeveloperSurfaces(), activeTab);
-    }
-
-    static List<Tab> visibleTabs(boolean showDeveloperSurfaces, Tab activeTab) {
-        List<Tab> tabs = new ArrayList<>();
-        for (Tab tab : Tab.values()) {
-            if (!tab.developerOnly() || showDeveloperSurfaces || tab == activeTab) {
-                tabs.add(tab);
-            }
-        }
-        return List.copyOf(tabs);
     }
 
     /** 切换标签时清空并重建按钮 + 重新 init 当前面板。 */
@@ -138,8 +109,6 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
     private void setActiveTab(Tab tab) {
         if (tab != activeTab) {
             activeTab = tab;
-            visibleTabs = computeVisibleTabs();
-            tabW = RiftPanelLayout.tabWidth(visibleTabs.size());
             activePanel = panels.get(tab);
             rebuild();
         }
@@ -158,47 +127,34 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
     public int leftPos() { return leftPos; }
     public int rightEdge() { return leftPos + RiftPanelLayout.TERMINAL_W; }
 
+    /** 当前激活面板(供客户端网络 handler 把数据投给正确面板)。 */
+    public ArsenalPanel activePanel() {
+        return activePanel;
+    }
+
     @Override
     public void render(@Nonnull GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         // 轻微暗化背景以聚焦（克制，不全黑）
         g.fill(0, 0, width, height, 0x50101418);
 
-        boolean magic = activeTab == Tab.MAGIC;
-        if (magic) {
-            ArsenalScreenStyle.drawMagicPanel(g, leftPos, topPos,
-                    RiftPanelLayout.TERMINAL_W, RiftPanelLayout.TERMINAL_H);
-        } else {
-            ArsenalScreenStyle.drawPanel(g, leftPos, topPos,
-                    RiftPanelLayout.TERMINAL_W, RiftPanelLayout.TERMINAL_H);
-        }
-        Component screenTitle = Component.translatable(magic
-                ? "gui.arsenalgraft.magic_terminal"
-                : activeTab == Tab.OVERVIEW
-                ? "gui.arsenalgraft.modification_manager"
-                : activeTab == Tab.CATALOG
-                ? "gui.arsenalgraft.catalog_terminal"
-                : activeTab == Tab.HOSTS
-                ? "gui.arsenalgraft.host_terminal"
-                : activeTab == Tab.SKILLS
-                ? "gui.arsenalgraft.skills_terminal"
-                : activeTab == Tab.RIFT
-                ? "gui.arsenalgraft.rift_terminal"
-                : "gui.arsenalgraft.mechanical_terminal");
+        Component screenTitle = switch (activeTab) {
+            case OVERVIEW -> Component.translatable("gui.arsenalgraft.modification_manager");
+            case WORKSHOP -> Component.translatable("gui.arsenalgraft.workshop_terminal");
+            case HOSTS -> Component.translatable("gui.arsenalgraft.host_terminal");
+            case SKILLS -> Component.translatable("gui.arsenalgraft.skills_terminal");
+            case RIFT -> Component.translatable("gui.arsenalgraft.rift_terminal");
+        };
+        ArsenalScreenStyle.drawPanel(g, leftPos, topPos,
+                RiftPanelLayout.TERMINAL_W, RiftPanelLayout.TERMINAL_H);
         g.drawString(font, screenTitle, leftPos + 12, topPos + 6,
-                magic ? ArsenalScreenStyle.MAGIC_TEXT : ArsenalScreenStyle.TEXT, false);
+                ArsenalScreenStyle.TEXT, false);
 
         // 标签栏
         renderTabs(g, mouseX, mouseY);
 
         // 底部分隔线
-        if (magic) {
-            g.fill(leftPos + RiftPanelLayout.TERMINAL_INSET, footerY - 4,
-                    leftPos + RiftPanelLayout.TERMINAL_W - RiftPanelLayout.TERMINAL_INSET,
-                    footerY - 3, ArsenalScreenStyle.MAGIC_LINE);
-        } else {
-            ArsenalScreenStyle.drawSeparator(g, leftPos + RiftPanelLayout.TERMINAL_INSET,
-                    footerY - 4, RiftPanelLayout.contentW());
-        }
+        ArsenalScreenStyle.drawSeparator(g, leftPos + RiftPanelLayout.TERMINAL_INSET,
+                footerY - 4, RiftPanelLayout.contentW());
 
         // 当前面板
         if (activePanel != null) {
@@ -215,12 +171,8 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
             int tx = tabBarX + i * tabW;
             boolean selected = tab == activeTab;
             boolean hovered = mouseX >= tx && mouseX < tx + tabW && mouseY >= tabBarY && mouseY < tabBarY + TAB_H;
-            if (activeTab == Tab.MAGIC) {
-                ArsenalScreenStyle.drawMagicTab(g, tx, tabBarY, tabW, TAB_H, selected, hovered);
-            } else {
-                ArsenalScreenStyle.drawTab(g, tx, tabBarY, tabW, TAB_H, selected, hovered);
-            }
-            int color = selected ? (activeTab == Tab.MAGIC ? ArsenalScreenStyle.MAGIC_TEXT : ArsenalScreenStyle.TEXT)
+            ArsenalScreenStyle.drawTab(g, tx, tabBarY, tabW, TAB_H, selected, hovered);
+            int color = selected ? ArsenalScreenStyle.TEXT
                     : hovered ? ArsenalScreenStyle.TEXT_DIM
                               : ArsenalScreenStyle.TEXT_FAINT;
             g.drawCenteredString(font, Component.translatable(tab.key), tx + tabW / 2, tabBarY + 4, color);

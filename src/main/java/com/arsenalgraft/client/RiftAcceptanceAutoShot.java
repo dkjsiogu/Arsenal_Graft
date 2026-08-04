@@ -77,12 +77,11 @@ public final class RiftAcceptanceAutoShot {
             || MODULAR_PREVIEW_ENABLED;
 
     /**
-     * 验收录制是否启用(与本类 ENABLED 同源同值)。渲染器在生产路径用它短路各
-     * Validation.recordGlobal 调用,避免每帧分配 Frame record;autoshot 模式下恒真,
-     * 录制与断言行为完全不变。
+     * 验收录制是否启用。事实源在 {@link com.arsenalgraft.client.rift.RiftVisualValidationSwitch},
+     * 渲染器直接读那一份;这里保留同名入口,保证脚手架自身与渲染器判定完全一致。
      */
     public static boolean validationRecordingEnabled() {
-        return ENABLED;
+        return com.arsenalgraft.client.rift.RiftVisualValidationSwitch.recordingEnabled();
     }
     private static final int MIN_BACKLASH_MODIFIER_MOBS = 4;
     private static final int EXPECTED_RIFT_HOSTS = 3;
@@ -266,8 +265,7 @@ public final class RiftAcceptanceAutoShot {
             return;
         }
         if (!scenePrepared && ticks > 12) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.PREPARE_MECHANICAL_SCENE));
+            sendRiftCommand(mc, "arsenal rift prepare mechanical");
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested mechanical rift scene");
             scenePrepared = true;
         }
@@ -461,8 +459,7 @@ public final class RiftAcceptanceAutoShot {
         if (!magicFullRequested && magicFillingGrabbed
                 && ClientRiftRitualState.current().route() == RiftRitualRoute.MAGIC
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.RUNNING) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.SET_CRITICAL));
+            sendRiftCommand(mc, "arsenal rift phase critical");
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested magic full-state critical snapshot");
             magicFullRequested = true;
             magicFullReadyTick = ticks;
@@ -503,8 +500,7 @@ public final class RiftAcceptanceAutoShot {
         if (!magicAttackPulseRequested && magicFullGrabbed
                 && ClientRiftRitualState.current().route() == RiftRitualRoute.MAGIC
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.FORCE_BACKLASH_PULSE));
+            sendRiftCommand(mc, "arsenal rift force-backlash");
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested magic under-attack validation pulse");
             magicAttackPulseRequested = true;
             magicUnderAttackReadyTick = ticks;
@@ -577,8 +573,7 @@ public final class RiftAcceptanceAutoShot {
         if (!hybridCritical && hybridStarted && ticks > 430
                 && ClientRiftRitualState.current().route() == RiftRitualRoute.HYBRID
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.RUNNING) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.SET_CRITICAL));
+            sendRiftCommand(mc, "arsenal rift phase critical");
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested hybrid critical rift phase");
             hybridCritical = true;
         }
@@ -613,8 +608,7 @@ public final class RiftAcceptanceAutoShot {
             coreStyleSheetCreated = true;
         }
         if (!hybridStabilizerPrepared && hybridCriticalGrabbed && coreStyleSheetCreated && ticks > 462) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.PREPARE_HYBRID_STABILIZER));
+            sendRiftCommand(mc, "arsenal rift prepare hybrid_stabilizer");
             ArsenalGraft.LOGGER.info("[riftAutoShot] prepared hybrid Governor stabilizer loadout");
             hybridStabilizerPrepared = true;
             hybridStabilizeLastTick = ticks;
@@ -661,8 +655,7 @@ public final class RiftAcceptanceAutoShot {
             hybridStabilizeLastTick = ticks;
         }
         if (!hybridCriticalRestored && hybridStabilizedGrabbed && ticks > hybridStabilizeLastTick + 14) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.SET_CRITICAL));
+            sendRiftCommand(mc, "arsenal rift phase critical");
             ArsenalGraft.LOGGER.info("[riftAutoShot] restored hybrid critical phase after stabilizer validation");
             hybridCriticalRestored = true;
         }
@@ -835,15 +828,13 @@ public final class RiftAcceptanceAutoShot {
         if (!critical && mechanicalRestarted && ticks > 650
                 && ClientRiftRitualState.current().route() == RiftRitualRoute.MECHANICAL
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.RUNNING) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.SET_CRITICAL));
+            sendRiftCommand(mc, "arsenal rift phase critical");
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested critical rift phase");
             critical = true;
         }
         if (!backlashPrepared && critical && ticks > 670
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.PREPARE_BACKLASH_SCENE));
+            sendRiftCommand(mc, "arsenal rift prepare backlash");
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested overworld backlash scene");
             backlashPrepared = true;
             backlashPreparedTick = ticks;
@@ -983,8 +974,7 @@ public final class RiftAcceptanceAutoShot {
         }
         if (!magicBacklashCritical && magicBacklashStarted && ticks > 742
                 && ClientRiftRitualState.current().route() == RiftRitualRoute.MAGIC) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.SET_CRITICAL));
+            sendRiftCommand(mc, "arsenal rift phase critical");
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested magic backlash critical phase");
             magicBacklashCritical = true;
             magicBacklashCriticalTick = ticks;
@@ -1009,8 +999,7 @@ public final class RiftAcceptanceAutoShot {
         }
         if (!bioBacklashCritical && bioBacklashStarted && ticks > 782
                 && ClientRiftRitualState.current().route() == RiftRitualRoute.SURVIVAL) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.SET_CRITICAL));
+            sendRiftCommand(mc, "arsenal rift phase critical");
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested bio backlash critical phase");
             bioBacklashCritical = true;
             bioBacklashCriticalTick = ticks;
@@ -1035,15 +1024,13 @@ public final class RiftAcceptanceAutoShot {
         }
         if (!finalCritical && finalMechanicalRestarted && ticks > 825
                 && ClientRiftRitualState.current().route() == RiftRitualRoute.MECHANICAL) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.SET_CRITICAL));
+            sendRiftCommand(mc, "arsenal rift phase critical");
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested final mechanical critical phase");
             finalCritical = true;
         }
         if (!netherBacklashPrepared && finalCritical && ticks > 840
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.PREPARE_NETHER_BACKLASH_SCENE));
+            sendRiftCommand(mc, "arsenal rift prepare nether_backlash");
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested nether backlash scene");
             netherBacklashPrepared = true;
             netherBacklashPreparedTick = ticks;
@@ -1071,8 +1058,7 @@ public final class RiftAcceptanceAutoShot {
         }
         if (!hostScenePrepared && netherBacklashGrabbed && ticks > 875
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.PREPARE_HOST_RELAY_SCENE));
+            sendRiftCommand(mc, "arsenal rift prepare host_relay");
             ArsenalGraft.LOGGER.info("[riftAutoShot] requested host relay scene");
             hostScenePrepared = true;
             hostScenePreparedTick = ticks;
@@ -1186,8 +1172,7 @@ public final class RiftAcceptanceAutoShot {
         }
         if (!vesselClaimRequested && hudGrabbed && ticks > 944
                 && ClientRiftRitualState.current().phase() == RiftRitualPhase.CRITICAL) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.CLAIM_AUTOSHOT_VESSEL));
+            sendRiftCommand(mc, "arsenal rift claim-vessel");
             ArsenalGraft.LOGGER.info("[riftVesselClaim] requested autoshot vessel claim");
             vesselClaimRequested = true;
             vesselClaimRequestedTick = ticks;
@@ -1285,8 +1270,7 @@ public final class RiftAcceptanceAutoShot {
             mechanicalVisualOutputsCleared = true;
         }
         if (!scenePrepared && ticks > 12) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.PREPARE_MECHANICAL_SCENE));
+            sendRiftCommand(mc, "arsenal rift prepare mechanical");
             ArsenalGraft.LOGGER.info("[mechanicalCoreVisualShot] requested mechanical rift scene");
             scenePrepared = true;
         }
@@ -1342,8 +1326,7 @@ public final class RiftAcceptanceAutoShot {
             magicVisualOutputsCleared = true;
         }
         if (!scenePrepared && ticks > 12) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.PREPARE_MAGIC_CORE_VISUAL_SCENE));
+            sendRiftCommand(mc, "arsenal rift prepare magic");
             ArsenalGraft.LOGGER.info("[magicCoreVisualShot] requested magic visual rift scene");
             scenePrepared = true;
         }
@@ -1401,8 +1384,7 @@ public final class RiftAcceptanceAutoShot {
             modularOutputsCleared = true;
         }
         if (!scenePrepared && ticks > 12) {
-            PacketDistributor.sendToServer(new RiftRitualActionPacket(
-                    RiftRitualActionPacket.Action.PREPARE_MAGIC_CORE_VISUAL_SCENE));
+            sendRiftCommand(mc, "arsenal rift prepare magic");
             ArsenalGraft.LOGGER.info("[modularResourcePreview] requested visual rift scene for modular resource {}",
                     MODULAR_RESOURCE_PREVIEW);
             scenePrepared = true;
@@ -2691,6 +2673,16 @@ public final class RiftAcceptanceAutoShot {
         }
     }
 
+    /**
+     * 验收/调试动作改走命令(权限 2 + RiftDebugScenes 的验收开关),不再经 C2S 网络包。
+     * 这类动作能清区块/刷怪/改难度/传玩家,留在网络路径上等于把世界编辑工具暴露给任意客户端。
+     */
+    private static void sendRiftCommand(Minecraft mc, String command) {
+        if (mc.player != null && mc.player.connection != null) {
+            mc.player.connection.sendCommand(command);
+        }
+    }
+
     private static boolean createCoreStyleSheet(Minecraft mc) {
         File dir = new File(mc.gameDirectory, "screenshots");
         File mechanicalFile = new File(dir, "rift_mechanical_core_priming.png");
@@ -3242,15 +3234,13 @@ public final class RiftAcceptanceAutoShot {
                                                    RiftRitualVisualState visual) {
         RiftPanelLayoutValidation.requireTerminalGeometry(terminal.leftPos(), terminal.footerY());
         List<RiftPanelLayoutValidation.TextFit> fits = new ArrayList<>();
-        // 验收流程开着开发者标签(镇守),可见标签为 7 个;文字适配按实际宽度校验。
-        int tabW = RiftPanelLayout.tabWidth(7);
+        // 统一终端:5 个常驻标签;文字适配按实际宽度校验。
+        int tabW = RiftPanelLayout.tabWidth(5);
         addFit(mc, fits, "tab_overview", tabW, Component.translatable("gui.arsenalgraft.tab_overview"));
-        addFit(mc, fits, "tab_catalog", tabW, Component.translatable("gui.arsenalgraft.tab_catalog"));
+        addFit(mc, fits, "tab_workshop", tabW, Component.translatable("gui.arsenalgraft.tab_workshop"));
         addFit(mc, fits, "tab_hosts", tabW, Component.translatable("gui.arsenalgraft.tab_hosts"));
         addFit(mc, fits, "tab_skills", tabW, Component.translatable("gui.arsenalgraft.tab_skills"));
         addFit(mc, fits, "tab_rift", tabW, Component.translatable("gui.arsenalgraft.tab_rift"));
-        addFit(mc, fits, "tab_mechanical", tabW, Component.translatable("gui.arsenalgraft.tab_mechanical"));
-        addFit(mc, fits, "tab_magic", tabW, Component.translatable("gui.arsenalgraft.tab_magic"));
         addFit(mc, fits, "start_mechanical", RiftPanelLayout.BUTTON_W,
                 Component.translatable("gui.arsenalgraft.rift_start_mechanical"));
         addFit(mc, fits, "start_magic", RiftPanelLayout.BUTTON_W,

@@ -12,6 +12,8 @@ import com.arsenalgraft.body.organ.BodyContext;
 import com.arsenalgraft.body.organ.BodyTickPipeline;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache.WeaponSlotInfo;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -117,6 +119,9 @@ public class MultiWeaponAttackHandler {
                             attackedSlots.add(weaponInfo.slotIndex());
                             int cooldownTicks = getWeaponCooldownTicks(player, weapon);
                             cooldownManager.useWeaponWithTicks(slotId, cooldownTicks, currentTick);
+                            // 机械臂命中反馈:金属撞击声(原版挥击音只覆盖主手,副臂需自播)。
+                            player.level().playSound(null, target.getX(), target.getY(), target.getZ(),
+                                    SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.PLAYERS, 0.7F, 1.2F);
                         }
                     } catch (Exception e) {
                         ArsenalGraft.LOGGER.warn("Mechanical arm attack failed for {}",

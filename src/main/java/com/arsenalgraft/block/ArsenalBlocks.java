@@ -43,8 +43,8 @@ public final class ArsenalBlocks {
             BLOCKS.register("rift_boundary_pylon", () -> new Block(
                     nodeProperties(SoundType.STONE, 2)));
 
-    public static final DeferredHolder<Block, Block> RIFT_HOST_DEPLOYMENT_NODE =
-            BLOCKS.register("rift_host_deployment_node", () -> new Block(
+    public static final DeferredHolder<Block, RiftHostDeploymentNodeBlock> RIFT_HOST_DEPLOYMENT_NODE =
+            BLOCKS.register("rift_host_deployment_node", () -> new RiftHostDeploymentNodeBlock(
                     nodeProperties(SoundType.METAL, 2)));
 
     public static final DeferredHolder<Block, Block> RIFT_MAINTENANCE_TABLE =

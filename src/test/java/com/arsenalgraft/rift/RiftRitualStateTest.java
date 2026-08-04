@@ -326,12 +326,31 @@ class RiftRitualStateTest {
 
     @Test
     void deployedHostsReflectScannedWorldBodiesInsteadOfRouteDefaults() {
-        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.INACTIVE, 3));
-        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.RUNNING, -2));
-        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.CRITICAL, 0));
-        assertEquals(3, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.CRITICAL, 3));
-        assertEquals(3, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.INTERRUPTED, 3));
-        assertEquals(32, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.RETURNING, 40));
+        int ample = 32;
+        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.INACTIVE, 3, ample));
+        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.RUNNING, -2, ample));
+        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.CRITICAL, 0, ample));
+        assertEquals(3, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.CRITICAL, 3, ample));
+        assertEquals(3, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.INTERRUPTED, 3, ample));
+        assertEquals(32, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.RETURNING, 40, ample));
+    }
+
+    /**
+     * 部署点容量:标准两座(容量 4)不该卡住验收场景的 3 名宿主,
+     * 一座不够时多出来的宿主不计入据点,完全没有部署点则宿主不接入链路。
+     */
+    @Test
+    void hostCapacityGatesIntegratedBodies() {
+        assertEquals(3, RiftRitualRuntime.effectiveDeployedHosts(
+                RiftRitualPhase.RUNNING, 3, structure(2).hostCapacity()));
+        assertEquals(2, RiftRitualRuntime.effectiveDeployedHosts(
+                RiftRitualPhase.RUNNING, 5, structure(1).hostCapacity()));
+        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(
+                RiftRitualPhase.RUNNING, 5, structure(0).hostCapacity()));
+    }
+
+    private static RiftRitualStructure structure(int hostNodes) {
+        return new RiftRitualStructure(25, 13, 1, 4, 4, hostNodes, 1, 1);
     }
 
     @Test

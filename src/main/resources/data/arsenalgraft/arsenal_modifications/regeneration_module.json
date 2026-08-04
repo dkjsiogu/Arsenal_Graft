@@ -23,15 +23,9 @@
   },
   "components": [
     {
-      "type": "effect",
-      "effects": [
-        {
-          "effect": "minecraft:regeneration",
-          "amplifier": 0,
-          "ambient": true,
-          "visible": false
-        }
-      ]
+      "type": "regen",
+      "healPerPulse": 1.0,
+      "intervalTicks": 80
     },
     {
       "type": "skill",

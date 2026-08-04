@@ -180,7 +180,7 @@ public class OverviewPanel extends ArsenalPanel {
         // 左侧列表
         renderList(g, mouseX, mouseY);
 
-        // 右侧：人体状态图 + 详情
+        // 右侧：人体状态图 + 详情 + 下一步目标
         int rightX = x + LEFT_W + GAP;
         int rightW = w - LEFT_W - GAP;
         BodyHostProfile host = BodyProfilePanelSupport.selectedHostProfile();
@@ -193,6 +193,21 @@ public class OverviewPanel extends ArsenalPanel {
         int diagnosticsY = Math.max(loadBottom + 4, topY + 78);
         int detailY = renderSignalDiagnostics(g, rightX, diagnosticsY, rightW) + 4;
         renderDetail(g, rightX, detailY, rightW);
+        renderNextObjective(g, rightX, y + h - 34, rightW);
+    }
+
+    /** 目标清单卡片:显示当前进行中的「下一步」,全部完成则显示完成态。 */
+    private void renderNextObjective(GuiGraphics g, int dx, int dy, int dw) {
+        int boxH = 26;
+        ArsenalScreenStyle.drawInset(g, dx, dy, dw, boxH);
+        g.drawString(font, Component.translatable("gui.arsenalgraft.next_objective"),
+                dx + 4, dy + 2, ArsenalScreenStyle.ACCENT, false);
+        String title = com.arsenalgraft.client.guidance.GuidedObjectives.currentTitle();
+        String body = com.arsenalgraft.client.guidance.GuidedObjectives.currentBody();
+        g.drawString(font, ClientTextUtil.trimToWidth(font, title, dw - 10),
+                dx + 4, dy + 13, ArsenalScreenStyle.TEXT, false);
+        g.drawString(font, ClientTextUtil.trimToWidth(font, body, dw - 10),
+                dx + 4, dy + 22, ArsenalScreenStyle.TEXT_FAINT, false);
     }
 
     private void renderList(GuiGraphics g, int mouseX, int mouseY) {

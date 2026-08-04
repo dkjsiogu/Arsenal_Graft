@@ -5,8 +5,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
@@ -99,7 +97,7 @@ public class BuiltinSkills {
     }
 
     /**
-     * 护盾技能 - 获得短暂的抗性和吸收效果
+     * 护盾技能 - 施加真实减伤吸收预算
      */
     public static class ShieldSkill implements ISkill {
 
@@ -113,11 +111,9 @@ public class BuiltinSkills {
 
         @Override
         public boolean execute(@Nonnull ServerPlayer player) {
-            // 抗性提升 II，持续5秒
-            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 1, false, true));
-
-            // 伤害吸收，持续10秒
-            player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 200, 1, false, true));
+            SkillShieldState.apply(player.getUUID(),
+                    SkillShieldState.DEFAULT_DURATION_TICKS,
+                    SkillShieldState.DEFAULT_MAX_ABSORB);
 
             // 播放音效
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),

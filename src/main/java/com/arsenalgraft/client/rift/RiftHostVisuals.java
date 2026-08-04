@@ -39,7 +39,7 @@ public final class RiftHostVisuals {
     private static final int REPAIR = 0xFF76B06A;
     /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
     private static final boolean VALIDATION_RECORDING =
-            com.arsenalgraft.client.RiftAcceptanceAutoShot.validationRecordingEnabled();
+            RiftVisualValidationSwitch.recordingEnabled();
 
     /** 维修链路的祭坛缓存(配合 RiftSceneLocator 的单次校验 + 失败退避)。 */
     private static BlockPos cachedAltar;

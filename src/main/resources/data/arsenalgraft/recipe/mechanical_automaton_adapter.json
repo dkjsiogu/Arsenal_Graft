@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "arsenalgraft:graft" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:iron_ingot" },
+    { "item": "minecraft:redstone" }
+  ],
+  "result": {
+    "id": "arsenalgraft:mechanical_automaton_adapter",
+    "count": 1
+  }
+}

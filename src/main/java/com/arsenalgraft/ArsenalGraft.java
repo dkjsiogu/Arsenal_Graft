@@ -90,6 +90,19 @@ public class ArsenalGraft {
     public static final DeferredHolder<Item, Item> COMPRESSED_STRUCTURE = ITEMS.register("compressed_structure",
             () -> new Item(new Item.Properties().stacksTo(64)));
 
+    /**
+     * 宿主适配器:在裂隙宿主部署点上右键消耗,生成对应的非玩家宿主。
+     * 生存侧获得宿主的入口(宿主生成蛋只进创造模式标签页)。
+     */
+    public static final DeferredHolder<Item, Item> MAGIC_GOLEM_ADAPTER =
+            ITEMS.register("magic_golem_adapter", () -> new Item(new Item.Properties().stacksTo(16)));
+
+    public static final DeferredHolder<Item, Item> MECHANICAL_AUTOMATON_ADAPTER =
+            ITEMS.register("mechanical_automaton_adapter", () -> new Item(new Item.Properties().stacksTo(16)));
+
+    public static final DeferredHolder<Item, Item> FLESH_GOLEM_ADAPTER =
+            ITEMS.register("flesh_golem_adapter", () -> new Item(new Item.Properties().stacksTo(16)));
+
     public static final DeferredHolder<MenuType<?>, MenuType<ModificationComponentMenu>> MODIFICATION_COMPONENT_MENU =
             MENUS.register("modification_component", () -> IMenuTypeExtension.create(ModificationComponentMenu::new));
 
@@ -109,6 +122,9 @@ public class ArsenalGraft {
                         output.accept(ArsenalBlocks.RIFT_HOST_DEPLOYMENT_NODE_ITEM.get());
                         output.accept(ArsenalBlocks.RIFT_MAINTENANCE_TABLE_ITEM.get());
                         output.accept(ArsenalBlocks.RIFT_STABILIZER_NODE_ITEM.get());
+                        output.accept(MAGIC_GOLEM_ADAPTER.get());
+                        output.accept(MECHANICAL_AUTOMATON_ADAPTER.get());
+                        output.accept(FLESH_GOLEM_ADAPTER.get());
                         for (BodyHostEntitySpec spec : BodyHostEntitySpec.values()) {
                             output.accept(ArsenalEntityTypes.spawnEgg(spec).get());
                         }

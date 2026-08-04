@@ -14,7 +14,7 @@ public final class RiftEnvironmentVisuals {
     private static final int FAR_GLINT = 0xFFB6C1D6;
     /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
     private static final boolean VALIDATION_RECORDING =
-            com.arsenalgraft.client.RiftAcceptanceAutoShot.validationRecordingEnabled();
+            RiftVisualValidationSwitch.recordingEnabled();
 
     private RiftEnvironmentVisuals() {
     }

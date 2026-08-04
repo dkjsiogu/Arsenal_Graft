@@ -46,6 +46,11 @@ public final class BodyHostModificationInventory implements INBTSerializable<Com
         return hostProfile.accepts(template.getSlotType());
     }
 
+    /** 按槽位 ID 移除一个已装改造(宿主不执行组件的 onUninstall 副作用)。 */
+    public boolean uninstallModification(@Nonnull java.util.UUID slotId) {
+        return data.uninstallModification(slotId);
+    }
+
     public int getInstalledCount() {
         return data.getInstalledCount();
     }

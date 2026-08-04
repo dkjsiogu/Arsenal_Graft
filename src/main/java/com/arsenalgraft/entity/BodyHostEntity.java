@@ -23,6 +23,8 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -99,6 +101,15 @@ public class BodyHostEntity extends PathfinderMob {
         goalSelector.addGoal(7, new RandomLookAroundGoal(this));
     }
 
+    /** 专精掉落表:data/arsenalgraft/loot_table/entities/<entityId>.json。 */
+    @Override
+    protected net.minecraft.resources.ResourceKey<net.minecraft.world.level.storage.loot.LootTable> getDefaultLootTable() {
+        return net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.LOOT_TABLE,
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                        ArsenalGraft.MODID, "entities/" + spec.entityId()));
+    }
+
     public BodyHostEntitySpec bodyHostSpec() {
         return spec;
     }
@@ -147,22 +158,61 @@ public class BodyHostEntity extends PathfinderMob {
         BodyTickPipeline.tickPhase(context, BodyTickPhase.SENSE);
         relayNearbyPlayerSignals(level, profiles);
 
+        HealthStage stage = healthStage();
         LivingEntity target = selectAutonomyTarget(profiles);
         String subject = target != null ? PlayerBodySignalRuntime.subject(target) : null;
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(signalNetwork,
-                profiles, bodyHostProfile(), subject, threatScore(target));
+                profiles, bodyHostProfile(), subject, threatScore(target), stage);
         double storedImpactConsumed = 0.0D;
         if (target != null && result.acted()) {
             markCombatVisual(target);
             setTarget(target);
             getLookControl().setLookAt(target, 30.0F, 30.0F);
             if (result.attackRequests() > 0 || result.secondaryAttacks() > 0) {
-                getNavigation().moveTo(target, AUTONOMY_NAVIGATION_SPEED);
+                getNavigation().moveTo(target, navigationSpeed(target, stage));
                 storedImpactConsumed = strikeIfInRange(target, result);
             }
         }
         BodyTickPipeline.tickPhases(context, BodyTickPhase.HUB, BodyTickPhase.GOVERN);
         logAutonomySnapshot(level, target, result, storedImpactConsumed);
+    }
+
+    /** 血量阶段:>60% 正常 / 30-60% 受压 / <30% 濒死。 */
+    private HealthStage healthStage() {
+        float max = getMaxHealth();
+        return max <= 0.0F ? HealthStage.NORMAL
+                : HealthStage.fromHealthFraction(getHealth() / max);
+    }
+
+    /**
+     * 按宿主专精与战斗阶段决定接近速度:机械近战猛冲,生体群涌,魔法保持施法距离。
+     * 受压/濒死阶段整体提速(多阶段战斗)。
+     */
+    private double navigationSpeed(LivingEntity target, HealthStage stage) {
+        double base = AUTONOMY_NAVIGATION_SPEED;
+        switch (spec.hostType()) {
+            case MAGIC_GOLEM -> {
+                // 远程型:保持 4-8 格施法带,不进贴身;目标已在近身时也后撤拉开。
+                double dist = distanceToSqr(target);
+                if (dist < 9.0D) {
+                    base *= 0.5D;
+                } else if (dist > 64.0D) {
+                    base *= 1.0D;
+                } else {
+                    base *= 0.85D;
+                }
+            }
+            case MECHANICAL_AUTOMATON -> base *= 1.3D; // 近战猛冲
+            case FLESH_GOLEM -> base *= 1.1D; // 群涌
+            default -> {
+            }
+        }
+        if (stage == HealthStage.DESPERATE) {
+            base *= 1.4D;
+        } else if (stage == HealthStage.ENRAGED) {
+            base *= 1.2D;
+        }
+        return Math.max(0.2D, Math.min(2.0D, base));
     }
 
     private void markCombatVisual(LivingEntity target) {
@@ -271,6 +321,11 @@ public class BodyHostEntity extends PathfinderMob {
         }
         swing(InteractionHand.MAIN_HAND);
         boolean hit = doHurtTarget(target);
+        if (hit) {
+            // 宿主近战命中反馈:金属撞击声。
+            level().playSound(null, target.getX(), target.getY(), target.getZ(),
+                    SoundEvents.IRON_GOLEM_DAMAGE, SoundSource.HOSTILE, 0.7F, 1.2F);
+        }
         if (!hit || result.secondaryAttacks() <= 0) {
             return 0.0D;
         }

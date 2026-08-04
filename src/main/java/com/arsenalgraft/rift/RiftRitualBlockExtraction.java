@@ -149,5 +149,26 @@ public final class RiftRitualBlockExtraction {
         private Node(BlockState originalState) {
             this.originalState = originalState;
         }
+
+        /** 存档回读用:直接重建一个已知进度的节点。 */
+        public static Node restored(BlockState originalState, int age, boolean depleted) {
+            Node node = new Node(originalState);
+            node.age = Math.max(0, age);
+            node.depleted = depleted;
+            return node;
+        }
+
+        /** 归还地形时要写回的原始方块——存档丢了它,抽空的坑就再也填不回去。 */
+        public BlockState originalState() {
+            return originalState;
+        }
+
+        public int age() {
+            return age;
+        }
+
+        public boolean depleted() {
+            return depleted;
+        }
     }
 }

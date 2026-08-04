@@ -191,10 +191,6 @@ public final class PlayerBodySignalRuntime {
         network.pulse(BodySignal.CAST_REQUEST, 1.0, "player_input", targetSubject);
     }
 
-    public static void recordCastRequest(@Nonnull ServerPlayer player, @Nullable LivingEntity target) {
-        recordCastRequest(network(player), target != null ? subject(target) : null);
-    }
-
     public static void recordSpellChannels(@Nonnull BodySignalNetwork network, int channelCount) {
         if (channelCount <= 0) {
             network.clear(BodySignal.SPELL_CHANNEL_READY);
@@ -216,11 +212,6 @@ public final class PlayerBodySignalRuntime {
         network.addDecayingState(BodySignal.ARCANE_PRESSURE, castCount, "void_aspect", targetSubject);
     }
 
-    public static void recordVoidAspectCast(@Nonnull ServerPlayer player, int castCount,
-                                            @Nullable LivingEntity target) {
-        recordVoidAspectCast(network(player), castCount, target != null ? subject(target) : null);
-    }
-
     public static int recordSpellSignatureEchoes(@Nonnull BodySignalNetwork network,
                                                  @Nonnull Collection<ModificationBodyProfile> profiles) {
         Optional<BodySignalValue> signature = network.read(BodySignal.SPELL_SIGNATURE);
@@ -237,10 +228,6 @@ public final class PlayerBodySignalRuntime {
         network.addDecayingState(BodySignal.ARCANE_PRESSURE, echoCount,
                 "spell_echo", value.subject());
         return echoCount;
-    }
-
-    public static int recordSpellSignatureEchoes(@Nonnull ServerPlayer player) {
-        return recordSpellSignatureEchoes(network(player), activeProfiles(player));
     }
 
     public static void recordHexCoreOvercast(@Nonnull BodySignalNetwork network, int overcastBonus,
@@ -266,11 +253,6 @@ public final class PlayerBodySignalRuntime {
                 "combat_intelligence", targetSubject);
     }
 
-    public static void recordAttackRequest(@Nonnull ServerPlayer player, @Nonnull LivingEntity target,
-                                           int weaponCount) {
-        recordAttackRequest(network(player), weaponCount, subject(target));
-    }
-
     public static double recordIncomingThreat(@Nonnull BodySignalNetwork network, @Nonnull BodySignal incomingSignal,
                                               double strength, @Nullable String threatSubject) {
         return recordIncomingThreat(network, incomingSignal, strength, "threat_sensor", threatSubject);
@@ -285,12 +267,6 @@ public final class PlayerBodySignalRuntime {
         double signalStrength = Math.max(0.1, strength);
         network.pulse(incomingSignal, signalStrength, source, threatSubject);
         return signalStrength;
-    }
-
-    public static double recordIncomingThreat(@Nonnull ServerPlayer player, @Nonnull BodySignal incomingSignal,
-                                              double strength, @Nullable Entity threat) {
-        return recordIncomingThreat(network(player), incomingSignal, strength,
-                threat != null ? subject(threat) : null);
     }
 
     public static double recordReactiveParry(@Nonnull BodySignalNetwork network,
@@ -311,15 +287,6 @@ public final class PlayerBodySignalRuntime {
         network.pulse(BodySignal.PARRY_REQUEST, 1.0, "shield_arm", threatSubject);
         network.pulse(BodySignal.IMPACT_ABSORBED, absorbed, "shield_arm", threatSubject);
         return absorbed;
-    }
-
-    public static double recordReactiveParry(@Nonnull ServerPlayer player,
-                                             @Nonnull BodySignal incomingSignal,
-                                             double impactStrength,
-                                             @Nullable Entity threat) {
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        return recordReactiveParry(network(player), activeProfiles(data.getAllModifications()), incomingSignal,
-                impactStrength, threat != null ? subject(threat) : null);
     }
 
     /**
@@ -390,16 +357,6 @@ public final class PlayerBodySignalRuntime {
         network.addDecayingState(BodySignal.HEAT, Math.max(1.0, attackCount * 0.5 + storedImpact * 0.25),
                 "combat_intelligence", targetSubject);
         return storedImpact;
-    }
-
-    public static double recordSecondaryAttack(@Nonnull ServerPlayer player, @Nonnull LivingEntity target,
-                                               int attackCount) {
-        return recordSecondaryAttack(network(player), attackCount, subject(target));
-    }
-
-    public static double recordSecondaryAttack(@Nonnull ServerPlayer player, @Nonnull LivingEntity target,
-                                               int attackCount, boolean consumeStoredImpact) {
-        return recordSecondaryAttack(network(player), attackCount, subject(target), consumeStoredImpact);
     }
 
     public static boolean hasActiveSignalContract(@Nonnull Collection<ModificationBodyProfile> profiles,

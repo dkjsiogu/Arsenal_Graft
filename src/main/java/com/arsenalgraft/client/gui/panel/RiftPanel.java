@@ -9,6 +9,7 @@ import com.arsenalgraft.entity.BodyHostEntity;
 import com.arsenalgraft.network.RiftRitualActionPacket;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualStructure;
+import com.arsenalgraft.rift.RiftRitualStructureScanner;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -91,9 +92,58 @@ public class RiftPanel extends ArsenalPanel {
 
         int rightX = RiftPanelLayout.rightColumnX(x);
         int rightW = RiftPanelLayout.rightColumnW(w);
+        int layoutTop = y + RiftPanelLayout.HOST_CARD_Y_OFFSET + RiftPanelLayout.HOST_CARD_H + 6;
         drawStatusStack(g, state, x + 8, y + 8, RiftPanelLayout.STATUS_COLUMN_W);
         drawBars(g, state, rightX, y + 8, rightW);
         drawHostsAndWarnings(g, state, rightX, RiftPanelLayout.hostCardY(y), rightW);
+        drawBlueprint(g, state, x + 8, layoutTop, w - 16);
+    }
+
+    /** 据点布置蓝图:按 {@link RiftRitualStructureScanner} 的 OFFSETS 列出每类外设相对坐标与已放/缺。 */
+    private void drawBlueprint(GuiGraphics g, RiftRitualVisualState state, int bx, int by, int bw) {
+        RiftRitualStructure structure = state.structure();
+        g.drawString(font, Component.translatable("gui.arsenalgraft.rift_blueprint"),
+                bx, by, ArsenalScreenStyle.ACCENT, false);
+        int cy = by + 12;
+        if (structure.completeStronghold()) {
+            g.drawString(font, Component.translatable("gui.arsenalgraft.rift_blueprint_complete"),
+                    bx + 120, by, ArsenalScreenStyle.OK, false);
+        }
+        g.drawString(font, blueprintLine("gui.arsenalgraft.rift_blueprint_vessel",
+                        "rift_vessel", pos(RiftRitualStructureScanner.VESSEL_OFFSETS[0]),
+                        structure.vesselNodes(), 1),
+                bx + 4, cy, structure.vesselNodes() >= 1 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
+        cy += 10;
+        g.drawString(font, blueprintLine("gui.arsenalgraft.rift_blueprint_pipe",
+                        "rift_pipeline_node", "±1/0/0, 0/0/±1", structure.pipelineNodes(), 4),
+                bx + 4, cy, structure.pipelineNodes() >= 4 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
+        cy += 10;
+        g.drawString(font, blueprintLine("gui.arsenalgraft.rift_blueprint_boundary",
+                        "rift_boundary_pylon", "±2/0/±2", structure.boundaryNodes(), 4),
+                bx + 4, cy, structure.boundaryNodes() >= 4 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
+        cy += 10;
+        g.drawString(font, blueprintLine("gui.arsenalgraft.rift_blueprint_host",
+                        "rift_host_deployment_node", "0/0/±3", structure.hostDeploymentNodes(), 2),
+                bx + 4, cy, structure.hostDeploymentNodes() >= 2 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
+        cy += 10;
+        g.drawString(font, blueprintLine("gui.arsenalgraft.rift_blueprint_maintenance",
+                        "rift_maintenance_table", pos(RiftRitualStructureScanner.MAINTENANCE_OFFSETS[0]),
+                        structure.maintenanceNodes(), 1),
+                bx + 4, cy, structure.maintenanceNodes() >= 1 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
+        cy += 10;
+        g.drawString(font, blueprintLine("gui.arsenalgraft.rift_blueprint_stabilizer",
+                        "rift_stabilizer_node", pos(RiftRitualStructureScanner.STABILIZER_OFFSETS[0]),
+                        structure.stabilizerNodes(), 1),
+                bx + 4, cy, structure.stabilizerNodes() >= 1 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
+    }
+
+    private String blueprintLine(String key, String block, String relPos, int have, int need) {
+        return Component.translatable(key,
+                Component.literal(relPos), have, need).getString();
+    }
+
+    private static String pos(net.minecraft.core.BlockPos offset) {
+        return offset.getX() + "/" + offset.getY() + "/" + offset.getZ();
     }
 
     private void drawStatusStack(GuiGraphics g, RiftRitualVisualState state, int sx, int sy, int sw) {

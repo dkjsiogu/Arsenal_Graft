@@ -88,7 +88,7 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
      *   ]
      * }
      */
-    private ModificationTemplate parseTemplate(ResourceLocation id, JsonObject json) {
+    static ModificationTemplate parseTemplate(ResourceLocation id, JsonObject json) {
         Component displayName = parseText(json, "displayName", "displayNameKey",
                 "modification." + id.getNamespace() + "." + id.getPath(), id.getNamespace().equals(ArsenalGraft.MODID));
         Component description = parseText(json, "description", "descriptionKey",
@@ -129,19 +129,19 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
     /**
      * 解析组件 JSON
      */
-    private IModificationComponent parseComponent(JsonObject json) {
+    private static IModificationComponent parseComponent(JsonObject json) {
         String type = json.get("type").getAsString();
         return ComponentFactory.createFromJson(type, json);
     }
 
-    private ModificationBodyProfile parseBodyProfile(JsonObject json) {
+    private static ModificationBodyProfile parseBodyProfile(JsonObject json) {
         if (!json.has("body") || !json.get("body").isJsonObject()) {
             return ModificationBodyProfile.EMPTY;
         }
         return ModificationBodyProfile.fromJson(json.getAsJsonObject("body"));
     }
 
-    private Component parseText(JsonObject json, String literalField, String keyField,
+    private static Component parseText(JsonObject json, String literalField, String keyField,
                                 String defaultKey, boolean preferProjectLangKey) {
         if (json.has(keyField)) {
             return Component.translatable(json.get(keyField).getAsString());
@@ -155,7 +155,7 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
         return Component.translatable(defaultKey);
     }
 
-    private List<String> parseRequiredMods(JsonObject json, boolean requiresAxiomCore) {
+    private static List<String> parseRequiredMods(JsonObject json, boolean requiresAxiomCore) {
         List<String> mods = new ArrayList<>();
         if (requiresAxiomCore) {
             mods.add("axiomcore");
@@ -172,7 +172,7 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
         return mods;
     }
 
-    private List<TemplateRequirement> parseRequirements(JsonObject json) {
+    private static List<TemplateRequirement> parseRequirements(JsonObject json) {
         List<TemplateRequirement> requirements = new ArrayList<>();
         if (!json.has("requirements")) {
             return requirements;

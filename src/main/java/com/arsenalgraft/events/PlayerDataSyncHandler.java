@@ -21,6 +21,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -39,6 +40,7 @@ public class PlayerDataSyncHandler {
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             syncPlayerData(player, "登录");
+            RiftRitualRuntime.restore(player);
             RiftRitualRuntime.syncPlayer(player);
             // 下发改造库摘要（专用服上客户端注册表为空，需显式同步）
             PacketDistributor.sendToPlayer(player, SyncCatalogPacket.create());
@@ -62,7 +64,9 @@ public class PlayerDataSyncHandler {
             MagicTargetingPacket.cleanupPlayer(player.getUUID());
             BodyThreatPredictionHandler.cleanupPlayer(player.getUUID());
             PlayerBodySignalRuntime.cleanupPlayer(player.getUUID());
-            RiftRitualRuntime.cleanupPlayer(player.getUUID());
+            com.arsenalgraft.skill.SkillShieldState.cleanup(player.getUUID());
+            // 镇守仪式先落盘再卸载:进度可以等玩家回来，但抽空方块的原始状态丢了就还不回地形。
+            RiftRitualRuntime.persistAndUnload(player);
             com.arsenalgraft.command.ArsenalCommands.cleanupPlayer(player.getUUID());
             // 清理副武器属性修饰符
             SecondaryWeaponAttributeHandler.onPlayerLogout(player);
@@ -130,6 +134,20 @@ public class PlayerDataSyncHandler {
         ModificationRegistry.tickAllPlayers(event.getServer());
         BodyTickPipeline.tickAllPlayers(event.getServer());
         RiftRitualRuntime.tick(event.getServer());
+        // 护盾技能预算随服务器 tick 推进时长,到时自动清除。
+        for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
+            com.arsenalgraft.skill.SkillShieldState.tick(player.getUUID());
+        }
+    }
+
+    /**
+     * 关服前把在线玩家的镇守仪式精确刷盘。
+     *
+     * <p>tick 里的周期落盘最多滞后 10 秒，关服正好落在窗口里就会回退一小段进度。
+     */
+    @SubscribeEvent
+    public static void onServerStopping(ServerStoppingEvent event) {
+        RiftRitualRuntime.persistAll(event.getServer());
     }
 
     /**

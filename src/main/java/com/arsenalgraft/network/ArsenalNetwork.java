@@ -149,6 +149,34 @@ public class ArsenalNetwork {
                 RiftRitualActionPacket::handle
         );
 
+        // 宿主配置:部署点右键 → 打开终端宿主标签(服务端 → 客户端)。
+        registrar.playToClient(
+                OpenHostConfigPacket.TYPE,
+                OpenHostConfigPacket.STREAM_CODEC,
+                OpenHostConfigPacket::handle
+        );
+
+        // 宿主配置:部署点右键 → 同步宿主列表(服务端 → 客户端)。
+        registrar.playToClient(
+                SyncHostConfigPacket.TYPE,
+                SyncHostConfigPacket.STREAM_CODEC,
+                SyncHostConfigPacket::handle
+        );
+
+        // 宿主改造操作:配置界面装/拆改造(客户端 → 服务端)。
+        registrar.playToServer(
+                HostModificationActionPacket.TYPE,
+                HostModificationActionPacket.STREAM_CODEC,
+                HostModificationActionPacket::handle
+        );
+
+        // 宿主标签打开时刷新列表(客户端 → 服务端)。
+        registrar.playToServer(
+                RefreshHostConfigRequestPacket.TYPE,
+                RefreshHostConfigRequestPacket.STREAM_CODEC,
+                RefreshHostConfigRequestPacket::handle
+        );
+
         // 注册武器挥舞动画包（服务端→客户端）
         registrar.playToClient(
                 WeaponSwingPacket.TYPE,

@@ -59,4 +59,22 @@ public final class ClientPayloadHandlers {
         com.arsenalgraft.client.gui.ArsenalTerminalScreen.open(
                 com.arsenalgraft.client.gui.ArsenalTerminalScreen.Tab.RIFT);
     }
+
+    /** 部署点右键(空手)→ 打开终端宿主标签,并请求刷新附近宿主列表。 */
+    public static void handleOpenHostConfig(com.arsenalgraft.network.OpenHostConfigPacket packet) {
+        com.arsenalgraft.client.gui.ArsenalTerminalScreen.open(
+                com.arsenalgraft.client.gui.ArsenalTerminalScreen.Tab.HOSTS);
+        // 打开后请求服务端重发宿主列表,确保部署宿主区是最新的。
+        net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new com.arsenalgraft.network.RefreshHostConfigRequestPacket());
+    }
+
+    /** 宿主改造后 → 宿主标签刷新附近宿主列表。 */
+    public static void handleSyncHostConfig(com.arsenalgraft.network.SyncHostConfigPacket packet) {
+        net.minecraft.client.gui.screens.Screen current = Minecraft.getInstance().screen;
+        if (current instanceof com.arsenalgraft.client.gui.ArsenalTerminalScreen terminal
+                && terminal.activePanel() instanceof com.arsenalgraft.client.gui.panel.HostsPanel hostsPanel) {
+            hostsPanel.accept(packet);
+        }
+    }
 }

@@ -113,6 +113,31 @@ class BodyHostModificationInventoryTest {
         assertEquals(0, magic.getInstalledCount());
     }
 
+    /** 宿主配置界面走 uninstallModification(slotId) 拆改造,按模板 ID 命中后移除对应实例。 */
+    @Test
+    void uninstallRemovesExactlyTheMatchingTemplate() {
+        BodyHostModificationInventory inventory = new BodyHostModificationInventory(
+                BodyHostEntitySpec.MECHANICAL_AUTOMATON.profile());
+        ModificationTemplate arm = template("uninstall_target_arm", SlotType.HAND,
+                Map.of(BodyResource.STRUCTURAL_LOAD, 2));
+        ModificationTemplate chip = template("uninstall_keep_chip", SlotType.HEAD,
+                Map.of(BodyResource.NEURAL_CAPACITY, 1));
+        InstalledModification armInstalled = inventory.installModification(arm);
+        InstalledModification chipInstalled = inventory.installModification(chip);
+        assertNotNull(armInstalled);
+        assertNotNull(chipInstalled);
+        assertEquals(2, inventory.getInstalledCount());
+
+        boolean removed = inventory.uninstallModification(armInstalled.getSlotId());
+        assertTrue(removed);
+        assertEquals(1, inventory.getInstalledCount());
+        assertTrue(inventory.getAllModifications().stream()
+                .anyMatch(mod -> mod.getSlotId().equals(chipInstalled.getSlotId())),
+                "另一条改造不应被误删");
+        assertTrue(inventory.getAllModifications().stream()
+                .noneMatch(mod -> mod.getSlotId().equals(armInstalled.getSlotId())));
+    }
+
     private ModificationTemplate template(String path, SlotType slot, Map<BodyResource, Integer> resources) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath("arsenalgraft_test", path);
         ModificationRegistry.unregisterTemplate(id);

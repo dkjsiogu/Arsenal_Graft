@@ -33,8 +33,6 @@ import javax.annotation.Nonnull;
  */
 public abstract class RouteMineManifestOrgan implements BodyEventOrgan {
 
-    private static final double CURRENCY_PER_RADIUS = 6.0;
-
     /** Route intensity currency: gates this organ and scales the radius. */
     protected abstract BodySignal currencySignal();
 
@@ -52,11 +50,11 @@ public abstract class RouteMineManifestOrgan implements BodyEventOrgan {
 
     /** Override to change the crater size band. */
     protected int baseRadius() {
-        return 12;
+        return (int) MineTuning.baseRadius();
     }
 
     protected int maxRadius() {
-        return 18;
+        return (int) MineTuning.maxRadius();
     }
 
     @Nonnull
@@ -87,7 +85,7 @@ public abstract class RouteMineManifestOrgan implements BodyEventOrgan {
         double currency = context.network().read(currencySignal())
                 .map(BodySignalValue::strength).orElse(0.0);
         int radius = baseRadius() + Math.min(maxRadius() - baseRadius(),
-                (int) (currency / CURRENCY_PER_RADIUS));
+                (int) (currency / MineTuning.currencyPerRadius()));
         TerrainDemolisher.demolishSphere(player.serverLevel(), player, origin, radius, demolitionMode(),
                 (finisher, blocks) -> {
                     if (blocks > 0) {

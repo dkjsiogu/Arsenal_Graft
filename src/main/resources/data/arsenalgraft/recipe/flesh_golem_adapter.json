@@ -1,0 +1,14 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "arsenalgraft:graft" },
+    { "item": "minecraft:rotten_flesh" },
+    { "item": "minecraft:rotten_flesh" },
+    { "item": "minecraft:bone" },
+    { "item": "minecraft:bone" }
+  ],
+  "result": {
+    "id": "arsenalgraft:flesh_golem_adapter",
+    "count": 1
+  }
+}

@@ -30,8 +30,12 @@ public final class MagicPhaseExtractMineOrgan extends RouteMineManifestOrgan {
     @Override
     protected void onManifested(ServerPlayer player, int blocks, int radius, BodySignalNetwork network) {
         giveCompressedStructure(player, blocks);
-        network.addDecayingState(BodySignal.PHASE_CHARGE, Math.min(80.0, blocks * 0.03), "arcane_extractor", null);
-        network.addDecayingState(BodySignal.ARCANE_PRESSURE, Math.min(50.0, blocks * 0.02), "arcane_extractor", null);
+        network.addDecayingState(BodySignal.PHASE_CHARGE,
+                Math.min(MineTuning.magicPhaseCap(), blocks * MineTuning.magicPhaseScale()),
+                "arcane_extractor", null);
+        network.addDecayingState(BodySignal.ARCANE_PRESSURE,
+                Math.min(MineTuning.magicArcaneCap(), blocks * MineTuning.magicArcaneScale()),
+                "arcane_extractor", null);
         ArsenalGraft.LOGGER.info("[miningEmergence] magic extract: phased {} blocks (r={}) into one compressed structure, +arcane_pressure",
                 blocks, radius);
     }

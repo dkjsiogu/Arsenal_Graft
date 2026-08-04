@@ -114,9 +114,11 @@ data/arsenalgraft/arsenal_modifications/
 }
 ```
 
-## 自动发布
+## 构建与发布
 
-推送到 `main` 会运行 `.github/workflows/release.yml`。流程会：
+推送到 `main` 会运行 `.github/workflows/release.yml`，但**只做构建验证**，不会发版。
+
+正式发版需要手动触发该 workflow（`workflow_dispatch`）。手动触发时流程会：
 
 - 将 `mod_version` 自动提升 `0.0.1`；
 - 运行 `./gradlew build`；
@@ -124,7 +126,7 @@ data/arsenalgraft/arsenal_modifications/
 - 创建 `vX.Y.Z` 标签；
 - 发布 GitHub Release，并上传构建出的 mod jar。
 
-纯文档、图片、许可证和 workflow 改动会被发版流程忽略。提交信息里包含 `[skip release]` 或 `[skip ci]` 也会跳过发版 job。
+纯文档、图片、许可证和 workflow 改动不会触发这个 workflow。提交信息里包含 `[skip release]` 或 `[skip ci]` 也会跳过。
 
 ## 许可证
 

@@ -22,20 +22,7 @@ import org.joml.Matrix4f;
 public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMechanicalAltarBlockEntity> {
     /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
     private static final boolean VALIDATION_RECORDING =
-            com.arsenalgraft.client.RiftAcceptanceAutoShot.validationRecordingEnabled();
-    private static final int MAGIC = 0xFF8F6EE8;
-    private static final int MAGIC_FLOW = 0xFFD8DCFF;
-    private static final int MAGIC_ECHO = 0xFF5D7DFF;
-    private static final int MAGIC_CORE_BLUE = 0xFF8EF0FF;
-    private static final int MAGIC_VESSEL_RIM = 0xFF6B5AD1;
-    private static final int MAGIC_VOID_STONE = 0xFF4A3564;
-    private static final int MAGIC_DEEP_STONE = 0xFF664D7D;
-    private static final int MAGIC_RUNE_STONE = 0xFF6A4E96;
-    private static final int MAGIC_AMETHYST_STONE = 0xFF6049B6;
-    private static final int BIO = 0xFF7B2633;
-    private static final int BIO_TISSUE = 0xFFB86A70;
-    private static final int BIO_GREEN = 0xFF76B06A;
-    private static final int BIO_DARK = 0xFF5C1830;
+            RiftVisualValidationSwitch.recordingEnabled();
 
     public RiftMechanicalAltarRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -207,11 +194,11 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                 float time, float extraction,
                                                 float vesselFill,
                                                 RiftRitualPhase phase, boolean danger) {
-        int primary = danger ? 0xFFE04BD8 : MAGIC;
+        int primary = danger ? RiftPalette.MAGIC_DANGER : RiftPalette.MAGIC;
         int pressure = phase == RiftRitualPhase.CRITICAL ? RiftCuboidRenderer.DANGER : primary;
-        int starAccent = phase == RiftRitualPhase.RETURNING ? 0xFF9FD8FF : MAGIC_CORE_BLUE;
+        int starAccent = phase == RiftRitualPhase.RETURNING ? 0xFF9FD8FF : RiftPalette.MAGIC_CORE_BLUE;
         int starBody = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
-                ? MAGIC : primary;
+                ? RiftPalette.MAGIC : primary;
         int amber = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER : RiftCuboidRenderer.GOLD;
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * (0.13F + extraction * 0.10F));
@@ -226,13 +213,13 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         float ringJitter = phase == RiftRitualPhase.CRITICAL
                 ? 5.0F * (float) Math.sin(time * 0.45F)
                 : 0.0F;
-        renderMagicStoneRing(poseStack, cube, 8.0F, 0.62F, 5.10F, MAGIC_DEEP_STONE, 8,
+        renderMagicStoneRing(poseStack, cube, 8.0F, 0.62F, 5.10F, RiftPalette.MAGIC_DEEP_STONE, 8,
                 0.92F, 0.18F, 0.30F);
-        renderMagicStoneRing(poseStack, cube, 22.0F, 1.18F, 3.74F, MAGIC_RUNE_STONE, 6,
+        renderMagicStoneRing(poseStack, cube, 22.0F, 1.18F, 3.74F, RiftPalette.MAGIC_RUNE_STONE, 6,
                 0.86F, 0.14F, 0.24F);
-        renderMagicRing(poseStack, cube, time * 0.08F + 4.0F, 0.82F, 5.18F, MAGIC_ECHO, 8,
+        renderMagicRing(poseStack, cube, time * 0.08F + 4.0F, 0.82F, 5.18F, RiftPalette.MAGIC_ECHO, 8,
                 0.70F, 0.074F, 0.10F);
-        renderMagicRing(poseStack, cube, -time * 0.14F + 11.0F, 1.70F, 3.54F, MAGIC_ECHO, 6,
+        renderMagicRing(poseStack, cube, -time * 0.14F + 11.0F, 1.70F, 3.54F, RiftPalette.MAGIC_ECHO, 6,
                 0.64F, 0.064F, 0.09F);
 
         renderMagicMonolithicHollowRuneVessel(cube, phase, fill, pulse);
@@ -261,7 +248,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         int starViolet = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
                 : 0xFFC84DFF;
-        int starDeepViolet = phase == RiftRitualPhase.RETURNING ? MAGIC_ECHO : 0xFF7D36FF;
+        int starDeepViolet = phase == RiftRitualPhase.RETURNING ? RiftPalette.MAGIC_ECHO : 0xFF7D36FF;
         renderMagicFrontCrystalStar(cube, frontStar, starViolet,
                 phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED);
         float capacitySignal = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
@@ -270,13 +257,13 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         float frontFill = 0.28F + capacitySignal * 1.85F;
         int capacityColor = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
-                : phase == RiftRitualPhase.RETURNING ? MAGIC_ECHO : MAGIC_FLOW;
+                : phase == RiftRitualPhase.RETURNING ? RiftPalette.MAGIC_ECHO : RiftPalette.MAGIC_FLOW;
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, capacityColor,
                 -1.92F, 3.10F + frontFill * 0.5F, -2.02F, 0.08F, frontFill, 0.07F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, capacityColor,
                 1.92F, 3.10F + frontFill * 0.5F, -2.02F, 0.08F, frontFill, 0.07F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, phase == RiftRitualPhase.CRITICAL
-                        ? RiftCuboidRenderer.DANGER : MAGIC_CORE_BLUE,
+                        ? RiftCuboidRenderer.DANGER : RiftPalette.MAGIC_CORE_BLUE,
                 0.0F, 3.12F + frontFill, -2.04F, 0.78F + capacitySignal * 0.50F, 0.065F, 0.07F);
         if (capacitySignal > 0.20F) {
             int bands = Math.min(4, 2 + (int) (capacitySignal * 3.0F));
@@ -284,7 +271,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                 float step = (i + 1.0F) / (bands + 1.0F);
                 float y = 3.14F + frontFill * step;
                 float bandWidth = 0.48F + capacitySignal * 0.72F - i * 0.045F;
-                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, i % 2 == 0 ? capacityColor : MAGIC_CORE_BLUE,
+                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, i % 2 == 0 ? capacityColor : RiftPalette.MAGIC_CORE_BLUE,
                         0.0F, y, -2.08F, bandWidth, 0.042F, 0.060F);
             }
         }
@@ -294,11 +281,11 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                     : Math.max(0.0F, (ritualFill - 0.10F) / 0.90F);
             float fillColumnHeight = 0.34F + visibleFill * 2.34F;
             float fillColumnY = 2.92F + fillColumnHeight * 0.5F;
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                     -2.16F, fillColumnY, -2.14F, 0.06F, fillColumnHeight, 0.06F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                     2.16F, fillColumnY, -2.14F, 0.06F, fillColumnHeight, 0.06F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                     0.0F, 2.92F + fillColumnHeight, -2.16F,
                     0.42F + visibleFill * 0.32F, 0.045F, 0.06F);
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, 0xFFEDEAFF,
@@ -321,8 +308,8 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                 float x = (i % 2 == 0 ? -1.46F : 1.46F) + (float) Math.sin(time * 0.07F + i) * 0.03F;
                 float z = -2.20F + rise * 0.24F;
                 int glyphColor = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
-                        ? (i % 3 == 0 ? RiftCuboidRenderer.DANGER : MAGIC_FLOW)
-                        : i % 3 == 0 ? MAGIC_CORE_BLUE : i % 3 == 1 ? MAGIC_FLOW : MAGIC_ECHO;
+                        ? (i % 3 == 0 ? RiftCuboidRenderer.DANGER : RiftPalette.MAGIC_FLOW)
+                        : i % 3 == 0 ? RiftPalette.MAGIC_CORE_BLUE : i % 3 == 1 ? RiftPalette.MAGIC_FLOW : RiftPalette.MAGIC_ECHO;
                 cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, glyphColor,
                         x, y, z, 0.18F, 0.045F, 0.06F);
                 cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, glyphColor,
@@ -335,7 +322,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             double radians = Math.toRadians(angle);
             float x = (float) Math.sin(radians) * 1.32F;
             float y = 4.20F + (float) Math.cos(radians) * 1.32F;
-            int color = i % 3 == 0 ? MAGIC_CORE_BLUE : i % 3 == 1 ? MAGIC_FLOW : MAGIC_ECHO;
+            int color = i % 3 == 0 ? RiftPalette.MAGIC_CORE_BLUE : i % 3 == 1 ? RiftPalette.MAGIC_FLOW : RiftPalette.MAGIC_ECHO;
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, color,
                     x, y, -1.38F, 0.0F, 0.0F, -angle, 0.20F, 0.038F, 0.052F);
         }
@@ -352,7 +339,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                 poseStack.mulPose(Axis.YP.rotationDegrees(45.0F + i * 90.0F + time * 0.10F));
                 float lane = 2.64F;
                 cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, phase == RiftRitualPhase.CRITICAL
-                                ? RiftCuboidRenderer.DANGER : i % 3 == 0 ? MAGIC_ECHO : MAGIC_FLOW,
+                                ? RiftCuboidRenderer.DANGER : i % 3 == 0 ? RiftPalette.MAGIC_ECHO : RiftPalette.MAGIC_FLOW,
                         0.0F, 1.05F + rise * 5.70F, lane - rise * 0.48F,
                         0.070F, 0.040F, 0.065F);
                 poseStack.popPose();
@@ -368,8 +355,8 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * 0.12F);
         int main = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
-                : MAGIC_FLOW;
-        int rim = phase == RiftRitualPhase.RETURNING ? MAGIC_ECHO : MAGIC_CORE_BLUE;
+                : RiftPalette.MAGIC_FLOW;
+        int rim = phase == RiftRitualPhase.RETURNING ? RiftPalette.MAGIC_ECHO : RiftPalette.MAGIC_CORE_BLUE;
 
         drawEllipseXY(matrix, consumer, 0.0F, 4.20F, -3.18F,
                 2.18F, 2.02F, 32, 0xFF1A1024, 0.34F, 0.105F);
@@ -447,18 +434,18 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                               float fill, float pulse) {
         int pressureColor = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
-                : MAGIC_VESSEL_RIM;
+                : RiftPalette.MAGIC_VESSEL_RIM;
         float swell = 0.05F + fill * 0.09F + pulse * 0.025F;
 
-        cube.boxAt(MAGIC_VOID_STONE, 0.0F, 4.20F, -2.52F,
+        cube.boxAt(RiftPalette.MAGIC_VOID_STONE, 0.0F, 4.20F, -2.52F,
                 0.78F, 0.78F, 0.18F);
-        cube.boxAt(MAGIC_DEEP_STONE, 0.0F, 6.00F, -2.32F,
+        cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, 0.0F, 6.00F, -2.32F,
                 0.88F, 0.22F + swell * 0.50F, 0.30F);
-        cube.boxAt(MAGIC_DEEP_STONE, 0.0F, 2.40F, -2.32F,
+        cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, 0.0F, 2.40F, -2.32F,
                 0.88F, 0.22F + swell * 0.50F, 0.30F);
-        cube.boxAt(MAGIC_AMETHYST_STONE, -1.86F, 4.20F, -2.32F,
+        cube.boxAt(RiftPalette.MAGIC_AMETHYST_STONE, -1.86F, 4.20F, -2.32F,
                 0.20F + swell * 0.45F, 0.92F, 0.30F);
-        cube.boxAt(MAGIC_AMETHYST_STONE, 1.86F, 4.20F, -2.32F,
+        cube.boxAt(RiftPalette.MAGIC_AMETHYST_STONE, 1.86F, 4.20F, -2.32F,
                 0.20F + swell * 0.45F, 0.92F, 0.30F);
 
         float[][] archBlocks = {
@@ -477,31 +464,31 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         };
         for (int i = 0; i < archBlocks.length; i++) {
             float[] block = archBlocks[i];
-            int stone = i % 4 == 0 ? MAGIC_AMETHYST_STONE : i % 2 == 0 ? MAGIC_DEEP_STONE : MAGIC_RUNE_STONE;
+            int stone = i % 4 == 0 ? RiftPalette.MAGIC_AMETHYST_STONE : i % 2 == 0 ? RiftPalette.MAGIC_DEEP_STONE : RiftPalette.MAGIC_RUNE_STONE;
             cube.boxAtRotated(stone, block[0], block[1], -2.38F,
                     0.0F, 0.0F, block[2], block[3], block[4] + swell, 0.36F);
         }
 
-        cube.boxAt(MAGIC_RUNE_STONE, 0.0F, 4.20F, -0.84F,
+        cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, 0.0F, 4.20F, -0.84F,
                 1.28F, 0.12F, 0.20F);
-        cube.boxAt(MAGIC_RUNE_STONE, 0.0F, 4.20F, 0.84F,
+        cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, 0.0F, 4.20F, 0.84F,
                 1.28F, 0.12F, 0.20F);
-        cube.boxAt(MAGIC_DEEP_STONE, -2.06F, 4.20F, 0.0F,
+        cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, -2.06F, 4.20F, 0.0F,
                 0.16F, 1.08F, 0.28F);
-        cube.boxAt(MAGIC_DEEP_STONE, 2.06F, 4.20F, 0.0F,
+        cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, 2.06F, 4.20F, 0.0F,
                 0.16F, 1.08F, 0.28F);
-        cube.boxAt(MAGIC_VOID_STONE, -2.06F, 4.20F, 0.0F,
+        cube.boxAt(RiftPalette.MAGIC_VOID_STONE, -2.06F, 4.20F, 0.0F,
                 0.08F, 0.48F, 0.16F);
-        cube.boxAt(MAGIC_VOID_STONE, 2.06F, 4.20F, 0.0F,
+        cube.boxAt(RiftPalette.MAGIC_VOID_STONE, 2.06F, 4.20F, 0.0F,
                 0.08F, 0.48F, 0.16F);
 
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, pressureColor,
                 -1.28F, 4.20F, -2.72F, 0.060F, 1.02F, 0.060F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, pressureColor,
                 1.28F, 4.20F, -2.72F, 0.060F, 1.02F, 0.060F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 5.30F, -2.74F, 0.92F, 0.052F, 0.060F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                 0.0F, 3.10F, -2.74F, 0.92F, 0.052F, 0.060F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, 0xFFEDEAFF,
                 0.0F, 4.20F, -2.82F, 0.24F + fill * 0.14F, 0.24F + fill * 0.14F, 0.050F);
@@ -529,11 +516,11 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             cube.boxAtRotated(RiftCuboidRenderer.GOLD, -0.10F, y - 0.010F, lane + 0.010F,
                     0.0F, 0.0F, tilt, 0.055F, 0.032F, 0.48F);
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT,
-                    i % 2 == 0 ? MAGIC_FLOW : MAGIC_ECHO,
+                    i % 2 == 0 ? RiftPalette.MAGIC_FLOW : RiftPalette.MAGIC_ECHO,
                     0.06F, y + 0.014F, lane - 0.24F,
                     0.0F, 0.0F, tilt, 0.11F, 0.028F, 0.032F);
             if (phase == RiftRitualPhase.CRITICAL && i % 3 == 0) {
-                cube.boxAtRotated(MAGIC_VOID_STONE, 0.11F, y + 0.002F, lane + 0.13F,
+                cube.boxAtRotated(RiftPalette.MAGIC_VOID_STONE, 0.11F, y + 0.002F, lane + 0.13F,
                         0.0F, 0.0F, tilt, 0.050F, 0.026F, 0.060F);
             }
             poseStack.popPose();
@@ -544,7 +531,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                                RiftRitualPhase phase, float fill) {
         int pressureColor = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
-                : MAGIC_VESSEL_RIM;
+                : RiftPalette.MAGIC_VESSEL_RIM;
         float phaseOffset = ringJitter * 0.05F;
         float pulseFill = 0.02F + fill * 0.06F;
 
@@ -556,7 +543,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             double radians = Math.toRadians(angle);
             float x = (float) Math.sin(radians) * 1.96F;
             float y = 4.20F + (float) Math.cos(radians) * 1.88F;
-            int stone = i % 4 == 0 ? MAGIC_AMETHYST_STONE : i % 4 == 2 ? MAGIC_DEEP_STONE : MAGIC_RUNE_STONE;
+            int stone = i % 4 == 0 ? RiftPalette.MAGIC_AMETHYST_STONE : i % 4 == 2 ? RiftPalette.MAGIC_DEEP_STONE : RiftPalette.MAGIC_RUNE_STONE;
             cube.boxAtRotated(stone, x, y, -2.62F,
                     0.0F, 0.0F, -angle,
                     i % 4 == 0 ? 0.72F : 0.56F,
@@ -574,13 +561,13 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             double radians = Math.toRadians(angle);
             float x = (float) Math.sin(radians) * 1.36F;
             float y = 4.20F + (float) Math.cos(radians) * 1.34F;
-            int color = i % 2 == 0 ? MAGIC_CORE_BLUE : MAGIC_FLOW;
+            int color = i % 2 == 0 ? RiftPalette.MAGIC_CORE_BLUE : RiftPalette.MAGIC_FLOW;
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, color,
                     x, y, -2.86F, 0.0F, 0.0F, -angle,
                     0.30F + fill * 0.08F, 0.042F, 0.060F);
         }
 
-        cube.boxAt(MAGIC_VOID_STONE, 0.0F, 4.20F, -2.78F,
+        cube.boxAt(RiftPalette.MAGIC_VOID_STONE, 0.0F, 4.20F, -2.78F,
                 0.78F, 0.78F, 0.12F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, 0xFFEDEAFF,
                 0.0F, 4.20F, -2.98F, 0.26F + fill * 0.10F, 0.26F + fill * 0.10F, 0.050F);
@@ -590,18 +577,18 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                            RiftRitualPhase phase, float fill) {
         int pressureColor = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
-                : MAGIC_VESSEL_RIM;
+                : RiftPalette.MAGIC_VESSEL_RIM;
         float swell = fill * 0.08F;
 
-        cube.boxAt(MAGIC_VOID_STONE, 0.0F, 4.20F, -2.70F,
+        cube.boxAt(RiftPalette.MAGIC_VOID_STONE, 0.0F, 4.20F, -2.70F,
                 0.86F, 0.86F, 0.18F);
-        cube.boxAt(MAGIC_DEEP_STONE, 0.0F, 6.08F, -2.54F,
+        cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, 0.0F, 6.08F, -2.54F,
                 1.96F, 0.46F + swell, 0.44F);
-        cube.boxAt(MAGIC_DEEP_STONE, 0.0F, 2.32F, -2.54F,
+        cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, 0.0F, 2.32F, -2.54F,
                 1.96F, 0.46F + swell, 0.44F);
-        cube.boxAt(MAGIC_RUNE_STONE, -2.18F, 4.20F, -2.54F,
+        cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, -2.18F, 4.20F, -2.54F,
                 0.46F + swell, 1.82F, 0.44F);
-        cube.boxAt(MAGIC_RUNE_STONE, 2.18F, 4.20F, -2.54F,
+        cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, 2.18F, 4.20F, -2.54F,
                 0.46F + swell, 1.82F, 0.44F);
 
         float[][] blocks = {
@@ -612,7 +599,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         };
         for (int i = 0; i < blocks.length; i++) {
             float[] block = blocks[i];
-            int stone = i % 3 == 0 ? MAGIC_AMETHYST_STONE : i % 3 == 1 ? MAGIC_RUNE_STONE : MAGIC_DEEP_STONE;
+            int stone = i % 3 == 0 ? RiftPalette.MAGIC_AMETHYST_STONE : i % 3 == 1 ? RiftPalette.MAGIC_RUNE_STONE : RiftPalette.MAGIC_DEEP_STONE;
             cube.boxAtRotated(stone, block[0], block[1], -2.62F,
                     0.0F, 0.0F, block[2], 1.02F, 0.36F + swell, 0.42F);
         }
@@ -621,9 +608,9 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                 -1.68F, 4.20F, -2.88F, 0.090F, 1.44F, 0.090F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, pressureColor,
                 1.68F, 4.20F, -2.88F, 0.090F, 1.44F, 0.090F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 5.52F, -2.88F, 1.26F, 0.082F, 0.090F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                 0.0F, 2.88F, -2.88F, 1.26F, 0.082F, 0.090F);
     }
 
@@ -634,27 +621,27 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                 scale * 0.28F, scale * 0.28F, scale * 0.34F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, coreColor, x, y, z - 0.02F,
                 scale * 0.20F, scale * 0.20F, scale * 0.50F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE, x, y, z - 0.28F,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE, x, y, z - 0.28F,
                 scale * 0.14F, scale * 0.14F, scale * 0.28F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, 0xFFFFE6FF, x, y, z - 0.46F,
                 scale * 0.07F, scale * 0.07F, scale * 0.10F);
 
         for (int i = 0; i < 8; i++) {
             float angle = i * 45.0F;
-            int shardColor = i % 3 == 0 ? MAGIC_CORE_BLUE : i % 3 == 1 ? coreColor : MAGIC_ECHO;
+            int shardColor = i % 3 == 0 ? RiftPalette.MAGIC_CORE_BLUE : i % 3 == 1 ? coreColor : RiftPalette.MAGIC_ECHO;
             float length = scale * (i % 2 == 0 ? 0.98F : 0.72F);
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, shardColor,
                     x, y, z - 0.18F, 0.0F, 0.0F, angle,
                     length, scale * 0.045F, scale * 0.080F);
-            cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, i % 2 == 0 ? 0xFFFFE6FF : MAGIC_FLOW,
+            cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, i % 2 == 0 ? 0xFFFFE6FF : RiftPalette.MAGIC_FLOW,
                     x, y, z - 0.34F, 0.0F, 0.0F, angle + 22.5F,
                     scale * 0.46F, scale * 0.030F, scale * 0.054F);
         }
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_ECHO, x, y, z + 0.38F,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_ECHO, x, y, z + 0.38F,
                 scale * 0.11F, scale * 0.11F, scale * 0.72F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW, x, y, z - 0.02F,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW, x, y, z - 0.02F,
                 scale * 0.08F, scale * 0.66F, scale * 0.08F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW, x, y, z - 0.02F,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW, x, y, z - 0.02F,
                 scale * 0.66F, scale * 0.08F, scale * 0.08F);
         if (cracked) {
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, RiftCuboidRenderer.DANGER,
@@ -671,7 +658,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         float z = -3.16F;
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, coreColor,
                 0.0F, 4.20F, z + 0.20F, scale * 0.22F, scale * 0.22F, scale * 0.30F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_ECHO,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_ECHO,
                 0.0F, 4.20F, z + 0.00F, scale * 0.17F, scale * 0.17F, scale * 0.36F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, 0xFFFFE6FF,
                 0.0F, 4.20F, z - 0.22F, scale * 0.10F, scale * 0.10F, scale * 0.20F);
@@ -680,7 +667,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             double radians = Math.toRadians(angle);
             float x = (float) Math.sin(radians) * scale * 0.62F;
             float y = 4.20F + (float) Math.cos(radians) * scale * 0.62F;
-            int ringColor = i % 4 == 0 ? 0xFFFFE6FF : i % 2 == 0 ? MAGIC_CORE_BLUE : MAGIC_FLOW;
+            int ringColor = i % 4 == 0 ? 0xFFFFE6FF : i % 2 == 0 ? RiftPalette.MAGIC_CORE_BLUE : RiftPalette.MAGIC_FLOW;
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, ringColor,
                     x, y, z - 0.12F, 0.0F, 0.0F, -angle,
                     scale * 0.18F, scale * 0.030F, scale * 0.050F);
@@ -688,11 +675,11 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         for (int i = 0; i < 8; i++) {
             float angle = i * 45.0F;
             boolean cardinal = i % 2 == 0;
-            int color = cardinal ? coreColor : MAGIC_CORE_BLUE;
+            int color = cardinal ? coreColor : RiftPalette.MAGIC_CORE_BLUE;
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, color,
                     0.0F, 4.20F, z, 0.0F, 0.0F, angle,
                     scale * (cardinal ? 0.76F : 0.58F), scale * 0.060F, scale * 0.105F);
-            cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, cardinal ? 0xFFFFE6FF : MAGIC_FLOW,
+            cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, cardinal ? 0xFFFFE6FF : RiftPalette.MAGIC_FLOW,
                     0.0F, 4.20F, z - 0.08F, 0.0F, 0.0F, angle + 22.5F,
                     scale * (cardinal ? 0.36F : 0.28F), scale * 0.034F, scale * 0.058F);
         }
@@ -709,31 +696,31 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                         RiftRitualPhase phase, float fill) {
         int pressureColor = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
-                : MAGIC_VESSEL_RIM;
+                : RiftPalette.MAGIC_VESSEL_RIM;
         for (int i = 0; i < 12; i++) {
             float angle = i * 30.0F + ringJitter * 0.04F;
             double radians = Math.toRadians(angle);
             float x = (float) Math.sin(radians) * 2.04F;
             float y = 4.20F + (float) Math.cos(radians) * 2.02F;
             float z = -2.72F + (float) Math.cos(radians) * 0.42F;
-            int stone = i % 3 == 0 ? MAGIC_AMETHYST_STONE : i % 3 == 1 ? MAGIC_RUNE_STONE : MAGIC_DEEP_STONE;
+            int stone = i % 3 == 0 ? RiftPalette.MAGIC_AMETHYST_STONE : i % 3 == 1 ? RiftPalette.MAGIC_RUNE_STONE : RiftPalette.MAGIC_DEEP_STONE;
             cube.boxAtRotated(stone, x, y, z, 0.0F, 0.0F, -angle,
                     i % 3 == 0 ? 0.56F : 0.46F, 0.20F, 0.18F);
             if (i % 3 != 1) {
-                cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, i % 2 == 0 ? pressureColor : MAGIC_CORE_BLUE,
+                cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, i % 2 == 0 ? pressureColor : RiftPalette.MAGIC_CORE_BLUE,
                         x * 0.88F, 4.20F + (y - 4.20F) * 0.88F, z - 0.08F,
                         0.0F, 0.0F, -angle, 0.34F + fill * 0.05F, 0.055F, 0.062F);
             }
         }
-        cube.boxAt(MAGIC_VOID_STONE, 0.0F, 4.20F, -2.58F,
+        cube.boxAt(RiftPalette.MAGIC_VOID_STONE, 0.0F, 4.20F, -2.58F,
                 0.84F, 0.84F, 0.10F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_ECHO,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_ECHO,
                 -1.62F, 4.20F, -2.94F, 0.060F, 1.22F, 0.060F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_ECHO,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_ECHO,
                 1.62F, 4.20F, -2.94F, 0.060F, 1.22F, 0.060F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 5.42F, -2.94F, 1.12F, 0.052F, 0.060F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 2.98F, -2.94F, 1.12F, 0.052F, 0.060F);
     }
 
@@ -741,18 +728,18 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                               RiftRitualPhase phase, float fill) {
         int pressureColor = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
-                : MAGIC_VESSEL_RIM;
+                : RiftPalette.MAGIC_VESSEL_RIM;
         float swell = 0.04F + fill * 0.08F;
 
-        cube.boxAt(MAGIC_VOID_STONE, 0.0F, 4.20F, -2.36F,
+        cube.boxAt(RiftPalette.MAGIC_VOID_STONE, 0.0F, 4.20F, -2.36F,
                 1.42F, 1.42F, 0.16F);
-        cube.boxAt(MAGIC_DEEP_STONE, 0.0F, 6.08F, -2.24F,
+        cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, 0.0F, 6.08F, -2.24F,
                 1.76F, 0.34F + swell, 0.34F);
-        cube.boxAt(MAGIC_DEEP_STONE, 0.0F, 2.32F, -2.24F,
+        cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, 0.0F, 2.32F, -2.24F,
                 1.76F, 0.34F + swell, 0.34F);
-        cube.boxAt(MAGIC_RUNE_STONE, -2.08F, 4.20F, -2.24F,
+        cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, -2.08F, 4.20F, -2.24F,
                 0.34F + swell, 1.76F, 0.34F);
-        cube.boxAt(MAGIC_RUNE_STONE, 2.08F, 4.20F, -2.24F,
+        cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, 2.08F, 4.20F, -2.24F,
                 0.34F + swell, 1.76F, 0.34F);
 
         float[][] arch = {
@@ -763,7 +750,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         };
         for (int i = 0; i < arch.length; i++) {
             float[] block = arch[i];
-            int stone = i % 3 == 0 ? MAGIC_AMETHYST_STONE : i % 3 == 1 ? MAGIC_RUNE_STONE : MAGIC_DEEP_STONE;
+            int stone = i % 3 == 0 ? RiftPalette.MAGIC_AMETHYST_STONE : i % 3 == 1 ? RiftPalette.MAGIC_RUNE_STONE : RiftPalette.MAGIC_DEEP_STONE;
             cube.boxAtRotated(stone, block[0], block[1], -2.28F,
                     0.0F, 0.0F, block[2], 0.76F, 0.28F + swell, 0.32F);
         }
@@ -772,9 +759,9 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                 -1.58F, 4.20F, -2.58F, 0.075F, 1.36F, 0.080F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, pressureColor,
                 1.58F, 4.20F, -2.58F, 0.075F, 1.36F, 0.080F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 5.46F, -2.58F, 1.18F, 0.070F, 0.080F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                 0.0F, 2.94F, -2.58F, 1.18F, 0.070F, 0.080F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, 0xFFEDEAFF,
                 0.0F, 4.20F, -2.64F, 0.18F + fill * 0.12F, 0.18F + fill * 0.12F, 0.060F);
@@ -784,7 +771,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                         RiftRitualPhase phase, float fill) {
         int pressureColor = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
-                : MAGIC_VESSEL_RIM;
+                : RiftPalette.MAGIC_VESSEL_RIM;
         float breathe = 0.06F + pulse * 0.06F + fill * 0.08F;
 
         for (int i = 0; i < 18; i++) {
@@ -795,7 +782,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             double radians = Math.toRadians(angle);
             float x = (float) Math.sin(radians) * (2.12F + breathe * 0.16F);
             float y = 4.20F + (float) Math.cos(radians) * (2.12F + breathe * 0.16F);
-            int color = i % 3 == 0 ? MAGIC_ECHO : i % 3 == 1 ? MAGIC_CORE_BLUE : pressureColor;
+            int color = i % 3 == 0 ? RiftPalette.MAGIC_ECHO : i % 3 == 1 ? RiftPalette.MAGIC_CORE_BLUE : pressureColor;
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, color,
                     x, y, -2.74F, 0.0F, 0.0F, -angle,
                     0.78F, 0.070F, 0.070F);
@@ -805,7 +792,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             double radians = Math.toRadians(angle);
             float x = (float) Math.sin(radians) * 1.42F;
             float y = 4.20F + (float) Math.cos(radians) * 1.42F;
-            int color = i % 2 == 0 ? 0xFFEDEAFF : MAGIC_CORE_BLUE;
+            int color = i % 2 == 0 ? 0xFFEDEAFF : RiftPalette.MAGIC_CORE_BLUE;
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, color,
                     x, y, -2.84F, 0.0F, 0.0F, -angle,
                     0.38F + fill * 0.06F, 0.050F, 0.060F);
@@ -814,20 +801,20 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                 0.0F, 4.20F, -2.92F, 0.40F + fill * 0.14F, 0.40F + fill * 0.14F, 0.050F);
 
         for (float sideX : new float[]{-2.56F, 2.56F}) {
-            cube.boxAt(MAGIC_RUNE_STONE, sideX, 4.20F, 0.0F,
+            cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, sideX, 4.20F, 0.0F,
                     0.16F, 2.18F + breathe * 0.18F, 0.26F);
-            cube.boxAt(MAGIC_VOID_STONE, sideX, 4.20F, 0.0F,
+            cube.boxAt(RiftPalette.MAGIC_VOID_STONE, sideX, 4.20F, 0.0F,
                     0.10F, 0.88F, 0.18F);
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, pressureColor, sideX, 5.58F, 0.0F,
                     0.080F, 0.09F, 0.86F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE, sideX, 2.82F, 0.0F,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE, sideX, 2.82F, 0.0F,
                     0.080F, 0.09F, 0.86F);
             for (int i = 0; i < 4; i++) {
                 float angle = 45.0F + i * 90.0F;
                 double radians = Math.toRadians(angle);
                 float z = (float) Math.sin(radians) * (1.44F + breathe * 0.10F);
                 float y = 4.20F + (float) Math.cos(radians) * (1.68F + breathe * 0.12F);
-                int color = i % 3 == 0 ? MAGIC_ECHO : i % 3 == 1 ? MAGIC_CORE_BLUE : pressureColor;
+                int color = i % 3 == 0 ? RiftPalette.MAGIC_ECHO : i % 3 == 1 ? RiftPalette.MAGIC_CORE_BLUE : pressureColor;
                 cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, color,
                     sideX, y, z, 90.0F + angle, 0.0F, 0.0F,
                         0.080F, 0.44F, 0.064F);
@@ -841,7 +828,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                           RiftRitualPhase phase, float fill) {
         int pressureColor = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
-                : MAGIC_VESSEL_RIM;
+                : RiftPalette.MAGIC_VESSEL_RIM;
         float phaseOffset = ringJitter * 0.05F;
 
         for (int i = 0; i < 12; i++) {
@@ -852,7 +839,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             double radians = Math.toRadians(angle);
             float x = (float) Math.sin(radians) * 2.28F;
             float y = 4.20F + (float) Math.cos(radians) * 2.12F;
-            int stone = i % 4 == 0 ? MAGIC_AMETHYST_STONE : i % 4 == 1 ? MAGIC_RUNE_STONE : MAGIC_DEEP_STONE;
+            int stone = i % 4 == 0 ? RiftPalette.MAGIC_AMETHYST_STONE : i % 4 == 1 ? RiftPalette.MAGIC_RUNE_STONE : RiftPalette.MAGIC_DEEP_STONE;
             float wide = i % 4 == 0 ? 0.96F : 0.78F;
             cube.boxAtRotated(stone, x, y, -2.68F, 0.0F, 0.0F, -angle,
                     wide + 0.10F, 0.34F, 0.34F);
@@ -866,34 +853,34 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             }
         }
 
-        cube.boxAt(MAGIC_RUNE_STONE, 0.0F, 6.20F, -2.62F, 1.36F, 0.30F, 0.26F);
-        cube.boxAt(MAGIC_RUNE_STONE, 0.0F, 2.20F, -2.62F, 1.36F, 0.30F, 0.26F);
-        cube.boxAt(MAGIC_DEEP_STONE, -2.28F, 4.20F, -2.58F, 0.28F, 1.54F, 0.24F);
-        cube.boxAt(MAGIC_DEEP_STONE, 2.28F, 4.20F, -2.58F, 0.28F, 1.54F, 0.24F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+        cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, 0.0F, 6.20F, -2.62F, 1.36F, 0.30F, 0.26F);
+        cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, 0.0F, 2.20F, -2.62F, 1.36F, 0.30F, 0.26F);
+        cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, -2.28F, 4.20F, -2.58F, 0.28F, 1.54F, 0.24F);
+        cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, 2.28F, 4.20F, -2.58F, 0.28F, 1.54F, 0.24F);
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                 -1.88F, 4.20F, -3.00F, 0.080F, 1.42F, 0.080F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                 1.88F, 4.20F, -3.00F, 0.080F, 1.42F, 0.080F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 5.74F, -3.00F, 1.32F, 0.070F, 0.080F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 2.66F, -3.00F, 1.32F, 0.070F, 0.080F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC,
                 0.0F, 5.96F, -3.08F, 1.04F, 0.105F, 0.085F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC,
                 0.0F, 2.44F, -3.08F, 1.04F, 0.105F, 0.085F);
 
         for (float sideX : new float[]{-2.62F, 2.62F}) {
-            cube.boxAt(MAGIC_RUNE_STONE, sideX, 4.20F, 0.0F, 0.20F, 1.30F, 0.34F);
-            cube.boxAt(MAGIC_DEEP_STONE, sideX, 5.68F, 0.0F, 0.18F, 0.26F, 0.68F);
-            cube.boxAt(MAGIC_DEEP_STONE, sideX, 2.72F, 0.0F, 0.18F, 0.26F, 0.68F);
+            cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, sideX, 4.20F, 0.0F, 0.20F, 1.30F, 0.34F);
+            cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, sideX, 5.68F, 0.0F, 0.18F, 0.26F, 0.68F);
+            cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, sideX, 2.72F, 0.0F, 0.18F, 0.26F, 0.68F);
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, pressureColor,
                     sideX, 4.20F, -0.92F, 0.070F, 1.04F, 0.070F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                     sideX, 4.20F, 0.92F, 0.070F, 1.04F, 0.070F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC,
                     sideX, 5.28F, 0.0F, 0.080F, 0.085F, 0.72F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC,
                     sideX, 3.12F, 0.0F, 0.080F, 0.085F, 0.72F);
         }
     }
@@ -902,7 +889,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                          RiftRitualPhase phase, float fill) {
         int pressureColor = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
-                : MAGIC_VESSEL_RIM;
+                : RiftPalette.MAGIC_VESSEL_RIM;
 
         for (int i = 0; i < 18; i++) {
             if (i % 6 == 2 || i % 6 == 4) {
@@ -913,7 +900,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             float radius = 2.16F + (i % 3 == 0 ? 0.05F : 0.0F);
             float x = (float) Math.sin(radians) * radius;
             float y = 4.20F + (float) Math.cos(radians) * radius;
-            int stone = i % 4 == 0 ? MAGIC_AMETHYST_STONE : i % 2 == 0 ? MAGIC_DEEP_STONE : MAGIC_RUNE_STONE;
+            int stone = i % 4 == 0 ? RiftPalette.MAGIC_AMETHYST_STONE : i % 2 == 0 ? RiftPalette.MAGIC_DEEP_STONE : RiftPalette.MAGIC_RUNE_STONE;
             cube.boxAtRotated(stone, x, y, -2.56F, 0.0F, 0.0F, -angle,
                     i % 3 == 0 ? 0.54F : 0.42F, 0.16F, 0.13F);
         }
@@ -922,7 +909,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             double radians = Math.toRadians(angle);
             float x = (float) Math.sin(radians) * 1.68F;
             float y = 4.20F + (float) Math.cos(radians) * 1.68F;
-            int color = i % 3 == 0 ? MAGIC_CORE_BLUE : i % 3 == 1 ? MAGIC_FLOW : 0xFFEDEAFF;
+            int color = i % 3 == 0 ? RiftPalette.MAGIC_CORE_BLUE : i % 3 == 1 ? RiftPalette.MAGIC_FLOW : 0xFFEDEAFF;
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, color,
                     x, y, -2.72F, 0.0F, 0.0F, -angle,
                     0.36F + fill * 0.08F, 0.044F, 0.052F);
@@ -936,10 +923,10 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             double radians = Math.toRadians(angle);
             float x = (float) Math.sin(radians) * 1.98F;
             float y = 4.20F + (float) Math.cos(radians) * 2.08F;
-            int stone = i % 3 == 0 ? MAGIC_AMETHYST_STONE : i % 3 == 1 ? MAGIC_DEEP_STONE : MAGIC_RUNE_STONE;
+            int stone = i % 3 == 0 ? RiftPalette.MAGIC_AMETHYST_STONE : i % 3 == 1 ? RiftPalette.MAGIC_DEEP_STONE : RiftPalette.MAGIC_RUNE_STONE;
             cube.boxAtRotated(stone, x, y, -0.94F, 0.0F, 0.0F, -angle,
                     i % 4 == 0 ? 0.52F : 0.42F, 0.18F, 0.20F);
-            cube.boxAtRotated(i % 2 == 0 ? MAGIC_DEEP_STONE : MAGIC_RUNE_STONE,
+            cube.boxAtRotated(i % 2 == 0 ? RiftPalette.MAGIC_DEEP_STONE : RiftPalette.MAGIC_RUNE_STONE,
                     x * 0.88F, 4.20F + (y - 4.20F) * 0.88F, -0.54F,
                     0.0F, 0.0F, -angle, i % 4 == 0 ? 0.38F : 0.30F, 0.12F, 0.14F);
             if (i % 4 == 0) {
@@ -955,12 +942,12 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             float radius = 1.34F + (i % 2) * 0.05F;
             float x = (float) Math.sin(radians) * radius;
             float y = 4.20F + (float) Math.cos(radians) * radius;
-            int facet = i % 4 == 0 ? 0xFFEDEAFF : i % 2 == 0 ? MAGIC_CORE_BLUE : MAGIC_FLOW;
+            int facet = i % 4 == 0 ? 0xFFEDEAFF : i % 2 == 0 ? RiftPalette.MAGIC_CORE_BLUE : RiftPalette.MAGIC_FLOW;
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, facet,
                     x, y, -1.10F, 0.0F, 0.0F, -angle,
                     0.24F + fill * 0.08F, 0.044F, 0.056F);
             if (i % 4 == 0) {
-                cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_ECHO,
+                cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_ECHO,
                         x * 0.88F, 4.20F + (y - 4.20F) * 0.88F, -1.16F,
                         0.0F, 0.0F, -angle, 0.14F, 0.034F, 0.048F);
             }
@@ -972,7 +959,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             float radius = i % 3 == 0 ? 1.90F : 1.78F;
             float x = (float) Math.sin(radians) * radius;
             float y = 4.20F + (float) Math.cos(radians) * radius;
-            int stone = i % 4 == 0 ? MAGIC_AMETHYST_STONE : i % 2 == 0 ? MAGIC_DEEP_STONE : MAGIC_RUNE_STONE;
+            int stone = i % 4 == 0 ? RiftPalette.MAGIC_AMETHYST_STONE : i % 2 == 0 ? RiftPalette.MAGIC_DEEP_STONE : RiftPalette.MAGIC_RUNE_STONE;
             cube.boxAtRotated(stone, x, y, -1.34F, 0.0F, 0.0F, -angle,
                     i % 3 == 0 ? 0.40F : 0.32F, 0.13F, 0.15F);
             if (i % 3 == 0) {
@@ -981,25 +968,25 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                         0.0F, 0.0F, -angle, 0.36F, 0.050F, 0.060F);
             }
         }
-        cube.boxAt(MAGIC_AMETHYST_STONE, -2.06F, 4.20F, -1.22F, 0.14F, 0.74F, 0.15F);
-        cube.boxAt(MAGIC_AMETHYST_STONE, 2.06F, 4.20F, -1.22F, 0.14F, 0.74F, 0.15F);
-        cube.boxAt(MAGIC_RUNE_STONE, 0.0F, 5.72F, -1.24F, 0.86F, 0.14F, 0.15F);
-        cube.boxAt(MAGIC_RUNE_STONE, 0.0F, 2.68F, -1.24F, 0.86F, 0.14F, 0.15F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+        cube.boxAt(RiftPalette.MAGIC_AMETHYST_STONE, -2.06F, 4.20F, -1.22F, 0.14F, 0.74F, 0.15F);
+        cube.boxAt(RiftPalette.MAGIC_AMETHYST_STONE, 2.06F, 4.20F, -1.22F, 0.14F, 0.74F, 0.15F);
+        cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, 0.0F, 5.72F, -1.24F, 0.86F, 0.14F, 0.15F);
+        cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, 0.0F, 2.68F, -1.24F, 0.86F, 0.14F, 0.15F);
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                 -1.50F, 4.20F, -1.72F, 0.060F, 1.24F, 0.055F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                 1.50F, 4.20F, -1.72F, 0.060F, 1.24F, 0.055F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 5.38F, -1.72F, 1.18F, 0.052F, 0.055F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 3.02F, -1.72F, 1.18F, 0.052F, 0.055F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                 -1.84F, 4.20F, -0.42F, 0.050F, 1.18F, 0.060F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                 1.84F, 4.20F, -0.42F, 0.050F, 1.18F, 0.060F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 5.18F, -0.42F, 0.86F, 0.045F, 0.060F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 3.22F, -0.42F, 0.86F, 0.045F, 0.060F);
     }
 
@@ -1007,7 +994,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                  RiftRitualPhase phase, float fill) {
         int pressureColor = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
-                : MAGIC;
+                : RiftPalette.MAGIC;
         for (int i = 0; i < 8; i++) {
             if (i % 4 == 1) {
                 continue;
@@ -1016,7 +1003,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             double radians = Math.toRadians(angle);
             float x = (float) Math.sin(radians) * 1.58F;
             float y = 4.20F + (float) Math.cos(radians) * 1.58F;
-            int color = i % 4 == 0 ? MAGIC_CORE_BLUE : i % 4 == 1 ? MAGIC_FLOW : pressureColor;
+            int color = i % 4 == 0 ? RiftPalette.MAGIC_CORE_BLUE : i % 4 == 1 ? RiftPalette.MAGIC_FLOW : pressureColor;
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, color,
                     x, y, -2.24F, 0.0F, 0.0F, -angle,
                     0.46F + fill * 0.10F, 0.052F, 0.062F);
@@ -1026,18 +1013,18 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             double radians = Math.toRadians(angle);
             float x = (float) Math.sin(radians) * 1.18F;
             float y = 4.20F + (float) Math.cos(radians) * 1.18F;
-            int color = i % 3 == 0 ? 0xFFEDEAFF : i % 3 == 1 ? MAGIC_CORE_BLUE : MAGIC_FLOW;
+            int color = i % 3 == 0 ? 0xFFEDEAFF : i % 3 == 1 ? RiftPalette.MAGIC_CORE_BLUE : RiftPalette.MAGIC_FLOW;
             cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, color,
                     x, y, -2.30F, 0.0F, 0.0F, -angle,
                     0.32F + fill * 0.06F, 0.040F, 0.054F);
         }
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_ECHO,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_ECHO,
                 -1.16F, 4.20F, -2.18F, 0.052F, 1.34F, 0.050F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_ECHO,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_ECHO,
                 1.16F, 4.20F, -2.18F, 0.052F, 1.34F, 0.050F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 5.34F, -2.18F, 1.18F, 0.045F, 0.050F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                 0.0F, 3.06F, -2.18F, 1.18F, 0.045F, 0.050F);
     }
 
@@ -1045,28 +1032,28 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                   RiftRitualPhase phase, float fill) {
         int pressureColor = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftCuboidRenderer.DANGER
-                : MAGIC_CORE_BLUE;
+                : RiftPalette.MAGIC_CORE_BLUE;
         float swell = 0.04F + fill * 0.08F;
         for (float sideX : new float[]{-2.12F, 2.12F}) {
-            cube.boxAt(MAGIC_RUNE_STONE, sideX, 4.20F, 0.0F,
+            cube.boxAt(RiftPalette.MAGIC_RUNE_STONE, sideX, 4.20F, 0.0F,
                     0.32F + swell * 0.30F, 2.42F, 0.92F);
-            cube.boxAt(MAGIC_VOID_STONE, sideX, 4.20F, 0.0F,
+            cube.boxAt(RiftPalette.MAGIC_VOID_STONE, sideX, 4.20F, 0.0F,
                     0.16F, 1.02F, 0.48F);
-            cube.boxAt(MAGIC_DEEP_STONE, sideX, 5.70F, 0.0F,
+            cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, sideX, 5.70F, 0.0F,
                     0.30F, 0.34F, 1.34F);
-            cube.boxAt(MAGIC_DEEP_STONE, sideX, 2.70F, 0.0F,
+            cube.boxAt(RiftPalette.MAGIC_DEEP_STONE, sideX, 2.70F, 0.0F,
                     0.30F, 0.34F, 1.34F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_ECHO,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_ECHO,
                     sideX, 5.46F, 0.0F, 0.070F, 0.058F, 0.94F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_ECHO,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_ECHO,
                     sideX, 2.94F, 0.0F, 0.070F, 0.058F, 0.94F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                     sideX, 4.20F, 0.72F, 0.070F, 1.08F, 0.054F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                     sideX, 4.20F, -0.72F, 0.070F, 1.08F, 0.054F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_ECHO,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_ECHO,
                     sideX, 4.20F, -0.08F, 0.080F, 0.38F, 0.16F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_CORE_BLUE,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_CORE_BLUE,
                     sideX, 4.20F, -0.08F, 0.085F, 0.16F, 0.38F);
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, 0xFFEDEAFF,
                     sideX, 4.20F, -0.08F, 0.090F, 0.18F, 0.18F);
@@ -1078,12 +1065,12 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                               RiftRitualPhase phase, boolean danger,
                                               boolean heterograft) {
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * (0.10F + extraction * 0.12F));
-        int tissue = heterograft ? 0xFF8E3144 : BIO_TISSUE;
-        int vein = danger ? BIO_DARK : tissue;
+        int tissue = heterograft ? 0xFF8E3144 : RiftPalette.BIO_TISSUE;
+        int vein = danger ? RiftPalette.BIO_DARK : tissue;
         float sac = 0.88F + pulse * 0.16F + extraction * 0.12F;
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? BIO_DARK : tissue,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? RiftPalette.BIO_DARK : tissue,
                 0.0F, 4.12F, 0.0F, sac * 1.18F, 2.62F + pulse * 0.30F, sac * 1.18F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, heterograft ? 0xFF4B112B : BIO_GREEN,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, heterograft ? 0xFF4B112B : RiftPalette.BIO_GREEN,
                 0.0F, 4.12F, 0.0F, sac * 0.44F, 3.22F + extraction * 0.70F, sac * 0.44F);
         if (phase != RiftRitualPhase.INACTIVE) {
             for (int i = 0; i < 10; i++) {
@@ -1103,10 +1090,10 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                  float governorStability) {
         float stability = Math.max(0.0F, Math.min(1.0F, governorStability));
         float fault = Math.max(0.06F, (danger ? 1.0F : 0.35F) - stability * 0.82F);
-        int faultColor = danger && stability < 0.55F ? RiftCuboidRenderer.DANGER : MAGIC_FLOW;
+        int faultColor = danger && stability < 0.55F ? RiftCuboidRenderer.DANGER : RiftPalette.MAGIC_FLOW;
         float vesselPulse = 0.5F + 0.5F * (float) Math.sin(time * (0.11F + extraction * 0.10F));
-        renderMagicRing(poseStack, cube, time * 0.42F, 5.85F, 3.42F, MAGIC, 18);
-        renderMagicRing(poseStack, cube, -time * 0.58F, 7.20F, 2.72F, MAGIC_FLOW, 14);
+        renderMagicRing(poseStack, cube, time * 0.42F, 5.85F, 3.42F, RiftPalette.MAGIC, 18);
+        renderMagicRing(poseStack, cube, -time * 0.58F, 7.20F, 2.72F, RiftPalette.MAGIC_FLOW, 14);
         renderTriangularFrame(poseStack, cube, 3.10F, 1.86F, 0.09F, RiftCuboidRenderer.GOLD,
                 30.0F + vesselPulse * 8.0F);
         renderTriangularFrame(poseStack, cube, 5.60F, 1.94F, 0.09F, faultColor,
@@ -1115,7 +1102,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                 30.0F + time * 0.18F);
         renderTriangularFrame(poseStack, cube, 8.52F, 2.34F, 0.08F, faultColor,
                 -30.0F - time * 0.24F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, BIO_TISSUE,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.BIO_TISSUE,
                 0.0F, 4.34F, 0.0F, 1.34F + vesselPulse * 0.16F + fault * 0.10F,
                 2.54F + extraction * 0.44F,
                 1.34F + vesselPulse * 0.16F + fault * 0.10F);
@@ -1125,7 +1112,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(30.0F + i * 120.0F
                     + time * (0.18F + i * 0.08F)));
-            int color = i == 0 ? RiftCuboidRenderer.HEAT : i == 1 ? MAGIC : BIO_TISSUE;
+            int color = i == 0 ? RiftCuboidRenderer.HEAT : i == 1 ? RiftPalette.MAGIC : RiftPalette.BIO_TISSUE;
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, color,
                     0.0F, 4.28F, 1.42F, 1.18F + vesselPulse * 0.12F, 2.26F, 0.58F);
             float railRoll = i == 1 ? 7.0F : -7.0F;
@@ -1307,18 +1294,18 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
     private static void renderMagicStrongholdCore(PoseStack poseStack, RiftCuboidRenderer cube,
                                                   float time, float extraction,
                                                   RiftRitualPhase phase, boolean danger) {
-        int primary = danger ? 0xFFE04BD8 : MAGIC;
+        int primary = danger ? RiftPalette.MAGIC_DANGER : RiftPalette.MAGIC;
         cube.boxAt(0xAA201A2A, 0.0F, 0.05F, 0.0F, 8.8F, 0.08F, 8.8F);
         renderMagicRing(poseStack, cube, time * 0.20F, 0.18F, 4.32F, primary, 24);
-        renderMagicRing(poseStack, cube, -time * 0.28F, 0.34F, 3.42F, MAGIC_FLOW, 18);
-        renderMagicRing(poseStack, cube, time * 0.36F, 6.90F, 3.55F, MAGIC, 18);
-        renderMagicRing(poseStack, cube, -time * 0.44F, 8.10F, 2.72F, MAGIC_ECHO, 14);
+        renderMagicRing(poseStack, cube, -time * 0.28F, 0.34F, 3.42F, RiftPalette.MAGIC_FLOW, 18);
+        renderMagicRing(poseStack, cube, time * 0.36F, 6.90F, 3.55F, RiftPalette.MAGIC, 18);
+        renderMagicRing(poseStack, cube, -time * 0.44F, 8.10F, 2.72F, RiftPalette.MAGIC_ECHO, 14);
         for (int i = 0; i < 8; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 45.0F));
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, primary,
                     0.0F, 3.20F, 4.10F, 0.16F, 5.60F, 0.16F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                     0.0F, 6.05F, 4.10F, 0.50F, 0.08F, 0.50F);
             poseStack.popPose();
         }
@@ -1327,13 +1314,13 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         poseStack.mulPose(Axis.YP.rotationDegrees(time * (0.60F + extraction * 2.8F)));
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, primary, 0.0F, 0.0F, 0.0F,
                 2.20F, 2.20F, 2.20F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW, 0.0F, 0.0F, 0.0F,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW, 0.0F, 0.0F, 0.0F,
                 0.72F, 3.10F, 0.72F);
         poseStack.popPose();
         if (phase != RiftRitualPhase.INACTIVE) {
             for (int i = 0; i < 10; i++) {
                 float offset = ((time * (0.012F + extraction * 0.030F)) + i * 0.10F) % 1.0F;
-                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                         -4.20F + offset * 8.40F, 1.05F + offset * 2.30F, 0.0F,
                         0.12F, 0.05F, 0.12F);
             }
@@ -1345,16 +1332,16 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                 RiftRitualPhase phase, boolean danger,
                                                 boolean heterograft) {
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * (0.10F + extraction * 0.12F));
-        int tissue = heterograft ? 0xFF8E3144 : BIO_TISSUE;
-        int vein = danger ? BIO_DARK : tissue;
-        cube.boxAt(BIO_DARK, 0.0F, 0.08F, 0.0F, 5.40F + pulse * 0.30F, 0.20F, 5.40F + pulse * 0.30F);
+        int tissue = heterograft ? 0xFF8E3144 : RiftPalette.BIO_TISSUE;
+        int vein = danger ? RiftPalette.BIO_DARK : tissue;
+        cube.boxAt(RiftPalette.BIO_DARK, 0.0F, 0.08F, 0.0F, 5.40F + pulse * 0.30F, 0.20F, 5.40F + pulse * 0.30F);
         for (int i = 0; i < 12; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 30.0F + (i % 2) * 7.0F));
             float length = 3.20F + (i % 3) * 0.42F + extraction * 0.55F;
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, vein, 0.0F, 0.44F, length * 0.5F,
                     0.12F, 0.12F, length);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, BIO_DARK, 0.0F, 2.72F, 3.85F,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.BIO_DARK, 0.0F, 2.72F, 3.85F,
                     0.16F, 4.90F + pulse * 0.42F, 0.16F);
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, tissue, 0.0F, 7.58F, 3.30F,
                     0.42F, 0.14F, 0.90F);
@@ -1363,9 +1350,9 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         poseStack.pushPose();
         poseStack.translate(0.0F, 4.10F, 0.0F);
         float sac = 1.52F + pulse * 0.22F + extraction * 0.18F;
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? BIO_DARK : tissue,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? RiftPalette.BIO_DARK : tissue,
                 0.0F, 0.0F, 0.0F, sac * 1.24F, 4.80F + pulse * 0.25F, sac * 1.24F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, heterograft ? 0xFF4B112B : BIO_GREEN,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, heterograft ? 0xFF4B112B : RiftPalette.BIO_GREEN,
                 0.0F, 0.10F, 0.0F, sac * 0.46F, 3.10F + extraction * 0.70F, sac * 0.46F);
         poseStack.popPose();
         if (phase != RiftRitualPhase.INACTIVE) {
@@ -1385,7 +1372,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                    RiftRitualPhase phase, boolean danger,
                                                    float governorStability) {
         float stability = Math.max(0.0F, Math.min(1.0F, governorStability));
-        int faultColor = danger && stability < 0.55F ? RiftCuboidRenderer.DANGER : MAGIC_FLOW;
+        int faultColor = danger && stability < 0.55F ? RiftCuboidRenderer.DANGER : RiftPalette.MAGIC_FLOW;
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * (0.10F + extraction * 0.08F));
         renderTriangularFrame(poseStack, cube, 0.16F, 4.75F, 0.20F, RiftCuboidRenderer.IRON_DARK, 30.0F);
         renderTriangularFrame(poseStack, cube, 0.34F, 3.92F, 0.12F, RiftCuboidRenderer.STEEL, -30.0F);
@@ -1394,7 +1381,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         for (int i = 0; i < 3; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(30.0F + i * 120.0F));
-            int color = i == 0 ? RiftCuboidRenderer.HEAT : i == 1 ? MAGIC_FLOW : BIO_TISSUE;
+            int color = i == 0 ? RiftCuboidRenderer.HEAT : i == 1 ? RiftPalette.MAGIC_FLOW : RiftPalette.BIO_TISSUE;
             cube.boxAtRotated(RiftCuboidRenderer.IRON_DARK, 0.0F, 4.45F, 3.96F,
                     i == 0 ? -7.0F : i == 1 ? 8.0F : -4.0F, 0.0F, 0.0F,
                     0.34F, 7.42F, 0.34F);
@@ -1412,17 +1399,17 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                     0.46F, 0.12F, 0.74F);
             poseStack.popPose();
         }
-        renderMagicRing(poseStack, cube, time * 0.42F, 5.85F, 3.50F, MAGIC, 18);
-        renderTriangularFrame(poseStack, cube, 7.18F, 3.04F, 0.10F, MAGIC_FLOW, -time * 0.58F);
+        renderMagicRing(poseStack, cube, time * 0.42F, 5.85F, 3.50F, RiftPalette.MAGIC, 18);
+        renderTriangularFrame(poseStack, cube, 7.18F, 3.04F, 0.10F, RiftPalette.MAGIC_FLOW, -time * 0.58F);
         renderTriangularFrame(poseStack, cube, 8.04F, 2.12F, 0.08F, faultColor, time * 0.36F + 60.0F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, BIO_TISSUE,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.BIO_TISSUE,
                 0.0F, 4.34F, 0.0F, 1.08F + pulse * 0.12F, 1.90F + pulse * 0.22F, 1.08F + pulse * 0.12F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, faultColor,
                 0.0F, 4.34F, 0.0F, 0.66F, 2.38F * Math.max(0.35F, extraction), 0.66F);
         for (int i = 0; i < 3; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 120.0F));
-            int color = i == 0 ? RiftCuboidRenderer.HEAT : i == 1 ? MAGIC : BIO_TISSUE;
+            int color = i == 0 ? RiftCuboidRenderer.HEAT : i == 1 ? RiftPalette.MAGIC : RiftPalette.BIO_TISSUE;
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, color,
                     0.0F, 4.34F, 1.54F, 0.92F + pulse * 0.10F, 1.82F, 0.78F);
             cube.boxAtRotated(RiftCuboidRenderer.IRON_DARK, 0.0F, 4.34F, 2.34F,
@@ -1434,7 +1421,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         for (int i = 0; i < 3; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 120.0F + 30.0F + time * (0.28F + i * 0.12F)));
-            int color = i == 0 ? RiftCuboidRenderer.HEAT : i == 1 ? MAGIC : BIO_TISSUE;
+            int color = i == 0 ? RiftCuboidRenderer.HEAT : i == 1 ? RiftPalette.MAGIC : RiftPalette.BIO_TISSUE;
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, color,
                     0.0F, 2.25F + i * 1.62F, 3.72F, 0.18F, 0.16F, 3.62F);
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, color,
@@ -1535,25 +1522,25 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
 
     private static void renderMagicAltar(PoseStack poseStack, RiftCuboidRenderer cube, float time,
                                          float extraction, RiftRitualPhase phase, boolean danger) {
-        int dangerColor = danger ? 0xFFE04BD8 : MAGIC;
+        int dangerColor = danger ? RiftPalette.MAGIC_DANGER : RiftPalette.MAGIC;
         cube.boxAt(0xFF201A2A, 0.0F, 0.08F, 0.0F, 1.32F, 0.14F, 1.32F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? 0x55301938 : 0x55302A58,
                 0.0F, 0.17F, 0.0F, 1.16F, 0.04F, 1.16F);
-        renderMagicRing(poseStack, cube, time * 0.55F, 0.24F, 0.84F, MAGIC, 10);
-        renderMagicRing(poseStack, cube, -time * 0.72F, 0.36F, 0.62F, MAGIC_FLOW, 8);
-        renderMagicRing(poseStack, cube, time * 0.34F + 30.0F, 0.50F, 0.42F, MAGIC_ECHO, 6);
+        renderMagicRing(poseStack, cube, time * 0.55F, 0.24F, 0.84F, RiftPalette.MAGIC, 10);
+        renderMagicRing(poseStack, cube, -time * 0.72F, 0.36F, 0.62F, RiftPalette.MAGIC_FLOW, 8);
+        renderMagicRing(poseStack, cube, time * 0.34F + 30.0F, 0.50F, 0.42F, RiftPalette.MAGIC_ECHO, 6);
 
         poseStack.pushPose();
         poseStack.translate(0.0F, 1.12F + extraction * 0.18F, 0.0F);
         poseStack.mulPose(Axis.YP.rotationDegrees(time * (1.3F + extraction * 5.0F)));
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, dangerColor, 0.0F, 0.0F, 0.0F,
                 0.44F, 0.44F, 0.44F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW, 0.0F, 0.0F, 0.0F,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW, 0.0F, 0.0F, 0.0F,
                 0.24F, 0.58F, 0.24F);
         for (int i = 0; i < 3; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 120.0F + time * 0.7F));
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW, 0.0F, 0.03F, 0.58F,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW, 0.0F, 0.03F, 0.58F,
                     0.50F, 0.050F, 0.24F);
             poseStack.popPose();
         }
@@ -1562,7 +1549,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         for (int i = 0; i < 7; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 51.42F - time * 1.6F));
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? 0xFFE04BD8 : MAGIC_FLOW,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? RiftPalette.MAGIC_DANGER : RiftPalette.MAGIC_FLOW,
                     0.0F, 0.62F + i * 0.045F, 0.86F, 0.18F, 0.050F, 0.34F);
             poseStack.popPose();
         }
@@ -1570,15 +1557,15 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         if (phase != RiftRitualPhase.INACTIVE) {
             for (int i = 0; i < 6; i++) {
                 float offset = ((time * (0.018F + extraction * 0.036F)) + i * 0.25F) % 1.0F;
-                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW, -1.00F + offset * 2.0F,
+                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW, -1.00F + offset * 2.0F,
                         0.50F + offset * 0.32F, 0.0F, 0.12F, 0.050F, 0.12F);
             }
             for (int i = 0; i < 4; i++) {
                 poseStack.pushPose();
                 poseStack.mulPose(Axis.YP.rotationDegrees(i * 90.0F + 45.0F));
-                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? 0xFFE04BD8 : MAGIC,
+                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? RiftPalette.MAGIC_DANGER : RiftPalette.MAGIC,
                         0.0F, 0.76F, 0.76F, 0.07F, 0.76F, 0.07F);
-                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC_FLOW,
+                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC_FLOW,
                         0.0F, 1.17F, 0.76F, 0.20F, 0.05F, 0.20F);
                 poseStack.popPose();
             }
@@ -1589,9 +1576,9 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                        float extraction, RiftRitualPhase phase, boolean danger,
                                        boolean heterograft) {
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * (0.10F + extraction * 0.10F));
-        int tissue = heterograft ? 0xFF8E3144 : BIO_TISSUE;
-        int vein = danger ? BIO_DARK : tissue;
-        cube.boxAt(BIO_DARK, 0.0F, 0.10F, 0.0F, 1.10F, 0.18F, 1.10F);
+        int tissue = heterograft ? 0xFF8E3144 : RiftPalette.BIO_TISSUE;
+        int vein = danger ? RiftPalette.BIO_DARK : tissue;
+        cube.boxAt(RiftPalette.BIO_DARK, 0.0F, 0.10F, 0.0F, 1.10F, 0.18F, 1.10F);
         cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, tissue, 0.0F, 0.25F, 0.0F,
                 0.80F + pulse * 0.10F, 0.20F, 0.80F + pulse * 0.10F);
 
@@ -1611,9 +1598,9 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         poseStack.pushPose();
         poseStack.translate(0.0F, 0.93F, 0.0F);
         float core = 0.28F + pulse * 0.08F + extraction * 0.04F;
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? BIO_DARK : tissue,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? RiftPalette.BIO_DARK : tissue,
                 0.0F, 0.0F, 0.0F, core, core * 0.88F, core);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, heterograft ? 0xFF4B112B : BIO_GREEN,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, heterograft ? 0xFF4B112B : RiftPalette.BIO_GREEN,
                 0.0F, 0.02F, 0.0F, core * 0.42F, core * 0.42F, core * 0.42F);
         poseStack.popPose();
 
@@ -1637,18 +1624,18 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         renderTriangularFrame(poseStack, cube, 0.16F, 1.05F, 0.08F,
                 danger && stability < 0.50F ? RiftCuboidRenderer.DANGER : RiftCuboidRenderer.IRON_DARK,
                 30.0F + fault * 18.0F);
-        renderMagicRing(poseStack, cube, time * 0.62F, 0.27F, 0.70F, MAGIC, 8);
-        renderMagicRing(poseStack, cube, -time * 0.82F + fault * 18.0F, 0.42F, 0.48F, MAGIC_FLOW, 6);
+        renderMagicRing(poseStack, cube, time * 0.62F, 0.27F, 0.70F, RiftPalette.MAGIC, 8);
+        renderMagicRing(poseStack, cube, -time * 0.82F + fault * 18.0F, 0.42F, 0.48F, RiftPalette.MAGIC_FLOW, 6);
         renderBioAltarCore(poseStack, cube, time, extraction, danger);
         renderHybridGovernorCage(poseStack, cube, time, fault, stability);
         renderHybridTriRotor(poseStack, cube, time, extraction,
-                stability > 0.20F ? MAGIC_FLOW : danger ? RiftCuboidRenderer.DANGER : RiftCuboidRenderer.HEAT);
+                stability > 0.20F ? RiftPalette.MAGIC_FLOW : danger ? RiftCuboidRenderer.DANGER : RiftCuboidRenderer.HEAT);
         renderHybridPhaseSpines(poseStack, cube, time, extraction, fault);
         renderHybridFaultShards(poseStack, cube, time, fault);
         renderHybridStabilizerLock(poseStack, cube, time, stability);
         if (phase != RiftRitualPhase.INACTIVE) {
             renderHybridPhaseFlow(poseStack, cube, time, extraction,
-                    stability > 0.20F ? MAGIC_FLOW : danger ? RiftCuboidRenderer.DANGER : MAGIC_FLOW);
+                    stability > 0.20F ? RiftPalette.MAGIC_FLOW : danger ? RiftCuboidRenderer.DANGER : RiftPalette.MAGIC_FLOW);
         }
     }
 
@@ -1662,7 +1649,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         for (int i = 0; i < 3; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 120.0F));
-            int color = i == 0 ? RiftCuboidRenderer.HEAT : i == 1 ? MAGIC_FLOW : BIO_TISSUE;
+            int color = i == 0 ? RiftCuboidRenderer.HEAT : i == 1 ? RiftPalette.MAGIC_FLOW : RiftPalette.BIO_TISSUE;
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, color, 0.0F, 0.0F, 0.50F,
                     0.12F, 0.10F, 0.82F);
             cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, color, 0.0F, 0.03F, 0.94F,
@@ -1674,7 +1661,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
 
     private static void renderHybridPhaseFlow(PoseStack poseStack, RiftCuboidRenderer cube,
                                               float time, float extraction, int flowColor) {
-        int[] colors = {RiftCuboidRenderer.HEAT, MAGIC_FLOW, BIO_TISSUE};
+        int[] colors = {RiftCuboidRenderer.HEAT, RiftPalette.MAGIC_FLOW, RiftPalette.BIO_TISSUE};
         for (int i = 0; i < 3; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(30.0F + i * 120.0F));
@@ -1690,7 +1677,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
 
     private static void renderHybridGovernorCage(PoseStack poseStack, RiftCuboidRenderer cube,
                                                  float time, float fault, float stability) {
-        int hotColor = stability > 0.20F ? MAGIC_FLOW : RiftCuboidRenderer.DANGER;
+        int hotColor = stability > 0.20F ? RiftPalette.MAGIC_FLOW : RiftCuboidRenderer.DANGER;
         for (int i = 0; i < 4; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(45.0F + i * 90.0F));
@@ -1706,7 +1693,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 90.0F + fault * 20.0F));
             cube.boxAt(RiftCuboidRenderer.IRON_DARK,
                     0.0F, 1.54F, 0.0F, 1.48F, 0.08F, 0.12F);
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, MAGIC,
+            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftPalette.MAGIC,
                     0.0F, 1.36F, 0.0F, 1.10F, 0.050F, 0.08F);
             poseStack.popPose();
         }
@@ -1716,7 +1703,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
 
     private static void renderHybridPhaseSpines(PoseStack poseStack, RiftCuboidRenderer cube,
                                                 float time, float extraction, float fault) {
-        int[] colors = {RiftCuboidRenderer.HEAT, MAGIC, BIO_TISSUE};
+        int[] colors = {RiftCuboidRenderer.HEAT, RiftPalette.MAGIC, RiftPalette.BIO_TISSUE};
         for (int i = 0; i < 3; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 120.0F + time * (0.55F + i * 0.28F)));
@@ -1736,7 +1723,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         if (fault <= 0.40F) {
             return;
         }
-        int[] colors = {RiftCuboidRenderer.DANGER, MAGIC_FLOW, BIO_DARK};
+        int[] colors = {RiftCuboidRenderer.DANGER, RiftPalette.MAGIC_FLOW, RiftPalette.BIO_DARK};
         for (int i = 0; i < 6; i++) {
             poseStack.pushPose();
             poseStack.mulPose(Axis.YP.rotationDegrees(i * 60.0F - time * 1.7F));
@@ -1776,7 +1763,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * (0.12F + extraction * 0.10F));
         poseStack.pushPose();
         poseStack.translate(0.0F, 0.88F, 0.0F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? BIO_DARK : BIO_TISSUE,
+        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? RiftPalette.BIO_DARK : RiftPalette.BIO_TISSUE,
                 0.0F, 0.0F, 0.0F, 0.22F + pulse * 0.08F, 0.20F + pulse * 0.06F, 0.22F + pulse * 0.08F);
         poseStack.popPose();
     }

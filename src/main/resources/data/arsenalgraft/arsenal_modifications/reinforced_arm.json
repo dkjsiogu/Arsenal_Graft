@@ -1,6 +1,6 @@
 {
   "displayName": "强化手臂",
-  "description": "提供额外的攻击力",
+  "description": "单臂强化——额外一条可握持武器的战斗臂，攻击加成高于标准机械臂",
   "slotType": "HAND",
   "maxInstallCount": 2,
   "requirements": [
@@ -12,12 +12,19 @@
     "stage": "early",
     "role": "actuator",
     "resources": {
+      "neural_capacity": 1,
       "structural_load": 2
     },
-    "listens": ["attack_request"],
-    "outputs": ["free_limb", "heat"]
+    "listens": ["target_lock", "attack_request", "grip_state", "stored_impact"],
+    "outputs": ["free_limb", "secondary_attack", "heat"]
   },
   "components": [
+    {
+      "type": "inventory",
+      "slots": 1,
+      "slotType": "HAND",
+      "slotFilter": "WEAPON"
+    },
     {
       "type": "attribute",
       "modifiers": {

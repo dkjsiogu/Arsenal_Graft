@@ -86,18 +86,17 @@ public final class TerminalGuiAutoShot {
                 ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.OVERVIEW);
                 step = 1;
             }
-            case 1 -> captureTab(mc, 120, "terminal_overview", ArsenalTerminalScreen.Tab.CATALOG);
-            case 2 -> captureTab(mc, 140, "terminal_catalog", ArsenalTerminalScreen.Tab.HOSTS);
+            case 1 -> captureTab(mc, 120, "terminal_overview", ArsenalTerminalScreen.Tab.WORKSHOP);
+            case 2 -> captureTab(mc, 140, "terminal_workshop", ArsenalTerminalScreen.Tab.HOSTS);
             case 3 -> captureTab(mc, 160, "terminal_hosts", ArsenalTerminalScreen.Tab.SKILLS);
-            case 4 -> captureTab(mc, 180, "terminal_skills", ArsenalTerminalScreen.Tab.MECHANICAL);
-            case 5 -> captureTab(mc, 200, "terminal_mechanical", ArsenalTerminalScreen.Tab.MAGIC);
-            case 6 -> {
-                if (ticks < 220) {
+            case 4 -> captureTab(mc, 180, "terminal_skills", ArsenalTerminalScreen.Tab.RIFT);
+            case 5 -> {
+                if (ticks < 200) {
                     return;
                 }
-                requireTerminal(mc, "terminal_magic");
+                requireTerminal(mc, "terminal_rift");
                 clearTransientUi(mc);
-                grab(mc, "terminal_magic");
+                grab(mc, "terminal_rift");
                 done = true;
                 restoreOptions(mc);
                 mc.execute(mc::stop);

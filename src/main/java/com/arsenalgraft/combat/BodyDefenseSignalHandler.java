@@ -10,6 +10,7 @@ import com.arsenalgraft.body.event.BodyEventType;
 import com.arsenalgraft.body.event.BodySourceArchetype;
 import com.arsenalgraft.body.organ.BodyContext;
 import com.arsenalgraft.body.organ.BodyTickPipeline;
+import com.arsenalgraft.skill.SkillShieldState;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -53,15 +54,20 @@ public final class BodyDefenseSignalHandler {
         if (absorbed <= 0.0) {
             PlayerBodySignalRuntime.logSnapshot(player,
                     projectile ? "incoming_projectile" : "incoming_attack");
-            return;
+        } else {
+            event.setAmount(Math.max(0.0F, event.getAmount() - (float) absorbed));
+            if (projectile) {
+                event.setInvulnerabilityTicks(4);
+            }
+            PlayerBodySignalRuntime.logSnapshot(player,
+                    projectile ? "shield_projectile_parry" : "shield_attack_parry");
         }
 
-        event.setAmount(Math.max(0.0F, event.getAmount() - (float) absorbed));
-        if (projectile) {
-            event.setInvulnerabilityTicks(4);
+        // 护盾技能是独立的真实减伤层:在身体事件招架之后,再从剩余伤害里扣吸收预算。
+        float skillShieldAbsorbed = SkillShieldState.absorb(player.getUUID(), event.getAmount());
+        if (skillShieldAbsorbed > 0.0F) {
+            event.setAmount(Math.max(0.0F, event.getAmount() - skillShieldAbsorbed));
         }
-        PlayerBodySignalRuntime.logSnapshot(player,
-                projectile ? "shield_projectile_parry" : "shield_attack_parry");
     }
 
     private static Entity threatEntity(DamageSource source) {

@@ -13,6 +13,7 @@ import com.arsenalgraft.component.impl.HeterograftComponent;
 import com.arsenalgraft.component.impl.HexCoreComponent;
 import com.arsenalgraft.component.impl.InventoryComponent;
 import com.arsenalgraft.component.impl.MagicTargetingComponent;
+import com.arsenalgraft.component.impl.RegenComponent;
 import com.arsenalgraft.component.impl.SkillComponent;
 import com.arsenalgraft.component.impl.VoidAspectComponent;
 import com.google.gson.JsonArray;
@@ -50,6 +51,7 @@ public class ComponentFactory {
         register(HexCoreComponent.TYPE, HexCoreComponent::new, ComponentFactory::parseHexCoreComponent);
         register(VoidAspectComponent.TYPE, VoidAspectComponent::new, ComponentFactory::parseVoidAspectComponent);
         register(MagicTargetingComponent.TYPE, MagicTargetingComponent::new, ComponentFactory::parseMagicTargetingComponent);
+        register(RegenComponent.TYPE, RegenComponent::new, ComponentFactory::parseRegenComponent);
     }
 
     /**
@@ -189,6 +191,17 @@ public class ComponentFactory {
         return component;
     }
 
+    private static RegenComponent parseRegenComponent(JsonObject json) {
+        RegenComponent component = new RegenComponent();
+        if (json.has("healPerPulse")) {
+            component.healPerPulse(json.get("healPerPulse").getAsFloat());
+        }
+        if (json.has("intervalTicks")) {
+            component.intervalTicks(json.get("intervalTicks").getAsInt());
+        }
+        return component;
+    }
+
     private static AutoAttackComponent parseAutoAttackComponent(JsonObject json) {
         boolean multiWeaponEnabled = !json.has("multiWeaponEnabled") || json.get("multiWeaponEnabled").getAsBoolean();
         float minCooldownPercent = json.has("minCooldownPercent") ? json.get("minCooldownPercent").getAsFloat() : 0.9f;
@@ -206,8 +219,7 @@ public class ComponentFactory {
         return new AutoAttackComponent(multiWeaponEnabled, minCooldownPercent, maxTargetDistance)
                 .setAuraEnabled(auraEnabled)
                 .setTargetPlayers(targetPlayers)
-                .setTargetNeutralMobs(targetNeutralMobs)
-                .setAuraScanInterval(auraScanInterval)
+                .setTargetNeutralMobs(targetNeutralMobs)                .setAuraScanInterval(auraScanInterval)
                 .setTargetMode(targetMode)
                 .setTriggerMode(triggerMode);
     }

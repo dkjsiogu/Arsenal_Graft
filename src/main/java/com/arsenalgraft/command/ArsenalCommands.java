@@ -16,6 +16,7 @@ import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.RiftRitualRuntime;
 import com.arsenalgraft.rift.RiftRitualState;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -66,6 +67,16 @@ public class ArsenalCommands {
         }
         return builder.buildFuture();
     };
+    /** 调试场景名:与 RiftDebugScenes 的入口一一对应。 */
+    private static final SuggestionProvider<CommandSourceStack> RIFT_SCENE_SUGGESTIONS = (context, builder) -> {
+        builder.suggest("mechanical");
+        builder.suggest("magic");
+        builder.suggest("backlash");
+        builder.suggest("nether_backlash");
+        builder.suggest("host_relay");
+        builder.suggest("hybrid_stabilizer");
+        return builder.buildFuture();
+    };
 
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
@@ -108,7 +119,18 @@ public class ArsenalCommands {
                         .then(Commands.literal("stop")
                                 .executes(ArsenalCommands::stopRift))
                         .then(Commands.literal("status")
-                                .executes(ArsenalCommands::riftStatus)))
+                                .executes(ArsenalCommands::riftStatus))
+                        .then(Commands.literal("prepare")
+                                .then(Commands.argument("scene", StringArgumentType.word())
+                                        .suggests(RIFT_SCENE_SUGGESTIONS)
+                                        .executes(ArsenalCommands::prepareRiftScene)))
+                        .then(Commands.literal("force-backlash")
+                                .executes(context -> forceBacklash(context, 4))
+                                .then(Commands.argument("attackers", IntegerArgumentType.integer(1, 64))
+                                        .executes(context -> forceBacklash(context,
+                                                IntegerArgumentType.getInteger(context, "attackers")))))
+                        .then(Commands.literal("claim-vessel")
+                                .executes(ArsenalCommands::claimRiftVessel)))
                 .then(Commands.literal("debug")
                         .then(Commands.literal("cuboids")
                                 .executes(ArsenalCommands::showCuboidDebugPreview))
@@ -528,6 +550,74 @@ public class ArsenalCommands {
             return 1;
         } catch (Exception e) {
             source.sendFailure(colored("读取镇守仪式失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    /**
+     * 调试场景搭建。场景动作能清区块/刷怪/改难度/传玩家/自动装改造,必须同时满足
+     * 权限 2 与验收开关:仅 autoshot 验收环境允许,误开属性时命令入口仍可拦截。
+     */
+    private static int prepareRiftScene(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        if (!RiftDebugScenes.autoShotDebugEnabled()) {
+            source.sendFailure(colored("调试场景仅在验收模式(autoshot)下可用", ChatFormatting.RED));
+            return 0;
+        }
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            String scene = StringArgumentType.getString(context, "scene");
+            switch (scene) {
+                case "mechanical" -> RiftDebugScenes.prepareMechanicalScene(player);
+                case "magic" -> RiftDebugScenes.prepareMagicCoreVisualScene(player);
+                case "backlash" -> RiftDebugScenes.prepareBacklashScene(player);
+                case "nether_backlash" -> RiftDebugScenes.prepareNetherBacklashScene(player);
+                case "host_relay" -> RiftDebugScenes.prepareHostRelayScene(player);
+                case "hybrid_stabilizer" -> RiftDebugScenes.ensurePlayerStabilizerLoadout(player);
+                default -> {
+                    source.sendFailure(colored("未知场景: " + scene, ChatFormatting.RED));
+                    return 0;
+                }
+            }
+            source.sendSuccess(() -> colored("镇守调试场景已搭建: " + scene, ChatFormatting.GREEN), true);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("搭建镇守调试场景失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int forceBacklash(CommandContext<CommandSourceStack> context, int attackers) {
+        CommandSourceStack source = context.getSource();
+        if (!RiftDebugScenes.autoShotDebugEnabled()) {
+            source.sendFailure(colored("伪造受击仅在验收模式(autoshot)下可用", ChatFormatting.RED));
+            return 0;
+        }
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            RiftRitualState state = RiftRitualRuntime.forceBacklashPulse(player, attackers);
+            source.sendSuccess(() -> colored("已伪造受击脉冲: 攻击者=" + attackers
+                    + " 阶段=" + state.phase().id(), ChatFormatting.GREEN), true);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("伪造受击失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int claimRiftVessel(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        if (!RiftDebugScenes.autoShotDebugEnabled()) {
+            source.sendFailure(colored("自动领取仅在验收模式(autoshot)下可用", ChatFormatting.RED));
+            return 0;
+        }
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            RiftDebugScenes.claimAutoShotVessel(player);
+            source.sendSuccess(() -> colored("已触发自动领取验收容器", ChatFormatting.GREEN), true);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("自动领取失败: " + e.getMessage(), ChatFormatting.RED));
             return 0;
         }
     }

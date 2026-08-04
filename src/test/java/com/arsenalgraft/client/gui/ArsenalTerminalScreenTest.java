@@ -5,42 +5,23 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ArsenalTerminalScreenTest {
 
+    /** 统一终端:五个常驻标签全部对玩家可见(镇守不再隐藏)。 */
     @Test
-    void normalPlayersSeeSixManagementTabs() {
-        List<ArsenalTerminalScreen.Tab> tabs = ArsenalTerminalScreen.visibleTabs(
-                false, ArsenalTerminalScreen.Tab.OVERVIEW);
+    void terminalExposesExactlyFivePermanentTabs() {
+        List<ArsenalTerminalScreen.Tab> tabs = List.of(ArsenalTerminalScreen.Tab.values());
 
         assertEquals(List.of(
                 ArsenalTerminalScreen.Tab.OVERVIEW,
-                ArsenalTerminalScreen.Tab.CATALOG,
+                ArsenalTerminalScreen.Tab.WORKSHOP,
                 ArsenalTerminalScreen.Tab.HOSTS,
                 ArsenalTerminalScreen.Tab.SKILLS,
-                ArsenalTerminalScreen.Tab.MECHANICAL,
-                ArsenalTerminalScreen.Tab.MAGIC
+                ArsenalTerminalScreen.Tab.RIFT
         ), tabs);
-        assertFalse(tabs.contains(ArsenalTerminalScreen.Tab.RIFT));
-    }
-
-    @Test
-    void developerModeAddsRiftTab() {
-        List<ArsenalTerminalScreen.Tab> tabs = ArsenalTerminalScreen.visibleTabs(
-                true, ArsenalTerminalScreen.Tab.OVERVIEW);
-
-        assertEquals(7, tabs.size());
-        assertTrue(tabs.contains(ArsenalTerminalScreen.Tab.RIFT));
-    }
-
-    @Test
-    void directRiftOpenKeepsItsSelectedTabVisible() {
-        List<ArsenalTerminalScreen.Tab> tabs = ArsenalTerminalScreen.visibleTabs(
-                false, ArsenalTerminalScreen.Tab.RIFT);
-
-        assertEquals(7, tabs.size());
-        assertEquals(ArsenalTerminalScreen.Tab.RIFT, tabs.get(tabs.size() - 1));
+        assertTrue(tabs.contains(ArsenalTerminalScreen.Tab.RIFT),
+                "镇守标签应常驻可见,不再受开发者门控");
     }
 }

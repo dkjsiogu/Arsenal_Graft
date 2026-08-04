@@ -23,15 +23,6 @@
   },
   "components": [
     {
-      "type": "attribute",
-      "modifiers": {
-        "minecraft:max_health": {
-          "amount": 4.0,
-          "operation": "ADDITION"
-        }
-      }
-    },
-    {
       "type": "effect",
       "effects": [
         {

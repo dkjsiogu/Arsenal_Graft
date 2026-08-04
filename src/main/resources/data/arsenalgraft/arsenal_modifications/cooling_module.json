@@ -22,15 +22,5 @@
     "listens": ["heat"],
     "outputs": ["cooling"]
   },
-  "components": [
-    {
-      "type": "attribute",
-      "modifiers": {
-        "minecraft:armor": {
-          "amount": 1.0,
-          "operation": "ADDITION"
-        }
-      }
-    }
-  ]
+  "components": []
 }

@@ -1,67 +1,44 @@
 package com.arsenalgraft.body;
 
-import com.arsenalgraft.body.validation.ValidationActuatorOrgan;
-import com.arsenalgraft.body.validation.ValidationReservoirOrgan;
-import com.arsenalgraft.body.validation.ValidationSensorOrgan;
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/**
+ * 信号网络生命周期合同:生命周期读写拒绝错误的信号种类、脉冲每 tick 清空、
+ * 衰减态随时间衰减并归零移除。
+ *
+ * <p>此前的证明性器官(Validation* 三件套)已删除——信号链的"传感器→执行器→储库"
+ * 语义现在由 {@link PlayerBodySignalRuntime} 的契约方法 + 事件器官承载,网络层只测
+ * 它自己的生命周期语义。
+ */
 class BodySignalNetworkTest {
 
     @Test
-    void validationOrgansRunSignalChainWhenAllAreInstalled() {
+    void statePulsesAndDecayLifecycleRespectSignalKinds() {
         BodySignalNetwork network = new BodySignalNetwork();
 
-        new ValidationSensorOrgan("dummy_target", 0.75).tick(network);
-        new ValidationActuatorOrgan().tick(network);
-        new ValidationReservoirOrgan(2.0).tick(network);
+        // STATE:写入即覆盖
+        network.setState(BodySignal.TARGET_LOCK, 0.9, "test", "entity:1");
+        assertEquals(0.9, network.read(BodySignal.TARGET_LOCK).orElseThrow().strength());
+        network.setState(BodySignal.TARGET_LOCK, 0.4, "test", "entity:1");
+        assertEquals(0.4, network.read(BodySignal.TARGET_LOCK).orElseThrow().strength());
 
-        assertEquals("dummy_target", network.read(BodySignal.TARGET_LOCK).orElseThrow().subject());
-        assertEquals(0.75, network.read(BodySignal.THREAT_SCORE).orElseThrow().strength());
+        // PULSE:追加,endTick 后清空
+        network.pulse(BodySignal.ATTACK_REQUEST, 1.0, "test", "entity:1");
         assertEquals(1, network.pulses(BodySignal.ATTACK_REQUEST).size());
-        assertEquals(2.0, network.read(BodySignal.STORED_IMPACT).orElseThrow().strength());
-    }
-
-    @Test
-    void removingSensorOrActuatorNaturallyBreaksTheChain() {
-        BodySignalNetwork noSensor = new BodySignalNetwork();
-        new ValidationActuatorOrgan().tick(noSensor);
-        new ValidationReservoirOrgan(1.0).tick(noSensor);
-
-        assertFalse(noSensor.has(BodySignal.ATTACK_REQUEST));
-        assertFalse(noSensor.has(BodySignal.STORED_IMPACT));
-
-        BodySignalNetwork noActuator = new BodySignalNetwork();
-        new ValidationSensorOrgan("dummy_target", 0.5).tick(noActuator);
-        new ValidationReservoirOrgan(1.0).tick(noActuator);
-
-        assertTrue(noActuator.has(BodySignal.TARGET_LOCK));
-        assertFalse(noActuator.has(BodySignal.ATTACK_REQUEST));
-        assertFalse(noActuator.has(BodySignal.STORED_IMPACT));
-    }
-
-    @Test
-    void pulsesClearAfterTickButStatePersistsAndDecayFallsOff() {
-        BodySignalNetwork network = new BodySignalNetwork();
-        BodySignalRunner.tick(network, List.of(
-                new ValidationSensorOrgan("dummy_target", 0.9),
-                new ValidationActuatorOrgan(),
-                new ValidationReservoirOrgan(3.0)
-        ), 1.0);
-
-        assertTrue(network.has(BodySignal.TARGET_LOCK));
-        assertFalse(network.has(BodySignal.ATTACK_REQUEST));
-        assertEquals(2.0, network.read(BodySignal.STORED_IMPACT).orElseThrow().strength());
-
         network.endTick(2.0);
+        assertFalse(network.has(BodySignal.ATTACK_REQUEST));
 
-        assertTrue(network.has(BodySignal.TARGET_LOCK));
+        // DECAYING_STATE:衰减并移除
+        network.addDecayingState(BodySignal.STORED_IMPACT, 4.0, "test", null);
+        assertTrue(network.has(BodySignal.STORED_IMPACT));
+        network.endTick(1.0); // 4.0 → 3.0
+        assertEquals(3.0, network.read(BodySignal.STORED_IMPACT).orElseThrow().strength(), 1e-6);
+        network.endTick(20.0); // 归零 → 移除
         assertFalse(network.has(BodySignal.STORED_IMPACT));
     }
 

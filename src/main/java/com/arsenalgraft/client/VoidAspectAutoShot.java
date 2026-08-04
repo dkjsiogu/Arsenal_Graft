@@ -393,19 +393,19 @@ public final class VoidAspectAutoShot {
             }
             if (ticks == 336) {
                 mc.options.hideGui = false;
-                ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.MECHANICAL);
+                ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.WORKSHOP);
             }
             if (ticks == 376) {
                 grab(mc, "void_aspect_mechanical");
             }
             if (ticks == 386) {
-                ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.MAGIC);
+                ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.WORKSHOP);
             }
             if (ticks == 426) {
                 grab(mc, "void_aspect_magic");
             }
             if (ticks == 436) {
-                ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.CATALOG);
+                ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.WORKSHOP);
             }
             if (ticks == 476) {
                 grab(mc, "void_aspect_catalog");

@@ -43,6 +43,9 @@ def modularResourcePreviewValidation = requestedGradleTasks.any {
 def terminalGuiValidation = requestedGradleTasks.any {
     it == 'runClientTerminalGui' || it.endsWith(':runClientTerminalGui')
 } || Boolean.parseBoolean(System.getProperty('arsenalgraft.terminalShot', 'false'))
+def riftLifecycleValidation = requestedGradleTasks.any {
+    it == 'runClientRiftLifecycle' || it.endsWith(':runClientRiftLifecycle')
+} || Boolean.parseBoolean(System.getProperty('arsenalgraft.riftLifecycleShot', 'false'))
 if (mechanicalCoreVisualValidation && magicCoreVisualValidation) {
     throw new GradleException('Mechanical and magic core visual validation are mutually exclusive; run one focused visual task at a time.')
 }
@@ -93,6 +96,8 @@ neoForge {
                     System.getProperty('arsenalgraft.riftAutoShot', 'false')
             systemProperty 'arsenalgraft.riftSurvivalShot',
                     System.getProperty('arsenalgraft.riftSurvivalShot', 'false')
+            systemProperty 'arsenalgraft.riftLifecycleShot',
+                    String.valueOf(riftLifecycleValidation)
             systemProperty 'arsenalgraft.terminalShot',
                     String.valueOf(terminalGuiValidation)
             systemProperty 'arsenalgraft.mechanicalCoreVisualShot',
@@ -111,6 +116,8 @@ neoForge {
                     System.getProperty('arsenalgraft.bodySignalDebug', 'false')
             systemProperty 'arsenalgraft.projectDir', project.projectDir.absolutePath
 
+            // riftLifecycle 不走 quickPlay:它自己负责建世界/开世界/按掉备份确认框,
+            // 两边同时开会抢存档锁,双双失败后静默退回标题界面。
             def quickPlayWorld = System.getProperty('arsenalgraft.quickPlaySingleplayer',
                     focusedCoreVisualValidation || terminalGuiValidation ? 'devworld' : '')
             systemProperty 'arsenalgraft.quickPlaySingleplayer', quickPlayWorld
@@ -294,6 +301,12 @@ tasks.register('runClientModularResourcePreview') {
 tasks.register('runClientTerminalGui') {
     group = 'verification'
     description = 'Runs the real client terminal/HUD screenshot validation flow.'
+    dependsOn tasks.named('runClient')
+}
+
+tasks.register('runClientRiftLifecycle') {
+    group = 'verification'
+    description = 'Runs the real client rift lifecycle flow: persistence round-trip, cross-dimension suspend, return-cycle closure, host capacity.'
     dependsOn tasks.named('runClient')
 }
 

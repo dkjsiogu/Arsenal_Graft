@@ -41,6 +41,14 @@ public final class ClientPacketBridge {
         invoke("handleOpenRiftConsole", OpenRiftConsolePacket.class, packet);
     }
 
+    public static void handleSyncHostConfig(SyncHostConfigPacket packet) {
+        invoke("handleSyncHostConfig", SyncHostConfigPacket.class, packet);
+    }
+
+    public static void handleOpenHostConfig(OpenHostConfigPacket packet) {
+        invoke("handleOpenHostConfig", OpenHostConfigPacket.class, packet);
+    }
+
     private static <T> void invoke(String methodName, Class<T> packetType, T packet) {
         if (FMLEnvironment.dist != Dist.CLIENT) {
             return;

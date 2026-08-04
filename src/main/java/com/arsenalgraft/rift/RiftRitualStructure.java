@@ -67,6 +67,16 @@ public record RiftRitualStructure(
         return stabilizerNodes >= 1;
     }
 
+    /**
+     * 据点能整合的宿主数上限:每座部署点接两名宿主。
+     *
+     * <p>部署点是宿主接入镇守链路的锚点——没有部署点,附近的宿主只是站在那里的实体,
+     * 不计入据点。标准两座的容量(4)高于验收场景的宿主数,因此满配行为与历史一致。
+     */
+    public int hostCapacity() {
+        return Math.min(32, hostDeploymentNodes * 2);
+    }
+
     public boolean hasAnyNodes() {
         return footprintBlocks > 0 || connectedNodes > 0;
     }

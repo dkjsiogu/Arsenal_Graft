@@ -23,8 +23,10 @@ public final class FleshDevourMineOrgan extends RouteMineManifestOrgan {
 
     @Override
     protected void onManifested(ServerPlayer player, int blocks, int radius, BodySignalNetwork network) {
-        network.addDecayingState(BodySignal.BIOMASS, Math.min(80.0, blocks * 0.04), "devouring_gullet", null);
-        player.causeFoodExhaustion((float) Math.min(20.0, blocks * 0.01));
+        network.addDecayingState(BodySignal.BIOMASS,
+                Math.min(MineTuning.fleshBiomassCap(), blocks * MineTuning.fleshBiomassScale()),
+                "devouring_gullet", null);
+        player.causeFoodExhaustion((float) Math.min(MineTuning.fleshHungerCap(), blocks * MineTuning.fleshHungerScale()));
         ArsenalGraft.LOGGER.info("[miningEmergence] flesh devour: consumed {} blocks (r={}) into biomass, +hunger",
                 blocks, radius);
     }

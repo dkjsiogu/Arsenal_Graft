@@ -25,8 +25,12 @@ public final class MechanicalSmashMineOrgan extends RouteMineManifestOrgan {
 
     @Override
     protected void onManifested(ServerPlayer player, int blocks, int radius, BodySignalNetwork network) {
-        network.addDecayingState(BodySignal.KINETIC_OUTPUT, Math.min(80.0, blocks * 0.03), "hydraulic_pulverizer", null);
-        network.addDecayingState(BodySignal.HEAT, Math.min(50.0, blocks * 0.02), "hydraulic_pulverizer", null);
+        network.addDecayingState(BodySignal.KINETIC_OUTPUT,
+                Math.min(MineTuning.mechanicalKineticCap(), blocks * MineTuning.mechanicalKineticScale()),
+                "hydraulic_pulverizer", null);
+        network.addDecayingState(BodySignal.HEAT,
+                Math.min(MineTuning.mechanicalHeatCap(), blocks * MineTuning.mechanicalHeatScale()),
+                "hydraulic_pulverizer", null);
         ArsenalGraft.LOGGER.info("[miningEmergence] mechanical smash: leveled {} blocks (r={}), loot dropped at crater, +kinetic +heat",
                 blocks, radius);
     }

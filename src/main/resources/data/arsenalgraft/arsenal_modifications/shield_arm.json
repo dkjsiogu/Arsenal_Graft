@@ -35,6 +35,15 @@
           "operation": "ADDITION"
         }
       }
+    },
+    {
+      "type": "skill",
+      "skills": [
+        {
+          "skill": "arsenalgraft:shield",
+          "cooldown": 300
+        }
+      ]
     }
   ]
 }

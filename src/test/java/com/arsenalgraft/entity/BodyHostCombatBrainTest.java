@@ -24,7 +24,7 @@ class BodyHostCombatBrainTest {
         BodySignalNetwork network = new BodySignalNetwork();
 
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
-                List.of(sensor(), voidAspect()), BodyHostProfile.MAGIC_GOLEM, "entity:42", 0.8);
+                List.of(sensor(), voidAspect()), BodyHostProfile.MAGIC_GOLEM, "entity:42", 0.8, HealthStage.NORMAL);
 
         assertTrue(result.acted());
         assertTrue(result.targetLocked());
@@ -43,7 +43,7 @@ class BodyHostCombatBrainTest {
         BodySignalNetwork network = new BodySignalNetwork();
 
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
-                List.of(sensor(), voidAspect(), echoChamber()), BodyHostProfile.MAGIC_GOLEM, "entity:42", 0.8);
+                List.of(sensor(), voidAspect(), echoChamber()), BodyHostProfile.MAGIC_GOLEM, "entity:42", 0.8, HealthStage.NORMAL);
 
         assertTrue(result.acted());
         assertTrue(result.targetLocked());
@@ -61,7 +61,7 @@ class BodyHostCombatBrainTest {
 
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
                 List.of(sensor(), combatIntelligence(), mechanicalArm()),
-                BodyHostProfile.MECHANICAL_AUTOMATON, "entity:77", 1.0);
+                BodyHostProfile.MECHANICAL_AUTOMATON, "entity:77", 1.0, HealthStage.NORMAL);
 
         assertTrue(result.acted());
         assertTrue(result.targetLocked());
@@ -78,7 +78,7 @@ class BodyHostCombatBrainTest {
 
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
                 List.of(boneStethoscope(), combatIntelligence(), mechanicalArm()),
-                BodyHostProfile.MECHANICAL_AUTOMATON, "entity:91", 0.65);
+                BodyHostProfile.MECHANICAL_AUTOMATON, "entity:91", 0.65, HealthStage.NORMAL);
 
         assertTrue(result.acted());
         assertTrue(result.targetLocked());
@@ -99,7 +99,7 @@ class BodyHostCombatBrainTest {
 
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
                 List.of(sensor(), combatIntelligence(), mechanicalArm()),
-                BodyHostProfile.MECHANICAL_AUTOMATON, "entity:77", 1.0);
+                BodyHostProfile.MECHANICAL_AUTOMATON, "entity:77", 1.0, HealthStage.NORMAL);
 
         assertTrue(result.acted());
         assertEquals(1, result.secondaryAttacks());
@@ -113,7 +113,7 @@ class BodyHostCombatBrainTest {
 
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
                 List.of(combatIntelligence(), mechanicalArm()),
-                BodyHostProfile.MECHANICAL_AUTOMATON, "entity:77", 1.0);
+                BodyHostProfile.MECHANICAL_AUTOMATON, "entity:77", 1.0, HealthStage.NORMAL);
 
         assertFalse(result.acted());
         assertFalse(result.targetLocked());
@@ -130,7 +130,7 @@ class BodyHostCombatBrainTest {
         network.setState(BodySignal.THREAT_SCORE, 0.7, "neural_link:test", "entity:88");
 
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
-                List.of(neuralRelay(), voidAspect()), BodyHostProfile.MAGIC_GOLEM, null, 0.0);
+                List.of(neuralRelay(), voidAspect()), BodyHostProfile.MAGIC_GOLEM, null, 0.0, HealthStage.NORMAL);
 
         assertTrue(result.acted());
         assertTrue(result.targetLocked());
@@ -147,7 +147,7 @@ class BodyHostCombatBrainTest {
         network.setState(BodySignal.THREAT_SCORE, 0.7, "neural_link:test", "entity:88");
 
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
-                List.of(voidAspect()), BodyHostProfile.MAGIC_GOLEM, null, 0.0);
+                List.of(voidAspect()), BodyHostProfile.MAGIC_GOLEM, null, 0.0, HealthStage.NORMAL);
 
         assertFalse(result.acted());
         assertFalse(result.targetLocked());
@@ -159,11 +159,38 @@ class BodyHostCombatBrainTest {
         BodySignalNetwork network = new BodySignalNetwork();
 
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
-                List.of(sensor(), voidAspect()), BodyHostProfile.PLAYER, "entity:42", 1.0);
+                List.of(sensor(), voidAspect()), BodyHostProfile.PLAYER, "entity:42", 1.0, HealthStage.NORMAL);
 
         assertFalse(result.acted());
         assertFalse(network.has(BodySignal.COMBAT_STANCE));
         assertFalse(network.has(BodySignal.TARGET_LOCK));
+    }
+
+    /** 濒死阶段:攻击与施法通道都抬高,并施加额外 HEAT(多阶段战斗)。 */
+    @Test
+    void desperateStageIntensifiesEveryChannel() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
+                List.of(sensor(), voidAspect(), combatIntelligence(), mechanicalArm()),
+                BodyHostProfile.MECHANICAL_AUTOMATON, "entity:77", 1.0, HealthStage.DESPERATE);
+
+        assertTrue(result.acted());
+        assertEquals(2, result.attackRequests(), "濒死阶段攻击通道应 +1");
+        assertEquals(2, result.secondaryAttacks(), "濒死阶段副攻击应 +1");
+        assertTrue(network.has(BodySignal.HEAT), "濒死阶段应施加热压力");
+    }
+
+    /** 受压阶段:只加强进攻,不施加额外 HEAT。 */
+    @Test
+    void enragedStageAddsAttackButNotHeat() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(network,
+                List.of(sensor(), combatIntelligence(), mechanicalArm()),
+                BodyHostProfile.MECHANICAL_AUTOMATON, "entity:77", 1.0, HealthStage.ENRAGED);
+
+        assertTrue(result.acted());
+        assertEquals(2, result.attackRequests());
+        assertFalse(network.has(BodySignal.HEAT), "受压阶段不应施加热压力");
     }
 
     private static ModificationBodyProfile sensor() {
@@ -171,7 +198,6 @@ class BodyHostCombatBrainTest {
                 List.of(BodySignal.COMBAT_STANCE),
                 List.of(BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE));
     }
-
     private static ModificationBodyProfile boneStethoscope() {
         return profile(BodyOrganRole.SENSOR,
                 List.of(BodySignal.COMBAT_STANCE, BodySignal.INCOMING_ATTACK, BodySignal.INCOMING_PROJECTILE),

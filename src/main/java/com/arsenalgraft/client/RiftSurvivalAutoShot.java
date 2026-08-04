@@ -5,9 +5,7 @@ import com.arsenalgraft.client.rift.ClientRiftRitualState;
 import com.arsenalgraft.network.RiftRitualActionPacket;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualState;
-import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -160,21 +158,17 @@ public final class RiftSurvivalAutoShot {
     }
 
     private static void send(Minecraft mc, String command) {
-        if (mc.player != null && mc.player.connection != null) {
-            mc.player.connection.sendCommand(command);
-        }
+        AutoShotSupport.sendCommand(mc, command);
     }
 
     private static void fail(Minecraft mc, String reason) {
-        ArsenalGraft.LOGGER.error("[riftSurvivalShot] FAILED: {}", reason);
-        done = true;
-        mc.execute(mc::stop);
+        AutoShotSupport.fail(mc, "riftSurvivalShot", reason, () -> {
+            done = true;
+            mc.execute(mc::stop);
+        });
     }
 
     private static void grab(Minecraft mc, String name) {
-        RenderTarget target = mc.getMainRenderTarget();
-        Screenshot.grab(mc.gameDirectory, name + ".png", target,
-                msg -> ArsenalGraft.LOGGER.info("[riftSurvivalShot] {}", msg.getString()));
-        ArsenalGraft.LOGGER.info("[riftSurvivalShot] grabbed {}", name);
+        AutoShotSupport.grab(mc, "riftSurvivalShot", name);
     }
 }
