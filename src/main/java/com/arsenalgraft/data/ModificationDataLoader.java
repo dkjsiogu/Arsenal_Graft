@@ -88,7 +88,7 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
      *   ]
      * }
      */
-    static ModificationTemplate parseTemplate(ResourceLocation id, JsonObject json) {
+    public static ModificationTemplate parseTemplate(ResourceLocation id, JsonObject json) {
         Component displayName = parseText(json, "displayName", "displayNameKey",
                 "modification." + id.getNamespace() + "." + id.getPath(), id.getNamespace().equals(ArsenalGraft.MODID));
         Component description = parseText(json, "description", "descriptionKey",

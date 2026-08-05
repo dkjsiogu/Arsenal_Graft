@@ -136,6 +136,8 @@
   "gui.arsenalgraft.chain_action": "Act",
   "gui.arsenalgraft.chain_cost": "Cost",
   "gui.arsenalgraft.chain_relief": "Relief",
+  "gui.arsenalgraft.chain_condition": "When",
+  "gui.arsenalgraft.chain_result": "Then",
   "gui.arsenalgraft.chain_store": "Store/Cost",
   "gui.arsenalgraft.signal_flow": "Signal Flow (build)",
   "feedback.arsenalgraft.parry": "Parry · Absorbed %s",

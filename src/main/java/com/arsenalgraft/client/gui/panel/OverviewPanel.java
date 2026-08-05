@@ -191,7 +191,6 @@ public class OverviewPanel extends ArsenalPanel {
         int topY = y + 14;
         int loadBottom = BodyProfilePanelSupport.renderLoad(g, font, rightX, topY, loadW, snapshot, host);
         renderBody(g, rightX + loadW + GAP, topY + 2, bodyW, mouseX, mouseY);
-        // 信号流:已装改造按 感知→执行→储库/代价 三列排,箭头连跨件喂给。
         int flowBottom = renderSignalFlow(g, rightX, loadBottom + 2, rightW);
         int diagnosticsY = Math.max(flowBottom + 4, topY + 78);
         int detailY = renderSignalDiagnostics(g, rightX, diagnosticsY, rightW) + 4;
@@ -199,10 +198,6 @@ public class OverviewPanel extends ArsenalPanel {
         renderNextObjective(g, rightX, y + h - 34, rightW);
     }
 
-    /**
-     * 信号流:把已装改造按 感知→执行→储库/代价 三列排成流程图,箭头连
-     * output→listens 的跨件喂给。让玩家一眼看懂"我这身改造怎么协同成链"。
-     */
     private int renderSignalFlow(GuiGraphics g, int dx, int dy, int dw) {
         List<InstalledModification> active = new ArrayList<>();
         for (InstalledModification mod : mods) {
@@ -213,7 +208,6 @@ public class OverviewPanel extends ArsenalPanel {
         if (active.size() < 2) {
             return dy; // 一两个改造画不出组合,留给详情链
         }
-        // 按角色分组:感知 / 执行 / 储库与代价
         var sense = new java.util.ArrayList<InstalledModification>();
         var action = new java.util.ArrayList<InstalledModification>();
         var store = new java.util.ArrayList<InstalledModification>();
@@ -235,7 +229,6 @@ public class OverviewPanel extends ArsenalPanel {
         int maxRows = Math.max(drawFlowColumn(g, dx, cy, "gui.arsenalgraft.chain_sense", sense, col),
                 Math.max(drawFlowColumn(g, dx + col, cy, "gui.arsenalgraft.chain_action", action, col),
                         drawFlowColumn(g, dx + col * 2, cy, "gui.arsenalgraft.chain_store", store, col)));
-        // 列间箭头
         g.drawString(font, "→", dx + col - 4, cy + 2, ArsenalScreenStyle.TEXT_DIM, false);
         g.drawString(font, "→", dx + col * 2 - 4, cy + 2, ArsenalScreenStyle.TEXT_DIM, false);
         return cy + maxRows * 10 + 2;
@@ -258,18 +251,14 @@ public class OverviewPanel extends ArsenalPanel {
         return rows;
     }
 
-    /** 目标清单卡片:显示当前进行中的「下一步」,全部完成则显示完成态。 */
     private void renderNextObjective(GuiGraphics g, int dx, int dy, int dw) {
-        int boxH = 26;
+        int boxH = 18;
         ArsenalScreenStyle.drawInset(g, dx, dy, dw, boxH);
         g.drawString(font, Component.translatable("gui.arsenalgraft.next_objective"),
                 dx + 4, dy + 2, ArsenalScreenStyle.ACCENT, false);
         String title = com.arsenalgraft.client.guidance.GuidedObjectives.currentTitle();
-        String body = com.arsenalgraft.client.guidance.GuidedObjectives.currentBody();
         g.drawString(font, ClientTextUtil.trimToWidth(font, title, dw - 10),
-                dx + 4, dy + 13, ArsenalScreenStyle.TEXT, false);
-        g.drawString(font, ClientTextUtil.trimToWidth(font, body, dw - 10),
-                dx + 4, dy + 22, ArsenalScreenStyle.TEXT_FAINT, false);
+                dx + 4, dy + 11, ArsenalScreenStyle.TEXT, false);
     }
 
     private void renderList(GuiGraphics g, int mouseX, int mouseY) {
@@ -363,7 +352,7 @@ public class OverviewPanel extends ArsenalPanel {
     }
 
     private void renderDetail(GuiGraphics g, int dx, int dy, int dw) {
-        int maxY = y + h - ArsenalScreenStyle.BUTTON_H - 4;
+        int maxY = y + h - 34 - 4;
         if (dy + 10 > maxY) {
             configureBtn.visible = false;
             toggleBtn.visible = false;
@@ -411,7 +400,7 @@ public class OverviewPanel extends ArsenalPanel {
     }
 
     private int renderSignalDiagnostics(GuiGraphics g, int dx, int dy, int dw) {
-        int maxY = y + h - ArsenalScreenStyle.BUTTON_H - 4;
+        int maxY = y + h - 34 - 4;
         if (dy + 22 > maxY) {
             return dy;
         }

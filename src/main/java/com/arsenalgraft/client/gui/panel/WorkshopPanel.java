@@ -33,11 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * 工坊 - 改造的单一入口。左侧按路线/阶段分组列出全部模板(含路线目标与获得来源),
- * 右侧显示已装/可装详情 + 安装/配置/启停/卸载。合并了原改造库(Catalog)与机械/魔法
- * (Domain)的重叠能力:玩家只需要认这一个地方。
- */
+/** 工坊:改造的单一浏览与安装入口,按路线分组。 */
 public class WorkshopPanel extends ArsenalPanel {
 
     private static final int LEFT_W = 150;
@@ -191,11 +187,10 @@ public class WorkshopPanel extends ArsenalPanel {
                 ? "gui.arsenalgraft.status_active" : "gui.arsenalgraft.status_inactive");
         g.drawString(font, Component.translatable("gui.arsenalgraft.status", statusVal),
                 dx, dy + 24, mod.isActive() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.INACTIVE, false);
-        // 已装改造也显示信号链,让玩家装完就知道"它感知什么→做什么→付什么代价"。
         TemplateSummary summary = summaryFor(mod);
         int cy = dy + 36;
         if (summary != null) {
-            cy = renderSignalChain(g, summary, dx, cy, dw);
+            cy = com.arsenalgraft.client.gui.SignalChainCard.render(g, font, summary, dx, cy, dw);
         }
         for (String type : mod.getComponents().keySet()) {
             g.drawString(font, "- " + type, dx + 4, cy, ArsenalScreenStyle.TEXT_DIM, false);
@@ -205,7 +200,6 @@ public class WorkshopPanel extends ArsenalPanel {
                 dx, cy + 2, dw, ArsenalScreenStyle.ACCENT);
     }
 
-    /** 从模板摘要构造信号链数据(已装改造的 body 契约来自模板)。 */
     @Nullable
     private TemplateSummary summaryFor(InstalledModification mod) {
         TemplateSummary summary = ClientModificationCatalog.get(mod.getTemplateId());
@@ -222,108 +216,18 @@ public class WorkshopPanel extends ArsenalPanel {
                         Component.translatable(summary.slot().getTranslationKey())),
                 dx, dy + 12, ArsenalScreenStyle.TEXT_DIM, false);
         int cy = dy + 26;
-        // 信号链放最前:玩家第一眼看到"这个改造感知什么→做什么→付什么代价"。
-        cy = renderSignalChain(g, summary, dx, cy, dw);
+        cy = com.arsenalgraft.client.gui.SignalChainCard.render(g, font, summary, dx, cy, dw);
         for (String line : summary.description()) {
             for (var split : font.split(Component.literal(line), dw)) {
                 g.drawString(font, split, dx, cy, ArsenalScreenStyle.TEXT_DIM, false);
                 cy += 10;
             }
         }
-        // 路线目标(成长指引):描述之后,引导未来走向。
         cy = renderRouteGoals(g, summary, dx, cy, dw);
         cy = BodyProfilePanelSupport.renderProfile(g, font, summary.bodyProfile(), dx, cy + 2, dw,
                 ArsenalScreenStyle.ACCENT);
         cy = renderTemplateComponents(g, summary, dx, cy);
         renderMaterials(g, summary, dx, dw);
-    }
-
-    /**
-     * 把改造的 body 契约翻译成「感知→执行→代价→抑制」链,按行纵排。
-     * 关键区分:感知行只画 listens 里的感知信号(它响应什么),执行行只画 outputs 里的
-     * 动作信号(它触发什么),代价行画 outputs 里的压力(它付出什么),抑制行画调节。
-     * 这样玩家看到的是「它感知什么→它做什么→它付什么代价」,而不是一堆混排的信号名。
-     */
-    private int renderSignalChain(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
-        var profile = summary.bodyProfile();
-        if (!profile.hasLoadData()) {
-            return dy;
-        }
-        int cy = dy;
-        g.drawString(font, Component.translatable("gui.arsenalgraft.signal_chain"),
-                dx, cy, ArsenalScreenStyle.ACCENT, false);
-        cy += 10;
-
-        // listens → 输入侧;outputs → 输出侧
-        var listenSense = new java.util.ArrayList<BodySignal>();
-        var listenCost = new java.util.ArrayList<BodySignal>();
-        for (BodySignal s : profile.listens()) {
-            switch (com.arsenalgraft.client.gui.SignalIcons.role(s)) {
-                case SENSE -> listenSense.add(s);
-                case COST -> listenCost.add(s);
-                default -> {
-                }
-            }
-        }
-        var outputAction = new java.util.ArrayList<BodySignal>();
-        var outputCost = new java.util.ArrayList<BodySignal>();
-        var outputRelief = new java.util.ArrayList<BodySignal>();
-        for (BodySignal s : profile.outputs()) {
-            switch (com.arsenalgraft.client.gui.SignalIcons.role(s)) {
-                case ACTION -> outputAction.add(s);
-                case COST -> outputCost.add(s);
-                case RELIEF -> outputRelief.add(s);
-                default -> {
-                }
-            }
-        }
-        // 输入侧感知 + 输出侧代价合并成"感知→代价"首行(它感知威胁、它积累代价)
-        var sense = new java.util.ArrayList<BodySignal>(listenSense);
-        sense.addAll(listenCost);
-        var action = outputAction;
-        var cost = outputCost;
-        var relief = outputRelief;
-
-        int rowH = 11;
-        // 感知行
-        cy = drawChainRow(g, dx, cy, dw, "gui.arsenalgraft.chain_sense", sense);
-        // 执行行(有输出动作才画)
-        if (!action.isEmpty()) {
-            cy = drawChainRow(g, dx, cy + 1, dw, "gui.arsenalgraft.chain_action", action);
-        }
-        // 代价行
-        if (!cost.isEmpty()) {
-            cy = drawChainRow(g, dx, cy + 1, dw, "gui.arsenalgraft.chain_cost", cost);
-        }
-        // 抑制行
-        if (!relief.isEmpty()) {
-            cy = drawChainRow(g, dx, cy + 1, dw, "gui.arsenalgraft.chain_relief", relief);
-        }
-        if (sense.isEmpty() && action.isEmpty() && cost.isEmpty() && relief.isEmpty()) {
-            return dy; // 全部为空
-        }
-        return cy + 2;
-    }
-
-    /** 画一行链(标签 + 信号图标),超出宽度换行,返回下一行 y。 */
-    private int drawChainRow(GuiGraphics g, int dx, int dy, int dw, String labelKey,
-                             java.util.List<BodySignal> signals) {
-        int cx = dx;
-        int cy = dy;
-        g.drawString(font, Component.translatable(labelKey), cx, cy, ArsenalScreenStyle.TEXT_DIM, false);
-        cx += font.width(Component.translatable(labelKey)) + 3;
-        for (BodySignal signal : signals) {
-            if (cx + 8 > dx + dw) {
-                cx = dx;
-                cy += 11;
-                g.drawString(font, "·", cx, cy, ArsenalScreenStyle.TEXT_FAINT, false);
-                cx += 8;
-            }
-            int color = com.arsenalgraft.client.gui.SignalIcons.signalColor(signal);
-            g.drawString(font, com.arsenalgraft.client.gui.SignalIcons.glyph(signal), cx, cy, color, false);
-            cx += 8;
-        }
-        return cy;
     }
 
     private int renderRouteGoals(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {

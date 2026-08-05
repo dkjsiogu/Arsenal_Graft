@@ -136,6 +136,8 @@
   "gui.arsenalgraft.chain_action": "执行",
   "gui.arsenalgraft.chain_cost": "代价",
   "gui.arsenalgraft.chain_relief": "抑制",
+  "gui.arsenalgraft.chain_condition": "条件",
+  "gui.arsenalgraft.chain_result": "结果",
   "gui.arsenalgraft.chain_store": "储库/代价",
   "gui.arsenalgraft.signal_flow": "信号流(组合)",
   "feedback.arsenalgraft.parry": "格挡 · 吸收 %s",

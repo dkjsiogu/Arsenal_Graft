@@ -15,8 +15,8 @@
       "neural_capacity": 1,
       "structural_load": 2
     },
-    "listens": ["target_lock", "attack_request", "grip_state", "stored_impact"],
-    "outputs": ["free_limb", "secondary_attack", "heat"]
+    "listens": ["attack_request", "stored_impact"],
+    "outputs": ["secondary_attack", "heat"]
   },
   "components": [
     {
