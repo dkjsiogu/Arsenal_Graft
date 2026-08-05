@@ -66,6 +66,17 @@ class LanguageCoverageTest {
         assertTrue(en.containsAll(expected), () -> "en_us missing route guide keys: " + missing(expected, en));
     }
 
+    @Test
+    void everyBodySignalHasPlayerTranslationInBothLanguages() throws IOException {
+        Set<String> zh = languageKeys("zh_cn");
+        Set<String> en = languageKeys("en_us");
+        for (com.arsenalgraft.body.BodySignal signal : com.arsenalgraft.body.BodySignal.values()) {
+            String key = signal.translationKey();
+            assertTrue(zh.contains(key), () -> "zh_cn missing " + key);
+            assertTrue(en.contains(key), () -> "en_us missing " + key);
+        }
+    }
+
     private static Set<String> languageKeys(String language) throws IOException {
         Path file = ROOT.resolve("src/main/resources/assets/arsenalgraft/lang/" + language + ".json");
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {

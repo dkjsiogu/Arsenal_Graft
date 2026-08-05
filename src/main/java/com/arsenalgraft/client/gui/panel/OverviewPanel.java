@@ -5,6 +5,7 @@ import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.body.BodyHostProfile;
 import com.arsenalgraft.body.BodyLoadSnapshot;
+import com.arsenalgraft.body.ModificationBodyProfile;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.ClientModificationCatalog;
@@ -180,6 +181,9 @@ public class OverviewPanel extends ArsenalPanel {
         // 左侧列表
         renderList(g, mouseX, mouseY);
 
+        // 信号流:已装改造按 感知→执行→储库/代价 三列排,箭头连 output→listens。
+        renderSignalFlow(g, x + 4, y + 13, LEFT_W - 8);
+
         // 右侧：人体状态图 + 详情 + 下一步目标
         int rightX = x + LEFT_W + GAP;
         int rightW = w - LEFT_W - GAP;
@@ -194,6 +198,61 @@ public class OverviewPanel extends ArsenalPanel {
         int detailY = renderSignalDiagnostics(g, rightX, diagnosticsY, rightW) + 4;
         renderDetail(g, rightX, detailY, rightW);
         renderNextObjective(g, rightX, y + h - 34, rightW);
+    }
+
+    /**
+     * 信号流:把已装改造按 感知→执行→储库/代价 三列排成流程图,箭头连
+     * output→listens 的跨件喂给。让玩家一眼看懂"我这身改造怎么协同成链"。
+     */
+    private void renderSignalFlow(GuiGraphics g, int dx, int dy, int dw) {
+        List<InstalledModification> active = new ArrayList<>();
+        for (InstalledModification mod : mods) {
+            if (mod.isActive()) {
+                active.add(mod);
+            }
+        }
+        if (active.size() < 2) {
+            return; // 一两个改造画不出组合,留给详情链
+        }
+        // 按角色分组:感知 / 执行 / 储库与代价
+        var sense = new java.util.ArrayList<InstalledModification>();
+        var action = new java.util.ArrayList<InstalledModification>();
+        var store = new java.util.ArrayList<InstalledModification>();
+        for (InstalledModification mod : active) {
+            ModificationBodyProfile p = BodyProfilePanelSupport.profileFor(mod);
+            switch (p.role()) {
+                case SENSOR -> sense.add(mod);
+                case ACTUATOR, CONVERTER -> action.add(mod);
+                case RESERVOIR, GOVERNOR, SUPPORT -> store.add(mod);
+            }
+        }
+        if (sense.isEmpty() || action.isEmpty()) {
+            return; // 没有形成"感知→执行"闭环就不画,减少噪声
+        }
+        g.drawString(font, Component.translatable("gui.arsenalgraft.signal_flow"),
+                dx, dy, ArsenalScreenStyle.ACCENT, false);
+        int cy = dy + 10;
+        int col = dw / 3;
+        drawFlowColumn(g, dx, cy, "gui.arsenalgraft.chain_sense", sense, col);
+        drawFlowColumn(g, dx + col, cy, "gui.arsenalgraft.chain_action", action, col);
+        drawFlowColumn(g, dx + col * 2, cy, "gui.arsenalgraft.chain_store", store, col);
+        // 列间箭头
+        g.drawString(font, "→", dx + col - 4, cy + 2, ArsenalScreenStyle.TEXT_DIM, false);
+        g.drawString(font, "→", dx + col * 2 - 4, cy + 2, ArsenalScreenStyle.TEXT_DIM, false);
+    }
+
+    private void drawFlowColumn(GuiGraphics g, int dx, int dy, String labelKey,
+                                java.util.List<InstalledModification> column, int colW) {
+        g.drawString(font, Component.translatable(labelKey), dx, dy, ArsenalScreenStyle.TEXT_DIM, false);
+        int cy = dy + 10;
+        for (InstalledModification mod : column) {
+            if (cy > dy + 44) {
+                break;
+            }
+            String name = ClientTextUtil.trimToWidth(font, displayName(mod), colW - 4);
+            g.drawString(font, name, dx, cy, ArsenalScreenStyle.TEXT_FAINT, false);
+            cy += 10;
+        }
     }
 
     /** 目标清单卡片:显示当前进行中的「下一步」,全部完成则显示完成态。 */

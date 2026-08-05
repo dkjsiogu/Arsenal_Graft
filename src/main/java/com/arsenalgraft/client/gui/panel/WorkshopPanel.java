@@ -7,6 +7,7 @@ import com.arsenalgraft.api.TemplateRequirement;
 import com.arsenalgraft.api.TemplateSummary;
 import com.arsenalgraft.body.BodyHostProfile;
 import com.arsenalgraft.body.BodyLoadSnapshot;
+import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
@@ -207,6 +208,8 @@ public class WorkshopPanel extends ArsenalPanel {
         int cy = dy + 26;
         // 路线目标(成长指引)优先于描述,引导玩家理解这条路线在往哪走。
         cy = renderRouteGoals(g, summary, dx, cy, dw);
+        // 信号链:感知→执行→代价→抑制,一眼看懂这个改造"干什么、付什么代价"。
+        cy = renderSignalChain(g, summary, dx, cy, dw);
         for (String line : summary.description()) {
             for (var split : font.split(Component.literal(line), dw)) {
                 g.drawString(font, split, dx, cy, ArsenalScreenStyle.TEXT_DIM, false);
@@ -217,6 +220,74 @@ public class WorkshopPanel extends ArsenalPanel {
                 ArsenalScreenStyle.ACCENT);
         cy = renderTemplateComponents(g, summary, dx, cy);
         renderMaterials(g, summary, dx, dw);
+    }
+
+    /** 把改造的 body 契约翻译成一行「感知→执行→代价→抑制」图标链。 */
+    private int renderSignalChain(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
+        var profile = summary.bodyProfile();
+        if (!profile.hasLoadData()) {
+            return dy;
+        }
+        int cy = dy;
+        g.drawString(font, Component.translatable("gui.arsenalgraft.signal_chain"),
+                dx, cy, ArsenalScreenStyle.ACCENT, false);
+        cy += 10;
+
+        // 按链式角色分组收集信号
+        var sense = new java.util.ArrayList<BodySignal>();
+        var action = new java.util.ArrayList<BodySignal>();
+        var cost = new java.util.ArrayList<BodySignal>();
+        var relief = new java.util.ArrayList<BodySignal>();
+        var utility = new java.util.ArrayList<BodySignal>();
+        for (BodySignal s : profile.listens()) {
+            switch (com.arsenalgraft.client.gui.SignalIcons.role(s)) {
+                case SENSE -> sense.add(s);
+                case ACTION -> action.add(s);
+                case COST -> cost.add(s);
+                case RELIEF -> relief.add(s);
+                default -> utility.add(s);
+            }
+        }
+        for (BodySignal s : profile.outputs()) {
+            switch (com.arsenalgraft.client.gui.SignalIcons.role(s)) {
+                case SENSE -> sense.add(s);
+                case ACTION -> action.add(s);
+                case COST -> cost.add(s);
+                case RELIEF -> relief.add(s);
+                default -> utility.add(s);
+            }
+        }
+
+        int cx = dx;
+        cx = drawChainSegment(g, cx, cy, "gui.arsenalgraft.chain_sense", sense);
+        cx = drawChainSegment(g, cx, cy, "gui.arsenalgraft.chain_action", action);
+        cx = drawChainSegment(g, cx, cy, "gui.arsenalgraft.chain_cost", cost);
+        cx = drawChainSegment(g, cx, cy, "gui.arsenalgraft.chain_relief", relief);
+        if (cx == dx) {
+            return cy; // 全部为空
+        }
+        return cy + 12;
+    }
+
+    /** 画一段链(如 感知 ◎◎),返回下一个段落的 x。段空则不画并原样返回。 */
+    private int drawChainSegment(GuiGraphics g, int cx, int cy, String labelKey,
+                                 java.util.List<BodySignal> signals) {
+        if (signals.isEmpty()) {
+            return cx;
+        }
+        if (cx > 0) {
+            // 段间箭头
+            g.drawString(font, "→", cx, cy, ArsenalScreenStyle.TEXT_DIM, false);
+            cx += 8;
+        }
+        g.drawString(font, Component.translatable(labelKey), cx, cy, ArsenalScreenStyle.TEXT_DIM, false);
+        cx += font.width(Component.translatable(labelKey)) + 3;
+        for (BodySignal signal : signals) {
+            int color = com.arsenalgraft.client.gui.SignalIcons.signalColor(signal);
+            g.drawString(font, com.arsenalgraft.client.gui.SignalIcons.glyph(signal), cx, cy, color, false);
+            cx += 8;
+        }
+        return cx;
     }
 
     private int renderRouteGoals(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {

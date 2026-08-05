@@ -77,4 +77,9 @@ public final class ClientPayloadHandlers {
             hostsPanel.accept(packet);
         }
     }
+
+    /** 身体信号关键时刻事件 → 战斗浮字 + 音效。 */
+    public static void handleBodySignalEvent(com.arsenalgraft.network.BodySignalEventPacket packet) {
+        com.arsenalgraft.client.renderer.CombatFeedbackRenderer.accept(packet.kind(), packet.amount());
+    }
 }

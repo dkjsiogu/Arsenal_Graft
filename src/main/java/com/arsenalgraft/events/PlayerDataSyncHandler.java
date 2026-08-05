@@ -65,6 +65,7 @@ public class PlayerDataSyncHandler {
             BodyThreatPredictionHandler.cleanupPlayer(player.getUUID());
             PlayerBodySignalRuntime.cleanupPlayer(player.getUUID());
             com.arsenalgraft.skill.SkillShieldState.cleanup(player.getUUID());
+            com.arsenalgraft.body.OverheatNotifier.cleanup(player.getUUID());
             // 镇守仪式先落盘再卸载:进度可以等玩家回来，但抽空方块的原始状态丢了就还不回地形。
             RiftRitualRuntime.persistAndUnload(player);
             com.arsenalgraft.command.ArsenalCommands.cleanupPlayer(player.getUUID());
@@ -137,6 +138,7 @@ public class PlayerDataSyncHandler {
         // 护盾技能预算随服务器 tick 推进时长,到时自动清除。
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             com.arsenalgraft.skill.SkillShieldState.tick(player.getUUID());
+            com.arsenalgraft.body.OverheatNotifier.tick(player);
         }
     }
 

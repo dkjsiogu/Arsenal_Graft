@@ -35,6 +35,11 @@ public final class StoredImpactFollowUp {
             boolean[] didDamage = {false};
             MultiWeaponAttackHandler.runSecondaryAttack(player,
                     () -> didDamage[0] = hurtWithWindow(attacker, target, damage));
+            if (didDamage[0]) {
+                // 蓄能重击命中 → 战斗浮字(服务端事件)。
+                com.arsenalgraft.network.BodySignalEventPacket.send(player,
+                        com.arsenalgraft.network.BodySignalEventPacket.EventKind.STORED_IMPACT_ATTACK, damage);
+            }
             return didDamage[0];
         }
         return hurtWithWindow(attacker, target, damage);

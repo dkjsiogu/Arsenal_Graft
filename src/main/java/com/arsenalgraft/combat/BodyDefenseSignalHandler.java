@@ -61,6 +61,9 @@ public final class BodyDefenseSignalHandler {
             }
             PlayerBodySignalRuntime.logSnapshot(player,
                     projectile ? "shield_projectile_parry" : "shield_attack_parry");
+            // 格挡成功 → 战斗浮字(服务端事件)。
+            com.arsenalgraft.network.BodySignalEventPacket.send(player,
+                    com.arsenalgraft.network.BodySignalEventPacket.EventKind.PARRY, (float) absorbed);
         }
 
         // 护盾技能是独立的真实减伤层:在身体事件招架之后,再从剩余伤害里扣吸收预算。

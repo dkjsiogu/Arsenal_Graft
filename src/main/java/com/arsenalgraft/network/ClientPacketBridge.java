@@ -49,6 +49,10 @@ public final class ClientPacketBridge {
         invoke("handleOpenHostConfig", OpenHostConfigPacket.class, packet);
     }
 
+    public static void handleBodySignalEvent(BodySignalEventPacket packet) {
+        invoke("handleBodySignalEvent", BodySignalEventPacket.class, packet);
+    }
+
     private static <T> void invoke(String methodName, Class<T> packetType, T packet) {
         if (FMLEnvironment.dist != Dist.CLIENT) {
             return;

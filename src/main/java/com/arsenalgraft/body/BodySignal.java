@@ -55,6 +55,11 @@ public enum BodySignal {
         return lifecycle;
     }
 
+    /** 玩家可见的翻译键:body_signal.arsenalgraft.<id>,缺失时由 UI 回退到 id。 */
+    public String translationKey() {
+        return "body_signal.arsenalgraft." + id;
+    }
+
     public static BodySignal fromId(String id) {
         String normalized = id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
         for (BodySignal signal : values()) {

@@ -177,6 +177,13 @@ public class ArsenalNetwork {
                 RefreshHostConfigRequestPacket::handle
         );
 
+        // 身体信号关键时刻事件(服务端 → 客户端):格挡/蓄能重击/过热。
+        registrar.playToClient(
+                BodySignalEventPacket.TYPE,
+                BodySignalEventPacket.STREAM_CODEC,
+                BodySignalEventPacket::handle
+        );
+
         // 注册武器挥舞动画包（服务端→客户端）
         registrar.playToClient(
                 WeaponSwingPacket.TYPE,

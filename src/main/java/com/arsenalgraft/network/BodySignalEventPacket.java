@@ -1,0 +1,51 @@
+package com.arsenalgraft.network;
+
+import com.arsenalgraft.ArsenalGraft;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+/**
+ * 服务端 → 客户端:身体信号关键时刻的轻量事件通知。
+ *
+ * <p>信号黑板在服务端,纯客户端无法知道"刚才格挡成功/蓄了一次重击/过热了"。
+ * 这些是战斗手感的核心,所以服务端在关键时刻发一条事件,客户端弹浮字+音效。
+ * 事件很稀疏(格挡/蓄能重击/过热),不会刷屏。
+ */
+public record BodySignalEventPacket(EventKind kind, float amount) implements CustomPacketPayload {
+    public static final CustomPacketPayload.Type<BodySignalEventPacket> TYPE =
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "body_signal_event"));
+
+    public static final StreamCodec<FriendlyByteBuf, BodySignalEventPacket> STREAM_CODEC =
+            StreamCodec.of(BodySignalEventPacket::encode, BodySignalEventPacket::decode);
+
+    public enum EventKind {
+        PARRY,
+        STORED_IMPACT_ATTACK,
+        OVERHEAT
+    }
+
+    public static void send(net.minecraft.server.level.ServerPlayer player, EventKind kind, float amount) {
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new BodySignalEventPacket(kind, amount));
+    }
+
+    private static void encode(FriendlyByteBuf buf, BodySignalEventPacket packet) {
+        buf.writeEnum(packet.kind());
+        buf.writeFloat(packet.amount());
+    }
+
+    private static BodySignalEventPacket decode(FriendlyByteBuf buf) {
+        return new BodySignalEventPacket(buf.readEnum(EventKind.class), buf.readFloat());
+    }
+
+    @Override
+    public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    public static void handle(BodySignalEventPacket packet, IPayloadContext context) {
+        context.enqueueWork(() -> ClientPacketBridge.handleBodySignalEvent(packet));
+    }
+}
