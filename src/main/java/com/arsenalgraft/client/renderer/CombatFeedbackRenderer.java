@@ -8,7 +8,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.List;
 
 /**
@@ -19,6 +18,7 @@ import java.util.List;
  */
 public final class CombatFeedbackRenderer {
     private static final int LIFETIME_TICKS = 40;
+    private static final int STACK_GAP = 12;
     private static final List<Feedback> ACTIVE = new ArrayList<>();
 
     private record Feedback(String text, int color, long spawnedTick) {
@@ -73,27 +73,27 @@ public final class CombatFeedbackRenderer {
         }
     }
 
-    /** 每帧渲染飘浮字(屏幕中下方,向上飘散)。 */
+    /** 每帧渲染飘浮字(屏幕正中偏下,多条按出生顺序垂直错开,向上飘散避开准星)。 */
     public static void render(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null) {
             return;
         }
-        Iterator<Feedback> it = ACTIVE.iterator();
-        while (it.hasNext()) {
-            Feedback f = it.next();
-            if (f.expired()) {
-                it.remove();
-                continue;
-            }
+        // 清理过期
+        ACTIVE.removeIf(Feedback::expired);
+        // 按出生顺序排序,新的在下,往上堆叠
+        List<Feedback> ordered = new ArrayList<>(ACTIVE);
+        ordered.sort(java.util.Comparator.comparingLong(Feedback::spawnedTick));
+        int baseY = mc.getWindow().getGuiScaledHeight() / 2 + 52;
+        int screenW = mc.getWindow().getGuiScaledWidth();
+        int index = 0;
+        for (Feedback f : ordered) {
             float age = f.age();
             float alpha = 1.0F - Math.max(0.0F, age / LIFETIME_TICKS);
-            int screenW = mc.getWindow().getGuiScaledWidth();
-            int screenH = mc.getWindow().getGuiScaledHeight();
-            int x = screenW / 2;
-            int y = screenH / 2 + 40 - (int) (age * 1.2F);
+            int y = baseY - index * STACK_GAP - (int) (age * 1.2F);
             int color = withAlpha(f.color(), alpha);
-            g.drawString(mc.font, f.text(), x - mc.font.width(f.text()) / 2, y, color, false);
+            g.drawString(mc.font, f.text(), screenW / 2 - mc.font.width(f.text()) / 2, y, color, false);
+            index++;
         }
     }
 
