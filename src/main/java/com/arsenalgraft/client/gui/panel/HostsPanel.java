@@ -119,18 +119,16 @@ public class HostsPanel extends ArsenalPanel {
         ArsenalScreenStyle.drawListRow(g, rowX, rowY, rowW, PROTOCOL_ROW_H, selected, hovered,
                 selected ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT_DIM);
         int textX = rowX + 8;
-        g.drawString(font, Component.translatable(type.translationKey()),
-                textX, rowY + 3, selected ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM, false);
+        g.drawString(font, ClientTextUtil.trimToWidth(font,
+                        Component.translatable(type.translationKey()).getString(), rowW - 12),
+                textX, rowY + 2, selected ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM, false);
         String detail = Component.translatable("gui.arsenalgraft.host_capacity_line",
                 profile.capacity(BodyResource.NEURAL_CAPACITY),
                 profile.capacity(BodyResource.STRUCTURAL_LOAD),
                 profile.capacity(BodyResource.METABOLIC_LOAD),
                 profile.capacity(BodyResource.ARCANE_STABILITY)).getString();
-        g.drawString(font, ClientTextUtil.trimToWidth(font, detail, rowW - 60),
-                textX + 60, rowY + 3, ArsenalScreenStyle.TEXT_DIM, false);
-        g.drawString(font, Component.translatable("gui.arsenalgraft.host_control_line",
-                Component.translatable(profile.controlMode().translationKey())),
-                textX, rowY + 13, ArsenalScreenStyle.TEXT_FAINT, false);
+        g.drawString(font, ClientTextUtil.trimToWidth(font, detail, rowW - 12),
+                textX, rowY + 12, ArsenalScreenStyle.TEXT_FAINT, false);
     }
 
     private void renderDeploySection(GuiGraphics g, int mouseX, int mouseY) {
@@ -243,14 +241,17 @@ public class HostsPanel extends ArsenalPanel {
         if (button != 0) {
             return false;
         }
-        // 上半:自身协议
-        int rowY = y + 18;
-        for (BodyHostType type : PROTOCOL_ORDER) {
-            if (contains(mouseX, mouseY, x + 6, rowY, w - 12, PROTOCOL_ROW_H)) {
-                selectProtocol(type);
+        // 上半:自身协议(2×2 列,与渲染一致)
+        int colW = (w - 16) / PROTOCOL_COLS;
+        for (int i = 0; i < PROTOCOL_ORDER.length; i++) {
+            int col = i % PROTOCOL_COLS;
+            int row = i / PROTOCOL_COLS;
+            int rowX = x + 8 + col * colW;
+            int ry = y + 18 + row * (PROTOCOL_ROW_H + PROTOCOL_ROW_GAP);
+            if (contains(mouseX, mouseY, rowX, ry, colW, PROTOCOL_ROW_H)) {
+                selectProtocol(PROTOCOL_ORDER[i]);
                 return true;
             }
-            rowY += PROTOCOL_ROW_H + PROTOCOL_ROW_GAP;
         }
         // 下半:宿主列表
         int dy = y + DEPLOY_TOP + 6;

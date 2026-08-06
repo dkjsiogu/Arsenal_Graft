@@ -46,6 +46,7 @@ public class WorkshopPanel extends ArsenalPanel {
     private int scroll = 0;
     private int maxScroll = 0;
     private int detailScroll = 0;
+    private int detailMaxScroll = 0;
     private long catalogRevision = Long.MIN_VALUE;
     private int cachedListHeight = -1;
     private long materialCountTick = Long.MIN_VALUE;
@@ -178,12 +179,12 @@ public class WorkshopPanel extends ArsenalPanel {
             contentEnd = renderTemplateDetail(g, template, dx + 6, contentY + 6, dw - 12);
         }
         g.disableScissor();
-        // 内容超出视口才可滚动;detailScroll 上限 = 内容高度 - 视口
-        int maxScroll = Math.max(0, contentEnd - (contentY + detailH));
-        detailScroll = Math.max(0, Math.min(detailScroll, maxScroll));
-        if (maxScroll > 0) {
+        // 内容超出视口才可滚动;上限 = 内容高度 - 视口。缓存在 detailMaxScroll 供滚轮 clamp。
+        detailMaxScroll = Math.max(0, contentEnd - (contentY + detailH));
+        detailScroll = Math.max(0, Math.min(detailScroll, detailMaxScroll));
+        if (detailMaxScroll > 0) {
             int barH = Math.max(8, detailH * 4 / 10);
-            int barY = dy + (int) ((float) detailScroll / maxScroll * (detailH - barH));
+            int barY = dy + (int) ((float) detailScroll / detailMaxScroll * (detailH - barH));
             g.fill(dx + dw - 3, barY, dx + dw - 1, barY + barH, ArsenalScreenStyle.ACCENT_DIM);
         }
     }
@@ -383,7 +384,9 @@ public class WorkshopPanel extends ArsenalPanel {
         int detailH = h - ArsenalScreenStyle.BUTTON_H - 4;
         if (mouseX >= detailX && mouseX < detailX + detailW && mouseY >= y && mouseY < y + detailH) {
             // 与列表滚动一致:scrollY>0 = 滚轮向上 = 内容上移 = detailScroll 减小。
-            detailScroll = Math.max(0, detailScroll - (int) (scrollY * 12));
+            // 直接在滚轮侧 clamp 到 detailMaxScroll,避免到底后递增被 render 拉回造成抽搐。
+            detailScroll = Math.max(0, Math.min(detailMaxScroll,
+                    detailScroll - (int) (scrollY * 12)));
             return true;
         }
         return false;
