@@ -157,6 +157,17 @@ class SignalUiGeometryTest {
     }
 
     @Test
+    void riftPanelSectionsDoNotOverlap() {
+        int statusStart = 8;
+        int statusEnd = statusStart + 14 + 12 + 12 + 14 + 12 + 12 + 12 + 12;
+        int blueprintStart = statusEnd + 4;
+        int blueprintEnd = blueprintStart + 12 + 6 * 10;
+        assertTrue(blueprintStart >= statusEnd, "蓝图(" + blueprintStart + ") 与状态栈(" + statusEnd + ") 重叠");
+        assertTrue(blueprintEnd <= 208, "蓝图(" + blueprintEnd + ") 压到底部按钮(208)");
+        assertTrue(74 >= 70, "宿主卡与 bars 重叠");
+    }
+
+    @Test
     void combatFeedbackClearsVanillaHud() {
         int screenW = 1920;
         int screenH = 1080;

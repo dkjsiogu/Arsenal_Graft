@@ -92,11 +92,10 @@ public class RiftPanel extends ArsenalPanel {
 
         int rightX = RiftPanelLayout.rightColumnX(x);
         int rightW = RiftPanelLayout.rightColumnW(w);
-        drawStatusStack(g, state, x + 8, y + 8, RiftPanelLayout.STATUS_COLUMN_W);
+        int statusEnd = drawStatusStack(g, state, x + 8, y + 8, RiftPanelLayout.STATUS_COLUMN_W);
         drawBars(g, state, rightX, y + 8, rightW);
         drawHostsAndWarnings(g, state, rightX, RiftPanelLayout.hostCardY(y), rightW);
-        // 蓝图只占左侧列(状态栈下方),不占全宽,避开右侧宿主卡与底部按钮。
-        drawBlueprint(g, state, x + 8, y + RiftPanelLayout.HOST_CARD_Y_OFFSET, RiftPanelLayout.STATUS_COLUMN_W);
+        drawBlueprint(g, state, x + 8, statusEnd + 4, RiftPanelLayout.STATUS_COLUMN_W);
     }
 
     /** 据点布置蓝图:单列 6 行(左侧列 150px),列出每类外设坐标与已放/缺,不压底部按钮。 */
@@ -135,7 +134,7 @@ public class RiftPanel extends ArsenalPanel {
         return offset.getX() + "/" + offset.getY() + "/" + offset.getZ();
     }
 
-    private void drawStatusStack(GuiGraphics g, RiftRitualVisualState state, int sx, int sy, int sw) {
+    private int drawStatusStack(GuiGraphics g, RiftRitualVisualState state, int sx, int sy, int sw) {
         g.drawString(font, Component.translatable("gui.arsenalgraft.rift_status"),
                 sx, sy, state.primaryColor(), false);
         sy += 14;
@@ -152,27 +151,31 @@ public class RiftPanel extends ArsenalPanel {
         sy += 14;
         ArsenalScreenStyle.drawProgressBar(g, sx, sy, sw, 8, state.altarIntegrity(),
                 state.phase().dangerous() ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.OK);
+        sy += 12;
         g.drawString(font, Component.translatable("gui.arsenalgraft.rift_integrity",
                         percent(state.altarIntegrity())),
-                sx, sy + 12, ArsenalScreenStyle.TEXT_FAINT, false);
+                sx, sy, ArsenalScreenStyle.TEXT_FAINT, false);
+        sy += 12;
         RiftRitualStructure structure = state.structure();
         int structureColor = structure.completeStronghold() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER;
         g.drawString(font, Component.translatable("gui.arsenalgraft.rift_structure",
                         structure.footprintBlocks(), structure.connectedNodes()),
-                sx, sy + 24, structureColor, false);
+                sx, sy, structureColor, false);
+        sy += 12;
         g.drawString(font, Component.translatable("gui.arsenalgraft.rift_structure_nodes",
                         structure.pipelineNodes(), structure.boundaryNodes(),
                         structure.hostDeploymentNodes(), structure.maintenanceNodes(),
                         structure.stabilizerNodes()),
-                sx, sy + 36, ArsenalScreenStyle.TEXT_FAINT, false);
-        // 软数值摘要:让玩家看见外设在位数换来的实际倍率(抽取/威胁)。
+                sx, sy, ArsenalScreenStyle.TEXT_FAINT, false);
+        sy += 12;
         int tuningColor = structure.completeStronghold() ? ArsenalScreenStyle.OK
                 : structure.threatMultiplier() > 1.25F ? ArsenalScreenStyle.DANGER
                 : ArsenalScreenStyle.ACCENT;
         g.drawString(font, Component.translatable("gui.arsenalgraft.rift_structure_tuning",
                         Math.round(structure.extractionMultiplier() * 100.0F),
                         Math.round(structure.threatMultiplier() * 100.0F)),
-                sx, sy + 48, tuningColor, false);
+                sx, sy, tuningColor, false);
+        return sy + 12;
     }
 
     private void drawBars(GuiGraphics g, RiftRitualVisualState state, int bx, int by, int bw) {

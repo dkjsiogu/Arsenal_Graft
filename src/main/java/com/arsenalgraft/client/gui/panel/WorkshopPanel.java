@@ -168,10 +168,8 @@ public class WorkshopPanel extends ArsenalPanel {
                     dx + 6, dy + 6, ArsenalScreenStyle.TEXT_FAINT, false);
             return;
         }
-        // 滚动视口:内容从 dy - detailScroll 画;detailScroll 增大 = 内容上移露出下方。
         int contentY = dy - detailScroll;
         g.enableScissor(dx + 1, dy + 1, dx + dw - 1, dy + detailH - 1);
-        // 首屏直接显示改造详情(三段卡);负载条放在内容末尾,滚动才看到。
         int contentEnd;
         if (installed != null) {
             contentEnd = renderInstalledDetail(g, installed, dx + 6, contentY + 6, dw - 12);
@@ -179,7 +177,6 @@ public class WorkshopPanel extends ArsenalPanel {
             contentEnd = renderTemplateDetail(g, template, dx + 6, contentY + 6, dw - 12);
         }
         g.disableScissor();
-        // 内容超出视口才可滚动;上限 = 内容高度 - 视口。缓存在 detailMaxScroll 供滚轮 clamp。
         detailMaxScroll = Math.max(0, contentEnd - (contentY + detailH));
         detailScroll = Math.max(0, Math.min(detailScroll, detailMaxScroll));
         if (detailMaxScroll > 0) {
@@ -383,8 +380,6 @@ public class WorkshopPanel extends ArsenalPanel {
         int detailW = w - LEFT_W - GAP;
         int detailH = h - ArsenalScreenStyle.BUTTON_H - 4;
         if (mouseX >= detailX && mouseX < detailX + detailW && mouseY >= y && mouseY < y + detailH) {
-            // 与列表滚动一致:scrollY>0 = 滚轮向上 = 内容上移 = detailScroll 减小。
-            // 直接在滚轮侧 clamp 到 detailMaxScroll,避免到底后递增被 render 拉回造成抽搐。
             detailScroll = Math.max(0, Math.min(detailMaxScroll,
                     detailScroll - (int) (scrollY * 12)));
             return true;
