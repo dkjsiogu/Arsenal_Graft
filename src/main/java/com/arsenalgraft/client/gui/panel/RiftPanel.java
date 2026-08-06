@@ -92,52 +92,41 @@ public class RiftPanel extends ArsenalPanel {
 
         int rightX = RiftPanelLayout.rightColumnX(x);
         int rightW = RiftPanelLayout.rightColumnW(w);
-        int layoutTop = y + RiftPanelLayout.HOST_CARD_Y_OFFSET + RiftPanelLayout.HOST_CARD_H + 6;
         drawStatusStack(g, state, x + 8, y + 8, RiftPanelLayout.STATUS_COLUMN_W);
         drawBars(g, state, rightX, y + 8, rightW);
         drawHostsAndWarnings(g, state, rightX, RiftPanelLayout.hostCardY(y), rightW);
-        drawBlueprint(g, state, x + 8, layoutTop, w - 16);
+        // 蓝图只占左侧列(状态栈下方),不占全宽,避开右侧宿主卡与底部按钮。
+        drawBlueprint(g, state, x + 8, y + RiftPanelLayout.HOST_CARD_Y_OFFSET, RiftPanelLayout.STATUS_COLUMN_W);
     }
 
-    /** 据点布置蓝图:按 {@link RiftRitualStructureScanner} 的 OFFSETS 列出每类外设相对坐标与已放/缺。 */
+    /** 据点布置蓝图:单列 6 行(左侧列 150px),列出每类外设坐标与已放/缺,不压底部按钮。 */
     private void drawBlueprint(GuiGraphics g, RiftRitualVisualState state, int bx, int by, int bw) {
         RiftRitualStructure structure = state.structure();
         g.drawString(font, Component.translatable("gui.arsenalgraft.rift_blueprint"),
                 bx, by, ArsenalScreenStyle.ACCENT, false);
         int cy = by + 12;
-        if (structure.completeStronghold()) {
-            g.drawString(font, Component.translatable("gui.arsenalgraft.rift_blueprint_complete"),
-                    bx + 120, by, ArsenalScreenStyle.OK, false);
-        }
-        g.drawString(font, blueprintLine("gui.arsenalgraft.rift_blueprint_vessel",
-                        "rift_vessel", pos(RiftRitualStructureScanner.VESSEL_OFFSETS[0]),
-                        structure.vesselNodes(), 1),
-                bx + 4, cy, structure.vesselNodes() >= 1 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
-        cy += 10;
-        g.drawString(font, blueprintLine("gui.arsenalgraft.rift_blueprint_pipe",
-                        "rift_pipeline_node", "±1/0/0, 0/0/±1", structure.pipelineNodes(), 4),
-                bx + 4, cy, structure.pipelineNodes() >= 4 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
-        cy += 10;
-        g.drawString(font, blueprintLine("gui.arsenalgraft.rift_blueprint_boundary",
-                        "rift_boundary_pylon", "±2/0/±2", structure.boundaryNodes(), 4),
-                bx + 4, cy, structure.boundaryNodes() >= 4 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
-        cy += 10;
-        g.drawString(font, blueprintLine("gui.arsenalgraft.rift_blueprint_host",
-                        "rift_host_deployment_node", "0/0/±3", structure.hostDeploymentNodes(), 2),
-                bx + 4, cy, structure.hostDeploymentNodes() >= 2 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
-        cy += 10;
-        g.drawString(font, blueprintLine("gui.arsenalgraft.rift_blueprint_maintenance",
-                        "rift_maintenance_table", pos(RiftRitualStructureScanner.MAINTENANCE_OFFSETS[0]),
-                        structure.maintenanceNodes(), 1),
-                bx + 4, cy, structure.maintenanceNodes() >= 1 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
-        cy += 10;
-        g.drawString(font, blueprintLine("gui.arsenalgraft.rift_blueprint_stabilizer",
-                        "rift_stabilizer_node", pos(RiftRitualStructureScanner.STABILIZER_OFFSETS[0]),
-                        structure.stabilizerNodes(), 1),
-                bx + 4, cy, structure.stabilizerNodes() >= 1 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
+        cy = drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_vessel",
+                pos(RiftRitualStructureScanner.VESSEL_OFFSETS[0]), structure.vesselNodes(), 1);
+        cy = drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_pipe",
+                "±1/0,0/±1", structure.pipelineNodes(), 4);
+        cy = drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_boundary",
+                "±2/±2", structure.boundaryNodes(), 4);
+        cy = drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_host",
+                "0/±3", structure.hostDeploymentNodes(), 2);
+        cy = drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_maintenance",
+                pos(RiftRitualStructureScanner.MAINTENANCE_OFFSETS[0]), structure.maintenanceNodes(), 1);
+        drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_stabilizer",
+                pos(RiftRitualStructureScanner.STABILIZER_OFFSETS[0]), structure.stabilizerNodes(), 1);
     }
 
-    private String blueprintLine(String key, String block, String relPos, int have, int need) {
+    private int drawBlueprintLine(GuiGraphics g, int bx, int by, int bw, String key,
+                                  String relPos, int have, int need) {
+        int color = have >= need ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER;
+        g.drawString(font, blueprintLine(key, relPos, have, need), bx, by, color, false);
+        return by + 10;
+    }
+
+    private String blueprintLine(String key, String relPos, int have, int need) {
         return Component.translatable(key,
                 Component.literal(relPos), have, need).getString();
     }

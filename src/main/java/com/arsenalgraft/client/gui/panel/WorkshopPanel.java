@@ -45,6 +45,7 @@ public class WorkshopPanel extends ArsenalPanel {
     private ResourceLocation selectedTemplateId;
     private int scroll = 0;
     private int maxScroll = 0;
+    private int detailScroll = 0;
     private long catalogRevision = Long.MIN_VALUE;
     private int cachedListHeight = -1;
     private long materialCountTick = Long.MIN_VALUE;
@@ -157,7 +158,8 @@ public class WorkshopPanel extends ArsenalPanel {
     }
 
     private void renderDetail(GuiGraphics g, int dx, int dy, int dw) {
-        ArsenalScreenStyle.drawInset(g, dx, dy, dw, h - ArsenalScreenStyle.BUTTON_H - 4);
+        int detailH = h - ArsenalScreenStyle.BUTTON_H - 4;
+        ArsenalScreenStyle.drawInset(g, dx, dy, dw, detailH);
         InstalledModification installed = selectedInstalled();
         TemplateSummary template = selectedTemplate();
         if (installed == null && template == null) {
@@ -165,39 +167,45 @@ public class WorkshopPanel extends ArsenalPanel {
                     dx + 6, dy + 6, ArsenalScreenStyle.TEXT_FAINT, false);
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        BodyHostProfile host = BodyProfilePanelSupport.selectedHostProfile();
-        BodyLoadSnapshot snapshot = BodyProfilePanelSupport.loadSnapshot(allInstalled(), host);
-        int loadBottom = BodyProfilePanelSupport.renderLoad(g, font, dx + 6, dy + 6, dw - 12, snapshot, host);
-        ArsenalScreenStyle.drawSeparator(g, dx + 6, loadBottom + 2, dw - 12);
-        int detailY = loadBottom + 10;
+        // 滚动视口:内容从 dy - detailScroll 画;detailScroll 增大 = 内容上移露出下方。
+        int contentY = dy - detailScroll;
+        g.enableScissor(dx + 1, dy + 1, dx + dw - 1, dy + detailH - 1);
+        // 首屏直接显示改造详情(三段卡);负载条放在内容末尾,滚动才看到。
+        int contentEnd;
         if (installed != null) {
-            renderInstalledDetail(g, installed, dx + 6, detailY, dw - 12);
+            contentEnd = renderInstalledDetail(g, installed, dx + 6, contentY + 6, dw - 12);
         } else {
-            renderTemplateDetail(g, template, dx + 6, detailY, dw - 12);
+            contentEnd = renderTemplateDetail(g, template, dx + 6, contentY + 6, dw - 12);
+        }
+        g.disableScissor();
+        // 内容超出视口才可滚动;detailScroll 上限 = 内容高度 - 视口
+        int maxScroll = Math.max(0, contentEnd - (contentY + detailH));
+        detailScroll = Math.max(0, Math.min(detailScroll, maxScroll));
+        if (maxScroll > 0) {
+            int barH = Math.max(8, detailH * 4 / 10);
+            int barY = dy + (int) ((float) detailScroll / maxScroll * (detailH - barH));
+            g.fill(dx + dw - 3, barY, dx + dw - 1, barY + barH, ArsenalScreenStyle.ACCENT_DIM);
         }
     }
 
-    private void renderInstalledDetail(GuiGraphics g, InstalledModification mod, int dx, int dy, int dw) {
-        g.drawString(font, ClientTextUtil.trimToWidth(font, displayName(mod), dw), dx, dy, ArsenalScreenStyle.TEXT, false);
+    private int renderInstalledDetail(GuiGraphics g, InstalledModification mod, int dx, int dy, int dw) {
+        int cy = dy;
+        g.drawString(font, ClientTextUtil.trimToWidth(font, displayName(mod), dw), dx, cy, ArsenalScreenStyle.TEXT, false);
+        cy += 12;
         g.drawString(font, Component.translatable("gui.arsenalgraft.slot_type",
                         Component.translatable(mod.getSlotType().getTranslationKey())),
-                dx, dy + 12, ArsenalScreenStyle.TEXT_DIM, false);
+                dx, cy, ArsenalScreenStyle.TEXT_DIM, false);
+        cy += 12;
         Component statusVal = Component.translatable(mod.isActive()
                 ? "gui.arsenalgraft.status_active" : "gui.arsenalgraft.status_inactive");
         g.drawString(font, Component.translatable("gui.arsenalgraft.status", statusVal),
-                dx, dy + 24, mod.isActive() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.INACTIVE, false);
+                dx, cy, mod.isActive() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.INACTIVE, false);
+        cy += 12;
         TemplateSummary summary = summaryFor(mod);
-        int cy = dy + 36;
         if (summary != null) {
             cy = com.arsenalgraft.client.gui.SignalChainCard.render(g, font, summary, dx, cy, dw);
         }
-        for (String type : mod.getComponents().keySet()) {
-            g.drawString(font, "- " + type, dx + 4, cy, ArsenalScreenStyle.TEXT_DIM, false);
-            cy += 10;
-        }
-        BodyProfilePanelSupport.renderProfile(g, font, BodyProfilePanelSupport.profileFor(mod),
-                dx, cy + 2, dw, ArsenalScreenStyle.ACCENT);
+        return cy;
     }
 
     @Nullable
@@ -210,12 +218,14 @@ public class WorkshopPanel extends ArsenalPanel {
         return template == null ? null : TemplateSummary.from(template);
     }
 
-    private void renderTemplateDetail(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
-        g.drawString(font, ClientTextUtil.trimToWidth(font, summary.name(), dw), dx, dy, ArsenalScreenStyle.TEXT, false);
+    private int renderTemplateDetail(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
+        int cy = dy;
+        g.drawString(font, ClientTextUtil.trimToWidth(font, summary.name(), dw), dx, cy, ArsenalScreenStyle.TEXT, false);
+        cy += 12;
         g.drawString(font, Component.translatable("gui.arsenalgraft.slot_type",
                         Component.translatable(summary.slot().getTranslationKey())),
-                dx, dy + 12, ArsenalScreenStyle.TEXT_DIM, false);
-        int cy = dy + 26;
+                dx, cy, ArsenalScreenStyle.TEXT_DIM, false);
+        cy += 14;
         cy = com.arsenalgraft.client.gui.SignalChainCard.render(g, font, summary, dx, cy, dw);
         for (String line : summary.description()) {
             for (var split : font.split(Component.literal(line), dw)) {
@@ -224,10 +234,8 @@ public class WorkshopPanel extends ArsenalPanel {
             }
         }
         cy = renderRouteGoals(g, summary, dx, cy, dw);
-        cy = BodyProfilePanelSupport.renderProfile(g, font, summary.bodyProfile(), dx, cy + 2, dw,
-                ArsenalScreenStyle.ACCENT);
-        cy = renderTemplateComponents(g, summary, dx, cy);
-        renderMaterials(g, summary, dx, dw);
+        cy = renderMaterials(g, summary, dx, cy, dw);
+        return cy;
     }
 
     private int renderRouteGoals(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
@@ -253,27 +261,13 @@ public class WorkshopPanel extends ArsenalPanel {
         return ly + 10;
     }
 
-    private int renderTemplateComponents(GuiGraphics g, TemplateSummary summary, int dx, int cy) {
-        if (summary.componentTypes().isEmpty()) {
-            return cy;
-        }
-        g.drawString(font, Component.translatable("gui.arsenalgraft.components"), dx, cy, ArsenalScreenStyle.ACCENT, false);
-        cy += 10;
-        for (String type : summary.componentTypes()) {
-            g.drawString(font, "- " + type, dx + 4, cy, ArsenalScreenStyle.TEXT_DIM, false);
-            cy += 10;
-        }
-        return cy;
-    }
 
-    private void renderMaterials(GuiGraphics g, TemplateSummary summary, int dx, int dw) {
+    private int renderMaterials(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
         Minecraft mc = Minecraft.getInstance();
         boolean creative = mc.player != null && mc.player.isCreative();
         int grafts = cachedCount(ArsenalGraft.GRAFT.get());
         boolean modsOk = summary.hasRequiredMods();
-        int materialLines = 1 + summary.requirements().size() + (modsOk ? 0 : 1);
-        int costY = y + h - ArsenalScreenStyle.BUTTON_H - 14 - materialLines * 10;
-
+        int costY = dy;
         g.drawString(font, Component.translatable("gui.arsenalgraft.materials"), dx, costY, ArsenalScreenStyle.ACCENT, false);
         costY += 10;
         boolean chipOk = creative || grafts >= summary.chipCost();
@@ -291,6 +285,7 @@ public class WorkshopPanel extends ArsenalPanel {
             g.drawString(font, Component.translatable("tooltip.arsenalgraft.requires_mods", summary.missingRequiredMods()),
                     dx + 4, costY, ArsenalScreenStyle.DANGER, false);
         }
+        return costY;
     }
 
     private void updateButtons() {
@@ -383,6 +378,14 @@ public class WorkshopPanel extends ArsenalPanel {
             scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (scrollY * 12)));
             return true;
         }
+        int detailX = x + LEFT_W + GAP;
+        int detailW = w - LEFT_W - GAP;
+        int detailH = h - ArsenalScreenStyle.BUTTON_H - 4;
+        if (mouseX >= detailX && mouseX < detailX + detailW && mouseY >= y && mouseY < y + detailH) {
+            // 与列表滚动一致:scrollY>0 = 滚轮向上 = 内容上移 = detailScroll 减小。
+            detailScroll = Math.max(0, detailScroll - (int) (scrollY * 12));
+            return true;
+        }
         return false;
     }
 
@@ -423,14 +426,6 @@ public class WorkshopPanel extends ArsenalPanel {
         return selectedTemplateId == null ? null : ClientModificationCatalog.get(selectedTemplateId);
     }
 
-    private List<InstalledModification> allInstalled() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return List.of();
-        }
-        PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        return new ArrayList<>(data.getAllModifications());
-    }
 
     private String displayName(InstalledModification mod) {
         ModificationTemplate template = mod.getTemplate();
@@ -439,11 +434,15 @@ public class WorkshopPanel extends ArsenalPanel {
     }
 
     private String materialLine(String itemKey, int need, int have) {
-        return Component.translatable(itemKey).getString() + "  " + have + " / " + need;
+        return trim(Component.translatable(itemKey).getString() + "  " + have + " / " + need, 176);
     }
 
     private String materialLine(ResourceLocation itemId, int need, int have) {
-        return itemName(itemId) + "  " + have + " / " + need;
+        return trim(itemName(itemId) + "  " + have + " / " + need, 176);
+    }
+
+    private String trim(String text, int maxW) {
+        return com.arsenalgraft.client.gui.ClientTextUtil.trimToWidth(font, text, Math.max(8, maxW));
     }
 
     private String itemName(ResourceLocation itemId) {

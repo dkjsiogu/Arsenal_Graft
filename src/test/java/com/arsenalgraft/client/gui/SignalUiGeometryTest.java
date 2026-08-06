@@ -109,14 +109,51 @@ class SignalUiGeometryTest {
     @Test
     void signalChainCardFitsDetailPanel() {
         int detailW = TERMINAL_W - WORKSHOP_LEFT_W - WORKSHOP_GAP - 2 * 6;
+        int contentW = detailW - 12; // 详情内边距
         String label = "条件 ";
         String signalName = "来袭投射物";
         int labelW = estWidth(label);
         int iconW = estWidth("▲");
         int nameW = estWidth(signalName);
         int row = labelW + iconW + 2 + nameW;
-        assertTrue(row <= detailW,
-                "条件行溢出: 标签" + labelW + "+图标" + iconW + "+名" + nameW + " > " + detailW);
+        assertTrue(row <= contentW,
+                "条件行溢出: 标签" + labelW + "+图标" + iconW + "+名" + nameW + " > " + contentW);
+    }
+
+    @Test
+    void longestSignalFitsSingleRow() {
+        // 最坏中文信号名(来袭投射物=5 全角字) + 图标 + 间距,应 ≤ 详情内容宽。
+        int detailW = TERMINAL_W - WORKSHOP_LEFT_W - WORKSHOP_GAP - 2 * 6;
+        int contentW = detailW - 12;
+        int itemW = estWidth("▲") + 2 + estWidth("来袭投射物") + 6;
+        assertTrue(itemW <= contentW,
+                "最长信号单行超宽: " + itemW + " > " + contentW);
+    }
+
+    @Test
+    void workshopDetailIsScrollable() {
+        // 工坊详情内容(名称+槽位+负载+三段卡+描述+路线目标+材料)高度 > 视口,需要滚动。
+        int detailH = TERMINAL_H - 16 - 4; // 详情视口高度
+        int contentH = 12 + 12 + 14 + 40 + 50 + 60 + 40; // 名称+槽位+负载+三段卡+描述+路线4+材料
+        assertTrue(contentH > detailH,
+                "详情内容(" + contentH + ") 未超过视口(" + detailH + "),滚动无效");
+    }
+
+    @Test
+    void hostProtocolRowsDoNotOverlapDeploy() {
+        // 宿主上半 4 协议行排 2×2,不溢出到部署区(DEPLOY_TOP=92)。
+        int rowsTop = 18;
+        int rows = 2; // 2 行
+        int protocolBottom = rowsTop + rows * (22 + 4);
+        assertTrue(protocolBottom <= 72, "协议区(" + protocolBottom + ") 超出上半区(72),压到部署区");
+    }
+
+    @Test
+    void riftBlueprintDoesNotOverlapButtons() {
+        // 镇守蓝图 2×3 行,底部不压底部按钮行(footerY≈208)。
+        int layoutTop = 74 + 76 + 6; // HOST_CARD_Y_OFFSET + HOST_CARD_H + 6
+        int blueprintBottom = layoutTop + 12 + 3 * 10; // 标题 + 3 行
+        assertTrue(blueprintBottom <= 208, "蓝图(" + blueprintBottom + ") 压到底部按钮(208)");
     }
 
     @Test

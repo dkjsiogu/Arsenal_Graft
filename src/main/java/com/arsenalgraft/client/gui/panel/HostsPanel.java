@@ -41,6 +41,8 @@ public class HostsPanel extends ArsenalPanel {
     };
     private static final int PROTOCOL_ROW_H = 22;
     private static final int PROTOCOL_ROW_GAP = 4;
+    /** 协议行排 2 列,4 个类型 2×2,上半区(高 72)放得下。 */
+    private static final int PROTOCOL_COLS = 2;
 
     // 部署宿主区
     private static final int LEFT_W = 148;
@@ -94,10 +96,15 @@ public class HostsPanel extends ArsenalPanel {
         g.drawString(font, Component.translatable("gui.arsenalgraft.selected_host",
                 Component.translatable(selected.translationKey())), x + 120, y + 4,
                 ArsenalScreenStyle.TEXT_DIM, false);
+        int colW = (w - 16) / PROTOCOL_COLS;
         int rowY = y + 18;
-        for (BodyHostType type : PROTOCOL_ORDER) {
-            renderProtocolRow(g, mouseX, mouseY, type, rowY, type == selected);
-            rowY += PROTOCOL_ROW_H + PROTOCOL_ROW_GAP;
+        for (int i = 0; i < PROTOCOL_ORDER.length; i++) {
+            BodyHostType type = PROTOCOL_ORDER[i];
+            int col = i % PROTOCOL_COLS;
+            int row = i / PROTOCOL_COLS;
+            int rowX = x + 8 + col * colW;
+            int ry = y + 18 + row * (PROTOCOL_ROW_H + PROTOCOL_ROW_GAP);
+            renderProtocolRow(g, mouseX, mouseY, type, rowX, ry, colW, type == selected);
         }
         ArsenalScreenStyle.drawSeparator(g, x + 8, y + 74, w - 16);
 
@@ -106,11 +113,9 @@ public class HostsPanel extends ArsenalPanel {
     }
 
     private void renderProtocolRow(GuiGraphics g, int mouseX, int mouseY, BodyHostType type,
-                                   int rowY, boolean selected) {
+                                   int rowX, int rowY, int rowW, boolean selected) {
         BodyHostProfile profile = BodyHostProfile.forType(type);
-        boolean hovered = contains(mouseX, mouseY, x + 6, rowY, w - 12, PROTOCOL_ROW_H);
-        int rowX = x + 6;
-        int rowW = w - 12;
+        boolean hovered = contains(mouseX, mouseY, rowX, rowY, rowW, PROTOCOL_ROW_H);
         ArsenalScreenStyle.drawListRow(g, rowX, rowY, rowW, PROTOCOL_ROW_H, selected, hovered,
                 selected ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT_DIM);
         int textX = rowX + 8;

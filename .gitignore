@@ -39,3 +39,6 @@ output/
 
 # 本地工作环境痕迹
 .workbuddy/
+
+# 编译产物
+bin/

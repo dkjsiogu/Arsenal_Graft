@@ -254,11 +254,13 @@ public class OverviewPanel extends ArsenalPanel {
     private void renderNextObjective(GuiGraphics g, int dx, int dy, int dw) {
         int boxH = 18;
         ArsenalScreenStyle.drawInset(g, dx, dy, dw, boxH);
-        g.drawString(font, Component.translatable("gui.arsenalgraft.next_objective"),
-                dx + 4, dy + 2, ArsenalScreenStyle.ACCENT, false);
+        // "下一步:" + 标题 单行,标题限宽不超出框。
+        String prefix = Component.translatable("gui.arsenalgraft.next_objective").getString() + " ";
         String title = com.arsenalgraft.client.guidance.GuidedObjectives.currentTitle();
-        g.drawString(font, ClientTextUtil.trimToWidth(font, title, dw - 10),
-                dx + 4, dy + 11, ArsenalScreenStyle.TEXT, false);
+        g.drawString(font, prefix, dx + 4, dy + 5, ArsenalScreenStyle.ACCENT, false);
+        int titleX = dx + 4 + font.width(prefix);
+        g.drawString(font, ClientTextUtil.trimToWidth(font, title, dw - font.width(prefix) - 10),
+                titleX, dy + 5, ArsenalScreenStyle.TEXT, false);
     }
 
     private void renderList(GuiGraphics g, int mouseX, int mouseY) {

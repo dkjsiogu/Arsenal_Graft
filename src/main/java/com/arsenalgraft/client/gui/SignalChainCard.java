@@ -54,19 +54,21 @@ public final class SignalChainCard {
         String label = Component.translatable(labelKey).getString() + " ";
         g.drawString(font, label, x, y, ArsenalScreenStyle.TEXT_DIM, false);
         int cx = x + font.width(label);
+        int rowEndX = x + maxW;
         for (BodySignal s : signals) {
             String name = Component.translatable(s.translationKey()).getString();
-            int color = SignalIcons.signalColor(s);
-            int w = font.width(name);
-            if (cx + w > x + maxW) {
-                cx = x + font.width(label);
-                y += 10;
+            String clipped = trim(font, name, 40);
+            int itemW = font.width(SignalIcons.glyph(s)) + 2 + font.width(clipped) + 6;
+            // 每个信号独立检查:超宽就换行,换行后从框左边开始,保证不溢出。
+            if (cx + itemW > rowEndX) {
                 cx = x + 4;
+                y += 10;
             }
-            g.drawString(font, SignalIcons.glyph(s) + " ", cx, y, color, false);
+            int color = SignalIcons.signalColor(s);
+            g.drawString(font, SignalIcons.glyph(s), cx, y, color, false);
             cx += font.width(SignalIcons.glyph(s)) + 2;
-            g.drawString(font, trim(font, name, 40), cx, y, color, false);
-            cx += Math.min(font.width(name), 40) + 6;
+            g.drawString(font, clipped, cx, y, color, false);
+            cx += font.width(clipped) + 6;
         }
         return y + 10;
     }
