@@ -177,7 +177,9 @@ public class WorkshopPanel extends ArsenalPanel {
             contentEnd = renderTemplateDetail(g, template, dx + 6, contentY + 6, dw - 12);
         }
         g.disableScissor();
-        detailMaxScroll = Math.max(0, contentEnd - (contentY + detailH));
+        // 视口下边界:预留滚动条宽度。
+        int viewBottom = contentY + detailH;
+        detailMaxScroll = Math.max(0, contentEnd - viewBottom);
         detailScroll = Math.max(0, Math.min(detailScroll, detailMaxScroll));
         if (detailMaxScroll > 0) {
             int barH = Math.max(8, detailH * 4 / 10);
@@ -198,10 +200,13 @@ public class WorkshopPanel extends ArsenalPanel {
                 ? "gui.arsenalgraft.status_active" : "gui.arsenalgraft.status_inactive");
         g.drawString(font, Component.translatable("gui.arsenalgraft.status", statusVal),
                 dx, cy, mod.isActive() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.INACTIVE, false);
-        cy += 12;
+        cy += 14;
         TemplateSummary summary = summaryFor(mod);
         if (summary != null) {
-            cy = com.arsenalgraft.client.gui.SignalChainCard.render(g, font, summary, dx, cy, dw);
+            int chainEnd = com.arsenalgraft.client.gui.SignalChainCard.render(g, font, summary, dx, cy, dw);
+            if (chainEnd > cy) {
+                cy = chainEnd + 6;
+            }
         }
         return cy;
     }
@@ -216,33 +221,57 @@ public class WorkshopPanel extends ArsenalPanel {
         return template == null ? null : TemplateSummary.from(template);
     }
 
+    /**
+     * 模板详情:分区卡片布局。头部(名称+槽位) → 契约链 → 效果 → 路线目标 → 材料。
+     * 每个区块用强调色小节标题 + 区块间距,不再挤成一坨灰字。
+     */
     private int renderTemplateDetail(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
         int cy = dy;
+
+        // 头部:名称 + 槽位,单独一块,与下方内容分隔。
         g.drawString(font, ClientTextUtil.trimToWidth(font, summary.name(), dw), dx, cy, ArsenalScreenStyle.TEXT, false);
         cy += 12;
         g.drawString(font, Component.translatable("gui.arsenalgraft.slot_type",
                         Component.translatable(summary.slot().getTranslationKey())),
                 dx, cy, ArsenalScreenStyle.TEXT_DIM, false);
         cy += 14;
-        cy = com.arsenalgraft.client.gui.SignalChainCard.render(g, font, summary, dx, cy, dw);
-        for (String line : summary.description()) {
-            for (var split : font.split(Component.literal(line), dw)) {
-                g.drawString(font, split, dx, cy, ArsenalScreenStyle.TEXT_DIM, false);
-                cy += 10;
-            }
+
+        // 信号契约(条件→结果→代价)。
+        int chainEnd = com.arsenalgraft.client.gui.SignalChainCard.render(g, font, summary, dx, cy, dw);
+        if (chainEnd > cy) {
+            cy = chainEnd + 6;
         }
+
+        // 效果描述。
+        if (!summary.description().isEmpty()) {
+            cy = renderSectionTitle(g, dx, cy, dw, "gui.arsenalgraft.detail_description");
+            for (String line : summary.description()) {
+                for (var split : font.split(Component.literal(line), dw)) {
+                    g.drawString(font, split, dx, cy, ArsenalScreenStyle.TEXT_DIM, false);
+                    cy += 10;
+                }
+            }
+            cy += 6;
+        }
+
         cy = renderRouteGoals(g, summary, dx, cy, dw);
         cy = renderMaterials(g, summary, dx, cy, dw);
         return cy;
+    }
+
+    /** 区块小节标题:强调色小字 + 1px 下划线,把内容块从上一块分隔开。 */
+    private int renderSectionTitle(GuiGraphics g, int dx, int dy, int dw, String key) {
+        g.drawString(font, Component.translatable(key), dx, dy, ArsenalScreenStyle.ACCENT, false);
+        ArsenalScreenStyle.hLine(g, dx, dy + 11, Math.min(dw, 64), ArsenalScreenStyle.LINE);
+        return dy + 16;
     }
 
     private int renderRouteGoals(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
         if (!BodyRouteGuide.hasGoals(summary.bodyProfile().route())) {
             return dy;
         }
-        g.drawString(font, Component.translatable("gui.arsenalgraft.route_goals"),
-                dx, dy, ArsenalScreenStyle.ACCENT, false);
-        int ly = dy + 10;
+        dy = renderSectionTitle(g, dx, dy, dw, "gui.arsenalgraft.route_goals");
+        int ly = dy;
         for (BodyStage stage : BodyRouteGuide.GOAL_STAGES) {
             Component line = Component.translatable("gui.arsenalgraft.route_goal_line",
                     Component.translatable(stage.translationKey()),
@@ -256,7 +285,7 @@ public class WorkshopPanel extends ArsenalPanel {
                         summary.bodyProfile().route(), summary.bodyProfile().stage())));
         g.drawString(font, ClientTextUtil.trimToWidth(font, acquisition.getString(), dw),
                 dx, ly, ArsenalScreenStyle.TEXT_DIM, false);
-        return ly + 10;
+        return ly + 12;
     }
 
 
@@ -265,9 +294,8 @@ public class WorkshopPanel extends ArsenalPanel {
         boolean creative = mc.player != null && mc.player.isCreative();
         int grafts = cachedCount(ArsenalGraft.GRAFT.get());
         boolean modsOk = summary.hasRequiredMods();
+        dy = renderSectionTitle(g, dx, dy, dw, "gui.arsenalgraft.materials");
         int costY = dy;
-        g.drawString(font, Component.translatable("gui.arsenalgraft.materials"), dx, costY, ArsenalScreenStyle.ACCENT, false);
-        costY += 10;
         boolean chipOk = creative || grafts >= summary.chipCost();
         g.drawString(font, materialLine("item.arsenalgraft.graft", summary.chipCost(), grafts),
                 dx + 4, costY, chipOk ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);

@@ -186,6 +186,8 @@
   "gui.arsenalgraft.select_magic_modification": "Select a magic graft to view details",
   "gui.arsenalgraft.catalog_empty": "Catalog is empty",
   "gui.arsenalgraft.select_to_install": "Select a modification to install",
+  "gui.arsenalgraft.detail_contract": "Signal Contract",
+  "gui.arsenalgraft.detail_description": "Effects",
   "gui.arsenalgraft.materials": "Materials",
   "gui.arsenalgraft.cast": "Cast",
   "gui.arsenalgraft.next_book": "Book",

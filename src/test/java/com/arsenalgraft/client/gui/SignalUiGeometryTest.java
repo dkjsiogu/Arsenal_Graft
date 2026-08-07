@@ -132,9 +132,9 @@ class SignalUiGeometryTest {
 
     @Test
     void workshopDetailIsScrollable() {
-        // 工坊详情内容(名称+槽位+负载+三段卡+描述+路线目标+材料)高度 > 视口,需要滚动。
+        // 工坊详情内容(名称+槽位+契约链+描述+路线4+材料)高度 > 视口,需要滚动。
         int detailH = TERMINAL_H - 16 - 4; // 详情视口高度
-        int contentH = 12 + 12 + 14 + 40 + 50 + 60 + 40; // 名称+槽位+负载+三段卡+描述+路线4+材料
+        int contentH = 12 + 12 + 14 + 40 + 6 + 30 + 6 + 16 + 40 + 12 + 16 + 30; // 头部+契约+描述+路线+材料
         assertTrue(contentH > detailH,
                 "详情内容(" + contentH + ") 未超过视口(" + detailH + "),滚动无效");
     }

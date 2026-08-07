@@ -186,6 +186,8 @@
   "gui.arsenalgraft.select_magic_modification": "选择一个魔法改造查看详情",
   "gui.arsenalgraft.catalog_empty": "改造库为空",
   "gui.arsenalgraft.select_to_install": "选择一个改造进行安装",
+  "gui.arsenalgraft.detail_contract": "信号契约",
+  "gui.arsenalgraft.detail_description": "效果",
   "gui.arsenalgraft.materials": "材料",
   "gui.arsenalgraft.cast": "施放",
   "gui.arsenalgraft.next_book": "换书",
