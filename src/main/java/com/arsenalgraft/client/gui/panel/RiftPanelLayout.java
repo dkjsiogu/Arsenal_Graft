@@ -5,7 +5,7 @@ public final class RiftPanelLayout {
     public static final int TERMINAL_W = 360;
     public static final int TERMINAL_H = 230;
     public static final int TERMINAL_INSET = 8;
-    public static final int TAB_COUNT = 6;
+    public static final int TAB_COUNT = 5;
     public static final int TAB_BAR_Y_OFFSET = 18;
     public static final int CONTENT_TOP_GAP = 4;
     public static final int CONTENT_FOOTER_GAP = 4;

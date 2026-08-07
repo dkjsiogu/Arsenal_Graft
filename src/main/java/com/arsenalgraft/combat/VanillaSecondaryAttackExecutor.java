@@ -118,7 +118,7 @@ final class VanillaSecondaryAttackExecutor {
         }
     }
 
-    private static int attackStrengthTickerFor(float attackDelay, float cooldownProgress) {
+    static int attackStrengthTickerFor(float attackDelay, float cooldownProgress) {
         if (cooldownProgress >= 1.0F) {
             return Math.max(0, (int) Math.ceil(attackDelay));
         }
