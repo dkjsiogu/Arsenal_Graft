@@ -27,7 +27,6 @@ class VoidAspectComponentTest {
         VoidAspectComponent original = new VoidAspectComponent()
                 .setMaxConcurrentCasts(2)
                 .setCooldownModifier(0.8f)
-                .setChantingSpeedModifier(1.4f)
                 .setManaModifier(0.75f);
         original.setActiveSpellIndex(3);
         original.setSpellIndexForSlot(2, 5);
@@ -39,7 +38,6 @@ class VoidAspectComponentTest {
         assertEquals(original.getConduitId(), restored.getConduitId());
         assertEquals(2, restored.getMaxConcurrentCasts());
         assertEquals(0.8f, restored.getCooldownModifier(), 0.0001f);
-        assertEquals(1.4f, restored.getChantingSpeedModifier(), 0.0001f);
         assertEquals(0.75f, restored.getManaModifier(), 0.0001f);
         assertEquals(5, restored.getActiveSpellIndex());
         assertEquals(5, restored.getSpellIndexForSlot(2));
@@ -51,7 +49,6 @@ class VoidAspectComponentTest {
         CompoundTag tag = new VoidAspectComponent().serializeNBT(null);
         tag.putInt("MaxConcurrentCasts", 999);
         tag.putFloat("CooldownModifier", 99.0f);
-        tag.putFloat("ChantingSpeedModifier", 99.0f);
         tag.putFloat("ManaModifier", 99.0f);
 
         VoidAspectComponent restored = new VoidAspectComponent();
@@ -59,7 +56,6 @@ class VoidAspectComponentTest {
 
         assertEquals(3, restored.getMaxConcurrentCasts());
         assertEquals(2.0f, restored.getCooldownModifier(), 0.0001f);
-        assertEquals(3.0f, restored.getChantingSpeedModifier(), 0.0001f);
         assertEquals(2.0f, restored.getManaModifier(), 0.0001f);
     }
 

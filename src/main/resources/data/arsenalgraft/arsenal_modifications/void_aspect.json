@@ -29,7 +29,6 @@
       "type": "void_aspect",
       "maxConcurrentCasts": 3,
       "cooldownModifier": 0.9,
-      "chantingSpeedModifier": 1.2,
       "manaModifier": 0.85
     },
     {

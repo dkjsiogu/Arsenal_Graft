@@ -32,7 +32,6 @@ public class VoidAspectComponent extends BaseComponent implements CastingConduit
     private String conduitId = "void_aspect_" + UUID.randomUUID();
     private int maxConcurrentCasts = 1;
     private float cooldownModifier = 1.0f;
-    private float chantingSpeedModifier = 1.0f;
     private float manaModifier = 1.0f;
     private int activeBookIndex = 0;
     private int activeSpellIndex = 0;
@@ -127,11 +126,6 @@ public class VoidAspectComponent extends BaseComponent implements CastingConduit
     }
 
     @Override
-    public float getChantingSpeedModifier() {
-        return chantingSpeedModifier;
-    }
-
-    @Override
     public float getManaModifier() {
         return manaModifier;
     }
@@ -149,7 +143,6 @@ public class VoidAspectComponent extends BaseComponent implements CastingConduit
     public void applyTemplateConfig(@Nonnull VoidAspectComponent template) {
         setMaxConcurrentCasts(template.maxConcurrentCasts);
         cooldownModifier = template.cooldownModifier;
-        chantingSpeedModifier = template.chantingSpeedModifier;
         manaModifier = template.manaModifier;
     }
 
@@ -322,11 +315,6 @@ public class VoidAspectComponent extends BaseComponent implements CastingConduit
         return this;
     }
 
-    public VoidAspectComponent setChantingSpeedModifier(float modifier) {
-        chantingSpeedModifier = Math.max(0.5f, Math.min(3.0f, modifier));
-        return this;
-    }
-
     public VoidAspectComponent setManaModifier(float modifier) {
         manaModifier = Math.max(0.1f, Math.min(2.0f, modifier));
         return this;
@@ -400,7 +388,6 @@ public class VoidAspectComponent extends BaseComponent implements CastingConduit
         tag.putString("ConduitId", conduitId);
         tag.putInt("MaxConcurrentCasts", maxConcurrentCasts);
         tag.putFloat("CooldownModifier", cooldownModifier);
-        tag.putFloat("ChantingSpeedModifier", chantingSpeedModifier);
         tag.putFloat("ManaModifier", manaModifier);
         tag.putInt("ActiveBookIndex", activeBookIndex);
         tag.putInt("ActiveSpellIndex", activeSpellIndex);
@@ -414,7 +401,6 @@ public class VoidAspectComponent extends BaseComponent implements CastingConduit
         }
         setMaxConcurrentCasts(tag.getInt("MaxConcurrentCasts"));
         setCooldownModifier(tag.contains("CooldownModifier") ? tag.getFloat("CooldownModifier") : 1.0f);
-        setChantingSpeedModifier(tag.contains("ChantingSpeedModifier") ? tag.getFloat("ChantingSpeedModifier") : 1.0f);
         setManaModifier(tag.contains("ManaModifier") ? tag.getFloat("ManaModifier") : 1.0f);
         activeBookIndex = Math.max(0, tag.getInt("ActiveBookIndex"));
         activeSpellIndex = Math.max(0, tag.getInt("ActiveSpellIndex"));
@@ -437,7 +423,6 @@ public class VoidAspectComponent extends BaseComponent implements CastingConduit
         copy.active = active;
         copy.maxConcurrentCasts = maxConcurrentCasts;
         copy.cooldownModifier = cooldownModifier;
-        copy.chantingSpeedModifier = chantingSpeedModifier;
         copy.manaModifier = manaModifier;
         copy.activeBookIndex = activeBookIndex;
         copy.activeSpellIndex = activeSpellIndex;

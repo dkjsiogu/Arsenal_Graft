@@ -53,12 +53,11 @@ class ComponentFactoryJsonTest {
     @Test
     void builtInVoidAspectComponentIsConfiguredThroughFactory() {
         IModificationComponent component = ComponentFactory.createFromJson(VoidAspectComponent.TYPE,
-                json("{\"maxConcurrentCasts\":3,\"cooldownModifier\":0.7,\"chantingSpeedModifier\":1.4,\"manaModifier\":0.8}"));
+                json("{\"maxConcurrentCasts\":3,\"cooldownModifier\":0.7,\"manaModifier\":0.8}"));
 
         VoidAspectComponent aspect = assertInstanceOf(VoidAspectComponent.class, component);
         assertEquals(3, aspect.getMaxConcurrentCasts());
         assertEquals(0.7f, aspect.getCooldownModifier(), 0.0001f);
-        assertEquals(1.4f, aspect.getChantingSpeedModifier(), 0.0001f);
         assertEquals(0.8f, aspect.getManaModifier(), 0.0001f);
     }
 

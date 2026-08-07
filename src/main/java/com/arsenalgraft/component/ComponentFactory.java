@@ -4,6 +4,7 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.ArmConfig;
 import com.arsenalgraft.api.CastingConduit;
 import com.arsenalgraft.api.GripType;
+import com.arsenalgraft.api.TargetMode;
 import com.arsenalgraft.api.SlotFilter;
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.component.impl.AttributeComponent;
@@ -210,9 +211,9 @@ public class ComponentFactory {
         boolean targetPlayers = json.has("targetPlayers") && json.get("targetPlayers").getAsBoolean();
         boolean targetNeutralMobs = json.has("targetNeutralMobs") && json.get("targetNeutralMobs").getAsBoolean();
         int auraScanInterval = json.has("auraScanInterval") ? json.get("auraScanInterval").getAsInt() : 2;
-        AutoAttackComponent.TargetMode targetMode = json.has("targetMode")
-                ? AutoAttackComponent.TargetMode.fromId(json.get("targetMode").getAsString())
-                : AutoAttackComponent.TargetMode.AOE;
+        TargetMode targetMode = json.has("targetMode")
+                ? TargetMode.fromId(json.get("targetMode").getAsString())
+                : TargetMode.AOE;
         AutoAttackComponent.TriggerMode triggerMode = json.has("triggerMode")
                 ? AutoAttackComponent.TriggerMode.fromId(json.get("triggerMode").getAsString())
                 : AutoAttackComponent.TriggerMode.HOLD;
@@ -236,7 +237,7 @@ public class ComponentFactory {
             component.setScanInterval(json.get("scanInterval").getAsInt());
         }
         if (json.has("targetMode")) {
-            component.setTargetMode(MagicTargetingComponent.TargetMode.fromId(json.get("targetMode").getAsString()));
+            component.setTargetMode(TargetMode.fromId(json.get("targetMode").getAsString()));
         }
         if (json.has("targetPlayers")) {
             component.setTargetPlayers(json.get("targetPlayers").getAsBoolean());
@@ -313,9 +314,6 @@ public class ComponentFactory {
         if (json.has("cooldownModifier")) {
             component.setCooldownModifier(json.get("cooldownModifier").getAsFloat());
         }
-        if (json.has("chantingSpeedModifier")) {
-            component.setChantingSpeedModifier(json.get("chantingSpeedModifier").getAsFloat());
-        }
         if (json.has("manaModifier")) {
             component.setManaModifier(json.get("manaModifier").getAsFloat());
         }
@@ -330,9 +328,6 @@ public class ComponentFactory {
                 .setMaxConcurrentCasts(json.has("maxConcurrentCasts") ? json.get("maxConcurrentCasts").getAsInt() : 1);
         if (json.has("cooldownModifier")) {
             component.setCooldownModifier(json.get("cooldownModifier").getAsFloat());
-        }
-        if (json.has("chantingSpeedModifier")) {
-            component.setChantingSpeedModifier(json.get("chantingSpeedModifier").getAsFloat());
         }
         if (json.has("manaModifier")) {
             component.setManaModifier(json.get("manaModifier").getAsFloat());

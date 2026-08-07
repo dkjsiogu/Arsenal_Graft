@@ -45,7 +45,6 @@ class HexCoreComponentTest {
         CompoundTag tag = original.serializeNBT(null);
         tag.putInt("MaxConcurrentCasts", 999);
         tag.putFloat("CooldownModifier", 99.0f);
-        tag.putFloat("ChantingSpeedModifier", 99.0f);
         tag.putFloat("ManaModifier", 99.0f);
         tag.putInt("SpellLevelBonus", 99);
 
@@ -54,7 +53,6 @@ class HexCoreComponentTest {
 
         assertEquals(10, restored.getMaxConcurrentCasts());
         assertEquals(2.0f, restored.getCooldownModifier(), 0.0001f);
-        assertEquals(3.0f, restored.getChantingSpeedModifier(), 0.0001f);
         assertEquals(2.0f, restored.getManaModifier(), 0.0001f);
         assertEquals(5, restored.getSpellLevelBonus());
     }

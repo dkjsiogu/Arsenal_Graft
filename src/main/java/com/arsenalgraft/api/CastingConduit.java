@@ -84,14 +84,6 @@ public interface CastingConduit {
     }
 
     /**
-     * 获取吟唱速度修正
-     * 返回值大于1表示吟唱加速
-     */
-    default float getChantingSpeedModifier() {
-        return 1.0f;
-    }
-
-    /**
      * 获取魔力消耗修正
      * 返回值小于1表示消耗减少
      */
@@ -133,6 +125,6 @@ public interface CastingConduit {
      */
     @Nonnull
     default List<String> getSupportedSpellSystems() {
-        return List.of("ars_nouveau", "irons_spellbooks");
+        return List.of("irons_spellbooks");
     }
 }

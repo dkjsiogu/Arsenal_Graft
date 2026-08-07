@@ -56,9 +56,6 @@ public class HexCoreComponent extends BaseComponent implements CastingConduit {
     /** 冷却修正（0.5 = 50%冷却） */
     private float cooldownModifier;
 
-    /** 吟唱速度修正（1.5 = 150%速度） */
-    private float chantingSpeedModifier;
-
     /** 魔力消耗修正（0.8 = 80%消耗） */
     private float manaModifier;
 
@@ -77,7 +74,6 @@ public class HexCoreComponent extends BaseComponent implements CastingConduit {
         this.conduitId = location.getId() + "_" + UUID.randomUUID();
         this.maxConcurrentCasts = maxConcurrentCasts;
         this.cooldownModifier = 1.0f;
-        this.chantingSpeedModifier = 1.0f;
         this.manaModifier = 1.0f;
         this.spellLevelBonus = 0;
     }
@@ -152,11 +148,6 @@ public class HexCoreComponent extends BaseComponent implements CastingConduit {
     }
 
     @Override
-    public float getChantingSpeedModifier() {
-        return chantingSpeedModifier;
-    }
-
-    @Override
     public float getManaModifier() {
         return manaModifier;
     }
@@ -212,11 +203,6 @@ public class HexCoreComponent extends BaseComponent implements CastingConduit {
         return this;
     }
 
-    public HexCoreComponent setChantingSpeedModifier(float modifier) {
-        this.chantingSpeedModifier = Math.max(0.5f, Math.min(3.0f, modifier));
-        return this;
-    }
-
     public HexCoreComponent setManaModifier(float modifier) {
         this.manaModifier = Math.max(0.1f, Math.min(2.0f, modifier));
         return this;
@@ -256,7 +242,6 @@ public class HexCoreComponent extends BaseComponent implements CastingConduit {
         tag.putString("ConduitId", conduitId);
         tag.putInt("MaxConcurrentCasts", maxConcurrentCasts);
         tag.putFloat("CooldownModifier", cooldownModifier);
-        tag.putFloat("ChantingSpeedModifier", chantingSpeedModifier);
         tag.putFloat("ManaModifier", manaModifier);
         tag.putInt("SpellLevelBonus", spellLevelBonus);
     }
@@ -277,7 +262,6 @@ public class HexCoreComponent extends BaseComponent implements CastingConduit {
 
         setMaxConcurrentCasts(tag.getInt("MaxConcurrentCasts"));
         setCooldownModifier(tag.contains("CooldownModifier") ? tag.getFloat("CooldownModifier") : 1.0f);
-        setChantingSpeedModifier(tag.contains("ChantingSpeedModifier") ? tag.getFloat("ChantingSpeedModifier") : 1.0f);
         setManaModifier(tag.contains("ManaModifier") ? tag.getFloat("ManaModifier") : 1.0f);
         setSpellLevelBonus(tag.contains("SpellLevelBonus") ? tag.getInt("SpellLevelBonus") : 0);
     }
@@ -288,7 +272,6 @@ public class HexCoreComponent extends BaseComponent implements CastingConduit {
         HexCoreComponent copy = new HexCoreComponent(location, maxConcurrentCasts);
         copy.active = this.active;
         copy.cooldownModifier = this.cooldownModifier;
-        copy.chantingSpeedModifier = this.chantingSpeedModifier;
         copy.manaModifier = this.manaModifier;
         copy.spellLevelBonus = this.spellLevelBonus;
         return copy;
@@ -297,12 +280,11 @@ public class HexCoreComponent extends BaseComponent implements CastingConduit {
     // ==================== 预设配置 ====================
 
     /**
-     * 回响腔 - 嘴部导管，增强吟唱
-     * 吟唱速度 +50%，魔力消耗 -10%，Iron's Spells 法术等级 +1
+     * 回响腔 - 嘴部导管，增强施法
+     * 魔力消耗 -10%，Iron's Spells 法术等级 +1
      */
     public static HexCoreComponent createEchoChamber() {
         return new HexCoreComponent(ConduitLocation.MOUTH, 2)
-                .setChantingSpeedModifier(1.5f)
                 .setManaModifier(0.9f)
                 .setSpellLevelBonus(1);
     }
@@ -327,11 +309,10 @@ public class HexCoreComponent extends BaseComponent implements CastingConduit {
 
     /**
      * 奥术之手 - 手部导管，平衡型
-     * 冷却 -10%，吟唱 +20%
+     * 冷却 -10%
      */
     public static HexCoreComponent createArcaneHand() {
         return new HexCoreComponent(ConduitLocation.HAND, 1)
-                .setCooldownModifier(0.9f)
-                .setChantingSpeedModifier(1.2f);
+                .setCooldownModifier(0.9f);
     }
 }

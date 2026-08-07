@@ -58,9 +58,6 @@ if (terminalGuiValidation && (mechanicalCoreVisualValidation || magicCoreVisualV
 def focusedCoreVisualValidation = mechanicalCoreVisualValidation || magicCoreVisualValidation || modularResourcePreviewValidation
 def useRunModsValidation = focusedCoreVisualValidation ||
         Boolean.parseBoolean(System.getProperty('arsenalgraft.useRunMods', 'false'))
-def includeArsNouveauRuntime = Boolean.parseBoolean(
-        System.getProperty('arsenalgraft.includeArsNouveauRuntime',
-                focusedCoreVisualValidation || terminalGuiValidation ? 'false' : 'true'))
 
 neoForge {
     version = project.neo_version
@@ -90,8 +87,6 @@ neoForge {
                     System.getProperty('arsenalgraft.configAutoShot', 'false')
             systemProperty 'arsenalgraft.voidAspectAutoShot',
                     System.getProperty('arsenalgraft.voidAspectAutoShot', 'false')
-            systemProperty 'arsenalgraft.arsNouveauAutoShot',
-                    System.getProperty('arsenalgraft.arsNouveauAutoShot', 'false')
             systemProperty 'arsenalgraft.riftAutoShot',
                     System.getProperty('arsenalgraft.riftAutoShot', 'false')
             systemProperty 'arsenalgraft.riftSurvivalShot',
@@ -316,28 +311,6 @@ tasks.register('mechanicalArmVisualCheck', Exec) {
     commandLine 'node', 'tools/mechanical-arm-visual-check.cjs'
 }
 
-tasks.register('downloadArsNouveauRuntime') {
-    group = 'verification'
-    description = 'Downloads the real Ars Nouveau runtime jar used by Ars Nouveau validation.'
-    def outputFile = layout.projectDirectory.file("run/downloaded-mods/ars_nouveau-${ars_nouveau_version}.jar")
-    def runtimeUrl = ars_nouveau_url.toString()
-    outputs.file(outputFile)
-    doLast {
-        def target = outputFile.asFile
-        target.parentFile.mkdirs()
-        if (target.exists() && target.length() > 0) {
-            return
-        }
-        def url = new URL(runtimeUrl)
-        logger.lifecycle("Downloading Ars Nouveau runtime jar from ${url}")
-        target.withOutputStream { out ->
-            url.openStream().withCloseable { input ->
-                out << input
-            }
-        }
-    }
-}
-
 tasks.register('cleanRunModsProjectJars', Delete) {
     group = 'verification'
     description = 'Removes stale Arsenal Graft jars from run/mods before validation runs.'
@@ -346,24 +319,10 @@ tasks.register('cleanRunModsProjectJars', Delete) {
     }
 }
 
-tasks.register('cleanRunModsArsNouveauJar', Delete) {
-    group = 'verification'
-    description = 'Removes Ars Nouveau from run/mods for focused VoidAspect validation on watcher-limited systems.'
-    delete fileTree(layout.projectDirectory.dir('run/mods')) {
-        include 'ars_nouveau-*.jar'
-    }
-}
-
 tasks.register('syncRunModsDependencies', Copy) {
     group = 'verification'
     description = 'Copies real runtime dependency mod jars into run/mods for launcher-style validation.'
     from configurations.localRuntime
-    if (includeArsNouveauRuntime) {
-        dependsOn tasks.named('downloadArsNouveauRuntime')
-        from layout.projectDirectory.dir('run/downloaded-mods')
-    } else {
-        dependsOn tasks.named('cleanRunModsArsNouveauJar')
-    }
     into layout.projectDirectory.dir('run/mods')
 }
 
@@ -374,12 +333,6 @@ tasks.register('syncRunMods', Copy) {
     dependsOn tasks.named('jar')
     from configurations.localRuntime
     from tasks.named('jar')
-    if (includeArsNouveauRuntime) {
-        dependsOn tasks.named('downloadArsNouveauRuntime')
-        from layout.projectDirectory.dir('run/downloaded-mods')
-    } else {
-        dependsOn tasks.named('cleanRunModsArsNouveauJar')
-    }
     into layout.projectDirectory.dir('run/mods')
 }
 

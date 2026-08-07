@@ -17,10 +17,7 @@ import java.util.Map;
 /**
  * SpellBridge - 法术系统兼容桥
  *
- * 统一接口，支持多种法术系统：
- * - Ars Nouveau
- * - Iron's Spells n Spellbooks
- * - 未来可扩展其他法术mod
+ * 统一接口，支持 Iron's Spells n Spellbooks。
  *
  * 设计原则：
  * - 运行时检测mod是否加载
@@ -29,14 +26,10 @@ import java.util.Map;
  */
 public class SpellBridge {
 
-    /** Ars Nouveau 是否可用 */
-    private static Boolean arsNouveauAvailable = null;
-
     /** Iron's Spells 是否可用 */
     private static Boolean ironsSpellsAvailable = null;
 
     /** 兼容处理器 */
-    private static ISpellCompat arsNouveauCompat = null;
     private static ISpellCompat ironsSpellsCompat = null;
     private static final int STACK_CACHE_LIMIT = 256;
     private static final Object STACK_CACHE_LOCK = new Object();
@@ -50,18 +43,6 @@ public class SpellBridge {
      * 初始化法术桥（在mod加载时调用）
      */
     public static void init() {
-        // 检测 Ars Nouveau
-        arsNouveauAvailable = ModList.get().isLoaded("ars_nouveau");
-        if (arsNouveauAvailable) {
-            try {
-                arsNouveauCompat = new ArsNouveauCompat();
-                ArsenalGraft.LOGGER.info("SpellBridge: Ars Nouveau 兼容已启用");
-            } catch (Exception e) {
-                arsNouveauAvailable = false;
-                ArsenalGraft.LOGGER.warn("SpellBridge: Ars Nouveau 兼容初始化失败: {}", e.getMessage());
-            }
-        }
-
         // 检测 Iron's Spells
         ironsSpellsAvailable = ModList.get().isLoaded("irons_spellbooks");
         if (ironsSpellsAvailable) {
@@ -76,13 +57,6 @@ public class SpellBridge {
     }
 
     // ==================== 状态查询 ====================
-
-    public static boolean isArsNouveauAvailable() {
-        if (arsNouveauAvailable == null) {
-            arsNouveauAvailable = ModList.get().isLoaded("ars_nouveau");
-        }
-        return arsNouveauAvailable;
-    }
 
     public static boolean isIronsSpellsAvailable() {
         if (ironsSpellsAvailable == null) {
@@ -103,14 +77,6 @@ public class SpellBridge {
             Boolean cached = FOCUS_CACHE.get(key);
             if (cached != null) {
                 return cached;
-            }
-        }
-
-        // 检查 Ars Nouveau 施法物品
-        if (isArsNouveauAvailable() && arsNouveauCompat != null) {
-            if (arsNouveauCompat.isSpellFocus(stack)) {
-                cacheFocus(key, true, "ars_nouveau");
-                return true;
             }
         }
 
@@ -139,13 +105,6 @@ public class SpellBridge {
             }
         }
 
-        if (isArsNouveauAvailable() && arsNouveauCompat != null) {
-            if (arsNouveauCompat.isSpellFocus(stack)) {
-                cacheFocus(key, true, "ars_nouveau");
-                return "ars_nouveau";
-            }
-        }
-
         if (isIronsSpellsAvailable() && ironsSpellsCompat != null) {
             if (ironsSpellsCompat.isSpellFocus(stack)) {
                 cacheFocus(key, true, "irons_spellbooks");
@@ -167,21 +126,9 @@ public class SpellBridge {
                                         @Nonnull CastingConduit conduit) {
         String namespace = spellId.getNamespace();
 
-        // 根据法术ID的命名空间判断法术系统
-        if (namespace.equals("ars_nouveau") || namespace.equals("ars_elemental")) {
-            if (isArsNouveauAvailable() && arsNouveauCompat != null) {
-                return arsNouveauCompat.canCastSpell(player, spellId, conduit);
-            }
-        } else if (namespace.equals("irons_spellbooks")) {
+        if (namespace.equals("irons_spellbooks")) {
             if (isIronsSpellsAvailable() && ironsSpellsCompat != null) {
                 return ironsSpellsCompat.canCastSpell(player, spellId, conduit);
-            }
-        }
-
-        // 如果命名空间不匹配，尝试所有可用系统
-        if (isArsNouveauAvailable() && arsNouveauCompat != null) {
-            if (arsNouveauCompat.canCastSpell(player, spellId, conduit)) {
-                return true;
             }
         }
 
@@ -209,12 +156,7 @@ public class SpellBridge {
                                      @Nonnull CastingConduit conduit) {
         String namespace = spellId.getNamespace();
 
-        // 根据命名空间选择法术系统
-        if (namespace.equals("ars_nouveau") || namespace.equals("ars_elemental")) {
-            if (isArsNouveauAvailable() && arsNouveauCompat != null) {
-                return arsNouveauCompat.castSpell(player, spellSource, spellId, conduit);
-            }
-        } else if (namespace.equals("irons_spellbooks")) {
+        if (namespace.equals("irons_spellbooks")) {
             if (isIronsSpellsAvailable() && ironsSpellsCompat != null) {
                 return ironsSpellsCompat.castSpell(player, spellSource, spellId, conduit);
             }
@@ -223,9 +165,7 @@ public class SpellBridge {
         // 如果有法术来源物品，根据物品类型判断
         if (spellSource != null && !spellSource.isEmpty()) {
             String system = getSpellSystem(spellSource);
-            if ("ars_nouveau".equals(system) && arsNouveauCompat != null) {
-                return arsNouveauCompat.castSpell(player, spellSource, spellId, conduit);
-            } else if ("irons_spellbooks".equals(system) && ironsSpellsCompat != null) {
+            if ("irons_spellbooks".equals(system) && ironsSpellsCompat != null) {
                 return ironsSpellsCompat.castSpell(player, spellSource, spellId, conduit);
             }
         }
@@ -322,9 +262,7 @@ public class SpellBridge {
 
         int baseCooldown = 0;
 
-        if ((namespace.equals("ars_nouveau") || namespace.equals("ars_elemental")) && arsNouveauCompat != null) {
-            baseCooldown = arsNouveauCompat.getSpellCooldown(player, spellId);
-        } else if (namespace.equals("irons_spellbooks") && ironsSpellsCompat != null) {
+        if (namespace.equals("irons_spellbooks") && ironsSpellsCompat != null) {
             baseCooldown = ironsSpellsCompat.getSpellCooldown(player, spellId);
         }
 
@@ -342,9 +280,7 @@ public class SpellBridge {
 
         int baseCost = 0;
 
-        if ((namespace.equals("ars_nouveau") || namespace.equals("ars_elemental")) && arsNouveauCompat != null) {
-            baseCost = arsNouveauCompat.getSpellManaCost(player, spellId);
-        } else if (namespace.equals("irons_spellbooks") && ironsSpellsCompat != null) {
+        if (namespace.equals("irons_spellbooks") && ironsSpellsCompat != null) {
             baseCost = ironsSpellsCompat.getSpellManaCost(player, spellId);
         }
 

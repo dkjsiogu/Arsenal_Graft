@@ -23,7 +23,6 @@
       "location": "HAND",
       "maxConcurrentCasts": 2,
       "cooldownModifier": 0.85,
-      "chantingSpeedModifier": 1.3,
       "manaModifier": 0.95
     }
   ]

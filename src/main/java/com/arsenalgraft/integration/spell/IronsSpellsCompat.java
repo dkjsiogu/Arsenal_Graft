@@ -90,7 +90,9 @@ public class IronsSpellsCompat implements ISpellCompat {
                                  @Nonnull CastingConduit conduit) {
         if (!apiAvailable) return false;
 
-        return !isOnCooldown(player, spellId) && hasEnoughMana(player, spellId);
+        // 魔力修正:只改门槛判断,不碰 Iron's 真实扣费。系数<1 允许用更少魔力施法。
+        return !isOnCooldown(player, spellId)
+                && hasEnoughMana(player, spellId, conduit.getManaModifier());
     }
 
     @Override
@@ -134,6 +136,7 @@ public class IronsSpellsCompat implements ISpellCompat {
             if (result) {
                 PlayerBodySignalRuntime.recordHexCoreOvercast((ServerPlayer) player,
                         overcast.bonus(), spellId.toString());
+                applyCooldownModifier(player, spellId, conduit);
                 LOGGER.info("Iron's Spells: 成功施放法术 {} Lv.{}{}",
                         spellId,
                         overcast.finalLevel(),
@@ -161,6 +164,7 @@ public class IronsSpellsCompat implements ISpellCompat {
             if (result) {
                 PlayerBodySignalRuntime.recordHexCoreOvercast((ServerPlayer) player,
                         overcast.bonus(), spellEntry.spellId().toString());
+                applyCooldownModifier(player, spellEntry.spellId(), conduit);
                 LOGGER.info("Iron's Spells: 法术书释放 {} Lv.{}{} via {}",
                         spellEntry.spellId(),
                         overcast.finalLevel(),
@@ -216,6 +220,7 @@ public class IronsSpellsCompat implements ISpellCompat {
             castSpell.invoke(spellEntry.spell(), player.level(), overcast.finalLevel(), serverPlayer, castSource, true);
             PlayerBodySignalRuntime.recordHexCoreOvercast(serverPlayer,
                     overcast.bonus(), spellEntry.spellId().toString());
+            applyCooldownModifier(player, spellEntry.spellId(), conduit);
             LOGGER.debug("Iron's Spells: 虚相追加通道释放 {} Lv.{}{}",
                     spellEntry.spellId(),
                     overcast.finalLevel(),
@@ -384,6 +389,10 @@ public class IronsSpellsCompat implements ISpellCompat {
 
     @Override
     public boolean hasEnoughMana(@Nonnull Player player, @Nonnull ResourceLocation spellId) {
+        return hasEnoughMana(player, spellId, 1.0f);
+    }
+
+    boolean hasEnoughMana(@Nonnull Player player, @Nonnull ResourceLocation spellId, float manaModifier) {
         try {
             Class<?> magicDataClass = Class.forName(
                     "io.redspace.ironsspellbooks.api.magic.MagicData");
@@ -395,7 +404,7 @@ public class IronsSpellsCompat implements ISpellCompat {
             if (magicData != null) {
                 java.lang.reflect.Method getManaMethod = magicData.getClass().getMethod("getMana");
                 float currentMana = (float) getManaMethod.invoke(magicData);
-                return currentMana >= getSpellManaCost(player, spellId);
+                return currentMana >= getSpellManaCost(player, spellId) * manaModifier;
             }
         } catch (Exception e) {
             LOGGER.debug("检查 Iron's Spells 魔力失败: {}", e.getMessage());
@@ -461,6 +470,53 @@ public class IronsSpellsCompat implements ISpellCompat {
                 "getPlayerMagicData",
                 net.minecraft.world.entity.LivingEntity.class);
         return getDataMethod.invoke(null, player);
+    }
+
+    /**
+     * 施法成功后覆盖 Iron's 的完整冷却为 修正后 的冷却。
+     * 用 Iron's 自身的 PlayerCooldowns.addCooldown 正规 API,不破坏内部一致性。
+     */
+    private static void applyCooldownModifier(Player player, ResourceLocation spellId, CastingConduit conduit) {
+        try {
+            float modifier = conduit.getCooldownModifier();
+            if (modifier >= 1.0f) {
+                return;
+            }
+            Object magicData = playerMagicData(player);
+            if (magicData == null) {
+                return;
+            }
+            Object cooldowns = magicData.getClass().getMethod("getPlayerCooldowns").invoke(magicData);
+            if (cooldowns == null) {
+                return;
+            }
+            Class<?> cooldownInstanceClass = Class.forName(
+                    "io.redspace.ironsspellbooks.capabilities.magic.PlayerCooldowns");
+            int baseCooldown = readSpellCooldownTicks(spellId);
+            int shortened = Math.max(1, (int) (baseCooldown * modifier));
+            cooldownInstanceClass.getMethod("removeCooldown", String.class)
+                    .invoke(cooldowns, spellId.toString());
+            cooldownInstanceClass.getMethod("addCooldown", String.class, int.class)
+                    .invoke(cooldowns, spellId.toString(), shortened);
+        } catch (Exception e) {
+            LOGGER.debug("应用 Iron's Spells 冷却修正失败: {}", e.getMessage());
+        }
+    }
+
+    private static int readSpellCooldownTicks(ResourceLocation spellId) {
+        try {
+            Class<?> spellRegistryClass = Class.forName(SPELL_REGISTRY_CLASS);
+            java.lang.reflect.Method getSpellMethod = spellRegistryClass.getMethod(
+                    "getSpell", ResourceLocation.class);
+            Object spell = getSpellMethod.invoke(null, spellId);
+            if (spell != null) {
+                java.lang.reflect.Method getCooldownMethod = spell.getClass().getMethod("getSpellCooldown");
+                return (int) getCooldownMethod.invoke(spell);
+            }
+        } catch (Exception e) {
+            LOGGER.debug("读取 Iron's Spells 冷却失败: {}", e.getMessage());
+        }
+        return 100;
     }
 
     private static CastGate canBeCastedBy(Object spell, int spellLevel, Object castSource,
