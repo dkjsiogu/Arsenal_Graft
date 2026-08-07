@@ -1,6 +1,4 @@
 {
-  "displayName": "再生模块",
-  "description": "缓慢恢复生命值",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "requirements": [

@@ -1,6 +1,4 @@
 {
-  "displayName": "机械战斗臂",
-  "description": "允许同时装备多把武器进行战斗",
   "slotType": "HAND",
   "maxInstallCount": 2,
   "requirements": [

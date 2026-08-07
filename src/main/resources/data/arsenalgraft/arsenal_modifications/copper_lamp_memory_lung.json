@@ -1,6 +1,4 @@
 {
-  "displayName": "铜灯记忆肺",
-  "description": "用肺叶内的铜灯腔室闩锁身体姿态，把压力记成变量和诊断痕迹；稳定但会发热并可能造成神经过载",
   "slotType": "CHEST",
   "maxInstallCount": 1,
   "chipCost": 2,

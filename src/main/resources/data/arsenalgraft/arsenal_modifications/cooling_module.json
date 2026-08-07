@@ -1,6 +1,4 @@
 {
-  "displayName": "脊背散热鳍",
-  "description": "Governor：为重型机械构筑排出热量，降低过热迟滞风险",
   "slotType": "BACK",
   "maxInstallCount": 1,
   "requirements": [

@@ -1,6 +1,4 @@
 {
-  "displayName": "动能蓄压器",
-  "description": "读取冲击吸收信号并储存为下一次机械臂重击的蓄压冲击",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "chipCost": 2,

@@ -1,6 +1,4 @@
 {
-  "displayName": "战斗智能芯片",
-  "description": "按住攻击键时，按实体分配机械臂并按冷却攻击",
   "slotType": "HEAD",
   "maxInstallCount": 1,
   "requirements": [

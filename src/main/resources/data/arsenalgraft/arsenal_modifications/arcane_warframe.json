@@ -1,6 +1,4 @@
 {
-  "displayName": "奥术战甲",
-  "description": "综合改造：异质移植臂+咒核导管，战斗与施法兼备",
   "slotType": "TORSO",
   "maxInstallCount": 1,
   "requirements": [

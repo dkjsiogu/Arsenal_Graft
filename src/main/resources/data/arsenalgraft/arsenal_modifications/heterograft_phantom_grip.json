@@ -1,6 +1,4 @@
 {
-  "displayName": "幻握之臂",
-  "description": "异质移植：被动握持专用，可触发巨人独眼等手持效果",
   "slotType": "HAND",
   "maxInstallCount": 2,
   "requirements": [

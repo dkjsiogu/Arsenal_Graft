@@ -1,6 +1,4 @@
 {
-  "displayName": "惯性飞轮脊",
-  "description": "用脊柱飞轮储存移动和急转产生的机械惯性，给下一次机械臂重击充能但会发热",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "chipCost": 3,

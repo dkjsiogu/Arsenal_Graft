@@ -1,6 +1,4 @@
 {
-  "displayName": "吞噬肠腔",
-  "description": "把血肉的基因飞升表达到挖掘上：破开一块方块时，身体吞噬周围地形转化为生物质，代价是饥饿",
   "slotType": "CHEST",
   "maxInstallCount": 1,
   "chipCost": 3,

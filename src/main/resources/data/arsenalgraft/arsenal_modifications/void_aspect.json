@@ -1,6 +1,4 @@
 {
-  "displayName": "虚相",
-  "description": "虚相魔法臂：背后悬浮法术书，并以魔法线连接本体手部施法",
   "slotType": "BACK",
   "maxInstallCount": 1,
   "requirements": [

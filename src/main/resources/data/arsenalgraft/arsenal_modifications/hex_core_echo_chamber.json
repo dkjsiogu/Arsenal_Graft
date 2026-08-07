@@ -1,6 +1,4 @@
 {
-  "displayName": "回响腔",
-  "description": "咒核：嘴部施法单元，吟唱速度+50%，可双重施法，Iron's Spells 法术等级+1",
   "slotType": "HEAD",
   "maxInstallCount": 1,
   "requirements": [

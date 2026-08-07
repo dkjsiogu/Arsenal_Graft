@@ -1,6 +1,4 @@
 {
-  "displayName": "战斗机甲臂",
-  "description": "异质移植：纯战斗配置，4条主动武器臂",
   "slotType": "HAND",
   "maxInstallCount": 2,
   "requirements": [

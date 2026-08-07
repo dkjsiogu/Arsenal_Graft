@@ -1,6 +1,4 @@
 {
-  "displayName": "震骨听诊阵",
-  "description": "把颅骨和胸腔改造成振动共鸣结构，听见附近敌对行为并把非视觉目标写入身体信号网络",
   "slotType": "HEAD",
   "maxInstallCount": 1,
   "chipCost": 2,

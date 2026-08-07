@@ -1,6 +1,4 @@
 {
-  "displayName": "液压粉碎肢",
-  "description": "把机械臂的能量输出表达到挖掘上：破开一块方块时，同一份输出震碎周围岩层并倾泻热量",
   "slotType": "HAND",
   "maxInstallCount": 1,
   "chipCost": 3,

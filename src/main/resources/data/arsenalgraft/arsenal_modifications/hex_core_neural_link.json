@@ -1,6 +1,4 @@
 {
-  "displayName": "神经链路",
-  "description": "咒核：神经导管，可同时施放3个法术（魔力消耗+20%）",
   "slotType": "HEAD",
   "maxInstallCount": 1,
   "requirements": [

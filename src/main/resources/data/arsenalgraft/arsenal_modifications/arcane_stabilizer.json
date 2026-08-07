@@ -1,6 +1,4 @@
 {
-  "displayName": "奥术稳相器",
-  "description": "Governor：稳定虚相和咒核产生的奥术压力，维持多通道施法构筑",
   "slotType": "HEAD",
   "maxInstallCount": 1,
   "requirements": [

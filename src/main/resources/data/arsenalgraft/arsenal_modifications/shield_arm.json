@@ -1,6 +1,4 @@
 {
-  "displayName": "盾牌握持臂",
-  "description": "识别来袭投射物并自动格挡，把成功格挡转成冲击吸收信号",
   "slotType": "HAND",
   "maxInstallCount": 1,
   "chipCost": 2,

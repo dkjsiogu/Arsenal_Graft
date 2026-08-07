@@ -1,6 +1,4 @@
 {
-  "displayName": "变量神经栈",
-  "description": "把身体信号抽象成可读变量槽，帮助玩家诊断压力、目标与调节通道",
   "slotType": "HEAD",
   "maxInstallCount": 1,
   "chipCost": 3,

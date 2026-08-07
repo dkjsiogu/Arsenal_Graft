@@ -1,6 +1,4 @@
 {
-  "displayName": "奥术摄取环",
-  "description": "把魔法的空间相位表达到挖掘上：破开一块方块时，相位摄取周围地形，掉落物直接送进背包，代价是奥术压力",
   "slotType": "HEAD",
   "maxInstallCount": 1,
   "chipCost": 3,

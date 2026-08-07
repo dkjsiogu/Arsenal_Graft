@@ -79,9 +79,7 @@ public final class CombatFeedbackRenderer {
         if (mc.screen != null) {
             return;
         }
-        // 清理过期
         ACTIVE.removeIf(Feedback::expired);
-        // 按出生顺序排序,新的在下,往上堆叠
         List<Feedback> ordered = new ArrayList<>(ACTIVE);
         ordered.sort(java.util.Comparator.comparingLong(Feedback::spawnedTick));
         int baseY = mc.getWindow().getGuiScaledHeight() / 2 + 52;

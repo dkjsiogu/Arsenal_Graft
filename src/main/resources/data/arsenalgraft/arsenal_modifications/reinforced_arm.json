@@ -1,6 +1,4 @@
 {
-  "displayName": "强化手臂",
-  "description": "单臂强化——额外一条可握持武器的战斗臂，攻击加成高于标准机械臂",
   "slotType": "HAND",
   "maxInstallCount": 2,
   "requirements": [

@@ -1,6 +1,4 @@
 {
-  "displayName": "疾速芯片",
-  "description": "提高移动速度",
   "slotType": "LEGS",
   "maxInstallCount": 1,
   "requirements": [

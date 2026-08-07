@@ -1,6 +1,4 @@
 {
-  "displayName": "内置储物空间",
-  "description": "提供额外的物品存储槽位",
   "slotType": "CHEST",
   "maxInstallCount": 3,
   "requirements": [

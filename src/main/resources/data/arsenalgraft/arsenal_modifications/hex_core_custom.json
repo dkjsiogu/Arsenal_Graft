@@ -1,6 +1,4 @@
 {
-  "displayName": "奥术导管·改",
-  "description": "咒核：自定义手部施法单元，平衡型强化",
   "slotType": "HAND",
   "maxInstallCount": 2,
   "requirements": [

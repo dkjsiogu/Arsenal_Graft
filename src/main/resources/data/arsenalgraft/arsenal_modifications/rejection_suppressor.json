@@ -1,6 +1,4 @@
 {
-  "displayName": "排异抑制腺",
-  "description": "Governor：压制生体和异质器官排异，让高代谢构筑更稳定",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "requirements": [

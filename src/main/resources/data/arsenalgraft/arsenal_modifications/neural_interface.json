@@ -1,6 +1,4 @@
 {
-  "displayName": "神经接口",
-  "description": "连接到仙窍能源网络",
   "slotType": "HEAD",
   "maxInstallCount": 1,
   "requirements": [
