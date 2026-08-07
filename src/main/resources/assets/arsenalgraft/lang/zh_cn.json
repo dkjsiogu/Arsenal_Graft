@@ -491,7 +491,7 @@
   "modification.arsenalgraft.heterograft_phantom_grip": "幻握之臂",
   "modification.arsenalgraft.heterograft_phantom_grip.desc": "异质移植：被动握持专用，可触发巨人独眼等手持效果",
   "modification.arsenalgraft.hex_core_echo_chamber": "回响腔",
-  "modification.arsenalgraft.hex_core_echo_chamber.desc": "咒核：嘴部施法单元，吟唱速度+50%，可双重施法，铁魔法等级+1",
+  "modification.arsenalgraft.hex_core_echo_chamber.desc": "咒核：嘴部施法单元，魔力消耗-10%，可双重施法，铁魔法等级+1",
   "modification.arsenalgraft.hex_core_prismatic_eye": "灵视棱镜",
   "modification.arsenalgraft.hex_core_prismatic_eye.desc": "咒核：眼部施法单元，冷却-20%，精准施法",
   "modification.arsenalgraft.hex_core_neural_link": "神经链路",
@@ -549,7 +549,6 @@
   "tooltip.arsenalgraft.conduit_location": "导管位置: %s",
   "tooltip.arsenalgraft.max_concurrent_casts": "最大同时施法: %d",
   "tooltip.arsenalgraft.cooldown_modifier": "冷却修正: %d%%",
-  "tooltip.arsenalgraft.chanting_speed": "吟唱速度: %d%%",
   "tooltip.arsenalgraft.mana_modifier": "魔力消耗: %d%%",
 
   "message.arsenalgraft.spell_cast_success": "成功施放法术: %s",

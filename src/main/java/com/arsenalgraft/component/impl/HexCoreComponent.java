@@ -25,19 +25,18 @@ import java.util.UUID;
 /**
  * HexCoreComponent - 咒核组件
  *
- * 施法单元核心，支持多重施法和吟唱增强
+ * 施法单元核心，支持多重施法和传导增强
  * 可安装在不同位置（手、嘴、眼、神经）
  *
  * 名字含义：Hex（咒语）+ Core（核心），暗示这是施法能力的核心载体
  *
  * 功能：
  * - 多重施法：同时施放多个法术
- * - 吟唱加速：减少长时间施法的吟唱时间
  * - 魔力效率：降低魔力消耗
  * - 冷却减免：减少法术冷却时间
+ * - 超限等级：提升 Iron's 法术等级
  *
  * 支持：
- * - Ars Nouveau 法术系统
  * - Iron's Spells n Spellbooks 法术系统
  */
 public class HexCoreComponent extends BaseComponent implements CastingConduit {

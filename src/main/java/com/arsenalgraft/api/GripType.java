@@ -22,7 +22,7 @@ public enum GripType {
 
     /**
      * 施法聚焦 - 用于施放法术
-     * 支持 Ars Nouveau、Iron's Spells 等法术系统
+     * 支持 Iron's Spells 等法术系统
      */
     CASTING_FOCUS("casting_focus", false, false, true),
 

@@ -11,7 +11,7 @@ import java.util.List;
 /**
  * CastingConduit - 施法导管接口
  *
- * 定义施法单元的能力，支持多重施法和吟唱增强
+ * 定义施法单元的能力，支持多重施法和传导增强
  * 可用于：手部改造、嘴部改造、眼部改造等
  */
 public interface CastingConduit {
@@ -21,27 +21,24 @@ public interface CastingConduit {
      */
     enum ConduitLocation {
         /** 手部导管 - 可握持法杖/法术书 */
-        HAND("hand", true, false),
-        /** 口腔导管 - 吟唱增强 */
-        MOUTH("mouth", false, true),
+        HAND("hand", true),
+        /** 口腔导管 - 传导增强 */
+        MOUTH("mouth", false),
         /** 眼部导管 - 视线施法 */
-        EYE("eye", false, false),
+        EYE("eye", false),
         /** 神经导管 - 意念施法 */
-        NEURAL("neural", false, false);
+        NEURAL("neural", false);
 
         private final String id;
         private final boolean canHoldFocus;
-        private final boolean enhancesChanting;
 
-        ConduitLocation(String id, boolean canHoldFocus, boolean enhancesChanting) {
+        ConduitLocation(String id, boolean canHoldFocus) {
             this.id = id;
             this.canHoldFocus = canHoldFocus;
-            this.enhancesChanting = enhancesChanting;
         }
 
         public String getId() { return id; }
         public boolean canHoldFocus() { return canHoldFocus; }
-        public boolean enhancesChanting() { return enhancesChanting; }
     }
 
     /**
@@ -60,7 +57,7 @@ public interface CastingConduit {
      * 是否可以施放指定法术
      *
      * @param player 玩家
-     * @param spellId 法术ID（可以是 Ars Nouveau 或 Iron's Spells 的ID）
+     * @param spellId 法术ID（Iron's Spells 的ID）
      * @return 是否可以施放
      */
     boolean canCastSpell(@Nonnull Player player, @Nonnull ResourceLocation spellId);

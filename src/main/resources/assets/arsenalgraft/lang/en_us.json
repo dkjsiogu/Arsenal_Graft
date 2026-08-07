@@ -491,7 +491,7 @@
   "modification.arsenalgraft.heterograft_phantom_grip": "Phantom Grip Arms",
   "modification.arsenalgraft.heterograft_phantom_grip.desc": "Heterograft: passive holding arms for hand-held effects",
   "modification.arsenalgraft.hex_core_echo_chamber": "Echo Chamber",
-  "modification.arsenalgraft.hex_core_echo_chamber.desc": "Hex Core: mouth casting unit, +50% chanting speed, dual casting, and +1 Iron's spell level",
+  "modification.arsenalgraft.hex_core_echo_chamber.desc": "Hex Core: mouth casting unit, -10% mana cost, dual casting, and +1 Iron's spell level",
   "modification.arsenalgraft.hex_core_prismatic_eye": "Prismatic Eye",
   "modification.arsenalgraft.hex_core_prismatic_eye.desc": "Hex Core: eye casting unit, -20% cooldown and precise casting",
   "modification.arsenalgraft.hex_core_neural_link": "Neural Link",
@@ -549,7 +549,6 @@
   "tooltip.arsenalgraft.conduit_location": "Conduit location: %s",
   "tooltip.arsenalgraft.max_concurrent_casts": "Max concurrent casts: %d",
   "tooltip.arsenalgraft.cooldown_modifier": "Cooldown modifier: %d%%",
-  "tooltip.arsenalgraft.chanting_speed": "Chanting speed: %d%%",
   "tooltip.arsenalgraft.mana_modifier": "Mana cost: %d%%",
 
   "message.arsenalgraft.spell_cast_success": "Spell cast: %s",
