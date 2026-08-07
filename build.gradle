@@ -59,6 +59,16 @@ def focusedCoreVisualValidation = mechanicalCoreVisualValidation || magicCoreVis
 def useRunModsValidation = focusedCoreVisualValidation ||
         Boolean.parseBoolean(System.getProperty('arsenalgraft.useRunMods', 'false'))
 
+// 离线验收 AutoShot 脚本的独立 source set:只在 runClient 验证时编译进 classpath,
+// 不进发行 jar。package 名保持 com.arsenalgraft.client(同包访问 production 的
+// package-private 成员,如 VoidAspectPreviewItems.spellBook)。
+sourceSets {
+    validation {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
 neoForge {
     version = project.neo_version
 
@@ -144,6 +154,7 @@ neoForge {
         if (!useRunModsValidation) {
             "${mod_id}" {
                 sourceSet(sourceSets.main)
+                sourceSet(sourceSets.validation)
             }
         }
     }
@@ -367,10 +378,11 @@ idea {
     }
 }
 
-// 发行 jar 排除离线验收调试类(共 ~5.8k 行,靠 -D 系统属性激活,不应进玩家环境)。
-// jar 验证流程(useRunModsValidation)需要它们随 jar 加载驱动自动截图,此时保留。
+// 发行 jar 只打包 main source set,天然不含 validation 验收脚本。
+// jar 验证流程(useRunModsValidation)需要 AutoShot 随 jar 加载驱动自动截图,
+// 此时把 validation 输出并入验证 jar。
 tasks.named('jar').configure {
-    if (!useRunModsValidation) {
-        exclude 'com/arsenalgraft/client/*AutoShot*'
+    if (useRunModsValidation) {
+        from sourceSets.validation.output
     }
 }

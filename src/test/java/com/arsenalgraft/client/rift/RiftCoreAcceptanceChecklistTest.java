@@ -87,7 +87,7 @@ class RiftCoreAcceptanceChecklistTest {
         Path project = Path.of(System.getProperty("arsenalgraft.projectDir", "."));
         String build = Files.readString(project.resolve("build.gradle"), StandardCharsets.UTF_8);
         String autoShot = Files.readString(project.resolve(
-                "src/main/java/com/arsenalgraft/client/RiftAcceptanceAutoShot.java"), StandardCharsets.UTF_8);
+                "src/validation/java/com/arsenalgraft/client/RiftAcceptanceAutoShot.java"), StandardCharsets.UTF_8);
 
         assertTrue(build.contains("systemProperty 'arsenalgraft.artAudit'"),
                 "runClient should expose art audit as an explicit system property");
@@ -139,7 +139,7 @@ class RiftCoreAcceptanceChecklistTest {
     @EnabledIfSystemProperty(named = "arsenalgraft.artAudit", matches = "true")
     void dedicatedMechanicalCoreVisualFlowRejectsStaleScreenshots() throws Exception {
         Path autoShotFile = Path.of(System.getProperty("arsenalgraft.projectDir", "."))
-                .resolve("src/main/java/com/arsenalgraft/client/RiftAcceptanceAutoShot.java");
+                .resolve("src/validation/java/com/arsenalgraft/client/RiftAcceptanceAutoShot.java");
         Path actionPacketFile = Path.of(System.getProperty("arsenalgraft.projectDir", "."))
                 .resolve("src/main/java/com/arsenalgraft/network/RiftRitualActionPacket.java");
         String autoShot = Files.readString(autoShotFile, StandardCharsets.UTF_8);
@@ -180,7 +180,7 @@ class RiftCoreAcceptanceChecklistTest {
     @EnabledIfSystemProperty(named = "arsenalgraft.artAudit", matches = "true")
     void dedicatedMagicCoreVisualFlowRejectsStaleScreenshots() throws Exception {
         Path autoShotFile = Path.of(System.getProperty("arsenalgraft.projectDir", "."))
-                .resolve("src/main/java/com/arsenalgraft/client/RiftAcceptanceAutoShot.java");
+                .resolve("src/validation/java/com/arsenalgraft/client/RiftAcceptanceAutoShot.java");
         Path actionPacketFile = Path.of(System.getProperty("arsenalgraft.projectDir", "."))
                 .resolve("src/main/java/com/arsenalgraft/network/RiftRitualActionPacket.java");
         String autoShot = Files.readString(autoShotFile, StandardCharsets.UTF_8);
