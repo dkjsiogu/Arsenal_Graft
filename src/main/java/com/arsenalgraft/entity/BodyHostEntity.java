@@ -184,6 +184,12 @@ public class BodyHostEntity extends PathfinderMob {
                 : HealthStage.fromHealthFraction(getHealth() / max);
     }
 
+    /** 当前血量 / 最大血量(0..1),UI 共享。 */
+    public float healthRatio() {
+        float max = getMaxHealth();
+        return max <= 0.0F ? 0.0F : getHealth() / max;
+    }
+
     /**
      * 按宿主专精与战斗阶段决定接近速度:机械近战猛冲,生体群涌,魔法保持施法距离。
      * 受压/濒死阶段整体提速(多阶段战斗)。

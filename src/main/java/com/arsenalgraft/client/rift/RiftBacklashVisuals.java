@@ -1,6 +1,7 @@
 package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.body.BodyHostType;
 import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualRoute;
@@ -29,10 +30,10 @@ public final class RiftBacklashVisuals {
     private static final int MAX_MARKED_MOBS = 12;
     private static final double MARK_RANGE = 64.0D;
     private static final int SHADOW = 0xFF1B1712;
-    private static final int MECHANICAL_GEAR = 0xFFFFB247;
-    private static final int MAGIC_DANGER = 0xFFE04BD8;
-    private static final int BIO_DANGER = 0xFF5C1830;
-    private static final int BIO_VEIN = 0xFFB86A70;
+    private static final int MECHANICAL_GEAR = BodyHostType.MECHANICAL_AUTOMATON.hostColor();
+    private static final int MAGIC_DANGER = RiftPalette.MAGIC_DANGER;
+    private static final int BIO_DANGER = RiftPalette.BIO_DARK;
+    private static final int BIO_VEIN = RiftRitualRoute.SURVIVAL.accentColor();
     private static final int VALIDATION_MAX_AGE_TICKS = 20;
     private static final RiftBacklashVisualValidation VALIDATION = new RiftBacklashVisualValidation();
     /** 验收录制开关(与 autoshot 同源):生产路径短路验证记录,消除每帧 Frame 分配。 */

@@ -3271,14 +3271,14 @@ public final class RiftAcceptanceAutoShot {
         addFit(mc, fits, "phase", statusW, Component.translatable("gui.arsenalgraft.rift_phase",
                 Component.translatable("gui.arsenalgraft.rift_phase_" + visual.phase().id())));
         addFit(mc, fits, "integrity", statusW, Component.translatable("gui.arsenalgraft.rift_integrity",
-                percent(visual.altarIntegrity())));
+                ArsenalScreenStyle.percent(visual.altarIntegrity())));
         addFit(mc, fits, "extraction", rightW, Component.translatable("gui.arsenalgraft.rift_extraction",
-                percent(visual.extractionRate())));
+                ArsenalScreenStyle.percent(visual.extractionRate())));
         addFit(mc, fits, "vessel", rightW, Component.translatable("gui.arsenalgraft.rift_vessel",
-                percent(visual.vesselFill())));
+                ArsenalScreenStyle.percent(visual.vesselFill())));
         addFit(mc, fits, "depletion", rightW, Component.translatable("gui.arsenalgraft.rift_depletion",
                 Component.translatable(visual.depletionBand().translationKey()),
-                percent(visual.dimensionDepletion())));
+                ArsenalScreenStyle.percent(visual.dimensionDepletion())));
         addFit(mc, fits, "threat", cardTextW, Component.translatable("gui.arsenalgraft.rift_threat",
                 visual.backlashThreat()));
         addFit(mc, fits, "hosts", cardTextW, Component.translatable("gui.arsenalgraft.rift_hosts",
@@ -3301,7 +3301,7 @@ public final class RiftAcceptanceAutoShot {
                     : "gui.arsenalgraft.rift_host_autonomous_short");
             addFit(mc, fits, "host_row_" + i, cardTextW,
                     Component.translatable("gui.arsenalgraft.rift_host_row",
-                            i + 1, name, percent(hostHealth(host)), mode));
+                            i + 1, name, ArsenalScreenStyle.percent(host.healthRatio()), mode));
         }
         RiftPanelLayoutValidation.requireTextFits(fits);
         ArsenalGraft.LOGGER.info("[riftGuiLayout] validated fits={} statusW={} rightW={} cardTextW={}",
@@ -3343,10 +3343,6 @@ public final class RiftAcceptanceAutoShot {
         return Math.round(Math.max(0.0F, Math.min(1.0F, value)) * 100.0F);
     }
 
-    private static float hostHealth(BodyHostEntity host) {
-        float max = host.getMaxHealth();
-        return max <= 0.0F ? 0.0F : host.getHealth() / max;
-    }
 
     private static int nearbyHostCount(Minecraft mc) {
         if (mc.level == null || mc.player == null) {

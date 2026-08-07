@@ -3,6 +3,7 @@ package com.arsenalgraft.combat;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.GripType;
 import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.TargetMode;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.body.event.BodyAttackEvents;
 import com.arsenalgraft.body.event.BodyEvent;
@@ -109,7 +110,7 @@ public final class CombatIntelligenceController {
             return;
         }
 
-        if (autoAttack.getTargetMode() == AutoAttackComponent.TargetMode.LOCK) {
+        if (autoAttack.getTargetMode() == TargetMode.LOCK) {
             LivingEntity target = resolveLockTarget(player, autoAttack, signalPreferredTargetId, attackDown);
             if (target != null) {
                 BodyContext context = BodyTickPipeline.contextFor(player);

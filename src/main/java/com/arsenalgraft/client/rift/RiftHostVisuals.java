@@ -4,6 +4,7 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.body.BodyHostType;
 import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.arsenalgraft.entity.BodyHostEntity;
+import com.arsenalgraft.rift.RiftRitualRoute;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Camera;
@@ -31,12 +32,8 @@ public final class RiftHostVisuals {
     private static final int SHADOW = 0xFF141C22;
     private static final int LINK_CORE = 0xFFD8F4FF;
     private static final int LINK_EDGE = 0xFF5FA8FF;
-    private static final int MAGIC = 0xFFB8A2FF;
-    private static final int MECHANICAL = 0xFFFFB247;
-    private static final int FLESH = 0xFFB86A70;
-    private static final int FLESH_DARK = 0xFF5C1830;
+    private static final int FLESH_DARK = RiftPalette.BIO_DARK;
     private static final int DAMAGE = 0xFFD94A38;
-    private static final int REPAIR = 0xFF76B06A;
     /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
     private static final boolean VALIDATION_RECORDING =
             RiftVisualValidationSwitch.recordingEnabled();
@@ -104,7 +101,7 @@ public final class RiftHostVisuals {
         float pulse = 0.72F + 0.20F * (float) Math.sin(ticks * 0.075F + host.getId());
         Entity combatTarget = recentCombatTarget(mc, host);
         boolean engaged = combatTarget != null;
-        boolean damaged = hostHealth(host) < 0.74F || host.hurtTime > 0;
+        boolean damaged = host.healthRatio() < 0.74F || host.hurtTime > 0;
         boolean maintenance = damaged && visual.maintenanceTicks() > 0;
         int features = 0;
 
@@ -208,9 +205,10 @@ public final class RiftHostVisuals {
         float alpha = 0.28F + pulse * 0.34F;
         Vec3 pad = Vec3.atCenterOf(altar.west(2).south(2)).add(0.0D, 0.42D, 0.0D);
         Vec3 midpoint = pad.add(chest).scale(0.5D).add(0.0D, 0.78D, 0.0D);
-        drawPipe(matrix, consumer, pad, midpoint, REPAIR, alpha, 0.022F);
+        int repair = RiftRitualRoute.SURVIVAL.primaryColor();
+        drawPipe(matrix, consumer, pad, midpoint, repair, alpha, 0.022F);
         drawPipe(matrix, consumer, midpoint, chest, LINK_CORE, alpha * 0.84F, 0.020F);
-        drawSpark(matrix, consumer, midpoint, REPAIR, alpha, 0.080F + 0.030F * (float) Math.sin(ticks * 0.1F));
+        drawSpark(matrix, consumer, midpoint, repair, alpha, 0.080F + 0.030F * (float) Math.sin(ticks * 0.1F));
         return 3;
     }
 
@@ -320,10 +318,6 @@ public final class RiftHostVisuals {
         return target != null && target.isAlive() && !target.isRemoved() ? target : null;
     }
 
-    private static float hostHealth(BodyHostEntity host) {
-        float max = host.getMaxHealth();
-        return max <= 0.0F ? 0.0F : host.getHealth() / max;
-    }
 
     /**
      * 维修链路的祭坛定位:改走 {@link RiftSceneLocator}(缓存命中只做一次 getBlockState 校验,
@@ -354,12 +348,7 @@ public final class RiftHostVisuals {
     }
 
     private static int hostColor(BodyHostEntity host) {
-        return switch (host.bodyHostSpec().hostType()) {
-            case MAGIC_GOLEM -> MAGIC;
-            case MECHANICAL_AUTOMATON -> MECHANICAL;
-            case FLESH_GOLEM -> FLESH;
-            case PLAYER_BODY -> LINK_CORE;
-        };
+        return host.bodyHostSpec().hostType().hostColor();
     }
 
     private static void drawDiamond(Matrix4f matrix, VertexConsumer consumer, Vec3 center,

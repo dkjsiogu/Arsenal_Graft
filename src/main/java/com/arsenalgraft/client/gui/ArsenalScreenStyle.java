@@ -231,4 +231,9 @@ public final class ArsenalScreenStyle {
         hLine(g, x + w - 4 - a, y + h - 6, a, color);
         vLine(g, x + w - 6, y + h - 4 - a, a, color);
     }
+
+    /** 0..1 比例转百分比整数(UI 共享)。 */
+    public static int percent(float value) {
+        return Math.round(Math.max(0.0F, Math.min(1.0F, value)) * 100.0F);
+    }
 }

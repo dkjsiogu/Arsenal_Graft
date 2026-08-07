@@ -1,5 +1,6 @@
 package com.arsenalgraft.component.impl;
 
+import com.arsenalgraft.api.TargetMode;
 import com.arsenalgraft.component.BaseComponent;
 import com.arsenalgraft.component.IModificationComponent;
 import net.minecraft.core.HolderLookup;
@@ -7,32 +8,10 @@ import net.minecraft.nbt.CompoundTag;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import java.util.Locale;
 
 /** 魔法侧目标演算组件：为虚相施法提供 AOE/LOCK 目标选择和朝向辅助。 */
 public class MagicTargetingComponent extends BaseComponent {
     public static final String TYPE = "spell_targeting";
-
-    public enum TargetMode {
-        AOE,
-        LOCK;
-
-        public TargetMode next() {
-            TargetMode[] values = values();
-            return values[(ordinal() + 1) % values.length];
-        }
-
-        public static TargetMode fromId(String id) {
-            if (id == null || id.isBlank()) {
-                return AOE;
-            }
-            try {
-                return TargetMode.valueOf(id.trim().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException ignored) {
-                return AOE;
-            }
-        }
-    }
 
     private boolean enabled = true;
     private int maxTargetDistance = 12;

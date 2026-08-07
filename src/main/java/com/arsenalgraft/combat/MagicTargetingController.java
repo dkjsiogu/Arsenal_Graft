@@ -2,6 +2,7 @@ package com.arsenalgraft.combat;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.TargetMode;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.body.event.BodyCastEvents;
 import com.arsenalgraft.body.event.BodyEvent;
@@ -135,7 +136,7 @@ public final class MagicTargetingController {
         PlayerBodySignalRuntime.refreshInstalledLoad(player);
         VoidAspectAccess.Instance instance = VoidAspectAccess.findFirst(player).orElse(null);
 
-        if (component.getTargetMode() == MagicTargetingComponent.TargetMode.LOCK) {
+        if (component.getTargetMode() == TargetMode.LOCK) {
             LivingEntity target = resolveLockTarget(player, component, preferredTargetId, castDown);
             if (target == null) {
                 // 索敌可靠化后仍找不到目标 = 真无目标:不再朝准星方向空放(用户反馈"朝指向位置放"是误判)。

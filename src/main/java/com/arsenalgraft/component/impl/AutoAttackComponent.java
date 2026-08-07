@@ -1,5 +1,6 @@
 package com.arsenalgraft.component.impl;
 
+import com.arsenalgraft.api.TargetMode;
 import com.arsenalgraft.component.BaseComponent;
 import com.arsenalgraft.component.IModificationComponent;
 import net.minecraft.core.HolderLookup;
@@ -13,27 +14,6 @@ import java.util.Locale;
 public class AutoAttackComponent extends BaseComponent {
 
     public static final String TYPE = "auto_attack";
-
-    public enum TargetMode {
-        AOE,
-        LOCK;
-
-        public TargetMode next() {
-            TargetMode[] values = values();
-            return values[(ordinal() + 1) % values.length];
-        }
-
-        public static TargetMode fromId(String id) {
-            if (id == null || id.isBlank()) {
-                return AOE;
-            }
-            try {
-                return TargetMode.valueOf(id.trim().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException ignored) {
-                return AOE;
-            }
-        }
-    }
 
     public enum TriggerMode {
         LEFT_CLICK,

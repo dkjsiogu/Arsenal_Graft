@@ -47,10 +47,10 @@ public final class RiftHudRenderer {
                         ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.OK);
         Component threatText = state.governorStability() > 0.05F
                 ? Component.translatable("gui.arsenalgraft.rift_hud_stabilizing",
-                percent(state.governorStability()))
+                ArsenalScreenStyle.percent(state.governorStability()))
                 : state.vesselExposure() > 0.05F
                 ? Component.translatable("gui.arsenalgraft.rift_hud_vessel_open",
-                        percent(state.vesselExposure()))
+                        ArsenalScreenStyle.percent(state.vesselExposure()))
                 : Component.translatable("gui.arsenalgraft.rift_hud_threat", state.backlashThreat());
         int threatColor = state.governorStability() > 0.05F
                 ? 0xFF9FD8FF
@@ -60,13 +60,13 @@ public final class RiftHudRenderer {
         graphics.drawString(mc.font, threatText, x + TEXT_X, y + 55, threatColor, false);
         graphics.drawString(mc.font, Component.translatable("gui.arsenalgraft.rift_hud_depletion",
                         Component.translatable(state.depletionBand().translationKey()),
-                        percent(state.dimensionDepletion())),
+                        ArsenalScreenStyle.percent(state.dimensionDepletion())),
                 x + BOTTOM_RIGHT_X, y + 55, ArsenalScreenStyle.TEXT_DIM, false);
     }
 
     private static void drawMetric(GuiGraphics graphics, Minecraft mc, int x, int y,
                                    String key, float progress, int color) {
-        graphics.drawString(mc.font, Component.translatable(key, percent(progress)),
+        graphics.drawString(mc.font, Component.translatable(key, ArsenalScreenStyle.percent(progress)),
                 x, y, ArsenalScreenStyle.TEXT_DIM, false);
         ArsenalScreenStyle.drawProgressBar(graphics, x + METRIC_BAR_X - TEXT_X, y - 1,
                 METRIC_BAR_W, 8, progress, color);

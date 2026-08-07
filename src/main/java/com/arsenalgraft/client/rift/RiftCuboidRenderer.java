@@ -1,6 +1,7 @@
 package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.client.renderer.CuboidMeshEmitter;
+import com.arsenalgraft.rift.RiftRitualRoute;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -14,8 +15,8 @@ final class RiftCuboidRenderer {
     static final int IRON = 0xFF5F6362;
     static final int IRON_DARK = 0xFF323638;
     static final int STEEL = 0xFF7C8384;
-    static final int GOLD = 0xFFD8B45A;
-    static final int HEAT = 0xFFD36B2F;
+    static final int GOLD = RiftRitualRoute.MECHANICAL.primaryColor();
+    static final int HEAT = RiftRitualRoute.MECHANICAL.accentColor();
     static final int DANGER = 0xFFD94A38;
     static final int GLASS = 0xAA9AA0A0;
 

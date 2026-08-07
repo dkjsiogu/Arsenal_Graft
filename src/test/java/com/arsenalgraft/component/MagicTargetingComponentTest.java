@@ -1,5 +1,6 @@
 package com.arsenalgraft.component;
 
+import com.arsenalgraft.api.TargetMode;
 import com.arsenalgraft.component.impl.MagicTargetingComponent;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,7 @@ class MagicTargetingComponentTest {
         MagicTargetingComponent original = new MagicTargetingComponent()
                 .setMaxTargetDistance(999)
                 .setScanInterval(0)
-                .setTargetMode(MagicTargetingComponent.TargetMode.LOCK)
+                .setTargetMode(TargetMode.LOCK)
                 .setTargetPlayers(true)
                 .setTargetNeutralMobs(true)
                 .setAutoFaceTarget(false);
@@ -39,7 +40,7 @@ class MagicTargetingComponentTest {
 
         assertEquals(48, restored.getMaxTargetDistance());
         assertEquals(1, restored.getScanInterval());
-        assertEquals(MagicTargetingComponent.TargetMode.LOCK, restored.getTargetMode());
+        assertEquals(TargetMode.LOCK, restored.getTargetMode());
         assertTrue(restored.canTargetPlayers());
         assertTrue(restored.canTargetNeutralMobs());
         assertFalse(restored.shouldAutoFaceTarget());
@@ -51,7 +52,7 @@ class MagicTargetingComponentTest {
                 .setEnabled(false)
                 .setMaxTargetDistance(16)
                 .setScanInterval(3)
-                .setTargetMode(MagicTargetingComponent.TargetMode.LOCK)
+                .setTargetMode(TargetMode.LOCK)
                 .setTargetPlayers(true);
 
         MagicTargetingComponent copy = assertInstanceOf(MagicTargetingComponent.class, original.copy());
@@ -59,7 +60,7 @@ class MagicTargetingComponentTest {
         assertFalse(copy.isEnabled());
         assertEquals(16, copy.getMaxTargetDistance());
         assertEquals(3, copy.getScanInterval());
-        assertEquals(MagicTargetingComponent.TargetMode.LOCK, copy.getTargetMode());
+        assertEquals(TargetMode.LOCK, copy.getTargetMode());
         assertTrue(copy.canTargetPlayers());
     }
 }

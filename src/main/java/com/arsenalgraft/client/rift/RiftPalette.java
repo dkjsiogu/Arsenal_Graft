@@ -25,6 +25,8 @@ public final class RiftPalette {
     public static final int MAGIC_ECHO = 0xFF5D7DFF;
     /** 魔法核心蓝。 */
     public static final int MAGIC_CORE_BLUE = 0xFF8EF0FF;
+    /** 治理器稳定蓝(Governor 激活/稳定态)。 */
+    public static final int GOVERNOR_BLUE = 0xFF9FD8FF;
     /** 魔法容器边缘。 */
     public static final int MAGIC_VESSEL_RIM = 0xFF6B5AD1;
     /** 魔法虚空石。 */

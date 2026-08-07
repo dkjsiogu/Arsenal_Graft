@@ -1,5 +1,6 @@
 package com.arsenalgraft.client.rift;
 
+import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
@@ -98,16 +99,16 @@ public final class RiftHudLayoutValidation {
                 Component.translatable("gui.arsenalgraft.rift_hud_phase",
                         Component.translatable("gui.arsenalgraft.rift_phase_" + visual.phase().id())));
         addFit(font, fits, "extraction", METRIC_LABEL_MAX_W,
-                Component.translatable("gui.arsenalgraft.rift_extraction", percent(visual.extractionRate())));
+                Component.translatable("gui.arsenalgraft.rift_extraction", ArsenalScreenStyle.percent(visual.extractionRate())));
         addFit(font, fits, "vessel", METRIC_LABEL_MAX_W,
-                Component.translatable("gui.arsenalgraft.rift_vessel", percent(visual.vesselFill())));
+                Component.translatable("gui.arsenalgraft.rift_vessel", ArsenalScreenStyle.percent(visual.vesselFill())));
         addFit(font, fits, "integrity", METRIC_LABEL_MAX_W,
-                Component.translatable("gui.arsenalgraft.rift_hud_integrity", percent(visual.altarIntegrity())));
+                Component.translatable("gui.arsenalgraft.rift_hud_integrity", ArsenalScreenStyle.percent(visual.altarIntegrity())));
         addFit(font, fits, "threat", THREAT_MAX_W, threatText(visual));
         addFit(font, fits, "depletion", DEPLETION_MAX_W,
                 Component.translatable("gui.arsenalgraft.rift_hud_depletion",
                         Component.translatable(visual.depletionBand().translationKey()),
-                        percent(visual.dimensionDepletion())));
+                        ArsenalScreenStyle.percent(visual.dimensionDepletion())));
         return fits;
     }
 
@@ -151,11 +152,11 @@ public final class RiftHudLayoutValidation {
     private static Component threatText(RiftRitualVisualState visual) {
         if (visual.governorStability() > 0.05F) {
             return Component.translatable("gui.arsenalgraft.rift_hud_stabilizing",
-                    percent(visual.governorStability()));
+                    ArsenalScreenStyle.percent(visual.governorStability()));
         }
         if (visual.vesselExposure() > 0.05F) {
             return Component.translatable("gui.arsenalgraft.rift_hud_vessel_open",
-                    percent(visual.vesselExposure()));
+                    ArsenalScreenStyle.percent(visual.vesselExposure()));
         }
         return Component.translatable("gui.arsenalgraft.rift_hud_threat", visual.backlashThreat());
     }

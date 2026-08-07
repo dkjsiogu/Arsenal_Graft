@@ -23,6 +23,16 @@ public enum BodyHostType {
         return "body_host.arsenalgraft." + id;
     }
 
+    /** 宿主标识色(终端/宿主可视标记共用,单一来源)。 */
+    public int hostColor() {
+        return switch (this) {
+            case PLAYER_BODY -> 0xFFD8F4FF;
+            case MAGIC_GOLEM -> 0xFFB8A2FF;
+            case MECHANICAL_AUTOMATON -> 0xFFFFB247;
+            case FLESH_GOLEM -> 0xFFB86A70;
+        };
+    }
+
     public static BodyHostType fromId(String id) {
         String normalized = id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
         for (BodyHostType type : values()) {
