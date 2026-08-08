@@ -3,7 +3,10 @@
   "maxInstallCount": 1,
   "chipCost": 1,
   "requirements": [
-    { "item": "minecraft:sugar", "count": 4 }
+    {
+      "item": "minecraft:sugar",
+      "count": 4
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -14,8 +17,12 @@
       "neural_capacity": 1,
       "metabolic_load": 2
     },
-    "listens": ["combat_stance"],
-    "outputs": ["heat"]
+    "listens": [
+      "combat_stance"
+    ],
+    "outputs": [
+      "heat"
+    ]
   },
   "components": [
     {
@@ -36,5 +43,8 @@
         }
       ]
     }
+  ],
+  "tags": [
+    "mobility"
   ]
 }

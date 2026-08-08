@@ -79,6 +79,12 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
             return null;
         }
 
+        // 槽位容量:同一身体区域可同时安装的数量受物理约束(头部一颗、手臂一对),
+        // 但多肢体改造(如三头六臂)经 expandsSlots 授予额外容量。
+        if (slotUsage(template.getSlotType()) >= effectiveSlotCapacity(template.getSlotType())) {
+            return null;
+        }
+
         // 创建安装实例
         InstalledModification installed = new InstalledModification(template);
 
@@ -109,6 +115,44 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         removeFromIndexes(slotId, removed);
 
         return true;
+    }
+
+    /** 某槽位当前已装改造数。 */
+    public int slotUsage(SlotType slot) {
+        Set<UUID> ids = slotTypeIndex.get(slot);
+        return ids == null ? 0 : ids.size();
+    }
+
+    /** 某槽位有效容量(基础 + 已装模板授予)。 */
+    public int effectiveSlotCapacity(SlotType slot) {
+        return com.arsenalgraft.body.SlotCapacity.effectiveCapacity(slot, installedTemplates());
+    }
+
+    private List<ModificationTemplate> installedTemplates() {
+        List<ModificationTemplate> templates = new java.util.ArrayList<>();
+        for (InstalledModification mod : installedModifications.values()) {
+            ModificationTemplate template = mod.getTemplate();
+            if (template != null) {
+                templates.add(template);
+            }
+        }
+        return templates;
+    }
+
+    /** 已装模板集合(排除指定改造,用于"卸载后容量是否仍合法"的预演)。 */
+    @Nonnull
+    public List<ModificationTemplate> installedTemplatesExcluding(@Nonnull InstalledModification excluded) {
+        List<ModificationTemplate> templates = new java.util.ArrayList<>();
+        for (InstalledModification mod : installedModifications.values()) {
+            if (mod == excluded) {
+                continue;
+            }
+            ModificationTemplate template = mod.getTemplate();
+            if (template != null) {
+                templates.add(template);
+            }
+        }
+        return templates;
     }
 
     // ==================== 查询方法 ====================

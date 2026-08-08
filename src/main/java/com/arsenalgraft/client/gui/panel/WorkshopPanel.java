@@ -3,6 +3,7 @@ package com.arsenalgraft.client.gui.panel;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.api.TemplateRequirement;
 import com.arsenalgraft.api.TemplateSummary;
 import com.arsenalgraft.body.BodyHostProfile;
@@ -234,7 +235,10 @@ public class WorkshopPanel extends ArsenalPanel {
         g.drawString(font, Component.translatable("gui.arsenalgraft.slot_type",
                         Component.translatable(summary.slot().getTranslationKey())),
                 dx, cy, ArsenalScreenStyle.TEXT_DIM, false);
-        cy += 14;
+        cy += 10;
+        cy = renderSlotOccupancy(g, summary, dx, cy, dw);
+        cy = renderSynergyPreview(g, summary, dx, cy, dw);
+        cy += 4;
 
         // 信号契约(条件→结果→代价)。
         int chainEnd = com.arsenalgraft.client.gui.SignalChainCard.render(g, font, summary, dx, cy, dw);
@@ -256,6 +260,48 @@ public class WorkshopPanel extends ArsenalPanel {
 
         cy = renderRouteGoals(g, summary, dx, cy, dw);
         cy = renderMaterials(g, summary, dx, cy, dw);
+        return cy;
+    }
+
+    /** 槽位占用:当前该槽位已装 x / 有效容量。满了显示危险色。 */
+    private int renderSlotOccupancy(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return dy;
+        }
+        PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        SlotType slot = summary.slot();
+        int usage = data.slotUsage(slot);
+        int capacity = data.effectiveSlotCapacity(slot);
+        boolean full = usage >= capacity;
+        String line = Component.translatable("gui.arsenalgraft.slot_occupancy",
+                Component.translatable(slot.getTranslationKey()), usage, capacity).getString();
+        g.drawString(font, ClientTextUtil.trimToWidth(font, line, dw),
+                dx, dy, full ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.TEXT_DIM, false);
+        return dy + 10;
+    }
+
+    /** 协同预览:该模板标签命中的协同规则(装了能激活哪些)。 */
+    private int renderSynergyPreview(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
+        if (summary.tags().isEmpty()) {
+            return dy;
+        }
+        List<com.arsenalgraft.synergy.SynergyRule> matched = com.arsenalgraft.synergy.SynergyResolver.resolve(
+                new java.util.HashSet<>(summary.tags()));
+        if (matched.isEmpty()) {
+            return dy;
+        }
+        int cy = dy;
+        g.drawString(font, Component.translatable("gui.arsenalgraft.synergy_tags",
+                        String.join(", ", summary.tags())),
+                dx, cy, ArsenalScreenStyle.ACCENT, false);
+        cy += 10;
+        for (com.arsenalgraft.synergy.SynergyRule rule : matched) {
+            g.drawString(font, ClientTextUtil.trimToWidth(font,
+                            Component.translatable(rule.descriptionKey()).getString(), dw),
+                    dx + 4, cy, ArsenalScreenStyle.TEXT_DIM, false);
+            cy += 10;
+        }
         return cy;
     }
 

@@ -1,6 +1,5 @@
 {
   "itemGroup.arsenalgraft": "改造",
-
   "item.arsenalgraft.graft": "改造",
   "item.arsenalgraft.compressed_structure": "相位压缩体",
   "item.arsenalgraft.magic_golem_spawn_egg": "魔法傀儡刷怪蛋",
@@ -16,35 +15,25 @@
   "block.arsenalgraft.rift_host_deployment_node": "裂隙宿主部署点",
   "block.arsenalgraft.rift_maintenance_table": "裂隙维护台",
   "block.arsenalgraft.rift_stabilizer_node": "裂隙稳相器",
-
   "entity.arsenalgraft.magic_golem": "魔法傀儡",
   "entity.arsenalgraft.mechanical_automaton": "机械人",
   "entity.arsenalgraft.flesh_golem": "血肉傀儡",
-
   "modification.arsenalgraft.reinforced_arm": "强化手臂",
   "modification.arsenalgraft.reinforced_arm.desc": "攻击力提升",
-
   "modification.arsenalgraft.neural_interface": "神经接枝",
   "modification.arsenalgraft.neural_interface.desc": "神经接枝：提供夜视感知，并持续削减神经过载压力",
-
   "modification.arsenalgraft.extra_storage": "内置空间",
   "modification.arsenalgraft.extra_storage.desc": "增加物品存储槽位",
-
   "modification.arsenalgraft.speed_boost": "疾速",
   "modification.arsenalgraft.speed_boost.desc": "移动速度提升",
-
   "modification.arsenalgraft.mechanical_arm": "战斗臂",
   "modification.arsenalgraft.mechanical_arm.desc": "同时装备多把武器",
-
   "modification.arsenalgraft.shield_arm": "盾牌握持臂",
   "modification.arsenalgraft.shield_arm.desc": "自动格挡来袭投射物，并把吸收冲击交给身体信号网络",
-
   "modification.arsenalgraft.kinetic_reservoir": "动能蓄压器",
   "modification.arsenalgraft.kinetic_reservoir.desc": "储存格挡吸收的冲击，强化下一次机械臂重击",
-
   "modification.arsenalgraft.combat_intelligence": "战斗直觉",
   "modification.arsenalgraft.combat_intelligence.desc": "按住攻击时自动攻击周围目标",
-
   "modification.arsenalgraft.bone_stethoscope_array": "震骨听诊阵",
   "modification.arsenalgraft.bone_stethoscope_array.desc": "非视觉感知器官：听见附近振动并把目标锁、威胁和噪声压力写入身体信号网络",
   "modification.arsenalgraft.variable_neural_stack": "变量神经栈",
@@ -53,7 +42,6 @@
   "modification.arsenalgraft.inertial_flywheel_spine.desc": "把移动和急转储存成机械惯性，强化下一次机械臂重击但会积累热量",
   "modification.arsenalgraft.copper_lamp_memory_lung": "铜灯记忆肺",
   "modification.arsenalgraft.copper_lamp_memory_lung.desc": "状态闩锁器官：把身体姿态和压力记成变量与诊断痕迹，输出固定调节但会发热并可能神经过载",
-
   "slot_type.arsenalgraft.head": "头部",
   "slot_type.arsenalgraft.chest": "躯干",
   "slot_type.arsenalgraft.hand": "手部",
@@ -62,7 +50,6 @@
   "slot_type.arsenalgraft.back": "背部",
   "slot_type.arsenalgraft.internal": "内置",
   "slot_type.arsenalgraft.universal": "通用",
-
   "slot_filter.arsenalgraft.any": "任意物品",
   "slot_filter.arsenalgraft.weapon": "武器",
   "slot_filter.arsenalgraft.armor": "护甲",
@@ -71,7 +58,6 @@
   "slot_filter.arsenalgraft.shield": "盾牌",
   "slot_filter.arsenalgraft.spell_book": "法术容器",
   "slot_filter.arsenalgraft.stackable": "可堆叠物品",
-
   "command.arsenalgraft.grant.success": "成功为玩家 %s 安装改造 %s",
   "command.arsenalgraft.grant.fail": "安装改造失败",
   "command.arsenalgraft.remove.success": "成功移除改造 %s",
@@ -79,7 +65,6 @@
   "command.arsenalgraft.list.header": "已注册的改造模板:",
   "command.arsenalgraft.installed.header": "玩家 %s 的改造:",
   "command.arsenalgraft.reload.success": "改造数据重新加载完成",
-
   "message.arsenalgraft.modification_installed": "改造已安装: %s",
   "message.arsenalgraft.modification_removed": "改造已移除: %s",
   "message.arsenalgraft.skill_activated": "技能激活: %s",
@@ -91,6 +76,8 @@
   "message.arsenalgraft.install_failed": "安装失败（可能已达到安装上限）",
   "message.arsenalgraft.not_your_modification": "你无法操作不属于你的改造",
   "message.arsenalgraft.uninstall_failed": "卸载失败",
+  "message.arsenalgraft.uninstall_blocked_by_capacity": "不能卸载:它会收回其他改造依赖的身体容量。",
+  "message.arsenalgraft.slot_full": "这个身体区域已满( %s )——装别的改造得先卸下一个。",
   "message.arsenalgraft.toggle_failed": "切换改造状态失败",
   "message.arsenalgraft.insufficient_materials": "材料不足",
   "message.arsenalgraft.missing_template_requirements": "缺少此改造所需的路线材料",
@@ -112,7 +99,6 @@
   "message.arsenalgraft.rift_stabilizer_missing": "没有可用 Governor 稳定器接管混合裂隙",
   "message.arsenalgraft.rift_stabilizer_wrong_phase": "稳相器只能接入混合侧高压/临界仪式",
   "message.arsenalgraft.rift_stabilizer_engaged": "Governor 稳相介入: 三相重新对齐",
-
   "gui.arsenalgraft.modifications": "改造管理",
   "gui.arsenalgraft.modification_manager": "改造管理器",
   "gui.arsenalgraft.mechanical_terminal": "机械改造终端",
@@ -142,10 +128,6 @@
   "gui.arsenalgraft.signal_flow": "信号流(组合)",
   "feedback.arsenalgraft.parry": "格挡 · 吸收 %s",
   "feedback.arsenalgraft.stored_impact": "蓄能重击! +%s",
-  "feedback.arsenalgraft.overheat": "过热!",
-  "feedback.arsenalgraft.rejection_overload": "排异反应!",
-  "feedback.arsenalgraft.arcane_overload": "奥术过载!",
-  "feedback.arsenalgraft.neural_overload": "神经过载!",
   "gui.arsenalgraft.rift_blueprint": "据点布置蓝图(祭坛在 0/0/0)",
   "gui.arsenalgraft.rift_blueprint_complete": "满配",
   "gui.arsenalgraft.rift_blueprint_vessel": "容器 %s  %s/%s",
@@ -219,8 +201,6 @@
   "gui.arsenalgraft.skill_slot": "槽位 %s",
   "gui.arsenalgraft.clear_slot": "清空 %s",
   "gui.arsenalgraft.unbound": "未绑定",
-  "gui.arsenalgraft.hud_pressure_stable": "机体稳定",
-  "gui.arsenalgraft.hud_pressure": "%s %s",
   "gui.arsenalgraft.hud_mods": "激活 %s/%s",
   "gui.arsenalgraft.hud_void_aspect": "%s: %s",
   "gui.arsenalgraft.hud_void_aspect_empty": "虚相: 未装书",
@@ -286,7 +266,6 @@
   "gui.arsenalgraft.aspect_general": "通用",
   "gui.arsenalgraft.body_load": "身体负载",
   "gui.arsenalgraft.body_host": "宿主: %s",
-  "gui.arsenalgraft.body_pressure": "压力",
   "gui.arsenalgraft.host_protocol": "宿主协议",
   "gui.arsenalgraft.selected_host": "当前: %s",
   "gui.arsenalgraft.host_control_line": "控制: %s",
@@ -320,9 +299,7 @@
   "gui.arsenalgraft.signal_diagnostics_locked": "安装并启用变量神经栈以读取构筑信号。",
   "gui.arsenalgraft.signal_diagnostics_variables": "变量槽: %s",
   "gui.arsenalgraft.signal_diagnostics_contract": "监听/输出: %s",
-  "gui.arsenalgraft.signal_diagnostics_pressure": "压力输出: %s",
   "gui.arsenalgraft.signal_diagnostics_governors": "调节通道: %s",
-
   "body_resource.arsenalgraft.neural_capacity": "神经容量",
   "body_resource.arsenalgraft.structural_load": "结构负载",
   "body_resource.arsenalgraft.metabolic_load": "代谢负载",
@@ -435,7 +412,6 @@
   "body_role.arsenalgraft.reservoir": "Reservoir",
   "body_role.arsenalgraft.governor": "Governor",
   "body_role.arsenalgraft.support": "Support",
-
   "toast.arsenalgraft.graft_acquired.title": "改造",
   "toast.arsenalgraft.graft_acquired.body": "可在改造终端植入身体。",
   "toast.arsenalgraft.terminal_opened.title": "改造",
@@ -464,11 +440,6 @@
   "advancements.arsenalgraft.installed_modification.description": "在改造终端安装第一个身体改造。",
   "advancements.arsenalgraft.configured_modification.title": "调试器官",
   "advancements.arsenalgraft.configured_modification.description": "打开一个改造的配置界面，为器官分配工具、武器或法术书。",
-  "advancements.arsenalgraft.overloaded_body.title": "越过软上限",
-  "advancements.arsenalgraft.overloaded_body.description": "安装过多改造，让身体产生热量、排异、奥术压力或神经过载。",
-  "advancements.arsenalgraft.stabilized_body.title": "稳定高压身体",
-  "advancements.arsenalgraft.stabilized_body.description": "用 Governor 器官抵消一次超载压力，证明强行堆叠也需要维护。",
-
   "key.categories.arsenalgraft": "改造",
   "key.arsenalgraft.open_modifications": "打开改造管理",
   "key.arsenalgraft.cast_void_aspect": "虚相施法",
@@ -479,16 +450,13 @@
   "key.arsenalgraft.activate_skill_1": "激活技能槽 1",
   "key.arsenalgraft.activate_skill_2": "激活技能槽 2",
   "key.arsenalgraft.mechanical_arm_debug": "机械臂调试",
-
   "skill.arsenalgraft.dash": "冲刺",
   "skill.arsenalgraft.heal": "治疗",
   "skill.arsenalgraft.shield": "护盾",
-
   "tooltip.arsenalgraft.requires_axiomcore": "需要 AxiomCore",
   "tooltip.arsenalgraft.requires_mods": "缺少模组: %s",
   "tooltip.arsenalgraft.max_install": "最大安装数: %d",
   "tooltip.arsenalgraft.installed_count": "已安装: %d/%d",
-
   "modification.arsenalgraft.heterograft_six_arms": "六臂阿修罗",
   "modification.arsenalgraft.heterograft_six_arms.desc": "异质移植：三头六臂形态，6条机械臂可配置不同用途",
   "modification.arsenalgraft.heterograft_combat": "战斗机甲臂",
@@ -519,16 +487,12 @@
   "modification.arsenalgraft.rejection_suppressor.desc": "Governor：压制生体和异质器官排异，让高代谢构筑更稳定",
   "modification.arsenalgraft.arcane_stabilizer": "奥术稳相器",
   "modification.arsenalgraft.arcane_stabilizer.desc": "Governor：稳定虚相和咒核产生的奥术压力，维持多通道施法构筑",
-
   "modification.arsenalgraft.arcane_extractor": "奥术摄取环",
   "modification.arsenalgraft.arcane_extractor.desc": "把魔法的空间相位表达到挖掘上：破开一块方块时，整个区域相位压缩成单个压缩结构物品，代价是奥术压力",
-
   "modification.arsenalgraft.devouring_gullet": "吞噬肠腔",
   "modification.arsenalgraft.devouring_gullet.desc": "把血肉的基因飞升表达到挖掘上：破开一块方块时，身体吞噬周围地形转化为生物质，代价是饥饿",
-
   "modification.arsenalgraft.hydraulic_pulverizer": "液压粉碎肢",
   "modification.arsenalgraft.hydraulic_pulverizer.desc": "把机械臂的能量输出表达到挖掘上：破开一块方块时，同一份输出震碎周围岩层并倾泻热量",
-
   "component.arsenalgraft.heterograft": "异质移植",
   "component.arsenalgraft.heterograft.tooltip": "多功能机械臂组件",
   "component.arsenalgraft.hex_core": "咒核",
@@ -537,28 +501,33 @@
   "component.arsenalgraft.spell_targeting.tooltip": "虚相施法目标锁定与AOE分配",
   "component.arsenalgraft.void_aspect": "虚相",
   "component.arsenalgraft.void_aspect.tooltip": "背后悬浮多本法术书的施法导管",
-
   "grip_type.arsenalgraft.weapon_active": "主动武器",
   "grip_type.arsenalgraft.phantom_grip": "幻握（被动）",
   "grip_type.arsenalgraft.casting_focus": "施法聚焦",
   "grip_type.arsenalgraft.tool_grip": "工具握持",
   "grip_type.arsenalgraft.shield_grip": "盾牌握持",
   "grip_type.arsenalgraft.hybrid": "混合型",
-
   "conduit_location.arsenalgraft.hand": "手部",
   "conduit_location.arsenalgraft.mouth": "口部",
   "conduit_location.arsenalgraft.eye": "眼部",
   "conduit_location.arsenalgraft.neural": "神经",
-
   "tooltip.arsenalgraft.grip_type": "握持类型: %s",
   "tooltip.arsenalgraft.conduit_location": "导管位置: %s",
   "tooltip.arsenalgraft.max_concurrent_casts": "最大同时施法: %d",
   "tooltip.arsenalgraft.cooldown_modifier": "冷却修正: %d%%",
   "tooltip.arsenalgraft.mana_modifier": "魔力消耗: %d%%",
-
   "message.arsenalgraft.spell_cast_success": "成功施放法术: %s",
   "message.arsenalgraft.spell_cast_failed": "施法失败",
   "message.arsenalgraft.spell_on_cooldown": "法术冷却中",
   "message.arsenalgraft.not_enough_mana": "魔力不足",
-  "message.arsenalgraft.passive_item_active": "被动物品效果激活: %s"
+  "message.arsenalgraft.passive_item_active": "被动物品效果激活: %s",
+  "gui.arsenalgraft.slot_occupancy": "%s 占用 %s/%s",
+  "gui.arsenalgraft.synergy_tags": "协同标签: %s",
+  "gui.arsenalgraft.active_synergies": "已激活协同",
+  "synergy.arsenalgraft.kinetic_overdrive": "动能过载: 物理连击模板叠加,攻击伤害 +15%%",
+  "synergy.arsenalgraft.rapid_cycle": "快速循环: 物理+续航模板叠加,攻击速度 +10%%",
+  "synergy.arsenalgraft.arcane_kinetic_fusion": "魔武合一: 奥术+物理模板叠加,攻击伤害 +10%%",
+  "synergy.arsenalgraft.predator_senses": "猎手感知: 感知+物理模板叠加,攻击速度 +8%%",
+  "synergy.arsenalgraft.flesh_revitalization": "血肉复苏: 血肉+续航模板叠加,最大生命 +4",
+  "synergy.arsenalgraft.economy_of_force": "力量经济: 资源+物理模板叠加,攻击伤害 +8%%"
 }

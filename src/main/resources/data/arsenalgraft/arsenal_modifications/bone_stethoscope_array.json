@@ -3,9 +3,18 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:sculk_sensor", "count": 1 },
-    { "item": "minecraft:amethyst_shard", "count": 2 },
-    { "item": "minecraft:white_wool", "count": 2 }
+    {
+      "item": "minecraft:sculk_sensor",
+      "count": 1
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 2
+    },
+    {
+      "item": "minecraft:white_wool",
+      "count": 2
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -16,7 +25,11 @@
       "neural_capacity": 2,
       "arcane_stability": 1
     },
-    "listens": ["combat_stance", "incoming_attack", "incoming_projectile"],
+    "listens": [
+      "combat_stance",
+      "incoming_attack",
+      "incoming_projectile"
+    ],
     "outputs": [
       "vibration_map",
       "target_lock",
@@ -25,5 +38,9 @@
       "incoming_projectile",
       "neural_overload"
     ]
-  }
+  },
+  "tags": [
+    "flesh",
+    "sensing"
+  ]
 }

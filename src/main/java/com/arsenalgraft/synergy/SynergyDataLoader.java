@@ -1,0 +1,71 @@
+package com.arsenalgraft.synergy;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * 协同规则数据加载器:读 data/arsenalgraft/arsenal_synergies/synergies.json,
+ * 填充 {@link SynergyRegistry}。服务端效果与客户端 UI 各注册一份。
+ */
+public final class SynergyDataLoader extends SimpleJsonResourceReloadListener {
+
+    private static final Gson GSON = new GsonBuilder().create();
+
+    public SynergyDataLoader() {
+        super(GSON, "arsenal_synergies");
+    }
+
+    @Override
+    protected void apply(Map<ResourceLocation, JsonElement> data, ResourceManager resourceManager,
+                         ProfilerFiller profiler) {
+        Map<ResourceLocation, SynergyRule> rules = new LinkedHashMap<>();
+        for (var entry : data.entrySet()) {
+            if (!entry.getValue().isJsonObject()) {
+                continue;
+            }
+            SynergyRule rule = parseRule(entry.getKey(), entry.getValue().getAsJsonObject());
+            if (rule != null) {
+                rules.put(rule.id(), rule);
+            }
+        }
+        SynergyRegistry.accept(rules);
+    }
+
+    private static SynergyRule parseRule(ResourceLocation id, JsonObject json) {
+        if (!json.has("requires") || !json.get("requires").isJsonArray()) {
+            return null;
+        }
+        List<String> requires = new ArrayList<>();
+        for (JsonElement element : json.getAsJsonArray("requires")) {
+            requires.add(element.getAsString());
+        }
+        String attribute = json.has("attribute") ? json.get("attribute").getAsString() : null;
+        double amount = json.has("amount") ? json.get("amount").getAsDouble() : 0.0;
+        AttributeModifier.Operation operation = json.has("operation")
+                ? parseOperation(json.get("operation").getAsString()) : AttributeModifier.Operation.ADD_VALUE;
+        String descriptionKey = json.has("descriptionKey")
+                ? json.get("descriptionKey").getAsString() : "synergy.arsenalgraft." + id.getPath();
+        return new SynergyRule(id, Set.copyOf(requires), attribute, amount, operation, descriptionKey);
+    }
+
+    private static AttributeModifier.Operation parseOperation(String name) {
+        return switch (name == null ? "" : name.toUpperCase(java.util.Locale.ROOT)) {
+            case "ADDITION", "ADD_VALUE" -> AttributeModifier.Operation.ADD_VALUE;
+            case "MULTIPLY_BASE", "ADD_MULTIPLIED_BASE" -> AttributeModifier.Operation.ADD_MULTIPLIED_BASE;
+            default -> AttributeModifier.Operation.ADD_VALUE;
+        };
+    }
+}

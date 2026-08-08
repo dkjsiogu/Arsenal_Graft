@@ -3,9 +3,18 @@
   "maxInstallCount": 1,
   "chipCost": 6,
   "requirements": [
-    { "item": "minecraft:nether_star", "count": 1 },
-    { "item": "minecraft:echo_shard", "count": 2 },
-    { "item": "minecraft:netherite_ingot", "count": 1 }
+    {
+      "item": "minecraft:nether_star",
+      "count": 1
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 2
+    },
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    }
   ],
   "requiresAxiomCore": true,
   "body": {
@@ -22,8 +31,19 @@
       "heat": 1,
       "arcane_pressure": 1
     },
-    "listens": ["target_lock", "attack_request", "cast_request", "spell_signature"],
-    "outputs": ["free_limb", "secondary_attack", "spell_signature", "heat", "arcane_pressure"]
+    "listens": [
+      "target_lock",
+      "attack_request",
+      "cast_request",
+      "spell_signature"
+    ],
+    "outputs": [
+      "free_limb",
+      "secondary_attack",
+      "spell_signature",
+      "heat",
+      "arcane_pressure"
+    ]
   },
   "components": [
     {
@@ -71,5 +91,10 @@
         }
       }
     }
+  ],
+  "tags": [
+    "arcane",
+    "kinetic",
+    "defensive"
   ]
 }

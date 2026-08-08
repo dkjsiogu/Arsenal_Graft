@@ -3,9 +3,18 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:copper_bulb", "count": 1 },
-    { "item": "minecraft:honeycomb", "count": 2 },
-    { "item": "minecraft:redstone", "count": 4 }
+    {
+      "item": "minecraft:copper_bulb",
+      "count": 1
+    },
+    {
+      "item": "minecraft:honeycomb",
+      "count": 2
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 4
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -34,5 +43,9 @@
       "neural_overload"
     ]
   },
-  "components": []
+  "components": [],
+  "tags": [
+    "flesh",
+    "sustain"
+  ]
 }

@@ -61,7 +61,6 @@ class BodySignalDiagnosticsTest {
         assertTrue(summary.enabled());
         assertEquals("heat, arcane, rejection", summary.variablesLine());
         assertEquals("cooling, suppress, stabilize", summary.governorLine());
-        assertTrue(summary.pressureOutputs().contains(BodySignal.HEAT));
         assertTrue(summary.outputs().contains(BodySignal.DIAGNOSTIC_TRACE));
     }
 
@@ -123,8 +122,6 @@ class BodySignalDiagnosticsTest {
         assertTrue(summary.enabled());
         assertTrue(summary.outputs().contains(BodySignal.SIGNAL_VARIABLE));
         assertTrue(summary.outputs().contains(BodySignal.DIAGNOSTIC_TRACE));
-        assertTrue(summary.pressureOutputs().contains(BodySignal.HEAT));
-        assertTrue(summary.pressureOutputs().contains(BodySignal.NEURAL_OVERLOAD));
         assertEquals("cooling, suppress, stabilize", summary.governorLine());
     }
 

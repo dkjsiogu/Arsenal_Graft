@@ -397,8 +397,34 @@ public class OverviewPanel extends ArsenalPanel {
             g.drawString(font, "· " + type, dx + 4, cy, ArsenalScreenStyle.TEXT_DIM, false);
             cy += 10;
         }
+        cy = renderActiveSynergies(g, dx, cy, dw);
         BodyProfilePanelSupport.renderProfile(g, font, BodyProfilePanelSupport.profileFor(sel),
                 dx, cy + 2, dw, ArsenalScreenStyle.ACCENT);
+    }
+
+    /** 已激活协同:当前已装激活模板命中的协同规则,装了才显示。 */
+    private int renderActiveSynergies(GuiGraphics g, int dx, int dy, int dw) {
+        java.util.Set<String> tags = new java.util.HashSet<>();
+        for (InstalledModification mod : mods) {
+            if (!mod.isActive() || mod.getTemplate() == null) {
+                continue;
+            }
+            tags.addAll(mod.getTemplate().getTags());
+        }
+        var active = com.arsenalgraft.synergy.SynergyResolver.resolve(tags);
+        if (active.isEmpty()) {
+            return dy;
+        }
+        g.drawString(font, Component.translatable("gui.arsenalgraft.active_synergies"),
+                dx, dy, ArsenalScreenStyle.ACCENT, false);
+        int cy = dy + 12;
+        for (var rule : active) {
+            g.drawString(font, ClientTextUtil.trimToWidth(font,
+                            Component.translatable(rule.descriptionKey()).getString(), dw),
+                    dx + 4, cy, ArsenalScreenStyle.TEXT_DIM, false);
+            cy += 10;
+        }
+        return cy;
     }
 
     private int renderSignalDiagnostics(GuiGraphics g, int dx, int dy, int dw) {
@@ -425,10 +451,6 @@ public class OverviewPanel extends ArsenalPanel {
         drawDiagnosticLine(g, dx + 4, cy, dw - 8,
                 Component.translatable("gui.arsenalgraft.signal_diagnostics_contract",
                         summary.listensOutputsLine()).getString(), ArsenalScreenStyle.TEXT_DIM);
-        cy += 10;
-        drawDiagnosticLine(g, dx + 4, cy, dw - 8,
-                Component.translatable("gui.arsenalgraft.signal_diagnostics_pressure",
-                        summary.pressureLine()).getString(), ArsenalScreenStyle.DANGER);
         cy += 10;
         drawDiagnosticLine(g, dx + 4, cy, dw - 8,
                 Component.translatable("gui.arsenalgraft.signal_diagnostics_governors",

@@ -55,6 +55,12 @@ public class ModificationTemplate {
     /** 身体协议元数据：路线、资源、压力调节和信号合同。 */
     private final ModificationBodyProfile bodyProfile;
 
+    /** 协同标签（如 kinetic/multihit），用于激活协同规则。 */
+    private final Set<String> tags;
+
+    /** 安装后提升的目标槽位容量（如六臂把手部容量 +4）。 */
+    private final Map<SlotType, Integer> expandsSlots;
+
     // ==================== 构造函数 ====================
 
     private ModificationTemplate(Builder builder) {
@@ -70,6 +76,8 @@ public class ModificationTemplate {
         this.requiredMods = Collections.unmodifiableSet(new LinkedHashSet<>(builder.requiredMods));
         this.iconItem = builder.iconItem;
         this.bodyProfile = builder.bodyProfile;
+        this.tags = Collections.unmodifiableSet(new LinkedHashSet<>(builder.tags));
+        this.expandsSlots = Collections.unmodifiableMap(new EnumMap<>(builder.expandsSlots));
     }
 
     // ==================== Getter ====================
@@ -147,6 +155,18 @@ public class ModificationTemplate {
         return bodyProfile;
     }
 
+    /** 协同标签集合（可能为空）。 */
+    @Nonnull
+    public Set<String> getTags() {
+        return tags;
+    }
+
+    /** 安装后提升的目标槽位容量（可能为空）。 */
+    @Nonnull
+    public Map<SlotType, Integer> getExpandsSlots() {
+        return expandsSlots;
+    }
+
     // ==================== Builder ====================
 
     public static Builder builder(ResourceLocation id) {
@@ -166,6 +186,8 @@ public class ModificationTemplate {
         private final Set<String> requiredMods = new LinkedHashSet<>();
         private ResourceLocation iconItem;
         private ModificationBodyProfile bodyProfile = ModificationBodyProfile.EMPTY;
+        private final Set<String> tags = new LinkedHashSet<>();
+        private final EnumMap<SlotType, Integer> expandsSlots = new EnumMap<>(SlotType.class);
 
         public Builder(ResourceLocation id) {
             this.id = id;
@@ -280,6 +302,34 @@ public class ModificationTemplate {
 
         public Builder bodyProfile(ModificationBodyProfile bodyProfile) {
             this.bodyProfile = bodyProfile != null ? bodyProfile : ModificationBodyProfile.EMPTY;
+            return this;
+        }
+
+        public Builder tag(String tag) {
+            if (tag != null && !tag.isBlank()) {
+                this.tags.add(tag);
+            }
+            return this;
+        }
+
+        public Builder tags(Collection<String> tags) {
+            for (String tag : tags) {
+                tag(tag);
+            }
+            return this;
+        }
+
+        public Builder expandsSlot(SlotType slot, int amount) {
+            if (slot != null && amount > 0) {
+                this.expandsSlots.merge(slot, amount, Integer::sum);
+            }
+            return this;
+        }
+
+        public Builder expandsSlotAll(Map<SlotType, Integer> slots) {
+            for (var entry : slots.entrySet()) {
+                expandsSlot(entry.getKey(), entry.getValue());
+            }
             return this;
         }
 

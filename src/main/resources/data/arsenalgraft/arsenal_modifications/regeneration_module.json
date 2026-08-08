@@ -3,8 +3,14 @@
   "maxInstallCount": 1,
   "chipCost": 1,
   "requirements": [
-    { "item": "minecraft:golden_apple", "count": 1 },
-    { "item": "minecraft:glistering_melon_slice", "count": 4 }
+    {
+      "item": "minecraft:golden_apple",
+      "count": 1
+    },
+    {
+      "item": "minecraft:glistering_melon_slice",
+      "count": 4
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -17,8 +23,13 @@
     "governors": {
       "rejection": 2
     },
-    "listens": ["incoming_attack", "rejection"],
-    "outputs": ["suppression"]
+    "listens": [
+      "incoming_attack",
+      "rejection"
+    ],
+    "outputs": [
+      "suppression"
+    ]
   },
   "components": [
     {
@@ -35,5 +46,9 @@
         }
       ]
     }
+  ],
+  "tags": [
+    "flesh",
+    "sustain"
   ]
 }

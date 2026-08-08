@@ -23,11 +23,7 @@ public record BodySignalEventPacket(EventKind kind, float amount) implements Cus
 
     public enum EventKind {
         PARRY,
-        STORED_IMPACT_ATTACK,
-        OVERHEAT,
-        REJECTION_OVERLOAD,
-        ARCANE_OVERLOAD,
-        NEURAL_OVERLOAD
+        STORED_IMPACT_ATTACK
     }
 
     public static void send(net.minecraft.server.level.ServerPlayer player, EventKind kind, float amount) {

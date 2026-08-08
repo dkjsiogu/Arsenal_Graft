@@ -3,9 +3,18 @@
   "maxInstallCount": 1,
   "chipCost": 3,
   "requirements": [
-    { "item": "minecraft:piston", "count": 1 },
-    { "item": "minecraft:iron_ingot", "count": 4 },
-    { "item": "minecraft:redstone", "count": 4 }
+    {
+      "item": "minecraft:piston",
+      "count": 1
+    },
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 4
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 4
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -22,5 +31,10 @@
       "heat"
     ]
   },
-  "components": []
+  "components": [],
+  "tags": [
+    "kinetic",
+    "economy",
+    "multihit"
+  ]
 }

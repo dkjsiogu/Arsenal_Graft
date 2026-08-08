@@ -3,8 +3,14 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:amethyst_block", "count": 1 },
-    { "item": "minecraft:lapis_lazuli", "count": 8 }
+    {
+      "item": "minecraft:amethyst_block",
+      "count": 1
+    },
+    {
+      "item": "minecraft:lapis_lazuli",
+      "count": 8
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -18,8 +24,12 @@
     "governors": {
       "arcane_pressure": 4
     },
-    "listens": ["arcane_pressure"],
-    "outputs": ["stabilizing"]
+    "listens": [
+      "arcane_pressure"
+    ],
+    "outputs": [
+      "stabilizing"
+    ]
   },
   "components": [
     {
@@ -31,5 +41,8 @@
         }
       }
     }
+  ],
+  "tags": [
+    "arcane"
   ]
 }

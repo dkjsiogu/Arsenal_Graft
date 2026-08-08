@@ -3,10 +3,19 @@
   "maxInstallCount": 1,
   "chipCost": 3,
   "requirements": [
-    { "item": "minecraft:echo_shard", "count": 2 },
-    { "item": "minecraft:netherite_scrap", "count": 2 }
+    {
+      "item": "minecraft:echo_shard",
+      "count": 2
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 2
+    }
   ],
   "requiresAxiomCore": true,
+  "expandsSlots": {
+    "hand": 4
+  },
   "body": {
     "route": "heterograft",
     "stage": "late",
@@ -16,8 +25,17 @@
       "structural_load": 4,
       "metabolic_load": 4
     },
-    "listens": ["attack_request", "grip_state", "stored_impact"],
-    "outputs": ["free_limb", "secondary_attack", "heat", "rejection"]
+    "listens": [
+      "attack_request",
+      "grip_state",
+      "stored_impact"
+    ],
+    "outputs": [
+      "free_limb",
+      "secondary_attack",
+      "heat",
+      "rejection"
+    ]
   },
   "components": [
     {
@@ -37,5 +55,9 @@
         }
       }
     }
+  ],
+  "tags": [
+    "kinetic",
+    "multihit"
   ]
 }

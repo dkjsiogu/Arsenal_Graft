@@ -4,7 +4,9 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.api.TemplateRequirement;
+import com.arsenalgraft.body.SlotCapacity;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
@@ -27,6 +29,7 @@ import org.slf4j.LoggerFactory;
 import javax.annotation.Nullable;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 改造操作包 - 客户端请求服务端执行改造操作
@@ -160,6 +163,14 @@ public record ModificationActionPacket(
             return;
         }
 
+        // 槽位容量校验:该身体区域已满(除非模板授予额外容量,如三头六臂)。
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        if (data.slotUsage(template.getSlotType()) >= data.effectiveSlotCapacity(template.getSlotType())) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.slot_full",
+                    Component.translatable(template.getSlotType().getTranslationKey())));
+            return;
+        }
+
         // 材料校验：创造模式免费；生存模式消耗改造
         boolean creative = player.isCreative();
         int chipCost = template.getChipCost();
@@ -257,7 +268,6 @@ public record ModificationActionPacket(
                     player.sendSystemMessage(Component.translatable("message.arsenalgraft.toggle_failed"));
                     return;
                 }
-                ArsenalProgression.recordBodyLoad(player);
                 syncAfterModificationStateChange(player);
             }
         } catch (IllegalArgumentException e) {
@@ -308,6 +318,16 @@ public record ModificationActionPacket(
             return;
         }
 
+        // 容量授予守卫:卸载"容量授予者"(如三头六臂)会收回它给的槽位,可能让其他区域超容。
+        PlayerModificationData uninstallData = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        var uninstallMod = uninstallData.getModification(java.util.UUID.fromString(modificationId));
+        if (uninstallMod != null && !uninstallMod.getTemplate().getExpandsSlots().isEmpty()
+                && !canUninstallWithoutOverflow(player, uninstallMod)) {
+            player.sendSystemMessage(Component.translatable(
+                    "message.arsenalgraft.uninstall_blocked_by_capacity"));
+            return;
+        }
+
         boolean success = ModificationRegistry.removeModification(player, modificationId);
         if (success) {
             MechanicalArmWeaponCache.invalidate(player.getUUID());
@@ -319,6 +339,22 @@ public record ModificationActionPacket(
             ArsenalGraft.LOGGER.warn("玩家 {} 卸载改造 {} 失败", player.getName().getString(), modificationId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.uninstall_failed"));
         }
+    }
+
+    /** 卸载"容量授予者"后,是否仍无槽位超容(否则拒绝卸载,避免非法态)。 */
+    private static boolean canUninstallWithoutOverflow(ServerPlayer player,
+                                                       InstalledModification mod) {
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        Map<SlotType, Integer> grants = mod.getTemplate().getExpandsSlots();
+        for (var entry : grants.entrySet()) {
+            SlotType slot = entry.getKey();
+            int usage = data.slotUsage(slot);
+            int capacity = SlotCapacity.effectiveCapacity(slot, data.installedTemplatesExcluding(mod));
+            if (usage > capacity) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

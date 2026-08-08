@@ -3,7 +3,10 @@
   "maxInstallCount": 3,
   "chipCost": 1,
   "requirements": [
-    { "item": "minecraft:chest", "count": 1 }
+    {
+      "item": "minecraft:chest",
+      "count": 1
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -14,7 +17,9 @@
       "structural_load": 1,
       "metabolic_load": 1
     },
-    "outputs": ["grip_state"]
+    "outputs": [
+      "grip_state"
+    ]
   },
   "components": [
     {
@@ -23,5 +28,8 @@
       "slotType": "INTERNAL",
       "slotFilter": "ANY"
     }
+  ],
+  "tags": [
+    "economy"
   ]
 }

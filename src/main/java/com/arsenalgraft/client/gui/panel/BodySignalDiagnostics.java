@@ -36,7 +36,6 @@ final class BodySignalDiagnostics {
         int activeProfiles = 0;
         EnumSet<BodySignal> listens = EnumSet.noneOf(BodySignal.class);
         EnumSet<BodySignal> outputs = EnumSet.noneOf(BodySignal.class);
-        EnumSet<BodySignal> pressureOutputs = EnumSet.noneOf(BodySignal.class);
         EnumSet<BodySignal> governorOutputs = EnumSet.noneOf(BodySignal.class);
 
         for (InstalledModification modification : modifications) {
@@ -54,15 +53,13 @@ final class BodySignalDiagnostics {
             listens.addAll(profile.listens());
             outputs.addAll(profile.outputs());
             for (BodySignal signal : profile.outputs()) {
-                if (signal.category() == BodySignalCategory.PRESSURE) {
-                    pressureOutputs.add(signal);
-                } else if (signal.category() == BodySignalCategory.GOVERNOR) {
+                if (signal.category() == BodySignalCategory.GOVERNOR) {
                     governorOutputs.add(signal);
                 }
             }
         }
 
-        return new Summary(enabled, activeProfiles, listens, outputs, pressureOutputs,
+        return new Summary(enabled, activeProfiles, listens, outputs,
                 governorOutputs, trackedVariables(listens, outputs));
     }
 
@@ -84,7 +81,6 @@ final class BodySignalDiagnostics {
             int activeProfiles,
             Set<BodySignal> listens,
             Set<BodySignal> outputs,
-            Set<BodySignal> pressureOutputs,
             Set<BodySignal> governorOutputs,
             List<BodySignal> trackedVariables
     ) {
@@ -94,10 +90,6 @@ final class BodySignalDiagnostics {
 
         String variablesLine() {
             return signalIds(trackedVariables);
-        }
-
-        String pressureLine() {
-            return signalIds(pressureOutputs);
         }
 
         String governorLine() {

@@ -3,8 +3,14 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:honey_bottle", "count": 2 },
-    { "item": "minecraft:fermented_spider_eye", "count": 1 }
+    {
+      "item": "minecraft:honey_bottle",
+      "count": 2
+    },
+    {
+      "item": "minecraft:fermented_spider_eye",
+      "count": 1
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -18,8 +24,16 @@
     "governors": {
       "rejection": 4
     },
-    "listens": ["rejection"],
-    "outputs": ["suppression"]
+    "listens": [
+      "rejection"
+    ],
+    "outputs": [
+      "suppression"
+    ]
   },
-  "components": []
+  "components": [],
+  "tags": [
+    "flesh",
+    "sustain"
+  ]
 }

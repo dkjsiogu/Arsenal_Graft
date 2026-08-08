@@ -6,7 +6,9 @@ import net.minecraft.network.FriendlyByteBuf;
 import io.netty.handler.codec.DecoderException;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * TemplateSummary - 改造模板的轻量摘要
@@ -27,7 +29,9 @@ public record TemplateSummary(
         boolean requiresAxiomCore,
         List<String> requiredMods,
         List<String> componentTypes,
-        ModificationBodyProfile bodyProfile
+        ModificationBodyProfile bodyProfile,
+        List<String> tags,
+        Map<SlotType, Integer> expandsSlots
 ) {
     private static final int MAX_STRING_LIST_SIZE = 128;
 
@@ -48,7 +52,9 @@ public record TemplateSummary(
                 template.requiresAxiomCore(),
                 List.copyOf(template.getRequiredMods()),
                 comps,
-                template.getBodyProfile()
+                template.getBodyProfile(),
+                List.copyOf(template.getTags()),
+                Map.copyOf(template.getExpandsSlots())
         );
     }
 
@@ -65,6 +71,12 @@ public record TemplateSummary(
         writeStringList(buf, requiredMods);
         writeStringList(buf, componentTypes);
         bodyProfile.write(buf);
+        writeStringList(buf, tags);
+        buf.writeVarInt(expandsSlots.size());
+        for (var entry : expandsSlots.entrySet()) {
+            buf.writeEnum(entry.getKey());
+            buf.writeVarInt(entry.getValue());
+        }
     }
 
     public int encodedTextChars() {
@@ -73,7 +85,8 @@ public record TemplateSummary(
                 + requirements.stream().mapToInt(TemplateRequirement::encodedTextChars).sum()
                 + requiredMods.stream().mapToInt(String::length).sum()
                 + componentTypes.stream().mapToInt(String::length).sum()
-                + bodyProfile.encodedTextChars();
+                + bodyProfile.encodedTextChars()
+                + tags.stream().mapToInt(String::length).sum();
     }
 
     public boolean hasRequiredMods() {
@@ -106,8 +119,17 @@ public record TemplateSummary(
         List<String> requiredMods = readStringList(buf);
         List<String> comps = readStringList(buf);
         ModificationBodyProfile bodyProfile = ModificationBodyProfile.read(buf);
+        List<String> tags = readStringList(buf);
+        int expandsSize = buf.readVarInt();
+        if (expandsSize < 0 || expandsSize > MAX_STRING_LIST_SIZE) {
+            throw new DecoderException("Invalid expandsSlots count: " + expandsSize);
+        }
+        Map<SlotType, Integer> expandsSlots = new EnumMap<>(SlotType.class);
+        for (int i = 0; i < expandsSize; i++) {
+            expandsSlots.put(buf.readEnum(SlotType.class), buf.readVarInt());
+        }
         return new TemplateSummary(id, name, desc, slot, chipCost, requirements,
-                requires, requiredMods, comps, bodyProfile);
+                requires, requiredMods, comps, bodyProfile, tags, expandsSlots);
     }
 
     private static void writeStringList(FriendlyByteBuf buf, List<String> list) {

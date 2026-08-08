@@ -50,7 +50,9 @@ class SyncCatalogPacketTest {
                 false,
                 List.of(),
                 List.of(),
-                ModificationBodyProfile.EMPTY
+                ModificationBodyProfile.EMPTY,
+                List.of(),
+                Map.of()
         );
 
         assertThrows(IllegalArgumentException.class,
@@ -69,7 +71,9 @@ class SyncCatalogPacketTest {
                 false,
                 List.of(),
                 List.of(),
-                ModificationBodyProfile.EMPTY
+                ModificationBodyProfile.EMPTY,
+                List.of(),
+                Map.of()
         );
 
         assertThrows(IllegalArgumentException.class,

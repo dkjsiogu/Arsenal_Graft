@@ -3,11 +3,19 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:spyglass", "count": 1 },
-    { "item": "minecraft:ender_pearl", "count": 1 }
+    {
+      "item": "minecraft:spyglass",
+      "count": 1
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 1
+    }
   ],
   "requiresAxiomCore": false,
-  "requires": ["irons_spellbooks"],
+  "requires": [
+    "irons_spellbooks"
+  ],
   "body": {
     "route": "magic",
     "stage": "mid",
@@ -16,8 +24,16 @@
       "neural_capacity": 2,
       "arcane_stability": 1
     },
-    "listens": ["combat_stance", "cast_request"],
-    "outputs": ["target_lock", "threat_score", "incoming_attack", "incoming_projectile"]
+    "listens": [
+      "combat_stance",
+      "cast_request"
+    ],
+    "outputs": [
+      "target_lock",
+      "threat_score",
+      "incoming_attack",
+      "incoming_projectile"
+    ]
   },
   "components": [
     {
@@ -29,5 +45,9 @@
       "targetNeutralMobs": true,
       "autoFaceTarget": true
     }
+  ],
+  "tags": [
+    "arcane",
+    "sensing"
   ]
 }

@@ -57,26 +57,6 @@ public final class CombatFeedbackRenderer {
                 color = 0xFFD8B45A;
                 sound = SoundEvents.IRON_GOLEM_ATTACK;
             }
-            case OVERHEAT -> {
-                text = Component.translatable("feedback.arsenalgraft.overheat").getString();
-                color = ArsenalScreenStyle.DANGER;
-                sound = SoundEvents.BEACON_DEACTIVATE;
-            }
-            case REJECTION_OVERLOAD -> {
-                text = Component.translatable("feedback.arsenalgraft.rejection_overload").getString();
-                color = ArsenalScreenStyle.DANGER;
-                sound = SoundEvents.ENDERMAN_SCREAM;
-            }
-            case ARCANE_OVERLOAD -> {
-                text = Component.translatable("feedback.arsenalgraft.arcane_overload").getString();
-                color = 0xFF9B5DE5;
-                sound = SoundEvents.AMETHYST_BLOCK_CHIME;
-            }
-            case NEURAL_OVERLOAD -> {
-                text = Component.translatable("feedback.arsenalgraft.neural_overload").getString();
-                color = 0xFF5A5A8A;
-                sound = SoundEvents.BELL_RESONATE;
-            }
             default -> {
                 return;
             }

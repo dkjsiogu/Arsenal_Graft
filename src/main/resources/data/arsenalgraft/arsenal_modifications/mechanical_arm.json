@@ -3,8 +3,14 @@
   "maxInstallCount": 2,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:iron_block", "count": 1 },
-    { "item": "minecraft:redstone", "count": 4 }
+    {
+      "item": "minecraft:iron_block",
+      "count": 1
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 4
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -15,8 +21,17 @@
       "neural_capacity": 1,
       "structural_load": 3
     },
-    "listens": ["target_lock", "attack_request", "grip_state", "stored_impact"],
-    "outputs": ["free_limb", "secondary_attack", "heat"]
+    "listens": [
+      "target_lock",
+      "attack_request",
+      "grip_state",
+      "stored_impact"
+    ],
+    "outputs": [
+      "free_limb",
+      "secondary_attack",
+      "heat"
+    ]
   },
   "components": [
     {
@@ -38,5 +53,9 @@
         }
       }
     }
+  ],
+  "tags": [
+    "kinetic",
+    "multihit"
   ]
 }

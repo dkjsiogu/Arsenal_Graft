@@ -3,8 +3,14 @@
   "maxInstallCount": 2,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:slime_ball", "count": 4 },
-    { "item": "minecraft:iron_block", "count": 1 }
+    {
+      "item": "minecraft:slime_ball",
+      "count": 4
+    },
+    {
+      "item": "minecraft:iron_block",
+      "count": 1
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -16,8 +22,16 @@
       "structural_load": 4,
       "metabolic_load": 2
     },
-    "listens": ["attack_request", "grip_state"],
-    "outputs": ["free_limb", "secondary_attack", "heat", "rejection"]
+    "listens": [
+      "attack_request",
+      "grip_state"
+    ],
+    "outputs": [
+      "free_limb",
+      "secondary_attack",
+      "heat",
+      "rejection"
+    ]
   },
   "components": [
     {
@@ -33,5 +47,9 @@
         }
       }
     }
+  ],
+  "tags": [
+    "kinetic",
+    "multihit"
   ]
 }

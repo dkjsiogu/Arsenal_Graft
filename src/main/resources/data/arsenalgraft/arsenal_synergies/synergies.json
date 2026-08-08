@@ -1,0 +1,44 @@
+{
+  "kinetic_overdrive": {
+    "requires": ["kinetic", "multihit"],
+    "attribute": "minecraft:attack_damage",
+    "amount": 0.15,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.kinetic_overdrive"
+  },
+  "rapid_cycle": {
+    "requires": ["kinetic", "sustain"],
+    "attribute": "minecraft:attack_speed",
+    "amount": 0.10,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.rapid_cycle"
+  },
+  "arcane_kinetic_fusion": {
+    "requires": ["arcane", "kinetic"],
+    "attribute": "minecraft:attack_damage",
+    "amount": 0.10,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.arcane_kinetic_fusion"
+  },
+  "predator_senses": {
+    "requires": ["sensing", "kinetic"],
+    "attribute": "minecraft:attack_speed",
+    "amount": 0.08,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.predator_senses"
+  },
+  "flesh_revitalization": {
+    "requires": ["flesh", "sustain"],
+    "attribute": "minecraft:max_health",
+    "amount": 4.0,
+    "operation": "ADDITION",
+    "descriptionKey": "synergy.arsenalgraft.flesh_revitalization"
+  },
+  "economy_of_force": {
+    "requires": ["economy", "kinetic"],
+    "attribute": "minecraft:attack_damage",
+    "amount": 0.08,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.economy_of_force"
+  }
+}

@@ -3,8 +3,14 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:redstone", "count": 8 },
-    { "item": "minecraft:compass", "count": 1 }
+    {
+      "item": "minecraft:redstone",
+      "count": 8
+    },
+    {
+      "item": "minecraft:compass",
+      "count": 1
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -14,8 +20,17 @@
     "resources": {
       "neural_capacity": 3
     },
-    "listens": ["target_lock", "free_limb", "stored_impact", "combat_stance"],
-    "outputs": ["attack_request", "secondary_attack", "heat"]
+    "listens": [
+      "target_lock",
+      "free_limb",
+      "stored_impact",
+      "combat_stance"
+    ],
+    "outputs": [
+      "attack_request",
+      "secondary_attack",
+      "heat"
+    ]
   },
   "components": [
     {
@@ -39,5 +54,9 @@
         }
       }
     }
+  ],
+  "tags": [
+    "kinetic",
+    "sensing"
   ]
 }

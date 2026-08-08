@@ -7,6 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -26,7 +27,9 @@ class ClientModificationCatalogTest {
                 false,
                 List.of(),
                 List.of(),
-                ModificationBodyProfile.EMPTY
+                ModificationBodyProfile.EMPTY,
+                List.of(),
+                Map.of()
         );
 
         ClientModificationCatalog.accept(List.of(summary));

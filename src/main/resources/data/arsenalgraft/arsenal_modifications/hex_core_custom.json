@@ -3,8 +3,14 @@
   "maxInstallCount": 2,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:amethyst_shard", "count": 6 },
-    { "item": "minecraft:blaze_rod", "count": 1 }
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 6
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 1
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -15,8 +21,14 @@
       "neural_capacity": 1,
       "arcane_stability": 3
     },
-    "listens": ["cast_request", "spell_signature"],
-    "outputs": ["spell_channel_ready", "arcane_pressure"]
+    "listens": [
+      "cast_request",
+      "spell_signature"
+    ],
+    "outputs": [
+      "spell_channel_ready",
+      "arcane_pressure"
+    ]
   },
   "components": [
     {
@@ -26,5 +38,9 @@
       "cooldownModifier": 0.85,
       "manaModifier": 0.95
     }
+  ],
+  "tags": [
+    "arcane",
+    "economy"
   ]
 }

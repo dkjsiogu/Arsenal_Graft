@@ -20,6 +20,7 @@ import net.minecraft.server.packs.resources.SimpleJsonResourceReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -110,7 +111,9 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
                 .requirements(requirements)
                 .requiresAxiomCore(requiresAxiomCore)
                 .requiresMods(requiredMods)
-                .bodyProfile(parseBodyProfile(json));
+                .bodyProfile(parseBodyProfile(json))
+                .tags(parseTags(json))
+                .expandsSlotAll(parseExpandsSlots(json));
 
         // 解析组件
         if (json.has("components")) {
@@ -139,6 +142,34 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
             return ModificationBodyProfile.EMPTY;
         }
         return ModificationBodyProfile.fromJson(json.getAsJsonObject("body"));
+    }
+
+    private static List<String> parseTags(JsonObject json) {
+        List<String> tags = new ArrayList<>();
+        if (json.has("tags") && json.get("tags").isJsonArray()) {
+            for (JsonElement element : json.getAsJsonArray("tags")) {
+                String tag = element.getAsString();
+                if (tag != null && !tag.isBlank()) {
+                    tags.add(tag);
+                }
+            }
+        }
+        return tags;
+    }
+
+    private static Map<SlotType, Integer> parseExpandsSlots(JsonObject json) {
+        Map<SlotType, Integer> slots = new EnumMap<>(SlotType.class);
+        if (json.has("expandsSlots") && json.get("expandsSlots").isJsonObject()) {
+            JsonObject expands = json.getAsJsonObject("expandsSlots");
+            for (var entry : expands.entrySet()) {
+                SlotType slot = SlotType.fromId(entry.getKey());
+                int amount = entry.getValue().getAsInt();
+                if (amount > 0) {
+                    slots.put(slot, amount);
+                }
+            }
+        }
+        return slots;
     }
 
     private static Component parseText(JsonObject json, String literalField, String keyField,

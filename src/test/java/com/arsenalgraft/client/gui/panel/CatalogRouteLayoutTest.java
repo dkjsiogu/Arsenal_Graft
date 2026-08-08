@@ -58,7 +58,9 @@ class CatalogRouteLayoutTest {
                 false,
                 List.of(),
                 List.of(),
-                profile
+                profile,
+                List.of(),
+                Map.of()
         );
     }
 }

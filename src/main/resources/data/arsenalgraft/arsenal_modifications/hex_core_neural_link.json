@@ -3,8 +3,14 @@
   "maxInstallCount": 1,
   "chipCost": 3,
   "requirements": [
-    { "item": "minecraft:echo_shard", "count": 2 },
-    { "item": "minecraft:ender_eye", "count": 2 }
+    {
+      "item": "minecraft:echo_shard",
+      "count": 2
+    },
+    {
+      "item": "minecraft:ender_eye",
+      "count": 2
+    }
   ],
   "requiresAxiomCore": true,
   "body": {
@@ -15,8 +21,15 @@
       "neural_capacity": 4,
       "arcane_stability": 4
     },
-    "listens": ["cast_request", "spell_signature"],
-    "outputs": ["spell_channel_ready", "arcane_pressure", "neural_overload"]
+    "listens": [
+      "cast_request",
+      "spell_signature"
+    ],
+    "outputs": [
+      "spell_channel_ready",
+      "arcane_pressure",
+      "neural_overload"
+    ]
   },
   "components": [
     {
@@ -32,5 +45,8 @@
         }
       }
     }
+  ],
+  "tags": [
+    "arcane"
   ]
 }

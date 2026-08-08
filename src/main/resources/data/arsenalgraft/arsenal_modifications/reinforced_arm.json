@@ -3,7 +3,10 @@
   "maxInstallCount": 2,
   "chipCost": 1,
   "requirements": [
-    { "item": "minecraft:iron_ingot", "count": 4 }
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 4
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -14,8 +17,14 @@
       "neural_capacity": 1,
       "structural_load": 2
     },
-    "listens": ["attack_request", "stored_impact"],
-    "outputs": ["secondary_attack", "heat"]
+    "listens": [
+      "attack_request",
+      "stored_impact"
+    ],
+    "outputs": [
+      "secondary_attack",
+      "heat"
+    ]
   },
   "components": [
     {
@@ -33,5 +42,10 @@
         }
       }
     }
+  ],
+  "tags": [
+    "kinetic",
+    "multihit",
+    "mobility"
   ]
 }

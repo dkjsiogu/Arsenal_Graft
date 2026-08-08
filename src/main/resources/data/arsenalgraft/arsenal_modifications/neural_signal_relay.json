@@ -3,8 +3,14 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:redstone", "count": 6 },
-    { "item": "minecraft:copper_ingot", "count": 4 }
+    {
+      "item": "minecraft:redstone",
+      "count": 6
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 4
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -14,8 +20,17 @@
     "resources": {
       "neural_capacity": 1
     },
-    "listens": ["target_lock", "threat_score"],
-    "outputs": ["target_lock", "threat_score"]
+    "listens": [
+      "target_lock",
+      "threat_score"
+    ],
+    "outputs": [
+      "target_lock",
+      "threat_score"
+    ]
   },
-  "components": []
+  "components": [],
+  "tags": [
+    "sensing"
+  ]
 }

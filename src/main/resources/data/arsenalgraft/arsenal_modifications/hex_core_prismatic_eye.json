@@ -3,8 +3,14 @@
   "maxInstallCount": 1,
   "chipCost": 1,
   "requirements": [
-    { "item": "minecraft:amethyst_shard", "count": 4 },
-    { "item": "minecraft:lapis_lazuli", "count": 4 }
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 4
+    },
+    {
+      "item": "minecraft:lapis_lazuli",
+      "count": 4
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -15,13 +21,23 @@
       "neural_capacity": 2,
       "arcane_stability": 2
     },
-    "listens": ["cast_request"],
-    "outputs": ["target_lock", "spell_channel_ready", "arcane_pressure"]
+    "listens": [
+      "cast_request"
+    ],
+    "outputs": [
+      "target_lock",
+      "spell_channel_ready",
+      "arcane_pressure"
+    ]
   },
   "components": [
     {
       "type": "hex_core",
       "preset": "prismatic_eye"
     }
+  ],
+  "tags": [
+    "arcane",
+    "sensing"
   ]
 }

@@ -3,8 +3,14 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:amethyst_shard", "count": 4 },
-    { "item": "minecraft:copper_ingot", "count": 4 }
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 4
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 4
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -14,8 +20,16 @@
     "resources": {
       "structural_load": 1
     },
-    "listens": ["impact_absorbed"],
-    "outputs": ["stored_impact"]
+    "listens": [
+      "impact_absorbed"
+    ],
+    "outputs": [
+      "stored_impact"
+    ]
   },
-  "components": []
+  "components": [],
+  "tags": [
+    "kinetic",
+    "defensive"
+  ]
 }

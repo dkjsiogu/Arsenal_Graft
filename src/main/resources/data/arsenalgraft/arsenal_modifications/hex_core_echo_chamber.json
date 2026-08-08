@@ -3,8 +3,14 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:echo_shard", "count": 1 },
-    { "item": "minecraft:amethyst_block", "count": 1 }
+    {
+      "item": "minecraft:echo_shard",
+      "count": 1
+    },
+    {
+      "item": "minecraft:amethyst_block",
+      "count": 1
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -15,13 +21,21 @@
       "neural_capacity": 1,
       "arcane_stability": 2
     },
-    "listens": ["spell_signature"],
-    "outputs": ["spell_signature", "arcane_pressure"]
+    "listens": [
+      "spell_signature"
+    ],
+    "outputs": [
+      "spell_signature",
+      "arcane_pressure"
+    ]
   },
   "components": [
     {
       "type": "hex_core",
       "preset": "echo_chamber"
     }
+  ],
+  "tags": [
+    "arcane"
   ]
 }

@@ -3,9 +3,18 @@
   "maxInstallCount": 1,
   "chipCost": 3,
   "requirements": [
-    { "item": "minecraft:minecart", "count": 1 },
-    { "item": "minecraft:copper_ingot", "count": 6 },
-    { "item": "minecraft:redstone", "count": 4 }
+    {
+      "item": "minecraft:minecart",
+      "count": 1
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 6
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 4
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -26,5 +35,10 @@
       "heat"
     ]
   },
-  "components": []
+  "components": [],
+  "tags": [
+    "kinetic",
+    "sustain",
+    "mobility"
+  ]
 }

@@ -3,8 +3,14 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:copper_ingot", "count": 6 },
-    { "item": "minecraft:water_bucket", "count": 1 }
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 6
+    },
+    {
+      "item": "minecraft:water_bucket",
+      "count": 1
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -18,8 +24,16 @@
     "governors": {
       "heat": 4
     },
-    "listens": ["heat"],
-    "outputs": ["cooling"]
+    "listens": [
+      "heat"
+    ],
+    "outputs": [
+      "cooling"
+    ]
   },
-  "components": []
+  "components": [],
+  "tags": [
+    "sustain",
+    "defensive"
+  ]
 }

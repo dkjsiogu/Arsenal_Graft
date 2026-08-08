@@ -3,8 +3,14 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:ender_eye", "count": 1 },
-    { "item": "minecraft:redstone_block", "count": 1 }
+    {
+      "item": "minecraft:ender_eye",
+      "count": 1
+    },
+    {
+      "item": "minecraft:redstone_block",
+      "count": 1
+    }
   ],
   "requiresAxiomCore": true,
   "body": {
@@ -17,8 +23,12 @@
     "governors": {
       "neural_overload": 3
     },
-    "listens": ["neural_overload"],
-    "outputs": ["combat_stance"]
+    "listens": [
+      "neural_overload"
+    ],
+    "outputs": [
+      "combat_stance"
+    ]
   },
   "components": [
     {
@@ -32,5 +42,9 @@
         }
       ]
     }
+  ],
+  "tags": [
+    "arcane",
+    "sensing"
   ]
 }

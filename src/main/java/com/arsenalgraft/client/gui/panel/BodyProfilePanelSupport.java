@@ -107,10 +107,7 @@ public final class BodyProfilePanelSupport {
                     ArsenalScreenStyle.TEXT_DIM, false);
             cy += 10;
         }
-        String pressure = pressureLine(snapshot);
-        int pressureColor = snapshot.hasPressure() ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.OK;
-        g.drawString(font, ClientTextUtil.trimToWidth(font, pressure, w), x, cy + 2, pressureColor, false);
-        return cy + 14;
+        return cy + 4;
     }
 
     private static int renderCompactLoad(GuiGraphics g, Font font, int x, int y, int w,
@@ -140,10 +137,7 @@ public final class BodyProfilePanelSupport {
             ArsenalScreenStyle.drawProgressBar(g, barX, ry, barW, 8, pct, barColor);
             g.drawString(font, value, barX + barW + 2, ry + 1, ArsenalScreenStyle.TEXT_DIM, false);
         }
-        String pressure = pressureLine(snapshot);
-        int pressureColor = snapshot.hasPressure() ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.OK;
-        g.drawString(font, ClientTextUtil.trimToWidth(font, pressure, w), x, y + 36, pressureColor, false);
-        return y + 48;
+        return y + 36;
     }
 
     static int renderProfile(GuiGraphics g, Font font, ModificationBodyProfile profile,
@@ -188,20 +182,6 @@ public final class BodyProfilePanelSupport {
             parts.add(Component.translatable(entry.getKey().translationKey()).getString() + " " + entry.getValue());
         }
         return String.join("  ", parts);
-    }
-
-    private static String pressureLine(BodyLoadSnapshot snapshot) {
-        List<String> parts = new ArrayList<>();
-        for (BodyPressure pressure : BodyPressure.values()) {
-            int value = snapshot.pressure(pressure);
-            int relief = snapshot.relief(pressure);
-            if (value > 0 || relief > 0) {
-                String label = Component.translatable(pressure.translationKey()).getString();
-                parts.add(relief > 0 ? label + " " + value + "(-" + relief + ")" : label + " " + value);
-            }
-        }
-        return Component.translatable("gui.arsenalgraft.body_pressure").getString() + ": "
-                + (parts.isEmpty() ? "-" : String.join("  ", parts));
     }
 
     private static void drawLoadHeader(GuiGraphics g, Font font, int x, int y, int w,

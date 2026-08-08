@@ -3,8 +3,14 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:shield", "count": 1 },
-    { "item": "minecraft:iron_ingot", "count": 2 }
+    {
+      "item": "minecraft:shield",
+      "count": 1
+    },
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 2
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -15,8 +21,16 @@
       "neural_capacity": 1,
       "structural_load": 2
     },
-    "listens": ["incoming_projectile", "incoming_attack", "target_lock"],
-    "outputs": ["parry_request", "impact_absorbed", "heat"]
+    "listens": [
+      "incoming_projectile",
+      "incoming_attack",
+      "target_lock"
+    ],
+    "outputs": [
+      "parry_request",
+      "impact_absorbed",
+      "heat"
+    ]
   },
   "components": [
     {
@@ -43,5 +57,8 @@
         }
       ]
     }
+  ],
+  "tags": [
+    "defensive"
   ]
 }

@@ -206,6 +206,7 @@ public class ArsenalGraft {
         event.addListener(new ModificationDataLoader());
         event.addListener(new BodyTuningLoader());
         event.addListener(new VoidAspectColorLoader());
+        event.addListener(new com.arsenalgraft.synergy.SynergyDataLoader());
         LOGGER.debug("Arsenal Graft: 数据加载器已注册");
     }
 

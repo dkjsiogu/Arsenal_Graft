@@ -3,9 +3,18 @@
   "maxInstallCount": 1,
   "chipCost": 3,
   "requirements": [
-    { "item": "minecraft:rotten_flesh", "count": 6 },
-    { "item": "minecraft:slime_ball", "count": 2 },
-    { "item": "minecraft:redstone", "count": 2 }
+    {
+      "item": "minecraft:rotten_flesh",
+      "count": 6
+    },
+    {
+      "item": "minecraft:slime_ball",
+      "count": 2
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 2
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -20,5 +29,10 @@
       "biomass"
     ]
   },
-  "components": []
+  "components": [],
+  "tags": [
+    "flesh",
+    "economy",
+    "sustain"
+  ]
 }

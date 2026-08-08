@@ -25,6 +25,6 @@ public final class BodyOrgans {
         BodyOrganRegistry.register(new CombatStanceSenseBehavior());
         BodyOrganRegistry.register(new CopperLampMemoryBehavior());
         BodyOrganRegistry.register(new GovernorBehavior());
-        BodyOrganRegistry.register(new PressurePenaltyBehavior());
+        BodyOrganRegistry.register(new com.arsenalgraft.synergy.SynergyBehavior());
     }
 }

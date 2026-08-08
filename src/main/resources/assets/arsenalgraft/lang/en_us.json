@@ -1,6 +1,5 @@
 {
   "itemGroup.arsenalgraft": "Graft",
-
   "item.arsenalgraft.graft": "Graft",
   "item.arsenalgraft.compressed_structure": "Compressed Structure",
   "item.arsenalgraft.magic_golem_spawn_egg": "Magic Golem Spawn Egg",
@@ -16,35 +15,25 @@
   "block.arsenalgraft.rift_host_deployment_node": "Rift Host Deployment Node",
   "block.arsenalgraft.rift_maintenance_table": "Rift Maintenance Table",
   "block.arsenalgraft.rift_stabilizer_node": "Rift Stabilizer Node",
-
   "entity.arsenalgraft.magic_golem": "Magic Golem",
   "entity.arsenalgraft.mechanical_automaton": "Mechanical Automaton",
   "entity.arsenalgraft.flesh_golem": "Flesh Golem",
-
   "modification.arsenalgraft.reinforced_arm": "Reinforced Arm",
   "modification.arsenalgraft.reinforced_arm.desc": "Increased attack damage",
-
   "modification.arsenalgraft.neural_interface": "Neural Graft",
   "modification.arsenalgraft.neural_interface.desc": "Neural graft: grants night vision and continuously relieves neural overload pressure",
-
   "modification.arsenalgraft.extra_storage": "Internal Space",
   "modification.arsenalgraft.extra_storage.desc": "Additional storage slots",
-
   "modification.arsenalgraft.speed_boost": "Haste",
   "modification.arsenalgraft.speed_boost.desc": "Increased movement speed",
-
   "modification.arsenalgraft.mechanical_arm": "Combat Arm",
   "modification.arsenalgraft.mechanical_arm.desc": "Wield multiple weapons at once",
-
   "modification.arsenalgraft.shield_arm": "Shield Grip Arm",
   "modification.arsenalgraft.shield_arm.desc": "Automatically parries incoming projectiles and feeds absorbed impact into the body signal network",
-
   "modification.arsenalgraft.kinetic_reservoir": "Kinetic Reservoir",
   "modification.arsenalgraft.kinetic_reservoir.desc": "Stores absorbed parry impact to empower the next mechanical-arm heavy hit",
-
   "modification.arsenalgraft.combat_intelligence": "Combat Instinct",
   "modification.arsenalgraft.combat_intelligence.desc": "Auto-attacks nearby targets while holding attack",
-
   "modification.arsenalgraft.bone_stethoscope_array": "Bone Stethoscope Array",
   "modification.arsenalgraft.bone_stethoscope_array.desc": "Non-visual sensor organ: hears nearby vibrations and writes target locks, threat, and noise pressure into the body signal network",
   "modification.arsenalgraft.variable_neural_stack": "Variable Neural Stack",
@@ -53,7 +42,6 @@
   "modification.arsenalgraft.inertial_flywheel_spine.desc": "Stores movement and sharp turns as mechanical inertia for the next mechanical-arm heavy hit, while adding heat",
   "modification.arsenalgraft.copper_lamp_memory_lung": "Copper Lamp Memory Lung",
   "modification.arsenalgraft.copper_lamp_memory_lung.desc": "State-latch organ: records stance and pressure as variables and diagnostic trace, emits fixed regulation, and risks heat or neural overload",
-
   "slot_type.arsenalgraft.head": "Head",
   "slot_type.arsenalgraft.chest": "Chest",
   "slot_type.arsenalgraft.hand": "Hand",
@@ -62,7 +50,6 @@
   "slot_type.arsenalgraft.back": "Back",
   "slot_type.arsenalgraft.internal": "Internal",
   "slot_type.arsenalgraft.universal": "Universal",
-
   "slot_filter.arsenalgraft.any": "Any item",
   "slot_filter.arsenalgraft.weapon": "Weapons",
   "slot_filter.arsenalgraft.armor": "Armor",
@@ -71,7 +58,6 @@
   "slot_filter.arsenalgraft.shield": "Shields",
   "slot_filter.arsenalgraft.spell_book": "Spell containers",
   "slot_filter.arsenalgraft.stackable": "Stackable items",
-
   "command.arsenalgraft.grant.success": "Successfully granted modification %s to player %s",
   "command.arsenalgraft.grant.fail": "Failed to grant modification",
   "command.arsenalgraft.remove.success": "Successfully removed modification %s",
@@ -79,7 +65,6 @@
   "command.arsenalgraft.list.header": "Registered modification templates:",
   "command.arsenalgraft.installed.header": "Modifications for player %s:",
   "command.arsenalgraft.reload.success": "Modification data reloaded",
-
   "message.arsenalgraft.modification_installed": "Modification installed: %s",
   "message.arsenalgraft.modification_removed": "Modification removed: %s",
   "message.arsenalgraft.skill_activated": "Skill activated: %s",
@@ -91,6 +76,8 @@
   "message.arsenalgraft.install_failed": "Installation failed (max installs reached?)",
   "message.arsenalgraft.not_your_modification": "You cannot operate on a modification you don't own",
   "message.arsenalgraft.uninstall_failed": "Uninstall failed",
+  "message.arsenalgraft.uninstall_blocked_by_capacity": "Cannot uninstall: it grants body capacity other grafts depend on.",
+  "message.arsenalgraft.slot_full": "This body region is full (%s) — uninstall another graft first.",
   "message.arsenalgraft.toggle_failed": "Failed to toggle modification state",
   "message.arsenalgraft.insufficient_materials": "Not enough materials",
   "message.arsenalgraft.missing_template_requirements": "Missing route materials for this modification",
@@ -112,7 +99,6 @@
   "message.arsenalgraft.rift_stabilizer_missing": "No available Governor stabilizer can take over the hybrid rift",
   "message.arsenalgraft.rift_stabilizer_wrong_phase": "Stabilizers can only engage hybrid strained/critical rituals",
   "message.arsenalgraft.rift_stabilizer_engaged": "Governor stabilizer engaged: phases realigned",
-
   "gui.arsenalgraft.modifications": "Modifications",
   "gui.arsenalgraft.modification_manager": "Modification Manager",
   "gui.arsenalgraft.mechanical_terminal": "Mechanical Graft Terminal",
@@ -142,10 +128,6 @@
   "gui.arsenalgraft.signal_flow": "Signal Flow (build)",
   "feedback.arsenalgraft.parry": "Parry · Absorbed %s",
   "feedback.arsenalgraft.stored_impact": "Stored Impact! +%s",
-  "feedback.arsenalgraft.overheat": "Overheating!",
-  "feedback.arsenalgraft.rejection_overload": "Rejection Overload!",
-  "feedback.arsenalgraft.arcane_overload": "Arcane Overload!",
-  "feedback.arsenalgraft.neural_overload": "Neural Overload!",
   "gui.arsenalgraft.rift_blueprint": "Stronghold blueprint (altar at 0/0/0)",
   "gui.arsenalgraft.rift_blueprint_complete": "complete",
   "gui.arsenalgraft.rift_blueprint_vessel": "Vessel %s  %s/%s",
@@ -219,8 +201,6 @@
   "gui.arsenalgraft.skill_slot": "Slot %s",
   "gui.arsenalgraft.clear_slot": "Clear %s",
   "gui.arsenalgraft.unbound": "Unbound",
-  "gui.arsenalgraft.hud_pressure_stable": "Body stable",
-  "gui.arsenalgraft.hud_pressure": "%s %s",
   "gui.arsenalgraft.hud_mods": "Active %s/%s",
   "gui.arsenalgraft.hud_void_aspect": "%s: %s",
   "gui.arsenalgraft.hud_void_aspect_empty": "Void: no book",
@@ -286,7 +266,6 @@
   "gui.arsenalgraft.aspect_general": "General",
   "gui.arsenalgraft.body_load": "Body Load",
   "gui.arsenalgraft.body_host": "Host: %s",
-  "gui.arsenalgraft.body_pressure": "Pressure",
   "gui.arsenalgraft.host_protocol": "Host Protocol",
   "gui.arsenalgraft.selected_host": "Active: %s",
   "gui.arsenalgraft.host_control_line": "Control: %s",
@@ -320,9 +299,7 @@
   "gui.arsenalgraft.signal_diagnostics_locked": "Install and enable a Variable Neural Stack to read build signals.",
   "gui.arsenalgraft.signal_diagnostics_variables": "Variable slots: %s",
   "gui.arsenalgraft.signal_diagnostics_contract": "Listens / outputs: %s",
-  "gui.arsenalgraft.signal_diagnostics_pressure": "Pressure outputs: %s",
   "gui.arsenalgraft.signal_diagnostics_governors": "Governor channels: %s",
-
   "body_resource.arsenalgraft.neural_capacity": "Neural Capacity",
   "body_resource.arsenalgraft.structural_load": "Structural Load",
   "body_resource.arsenalgraft.metabolic_load": "Metabolic Load",
@@ -435,7 +412,6 @@
   "body_role.arsenalgraft.reservoir": "Reservoir",
   "body_role.arsenalgraft.governor": "Governor",
   "body_role.arsenalgraft.support": "Support",
-
   "toast.arsenalgraft.graft_acquired.title": "Graft",
   "toast.arsenalgraft.graft_acquired.body": "Can be implanted at a modification terminal.",
   "toast.arsenalgraft.terminal_opened.title": "Graft",
@@ -464,11 +440,6 @@
   "advancements.arsenalgraft.installed_modification.description": "Install your first body graft at the modification terminal.",
   "advancements.arsenalgraft.configured_modification.title": "Tune an Organ",
   "advancements.arsenalgraft.configured_modification.description": "Open a graft configuration screen and assign tools, weapons, or spell books to the organ.",
-  "advancements.arsenalgraft.overloaded_body.title": "Past the Soft Limit",
-  "advancements.arsenalgraft.overloaded_body.description": "Install enough grafts for the body to generate heat, rejection, arcane pressure, or neural overload.",
-  "advancements.arsenalgraft.stabilized_body.title": "Stabilized Pressure",
-  "advancements.arsenalgraft.stabilized_body.description": "Use a Governor organ to cancel an overload pressure and prove that stacking power needs maintenance.",
-
   "key.categories.arsenalgraft": "Graft",
   "key.arsenalgraft.open_modifications": "Open Modifications",
   "key.arsenalgraft.cast_void_aspect": "Cast Void Aspect",
@@ -479,16 +450,13 @@
   "key.arsenalgraft.activate_skill_1": "Activate Skill Slot 1",
   "key.arsenalgraft.activate_skill_2": "Activate Skill Slot 2",
   "key.arsenalgraft.mechanical_arm_debug": "Mechanical Arm Debug",
-
   "skill.arsenalgraft.dash": "Dash",
   "skill.arsenalgraft.heal": "Heal",
   "skill.arsenalgraft.shield": "Shield",
-
   "tooltip.arsenalgraft.requires_axiomcore": "Requires AxiomCore",
   "tooltip.arsenalgraft.requires_mods": "Missing mods: %s",
   "tooltip.arsenalgraft.max_install": "Max installs: %d",
   "tooltip.arsenalgraft.installed_count": "Installed: %d/%d",
-
   "modification.arsenalgraft.heterograft_six_arms": "Six-Armed Asura",
   "modification.arsenalgraft.heterograft_six_arms.desc": "Heterograft: six mechanical arms configurable for mixed roles",
   "modification.arsenalgraft.heterograft_combat": "Combat Warframe Arms",
@@ -519,16 +487,12 @@
   "modification.arsenalgraft.rejection_suppressor.desc": "Governor: suppresses bio and heterograft rejection for high-metabolism builds",
   "modification.arsenalgraft.arcane_stabilizer": "Arcane Phase Stabilizer",
   "modification.arsenalgraft.arcane_stabilizer.desc": "Governor: stabilizes arcane pressure from Void Aspect and Hex Core channels",
-
   "modification.arsenalgraft.arcane_extractor": "Arcane Extractor Ring",
   "modification.arsenalgraft.arcane_extractor.desc": "Expresses magic's spatial phase through mining: breaking a block phase-compresses the surrounding terrain into a single compressed-structure item, at the cost of arcane pressure",
-
   "modification.arsenalgraft.devouring_gullet": "Devouring Gullet",
   "modification.arsenalgraft.devouring_gullet.desc": "Expresses flesh ascension through mining: breaking a block devours the surrounding terrain into biomass, at the cost of hunger",
-
   "modification.arsenalgraft.hydraulic_pulverizer": "Hydraulic Pulverizer",
   "modification.arsenalgraft.hydraulic_pulverizer.desc": "Expresses the mechanical arm's power output through mining: breaking a block shatters the surrounding rock and dumps heat",
-
   "component.arsenalgraft.heterograft": "Heterograft",
   "component.arsenalgraft.heterograft.tooltip": "Multirole mechanical arm component",
   "component.arsenalgraft.hex_core": "Hex Core",
@@ -537,28 +501,33 @@
   "component.arsenalgraft.spell_targeting.tooltip": "Void Aspect target lock and AOE distribution",
   "component.arsenalgraft.void_aspect": "Void Aspect",
   "component.arsenalgraft.void_aspect.tooltip": "Floating multi-book casting conduit",
-
   "grip_type.arsenalgraft.weapon_active": "Active Weapon",
   "grip_type.arsenalgraft.phantom_grip": "Phantom Grip",
   "grip_type.arsenalgraft.casting_focus": "Casting Focus",
   "grip_type.arsenalgraft.tool_grip": "Tool Grip",
   "grip_type.arsenalgraft.shield_grip": "Shield Grip",
   "grip_type.arsenalgraft.hybrid": "Hybrid",
-
   "conduit_location.arsenalgraft.hand": "Hand",
   "conduit_location.arsenalgraft.mouth": "Mouth",
   "conduit_location.arsenalgraft.eye": "Eye",
   "conduit_location.arsenalgraft.neural": "Neural",
-
   "tooltip.arsenalgraft.grip_type": "Grip type: %s",
   "tooltip.arsenalgraft.conduit_location": "Conduit location: %s",
   "tooltip.arsenalgraft.max_concurrent_casts": "Max concurrent casts: %d",
   "tooltip.arsenalgraft.cooldown_modifier": "Cooldown modifier: %d%%",
   "tooltip.arsenalgraft.mana_modifier": "Mana cost: %d%%",
-
   "message.arsenalgraft.spell_cast_success": "Spell cast: %s",
   "message.arsenalgraft.spell_cast_failed": "Spell cast failed",
   "message.arsenalgraft.spell_on_cooldown": "Spell on cooldown",
   "message.arsenalgraft.not_enough_mana": "Not enough mana",
-  "message.arsenalgraft.passive_item_active": "Passive item effect active: %s"
+  "message.arsenalgraft.passive_item_active": "Passive item effect active: %s",
+  "gui.arsenalgraft.slot_occupancy": "%s: %s/%s",
+  "gui.arsenalgraft.synergy_tags": "Synergy tags: %s",
+  "gui.arsenalgraft.active_synergies": "Active Synergies",
+  "synergy.arsenalgraft.kinetic_overdrive": "Kinetic Overdrive: kinetic+multihit grafts, attack damage +15%",
+  "synergy.arsenalgraft.rapid_cycle": "Rapid Cycle: kinetic+sustain grafts, attack speed +10%",
+  "synergy.arsenalgraft.arcane_kinetic_fusion": "Arcane-Kinetic Fusion: arcane+kinetic grafts, attack damage +10%",
+  "synergy.arsenalgraft.predator_senses": "Predator Senses: sensing+kinetic grafts, attack speed +8%",
+  "synergy.arsenalgraft.flesh_revitalization": "Flesh Revitalization: flesh+sustain grafts, max health +4",
+  "synergy.arsenalgraft.economy_of_force": "Economy of Force: economy+kinetic grafts, attack damage +8%"
 }

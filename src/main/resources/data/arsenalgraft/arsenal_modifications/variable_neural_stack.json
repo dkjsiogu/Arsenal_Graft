@@ -3,9 +3,18 @@
   "maxInstallCount": 1,
   "chipCost": 3,
   "requirements": [
-    { "item": "minecraft:comparator", "count": 1 },
-    { "item": "minecraft:redstone", "count": 8 },
-    { "item": "minecraft:amethyst_shard", "count": 4 }
+    {
+      "item": "minecraft:comparator",
+      "count": 1
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 8
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 4
+    }
   ],
   "requiresAxiomCore": false,
   "body": {
@@ -34,5 +43,8 @@
       "neural_overload"
     ]
   },
-  "components": []
+  "components": [],
+  "tags": [
+    "sensing"
+  ]
 }
