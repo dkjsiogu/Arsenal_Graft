@@ -25,7 +25,7 @@
   "modification.arsenalgraft.reinforced_arm.desc": "攻击力提升",
 
   "modification.arsenalgraft.neural_interface": "神经接枝",
-  "modification.arsenalgraft.neural_interface.desc": "连接至能源网络",
+  "modification.arsenalgraft.neural_interface.desc": "神经接枝：提供夜视感知，并持续削减神经过载压力",
 
   "modification.arsenalgraft.extra_storage": "内置空间",
   "modification.arsenalgraft.extra_storage.desc": "增加物品存储槽位",
@@ -497,7 +497,7 @@
   "modification.arsenalgraft.hex_core_prismatic_eye": "灵视棱镜",
   "modification.arsenalgraft.hex_core_prismatic_eye.desc": "咒核：眼部施法单元，冷却-20%，精准施法",
   "modification.arsenalgraft.hex_core_neural_link": "神经链路",
-  "modification.arsenalgraft.hex_core_neural_link.desc": "咒核：神经导管，可同时施放3个法术（魔力消耗+20%）",
+  "modification.arsenalgraft.hex_core_neural_link.desc": "咒核：神经导管，可同时施放3个法术（魔力消耗+20%，最大生命-4）",
   "modification.arsenalgraft.neural_signal_relay": "神经信号中继器",
   "modification.arsenalgraft.neural_signal_relay.desc": "支援改造：把本体的稳定目标锁定同步给附近兼容 Body，允许傀儡按同一协议协同施法或压制",
   "modification.arsenalgraft.hex_core_custom": "奥术导管·改",
@@ -518,7 +518,7 @@
   "modification.arsenalgraft.arcane_stabilizer.desc": "Governor：稳定虚相和咒核产生的奥术压力，维持多通道施法构筑",
 
   "modification.arsenalgraft.arcane_extractor": "奥术摄取环",
-  "modification.arsenalgraft.arcane_extractor.desc": "把魔法的空间相位表达到挖掘上：破开一块方块时，相位摄取周围地形，掉落物直接送进背包，代价是奥术压力",
+  "modification.arsenalgraft.arcane_extractor.desc": "把魔法的空间相位表达到挖掘上：破开一块方块时，整个区域相位压缩成单个压缩结构物品，代价是奥术压力",
 
   "modification.arsenalgraft.devouring_gullet": "吞噬肠腔",
   "modification.arsenalgraft.devouring_gullet.desc": "把血肉的基因飞升表达到挖掘上：破开一块方块时，身体吞噬周围地形转化为生物质，代价是饥饿",

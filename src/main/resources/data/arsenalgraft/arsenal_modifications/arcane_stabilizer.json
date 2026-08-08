@@ -23,9 +23,12 @@
   "components": [
     {
       "type": "attribute",
-      "attribute": "irons_spellbooks:max_mana",
-      "operation": "ADDITION",
-      "value": 10.0
+      "modifiers": {
+        "irons_spellbooks:max_mana": {
+          "amount": 10.0,
+          "operation": "ADDITION"
+        }
+      }
     }
   ]
 }

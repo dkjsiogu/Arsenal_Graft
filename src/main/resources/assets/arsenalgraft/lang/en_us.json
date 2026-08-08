@@ -25,7 +25,7 @@
   "modification.arsenalgraft.reinforced_arm.desc": "Increased attack damage",
 
   "modification.arsenalgraft.neural_interface": "Neural Graft",
-  "modification.arsenalgraft.neural_interface.desc": "Connects to the energy network",
+  "modification.arsenalgraft.neural_interface.desc": "Neural graft: grants night vision and continuously relieves neural overload pressure",
 
   "modification.arsenalgraft.extra_storage": "Internal Space",
   "modification.arsenalgraft.extra_storage.desc": "Additional storage slots",
@@ -497,7 +497,7 @@
   "modification.arsenalgraft.hex_core_prismatic_eye": "Prismatic Eye",
   "modification.arsenalgraft.hex_core_prismatic_eye.desc": "Hex Core: eye casting unit, -20% cooldown and precise casting",
   "modification.arsenalgraft.hex_core_neural_link": "Neural Link",
-  "modification.arsenalgraft.hex_core_neural_link.desc": "Hex Core: neural conduit, up to 3 concurrent spells (+20% mana cost)",
+  "modification.arsenalgraft.hex_core_neural_link.desc": "Hex Core: neural conduit, up to 3 concurrent spells (+20% mana cost, -4 max health)",
   "modification.arsenalgraft.neural_signal_relay": "Neural Signal Relay",
   "modification.arsenalgraft.neural_signal_relay.desc": "Support graft: shares the body's stable target lock with nearby compatible Bodies so puppets can cast or suppress through the same protocol",
   "modification.arsenalgraft.hex_core_custom": "Arcane Conduit Mk II",
@@ -518,7 +518,7 @@
   "modification.arsenalgraft.arcane_stabilizer.desc": "Governor: stabilizes arcane pressure from Void Aspect and Hex Core channels",
 
   "modification.arsenalgraft.arcane_extractor": "Arcane Extractor Ring",
-  "modification.arsenalgraft.arcane_extractor.desc": "Expresses magic's spatial phase through mining: breaking a block phase-extracts the surrounding terrain straight into your inventory, at the cost of arcane pressure",
+  "modification.arsenalgraft.arcane_extractor.desc": "Expresses magic's spatial phase through mining: breaking a block phase-compresses the surrounding terrain into a single compressed-structure item, at the cost of arcane pressure",
 
   "modification.arsenalgraft.devouring_gullet": "Devouring Gullet",
   "modification.arsenalgraft.devouring_gullet.desc": "Expresses flesh ascension through mining: breaking a block devours the surrounding terrain into biomass, at the cost of hunger",
