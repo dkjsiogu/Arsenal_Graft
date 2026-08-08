@@ -20,6 +20,9 @@ public final class BodyOrgans {
         BodyOrganRegistry.register(new InstalledLoadSenseBehavior());
         BodyOrganRegistry.register(new ThreatPredictionSenseBehavior());
         BodyOrganRegistry.register(new MoveEventBehavior());
+        BodyOrganRegistry.register(new GripStateSenseBehavior());
+        BodyOrganRegistry.register(new VibrationSenseBehavior());
+        BodyOrganRegistry.register(new CombatStanceSenseBehavior());
         BodyOrganRegistry.register(new CopperLampMemoryBehavior());
         BodyOrganRegistry.register(new GovernorBehavior());
     }

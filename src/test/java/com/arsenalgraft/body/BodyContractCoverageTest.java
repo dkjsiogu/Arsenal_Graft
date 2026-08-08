@@ -50,13 +50,12 @@ class BodyContractCoverageTest {
             BodySignal.COOLING,
             BodySignal.SUPPRESSION,
             BodySignal.STABILIZING,
-            BodySignal.DIAGNOSTIC_TRACE
+            BodySignal.DIAGNOSTIC_TRACE,
+            BodySignal.GRIP_STATE,
+            BodySignal.COMBAT_STANCE
     );
 
-    private static final Map<BodySignal, String> ALLOWLIST = Map.of(
-            BodySignal.COMBAT_STANCE, "Phase 2 installs the player-side stance producer.",
-            BodySignal.GRIP_STATE, "Static grip capability state is declared in data but not behaviorized yet."
-    );
+    private static final Map<BodySignal, String> ALLOWLIST = Map.of();
 
     @Test
     void everyDeclaredBodyOutputHasProducerOrExplicitAllowlist() throws IOException {
