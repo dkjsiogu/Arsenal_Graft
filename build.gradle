@@ -386,3 +386,13 @@ tasks.named('jar').configure {
         from sourceSets.validation.output
     }
 }
+
+// 战斗体系完备性机械扫描:跑一次判定 P1-P4,输出分级发现清单 + 汇总。
+// 像静态分析工具扫"是不是屎山"一样,把战斗体系完不完备变成可随时重跑的判定。
+tasks.register('combatAudit', JavaExec) {
+    group = 'verification'
+    description = 'Runs the combat completeness audit (P1 loop closure / P2 dead signals / P3 dominance / P4 gradient).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.arsenalgraft.data.CombatCompletenessAudit'
+    systemProperty 'arsenalgraft.projectDir', project.projectDir.absolutePath
+}
