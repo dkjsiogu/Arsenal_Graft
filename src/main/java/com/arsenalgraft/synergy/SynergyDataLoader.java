@@ -36,9 +36,25 @@ public final class SynergyDataLoader extends SimpleJsonResourceReloadListener {
             if (!entry.getValue().isJsonObject()) {
                 continue;
             }
-            SynergyRule rule = parseRule(entry.getKey(), entry.getValue().getAsJsonObject());
-            if (rule != null) {
-                rules.put(rule.id(), rule);
+            JsonObject object = entry.getValue().getAsJsonObject();
+            if (object.has("requires") && object.get("requires").isJsonArray()) {
+                SynergyRule rule = parseRule(entry.getKey(), object);
+                if (rule != null) {
+                    rules.put(rule.id(), rule);
+                }
+            } else {
+                for (String key : object.keySet()) {
+                    JsonElement element = object.get(key);
+                    if (!element.isJsonObject()) {
+                        continue;
+                    }
+                    ResourceLocation id = ResourceLocation.fromNamespaceAndPath(
+                            entry.getKey().getNamespace(), key);
+                    SynergyRule rule = parseRule(id, element.getAsJsonObject());
+                    if (rule != null) {
+                        rules.put(rule.id(), rule);
+                    }
+                }
             }
         }
         SynergyRegistry.accept(rules);
