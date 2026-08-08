@@ -1,6 +1,7 @@
 {
   "slotType": "TORSO",
   "maxInstallCount": 1,
+  "chipCost": 6,
   "requirements": [
     { "item": "minecraft:nether_star", "count": 1 },
     { "item": "minecraft:echo_shard", "count": 2 },

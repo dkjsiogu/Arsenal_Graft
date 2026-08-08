@@ -1,6 +1,7 @@
 {
   "slotType": "HAND",
   "maxInstallCount": 2,
+  "chipCost": 1,
   "requirements": [
     { "item": "minecraft:iron_ingot", "count": 4 }
   ],
@@ -27,7 +28,7 @@
       "type": "attribute",
       "modifiers": {
         "minecraft:attack_damage": {
-          "amount": 2.0,
+          "amount": 1.5,
           "operation": "ADDITION"
         }
       }

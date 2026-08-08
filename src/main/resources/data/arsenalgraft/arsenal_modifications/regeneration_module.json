@@ -1,6 +1,7 @@
 {
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
+  "chipCost": 1,
   "requirements": [
     { "item": "minecraft:golden_apple", "count": 1 },
     { "item": "minecraft:glistering_melon_slice", "count": 4 }

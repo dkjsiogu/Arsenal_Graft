@@ -1,6 +1,7 @@
 {
   "slotType": "LEGS",
   "maxInstallCount": 1,
+  "chipCost": 1,
   "requirements": [
     { "item": "minecraft:sugar", "count": 4 }
   ],

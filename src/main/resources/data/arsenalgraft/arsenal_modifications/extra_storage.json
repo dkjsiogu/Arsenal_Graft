@@ -1,6 +1,7 @@
 {
   "slotType": "CHEST",
   "maxInstallCount": 3,
+  "chipCost": 1,
   "requirements": [
     { "item": "minecraft:chest", "count": 1 }
   ],

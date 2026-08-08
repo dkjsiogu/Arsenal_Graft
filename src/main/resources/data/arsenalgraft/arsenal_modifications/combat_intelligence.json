@@ -1,6 +1,7 @@
 {
   "slotType": "HEAD",
   "maxInstallCount": 1,
+  "chipCost": 2,
   "requirements": [
     { "item": "minecraft:redstone", "count": 8 },
     { "item": "minecraft:compass", "count": 1 }

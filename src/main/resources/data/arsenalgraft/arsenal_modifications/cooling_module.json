@@ -1,6 +1,7 @@
 {
   "slotType": "BACK",
   "maxInstallCount": 1,
+  "chipCost": 2,
   "requirements": [
     { "item": "minecraft:copper_ingot", "count": 6 },
     { "item": "minecraft:water_bucket", "count": 1 }

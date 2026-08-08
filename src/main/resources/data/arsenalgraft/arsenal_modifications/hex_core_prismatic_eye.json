@@ -1,6 +1,7 @@
 {
   "slotType": "HEAD",
   "maxInstallCount": 1,
+  "chipCost": 1,
   "requirements": [
     { "item": "minecraft:amethyst_shard", "count": 4 },
     { "item": "minecraft:lapis_lazuli", "count": 4 }

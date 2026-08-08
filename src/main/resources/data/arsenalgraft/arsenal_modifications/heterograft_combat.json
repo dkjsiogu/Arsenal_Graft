@@ -1,6 +1,7 @@
 {
   "slotType": "HAND",
   "maxInstallCount": 2,
+  "chipCost": 2,
   "requirements": [
     { "item": "minecraft:slime_ball", "count": 4 },
     { "item": "minecraft:iron_block", "count": 1 }

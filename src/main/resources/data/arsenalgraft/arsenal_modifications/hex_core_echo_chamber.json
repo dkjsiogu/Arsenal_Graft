@@ -1,6 +1,7 @@
 {
   "slotType": "HEAD",
   "maxInstallCount": 1,
+  "chipCost": 2,
   "requirements": [
     { "item": "minecraft:echo_shard", "count": 1 },
     { "item": "minecraft:amethyst_block", "count": 1 }

@@ -1,6 +1,7 @@
 {
   "slotType": "HEAD",
   "maxInstallCount": 1,
+  "chipCost": 3,
   "requirements": [
     { "item": "minecraft:echo_shard", "count": 2 },
     { "item": "minecraft:ender_eye", "count": 2 }

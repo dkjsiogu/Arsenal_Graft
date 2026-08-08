@@ -1,6 +1,7 @@
 {
   "slotType": "TORSO",
   "maxInstallCount": 1,
+  "chipCost": 3,
   "requirements": [
     { "item": "minecraft:echo_shard", "count": 2 },
     { "item": "minecraft:netherite_scrap", "count": 2 }

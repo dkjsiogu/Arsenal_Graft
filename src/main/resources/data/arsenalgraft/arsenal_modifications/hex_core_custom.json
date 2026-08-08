@@ -1,6 +1,7 @@
 {
   "slotType": "HAND",
   "maxInstallCount": 2,
+  "chipCost": 2,
   "requirements": [
     { "item": "minecraft:amethyst_shard", "count": 6 },
     { "item": "minecraft:blaze_rod", "count": 1 }

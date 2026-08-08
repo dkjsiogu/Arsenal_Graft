@@ -1,6 +1,7 @@
 {
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
+  "chipCost": 2,
   "requirements": [
     { "item": "minecraft:honey_bottle", "count": 2 },
     { "item": "minecraft:fermented_spider_eye", "count": 1 }
