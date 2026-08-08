@@ -1,0 +1,168 @@
+package com.arsenalgraft.sim;
+
+import com.arsenalgraft.api.GripType;
+import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.api.SlotFilter;
+import com.arsenalgraft.component.impl.AttributeComponent;
+import com.arsenalgraft.component.impl.AutoAttackComponent;
+import com.arsenalgraft.component.impl.HeterograftComponent;
+import com.arsenalgraft.component.impl.HexCoreComponent;
+import com.arsenalgraft.component.impl.InventoryComponent;
+import com.arsenalgraft.component.impl.RegenComponent;
+import com.arsenalgraft.component.impl.VoidAspectComponent;
+import com.arsenalgraft.synergy.SynergyResolver;
+import com.arsenalgraft.synergy.SynergyRule;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+
+/**
+ * 打桩 DPS 模型：把"模板多重集"映射为可比较的战力数字。
+ *
+ * <p>真实数字：攻速公式 ceil(20/attackSpeed)、多武器并发规则、stored_impact
+ * 上限 min(12,×1.5)、施法并发上限（取组件实值）。假设（武器伤害/施法 DPS/
+ * 持续惩罚）全部在 {@link SimConstants}，报告会标注。</p>
+ */
+public final class BuildDpsModel {
+
+    private BuildDpsModel() {
+    }
+
+    public record BuildStats(
+            double meleeDps, double spellDps, double burstDps, double dps,
+            double ehp, double armor, double healHps, double flows,
+            Set<String> tags, String signature) {
+    }
+
+    /** 求一个构筑的战力统计。 */
+    public static BuildStats evaluate(List<ModificationTemplate> build) {
+        double addDmg = 0, multDmg = 0, multDmgTotal = 0;
+        double addSpeed = 0, multSpeed = 0, multSpeedTotal = 0;
+        double addHealth = 0, addArmor = 0;
+        double flows = 1; // 主手
+        double spellWeight = 0, spellLevelWeight = 0, spellChannels = 0;
+        double regenHps = 0, healSkillHps = 0;
+        boolean hasCombatIntelligence = false;
+        boolean hasCooling = false, hasArcaneStabilizer = false, hasStoredImpact = false;
+        Set<String> tags = new HashSet<>();
+
+        for (ModificationTemplate template : build) {
+            tags.addAll(template.getTags());
+            String id = template.getId().getPath();
+            if ("cooling_module".equals(id)) hasCooling = true;
+            if ("arcane_stabilizer".equals(id)) hasArcaneStabilizer = true;
+            if ("kinetic_reservoir".equals(id) || "inertial_flywheel_spine".equals(id)) hasStoredImpact = true;
+            if ("regeneration_module".equals(id)) healSkillHps += 10.0 / 200.0 * 20; // heal 技能 +10HP/10s
+            for (var component : template.getComponents().values()) {
+                if (component instanceof AttributeComponent attr) {
+                    for (AttributeComponent.ModifierEntry entry : attr.getModifiers()) {
+                        String path = entry.attributeId().getPath();
+                        double amt = entry.amount();
+                        switch (entry.operation()) {
+                            case ADD_VALUE -> {
+                                if ("attack_damage".equals(path)) addDmg += amt;
+                                else if ("attack_speed".equals(path)) addSpeed += amt;
+                                else if ("max_health".equals(path)) addHealth += amt;
+                                else if ("armor".equals(path)) addArmor += amt;
+                            }
+                            case ADD_MULTIPLIED_BASE -> {
+                                if ("attack_damage".equals(path)) multDmg += amt;
+                                else if ("attack_speed".equals(path)) multSpeed += amt;
+                            }
+                            case ADD_MULTIPLIED_TOTAL -> {
+                                if ("attack_damage".equals(path)) multDmgTotal += amt;
+                                else if ("attack_speed".equals(path)) multSpeedTotal += amt;
+                            }
+                        }
+                    }
+                } else if (component instanceof HeterograftComponent hg) {
+                    flows += hg.getArmConfigs().stream().filter(c -> c.gripType().canAttack()).count();
+                } else if (component instanceof InventoryComponent inv) {
+                    SlotFilter filter = inv.getSlotFilter();
+                    // 只有武器槽才算攻击流;ANY 是通用储物(如 extra_storage)不算武器
+                    if (filter == SlotFilter.WEAPON) {
+                        flows += inv.getSlotCount();
+                    }
+                } else if (component instanceof RegenComponent regen) {
+                    regenHps += regen.healPerPulse() / regen.intervalTicks() * 20;
+                } else if (component instanceof AutoAttackComponent) {
+                    hasCombatIntelligence = true;
+                } else if (component instanceof HexCoreComponent hex) {
+                    spellChannels += hex.getMaxConcurrentCasts();
+                    spellWeight += hex.getMaxConcurrentCasts() / hex.getCooldownModifier();
+                    spellLevelWeight += hex.getMaxConcurrentCasts() * hex.getSpellLevelBonus();
+                } else if (component instanceof VoidAspectComponent va) {
+                    spellChannels += va.getMaxConcurrentCasts();
+                    spellWeight += va.getMaxConcurrentCasts() / va.getCooldownModifier();
+                }
+            }
+        }
+
+        // 协同：激活规则按 attribute/operation 加进公式
+        for (SynergyRule rule : SynergyResolver.resolve(tags)) {
+            String path = rule.attributeId().contains(":")
+                    ? rule.attributeId().substring(rule.attributeId().indexOf(':') + 1)
+                    : rule.attributeId();
+            switch (rule.operation()) {
+                case ADD_VALUE -> {
+                    if ("attack_damage".equals(path)) addDmg += rule.amount();
+                    else if ("max_health".equals(path)) addHealth += rule.amount();
+                }
+                case ADD_MULTIPLIED_BASE -> {
+                    if ("attack_damage".equals(path)) multDmg += rule.amount();
+                    else if ("attack_speed".equals(path)) multSpeed += rule.amount();
+                }
+                case ADD_MULTIPLIED_TOTAL -> {
+                    if ("attack_damage".equals(path)) multDmgTotal += rule.amount();
+                    else if ("attack_speed".equals(path)) multSpeedTotal += rule.amount();
+                }
+            }
+        }
+
+        // 攻速: (base + ADD) × (1+multBase) × (1+multTotal);冷却 = ceil(20/speed)
+        double attackSpeed = (SimConstants.BASE_ATTACK_SPEED + addSpeed)
+                * (1 + multSpeed) * (1 + multSpeedTotal);
+        double cooldown = Math.max(1, Math.ceil(20 / Math.max(0.1, attackSpeed)));
+        double perHit = (1.0 + SimConstants.FLOW_WEAPON_DAMAGE + addDmg)
+                * (1 + multDmg) * (1 + multDmgTotal);
+
+        double utilization = hasCombatIntelligence
+                ? SimConstants.AUTO_MULTIWEAPON_UTILIZATION
+                : SimConstants.MANUAL_MULTIWEAPON_UTILIZATION;
+        double meleeDps = perHit * flows * utilization * 20 / cooldown;
+
+        double burstDps = 0;
+        if (hasStoredImpact) {
+            double burstDamage = Math.min(12.0, SimConstants.STORED_IMPACT_AVG * 1.5);
+            burstDps = burstDamage * 20 / SimConstants.STORED_IMPACT_INTERVAL_TICKS;
+        }
+
+        double spellDps = spellChannels > 0
+                ? spellWeight * SimConstants.SPELL_DPS_PER_CHANNEL
+                    * (1 + SimConstants.SPELL_LEVEL_DPS_SCALE * spellLevelWeight / spellChannels)
+                : 0;
+
+        // 可持续性修正:高热构筑(额外臂/施法)无治理件则折扣——治理件的真实价值
+        if (flows - 1 > 0 && !hasCooling) {
+            meleeDps *= SimConstants.SUSTAIN_PENALTY_WITHOUT_GOVERNOR;
+        }
+        if (spellChannels > 0 && !hasCooling && !hasArcaneStabilizer) {
+            spellDps *= SimConstants.SUSTAIN_PENALTY_WITHOUT_GOVERNOR;
+        }
+
+        double dps = meleeDps + spellDps + burstDps;
+        double ehp = SimConstants.BASE_HEALTH + addHealth;
+
+        return new BuildStats(meleeDps, spellDps, burstDps, dps,
+                ehp, addArmor, regenHps + healSkillHps, flows,
+                Set.copyOf(tags), signature(tags));
+    }
+
+    /** 构筑签名 = 去重标签按字典序连接，用于原型分组。 */
+    static String signature(Set<String> tags) {
+        return String.join("+", new TreeSet<>(tags));
+    }
+}

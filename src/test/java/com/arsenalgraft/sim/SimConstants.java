@@ -1,0 +1,82 @@
+package com.arsenalgraft.sim;
+
+/**
+ * 模拟器可调假设常量。
+ *
+ * <p>真实数字来自代码（伤害公式/攻速/parry/stored_impact 上限/技能数值），
+ * 其余是"建模假设"——因为机械臂伤害依赖玩家手持武器（无硬编码）、施法伤害
+ * 依赖 Iron's Spells（本地无值）。假设全部集中在此，跑出的报告若与真实手感
+ * 不符，只改这里即可。</p>
+ */
+public final class SimConstants {
+
+    private SimConstants() {
+    }
+
+    // ============ 打桩假设（标注"假设"的都是可调的） ============
+
+    /** 假设：主手 + 每条攻击流（臂/武器槽）手持的武器基础伤害（钻石剑 = 7.0）。 */
+    public static final double FLOW_WEAPON_DAMAGE = 7.0;
+
+    /** 假设：没有 combat_intelligence 时，多武器并发攻击的利用率（0..1）。 */
+    public static final double MANUAL_MULTIWEAPON_UTILIZATION = 0.7;
+
+    /** combat_intelligence 的 auto_attack 多武器并发利用率（冷却≥90% 全挥）。 */
+    public static final double AUTO_MULTIWEAPON_UTILIZATION = 0.9;
+
+    /** 假设：每通道施法 DPS 基数（Iron's Spells 施法伤害本地无值）。 */
+    public static final double SPELL_DPS_PER_CHANNEL = 12.0;
+
+    /** 假设：每个超限法术等级带来的通道 DPS 加成比例（echo_chamber +1 级 → +15%）。 */
+    public static final double SPELL_LEVEL_DPS_SCALE = 0.15;
+
+    /** 假设：条件爆发件（kinetic_reservoir / inertial_flywheel）平均蓄能 stored_impact。 */
+    public static final double STORED_IMPACT_AVG = 6.0;
+
+    /** 假设：条件爆发件每次触发的平均间隔（tick）。 */
+    public static final int STORED_IMPACT_INTERVAL_TICKS = 80;
+
+    /**
+     * 假设：heat/rejection 超载时，无治理件（cooling_module / rejection_suppressor）
+     * 的 DPS 折扣（0..1，1 = 无折扣）。把"零战力"治理件的真实价值建进模型，
+     * 避免多臂/多施法构筑无脑堆 DPS。
+     */
+    public static final double SUSTAIN_PENALTY_WITHOUT_GOVERNOR = 0.65;
+
+    /** 假设：把多臂/多施法视为"高热"模板时的治理件（/每流）。 */
+    public static final double HEAT_PER_EXTRA_FLOW = 1.0;
+
+    /** 假设：单条机械攻击流基础攻速（baseSpeed=4.0，对应 vanilla attackSpeed）。 */
+    public static final double BASE_ATTACK_SPEED = 4.0;
+
+    // ============ 对战假设 ============
+
+    /** 基础生命（vanilla 玩家 20 HP）。 */
+    public static final double BASE_HEALTH = 20.0;
+
+    /** 护甲减伤系数（vanilla 简化：每点护甲 4% 减伤，上限 80%）。 */
+    public static final double ARMOR_DR_PER_POINT = 0.04;
+
+    /** 假设：决斗中近战伤害占比（用于 parry 40% 减伤的加权）。 */
+    public static final double MELEE_DAMAGE_FRACTION = 0.8;
+
+    /** 决斗采样构筑数 K（跨原型 + DPS 分层）。 */
+    public static final int DUEL_SAMPLE_SIZE = 64;
+
+    // ============ 报告假设 ============
+
+    /** Top 百分比内算"顶层构筑"（多样性/主宰判定用百分比）。 */
+    public static final double TOP_PERCENT = 0.05;
+
+    /** 死模板/顶层分析用的绝对 top-N（避免 5% 稀释成十万级，几乎必全覆盖）。 */
+    public static final int TOP_BUILDS = 500;
+
+    /** 决斗限时（tick，超过判平局，防止自愈 > 输出导致的永不击杀退化）。 */
+    public static final int DUEL_TIME_LIMIT_TICKS = 2400;
+
+    /** 决斗胜率 sigmoid 陡度（tick 差除以此值；小=接近五五开，大=接近 0/1）。 */
+    public static final double DUEL_SIGMOID_SCALE = 15.0;
+
+    /** 最大安装件数（全局上限，PlayerModificationData 默认）。 */
+    public static final int MAX_INSTALLS = 10;
+}

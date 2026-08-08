@@ -60,6 +60,11 @@ public final class SynergyDataLoader extends SimpleJsonResourceReloadListener {
         SynergyRegistry.accept(rules);
     }
 
+    /** 程序化加载入口：直接喂"资源位置 → JSON 文件"，填充注册表（测试/数据包注入用）。 */
+    public static void loadData(Map<ResourceLocation, JsonElement> data) {
+        new SynergyDataLoader().apply(data, null, null);
+    }
+
     private static SynergyRule parseRule(ResourceLocation id, JsonObject json) {
         if (!json.has("requires") || !json.get("requires").isJsonArray()) {
             return null;

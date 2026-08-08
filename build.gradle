@@ -252,6 +252,16 @@ test {
             System.getProperty('arsenalgraft.enableMinecraftItemRoundTrip', 'true')
 }
 
+// 战斗模拟器 CLI：枚举合法构筑 + 打桩 DPS 排行 + 决斗胜率 + 健康度报告。
+// 跑：./gradlew runCombatSimulator → build/combat-sim-report.md
+tasks.register('runCombatSimulator', JavaExec) {
+    group = 'verification'
+    description = 'Runs the combat-system simulator (build enumeration, DPS rankings, duel matrix, health report).'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.arsenalgraft.sim.CombatSimulatorMain'
+    systemProperty 'arsenalgraft.projectDir', project.projectDir.absolutePath
+}
+
 tasks.register('disableMinecraftJUnitConfigWatcher') {
     group = 'verification'
     description = 'Disables FML config watching in the generated NeoForge JUnit workdir.'
