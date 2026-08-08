@@ -1,0 +1,41 @@
+{
+  "slotType": "LEGS",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "early",
+    "role": "support",
+    "resources": {
+      "structural_load": 2
+    },
+    "listens": [
+      "incoming_attack"
+    ]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:armor": {
+          "amount": 3.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:max_health": {
+          "amount": 4.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "defensive"
+  ]
+}

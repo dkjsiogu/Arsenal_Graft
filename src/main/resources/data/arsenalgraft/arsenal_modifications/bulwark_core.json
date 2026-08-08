@@ -1,0 +1,47 @@
+{
+  "slotType": "CHEST",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:shield",
+      "count": 1
+    },
+    {
+      "item": "minecraft:iron_block",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "support",
+    "resources": {
+      "structural_load": 2
+    },
+    "listens": [
+      "incoming_projectile",
+      "incoming_attack"
+    ]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:max_health": {
+          "amount": 8.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:armor": {
+          "amount": 4.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "defensive",
+    "flesh"
+  ]
+}

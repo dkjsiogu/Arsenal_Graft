@@ -37,14 +37,23 @@ public final class SimConstants {
     public static final int STORED_IMPACT_INTERVAL_TICKS = 80;
 
     /**
-     * 假设：heat/rejection 超载时，无治理件（cooling_module / rejection_suppressor）
-     * 的 DPS 折扣（0..1，1 = 无折扣）。把"零战力"治理件的真实价值建进模型，
-     * 避免多臂/多施法构筑无脑堆 DPS。
+     * 连续 heat 惩罚模型（替代旧的"无治理件二值打折"）：
+     * 每额外攻击流/施法通道产热，治理件缓解，超过阈值才开始 DPS 折扣。
+     * 这让"无脑堆攻击流"有真实代价——堆到甜点之后边际收益骤降。
      */
-    public static final double SUSTAIN_PENALTY_WITHOUT_GOVERNOR = 0.65;
-
-    /** 假设：把多臂/多施法视为"高热"模板时的治理件（/每流）。 */
     public static final double HEAT_PER_EXTRA_FLOW = 1.0;
+
+    /** 每额外攻击流/施法通道产生的热量（机械与施法各算各的）。 */
+    public static final double HEAT_PER_EXTRA_CHANNEL = 1.0;
+
+    /** 治理件（cooling_module / rejection_suppressor / arcane_stabilizer）削减的热量比例。 */
+    public static final double HEAT_GOVERNOR_RELIEF = 0.4;
+
+    /** 热量超过该阈值才开始 DPS 折扣（甜点以内的多臂无惩罚）。 */
+    public static final double HEAT_THRESHOLD = 6.0;
+
+    /** 每超出阈值 1 点热量的 DPS 折扣系数（1/(1+heat×p)，p=0.15 → 7 点热约 -50%）。 */
+    public static final double HEAT_OVERFLOW_PENALTY = 0.15;
 
     /** 假设：单条机械攻击流基础攻速（baseSpeed=4.0，对应 vanilla attackSpeed）。 */
     public static final double BASE_ATTACK_SPEED = 4.0;
@@ -54,11 +63,21 @@ public final class SimConstants {
     /** 基础生命（vanilla 玩家 20 HP）。 */
     public static final double BASE_HEALTH = 20.0;
 
+    /**
+     * 决斗 eHP 缩放：打桩 DPS 是数百量级而玩家 eHP 只有 20，量级不匹配会变成
+     * "一秒互秒"。缩放让 ttk 落到几十秒量级，防御件（减伤/自愈/盾）才有意义。
+     */
+    public static final double DUEL_EHP_SCALE = 40.0;
+
     /** 护甲减伤系数（vanilla 简化：每点护甲 4% 减伤，上限 80%）。 */
     public static final double ARMOR_DR_PER_POINT = 0.04;
 
     /** 假设：决斗中近战伤害占比（用于 parry 40% 减伤的加权）。 */
     public static final double MELEE_DAMAGE_FRACTION = 0.8;
+
+    /** 护盾技能（shield_arm）：吸收 16 HP，持续 5 秒，冷却 15 秒 → 平均 16/15 HP/s。 */
+    public static final double SHIELD_ABSORB = 16.0;
+    public static final double SHIELD_COOLDOWN_SECONDS = 15.0;
 
     /** 决斗采样构筑数 K（跨原型 + DPS 分层）。 */
     public static final int DUEL_SAMPLE_SIZE = 64;

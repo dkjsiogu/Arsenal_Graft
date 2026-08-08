@@ -1,0 +1,43 @@
+{
+  "slotType": "CHEST",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:bone",
+      "count": 8
+    },
+    {
+      "item": "minecraft:rotten_flesh",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "early",
+    "role": "support",
+    "resources": {
+      "metabolic_load": 2
+    },
+    "listens": [
+      "incoming_projectile"
+    ]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:max_health": {
+          "amount": 8.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "defensive",
+    "flesh",
+    "sustain"
+  ]
+}

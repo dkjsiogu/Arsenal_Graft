@@ -21,22 +21,25 @@ public final class DuelSimulator {
         double armor = Math.min(0.8, def.armor() * SimConstants.ARMOR_DR_PER_POINT);
         double armorReduction = 1 - armor;
 
-        // parry:近战伤害占 MELEE_DAMAGE_FRACTION,被 40% 减伤(上限 4/击)的近似稳态
-        double parryReduction = SimConstants.MELEE_DAMAGE_FRACTION * 0.4 * 0.5;
+        // parry:只有 shield_arm 提供格挡,近战伤害占 MELEE_DAMAGE_FRACTION,被 40% 减伤
+        double parryReduction = def.hasShield()
+                ? SimConstants.MELEE_DAMAGE_FRACTION * 0.4 * 0.5
+                : 0;
         double damageReduction = Math.max(0.1, armorReduction - parryReduction);
 
         // 有效 DPS = 攻方 dps × 守方减伤
         double effectiveDps = att.dps() * damageReduction;
 
-        // 守方自愈吞吐 = regen + 技能盾等效(16HP/5s,15s cd,折算平均) + heal 技能(10HP/10s)
-        double shieldHps = (16.0 / 100) * 20 / 3; // 16HP / 5秒,再 × 3s 冷却占空比
-        double defHealHps = def.healHps() + shieldHps;
+        // 守方自愈吞吐 = regen + heal 技能 + 护盾技能(仅 shield_arm)
+        double defHealHps = def.healHps() + def.shieldHps();
 
         double net = effectiveDps - defHealHps;
         if (net <= 0) {
             return SimConstants.DUEL_TIME_LIMIT_TICKS;
         }
-        double ttk = def.ehp() / net * 20; // 秒 → tick
+        // eHP 缩放让 ttk 落到几十秒量级,防御件才看得出差别(否则一秒互秒)
+        double scaledEhp = def.ehp() * SimConstants.DUEL_EHP_SCALE;
+        double ttk = scaledEhp / net * 20; // 秒 → tick
         return Math.min(SimConstants.DUEL_TIME_LIMIT_TICKS, ttk);
     }
 

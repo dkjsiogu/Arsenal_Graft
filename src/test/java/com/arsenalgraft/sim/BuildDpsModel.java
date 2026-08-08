@@ -33,8 +33,8 @@ public final class BuildDpsModel {
 
     public record BuildStats(
             double meleeDps, double spellDps, double burstDps, double dps,
-            double ehp, double armor, double healHps, double flows,
-            Set<String> tags, String signature) {
+            double ehp, double armor, double healHps, double shieldHps, boolean hasShield,
+            double flows, Set<String> tags, String signature) {
     }
 
     /** 求一个构筑的战力统计。 */
@@ -47,13 +47,16 @@ public final class BuildDpsModel {
         double regenHps = 0, healSkillHps = 0;
         boolean hasCombatIntelligence = false;
         boolean hasCooling = false, hasArcaneStabilizer = false, hasStoredImpact = false;
+        boolean hasShield = false, hasRejection = false;
         Set<String> tags = new HashSet<>();
 
         for (ModificationTemplate template : build) {
             tags.addAll(template.getTags());
             String id = template.getId().getPath();
             if ("cooling_module".equals(id)) hasCooling = true;
+            if ("rejection_suppressor".equals(id)) hasRejection = true;
             if ("arcane_stabilizer".equals(id)) hasArcaneStabilizer = true;
+            if ("shield_arm".equals(id)) hasShield = true;
             if ("kinetic_reservoir".equals(id) || "inertial_flywheel_spine".equals(id)) hasStoredImpact = true;
             if ("regeneration_module".equals(id)) healSkillHps += 10.0 / 200.0 * 20; // heal 技能 +10HP/10s
             for (var component : template.getComponents().values()) {
@@ -145,20 +148,34 @@ public final class BuildDpsModel {
                     * (1 + SimConstants.SPELL_LEVEL_DPS_SCALE * spellLevelWeight / spellChannels)
                 : 0;
 
-        // 可持续性修正:高热构筑(额外臂/施法)无治理件则折扣——治理件的真实价值
-        if (flows - 1 > 0 && !hasCooling) {
-            meleeDps *= SimConstants.SUSTAIN_PENALTY_WITHOUT_GOVERNOR;
+        // 连续 heat 惩罚:额外流/通道产热,治理件缓解,超阈值折扣——堆攻击有真实代价
+        double meleeHeat = Math.max(0, (flows - 1) * SimConstants.HEAT_PER_EXTRA_FLOW);
+        if (hasCooling || hasRejection) {
+            meleeHeat *= (1 - SimConstants.HEAT_GOVERNOR_RELIEF);
         }
-        if (spellChannels > 0 && !hasCooling && !hasArcaneStabilizer) {
-            spellDps *= SimConstants.SUSTAIN_PENALTY_WITHOUT_GOVERNOR;
+        meleeDps *= heatMultiplier(meleeHeat);
+
+        double spellHeat = Math.max(0, spellChannels * SimConstants.HEAT_PER_EXTRA_CHANNEL);
+        if (hasArcaneStabilizer || hasCooling) {
+            spellHeat *= (1 - SimConstants.HEAT_GOVERNOR_RELIEF);
         }
+        spellDps *= heatMultiplier(spellHeat);
 
         double dps = meleeDps + spellDps + burstDps;
         double ehp = SimConstants.BASE_HEALTH + addHealth;
+        double shieldHps = hasShield
+                ? SimConstants.SHIELD_ABSORB / SimConstants.SHIELD_COOLDOWN_SECONDS
+                : 0;
 
         return new BuildStats(meleeDps, spellDps, burstDps, dps,
-                ehp, addArmor, regenHps + healSkillHps, flows,
-                Set.copyOf(tags), signature(tags));
+                ehp, addArmor, regenHps + healSkillHps, shieldHps, hasShield,
+                flows, Set.copyOf(tags), signature(tags));
+    }
+
+    /** heat 超阈值后的 DPS 折扣系数：1/(1+溢出热×惩罚)。阈值内 = 1。 */
+    static double heatMultiplier(double heat) {
+        double overflow = Math.max(0, heat - SimConstants.HEAT_THRESHOLD);
+        return 1.0 / (1 + overflow * SimConstants.HEAT_OVERFLOW_PENALTY);
     }
 
     /** 构筑签名 = 去重标签按字典序连接，用于原型分组。 */

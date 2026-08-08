@@ -44,6 +44,19 @@ public final class CombatSimulatorMain {
         System.out.println("加载模板 " + templates.size() + " 个,协同规则 "
                 + SimDataLoader.synergies().size() + " 条");
 
+        // 玩家玩法:--evaluate 机械臂,机械臂 评估指定构筑 DPS
+        //         --duel "构筑A | 构筑B" 直接对战,输出胜率
+        for (int i = 0; i < args.length; i++) {
+            if ("--duel".equals(args[i]) && i + 1 < args.length) {
+                duel(templates, args[i + 1]);
+                return;
+            }
+            if ("--evaluate".equals(args[i]) && i + 1 < args.length) {
+                evaluate(templates, args[i + 1]);
+                return;
+            }
+        }
+
         // 1) 枚举 + 打分,维护 top-K 堆 + 抽样
         PriorityQueue<BuildEntry> topHeap = new PriorityQueue<>(
                 Comparator.comparingDouble((BuildEntry e) -> e.stats().dps()));
@@ -108,6 +121,68 @@ public final class CombatSimulatorMain {
             }
         }
         return result;
+    }
+
+    /** 两条构筑对战:--duel "构筑A ;; 构筑B"(用 ;; 分隔避免 shell 管道符冲突)。 */
+    private static void duel(List<ModificationTemplate> templates, String spec) {
+        String[] parts = spec.split(";;");
+        if (parts.length != 2) {
+            System.out.println("usage: --duel \"buildA ;; buildB\"");
+            return;
+        }
+        BuildStats a = parseBuild(templates, parts[0].trim());
+        BuildStats b = parseBuild(templates, parts[1].trim());
+        if (a == null || b == null) {
+            return;
+        }
+        System.out.println("=== DUEL ===");
+        System.out.printf("  A: %s  DPS=%.1f eHP=%.1f armor=%.1f heal=%.1f shield=%.1f flows=%.1f%n",
+                parts[0].trim(), a.dps(), a.ehp(), a.armor(), a.healHps(), a.shieldHps(), a.flows());
+        System.out.printf("  B: %s  DPS=%.1f eHP=%.1f armor=%.1f heal=%.1f shield=%.1f flows=%.1f%n",
+                parts[1].trim(), b.dps(), b.ehp(), b.armor(), b.healHps(), b.shieldHps(), b.flows());
+        double pA = DuelSimulator.winProbability(a, b);
+        System.out.printf("  A 对 B 胜率: %.0f%% | A 击杀 B 需 %.0f tick | B 击杀 A 需 %.0f tick%n",
+                pA * 100, DuelSimulator.timeToKill(a, b), DuelSimulator.timeToKill(b, a));
+    }
+
+    private static BuildStats parseBuild(List<ModificationTemplate> templates, String spec) {
+        Map<String, ModificationTemplate> byId = new HashMap<>();
+        for (ModificationTemplate template : templates) {
+            byId.put(template.getId().getPath(), template);
+        }
+        List<ModificationTemplate> build = new ArrayList<>();
+        for (String id : spec.split(",")) {
+            ModificationTemplate template = byId.get(id.trim());
+            if (template == null) {
+                System.out.println("unknown template: " + id.trim());
+                return null;
+            }
+            build.add(template);
+        }
+        return BuildDpsModel.evaluate(build);
+    }
+
+    /** 评估一条指定构筑(逗号分隔的模板 id),打印打桩 stats。 */
+    private static void evaluate(List<ModificationTemplate> templates, String spec) {
+        Map<String, ModificationTemplate> byId = new HashMap<>();
+        for (ModificationTemplate template : templates) {
+            byId.put(template.getId().getPath(), template);
+        }
+        List<ModificationTemplate> build = new ArrayList<>();
+        for (String id : spec.split(",")) {
+            ModificationTemplate template = byId.get(id.trim());
+            if (template == null) {
+                System.out.println("unknown template: " + id.trim());
+                return;
+            }
+            build.add(template);
+        }
+        BuildStats stats = BuildDpsModel.evaluate(build);
+        System.out.println("build: " + spec);
+        System.out.printf("  melee=%.1f spell=%.1f burst=%.1f | total DPS=%.1f | eHP=%.1f armor=%.1f heal=%.1f shield=%.1f flows=%.1f%n",
+                stats.meleeDps(), stats.spellDps(), stats.burstDps(),
+                stats.dps(), stats.ehp(), stats.armor(), stats.healHps(), stats.shieldHps(), stats.flows());
+        System.out.println("  signature: " + stats.signature());
     }
 
     /** 控制台 ASCII 摘要(避免 Windows 控制台 GBK 中文乱码;完整中文报告看文件)。 */
