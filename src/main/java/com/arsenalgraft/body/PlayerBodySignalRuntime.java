@@ -8,9 +8,17 @@ import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.body.event.BodyEvent;
 import com.arsenalgraft.body.event.BodyMoveEvents;
 import com.arsenalgraft.body.organ.BodyContext;
+import com.arsenalgraft.network.BodySignalEventPacket;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -29,7 +37,10 @@ import java.util.concurrent.ConcurrentMap;
 public final class PlayerBodySignalRuntime {
     private static final String ENTITY_SUBJECT_PREFIX = "entity:";
     private static final String BODY_LOAD_SOURCE = "body_load";
+    private static final String PRESSURE_MODIFIER_PREFIX = "pressure_";
     private static final ConcurrentMap<UUID, BodySignalNetwork> NETWORKS = new ConcurrentHashMap<>();
+    /** 每玩家每压力是否已跨过超载阈值(降回阈值以下才允许再次触发,防刷屏)。 */
+    private static final ConcurrentMap<UUID, EnumMap<BodyPressure, Boolean>> OVERLOAD_LATCH = new ConcurrentHashMap<>();
 
     private PlayerBodySignalRuntime() {}
 
@@ -63,6 +74,7 @@ public final class PlayerBodySignalRuntime {
     public static void cleanupPlayer(@Nonnull UUID playerId) {
         NETWORKS.remove(playerId);
         BodyInertiaSignals.cleanupPlayer(playerId);
+        OVERLOAD_LATCH.remove(playerId);
     }
 
     /**
@@ -154,6 +166,142 @@ public final class PlayerBodySignalRuntime {
             regulated++;
         }
         return regulated;
+    }
+
+    /**
+     * Summarizes pressure penalties from the current signal network.
+     *
+     * <p>Pure seam: reads the four pressure signals, resolves each to its penalty tier/softness
+     * via {@link PressurePenaltyTable}, and aggregates into a {@link PressurePenaltySnapshot}.
+     * No player/attribute coupling here — the CONSEQUENCE behavior applies the snapshot.</p>
+     *
+     * @param network Body signal network.
+     * @return Snapshot of active pressure penalties.
+     */
+    @Nonnull
+    public static PressurePenaltySnapshot summarizePressurePenalties(@Nonnull BodySignalNetwork network) {
+        EnumMap<BodyPressure, PressurePenaltyTable.Tier> tiers = new EnumMap<>(BodyPressure.class);
+        EnumMap<BodyPressure, Double> softness = new EnumMap<>(BodyPressure.class);
+        EnumMap<BodyPressure, Double> movement = new EnumMap<>(BodyPressure.class);
+        EnumMap<BodyPressure, Double> attackSpeed = new EnumMap<>(BodyPressure.class);
+        EnumMap<BodyPressure, Double> attackDamage = new EnumMap<>(BodyPressure.class);
+
+        double maxStrength = 0.0;
+        BodyPressure dominant = null;
+        boolean skillLocked = false;
+
+        for (BodyPressure pressure : BodyPressure.values()) {
+            PressurePenaltyTable.Penalty penalty = PressurePenaltyTable.penalty(pressure);
+            double strength = network.read(pressure.signal()).map(BodySignalValue::strength).orElse(0.0);
+            if (strength > maxStrength) {
+                maxStrength = strength;
+                dominant = pressure;
+            }
+            if (penalty == null || strength <= 0.0) {
+                tiers.put(pressure, PressurePenaltyTable.Tier.NONE);
+                softness.put(pressure, 0.0);
+                movement.put(pressure, 0.0);
+                attackSpeed.put(pressure, 0.0);
+                attackDamage.put(pressure, 0.0);
+                continue;
+            }
+            PressurePenaltyTable.Tier tier = penalty.tier(strength);
+            double s = penalty.softness(strength);
+            tiers.put(pressure, tier);
+            softness.put(pressure, s);
+            movement.put(pressure, penalty.movementMult() * s);
+            attackSpeed.put(pressure, penalty.attackSpeedMult() * s);
+            attackDamage.put(pressure, penalty.attackDamageMult() * s);
+            if (tier == PressurePenaltyTable.Tier.HARD && penalty.hardLocksSkills()) {
+                skillLocked = true;
+            }
+        }
+
+        return new PressurePenaltySnapshot(tiers, softness, movement, attackSpeed, attackDamage,
+                skillLocked, maxStrength, dominant);
+    }
+
+    /**
+     * Applies pressure penalties as transient attribute modifiers on a player.
+     *
+     * <p>Recomputes the snapshot every call and refreshes the fixed-ID modifiers, so a pressure
+     * that decays back below threshold removes its penalty automatically. Only runs server-side
+     * from the CONSEQUENCE behavior.</p>
+     *
+     * @param player Server player.
+     * @param network Body signal network.
+     */
+    public static void applyPressurePenalties(@Nonnull Player player,
+                                              @Nonnull BodySignalNetwork network) {
+        PressurePenaltySnapshot snapshot = summarizePressurePenalties(network);
+        applyAttributeModifier(player, Attributes.MOVEMENT_SPEED, snapshot.movementPenalty());
+        applyAttributeModifier(player, Attributes.ATTACK_SPEED, snapshot.attackSpeedPenalty());
+        applyAttributeModifier(player, Attributes.ATTACK_DAMAGE, snapshot.attackDamagePenalty());
+    }
+
+    /** 该玩家是否处于技能锁(任一压力到硬档)。技能激活的唯一咽喉读取它。 */
+    public static boolean isSkillLocked(@Nonnull Player player) {
+        return summarizePressurePenalties(network(player.getUUID())).skillLocked();
+    }
+
+    /**
+     * Emits a one-shot overload feedback per pressure when it crosses its soft threshold.
+     *
+     * <p>Generalizes the old {@code OverheatNotifier} (HEAT-only) to all four pressures; each
+     * pressure latches until it falls back below its soft threshold before it can fire again.</p>
+     *
+     * @param player Server player.
+     * @param network Body signal network.
+     */
+    public static void tickPressureOverload(@Nonnull ServerPlayer player,
+                                            @Nonnull BodySignalNetwork network) {
+        PressurePenaltySnapshot snapshot = summarizePressurePenalties(network);
+        EnumMap<BodyPressure, Boolean> latch = OVERLOAD_LATCH.computeIfAbsent(
+                player.getUUID(), ignored -> new EnumMap<>(BodyPressure.class));
+        for (BodyPressure pressure : BodyPressure.values()) {
+            boolean overloaded = snapshot.tier(pressure) != PressurePenaltyTable.Tier.NONE;
+            boolean was = latch.getOrDefault(pressure, false);
+            if (overloaded && !was) {
+                double strength = network.read(pressure.signal())
+                        .map(BodySignalValue::strength).orElse(0.0);
+                overloadEventKind(pressure).ifPresent(kind ->
+                        BodySignalEventPacket.send(player, kind, (float) strength));
+            }
+            latch.put(pressure, overloaded);
+        }
+    }
+
+    private static void applyAttributeModifier(@Nonnull Player player,
+                                               @Nonnull Holder<Attribute> attribute,
+                                               @Nonnull Map<BodyPressure, Double> penalties) {
+        AttributeInstance instance = player.getAttribute(attribute);
+        if (instance == null) {
+            return;
+        }
+        ResourceLocation id = pressureModifierId(attribute);
+        instance.removeModifier(id);
+        double total = 0.0;
+        for (Double value : penalties.values()) {
+            total += value;
+        }
+        if (Math.abs(total) > 1e-9) {
+            instance.addTransientModifier(new AttributeModifier(
+                    id, total, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        }
+    }
+
+    private static ResourceLocation pressureModifierId(@Nonnull Holder<Attribute> attribute) {
+        return ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID,
+                PRESSURE_MODIFIER_PREFIX + attribute.getRegisteredName().replace(":", "_"));
+    }
+
+    private static Optional<BodySignalEventPacket.EventKind> overloadEventKind(BodyPressure pressure) {
+        return switch (pressure) {
+            case HEAT -> Optional.of(BodySignalEventPacket.EventKind.OVERHEAT);
+            case REJECTION -> Optional.of(BodySignalEventPacket.EventKind.REJECTION_OVERLOAD);
+            case ARCANE_PRESSURE -> Optional.of(BodySignalEventPacket.EventKind.ARCANE_OVERLOAD);
+            case NEURAL_OVERLOAD -> Optional.of(BodySignalEventPacket.EventKind.NEURAL_OVERLOAD);
+        };
     }
 
     /**

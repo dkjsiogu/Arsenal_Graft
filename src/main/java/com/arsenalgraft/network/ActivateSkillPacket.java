@@ -55,6 +55,12 @@ public record ActivateSkillPacket(ResourceLocation skillId) implements CustomPac
     private static void handleSkillActivation(ServerPlayer player, ResourceLocation skillId) {
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
 
+        // 压力到硬档锁技能:神经过载/排异/过热/奥压任一超限,技能一律不可激活。
+        if (com.arsenalgraft.body.PlayerBodySignalRuntime.isSkillLocked(player)) {
+            ArsenalGraft.LOGGER.debug("玩家 {} 压力硬档,技能 {} 被锁", player.getName().getString(), skillId);
+            return;
+        }
+
         if (isSkillOnAnyActiveCooldown(data, skillId)) {
             ArsenalGraft.LOGGER.debug("技能 {} 冷却中", skillId);
             return;

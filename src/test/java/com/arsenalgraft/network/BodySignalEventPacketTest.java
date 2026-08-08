@@ -45,4 +45,31 @@ class BodySignalEventPacketTest {
         assertEquals(BodySignalEventPacket.EventKind.OVERHEAT, decoded.kind());
         assertEquals(0.75F, decoded.amount(), 1e-6F);
     }
+
+    @Test
+    void rejectionOverloadRoundTrips() {
+        BodySignalEventPacket packet = new BodySignalEventPacket(
+                BodySignalEventPacket.EventKind.REJECTION_OVERLOAD, 2.5F);
+        BodySignalEventPacket decoded = roundTrip(packet);
+        assertEquals(BodySignalEventPacket.EventKind.REJECTION_OVERLOAD, decoded.kind());
+        assertEquals(2.5F, decoded.amount(), 1e-6F);
+    }
+
+    @Test
+    void arcaneOverloadRoundTrips() {
+        BodySignalEventPacket packet = new BodySignalEventPacket(
+                BodySignalEventPacket.EventKind.ARCANE_OVERLOAD, 3.5F);
+        BodySignalEventPacket decoded = roundTrip(packet);
+        assertEquals(BodySignalEventPacket.EventKind.ARCANE_OVERLOAD, decoded.kind());
+        assertEquals(3.5F, decoded.amount(), 1e-6F);
+    }
+
+    @Test
+    void neuralOverloadRoundTrips() {
+        BodySignalEventPacket packet = new BodySignalEventPacket(
+                BodySignalEventPacket.EventKind.NEURAL_OVERLOAD, 1.75F);
+        BodySignalEventPacket decoded = roundTrip(packet);
+        assertEquals(BodySignalEventPacket.EventKind.NEURAL_OVERLOAD, decoded.kind());
+        assertEquals(1.75F, decoded.amount(), 1e-6F);
+    }
 }
