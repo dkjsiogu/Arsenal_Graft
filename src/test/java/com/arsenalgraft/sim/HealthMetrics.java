@@ -39,14 +39,15 @@ public final class HealthMetrics {
      * 枚举交给 caller 的 forEachBuild,这里维护有界 top 堆。
      */
     public static Report compute(int totalBuilds,
-                                 List<BuildEntry> topEntries,
+                                 List<BuildEntry> aoeTopEntries,
+                                 List<BuildEntry> singleTopEntries,
                                  List<ModificationTemplate> allTemplates,
                                  List<SynergyRule> synergies,
                                  List<Double> dpsSample) {
         // 顶层用绝对 top-N(TOP_BUILDS,默认 500)——5% 会稀释成十万级,几乎必全覆盖死模板
-        int topCount = (int) Math.min(topEntries.size(),
+        int topCount = (int) Math.min(aoeTopEntries.size(),
                 Math.min(SimConstants.TOP_BUILDS, Math.max(1, Math.round(totalBuilds * SimConstants.TOP_PERCENT))));
-        List<BuildEntry> top = topEntries.subList(0, topCount);
+        List<BuildEntry> top = aoeTopEntries.subList(0, topCount);
 
         // 顶层签名多样性
         Set<String> topSignatures = new TreeSet<>();
@@ -62,9 +63,15 @@ public final class HealthMetrics {
         int maxSigCount = signatureCount.values().stream().mapToInt(Integer::intValue).max().orElse(0);
         boolean hasDominantBuild = maxSigCount > topCount * 0.5;
 
-        // Top 构筑里出现过的模板 vs 全部模板 → 死模板
+        // 死模板:AoE top 与单体 top 的并集都没出现才算死(双维度判定,不偏废)
         Set<String> usedInTop = new HashSet<>();
         for (BuildEntry entry : top) {
+            for (ModificationTemplate template : entry.build()) {
+                usedInTop.add(template.getId().getPath());
+            }
+        }
+        int singleTopCount = Math.min(singleTopEntries.size(), topCount);
+        for (BuildEntry entry : singleTopEntries.subList(0, singleTopCount)) {
             for (ModificationTemplate template : entry.build()) {
                 usedInTop.add(template.getId().getPath());
             }
@@ -115,16 +122,17 @@ public final class HealthMetrics {
             }
             names.append(signatureName(entry)).append("; ");
         }
+        // 顶层签名多样性 + 主宰仍用 AoE top(与排序一致)
 
         return new Report(totalBuilds, topCount, topSignatures.size(), String.join(", ", topSignatures),
                 topGini, hasDominantBuild, deadTemplates, synergyReachable, synergies.size(),
                 synergyDetail.toString(), allGini, meanDps, maxDps, minDps, names.toString());
     }
 
-    /** 构筑可读名:签名 + 件数 + DPS。 */
+    /** 构筑可读名:签名 + 件数 + AoE DPS。 */
     static String signatureName(BuildEntry entry) {
-        return "[" + entry.build().size() + "件 " + entry.stats().signature() + " DPS="
-                + String.format("%.1f", entry.stats().dps()) + "]";
+        return "[" + entry.build().size() + "件 " + entry.stats().signature() + " AoE="
+                + String.format("%.1f", entry.stats().aoeDps()) + "]";
     }
 
     /** Gini 系数(0 = 完全均等,1 = 极端集中)。 */

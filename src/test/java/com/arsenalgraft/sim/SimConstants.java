@@ -49,14 +49,22 @@ public final class SimConstants {
     /** 治理件（cooling_module / rejection_suppressor / arcane_stabilizer）削减的热量比例。 */
     public static final double HEAT_GOVERNOR_RELIEF = 0.4;
 
-    /** 热量超过该阈值才开始 DPS 折扣（甜点以内的多臂无惩罚）。 */
-    public static final double HEAT_THRESHOLD = 6.0;
+    /** 热量超过该阈值才开始 DPS 折扣（0 = 从第一条额外流就开始，堆越多越亏）。 */
+    public static final double HEAT_THRESHOLD = 0.0;
 
-    /** 每超出阈值 1 点热量的 DPS 折扣系数（1/(1+heat×p)，p=0.15 → 7 点热约 -50%）。 */
-    public static final double HEAT_OVERFLOW_PENALTY = 0.15;
+    /** 每超出阈值 1 点热量的 DPS 折扣系数（1/(1+heat×p)，p=0.08 → 10 点热约 -44%）。 */
+    public static final double HEAT_OVERFLOW_PENALTY = 0.08;
 
     /** 假设：单条机械攻击流基础攻速（baseSpeed=4.0，对应 vanilla attackSpeed）。 */
     public static final double BASE_ATTACK_SPEED = 4.0;
+
+    // ============ AoE / 群战假设 ============
+
+    /** 假设：有传感件(索敌)时机械流可同时命中目标数（无传感只能打 1 个）。 */
+    public static final double AOE_MELEE_TARGETS = 3.0;
+
+    /** 假设：施法件天生 AoE 可命中目标数。 */
+    public static final double AOE_SPELL_TARGETS = 4.0;
 
     // ============ 对战假设 ============
 

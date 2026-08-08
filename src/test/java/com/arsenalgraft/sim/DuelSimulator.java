@@ -27,7 +27,7 @@ public final class DuelSimulator {
                 : 0;
         double damageReduction = Math.max(0.1, armorReduction - parryReduction);
 
-        // 有效 DPS = 攻方 dps × 守方减伤
+        // 有效 DPS = 攻方 dps × 守方减伤（决斗用单体 DPS；群战维度在 AoE 指标里）
         double effectiveDps = att.dps() * damageReduction;
 
         // 守方自愈吞吐 = regen + heal 技能 + 护盾技能(仅 shield_arm)

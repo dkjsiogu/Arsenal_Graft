@@ -33,6 +33,7 @@ public final class BuildDpsModel {
 
     public record BuildStats(
             double meleeDps, double spellDps, double burstDps, double dps,
+            double aoeDps, double targets,
             double ehp, double armor, double healHps, double shieldHps, boolean hasShield,
             double flows, Set<String> tags, String signature) {
     }
@@ -48,6 +49,7 @@ public final class BuildDpsModel {
         boolean hasCombatIntelligence = false;
         boolean hasCooling = false, hasArcaneStabilizer = false, hasStoredImpact = false;
         boolean hasShield = false, hasRejection = false;
+        boolean hasSensor = false;
         Set<String> tags = new HashSet<>();
 
         for (ModificationTemplate template : build) {
@@ -59,6 +61,13 @@ public final class BuildDpsModel {
             if ("shield_arm".equals(id)) hasShield = true;
             if ("kinetic_reservoir".equals(id) || "inertial_flywheel_spine".equals(id)) hasStoredImpact = true;
             if ("regeneration_module".equals(id)) healSkillHps += 10.0 / 200.0 * 20; // heal 技能 +10HP/10s
+            // 传感件(有 target_lock/threat/vibration 输出的身体契约)= 多目标索敌使能
+            var profile = template.getBodyProfile();
+            if (profile.outputs().contains(com.arsenalgraft.body.BodySignal.TARGET_LOCK)
+                    || profile.outputs().contains(com.arsenalgraft.body.BodySignal.THREAT_SCORE)
+                    || profile.outputs().contains(com.arsenalgraft.body.BodySignal.VIBRATION_MAP)) {
+                hasSensor = true;
+            }
             for (var component : template.getComponents().values()) {
                 if (component instanceof AttributeComponent attr) {
                     for (AttributeComponent.ModifierEntry entry : attr.getModifiers()) {
@@ -167,7 +176,15 @@ public final class BuildDpsModel {
                 ? SimConstants.SHIELD_ABSORB / SimConstants.SHIELD_COOLDOWN_SECONDS
                 : 0;
 
+        // AoE 维度:传感件(索敌)让机械流可打多目标,施法件天生 AoE。
+        // 群战里 total DPS = 单体 × 可达目标数。传感=使能,施法=规模。
+        double meleeTargets = hasSensor ? SimConstants.AOE_MELEE_TARGETS : 1.0;
+        double spellTargets = spellChannels > 0 ? SimConstants.AOE_SPELL_TARGETS : 1.0;
+        double aoeDps = meleeDps * meleeTargets + spellDps * spellTargets + burstDps;
+        double targets = meleeTargets + (spellTargets - 1);
+
         return new BuildStats(meleeDps, spellDps, burstDps, dps,
+                aoeDps, targets,
                 ehp, addArmor, regenHps + healSkillHps, shieldHps, hasShield,
                 flows, Set.copyOf(tags), signature(tags));
     }

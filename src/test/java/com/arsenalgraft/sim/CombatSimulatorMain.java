@@ -57,8 +57,10 @@ public final class CombatSimulatorMain {
             }
         }
 
-        // 1) 枚举 + 打分,维护 top-K 堆 + 抽样
-        PriorityQueue<BuildEntry> topHeap = new PriorityQueue<>(
+        // 1) 枚举 + 打分,维护 AoE top 和单体 top 两个堆 + 抽样
+        PriorityQueue<BuildEntry> aoeTopHeap = new PriorityQueue<>(
+                Comparator.comparingDouble((BuildEntry e) -> e.stats().aoeDps()));
+        PriorityQueue<BuildEntry> singleTopHeap = new PriorityQueue<>(
                 Comparator.comparingDouble((BuildEntry e) -> e.stats().dps()));
         List<Double> dpsSample = new ArrayList<>();
         long[] count = {0};
@@ -69,27 +71,32 @@ public final class CombatSimulatorMain {
             if (count[0] % SAMPLE_EVERY == 0) {
                 dpsSample.add(stats.dps());
             }
-            if (topHeap.size() < TOP_K) {
-                topHeap.add(new BuildEntry(build, stats));
-            } else if (stats.dps() > topHeap.peek().stats().dps()) {
-                topHeap.poll();
-                topHeap.add(new BuildEntry(build, stats));
+            aoeTopHeap.add(new BuildEntry(build, stats));
+            singleTopHeap.add(new BuildEntry(build, stats));
+            if (aoeTopHeap.size() > TOP_K) {
+                aoeTopHeap.poll();
+            }
+            if (singleTopHeap.size() > TOP_K) {
+                singleTopHeap.poll();
             }
         });
         long totalBuilds = count[0];
         System.out.println("合法构筑总数: " + totalBuilds);
 
-        List<BuildEntry> topEntries = new ArrayList<>(topHeap);
-        topEntries.sort(Comparator.comparingDouble((BuildEntry e) -> -e.stats().dps()));
+        List<BuildEntry> aoeTopEntries = new ArrayList<>(aoeTopHeap);
+        aoeTopEntries.sort(Comparator.comparingDouble((BuildEntry e) -> -e.stats().aoeDps()));
+        List<BuildEntry> singleTopEntries = new ArrayList<>(singleTopHeap);
+        singleTopEntries.sort(Comparator.comparingDouble((BuildEntry e) -> -e.stats().dps()));
 
-        // 2) 决斗胜率矩阵(代表构筑采样)
-        List<BuildStats> duelBuilds = sampleDuelBuilds(topEntries);
+        // 2) 决斗胜率矩阵(代表构筑采样,按 AoE 价值)
+        List<BuildStats> duelBuilds = sampleDuelBuilds(aoeTopEntries);
         System.out.println("决斗代表构筑: " + duelBuilds.size() + " 个");
         double[][] winMatrix = DuelSimulator.winMatrix(duelBuilds);
 
-        // 3) 健康度报告
+        // 3) 健康度报告(死模板用两 top 并集判定)
         Report report = HealthMetrics.compute(
-                (int) totalBuilds, topEntries, templates, SimDataLoader.synergies(), dpsSample);
+                (int) totalBuilds, aoeTopEntries, singleTopEntries,
+                templates, SimDataLoader.synergies(), dpsSample);
 
         // 4) 输出
         String md = renderMarkdown(report, duelBuilds, winMatrix);
@@ -179,9 +186,10 @@ public final class CombatSimulatorMain {
         }
         BuildStats stats = BuildDpsModel.evaluate(build);
         System.out.println("build: " + spec);
-        System.out.printf("  melee=%.1f spell=%.1f burst=%.1f | total DPS=%.1f | eHP=%.1f armor=%.1f heal=%.1f shield=%.1f flows=%.1f%n",
+        System.out.printf("  melee=%.1f spell=%.1f burst=%.1f | total DPS=%.1f AoE=%.1f(%d targets) | eHP=%.1f armor=%.1f heal=%.1f shield=%.1f flows=%.1f%n",
                 stats.meleeDps(), stats.spellDps(), stats.burstDps(),
-                stats.dps(), stats.ehp(), stats.armor(), stats.healHps(), stats.shieldHps(), stats.flows());
+                stats.dps(), stats.aoeDps(), (int) stats.targets(), stats.ehp(),
+                stats.armor(), stats.healHps(), stats.shieldHps(), stats.flows());
         System.out.println("  signature: " + stats.signature());
     }
 
