@@ -134,9 +134,10 @@ public final class BuildDpsModel {
             }
         }
 
-        // 攻速: (base + ADD) × (1+multBase) × (1+multTotal);冷却 = ceil(20/speed)
-        double attackSpeed = (SimConstants.BASE_ATTACK_SPEED + addSpeed)
-                * (1 + multSpeed) * (1 + multSpeedTotal);
+        // 攻速:代码确切公式(MultiWeaponAttackHandler.getWeaponCooldownTicks:246)
+        //   attackSpeed = (base + ADD + base*MULT_BASE) * Π(1+MULT_TOTAL); 冷却 = ceil(20/speed)
+        double attackSpeed = (SimConstants.BASE_ATTACK_SPEED + addSpeed
+                + SimConstants.BASE_ATTACK_SPEED * multSpeed) * (1 + multSpeedTotal);
         double cooldown = Math.max(1, Math.ceil(20 / Math.max(0.1, attackSpeed)));
         double perHit = (1.0 + SimConstants.FLOW_WEAPON_DAMAGE + addDmg)
                 * (1 + multDmg) * (1 + multDmgTotal);
@@ -157,18 +158,20 @@ public final class BuildDpsModel {
                     * (1 + SimConstants.SPELL_LEVEL_DPS_SCALE * spellLevelWeight / spellChannels)
                 : 0;
 
-        // 连续 heat 惩罚:额外流/通道产热,治理件缓解,超阈值折扣——堆攻击有真实代价
-        double meleeHeat = Math.max(0, (flows - 1) * SimConstants.HEAT_PER_EXTRA_FLOW);
-        if (hasCooling || hasRejection) {
-            meleeHeat *= (1 - SimConstants.HEAT_GOVERNOR_RELIEF);
-        }
-        meleeDps *= heatMultiplier(meleeHeat);
+        // heat 惩罚:设计意图模型(当前代码 heat 无运行时惩罚,见 SimConstants.HEAT_ENABLED)
+        if (SimConstants.HEAT_ENABLED) {
+            double meleeHeat = Math.max(0, (flows - 1) * SimConstants.HEAT_PER_EXTRA_FLOW);
+            if (hasCooling || hasRejection) {
+                meleeHeat *= (1 - SimConstants.HEAT_GOVERNOR_RELIEF);
+            }
+            meleeDps *= heatMultiplier(meleeHeat);
 
-        double spellHeat = Math.max(0, spellChannels * SimConstants.HEAT_PER_EXTRA_CHANNEL);
-        if (hasArcaneStabilizer || hasCooling) {
-            spellHeat *= (1 - SimConstants.HEAT_GOVERNOR_RELIEF);
+            double spellHeat = Math.max(0, spellChannels * SimConstants.HEAT_PER_EXTRA_CHANNEL);
+            if (hasArcaneStabilizer || hasCooling) {
+                spellHeat *= (1 - SimConstants.HEAT_GOVERNOR_RELIEF);
+            }
+            spellDps *= heatMultiplier(spellHeat);
         }
-        spellDps *= heatMultiplier(spellHeat);
 
         double dps = meleeDps + spellDps + burstDps;
         double ehp = SimConstants.BASE_HEALTH + addHealth;

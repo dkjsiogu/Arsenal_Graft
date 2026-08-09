@@ -30,17 +30,25 @@ public final class SimConstants {
     /** 假设：每个超限法术等级带来的通道 DPS 加成比例（echo_chamber +1 级 → +15%）。 */
     public static final double SPELL_LEVEL_DPS_SCALE = 0.15;
 
-    /** 假设：条件爆发件（kinetic_reservoir / inertial_flywheel）平均蓄能 stored_impact。 */
-    public static final double STORED_IMPACT_AVG = 6.0;
+    /**
+     * 校准自 BodyInertiaSignals：每次 MOVE 事件蓄能 clamp(位移×0.65+转向×0.55, 0.2..1.5)。
+     * 玩家持续移动时平均稳态约 2.0（非我此前拍的 6.0）。
+     */
+    public static final double STORED_IMPACT_AVG = 2.0;
 
-    /** 假设：条件爆发件每次触发的平均间隔（tick）。 */
-    public static final int STORED_IMPACT_INTERVAL_TICKS = 80;
+    /** 校准自 BodyInertiaSignals：MOVE 事件频率约每 2 秒蓄一次（40 tick）。 */
+    public static final int STORED_IMPACT_INTERVAL_TICKS = 40;
 
     /**
-     * 连续 heat 惩罚模型（替代旧的"无治理件二值打折"）：
-     * 每额外攻击流/施法通道产热，治理件缓解，超过阈值才开始 DPS 折扣。
-     * 这让"无脑堆攻击流"有真实代价——堆到甜点之后边际收益骤降。
+     * heat 惩罚开关。诚实性说明：当前代码里 heat 只是 BodySignal 数据（多臂/施法会累积
+     * heat 压力信号），运行时**没有惩罚**（压力惩罚层已重构移除，heat 保留给方案三）。
+     * 所以 HEAT_ENABLED=true 是"设计意图模型"（方案三预热），false 才是 mod 当前真实表现。
+     * 跑两版对比可看"当前堆流无代价"vs"未来引入热代价"的平衡差异。
+     * 命令行用 -Darsenalgraft.sim.noHeat=true 关掉。
      */
+    public static final boolean HEAT_ENABLED = !Boolean.getBoolean("arsenalgraft.sim.noHeat");
+
+    /** 每额外攻击流/施法通道产生的热量（机械与施法各算各的）。 */
     public static final double HEAT_PER_EXTRA_FLOW = 1.0;
 
     /** 每额外攻击流/施法通道产生的热量（机械与施法各算各的）。 */
