@@ -1,0 +1,34 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:blaze_powder",
+      "count": 4
+    },
+    {
+      "item": "minecraft:rabbit_foot",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "metabolic_load": 2
+    },
+    "listens": [
+      "blood_reserve",
+      "incoming_attack"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "flesh",
+    "defensive"
+  ]
+}

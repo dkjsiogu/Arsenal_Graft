@@ -1,0 +1,52 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:moss_block",
+      "count": 2
+    },
+    {
+      "item": "minecraft:spore_blossom",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "mid",
+    "role": "governor",
+    "resources": {
+      "metabolic_load": 2
+    },
+    "governors": {
+      "rejection": 2,
+      "arcane_pressure": 2
+    },
+    "listens": [
+      "rejection",
+      "arcane_pressure"
+    ],
+    "outputs": [
+      "environment_anchor",
+      "suppression",
+      "stabilizing"
+    ]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:max_health": {
+          "amount": 2.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "flesh",
+    "sustain"
+  ]
+}

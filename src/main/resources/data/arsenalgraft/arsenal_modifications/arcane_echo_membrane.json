@@ -1,0 +1,34 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:echo_shard",
+      "count": 1
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 1
+    },
+    "listens": [
+      "arcane_pressure",
+      "spell_signature"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "arcane",
+    "sustain"
+  ]
+}

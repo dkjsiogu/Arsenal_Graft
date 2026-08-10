@@ -159,6 +159,8 @@ public final class BuildDpsModel {
                 : 0;
 
         // heat 惩罚:设计意图模型(当前代码 heat 无运行时惩罚,见 SimConstants.HEAT_ENABLED)
+        // 治理件按侧别分工:cooling/rejection 只减机械热,arcane_stabilizer 只减施法热。
+        // 此前 cooling 同时减两侧使 arcane_stabilizer 对必装冷却的顶层零边际价值而死亡。
         if (SimConstants.HEAT_ENABLED) {
             double meleeHeat = Math.max(0, (flows - 1) * SimConstants.HEAT_PER_EXTRA_FLOW);
             if (hasCooling || hasRejection) {
@@ -167,7 +169,7 @@ public final class BuildDpsModel {
             meleeDps *= heatMultiplier(meleeHeat);
 
             double spellHeat = Math.max(0, spellChannels * SimConstants.HEAT_PER_EXTRA_CHANNEL);
-            if (hasArcaneStabilizer || hasCooling) {
+            if (hasArcaneStabilizer) {
                 spellHeat *= (1 - SimConstants.HEAT_GOVERNOR_RELIEF);
             }
             spellDps *= heatMultiplier(spellHeat);

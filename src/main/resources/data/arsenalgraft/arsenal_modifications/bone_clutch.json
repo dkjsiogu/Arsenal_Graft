@@ -1,0 +1,40 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:bone",
+      "count": 6
+    },
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "governor",
+    "resources": {
+      "structural_load": 1
+    },
+    "governors": {
+      "heat": 2,
+      "neural_overload": 2
+    },
+    "listens": [
+      "heat",
+      "neural_overload"
+    ],
+    "outputs": [
+      "cooling"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "defensive"
+  ]
+}

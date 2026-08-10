@@ -1,0 +1,33 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:phantom_membrane",
+      "count": 2
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": [
+      "stored_impact"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "mobility"
+  ]
+}

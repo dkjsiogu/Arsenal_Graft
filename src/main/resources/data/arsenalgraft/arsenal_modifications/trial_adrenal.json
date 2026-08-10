@@ -1,0 +1,36 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:blaze_powder",
+      "count": 4
+    },
+    {
+      "item": "minecraft:sugar",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "reservoir",
+    "resources": {
+      "metabolic_load": 1
+    },
+    "listens": [
+      "incoming_attack",
+      "threat_score"
+    ],
+    "outputs": [
+      "combat_stance"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "sustain"
+  ]
+}

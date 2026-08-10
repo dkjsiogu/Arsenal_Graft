@@ -25,6 +25,19 @@ public final class BodyOrgans {
         BodyOrganRegistry.register(new CombatStanceSenseBehavior());
         BodyOrganRegistry.register(new CopperLampMemoryBehavior());
         BodyOrganRegistry.register(new GovernorBehavior());
+        BodyOrganRegistry.register(new BloodReserveBehavior());
+        BodyOrganRegistry.register(new PneumaticLungSacBehavior());
+        BodyOrganRegistry.register(new BloodRageGlandBehavior());
+        BodyOrganRegistry.register(new ArcaneEchoMembraneBehavior());
+        BodyOrganRegistry.register(new ImmuneMemoryGovernorBehavior());
+        BodyOrganRegistry.register(new ReturnCompassSenseBehavior());
+        BodyOrganRegistry.register(new RootWeaveAnchorBehavior());
+        BodyOrganRegistry.register(new WingMembraneScapulaBehavior());
+        BodyOrganRegistry.register(new BoneClutchBehavior());
+        BodyOrganRegistry.register(new TrialAdrenalBehavior());
+        BodyOrganRegistry.register(new PhantomLimbLoomBehavior());
+        BodyOrganRegistry.register(new FearEchoBehavior());
+        BodyOrganRegistry.register(new LodestoneNavelBehavior());
         BodyOrganRegistry.register(new com.arsenalgraft.synergy.SynergyBehavior());
     }
 }

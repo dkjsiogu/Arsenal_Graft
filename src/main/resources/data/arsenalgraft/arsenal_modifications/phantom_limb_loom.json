@@ -1,0 +1,36 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:spider_eye",
+      "count": 2
+    },
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "heterograft",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "listens": [
+      "parry_request",
+      "cast_request"
+    ],
+    "outputs": [
+      "free_limb"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "multihit",
+    "mobility"
+  ]
+}

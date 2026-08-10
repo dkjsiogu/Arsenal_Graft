@@ -81,6 +81,9 @@ public final class SignalIcons {
             case STABILIZING -> "✧";
             case DIAGNOSTIC_TRACE -> "∿";
             case COMBAT_STANCE -> "☷";
+            case BLOOD_RESERVE -> "♥";
+            case DANGER_MEMORY -> "⌖";
+            case ENVIRONMENT_ANCHOR -> "☘";
         };
     }
 

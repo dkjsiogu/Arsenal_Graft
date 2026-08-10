@@ -1,0 +1,35 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:phantom_membrane",
+      "count": 1
+    },
+    {
+      "item": "minecraft:rotten_flesh",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "listens": [
+      "danger_memory"
+    ],
+    "outputs": [
+      "combat_stance"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "defensive",
+    "sustain"
+  ]
+}

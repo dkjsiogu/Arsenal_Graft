@@ -1,0 +1,33 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:lodestone",
+      "count": 1
+    },
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "mid",
+    "role": "support",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "listens": [
+      "danger_memory"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "mobility",
+    "sustain"
+  ]
+}

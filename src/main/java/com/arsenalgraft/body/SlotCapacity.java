@@ -25,7 +25,7 @@ public final class SlotCapacity {
         BASE.put(SlotType.LEGS, 1);
         BASE.put(SlotType.FEET, 2);
         BASE.put(SlotType.BACK, 1);
-        BASE.put(SlotType.INTERNAL, 3);
+        BASE.put(SlotType.INTERNAL, 5);
         // UNIVERSAL 不限(核心植入不占物理区域)
     }
 

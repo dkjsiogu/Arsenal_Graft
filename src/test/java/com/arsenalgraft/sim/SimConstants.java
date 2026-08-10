@@ -98,6 +98,19 @@ public final class SimConstants {
     /** 决斗采样构筑数 K（跨原型 + DPS 分层）。 */
     public static final int DUEL_SAMPLE_SIZE = 64;
 
+    /**
+     * 决斗代表池来源：全量枚举的 reservoir 采样池大小。池子覆盖全量数值分布
+     * （坦克/纯施法/玻璃炮都进来），再从池内做画像多样化工挑 K。
+     * 只用 top-N 会让代表全是 DPS 顶尖的同质全堆变体。
+     */
+    public static final int DUEL_RESERVOIR_SIZE = 4000;
+
+    /** 决斗 reservoir 采样的固定 seed（保证同一构筑集每次跑结果稳定）。 */
+    public static final long DUEL_RESERVOIR_SEED = 20260809L;
+
+    /** 决斗地板构筑过滤：剔除 DPS < 全量中位数×该倍数的"残废组法"，避免无脑碾压稀释克制关系。 */
+    public static final double DUEL_FLOOR_MULTIPLIER = 0.5;
+
     // ============ 报告假设 ============
 
     /** Top 百分比内算"顶层构筑"（多样性/主宰判定用百分比）。 */
@@ -114,4 +127,15 @@ public final class SimConstants {
 
     /** 最大安装件数（全局上限，PlayerModificationData 默认）。 */
     public static final int MAX_INSTALLS = 10;
+
+    // ============ 芯片预算（建模假设，修复"忽略成本→全堆碾压"缺口） ============
+
+    /**
+     * 玩家可负担的总 graft 芯片预算。真实模板 chipCost：early=1/mid=2/late=3/endgame=6，
+     * 玩家不可能装满 10 件——枚举此前忽略成本，导致"全堆攻击件"成为免费最优解，
+     * 决斗 96% 碾压。引入预算后，"堆满"不再合法，构筑必须在预算内择优。
+     * 命令行用 -Darsenalgraft.sim.noChipBudget=true 关掉（回到无预算现状对照）。
+     */
+    public static final double CHIP_BUDGET = !Boolean.getBoolean("arsenalgraft.sim.noChipBudget")
+            ? 10.0 : Double.MAX_VALUE;
 }

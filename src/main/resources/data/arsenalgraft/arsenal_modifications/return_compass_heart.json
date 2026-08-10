@@ -1,0 +1,46 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:recovery_compass",
+      "count": 1
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "mid",
+    "role": "support",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "listens": [
+      "combat_stance",
+      "threat_score"
+    ],
+    "outputs": [
+      "danger_memory"
+    ]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:movement_speed": {
+          "amount": 0.02,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "sensing",
+    "mobility"
+  ]
+}

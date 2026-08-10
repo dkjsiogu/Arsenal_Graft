@@ -1,0 +1,56 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:rabbit_foot",
+      "count": 1
+    },
+    {
+      "item": "minecraft:honeycomb",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "mid",
+    "role": "governor",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "governors": {
+      "heat": 2,
+      "rejection": 2,
+      "arcane_pressure": 2,
+      "neural_overload": 2
+    },
+    "listens": [
+      "heat",
+      "rejection",
+      "arcane_pressure",
+      "neural_overload"
+    ],
+    "outputs": [
+      "cooling",
+      "suppression",
+      "stabilizing"
+    ]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:armor": {
+          "amount": 2.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "defensive",
+    "sustain"
+  ]
+}

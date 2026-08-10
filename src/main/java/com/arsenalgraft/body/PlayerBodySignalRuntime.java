@@ -64,6 +64,9 @@ public final class PlayerBodySignalRuntime {
         NETWORKS.remove(playerId);
         BodyInertiaSignals.cleanupPlayer(playerId);
         com.arsenalgraft.synergy.SynergyBehavior.cleanupPlayer(playerId);
+        com.arsenalgraft.body.organ.WingMembraneScapulaBehavior.cleanupPlayer(playerId);
+        com.arsenalgraft.body.organ.TrialAdrenalBehavior.cleanupPlayer(playerId);
+        com.arsenalgraft.body.organ.PhantomLimbLoomBehavior.cleanupPlayer(playerId);
     }
 
     /**
