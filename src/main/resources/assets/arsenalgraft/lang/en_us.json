@@ -621,5 +621,21 @@
   "death.attack.arsenalgraft.flesh": "%1$s was devoured",
   "death.attack.arsenalgraft.flesh.player": "%1$s was devoured by %2$s",
   "death.attack.arsenalgraft.pierce": "%1$s was pierced through",
-  "death.attack.arsenalgraft.pierce.player": "%1$s was pierced through by %2$s"
+  "death.attack.arsenalgraft.pierce.player": "%1$s was pierced through by %2$s",
+  "body_signal.arsenalgraft.grudge": "Grudge",
+  "body_signal.arsenalgraft.tidal_flow": "Tidal Flow",
+  "modification.arsenalgraft.ironwire_frame": "Ironwire Frame",
+  "modification.arsenalgraft.ironwire_frame.desc": "Passive: each kinetic-tagged organ installed (including itself) grants +0.5 armor (~2% of a full bar), applied automatically from your build; removing an organ fades it next tick — no upkeep; costs 1 structural load",
+  "modification.arsenalgraft.hunter_ear": "Hunter Ear",
+  "modification.arsenalgraft.hunter_ear.desc": "Hear the threat, move first: incoming projectiles or attacks grant a short attack-speed burst (+15%, 2s) automatically — no input needed",
+  "modification.arsenalgraft.ember_gland": "Ember Gland",
+  "modification.arsenalgraft.ember_gland.desc": "While the body runs hot, attacks carry a small ember bonus; the spark dies as the heat fades. Costs structural and metabolic load",
+  "modification.arsenalgraft.grudge_spine": "Grudge Spine",
+  "modification.arsenalgraft.grudge_spine.desc": "Stores incoming damage as grudge; your next landed body attack spends it all as bonus damage, then clears. Grudge fades each tick — strike back while it burns. Equipping this is choosing the get-hit build.",
+  "modification.arsenalgraft.tidal_lung": "Tidal Lung",
+  "modification.arsenalgraft.tidal_lung.desc": "Tidal lung: underwater you breathe freely and swim a little faster; rain keeps the rhythm too. Leave the water and it fades — the body becomes whatever world it stands in.",
+  "modification.arsenalgraft.silent_veil": "Silent Veil",
+  "modification.arsenalgraft.silent_veil.desc": "Silence is strength: stand still and stillness becomes armor; move and the veil shatters. Mutually exclusive with inertial flywheel — the standstill build pays for its immobility.",
+  "modification.arsenalgraft.owl_eye": "Owl Eye",
+  "modification.arsenalgraft.owl_eye.desc": "Nocturnal vigilance: at night, attack +1.5 and threat assessment never drops to zero; fades at dawn — the night hunter's eye, no input needed"
 }

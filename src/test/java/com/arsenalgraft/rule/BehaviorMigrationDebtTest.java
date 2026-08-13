@@ -67,7 +67,10 @@ class BehaviorMigrationDebtTest {
             "InstalledLoadSense",    // 安装负荷:从已装模板算压力基线
             "PhantomLimbLoom",       // 幻肢织机:实体/物品交互
             "TrialAdrenal",          // 试炼肾上腺:玩家状态效果
-            "PneumaticLungSac"       // 气动肺囊:呼吸/水下状态
+            "PneumaticLungSac",      // 气动肺囊:呼吸/水下状态
+            "SilentVeil",            // 静默者:玩家三维位移采样(规则语言无"没有移动"判定)
+            "TidalLung",             // 潮汐肺:读流体/降雨/天气(规则语言无环境判定)
+            "OwlEye"                 // 夜枭眼:读世界时间(规则语言无 dayTime 读数)
     ));
 
     /**

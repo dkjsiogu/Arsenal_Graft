@@ -1,0 +1,35 @@
+{
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:phantom_membrane",
+      "count": 1
+    },
+    {
+      "item": "minecraft:ink_sac",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "early",
+    "role": "sensor",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "listens": [
+      "vibration_map"
+    ],
+    "outputs": [
+      "threat_score"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "sensing",
+    "flesh"
+  ]
+}

@@ -1,0 +1,66 @@
+{
+  "_comment": "铁线骨架:低存在感被动。每装一件 kinetic 标签器官(含自身),护甲微量提升 +0.5 点(约满护甲条 20 点的 2%)。tick 相位逐 tick 重挂瞬态修饰符(durationTicks 省略 = 本 tick 末过期),条件(有 kinetic 器官)随构筑自动满足,拆掉后下一 tick 自动消失——没有维持状态的压力。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 2
+    },
+    {
+      "item": "minecraft:string",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "support",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": [
+      "incoming_attack",
+      "combat_stance"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "defensive"
+  ],
+  "rules": [
+    {
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "count": {
+          "organs_with_tag": "kinetic"
+        },
+        ">": 0
+      },
+      "then": [
+        {
+          "attribute": {
+            "id": "minecraft:armor",
+            "amount": {
+              "mul": [
+                {
+                  "count": {
+                    "organs_with_tag": "kinetic"
+                  }
+                },
+                0.5
+              ]
+            },
+            "operation": "add_value"
+          }
+        }
+      ]
+    }
+  ]
+}

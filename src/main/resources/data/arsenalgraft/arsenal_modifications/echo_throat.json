@@ -1,0 +1,40 @@
+{
+  "_comment": "回声咽喉:施法成功(cast 落地、spell_signature 刚被写入)时把当前法术签名吞下(上限 8),延迟 30 tick(1.5s)后以 40% 威力重放回 spell_signature——'喉咙记住念咒'。条件:奥压 <5 才吞得下(被奥压淹没时喉咙呛住,记不住咒文);代价:吞入时耗 0.5 奥压(喉咙用力),重放时向奥压注入等量回声压力。与回响腔(同 tick 即时回声)是独立通道:咽喉在回响腔之后(事件优先级 115)吞入,读的是回响腔回声后的签名,所以两者叠加为'回响腔喂大咽喉的记忆',而非指数循环——重放是固定 40% 比例、吞入有 8 上限。纯 Java 行为(EchoThroatBehavior):规则语言没有计时原语,延迟重放需要每玩家的计时记忆。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:echo_shard",
+      "count": 1
+    },
+    {
+      "item": "minecraft:phantom_membrane",
+      "count": 1
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "mid",
+    "role": "reservoir",
+    "resources": {
+      "arcane_stability": 2
+    },
+    "listens": [
+      "spell_signature",
+      "arcane_pressure"
+    ],
+    "outputs": [
+      "spell_signature"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "arcane"
+  ]
+}

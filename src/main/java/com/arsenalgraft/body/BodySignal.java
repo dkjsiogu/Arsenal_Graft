@@ -30,6 +30,7 @@ public enum BodySignal {
     KINETIC_OUTPUT("kinetic_output", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
     BIOMASS("biomass", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
     PHASE_CHARGE("phase_charge", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
+    GRUDGE("grudge", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
     HEAT("heat", BodySignalCategory.PRESSURE, BodySignalLifecycle.DECAYING_STATE),
     REJECTION("rejection", BodySignalCategory.PRESSURE, BodySignalLifecycle.STATE),
     ARCANE_PRESSURE("arcane_pressure", BodySignalCategory.PRESSURE, BodySignalLifecycle.DECAYING_STATE),
@@ -38,7 +39,8 @@ public enum BodySignal {
     SUPPRESSION("suppression", BodySignalCategory.GOVERNOR, BodySignalLifecycle.PULSE),
     STABILIZING("stabilizing", BodySignalCategory.GOVERNOR, BodySignalLifecycle.PULSE),
     DIAGNOSTIC_TRACE("diagnostic_trace", BodySignalCategory.SENSE, BodySignalLifecycle.DECAYING_STATE),
-    COMBAT_STANCE("combat_stance", BodySignalCategory.STANCE, BodySignalLifecycle.STATE);
+    COMBAT_STANCE("combat_stance", BodySignalCategory.STANCE, BodySignalLifecycle.STATE),
+    TIDAL_FLOW("tidal_flow", BodySignalCategory.SENSE, BodySignalLifecycle.STATE);
 
     private final String id;
     private final BodySignalCategory category;

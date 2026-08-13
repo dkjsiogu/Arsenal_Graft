@@ -1,0 +1,44 @@
+{
+  "_comment": "余烬腺:有 heat 才有加成,加成是平的——不按 heat 高低缩放,免得变成'越热越强'的胁迫型。条件排除 body_load:装满改造产生的静态热基线不能凭空点着它;它自己的结构负荷也走 body_load 源,所以'自己的余温'永远点不亮自己的条件,必须靠战斗产热(机械臂连击、动能过载)才亮。attack 总线用 modifier + add_bonus 而不是 damage 效果:damage/scale_damage 只对伤害挂载点(damage_dealt/damage_taken)有效,挂在总线规则上会静默跳过。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:blaze_powder",
+      "count": 4
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "structural_load": 1,
+      "metabolic_load": 1
+    },
+    "listens": [
+      "heat"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "flesh",
+    "kinetic"
+  ],
+  "rules": [
+    {
+      "when": { "bus": "attack", "role": "modifier" },
+      "if": { "signal": { "id": "heat", "excludeSource": "body_load" }, ">": 0 },
+      "then": [
+        { "add_bonus": 2.0 }
+      ]
+    }
+  ]
+}

@@ -47,6 +47,8 @@ class BodyContractCoverageTest {
             BodySignal.ECHO_TRACE,
             BodySignal.STRUCTURE_MEMORY,
             BodySignal.SPELL_SIGNATURE,
+            BodySignal.TIDAL_FLOW,
+            BodySignal.GRUDGE,
             BodySignal.KINETIC_OUTPUT,
             BodySignal.BIOMASS,
             BodySignal.PHASE_CHARGE,

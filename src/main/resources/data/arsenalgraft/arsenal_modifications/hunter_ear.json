@@ -1,0 +1,63 @@
+{
+  "_comment": "猎手耳:听到威胁,身体先动。sense 相位每 tick 检查来袭投射物/来袭攻击信号,只要存在就自动续期一段 40 tick 的 +15% 攻速爆发;威胁消失后爆发在 2 秒内衰减掉。全程无需玩家操作——低存在感改造的样板:收益自动,条件随战斗自然满足。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:rabbit_hide",
+      "count": 4
+    },
+    {
+      "item": "minecraft:phantom_membrane",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "early",
+    "role": "converter",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "listens": [
+      "incoming_projectile",
+      "incoming_attack"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "sensing",
+    "defensive"
+  ],
+  "rules": [
+    {
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "any": [
+          {
+            "signal": "incoming_projectile",
+            ">": 0
+          },
+          {
+            "signal": "incoming_attack",
+            ">": 0
+          }
+        ]
+      },
+      "then": [
+        {
+          "attribute": {
+            "id": "minecraft:attack_speed",
+            "amount": 0.15,
+            "operation": "add_multiplied_total",
+            "durationTicks": 40
+          }
+        }
+      ]
+    }
+  ]
+}

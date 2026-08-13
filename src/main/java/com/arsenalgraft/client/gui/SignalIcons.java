@@ -84,10 +84,12 @@ public final class SignalIcons {
             case BLOOD_RESERVE -> "♥";
             case DANGER_MEMORY -> "⌖";
             case ENVIRONMENT_ANCHOR -> "☘";
+            case TIDAL_FLOW -> "〰";
             case LYMPH_BUFFER -> "◒";
             case SEALED_TERRAIN -> "◈";
             case ECHO_TRACE -> "⌬";
             case STRUCTURE_MEMORY -> "≋";
+            case GRUDGE -> "♨";
         };
     }
 

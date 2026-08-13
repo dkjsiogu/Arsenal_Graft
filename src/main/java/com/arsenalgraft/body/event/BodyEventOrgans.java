@@ -38,6 +38,7 @@ public final class BodyEventOrgans {
         // CAST bus: magic casting (Void Aspect / Hex Core), conduit source.
         BodyEventRegistry.register(new VoidAspectCastSource());
         BodyEventRegistry.register(new EchoChamberCastReactor());
+        BodyEventRegistry.register(new com.arsenalgraft.body.event.organ.EchoThroatCastReactor());
         // DEFEND bus: incoming damage -> shield parry -> reservoir store.
         BodyEventRegistry.register(new IncomingThreatSource());
         BodyEventRegistry.register(new BloodBastionReactor());
