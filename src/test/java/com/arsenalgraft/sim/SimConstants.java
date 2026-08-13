@@ -187,7 +187,7 @@ public final class SimConstants {
      * 放大器求解深度衰减 δ:第 d 轮强化强度 ×0.6。r·δ < 1 保证任意强化环收敛
      * (压缩映射)——这是防失控的数学根,不是拍脑袋。
      */
-    public static final double AMP_DEPTH_DECAY = 0.6;
+    public static final double AMP_DEPTH_DECAY = 0.35;
 
     /** 放大器求解最大迭代深度(框架 §3 求解层,默认 4)。 */
     public static final int AMP_MAX_DEPTH = 4;
@@ -196,10 +196,10 @@ public final class SimConstants {
     public static final double AMP_RATE_MAX = 1.0;
 
     /** 类目乘区封顶 M_K ≤ 20.0(框架 §3 封顶层)。 */
-    public static final double AMP_CLASS_CAP = 20.0;
+    public static final double AMP_CLASS_CAP = 8.0;
 
     /** 事件乘区封顶(总线结算)≤ 256.0(框架 §3 封顶层)。 */
-    public static final double AMP_EVENT_CAP = 256.0;
+    public static final double AMP_EVENT_CAP = 64.0;
 
     /** 器官最高等级 maxLevel ≤ 5(框架 §1.3/§3 封顶层)。 */
     public static final int AMP_LEVEL_MAX = 5;

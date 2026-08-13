@@ -395,10 +395,13 @@ public final class CombatSimulatorMain {
         for (int a = 0; a < duelBuilds.size(); a++) {
             duelAvgWin[a] = averageWin(winMatrix, a);
         }
-        int best = 0, worst = 0;
+        int best = 0, worst = 0, second = -1;
         for (int a = 0; a < duelBuilds.size(); a++) {
             if (duelAvgWin[a] > duelAvgWin[best]) {
+                second = best;
                 best = a;
+            } else if (second < 0 || (a != best && duelAvgWin[a] > duelAvgWin[second])) {
+                second = a;
             }
             if (duelAvgWin[a] < duelAvgWin[worst]) {
                 worst = a;
@@ -430,7 +433,9 @@ public final class CombatSimulatorMain {
           .append(r.hasDominantBuild() ? "某原型占顶半以上,须平衡" : "无单原型霸榜").append(" |\n");
         sb.append("| 决斗主宰 | ").append(hasDuelDominance ? "是 ⚠️" : "否").append(" | ")
           .append(hasDuelDominance
-                  ? String.format("某构筑对全体代表平均胜率 %.0f%%,对战被压制", duelAvgWin[best] * 100)
+                  ? String.format("最强 %.0f%% vs 第二 %.0f%%(差距 %.0f%%),对战被压制",
+                          duelAvgWin[best] * 100, duelAvgWin[second] * 100,
+                          (duelAvgWin[best] - duelAvgWin[second]) * 100)
                   : String.format("最强代表平均胜率 %.0f%%,对战多元", duelAvgWin[best] * 100))
           .append(" |\n");
         sb.append("| 顶层 DPS Gini | ").append(String.format("%.3f", r.topGini())).append(" | ")
