@@ -1,0 +1,14 @@
+{
+  "kinetic": {
+    "buses": [ "attack", "mine" ],
+    "routes": [ "mechanical" ]
+  },
+  "arcane": {
+    "buses": [ "cast" ],
+    "routes": [ "magic" ]
+  },
+  "flesh": {
+    "buses": [ "defend", "move" ],
+    "routes": [ "survival", "flesh" ]
+  }
+}

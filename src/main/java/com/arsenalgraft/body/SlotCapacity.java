@@ -19,14 +19,15 @@ public final class SlotCapacity {
     private static final Map<SlotType, Integer> BASE = new EnumMap<>(SlotType.class);
 
     static {
-        BASE.put(SlotType.HEAD, 1);
-        BASE.put(SlotType.CHEST, 2);
-        BASE.put(SlotType.HAND, 2);
-        BASE.put(SlotType.LEGS, 1);
-        BASE.put(SlotType.FEET, 2);
-        BASE.put(SlotType.BACK, 1);
-        BASE.put(SlotType.INTERNAL, 5);
+        BASE.put(SlotType.HEAD, 3);
+        BASE.put(SlotType.CHEST, 5);
+        BASE.put(SlotType.HAND, 6);
+        BASE.put(SlotType.LEGS, 3);
+        BASE.put(SlotType.FEET, 6);
+        BASE.put(SlotType.BACK, 3);
+        BASE.put(SlotType.INTERNAL, 10);
         // UNIVERSAL 不限(核心植入不占物理区域)
+        // 30 件大构筑目标:五维(攻击/施法/防御/治理/机动)各 5-6 件,总容量 36。
     }
 
     private SlotCapacity() {

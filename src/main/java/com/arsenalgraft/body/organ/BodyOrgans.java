@@ -27,17 +27,36 @@ public final class BodyOrgans {
         BodyOrganRegistry.register(new GovernorBehavior());
         BodyOrganRegistry.register(new BloodReserveBehavior());
         BodyOrganRegistry.register(new PneumaticLungSacBehavior());
-        BodyOrganRegistry.register(new BloodRageGlandBehavior());
+        // 血怒腺已迁移成数据规则（blood_rage_gland.json 的 rules），不再需要 Java 行为类。
+        // 等价性由 BloodRageGlandMigrationTest 直接对发布的模板 JSON 锁定。
         BodyOrganRegistry.register(new ArcaneEchoMembraneBehavior());
         BodyOrganRegistry.register(new ImmuneMemoryGovernorBehavior());
         BodyOrganRegistry.register(new ReturnCompassSenseBehavior());
         BodyOrganRegistry.register(new RootWeaveAnchorBehavior());
+        BodyOrganRegistry.register(new AtomizedLymphBehavior());
+        BodyOrganRegistry.register(new ChemicalLiverLobeBehavior());
+        BodyOrganRegistry.register(new TerritoryPleuraBehavior());
+        BodyOrganRegistry.register(new EchoCartographyEyeBehavior());
+        BodyOrganRegistry.register(new SnifferTurbinateBehavior());
+        BodyOrganRegistry.register(new AssimilatedMyelinBehavior());
         BodyOrganRegistry.register(new WingMembraneScapulaBehavior());
         BodyOrganRegistry.register(new BoneClutchBehavior());
         BodyOrganRegistry.register(new TrialAdrenalBehavior());
         BodyOrganRegistry.register(new PhantomLimbLoomBehavior());
         BodyOrganRegistry.register(new FearEchoBehavior());
         BodyOrganRegistry.register(new LodestoneNavelBehavior());
+        // 超限回响已迁移成数据规则（overlimit_echo.json 的 rules）。
+        BodyOrganRegistry.register(new MomentumBurnGlandBehavior());
+        BodyOrganRegistry.register(new EarthVeinDrillSpineBehavior());
+        BodyOrganRegistry.register(new GovernorAmplifierBehavior());
+        // 压力熔炉已迁移成数据规则（pressure_forge.json 的 rules）。
         BodyOrganRegistry.register(new com.arsenalgraft.synergy.SynergyBehavior());
+        // 规则桥：每个相位一个通道，跑改造模板 rules 里挂在该相位的数据规则。
+        // DECAY 是流水线尾巴，不是行为槽，故跳过。
+        for (BodyTickPhase phase : BodyTickPhase.values()) {
+            if (phase != BodyTickPhase.DECAY) {
+                BodyOrganRegistry.register(new com.arsenalgraft.rule.RuleDrivenOrganBehavior(phase));
+            }
+        }
     }
 }

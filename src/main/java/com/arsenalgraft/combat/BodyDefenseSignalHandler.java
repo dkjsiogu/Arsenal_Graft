@@ -50,7 +50,11 @@ public final class BodyDefenseSignalHandler {
         }
         BodyEventDispatcher.dispatch(context, defend);
 
-        double absorbed = defend.bonus();
+        // 吸收量读 scaledBonus():bonus 是招架/血盾写下的原始吸收,multiplier 是 DEFEND 放大位
+        // 累计的乘区。此前这里读的是原始 bonus,于是 DEFEND 放大器**根本不减伤**——
+        // 唯一让它生效的地方是 BloodBastionReactor 里手动把乘区折回 bonus,
+        // 也就是说防御放大器的效果被意外门控在"装了血盾堡垒"上。那不是设计的协同,是巧合。
+        double absorbed = defend.scaledBonus();
         if (absorbed <= 0.0) {
             PlayerBodySignalRuntime.logSnapshot(player,
                     projectile ? "incoming_projectile" : "incoming_attack");

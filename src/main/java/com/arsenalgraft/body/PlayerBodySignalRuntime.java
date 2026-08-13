@@ -67,6 +67,8 @@ public final class PlayerBodySignalRuntime {
         com.arsenalgraft.body.organ.WingMembraneScapulaBehavior.cleanupPlayer(playerId);
         com.arsenalgraft.body.organ.TrialAdrenalBehavior.cleanupPlayer(playerId);
         com.arsenalgraft.body.organ.PhantomLimbLoomBehavior.cleanupPlayer(playerId);
+        // 规则施加的瞬态属性修饰符:实体已不可达,只丢记录（修饰符本身随实体实例消失）。
+        com.arsenalgraft.rule.RuleAttributeState.forget(playerId);
     }
 
     /**

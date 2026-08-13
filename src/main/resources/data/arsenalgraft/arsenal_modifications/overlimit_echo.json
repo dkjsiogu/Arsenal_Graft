@@ -1,0 +1,82 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 6,
+  "requirements": [
+    {
+      "item": "minecraft:nether_star",
+      "count": 1
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 3
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 2,
+      "neural_capacity": 2
+    },
+    "listens": [
+      "spell_signature",
+      "arcane_pressure"
+    ],
+    "outputs": [
+      "spell_channel_ready"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "arcane"
+  ],
+  "rules": [
+    {
+      "_comment": "超限判定:有真实通道、印记 >=4 且达到通道两倍(⟺ 乘区把施法强度通胀到通道容量之外)、奥压还在烧。命中后印记指数步进、通道临时翻倍、烧奥压——停手即压力耗尽,超限自然回落。",
+      "when": { "tick": "sense" },
+      "if": {
+        "all": [
+          { "signal": "spell_channel_ready", ">": 0 },
+          { "signal": "spell_signature", ">=": 4 },
+          {
+            "signal": "spell_signature",
+            ">=": { "mul": [ { "signal": "spell_channel_ready" }, 2 ] }
+          },
+          { "signal": "arcane_pressure", ">=": 1 }
+        ]
+      },
+      "then": [
+        {
+          "emit_signal": {
+            "signal": "spell_signature",
+            "amount": {
+              "clamp": {
+                "value": { "mul": [ { "signal": "spell_signature" }, 1.35 ] },
+                "max": 2048
+              }
+            },
+            "source": "overlimit_echo"
+          }
+        },
+        {
+          "emit_signal": {
+            "signal": "spell_channel_ready",
+            "amount": {
+              "clamp": {
+                "value": { "mul": [ { "signal": "spell_channel_ready" }, 2 ] },
+                "max": 32
+              }
+            },
+            "source": "overlimit_echo"
+          }
+        },
+        {
+          "consume_signal": { "signal": "arcane_pressure", "amount": 0.75 }
+        }
+      ]
+    }
+  ]
+}

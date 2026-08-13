@@ -1,0 +1,35 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:sugar",
+      "count": 8
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": [
+      "stored_impact"
+    ],
+    "outputs": [
+      "heat"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "mobility",
+    "kinetic"
+  ]
+}

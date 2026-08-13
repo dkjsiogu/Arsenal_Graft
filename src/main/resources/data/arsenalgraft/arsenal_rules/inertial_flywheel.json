@@ -1,0 +1,20 @@
+{
+  "_comment": "惯性飞轮:位移解析后把强度存成蓄能,下一次机械臂攻击经既有 stored_impact 路径花掉。取代 InertialFlywheelMoveReactor。门控必须是 organ_contract 而不是三个 count:老实现要求的是**同一个**器官同时监听 attack_request/parry_request/free_limb 并输出 stored_impact + heat,拆成 count 会把'A 监听 B 输出'误判成飞轮已装。",
+  "rules": [
+    {
+      "when": { "bus": "move", "role": "reactor" },
+      "if": {
+        "all": [
+          { "event": "total", ">": 0 },
+          {
+            "organ_contract": {
+              "listens": [ "attack_request", "parry_request", "free_limb" ],
+              "outputs": [ "stored_impact", "heat" ]
+            }
+          }
+        ]
+      },
+      "then": [ { "store_impulse": {} } ]
+    }
+  ]
+}

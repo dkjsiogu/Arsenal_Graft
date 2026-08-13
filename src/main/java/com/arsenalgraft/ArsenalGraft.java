@@ -167,6 +167,8 @@ public class ArsenalGraft {
         BodyOrgans.bootstrap();
         // 注册身体事件器官（事件总线：发起/修饰/响应）
         BodyEventOrgans.bootstrap();
+        // 注册规则语言的内置表达式/条件/效果（必须在数据包加载前完成，模板解析要用）
+        com.arsenalgraft.rule.RuleRegistries.bootstrap();
 
         // 注册游戏事件
         NeoForge.EVENT_BUS.register(this);
@@ -207,6 +209,9 @@ public class ArsenalGraft {
         event.addListener(new BodyTuningLoader());
         event.addListener(new VoidAspectColorLoader());
         event.addListener(new com.arsenalgraft.synergy.SynergyDataLoader());
+        event.addListener(new com.arsenalgraft.body.AmplifierClassDataLoader());
+        // 共享规则:契约门控、不属于单个模板的那批行为(data/<ns>/arsenal_rules/)。
+        event.addListener(new com.arsenalgraft.rule.SharedRuleLoader());
         LOGGER.debug("Arsenal Graft: 数据加载器已注册");
     }
 

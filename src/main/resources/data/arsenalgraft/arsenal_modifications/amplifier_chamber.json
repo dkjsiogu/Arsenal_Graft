@@ -1,0 +1,36 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 6,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    },
+    {
+      "item": "minecraft:sculk",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "support",
+    "resources": {
+      "arcane_stability": 1
+    },
+    "amplifies": {
+      "amplifier": 0.4
+    },
+    "listens": [
+      "attack_request",
+      "cast_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "arcane"
+  ]
+}

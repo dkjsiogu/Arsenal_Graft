@@ -1,0 +1,29 @@
+{
+  "_comment": "深度构筑的放大器通道:每条总线一条规则,把已装器官的 amplifies/selfClass 喂给求解器,取命中本事件的类目乘区之积乘进事件。取代 AmplifierPassOrgan——放大器至此不再是一个 Java 品类,只是 multiply_event 这一种效果读了一个表达式。没有任何放大器契约时 amp_multiplier 返回 1.0,所以规则形同不存在:放大器单独站着是死的。",
+  "rules": [
+    {
+      "when": { "bus": "attack", "role": "amplifier" },
+      "then": [ { "multiply_event": { "amp_multiplier": {} } } ]
+    },
+    {
+      "when": { "bus": "cast", "role": "amplifier" },
+      "then": [ { "multiply_event": { "amp_multiplier": {} } } ]
+    },
+    {
+      "when": { "bus": "defend", "role": "amplifier" },
+      "then": [ { "multiply_event": { "amp_multiplier": {} } } ]
+    },
+    {
+      "when": { "bus": "mine", "role": "amplifier" },
+      "then": [ { "multiply_event": { "amp_multiplier": {} } } ]
+    },
+    {
+      "when": { "bus": "place", "role": "amplifier" },
+      "then": [ { "multiply_event": { "amp_multiplier": {} } } ]
+    },
+    {
+      "when": { "bus": "move", "role": "amplifier" },
+      "then": [ { "multiply_event": { "amp_multiplier": {} } } ]
+    }
+  ]
+}

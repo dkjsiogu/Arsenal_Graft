@@ -1,0 +1,34 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 6,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 8
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "structural_load": 2
+    },
+    "listens": [
+      "stored_impact",
+      "attack_request",
+      "secondary_attack"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic"
+  ]
+}

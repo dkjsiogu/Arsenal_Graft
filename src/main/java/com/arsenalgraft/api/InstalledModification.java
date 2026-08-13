@@ -48,6 +48,12 @@ public class InstalledModification {
     /** 是否激活 */
     private boolean active = true;
 
+    /**
+     * 器官等级(Lv1 起)。深度构筑等级化(框架 §1.3):喂材料升级,Lv→Lv+1,
+     * 速率按 growth^(L-1) 增长(amplifies 声明生效于身体层;组件侧行为由模板决定)。
+     */
+    private int level = 1;
+
     // ==================== 构造函数 ====================
 
     public InstalledModification(@Nonnull ModificationTemplate template) {
@@ -227,6 +233,19 @@ public class InstalledModification {
         this.active = active;
     }
 
+    /** 器官等级,默认 1(未升级)。 */
+    public int getLevel() {
+        return level;
+    }
+
+    /**
+     * 设置器官等级(钳制 ≥1)。升级动作由 {@link com.arsenalgraft.capability.PlayerModificationData
+     * #upgradeModification} 驱动,校验(满级/材料/芯片)与扣费都在彼处完成。
+     */
+    public void setLevel(int level) {
+        this.level = Math.max(1, level);
+    }
+
     // ==================== NBT 序列化 ====================
 
     @Nonnull
@@ -238,6 +257,7 @@ public class InstalledModification {
         tag.putString("SlotType", getSlotType().name());
         tag.putLong("InstalledTime", installedTime);
         tag.putBoolean("Active", active);
+        tag.putInt("Level", level);
 
         // 序列化组件
         ListTag componentList = new ListTag();
@@ -274,6 +294,8 @@ public class InstalledModification {
         InstalledModification installed = new InstalledModification(slotId, templateId);
         installed.installedTime = tag.getLong("InstalledTime");
         installed.active = !tag.contains("Active") || tag.getBoolean("Active");
+        // Level 键缺失 = 旧存档,默认 1(等级化后写入)
+        installed.level = Math.max(1, tag.getInt("Level"));
         if (tag.contains("SlotType")) {
             installed.slotType = SlotType.fromId(tag.getString("SlotType"));
         }

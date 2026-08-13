@@ -1,0 +1,40 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 2,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:heart_of_the_sea",
+      "count": 1
+    },
+    {
+      "item": "minecraft:gold_ingot",
+      "count": 6
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "late",
+    "role": "support",
+    "resources": {
+      "structural_load": 1
+    },
+    "amplifies": {
+      "governor": 0.4
+    },
+    "selfClass": "governor",
+    "listens": [
+      "heat",
+      "rejection",
+      "arcane_pressure",
+      "neural_overload"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "defensive",
+    "sustain"
+  ]
+}

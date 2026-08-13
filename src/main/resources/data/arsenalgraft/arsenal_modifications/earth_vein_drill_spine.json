@@ -1,0 +1,35 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 6,
+  "requirements": [
+    {
+      "item": "minecraft:deepslate",
+      "count": 8
+    },
+    {
+      "item": "minecraft:diamond",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "structural_load": 2
+    },
+    "listens": [
+      "stored_impact"
+    ],
+    "outputs": [
+      "rejection"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "mobility",
+    "kinetic"
+  ]
+}

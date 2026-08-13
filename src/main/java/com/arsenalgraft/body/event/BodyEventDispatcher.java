@@ -6,7 +6,7 @@ import com.arsenalgraft.body.organ.BodyContext;
 import javax.annotation.Nonnull;
 
 /**
- * Runs one body event through its organs in fixed {@code SOURCE → MODIFIER → REACTOR} order.
+ * Runs one body event through its organs in fixed {@code SOURCE → AMPLIFIER → MODIFIER → REACTOR} order.
  *
  * <p>The load-bearing rule: if no {@code SOURCE} organ matches, the event is a no-op — nothing
  * modifies or reacts. Pull the organ that sources the action and the action stops, instead of the
@@ -47,10 +47,18 @@ public final class BodyEventDispatcher {
         return event;
     }
 
-    /** Runs MODIFIER then REACTOR, but only if a source authorised the event and it is not cancelled. */
+    /**
+     * Runs AMPLIFIER, then MODIFIER, then REACTOR — but only if a source authorised the event and
+     * it is not cancelled. The amplifier pass sits before modifiers so spent bonus (stored impact)
+     * is multiplied by the same multiplier as the base magnitude.
+     */
     @Nonnull
     public static BodyEvent resolve(@Nonnull BodyContext context, @Nonnull BodyEvent event) {
         if (!event.isSourced() || event.isCancelled()) {
+            return event;
+        }
+        runRole(context, event, BodyEventRole.AMPLIFIER);
+        if (event.isCancelled()) {
             return event;
         }
         runRole(context, event, BodyEventRole.MODIFIER);

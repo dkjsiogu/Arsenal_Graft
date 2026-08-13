@@ -1,18 +1,14 @@
 package com.arsenalgraft.body.event;
 
-import com.arsenalgraft.body.event.organ.ArcanePressureCastReactor;
+import com.arsenalgraft.body.event.organ.BloodBastionReactor;
+import com.arsenalgraft.body.event.organ.ImpactOverdriveAttackReactor;
 import com.arsenalgraft.body.event.organ.BodyMotionSource;
 import com.arsenalgraft.body.event.organ.EchoChamberCastReactor;
 import com.arsenalgraft.body.event.organ.FleshDevourMineOrgan;
 import com.arsenalgraft.body.event.organ.IncomingThreatSource;
-import com.arsenalgraft.body.event.organ.InertialFlywheelMoveReactor;
-import com.arsenalgraft.body.event.organ.KineticStoreReactor;
 import com.arsenalgraft.body.event.organ.MagicPhaseExtractMineOrgan;
-import com.arsenalgraft.body.event.organ.MechanicalHeatReactor;
 import com.arsenalgraft.body.event.organ.MechanicalLimbAttackSource;
 import com.arsenalgraft.body.event.organ.MechanicalSmashMineOrgan;
-import com.arsenalgraft.body.event.organ.ShieldParryModifier;
-import com.arsenalgraft.body.event.organ.StoredImpactAttackModifier;
 import com.arsenalgraft.body.event.organ.StructureRedeployOrgan;
 import com.arsenalgraft.body.event.organ.VoidAspectCastSource;
 
@@ -32,8 +28,7 @@ public final class BodyEventOrgans {
         bootstrapped = true;
         // ATTACK bus.
         BodyEventRegistry.register(new MechanicalLimbAttackSource());
-        BodyEventRegistry.register(new StoredImpactAttackModifier());
-        BodyEventRegistry.register(new MechanicalHeatReactor());
+        BodyEventRegistry.register(new ImpactOverdriveAttackReactor());
         // MINE bus: same event, route-distinct manifestation.
         BodyEventRegistry.register(new MechanicalSmashMineOrgan());
         BodyEventRegistry.register(new FleshDevourMineOrgan());
@@ -42,14 +37,25 @@ public final class BodyEventOrgans {
         BodyEventRegistry.register(new StructureRedeployOrgan());
         // CAST bus: magic casting (Void Aspect / Hex Core), conduit source.
         BodyEventRegistry.register(new VoidAspectCastSource());
-        BodyEventRegistry.register(new ArcanePressureCastReactor());
         BodyEventRegistry.register(new EchoChamberCastReactor());
         // DEFEND bus: incoming damage -> shield parry -> reservoir store.
         BodyEventRegistry.register(new IncomingThreatSource());
-        BodyEventRegistry.register(new ShieldParryModifier());
-        BodyEventRegistry.register(new KineticStoreReactor());
+        BodyEventRegistry.register(new BloodBastionReactor());
         // MOVE bus: natural body motion -> flywheel storage. Future dodge/sprint organs hook here.
         BodyEventRegistry.register(new BodyMotionSource());
-        BodyEventRegistry.register(new InertialFlywheelMoveReactor());
+        // 已迁移成数据规则（data/arsenalgraft/arsenal_rules/），Java 类已删除：
+        //   StoredImpactAttackModifier / MechanicalHeatReactor  -> mechanical_attack.json
+        //   ShieldParryModifier / KineticStoreReactor           -> defense_chain.json
+        //   ArcanePressureCastReactor                            -> cast_pressure.json
+        //   InertialFlywheelMoveReactor                          -> inertial_flywheel.json
+        //   AmplifierPassOrgan                                   -> amplifier_pass.json
+        //     (放大器至此不再是 Java 品类:amp_multiplier 表达式 + multiply_event 效果)
+        // 规则桥:每个 (总线 × 角色) 一个通道,跑改造模板 rules 里挂在该点上的数据规则。
+        // 有了它,一条新的事件行为不再需要新的 Java 器官类——写数据即可。
+        for (BodyEventType type : BodyEventType.values()) {
+            for (BodyEventRole role : BodyEventRole.values()) {
+                BodyEventRegistry.register(new com.arsenalgraft.rule.RuleDrivenEventOrgan(type, role));
+            }
+        }
     }
 }

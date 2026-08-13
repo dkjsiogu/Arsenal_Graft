@@ -113,7 +113,8 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
                 .requiresMods(requiredMods)
                 .bodyProfile(parseBodyProfile(json))
                 .tags(parseTags(json))
-                .expandsSlotAll(parseExpandsSlots(json));
+                .expandsSlotAll(parseExpandsSlots(json))
+                .rules(com.arsenalgraft.rule.RuleParser.parseRules(id, json));
 
         // 解析组件
         if (json.has("components")) {

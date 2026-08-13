@@ -1,0 +1,45 @@
+{
+  "_comment": "机械攻击的三段:修饰期花掉蓄能 → 响应期写 secondary_attack + heat。取代 StoredImpactAttackModifier / MechanicalHeatReactor。门控与老实现一致:输出 secondary_attack 的器官已装(那样的模板有 10 个,所以这条规则是共享的而不是某个模板私有的)。",
+  "rules": [
+    {
+      "when": { "bus": "attack", "role": "modifier" },
+      "if": { "event_flag": "consume_stored_impact" },
+      "then": [ { "consume_stored_impact": {} } ]
+    },
+    {
+      "when": { "bus": "attack", "role": "reactor" },
+      "if": {
+        "all": [
+          { "event": "magnitude", ">": 0 },
+          { "count": { "organs_outputting": "secondary_attack" }, ">=": 1 }
+        ]
+      },
+      "then": [
+        {
+          "emit_signal": {
+            "signal": "secondary_attack",
+            "amount": { "add": [ { "event": "magnitude" }, { "event": "bonus" } ] },
+            "source": "combat_intelligence"
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "heat",
+            "amount": {
+              "max": [
+                1.0,
+                {
+                  "add": [
+                    { "mul": [ { "event": "magnitude" }, 0.5 ] },
+                    { "mul": [ { "event": "bonus" }, 0.25 ] }
+                  ]
+                }
+              ]
+            },
+            "source": "combat_intelligence"
+          }
+        }
+      ]
+    }
+  ]
+}

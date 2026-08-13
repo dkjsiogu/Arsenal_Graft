@@ -1,0 +1,35 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:fermented_spider_eye",
+      "count": 2
+    },
+    {
+      "item": "minecraft:honey_bottle",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "mid",
+    "role": "reservoir",
+    "resources": {
+      "metabolic_load": 2
+    },
+    "listens": [
+      "incoming_attack"
+    ],
+    "outputs": [
+      "lymph_buffer"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "sustain",
+    "defensive"
+  ]
+}

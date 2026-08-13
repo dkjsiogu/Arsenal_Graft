@@ -1,0 +1,49 @@
+{
+  "_comment": "环路耦合器:单独装是死的——必须身体里已经存在一条真的回路(既有器官产出 stored_impact,又有器官监听它并把动作打出去)。校准依据:模拟器实测主宰构筑(94% 胜率)同时装了本件与动能共振腔,而两者原先都按 stored_impact 主干宽度**线性放大**,于是同一笔投资被计价两次、乘起来 7 倍。现在本件改成**阈值件**:满足回路就给固定 ×1.5,不再随主干宽度增长——共振腔负责'越宽越猛',本件负责'成环才通电',两件问的不再是同一个问题。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 7,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 2
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "endgame",
+    "role": "support",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": [
+      "attack_request",
+      "stored_impact",
+      "free_limb"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic"
+  ],
+  "rules": [
+    {
+      "when": { "bus": "attack", "role": "amplifier" },
+      "if": {
+        "all": [
+          { "count": { "organs_outputting": "stored_impact" }, ">=": 1 },
+          { "count": { "organs_listening": "stored_impact" }, ">=": 2 }
+        ]
+      },
+      "then": [
+        { "multiply_event": 1.5 }
+      ]
+    }
+  ]
+}

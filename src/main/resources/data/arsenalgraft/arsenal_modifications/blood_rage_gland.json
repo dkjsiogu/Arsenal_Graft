@@ -30,5 +30,20 @@
   "tags": [
     "flesh",
     "defensive"
+  ],
+  "rules": [
+    {
+      "when": { "tick": "sense" },
+      "if": {
+        "all": [
+          { "self": "health_ratio", "<": 0.3 },
+          { "signal": "blood_reserve", "<": 1 },
+          { "signal": "incoming_attack", ">": 0 }
+        ]
+      },
+      "then": [
+        { "attribute": { "id": "minecraft:attack_damage", "amount": 2.0 } }
+      ]
+    }
   ]
 }

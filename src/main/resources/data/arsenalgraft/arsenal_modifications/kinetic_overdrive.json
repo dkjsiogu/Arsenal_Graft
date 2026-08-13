@@ -1,0 +1,57 @@
+{
+  "_comment": "动能超频器:蓄能满了才翻倍,不是常驻加成。它把'攒'变成一个要打的时机——蓄能低于 12 时这件东西完全不存在,攒够了一击翻倍,代价是把蓄能烧掉大半并回热。规则是条件触发,不是词条。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 8,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 2
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 8
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": [
+      "attack_request",
+      "secondary_attack",
+      "stored_impact"
+    ],
+    "outputs": [
+      "heat"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "kinetic"
+  ],
+  "rules": [
+    {
+      "when": { "bus": "attack", "role": "amplifier" },
+      "if": { "signal": "stored_impact", ">=": 12 },
+      "then": [ { "multiply_event": 2.0 } ]
+    },
+    {
+      "when": { "bus": "attack", "role": "reactor" },
+      "if": { "signal": "stored_impact", ">=": 12 },
+      "then": [
+        {
+          "consume_signal": {
+            "signal": "stored_impact",
+            "amount": { "mul": [ { "signal": "stored_impact" }, 0.75 ] }
+          }
+        },
+        { "add_signal": { "signal": "heat", "amount": 4, "source": "kinetic_overdrive" } }
+      ]
+    }
+  ]
+}

@@ -61,6 +61,12 @@ public class ModificationTemplate {
     /** 安装后提升的目标槽位容量（如六臂把手部容量 +4）。 */
     private final Map<SlotType, Integer> expandsSlots;
 
+    /**
+     * 数据驱动的行为规则（{@code rules} 数组）。这是"加一个改造 = 写数据"的载体：
+     * 同样的行为在这套语言之前必须写一个 {@code OrganBehavior} / {@code BodyEventOrgan} 的 Java 类。
+     */
+    private final List<com.arsenalgraft.rule.BodyRule> rules;
+
     // ==================== 构造函数 ====================
 
     private ModificationTemplate(Builder builder) {
@@ -78,6 +84,7 @@ public class ModificationTemplate {
         this.bodyProfile = builder.bodyProfile;
         this.tags = Collections.unmodifiableSet(new LinkedHashSet<>(builder.tags));
         this.expandsSlots = Collections.unmodifiableMap(new EnumMap<>(builder.expandsSlots));
+        this.rules = List.copyOf(builder.rules);
     }
 
     // ==================== Getter ====================
@@ -167,6 +174,12 @@ public class ModificationTemplate {
         return expandsSlots;
     }
 
+    /** 数据驱动的行为规则（可能为空）。 */
+    @Nonnull
+    public List<com.arsenalgraft.rule.BodyRule> getRules() {
+        return rules;
+    }
+
     // ==================== Builder ====================
 
     public static Builder builder(ResourceLocation id) {
@@ -188,6 +201,7 @@ public class ModificationTemplate {
         private ModificationBodyProfile bodyProfile = ModificationBodyProfile.EMPTY;
         private final Set<String> tags = new LinkedHashSet<>();
         private final EnumMap<SlotType, Integer> expandsSlots = new EnumMap<>(SlotType.class);
+        private final List<com.arsenalgraft.rule.BodyRule> rules = new ArrayList<>();
 
         public Builder(ResourceLocation id) {
             this.id = id;
@@ -292,6 +306,15 @@ public class ModificationTemplate {
          */
         public Builder addComponent(IModificationComponent component) {
             this.components.put(component.getComponentType(), component);
+            return this;
+        }
+
+        /** 数据驱动的行为规则（{@code rules} 数组的解析结果）。 */
+        public Builder rules(Collection<com.arsenalgraft.rule.BodyRule> rules) {
+            this.rules.clear();
+            if (rules != null) {
+                this.rules.addAll(rules);
+            }
             return this;
         }
 

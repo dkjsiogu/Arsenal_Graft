@@ -1,0 +1,40 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:oak_planks",
+      "count": 4
+    },
+    {
+      "item": "minecraft:lodestone",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "mid",
+    "role": "governor",
+    "resources": {
+      "metabolic_load": 1
+    },
+    "governors": {
+      "rejection": 1
+    },
+    "listens": [
+      "rejection",
+      "arcane_pressure"
+    ],
+    "outputs": [
+      "sealed_terrain",
+      "suppression"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "sustain",
+    "defensive"
+  ]
+}

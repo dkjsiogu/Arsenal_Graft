@@ -1,0 +1,40 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 2,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    },
+    {
+      "item": "minecraft:sculk_catalyst",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "endgame",
+    "role": "support",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "amplifies": {
+      "governor": 0.2,
+      "amplifier": 0.3
+    },
+    "selfClass": "governor",
+    "listens": [
+      "heat",
+      "rejection",
+      "arcane_pressure"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "defensive",
+    "arcane"
+  ]
+}

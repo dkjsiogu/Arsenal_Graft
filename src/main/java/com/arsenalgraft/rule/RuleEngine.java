@@ -1,0 +1,81 @@
+package com.arsenalgraft.rule;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.body.BodySignalNetwork;
+
+import javax.annotation.Nonnull;
+import java.util.List;
+
+/**
+ * 规则求值:把一批规则按挂载点过滤,逐条判定条件,命中就依次施加效果。
+ *
+ * <p>失败隔离与 {@code BodyEventDispatcher.runGuarded} 同一个原则:规则跑在原版事件处理器
+ * (伤害/破坏/右键)内部,一条坏规则不能带崩其它规则或原版动作。出错记日志并跳过该条,
+ * 日志带 {@link BodyRule#describe()} 的定位串。</p>
+ */
+public final class RuleEngine {
+
+    private RuleEngine() {
+    }
+
+    /**
+     * 跑一批规则。
+     *
+     * @param context 运行时上下文(可带在飞事件)。
+     * @param rules   候选规则(通常是玩家全部已装改造的规则)。
+     * @param trigger 本次的挂载点;只有挂载点相同的规则会被考虑。
+     * @return 实际命中并施加了效果的规则条数。
+     */
+    public static int run(@Nonnull BodyRuleContext context,
+                          @Nonnull List<BodyRule> rules,
+                          @Nonnull RuleTrigger trigger) {
+        int fired = 0;
+        for (BodyRule rule : rules) {
+            if (!rule.trigger().equals(trigger)) {
+                continue;
+            }
+            if (runOne(context, rule)) {
+                fired++;
+            }
+        }
+        return fired;
+    }
+
+    /**
+     * 判定并施加单条规则。
+     *
+     * <p><b>失败语义</b>:效果是一串操作,常见形态是"先 consume 储备,再 emit 产出";中途抛错
+     * 会留下半状态(花了储备却没产出)。所以施加前取一份黑板快照,任一效果抛错就整条回滚,
+     * 并在日志里指出是第几个效果炸的。</p>
+     *
+     * <p>回滚只覆盖黑板。**已投递的伤害、已挂上的属性修饰符不可撤销**——写规则时应把这类
+     * 不可逆效果放在效果列表末尾。</p>
+     *
+     * @return true 表示条件命中且效果已全部施加。
+     */
+    public static boolean runOne(@Nonnull BodyRuleContext context, @Nonnull BodyRule rule) {
+        try {
+            if (!rule.condition().test(context)) {
+                return false;
+            }
+        } catch (Exception e) {
+            ArsenalGraft.LOGGER.error("[rule] 规则 {} 条件求值失败,已跳过", rule.describe(), e);
+            return false;
+        }
+
+        List<RuleEffect> effects = rule.effects();
+        BodySignalNetwork.Snapshot snapshot = context.network().snapshot();
+        for (int i = 0; i < effects.size(); i++) {
+            try {
+                effects.get(i).apply(context);
+            } catch (Exception e) {
+                context.network().restore(snapshot);
+                ArsenalGraft.LOGGER.error(
+                        "[rule] 规则 {} 的第 {} 个效果失败,黑板已回滚(伤害/属性等不可逆效果无法撤销)",
+                        rule.describe(), i, e);
+                return false;
+            }
+        }
+        return true;
+    }
+}

@@ -1,0 +1,37 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 6,
+  "requirements": [
+    {
+      "item": "minecraft:heart_of_the_sea",
+      "count": 1
+    },
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "metabolic_load": 2
+    },
+    "listens": [
+      "incoming_projectile",
+      "blood_reserve"
+    ],
+    "outputs": [
+      "impact_absorbed"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "defensive",
+    "flesh",
+    "sustain"
+  ]
+}

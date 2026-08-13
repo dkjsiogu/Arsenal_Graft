@@ -1,0 +1,48 @@
+{
+  "_comment": "追风晶格:跑得越久,存进来的位移越猛(tetra 式位移转换)。倍率读的是身上已经攒了多少蓄能——静止站桩时它是 1.0,持续机动才把它喂大。移动本身成为一种输出来源。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 6,
+  "requirements": [
+    {
+      "item": "minecraft:nether_star",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "endgame",
+    "role": "support",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "listens": [
+      "free_limb",
+      "stored_impact",
+      "kinetic_output"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "mobility",
+    "kinetic"
+  ],
+  "rules": [
+    {
+      "when": { "bus": "move", "role": "amplifier" },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": { "add": [ 1, { "mul": [ { "signal": "stored_impact" }, 0.05 ] } ] },
+              "min": 1,
+              "max": 2.5
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

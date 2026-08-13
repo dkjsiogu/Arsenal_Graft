@@ -9,7 +9,9 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /** Data-driven body contract attached to a modification template. */
@@ -21,12 +23,15 @@ public record ModificationBodyProfile(
         Map<BodyPressure, Integer> governors,
         List<BodySignal> listens,
         List<BodySignal> outputs,
-        List<ResourceLocation> consumes
+        List<ResourceLocation> consumes,
+        Map<String, Double> amplifies,
+        String selfClass
 ) {
     private static final int MAX_RESOURCE_ENTRIES = BodyResource.values().length;
     private static final int MAX_PRESSURE_ENTRIES = BodyPressure.values().length;
     private static final int MAX_SIGNAL_ENTRIES = BodySignal.values().length;
     private static final int MAX_CONSUME_ENTRIES = 16;
+    private static final int MAX_AMPLIFY_ENTRIES = 8;
 
     public static final ModificationBodyProfile EMPTY = new ModificationBodyProfile(
             BodyRoute.GENERAL, BodyStage.MID, BodyOrganRole.SUPPORT,
@@ -38,6 +43,8 @@ public record ModificationBodyProfile(
         listens = List.copyOf(listens);
         outputs = List.copyOf(outputs);
         consumes = List.copyOf(consumes);
+        amplifies = copyAmplifiesMap(amplifies);
+        selfClass = selfClass == null ? "" : selfClass;
     }
 
     /** Back-compatible constructor for the many call sites that predate the item consumption contract. */
@@ -47,9 +54,17 @@ public record ModificationBodyProfile(
         this(route, stage, role, resources, governors, listens, outputs, List.of());
     }
 
+    /** Back-compatible constructor for the call sites that predate the amplifier (deep-build) contract. */
+    public ModificationBodyProfile(BodyRoute route, BodyStage stage, BodyOrganRole role,
+                                   Map<BodyResource, Integer> resources, Map<BodyPressure, Integer> governors,
+                                   List<BodySignal> listens, List<BodySignal> outputs,
+                                   List<ResourceLocation> consumes) {
+        this(route, stage, role, resources, governors, listens, outputs, consumes, Map.of(), "");
+    }
+
     public boolean hasLoadData() {
         return !resources.isEmpty() || !governors.isEmpty() || !listens.isEmpty() || !outputs.isEmpty()
-                || !consumes.isEmpty();
+                || !consumes.isEmpty() || !amplifies.isEmpty() || !selfClass.isEmpty();
     }
 
     /** True when this organ declares it consumes the given item (the item-side consumption contract). */
@@ -72,7 +87,9 @@ public record ModificationBodyProfile(
                 parseGovernors(json.getAsJsonObject("governors")),
                 parseSignals(json.getAsJsonArray("listens")),
                 parseSignals(json.getAsJsonArray("outputs")),
-                parseConsumes(json.getAsJsonArray("consumes"))
+                parseConsumes(json.getAsJsonArray("consumes")),
+                parseAmplifies(json.getAsJsonObject("amplifies")),
+                parseSelfClass(json)
         );
     }
 
@@ -85,6 +102,8 @@ public record ModificationBodyProfile(
         writeSignals(buf, listens);
         writeSignals(buf, outputs);
         writeConsumes(buf, consumes);
+        writeAmplifies(buf, amplifies);
+        buf.writeUtf(selfClass);
     }
 
     public static ModificationBodyProfile read(FriendlyByteBuf buf) {
@@ -96,7 +115,10 @@ public record ModificationBodyProfile(
         List<BodySignal> listens = readSignals(buf);
         List<BodySignal> outputs = readSignals(buf);
         List<ResourceLocation> consumes = readConsumes(buf);
-        return new ModificationBodyProfile(route, stage, role, resources, governors, listens, outputs, consumes);
+        Map<String, Double> amplifies = readAmplifies(buf);
+        String selfClass = buf.readUtf(64);
+        return new ModificationBodyProfile(route, stage, role, resources, governors, listens, outputs,
+                consumes, amplifies, selfClass);
     }
 
     public int encodedTextChars() {
@@ -105,6 +127,8 @@ public record ModificationBodyProfile(
         total += governors.keySet().stream().mapToInt(pressure -> pressure.id().length()).sum();
         total += listens.stream().mapToInt(signal -> signal.id().length()).sum();
         total += outputs.stream().mapToInt(signal -> signal.id().length()).sum();
+        total += amplifies.keySet().stream().mapToInt(String::length).sum();
+        total += selfClass.length();
         return total;
     }
 
@@ -155,6 +179,39 @@ public record ModificationBodyProfile(
         return values;
     }
 
+    /**
+     * Parses the {@code body.amplifies} object: key = 放大器目标类目, value = 基准速率倍率增量。
+     * Rate 只收 {@code (0, 1.0]}:0/负值无意义(不放大),NaN/Inf 丢弃,超上限截到 1.0。
+     */
+    private static Map<String, Double> parseAmplifies(JsonObject json) {
+        Map<String, Double> values = new LinkedHashMap<>();
+        if (json == null) {
+            return values;
+        }
+        for (var entry : json.entrySet()) {
+            String category = entry.getKey().trim().toLowerCase(Locale.ROOT);
+            if (category.isEmpty() || !entry.getValue().isJsonPrimitive()
+                    || !entry.getValue().getAsJsonPrimitive().isNumber()) {
+                continue;
+            }
+            double rate = entry.getValue().getAsDouble();
+            if (!Double.isFinite(rate) || rate <= 0.0) {
+                continue;
+            }
+            values.put(category, Math.min(1.0D, rate));
+        }
+        return values;
+    }
+
+    /** Parses the {@code body.selfClass} declaration: the amplifier's own category (default empty). */
+    private static String parseSelfClass(JsonObject json) {
+        if (json == null || !json.has("selfClass") || !json.get("selfClass").isJsonPrimitive()) {
+            return "";
+        }
+        String value = json.get("selfClass").getAsString();
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
     private static void writeConsumes(FriendlyByteBuf buf, List<ResourceLocation> values) {
         buf.writeVarInt(values.size());
         for (ResourceLocation id : values) {
@@ -172,6 +229,32 @@ public record ModificationBodyProfile(
             values.add(buf.readResourceLocation());
         }
         return values;
+    }
+
+    private static void writeAmplifies(FriendlyByteBuf buf, Map<String, Double> values) {
+        buf.writeVarInt(values.size());
+        for (var entry : values.entrySet()) {
+            buf.writeUtf(entry.getKey());
+            buf.writeDouble(entry.getValue());
+        }
+    }
+
+    private static Map<String, Double> readAmplifies(FriendlyByteBuf buf) {
+        int count = buf.readVarInt();
+        if (count < 0 || count > MAX_AMPLIFY_ENTRIES) {
+            throw new DecoderException("Body profile amplify map is too large: " + count);
+        }
+        Map<String, Double> values = new LinkedHashMap<>(count);
+        for (int i = 0; i < count; i++) {
+            values.put(buf.readUtf(64), buf.readDouble());
+        }
+        return values;
+    }
+
+    private static Map<String, Double> copyAmplifiesMap(Map<String, Double> input) {
+        Map<String, Double> copy = new LinkedHashMap<>();
+        copy.putAll(input);
+        return Map.copyOf(copy);
     }
 
     private static void writeResourceMap(FriendlyByteBuf buf, Map<BodyResource, Integer> values) {

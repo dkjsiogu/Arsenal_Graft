@@ -1,0 +1,35 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:moss_block",
+      "count": 2
+    },
+    {
+      "item": "minecraft:bone",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "mid",
+    "role": "support",
+    "resources": {
+      "metabolic_load": 1
+    },
+    "listens": [
+      "echo_trace"
+    ],
+    "outputs": [
+      "structure_memory"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "sensing",
+    "sustain"
+  ]
+}

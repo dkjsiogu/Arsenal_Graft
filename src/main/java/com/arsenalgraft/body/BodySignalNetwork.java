@@ -16,6 +16,43 @@ public class BodySignalNetwork {
     private final Map<BodySignal, BodySignalValue> decayingStates = new EnumMap<>(BodySignal.class);
     private final Map<BodySignal, List<BodySignalValue>> pulses = new EnumMap<>(BodySignal.class);
 
+    /**
+     * 黑板的一份浅快照,用于失败回滚。
+     *
+     * <p>存在的理由:一条规则的效果是**一串**操作(常见形态是"先 consume 储备,再 emit 产出"),
+     * 中途抛错会留下半状态——花了储备却没产出。规则求值器在施加效果前取一份快照,
+     * 出错时整条规则回滚,避免坏数据把黑板搅成半截。</p>
+     *
+     * <p>只回滚黑板;已投递的伤害、已挂上的属性修饰符不在此列(它们不可撤销),
+     * 所以效果列表里应把不可逆操作放在最后。</p>
+     */
+    public record Snapshot(Map<BodySignal, BodySignalValue> states,
+                           Map<BodySignal, BodySignalValue> decayingStates,
+                           Map<BodySignal, List<BodySignalValue>> pulses) {
+    }
+
+    /** 取一份可回滚的快照。 */
+    @Nonnull
+    public Snapshot snapshot() {
+        Map<BodySignal, List<BodySignalValue>> pulseCopy = new EnumMap<>(BodySignal.class);
+        for (Map.Entry<BodySignal, List<BodySignalValue>> entry : pulses.entrySet()) {
+            pulseCopy.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+        }
+        return new Snapshot(new EnumMap<>(states), new EnumMap<>(decayingStates), pulseCopy);
+    }
+
+    /** 恢复到某份快照。{@link BodySignalValue} 不可变,所以浅拷贝就够。 */
+    public void restore(@Nonnull Snapshot snapshot) {
+        states.clear();
+        states.putAll(snapshot.states());
+        decayingStates.clear();
+        decayingStates.putAll(snapshot.decayingStates());
+        pulses.clear();
+        for (Map.Entry<BodySignal, List<BodySignalValue>> entry : snapshot.pulses().entrySet()) {
+            pulses.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+        }
+    }
+
     public void emit(@Nonnull BodySignalValue value) {
         switch (value.signal().lifecycle()) {
             case PULSE -> pulses.computeIfAbsent(value.signal(), ignored -> new ArrayList<>()).add(value);

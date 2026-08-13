@@ -1,0 +1,20 @@
+{
+  "_comment": "施法落地:写 spell_channel_ready / spell_signature / arcane_pressure。取代 ArcanePressureCastReactor。门控与老实现一致——输出法术印记或施法通道的器官已装(Void Aspect / Hex Core 各变体)。",
+  "rules": [
+    {
+      "when": { "bus": "cast", "role": "reactor" },
+      "if": {
+        "all": [
+          { "event": "magnitude", ">": 0 },
+          {
+            "any": [
+              { "count": { "organs_outputting": "spell_signature" }, ">=": 1 },
+              { "count": { "organs_outputting": "spell_channel_ready" }, ">=": 1 }
+            ]
+          }
+        ]
+      },
+      "then": [ { "record_cast": {} } ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "_comment": "DEFEND 三段:盾臂招架把吸收量写进 event.bonus(DEFEND 上 bonus 是从入站伤害里扣掉的量,不是输出加成),储库器官再把它存成蓄能。取代 ShieldParryModifier / KineticStoreReactor。",
+  "rules": [
+    {
+      "when": { "bus": "defend", "role": "modifier" },
+      "if": {
+        "all": [
+          { "event": "magnitude", ">": 0 },
+          { "count": { "organs_outputting": "parry_request" }, ">=": 1 }
+        ]
+      },
+      "then": [ { "reactive_parry": {} } ]
+    },
+    {
+      "when": { "bus": "defend", "role": "reactor" },
+      "if": {
+        "all": [
+          { "event": "bonus", ">": 0 },
+          {
+            "organ_contract": {
+              "listens": [ "impact_absorbed" ],
+              "outputs": [ "stored_impact" ]
+            }
+          }
+        ]
+      },
+      "then": [ { "store_absorbed_impact": {} } ]
+    }
+  ]
+}

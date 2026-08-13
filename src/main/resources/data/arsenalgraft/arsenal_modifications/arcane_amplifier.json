@@ -1,0 +1,69 @@
+{
+  "_comment": "奥术复调核:数源多样性——本 tick 有几个**不同的源**在往奥压里写。装一件狂写奥压的器官没用,要装好几件性质不同的施法件,复调才成立。它奖励的是'来源多样'而不是'数值大'。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 2,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:amethyst_block",
+      "count": 1
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "late",
+    "role": "support",
+    "resources": {
+      "arcane_stability": 2
+    },
+    "listens": [
+      "cast_request",
+      "arcane_pressure"
+    ],
+    "outputs": []
+  },
+  "components": [
+    {
+      "type": "hex_core",
+      "location": "HAND",
+      "maxConcurrentCasts": 3,
+      "cooldownModifier": 0.85,
+      "manaModifier": 1.1,
+      "spellLevelBonus": 1
+    }
+  ],
+  "tags": [
+    "arcane"
+  ],
+  "rules": [
+    {
+      "when": { "bus": "cast", "role": "amplifier" },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  {
+                    "mul": [
+                      { "count": { "organs_outputting": "arcane_pressure" } },
+                      0.3
+                    ]
+                  }
+                ]
+              },
+              "min": 1,
+              "max": 3
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

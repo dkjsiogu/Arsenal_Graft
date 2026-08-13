@@ -1,6 +1,7 @@
 package com.arsenalgraft.body.event;
 
 import com.arsenalgraft.body.BodyRoute;
+import com.arsenalgraft.combat.CombatTuning;
 import net.minecraft.core.BlockPos;
 
 import javax.annotation.Nonnull;
@@ -33,6 +34,8 @@ public final class BodyEvent {
 
     private double magnitude;
     private double bonus;
+    /** Amplifier-pass multiplier (deep-build). 1.0 unless an amplifier organ hit this event. */
+    private double multiplier = 1.0;
     private boolean sourced;
     private boolean cancelled;
     @Nullable
@@ -89,9 +92,30 @@ public final class BodyEvent {
         }
     }
 
+    /**
+     * Applies an amplifier multiplier to this event's resolved output. Only growth counts:
+     * factors ≤ 1.0 are ignored so a miss never shrinks an action. Capped at
+     * {@link CombatTuning#AMP_EVENT_CAP} so "左脚踩右脚" stays a bounded sky.
+     */
+    public void multiply(double factor) {
+        if (factor > 1.0) {
+            multiplier = Math.min(CombatTuning.AMP_EVENT_CAP, multiplier * factor);
+        }
+    }
+
     /** Base plus accumulated modifier bonus — the intensity reactors resolve against. */
     public double totalMagnitude() {
-        return magnitude + bonus;
+        return (magnitude + bonus) * multiplier;
+    }
+
+    /** The amplifier-pass multiplier accumulated so far; 1.0 when no amplifier hit this event. */
+    public double multiplier() {
+        return multiplier;
+    }
+
+    /** The modifier bonus (e.g. spent stored impact) scaled by the amplifier pass. */
+    public double scaledBonus() {
+        return bonus * multiplier;
     }
 
     public boolean hasFlag(@Nonnull BodyEventFlag flag) {

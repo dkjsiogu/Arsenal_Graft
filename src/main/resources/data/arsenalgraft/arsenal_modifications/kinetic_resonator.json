@@ -1,0 +1,41 @@
+{
+  "_comment": "动能共振腔:主干共振。倍率不是常数,是数你有多少器官接在 stored_impact 这条主干上——你装的每一件蓄能相关器官都在喂它,而它自己也接在这条线上(自指)。n 件同类 → n² 量级。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 6,
+  "requirements": [
+    { "item": "minecraft:netherite_ingot", "count": 2 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "endgame",
+    "role": "support",
+    "resources": { "structural_load": 1 },
+    "listens": [ "stored_impact", "attack_request" ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [ "kinetic" ],
+  "rules": [
+    {
+      "when": { "bus": "attack", "role": "amplifier" },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  { "mul": [ { "count": { "organs_wired": "stored_impact" } }, 0.25 ] }
+                ]
+              },
+              "min": 1,
+              "max": 4
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

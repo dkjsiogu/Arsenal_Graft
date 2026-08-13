@@ -1,0 +1,279 @@
+package com.arsenalgraft.rule;
+
+import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.body.BodySignal;
+import com.arsenalgraft.body.BodySignalLifecycle;
+import com.arsenalgraft.body.BodySignalNetwork;
+import com.arsenalgraft.body.BodySignalValue;
+import com.arsenalgraft.body.event.BodyEvent;
+import com.arsenalgraft.body.event.BodyEventFlag;
+import com.arsenalgraft.body.organ.BodyContext;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.capability.PlayerModificationData;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * 运行时规则上下文:{@link RuleContext} 的真实实现,外加效果层需要的 Minecraft 对象。
+ *
+ * <p>条件与表达式只看到 {@link RuleContext} 那一面(无 MC),效果看到完整这一面。
+ * {@link BuildIndex} 惰性构造并缓存——一次派发里可能有多条规则、多个 {@code count} 表达式,
+ * 不该重复扫描已装契约。</p>
+ */
+public final class BodyRuleContext implements RuleContext {
+
+    private final BodyContext body;
+    @Nullable
+    private final BodyEvent event;
+    @Nullable
+    private final RuleDamage damage;
+
+    private BuildIndex buildIndex;
+    private List<BodyRule> rules;
+
+    public BodyRuleContext(@Nonnull BodyContext body, @Nullable BodyEvent event) {
+        this(body, event, null);
+    }
+
+    public BodyRuleContext(@Nonnull BodyContext body, @Nullable BodyEvent event,
+                           @Nullable RuleDamage damage) {
+        this.body = body;
+        this.event = event;
+        this.damage = damage;
+    }
+
+    /** 在飞伤害(仅伤害挂载点有值);效果侧改它的 amount,处理器写回原版事件。 */
+    @Nullable
+    public RuleDamage damage() {
+        return damage;
+    }
+
+    /**
+     * 这具身体上已装且激活的全部规则,惰性收集并缓存——一次派发里
+     * {@code matches} 与 {@code onEvent} 都要用,不该扫两遍已装改造。
+     */
+    @Nonnull
+    public List<BodyRule> rules() {
+        if (rules == null) {
+            rules = InstalledRules.forContext(body);
+        }
+        return rules;
+    }
+
+    @Nonnull
+    public BodyContext body() {
+        return body;
+    }
+
+    @Nonnull
+    public BodySignalNetwork network() {
+        return body.network();
+    }
+
+    @Nullable
+    public BodyEvent rawEvent() {
+        return event;
+    }
+
+    @Nullable
+    public ServerPlayer player() {
+        return body.player();
+    }
+
+    /** 承载这具身体的实体(玩家或非玩家宿主);脱离上下文时为 null。 */
+    @Nullable
+    public LivingEntity entity() {
+        return body.body();
+    }
+
+    // ==================== RuleContext(无 MC 的那一面) ====================
+
+    @Override
+    public double signal(@Nonnull BodySignal signal) {
+        if (signal.lifecycle() == BodySignalLifecycle.PULSE) {
+            // 脉冲一 tick 内可能被写多次(多个源);读作"这 tick 一共发生了多少",
+            // 与既有器官(如血怒腺读 incoming_attack)的口径一致。
+            return network().pulses(signal).stream()
+                    .mapToDouble(value -> Math.max(0.0D, value.strength()))
+                    .sum();
+        }
+        return network().read(signal).map(BodySignalValue::strength).orElse(0.0D);
+    }
+
+    @Override
+    public int signalSources(@Nonnull BodySignal signal) {
+        if (signal.lifecycle() == BodySignalLifecycle.PULSE) {
+            Set<String> sources = new HashSet<>();
+            for (BodySignalValue value : network().pulses(signal)) {
+                sources.add(value.source() == null ? "" : value.source());
+            }
+            return sources.size();
+        }
+        // 状态类信号同一时刻只有一个持有者,所以源多样性天然是 0 或 1。
+        return network().read(signal).isPresent() ? 1 : 0;
+    }
+
+    @Override
+    public double signalFromSource(@Nonnull BodySignal signal, @Nonnull String source) {
+        return sumMatching(signal, value -> source.equals(value.source()));
+    }
+
+    @Override
+    public double signalExcludingSource(@Nonnull BodySignal signal, @Nonnull String excludedSource) {
+        return sumMatching(signal, value -> !excludedSource.equals(value.source()));
+    }
+
+    /** 按源过滤后求和;脉冲取本 tick 全部写入,状态类只有一个值。 */
+    private double sumMatching(@Nonnull BodySignal signal,
+                               @Nonnull java.util.function.Predicate<BodySignalValue> filter) {
+        if (signal.lifecycle() == BodySignalLifecycle.PULSE) {
+            return network().pulses(signal).stream()
+                    .filter(filter)
+                    .mapToDouble(value -> Math.max(0.0D, value.strength()))
+                    .sum();
+        }
+        return network().read(signal)
+                .filter(filter)
+                .map(BodySignalValue::strength)
+                .orElse(0.0D);
+    }
+
+    @Override
+    public double self(@Nonnull SelfStat stat) {
+        LivingEntity entity = entity();
+        return switch (stat) {
+            case HEALTH -> entity == null ? 0.0D : entity.getHealth();
+            case MAX_HEALTH -> entity == null ? 0.0D : entity.getMaxHealth();
+            case HEALTH_RATIO -> healthRatio(entity);
+            case ARMOR -> entity == null ? 0.0D : entity.getArmorValue();
+            case ABSORPTION -> entity == null ? 0.0D : entity.getAbsorptionAmount();
+            case FOOD -> player() == null ? 0.0D : player().getFoodData().getFoodLevel();
+            case POS_Y -> entity == null ? 0.0D : entity.getY();
+            case ORGAN_COUNT -> build().organCount();
+        };
+    }
+
+    private static double healthRatio(@Nullable LivingEntity entity) {
+        if (entity == null) {
+            return 0.0D;
+        }
+        float max = entity.getMaxHealth();
+        return max <= 0.0F ? 0.0D : entity.getHealth() / max;
+    }
+
+    @Override
+    public double attribute(@Nonnull String attributeId) {
+        LivingEntity entity = entity();
+        ResourceLocation id = ResourceLocation.tryParse(attributeId);
+        if (entity == null || id == null) {
+            return 0.0D;
+        }
+        Holder<Attribute> holder = BuiltInRegistries.ATTRIBUTE.getHolder(id).orElse(null);
+        if (holder == null) {
+            return 0.0D;
+        }
+        AttributeInstance instance = entity.getAttribute(holder);
+        return instance == null ? 0.0D : instance.getValue();
+    }
+
+    @Nonnull
+    @Override
+    public BuildIndex build() {
+        if (buildIndex == null) {
+            buildIndex = new BuildIndex(body.profiles(), activeTags());
+        }
+        return buildIndex;
+    }
+
+    /**
+     * 已装且激活的模板标签,**保留重复**——两个都带 {@code kinetic} 的改造要数成 2,
+     * 否则玫瑰肌肉式自指计数就退化成布尔判断了。
+     */
+    @Nonnull
+    private List<String> activeTags() {
+        ServerPlayer player = player();
+        if (player == null) {
+            return List.of();
+        }
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        List<String> tags = new ArrayList<>();
+        for (InstalledModification mod : data.getAllModifications()) {
+            if (!mod.isActive()) {
+                continue;
+            }
+            ModificationTemplate template = mod.getTemplate();
+            if (template != null) {
+                tags.addAll(template.getTags());
+            }
+        }
+        return tags;
+    }
+
+    @Override
+    public boolean hasEvent() {
+        return event != null;
+    }
+
+    @Override
+    public double event(@Nonnull EventField field) {
+        // 伤害挂载点没有 BodyEvent,但 damage 字段仍该可读——伤害量是它最有用的读数。
+        if (field == EventField.DAMAGE && damage != null) {
+            return damage.amount();
+        }
+        if (event == null) {
+            return 0.0D;
+        }
+        return switch (field) {
+            case MAGNITUDE -> event.magnitude();
+            case BONUS -> event.bonus();
+            case MULTIPLIER -> event.multiplier();
+            case TOTAL -> event.totalMagnitude();
+            // DEFEND 总线的 magnitude 就是入站伤害;带 DamageSource 时以 damage 为准(上面已处理)。
+            case DAMAGE -> event.magnitude();
+        };
+    }
+
+    @Nonnull
+    @Override
+    public String eventRoute() {
+        return event == null ? "" : event.route().id();
+    }
+
+    @Nonnull
+    @Override
+    public String eventBus() {
+        return event == null ? "" : event.type().name().toLowerCase(Locale.ROOT);
+    }
+
+    @Override
+    public boolean eventFlag(@Nonnull String flag) {
+        if (event == null) {
+            return false;
+        }
+        for (BodyEventFlag value : BodyEventFlag.values()) {
+            if (value.name().toLowerCase(Locale.ROOT).equals(flag.trim().toLowerCase(Locale.ROOT))) {
+                return event.hasFlag(value);
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean damageTypeMatches(@Nonnull String typeOrTag) {
+        return damage != null && damage.typeMatches(typeOrTag);
+    }
+}

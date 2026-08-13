@@ -1,0 +1,33 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 1,
+  "requirements": [
+    {
+      "item": "minecraft:light_blue_dye",
+      "count": 1
+    },
+    {
+      "item": "minecraft:glass",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "late",
+    "role": "support",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": [
+      "combat_stance"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "mobility"
+  ]
+}

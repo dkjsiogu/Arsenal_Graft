@@ -4,6 +4,24 @@ import javax.annotation.Nonnull;
 
 /** Datapack-backed combat constants; defaults preserve the legacy combat math. */
 public final class CombatTuning {
+
+    // ============ 深度构筑(乘区放大器)常量 ============
+
+    /** 单条目速率上界:amplifies 声明值 ∈ (0, 1.0]。 */
+    public static final double AMP_RATE_MAX = 1.0D;
+    /** 每深度衰减 δ:r·δ < 1 保证任意强化环收敛(压缩映射)。 */
+    public static final double AMP_DEPTH_DECAY = 0.6D;
+    /** 求解迭代深度(闭环一次结算,环在信号路由层不在 tick 循环层)。 */
+    public static final int AMP_MAX_DEPTH = 4;
+    /** 类目乘区上界:单个类目的 M_K ≤ 20.0。 */
+    public static final double AMP_CLASS_CAP = 20.0D;
+    /** 事件乘区上界:一次事件的 multiplier ≤ 256.0。 */
+    public static final double AMP_EVENT_CAP = 256.0D;
+    /** 等级化成长:速率按 growth^(L-1) 增长(等级化第二批落地,当前恒 L=1)。 */
+    public static final double AMP_GROWTH = 1.5D;
+    /** 元类目:目标为 amplifier 的放大器被所有放大器强化(环的枢纽)。 */
+    public static final String AMP_CATEGORY = "amplifier";
+
     public static final Values DEFAULTS = new Values(0.4D, 4.0D, 1.5D, 12.0D);
 
     private static volatile Values values = DEFAULTS;

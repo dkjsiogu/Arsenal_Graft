@@ -1,0 +1,36 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:poisonous_potato",
+      "count": 2
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "metabolic_load": 1
+    },
+    "listens": [
+      "lymph_buffer"
+    ],
+    "outputs": [
+      "stabilizing",
+      "cooling"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "sustain",
+    "defensive"
+  ]
+}

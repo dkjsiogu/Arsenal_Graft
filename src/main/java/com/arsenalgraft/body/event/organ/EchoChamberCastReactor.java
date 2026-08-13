@@ -13,7 +13,7 @@ import javax.annotation.Nonnull;
 /**
  * Echo Chamber's consequence of a resolved CAST: copies the just-written spell signature into a
  * {@code spell_echo} signature and adds matching arcane pressure. Reproduces
- * {@code recordSpellSignatureEchoes}. Runs after {@link ArcanePressureCastReactor} (higher priority)
+ * {@code recordSpellSignatureEchoes}. Runs after the cast_pressure 共享规则 (higher priority)
  * so the base signature exists first. Contract-gated on the echo contract.
  */
 public final class EchoChamberCastReactor implements BodyEventOrgan {
@@ -32,7 +32,9 @@ public final class EchoChamberCastReactor implements BodyEventOrgan {
 
     @Override
     public int priority() {
-        return 10; // after the base cast reactor that sets spell_signature
+        // 必须晚于写 spell_signature 的基础施法响应。那一步已迁成 cast_pressure.json 的共享规则,
+        // 由规则桥在 priority 100 执行,所以这里得排到它之后——否则回响读到的是上一次的旧印记。
+        return 110;
     }
 
     @Override

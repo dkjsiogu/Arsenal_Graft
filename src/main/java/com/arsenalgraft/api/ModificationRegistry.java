@@ -190,6 +190,9 @@ public class ModificationRegistry {
     static boolean applyInstalledModification(PlayerModificationData data, InstalledModification installed, @Nullable Player player) {
         try {
             installed.onInstall(player);
+            // 规则语言的 install 挂载点。放在这里而不是 InstalledModification.onInstall,
+            // 是因为后者也被重生重应用与启用切换复用（见 RuleLifecycle 的语义边界说明）。
+            com.arsenalgraft.rule.RuleLifecycle.onInstall(player, installed);
             return true;
         } catch (Exception installError) {
             data.uninstallModification(installed.getSlotId());
@@ -262,6 +265,8 @@ public class ModificationRegistry {
 
     private static void uninstallSafely(@Nullable Player player, @Nonnull InstalledModification mod) {
         try {
+            // 先跑 uninstall 规则再摘副作用：规则此时还能读到这个改造仍在场的身体状态。
+            com.arsenalgraft.rule.RuleLifecycle.onUninstall(player, mod);
             mod.onUninstall(player);
         } catch (Exception e) {
             LOGGER.error("Failed to uninstall modification {}", mod.getTemplateId(), e);

@@ -117,6 +117,44 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         return true;
     }
 
+    /**
+     * 升级已安装改造(Lv → Lv+1)。深度构筑等级化(框架 §1.3/§6 第二次提交)。
+     *
+     * <p>契约(待 levelable 解析落地后填充实现,当前为接口占位):</p>
+     * <ol>
+     *   <li>校验:槽位存在改造,且 level &lt; levelable.maxLevel(数据层约束 ≤5)</li>
+     *   <li>校验:玩家持有 upgrades[level].requirements 的全部物品(TemplateRequirement item×count)</li>
+     *   <li>校验:玩家持有足够 graft 芯片(等级芯片成本,框架 §3 经济层"芯片预算 + 等级芯片成本 ×L")</li>
+     *   <li>全部校验通过后扣材料 + 扣芯片 → {@code level++}(先校验后扣费,
+     *       与 installModification 的"先装后扣"一致,避免校验失败白扣)</li>
+     * </ol>
+     *
+     * <p>levelable 数据将由 {@code ModificationBodyProfile} 侧的解析落地
+     * (与 amplifies 同批),届时经模板的 bodyProfile 读入;等级成长速率的缩放
+     * (growth^(L-1))在模板数据里,实例侧只需推进 {@link InstalledModification#setLevel}。
+     * 当前 levelable 未落地,恒返回 null 并记警告。</p>
+     *
+     * @param player 执行升级的玩家(材料/芯片从他身上扣)
+     * @param slotId 目标改造的槽位 ID
+     * @return 升级后的改造实例;失败(槽位不存在/满级/材料不足/芯片不足/未落地)返回 null
+     */
+    @Nullable
+    public InstalledModification upgradeModification(@Nonnull net.minecraft.world.entity.player.Player player,
+                                                     @Nonnull UUID slotId) {
+        InstalledModification mod = installedModifications.get(slotId);
+        if (mod == null) {
+            LOGGER.warn("升级失败:槽位 {} 无已安装改造", slotId);
+            return null;
+        }
+        // TODO(等级化):levelable 解析落地(ModificationBodyProfile 侧)后实现——
+        // 读 template.getBodyProfile() 的 levelable(满级/升级要求),校验材料与
+        // graft 芯片(ArsenalGraft.GRAFT,参照 ModificationActionPacket.countItem/consumeItem),
+        // 全部通过后扣费并 mod.setLevel(level+1),失败发对应消息。
+        LOGGER.warn("升级改造 {} 未实现:levelable 解析尚未落地(依赖 ModificationBodyProfile 扩展)",
+                mod.getTemplateId());
+        return null;
+    }
+
     /** 某槽位当前已装改造数。 */
     public int slotUsage(SlotType slot) {
         Set<UUID> ids = slotTypeIndex.get(slot);

@@ -1,0 +1,55 @@
+{
+  "_comment": "堡垒共鸣核:纯度乘区(脆骨症胸中鱼缸的信号版)。你身上动用的信号种类越少,招架吸收越强——罚的是'装得杂',不是'装得多'。校准依据:模拟器实测 10 件构筑的 distinct_signals 落在 13-20;原先写的 div(10/n) 在这个区间恒 <1 被 clamp 成 1.0,也就是这件东西完全不生效。改成线性梯度,在真实区间里才有分辨力:10 种→×1.96,13 种→×1.6,15 种→×1.36,18 种以上→无加成。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 6,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    },
+    {
+      "item": "minecraft:scute",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "endgame",
+    "role": "support",
+    "resources": {
+      "metabolic_load": 1
+    },
+    "listens": [
+      "incoming_attack"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "defensive",
+    "flesh"
+  ],
+  "rules": [
+    {
+      "when": { "bus": "defend", "role": "amplifier" },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  { "mul": [ { "sub": [ 18, { "count": "distinct_signals" } ] }, 0.12 ] }
+                ]
+              },
+              "min": 1,
+              "max": 2.5
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

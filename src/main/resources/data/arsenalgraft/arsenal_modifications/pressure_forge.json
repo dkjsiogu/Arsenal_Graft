@@ -1,0 +1,99 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 6,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 2
+    },
+    {
+      "item": "minecraft:crying_obsidian",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "structural_load": 2,
+      "metabolic_load": 2,
+      "arcane_stability": 2
+    },
+    "listens": [
+      "heat",
+      "rejection",
+      "arcane_pressure"
+    ],
+    "outputs": [
+      "stored_impact",
+      "phase_charge"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "defensive",
+    "sustain",
+    "arcane"
+  ],
+  "rules": [
+    {
+      "_comment": "压力总和过阈值即开炉。三处 excludeSource=body_load 是必须的:压力信号里混着安装负荷的静态基线,不排除的话玩家一装满改造就凭空满足开炉条件。",
+      "when": { "tick": "sense" },
+      "if": {
+        "add": [
+          { "signal": { "id": "heat", "excludeSource": "body_load" } },
+          { "signal": { "id": "rejection", "excludeSource": "body_load" } },
+          { "signal": { "id": "arcane_pressure", "excludeSource": "body_load" } }
+        ],
+        ">=": 40
+      },
+      "then": [
+        {
+          "add_signal": {
+            "signal": "stored_impact",
+            "amount": { "mul": [ { "signal": { "id": "heat", "excludeSource": "body_load" } }, 0.06 ] },
+            "source": "pressure_forge"
+          }
+        },
+        {
+          "consume_signal": {
+            "signal": "heat",
+            "amount": { "mul": [ { "signal": { "id": "heat", "excludeSource": "body_load" } }, 0.06 ] }
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "phase_charge",
+            "amount": { "mul": [ { "signal": { "id": "arcane_pressure", "excludeSource": "body_load" } }, 0.05 ] },
+            "source": "pressure_forge"
+          }
+        },
+        {
+          "consume_signal": {
+            "signal": "arcane_pressure",
+            "amount": { "mul": [ { "signal": { "id": "arcane_pressure", "excludeSource": "body_load" } }, 0.05 ] }
+          }
+        },
+        {
+          "attribute": {
+            "id": "minecraft:armor",
+            "amount": {
+              "clamp": {
+                "value": { "mul": [ { "signal": { "id": "rejection", "excludeSource": "body_load" } }, 0.5 ] },
+                "min": 0,
+                "max": 8
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

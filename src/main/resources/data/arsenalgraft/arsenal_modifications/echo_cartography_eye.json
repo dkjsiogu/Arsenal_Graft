@@ -1,0 +1,35 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 1
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "mid",
+    "role": "support",
+    "resources": {
+      "arcane_stability": 1
+    },
+    "listens": [
+      "combat_stance"
+    ],
+    "outputs": [
+      "echo_trace"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "sensing",
+    "mobility"
+  ]
+}
