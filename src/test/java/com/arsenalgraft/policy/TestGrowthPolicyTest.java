@@ -57,7 +57,8 @@ class TestGrowthPolicyTest {
             "TemplateAuditTest",
             "TemplateRuleScenarioTest",
             "RiftAutoShotValidationTest",
-            "RiftLayoutAuditTest"
+            "RiftLayoutAuditTest",
+            "BodyPrimitiveScenarioTest"
     );
 
     // =====================================================================

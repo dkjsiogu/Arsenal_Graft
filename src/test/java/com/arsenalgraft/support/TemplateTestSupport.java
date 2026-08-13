@@ -47,6 +47,15 @@ public final class TemplateTestSupport {
                 "src/main/resources/data/arsenalgraft/arsenal_modifications");
     }
 
+    /** 读某个模板的**原始文本**(字符串 contains 断言用,Gson 序列化会改写空白)。 */
+    public static String templateJsonRaw(String name) {
+        try {
+            return Files.readString(templatesDir().resolve(name + ".json"), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException("读不到模板 " + name + ".json", e);
+        }
+    }
+
     /** 读某个模板的原始 JSON。 */
     public static JsonObject templateJson(String name) {
         try {
