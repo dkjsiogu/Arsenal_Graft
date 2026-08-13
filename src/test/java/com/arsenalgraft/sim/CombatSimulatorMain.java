@@ -166,8 +166,9 @@ public final class CombatSimulatorMain {
                         + " 模板: " + templateIds(duelBuilds.get(a)));
             }
         }
+        // 默认(当前真实,heat 关)写主报告;heat 设计预演写 -heat 版,避免覆盖。
         String file = SimConstants.HEAT_ENABLED
-                ? "combat-sim-report.md" : "combat-sim-report-noheat.md";
+                ? "combat-sim-report-heat.md" : "combat-sim-report.md";
         Path out = Path.of(System.getProperty("arsenalgraft.projectDir", ""),
                 "build", file);
         Files.writeString(out, md, StandardCharsets.UTF_8);

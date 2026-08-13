@@ -69,11 +69,12 @@ public final class SimConstants {
     /**
      * heat 惩罚开关。诚实性说明：当前代码里 heat 只是 BodySignal 数据（多臂/施法会累积
      * heat 压力信号），运行时**没有惩罚**（压力惩罚层已重构移除，heat 保留给方案三）。
-     * 所以 HEAT_ENABLED=true 是"设计意图模型"（方案三预热），false 才是 mod 当前真实表现。
-     * 跑两版对比可看"当前堆流无代价"vs"未来引入热代价"的平衡差异。
-     * 命令行用 -Darsenalgraft.sim.noHeat=true 关掉。
+     * <b>默认关 = mod 当前真实</b>（2026-08-14 起：默认报告必须模拟玩家玩得到的游戏，
+     * 与等级化默认关同一原则）。设计意图模型（方案三预热）用 -PsimHeat 显式开启。
+     * 命令行用 -Darsenalgraft.sim.heat=true 开启、-Darsenalgraft.sim.noHeat=true 关闭。
      */
-    public static final boolean HEAT_ENABLED = !Boolean.getBoolean("arsenalgraft.sim.noHeat");
+    public static final boolean HEAT_ENABLED = Boolean.getBoolean("arsenalgraft.sim.heat")
+            && !Boolean.getBoolean("arsenalgraft.sim.noHeat");
 
     /** 每额外攻击流/施法通道产生的热量（机械与施法各算各的）。 */
     public static final double HEAT_PER_EXTRA_FLOW = 1.0;
