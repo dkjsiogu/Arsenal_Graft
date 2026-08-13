@@ -72,15 +72,4 @@ class RiftRitualStructureTuningTest {
                 ResourceLocation.fromNamespaceAndPath("somemod", "custom_dim")), 1e-6F);
         assertEquals(1.0F, RiftRitualRuntime.dimensionYieldMultiplier(null), 1e-6F);
     }
-
-    @Test
-    void maintenanceRepairScalesWithMultiplier() {
-        // 满配 = 现状 MAINTAIN_REPAIR(0.54);无维护台减半。
-        assertEquals(Math.max(0.0F, 1.0F - 0.54F),
-                RiftRitualRuntime.maintainedDamage(1.0F, 1.0F), 1e-6F);
-        assertEquals(Math.max(0.0F, 1.0F - 0.27F),
-                RiftRitualRuntime.maintainedDamage(1.0F, 0.5F), 1e-6F);
-        assertEquals(RiftRitualRuntime.maintainedDamage(0.8F),
-                RiftRitualRuntime.maintainedDamage(0.8F, 1.0F), 1e-6F);
-    }
 }

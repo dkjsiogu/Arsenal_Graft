@@ -1,29 +1,112 @@
-package com.arsenalgraft.client.gui;
+package com.arsenalgraft.client.gui.panel;
 
-import com.arsenalgraft.body.BodySignal;
-import com.arsenalgraft.body.ModificationBodyProfile;
-import com.arsenalgraft.body.BodyRoute;
-import com.arsenalgraft.body.BodyStage;
-import com.arsenalgraft.body.BodyOrganRole;
-import com.arsenalgraft.client.gui.SignalIcons;
-import com.arsenalgraft.client.gui.panel.RiftPanelLayout;
+import com.arsenalgraft.rift.RiftRitualPhase;
+import com.arsenalgraft.rift.RiftRitualRoute;
+import com.arsenalgraft.rift.RiftRitualState;
+import com.arsenalgraft.client.rift.RiftHudLayoutValidation;
+import com.arsenalgraft.client.rift.RiftRitualVisualState;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
-import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** UI 几何断言:字符宽估算 + 矩形碰撞,证明布局不塌。 */
-class SignalUiGeometryTest {
+/**
+ * 终端/工坊/HUD 布局几何验收的**共享主场**。
+ *
+ * <p>取代三个布局验收专属类(RiftPanelLayoutValidationTest / RiftHudLayoutValidationTest /
+ * SignalUiGeometryTest):布局验收 = "区域不重叠、不溢出、几何门控可拒绝坏输入",
+ * 各面板各写一套就是样板膨胀。合并时删除了纯手工魔数堆高的
+ * {@code workshopDetailIsScrollable},并把三个"信号行宽"重复测试收敛为一个最坏情形断言。</p>
+ */
+class RiftLayoutAuditTest {
 
-    /** 终端尺寸与列宽全部读自生产布局类 RiftPanelLayout,生产布局一改这里自动跟随,不再静默失配。 */
+    // =====================================================================
+    // 终端几何门控(原 RiftPanelLayoutValidationTest)
+    // =====================================================================
+
+    @Test
+    void terminalGeometryKeepsRiftContentAndFooterSeparated() {
+        assertDoesNotThrow(() -> RiftPanelLayoutValidation.requireTerminalGeometry(620, 828));
+    }
+
+    @Test
+    void bilingualTerminalTextFitsKnownRiftRegions() {
+        assertDoesNotThrow(() -> RiftPanelLayoutValidation.requireTextFits(
+                RiftPanelLayoutValidation.estimatedBilingualTextFits()));
+    }
+
+    @Test
+    void textValidationFailsWhenAStatusLineWouldOverflow() {
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> RiftPanelLayoutValidation.requireTextFits(List.of(
+                        new RiftPanelLayoutValidation.TextFit("dimension",
+                                RiftPanelLayoutValidation.estimatedMinecraftWidth(
+                                        "Dim:arsenalgraft:unreasonably_long_validation_dimension_name"),
+                                RiftPanelLayout.STATUS_COLUMN_W))));
+
+        assertTrue(error.getMessage().contains("dimension"));
+    }
+
+    @Test
+    void variableTabWidthUsesVisibleTabCountAndClampsEmptyInput() {
+        assertTrue(RiftPanelLayout.tabWidth(6) > RiftPanelLayout.tabWidth(7));
+        assertEquals(RiftPanelLayout.contentW(), RiftPanelLayout.tabWidth(0));
+    }
+
+    // =====================================================================
+    // HUD 几何门控(原 RiftHudLayoutValidationTest)
+    // =====================================================================
+
+    @Test
+    void hudGeometryKeepsWarningPanelAwayFromVanillaAndArsenalHud() {
+        assertDoesNotThrow(() -> RiftHudLayoutValidation.requireHudGeometry(1600, 900));
+        assertDoesNotThrow(() -> RiftHudLayoutValidation.requireHudGeometry(480, 276));
+    }
+
+    @Test
+    void narrowScreensFailBeforeAcceptanceScreenshotIsSaved() {
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> RiftHudLayoutValidation.requireHudGeometry(320, 100));
+
+        assertTrue(error.getMessage().contains("rift_hud"));
+    }
+
+    @Test
+    void bilingualHudTextFitsKnownWarningRegions() {
+        assertDoesNotThrow(() -> RiftHudLayoutValidation.requireTextFits(
+                RiftHudLayoutValidation.estimatedBilingualTextFits()));
+    }
+
+    @Test
+    void warningStateRequiresCriticalFullVesselAndDamagedAltar() {
+        RiftRitualVisualState valid = warningState(0.94F, 0.42F, 12);
+        assertDoesNotThrow(() -> RiftHudLayoutValidation.requireWarningState(valid));
+
+        IllegalStateException error = assertThrows(IllegalStateException.class,
+                () -> RiftHudLayoutValidation.requireWarningState(warningState(0.68F, 0.42F, 12)));
+
+        assertTrue(error.getMessage().contains("full vessel"));
+    }
+
+    private static RiftRitualVisualState warningState(float vesselFill, float altarIntegrity,
+                                                      int backlashThreat) {
+        return new RiftRitualVisualState(RiftRitualState.OVERWORLD, RiftRitualRoute.MECHANICAL,
+                RiftRitualPhase.CRITICAL, 0.95F, 0.90F, vesselFill, 0.0F, 0.0F,
+                altarIntegrity, backlashThreat, 3, 0xFFD94A38, 0xFFD8B45A);
+    }
+
+    // =====================================================================
+    // 面板区域不重叠/不溢出(原 SignalUiGeometryTest,保留核心断言)
+    // =====================================================================
+
+    /** 终端尺寸与列宽全部读自生产布局类 RiftPanelLayout,生产布局一改这里自动跟随。 */
     private static final int TERMINAL_H = RiftPanelLayout.TERMINAL_H;
-    /**
-     * 工坊左列表宽。RiftPanelLayout.STATUS_COLUMN_W(=150) 是公共布局里唯一的 150px 列宽常量,
-     * 与 WorkshopPanel.LEFT_W 同值;若两处将来分叉,须在此同步(生产侧无公共常量可读)。
-     */
+    /** 工坊左列表宽:RiftPanelLayout.STATUS_COLUMN_W 与 WorkshopPanel.LEFT_W 同值。 */
     private static final int WORKSHOP_LEFT_W = RiftPanelLayout.STATUS_COLUMN_W;
     /** 工坊左列与右侧详情间距:镜像 WorkshopPanel.GAP。 */
     private static final int WORKSHOP_GAP = 6;
@@ -32,12 +115,10 @@ class SignalUiGeometryTest {
     /** 概览左列与右侧间距:镜像 OverviewPanel.GAP。 */
     private static final int OVERVIEW_GAP = 6;
 
-    /** 工坊右侧详情宽 = 终端内容宽 - 左列 - 间距,与 WorkshopPanel 同一算式(w=contentW)。 */
     private static int workshopDetailW() {
         return RiftPanelLayout.contentW() - WORKSHOP_LEFT_W - WORKSHOP_GAP;
     }
 
-    /** 概览右侧宽 = 终端内容宽 - 左列 - 间距,与 OverviewPanel 同一算式(w=contentW)。 */
     private static int overviewRightW() {
         return RiftPanelLayout.contentW() - OVERVIEW_LEFT_W - OVERVIEW_GAP;
     }
@@ -72,22 +153,12 @@ class SignalUiGeometryTest {
     }
 
     @Test
-    void workshopSignalChainFitsDetailPanel() {
+    void longestSignalRowFitsDetailPanel() {
+        // 最坏中文信号名(来袭投射物=5 全角字) + 图标 + 间距,应 ≤ 详情内容宽。
         int detailW = workshopDetailW();
-        ModificationBodyProfile profile = new ModificationBodyProfile(
-                BodyRoute.MECHANICAL, BodyStage.MID, BodyOrganRole.ACTUATOR,
-                Map.of(), Map.of(),
-                List.of(BodySignal.TARGET_LOCK, BodySignal.ATTACK_REQUEST,
-                        BodySignal.GRIP_STATE, BodySignal.STORED_IMPACT),
-                List.of(BodySignal.FREE_LIMB, BodySignal.SECONDARY_ATTACK, BodySignal.HEAT));
-
-        int labelW = estWidth("感知");
-        int glyphW = 0;
-        for (BodySignal s : List.of(BodySignal.TARGET_LOCK, BodySignal.STORED_IMPACT)) {
-            glyphW += estWidth(SignalIcons.glyph(s));
-        }
-        assertTrue(labelW + glyphW <= detailW,
-                "感知行溢出: 标签" + labelW + " + 图标" + glyphW + " > " + detailW);
+        int contentW = detailW - 12;
+        int itemW = estWidth("▲") + 2 + estWidth("来袭投射物") + 6;
+        assertTrue(itemW <= contentW, "最长信号单行超宽: " + itemW + " > " + contentW);
     }
 
     @Test
@@ -125,39 +196,6 @@ class SignalUiGeometryTest {
     }
 
     @Test
-    void signalChainCardFitsDetailPanel() {
-        int detailW = workshopDetailW();
-        int contentW = detailW - 12; // 详情内边距
-        String label = "条件 ";
-        String signalName = "来袭投射物";
-        int labelW = estWidth(label);
-        int iconW = estWidth("▲");
-        int nameW = estWidth(signalName);
-        int row = labelW + iconW + 2 + nameW;
-        assertTrue(row <= contentW,
-                "条件行溢出: 标签" + labelW + "+图标" + iconW + "+名" + nameW + " > " + contentW);
-    }
-
-    @Test
-    void longestSignalFitsSingleRow() {
-        // 最坏中文信号名(来袭投射物=5 全角字) + 图标 + 间距,应 ≤ 详情内容宽。
-        int detailW = workshopDetailW();
-        int contentW = detailW - 12;
-        int itemW = estWidth("▲") + 2 + estWidth("来袭投射物") + 6;
-        assertTrue(itemW <= contentW,
-                "最长信号单行超宽: " + itemW + " > " + contentW);
-    }
-
-    @Test
-    void workshopDetailIsScrollable() {
-        // 工坊详情内容(名称+槽位+契约链+描述+路线4+材料)高度 > 视口,需要滚动。
-        int detailH = TERMINAL_H - 16 - 4; // 详情视口高度
-        int contentH = 12 + 12 + 14 + 40 + 6 + 30 + 6 + 16 + 40 + 12 + 16 + 30; // 头部+契约+描述+路线+材料
-        assertTrue(contentH > detailH,
-                "详情内容(" + contentH + ") 未超过视口(" + detailH + "),滚动无效");
-    }
-
-    @Test
     void hostProtocolRowsDoNotOverlapDeploy() {
         // 宿主上半 4 协议行排 2×2,不溢出到部署区(DEPLOY_TOP=92)。
         int rowsTop = 18;
@@ -169,7 +207,6 @@ class SignalUiGeometryTest {
     @Test
     void riftBlueprintDoesNotOverlapButtons() {
         // 镇守蓝图(左侧状态列下方,标题 + 3 行)底部不压底部按钮行。
-        // 布局顶与宿主卡共用 HOST_CARD_Y_OFFSET/HOST_CARD_H 推导;按钮行 = footerY。
         int layoutTop = RiftPanelLayout.HOST_CARD_Y_OFFSET + RiftPanelLayout.HOST_CARD_H + 6;
         int blueprintBottom = layoutTop + 12 + 3 * 10; // 标题 + 3 行
         int footerY = RiftPanelLayout.TERMINAL_H - RiftPanelLayout.FOOTER_BOTTOM_OFFSET;
@@ -187,8 +224,6 @@ class SignalUiGeometryTest {
         assertTrue(blueprintEnd <= footerY, "蓝图(" + blueprintEnd + ") 压到底部按钮(" + footerY + ")");
         // 宿主卡(drawHostsAndWarnings 起点 = contentTop + HOST_CARD_Y_OFFSET)不得压住 bars 区
         // (drawBars 从 contentTop + TERMINAL_INSET 起画三组指标,堆高 62 = 22+22+18)。
-        // 此前是两个写死魔数 74/70 的比较,恒真且无引用联动;现在由 RiftPanelLayout.hostCardY 与
-        // drawBars 实际几何推导——HOST_CARD_Y_OFFSET 一旦降到 70 以下,断言会真实变红。
         int hostCardTop = RiftPanelLayout.hostCardY(0); // = HOST_CARD_Y_OFFSET
         int barsBottom = RiftPanelLayout.TERMINAL_INSET + 62;
         assertTrue(hostCardTop >= barsBottom,

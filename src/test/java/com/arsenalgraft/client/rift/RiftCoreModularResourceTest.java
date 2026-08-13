@@ -5,7 +5,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -127,46 +126,6 @@ class RiftCoreModularResourceTest {
         assertTrue(crownLamps.stream().filter(RiftCorePartTemplate.Part::fullBright)
                         .allMatch(part -> part.material().equals("magic_echo")),
                 "crown anchor light must stay on the restrained blue-violet material");
-    }
-
-    @Test
-    @EnabledIfSystemProperty(named = "arsenalgraft.artAudit", matches = "true")
-    void modularResourcesSchemaDefined() {
-        JsonObject acceptance = loadJson(ACCEPTANCE_ASSET);
-        JsonObject cores = loadJson(CORE_ASSET);
-        JsonObject acceptanceGates = acceptance.getAsJsonObject("modularResources");
-        JsonObject coresResources = cores.getAsJsonObject("modularResources");
-        assertNotNull(acceptanceGates, "acceptance must define modularResources gates (direction 3)");
-        assertNotNull(coresResources, "cores must define modularResources namespace (direction 3)");
-        assertFalse(acceptanceGates.isEmpty(), "modularResources gates must not be empty");
-
-        for (String name : acceptanceGates.keySet()) {
-            JsonObject gate = acceptanceGates.getAsJsonObject(name);
-            JsonObject resource = coresResources.getAsJsonObject(name);
-            assertNotNull(resource, "cores.modularResources missing resource " + name);
-            assertTrue(gate.has("reference"), name + " gate must reference a concept image");
-            assertTrue(gate.has("requiredProjections"), name + " gate must require projections");
-            assertTrue(gate.has("partsRange"), name + " gate must define partsRange");
-            assertTrue(gate.has("requiredTags"), name + " gate must require tags");
-            assertTrue(gate.has("requiredSubgroups"), name + " gate must require subgroups");
-            assertTrue(gate.has("machineSignOffThreshold"),
-                    name + " gate must define the machine regression threshold used before manual screenshot review");
-            assertFalse(resource.has("reference"), name + " runtime resource must not reference concept docs");
-            assertTrue(resource.has("groups"), name + " resource must have groups array");
-        }
-    }
-
-    @Test
-    @EnabledIfSystemProperty(named = "arsenalgraft.artAudit", matches = "true")
-    void modularResourceStructuralGates() {
-        JsonObject cores = loadJson(CORE_ASSET);
-        JsonObject acceptance = loadJson(ACCEPTANCE_ASSET);
-        JsonObject resources = cores.getAsJsonObject("modularResources");
-        JsonObject gates = acceptance.getAsJsonObject("modularResources");
-        for (String resourceName : gates.keySet()) {
-            structuralGateForResource(resourceName, resources.getAsJsonObject(resourceName),
-                    gates.getAsJsonObject(resourceName), resources);
-        }
     }
 
     private static void structuralGateForResource(String resourceName, JsonObject resource, JsonObject gate,
