@@ -32,7 +32,9 @@ public final class HealthMetrics {
             int synergyTotal, String synergyDetail,
             double allGini, double meanDps, double maxDps, double minDps,
             String topDpsNames,
-            AmplifierAggregates amplifiers) {
+            AmplifierAggregates amplifiers,
+            double topAmplifierDependence,   // 顶层中攻击乘区 ≥2 的构筑占比(0..1)
+            double nonAmplifierDpsRatio) {   // 顶层最强的非放大器构筑 ÷ 顶层最强 DPS(0..1)
     }
 
     /**
@@ -155,10 +157,27 @@ public final class HealthMetrics {
         }
         // 顶层签名多样性 + 主宰仍用 AoE top(与排序一致)
 
+        // 放大器依赖度:顶层里攻击/施法乘区 ≥2(明显靠放大器堆)的构筑占比。
+        // 100% = 顶层全是放大器堆,其余玩法在顶配 DPS 上无立足之地(垄断信号)。
+        int amplifierDependent = 0;
+        double bestDps = 0, bestNonAmplifierDps = 0;
+        for (BuildEntry entry : top) {
+            double dps = entry.stats().dps();
+            bestDps = Math.max(bestDps, dps);
+            if (entry.stats().amplifier().attackMult() >= 2.0
+                    || entry.stats().amplifier().castMult() >= 2.0) {
+                amplifierDependent++;
+            } else {
+                bestNonAmplifierDps = Math.max(bestNonAmplifierDps, dps);
+            }
+        }
+        double topAmplifierDependence = topCount > 0 ? (double) amplifierDependent / topCount : 0;
+        double nonAmplifierDpsRatio = bestDps > 0 ? bestNonAmplifierDps / bestDps : 1.0;
+
         return new Report(totalBuilds, topCount, topSignatures.size(), String.join(", ", topSignatures),
                 topGini, hasDominantBuild, deadTemplates, synergyReachable, synergies.size(),
                 synergyDetail.toString(), allGini, meanDps, maxDps, minDps, names.toString(),
-                amplifiers);
+                amplifiers, topAmplifierDependence, nonAmplifierDpsRatio);
     }
 
     /** 构筑可读名:签名 + 件数 + AoE DPS。 */

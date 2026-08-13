@@ -103,6 +103,7 @@ class TestGrowthPolicyTest {
             "GameplayLoopStateMachineTest",
             "GripStateSenseBehaviorTest",
             "GripTypeTest",
+            "HealthMetricsTest",
             "HeterograftComponentLogicTest",
             "HexCoreComponentTest",
             "InstalledModificationSerializationTest",

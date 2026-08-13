@@ -44,9 +44,15 @@ public final class CombatSimulatorMain {
 
         List<ModificationTemplate> templates = SimDataLoader.loadTemplates();
         // 等级化展开(深度构筑 §4.3):levelable 模板 → id_lvL 虚拟模板(chipCost×L、
-        // amplifies 按 growth^(L-1) 缩放)。当前 levelable 未落地,expand 恒等返回;
-        // 落地后枚举/决斗/健康度零改动——它们只看见普通模板多重集。
+        // amplifies 按 growth^(L-1) 缩放)。默认关闭——运行时 upgradeModification 未落地,
+        // 玩家拿不到等级放大器,模拟器默认模拟玩家玩得到的游戏;
+        // -PsimLeveled 显式开启设计预演(报告头部会标注)。
         templates = LeveledTemplateFactory.expand(templates);
+        if (Boolean.getBoolean("arsenalgraft.sim.levels")) {
+            System.out.println("[模式] 等级化预演:开启(-PsimLeveled),构筑可含 lv2-5 放大器");
+        } else {
+            System.out.println("[模式] 当前真实:等级化关闭(upgradeModification 未落地),无 lv>1 放大器");
+        }
         SimDataLoader.applySynergies();
         System.out.println("加载模板 " + templates.size() + " 个,协同规则 "
                 + SimDataLoader.synergies().size() + " 条");
@@ -404,7 +410,14 @@ public final class CombatSimulatorMain {
         sb.append("# Arsenal Graft 战斗系统模拟报告\n\n");
         sb.append("> 自动生成（`./gradlew runCombatSimulator`）。数值是模型不是真值——")
           .append("武器伤害/施法 DPS/持续惩罚是假设（见 docs/combat-simulator.md），")
-          .append("真实数字来自代码。用途：评估构筑多样性与平衡健康度，不是直接证明好玩。\n\n");
+          .append("真实数字来自代码。用途：评估构筑多样性与平衡健康度，不是直接证明好玩。\n");
+        sb.append(">\n> 模式：")
+          .append(SimConstants.HEAT_ENABLED ? "HEAT 开（设计意图模型）" : "HEAT 关（当前真实）")
+          .append(" × ")
+          .append(Boolean.getBoolean("arsenalgraft.sim.levels")
+                  ? "等级化预演（-PsimLeveled，构筑可含 lv2-5 放大器）"
+                  : "当前真实（等级化关闭，upgradeModification 未落地）")
+          .append("\n\n");
 
         sb.append("## 一、总览\n\n");
         sb.append("| 指标 | 值 | 解读 |\n|---|---|---|\n");
@@ -444,6 +457,12 @@ public final class CombatSimulatorMain {
           .append(" | 放大器叠乘强度(attack×cast;无放大器=1.0) |\n");
         sb.append("| 强化环检出(采样) | ").append(r.amplifiers().cycleBuilds()).append(" 个构筑")
           .append(" | 跨类强化回边(自环计入),solve 内 δ 衰减收敛 |\n");
+        sb.append("| 顶层放大器依赖度 | ")
+          .append(String.format("%.0f%%", r.topAmplifierDependence() * 100))
+          .append(" | 顶层中攻击/施法乘区≥2 的构筑占比;越高越依赖放大器堆 |\n");
+        sb.append("| 非放大器构筑强度比 | ")
+          .append(String.format("%.0f%%", r.nonAmplifierDpsRatio() * 100))
+          .append(" | 顶层最强的非放大器构筑 ÷ 顶层最强 DPS;越低=垄断越狠 |\n");
         sb.append("\n");
 
         sb.append("## 二、协同种子\n\n").append(r.synergyDetail()).append("\n\n");

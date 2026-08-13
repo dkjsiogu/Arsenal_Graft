@@ -261,8 +261,9 @@ test {
 }
 
 // 战斗模拟器 CLI：枚举合法构筑 + 打桩 DPS 排行 + 决斗胜率 + 健康度报告。
-// 跑：./gradlew runCombatSimulator → build/combat-sim-report.md
-//    ./gradlew runCombatSimulator -PsimNoHeat → 当前 mod 真实(无 heat 惩罚)对比版
+// 跑：./gradlew runCombatSimulator → build/combat-sim-report.md(当前真实:无等级放大器)
+//    ./gradlew runCombatSimulator -PsimNoHeat → 无 heat 惩罚对比版
+//    ./gradlew runCombatSimulator -PsimLeveled → 等级化预演版(upgradeModification 未落地)
 tasks.register('runCombatSimulator', JavaExec) {
     group = 'verification'
     description = 'Runs the combat-system simulator (build enumeration, DPS rankings, duel matrix, health report).'
@@ -271,6 +272,9 @@ tasks.register('runCombatSimulator', JavaExec) {
     systemProperty 'arsenalgraft.projectDir', project.projectDir.absolutePath
     if (project.hasProperty('simNoHeat')) {
         systemProperty 'arsenalgraft.sim.noHeat', 'true'
+    }
+    if (project.hasProperty('simLeveled')) {
+        systemProperty 'arsenalgraft.sim.levels', 'true'
     }
 }
 

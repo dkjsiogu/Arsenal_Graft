@@ -12,9 +12,10 @@ import java.util.List;
  * 它们只看见普通模板多重集(BuildDpsModel.evaluate 对虚拟模板的 amplifies
  * 经 AmplifierSolver 结算,不需要枚举器任何改动)。</p>
  *
- * <p><b>当前为接口占位</b>:levelable 尚未在 {@code ModificationBodyProfile}/
- * {@code ModificationTemplate} 解析落地(核心机制 agent 的 amplifies 落地后,
- * 等级化解析接在其后),因此 {@link #expand} 恒等返回原列表——模拟器行为与现状一致。</p>
+ * <p><b>默认关闭(当前真实)</b>:运行时 {@code upgradeModification} 是未落地 stub,
+ * 玩家在游戏里拿不到 lv&gt;1 放大器——模拟器默认必须模拟玩家玩得到的游戏。
+ * 用 {@code -PsimLeveled} 显式开启等级化预演(设计意图模型,报告会标注),
+ * 与 HEAT 开/关双版本同一哲学:默认 = 现状,开关 = 设计预演。</p>
  *
  * <p>落地时实现要点(与框架 §1.3/§3 对齐):</p>
  * <ul>
@@ -38,6 +39,9 @@ public final class LeveledTemplateFactory {
      * 专精乘区流叠满乘区可到几万;同时 chipCost×L 让"全能流"装不起高级放大器。
      */
     public static List<ModificationTemplate> expand(List<ModificationTemplate> templates) {
+        if (!Boolean.getBoolean("arsenalgraft.sim.levels")) {
+            return templates; // 当前真实:upgradeModification 未落地,玩家拿不到等级放大器
+        }
         List<ModificationTemplate> result = new java.util.ArrayList<>();
         for (ModificationTemplate template : templates) {
             result.add(template);
