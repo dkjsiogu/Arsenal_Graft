@@ -277,6 +277,7 @@ class PlayerBodySignalRuntimeTest {
         );
 
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         double stored = BodyInertiaSignals.movementImpulse(0.4, 35.0);
         BodyMoveEvents.dispatch(BodyContext.detached(network, List.of(flywheel)), stored, "motion");
 
@@ -305,6 +306,7 @@ class PlayerBodySignalRuntimeTest {
         );
 
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         double withoutContract = BodyInertiaSignals.movementImpulse(0.6, 45.0);
         BodyMoveEvents.dispatch(BodyContext.detached(network, List.of(storedOnlyReservoir)),
                 withoutContract, "motion");

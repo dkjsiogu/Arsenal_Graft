@@ -1,0 +1,176 @@
+package com.arsenalgraft.rule;
+
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * 伤害类型层:解析侧的契约 + 数据/翻译一致性。
+ *
+ * <p>运行时行为(真的命中标签、真的绕甲、真的转换类型)需要活的注册表与实体,
+ * 纯 JUnit 造不出 {@code DamageSource},所以那部分由实机 autoshot 验证;
+ * 这里锁住的是"写错了能不能在加载期被拦住"以及"死亡消息有没有漏翻译"。</p>
+ */
+class RuleDamageLayerTest {
+
+    private static final ResourceLocation SOURCE =
+            ResourceLocation.fromNamespaceAndPath("arsenalgraft", "test_organ");
+
+    /** 测试 JVM 的工作目录不是项目根;与 LanguageCoverageTest 用同一个系统属性定位。 */
+    private static final Path ROOT = Path.of(System.getProperty("arsenalgraft.projectDir", ""))
+            .toAbsolutePath();
+    private static final Path DAMAGE_TYPES =
+            ROOT.resolve("src/main/resources/data/arsenalgraft/damage_type");
+    private static final List<String> CUSTOM_TYPES = List.of("kinetic", "arcane", "flesh", "pierce");
+
+    @BeforeAll
+    static void bootstrap() {
+        RuleRegistries.bootstrap();
+    }
+
+    // ==================== 解析契约 ====================
+
+    @Test
+    void damageTriggersParse() {
+        List<BodyRule> rules = parse("""
+                [
+                  { "when": {"damage":"taken"}, "then": [{ "scale_damage": 0.7 }] },
+                  { "when": {"damage":"dealt"}, "then": [{ "armor_pierce": 0.5 }] }
+                ]
+                """);
+
+        assertEquals(RuleTrigger.DamageDirection.TAKEN, rules.get(0).trigger().damage());
+        assertEquals(RuleTrigger.DamageDirection.DEALT, rules.get(1).trigger().damage());
+    }
+
+    @Test
+    void damageTypeConditionAcceptsIdAndTag() {
+        List<BodyRule> rules = parse("""
+                [
+                  { "when": {"damage":"taken"},
+                    "if": { "damage_type": "#minecraft:is_fire" },
+                    "then": [{ "scale_damage": 0.5 }] },
+                  { "when": {"damage":"taken"},
+                    "if": { "damage_type": "arsenalgraft:kinetic" },
+                    "then": [{ "scale_damage": 0.5 }] }
+                ]
+                """);
+
+        assertEquals(2, rules.size());
+    }
+
+    @Test
+    void emptyDamageTypeIsRejected() {
+        assertThrows(RuleParseException.class, () -> parse("""
+                [{ "when": {"damage":"taken"}, "if": {"damage_type": "  "},
+                   "then": [{ "scale_damage": 1 }] }]
+                """));
+    }
+
+    @Test
+    void damageEffectRejectsMalformedTypeId() {
+        RuleParseException error = assertThrows(RuleParseException.class, () -> parse("""
+                [{ "when": {"damage":"dealt"},
+                   "then": [{ "damage": { "type": "NOT A VALID ID", "amount": 3 } }] }]
+                """));
+
+        assertTrue(error.getMessage().contains("不合法"), error.getMessage());
+    }
+
+    @Test
+    void damageEffectRejectsUnknownTarget() {
+        RuleParseException error = assertThrows(RuleParseException.class, () -> parse("""
+                [{ "when": {"damage":"dealt"},
+                   "then": [{ "damage": { "type": "arsenalgraft:kinetic",
+                                          "amount": 3, "target": "bystander" } }] }]
+                """));
+
+        assertTrue(error.getMessage().contains("victim"), error.getMessage());
+    }
+
+    @Test
+    void damageAmountCanBeAnExpression() {
+        // 伤害量也要能从构筑/信号算出来,否则"把蓄能全打出去"这类规则又得写 Java。
+        List<BodyRule> rules = parse("""
+                [{ "when": {"damage":"dealt"},
+                   "then": [{ "damage": { "type": "arsenalgraft:kinetic",
+                                          "amount": {"mul": [{"signal":"stored_impact"}, 1.5]} } }] }]
+                """);
+
+        assertEquals(1, rules.get(0).effects().size());
+    }
+
+    // ==================== 数据 / 翻译一致性 ====================
+
+    @Test
+    void everyCustomDamageTypeHasDataAndDeathMessages() throws IOException {
+        JsonObject en = readJson(ROOT.resolve("src/main/resources/assets/arsenalgraft/lang/en_us.json"));
+        JsonObject zh = readJson(ROOT.resolve("src/main/resources/assets/arsenalgraft/lang/zh_cn.json"));
+
+        for (String name : CUSTOM_TYPES) {
+            Path file = DAMAGE_TYPES.resolve(name + ".json");
+            assertTrue(Files.exists(file), "缺少伤害类型定义: " + file);
+
+            JsonObject definition = readJson(file);
+            assertTrue(definition.has("message_id"), name + " 缺少 message_id");
+            String messageId = definition.get("message_id").getAsString();
+            assertEquals("arsenalgraft." + name, messageId,
+                    name + " 的 message_id 应与文件名一致,否则死亡消息键对不上");
+
+            // 原版死亡消息按 death.attack.<message_id> 与 .player 变体查找,两个都得有翻译。
+            for (String key : List.of("death.attack." + messageId, "death.attack." + messageId + ".player")) {
+                assertTrue(en.has(key), "en_us 缺少死亡消息: " + key);
+                assertTrue(zh.has(key), "zh_cn 缺少死亡消息: " + key);
+            }
+        }
+    }
+
+    @Test
+    void pierceIsInBypassesArmorTag() throws IOException {
+        // armor_pierce 效果的全部实现就是"用 pierce 类型重投",所以这个标签成员关系是它的正确性根基。
+        JsonObject tag = readJson(ROOT.resolve(
+                "src/main/resources/data/minecraft/tags/damage_type/bypasses_armor.json"));
+        List<String> values = tag.getAsJsonArray("values").asList().stream()
+                .map(element -> element.getAsString()).toList();
+
+        assertTrue(values.contains("arsenalgraft:pierce"),
+                "arsenalgraft:pierce 必须在 bypasses_armor 标签里,否则 armor_pierce 不穿甲");
+    }
+
+    @Test
+    void graftDamageTagCoversEveryCustomType() throws IOException {
+        JsonObject tag = readJson(ROOT.resolve(
+                "src/main/resources/data/arsenalgraft/tags/damage_type/graft_damage.json"));
+        List<String> values = tag.getAsJsonArray("values").asList().stream()
+                .map(element -> element.getAsString()).toList();
+
+        for (String name : CUSTOM_TYPES) {
+            assertTrue(values.contains("arsenalgraft:" + name),
+                    "graft_damage 标签漏了 arsenalgraft:" + name);
+        }
+    }
+
+    // ==================== 工具 ====================
+
+    private static JsonObject readJson(Path path) throws IOException {
+        return JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonObject();
+    }
+
+    private static List<BodyRule> parse(String rulesArray) {
+        JsonObject template = new JsonObject();
+        template.add("rules", JsonParser.parseString(rulesArray));
+        return RuleParser.parseRules(SOURCE, template);
+    }
+}

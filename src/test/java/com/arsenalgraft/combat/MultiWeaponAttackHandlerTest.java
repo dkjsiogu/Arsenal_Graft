@@ -61,6 +61,7 @@ class MultiWeaponAttackHandlerTest {
     @Test
     void mechanicalBurstWritesBodySignalsAndConsumesStoredImpact() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork network = new BodySignalNetwork();
         network.addDecayingState(BodySignal.STORED_IMPACT, 2.5, "kinetic_reservoir", "entity:12");
         BodyContext context = BodyContext.detached(network, List.of(mechanicalArmProfile()));
@@ -78,6 +79,7 @@ class MultiWeaponAttackHandlerTest {
     @Test
     void burstWithoutActuatorContractIsLoadBearingNoOp() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork network = new BodySignalNetwork();
         network.addDecayingState(BodySignal.STORED_IMPACT, 2.5, "kinetic_reservoir", "entity:12");
         // No installed profile sources an ATTACK (no secondary_attack output) -> event no-ops.

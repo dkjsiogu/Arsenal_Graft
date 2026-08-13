@@ -15,13 +15,15 @@ class SlotCapacityTest {
 
     @Test
     void headHoldsSingleGraft() {
-        assertEquals(1, SlotCapacity.baseCapacity(SlotType.HEAD));
-        assertEquals(1, SlotCapacity.effectiveCapacity(SlotType.HEAD, List.of()));
+        // 30 件大构筑目标:HEAD 基础 3(原 1)。
+        assertEquals(3, SlotCapacity.baseCapacity(SlotType.HEAD));
+        assertEquals(3, SlotCapacity.effectiveCapacity(SlotType.HEAD, List.of()));
     }
 
     @Test
     void handsHoldTwoByDefault() {
-        assertEquals(2, SlotCapacity.baseCapacity(SlotType.HAND));
+        // 30 件大构筑目标:HAND 基础 6(原 2)。
+        assertEquals(6, SlotCapacity.baseCapacity(SlotType.HAND));
     }
 
     @Test
@@ -29,8 +31,9 @@ class SlotCapacityTest {
         ModificationTemplate sixArms = template("heterograft_six_arms",
                 Map.of(SlotType.HAND, 4));
 
-        assertEquals(6, SlotCapacity.effectiveCapacity(SlotType.HAND, List.of(sixArms)));
-        assertEquals(2, SlotCapacity.effectiveCapacity(SlotType.CHEST, List.of(sixArms)));
+        // 30 件大构筑目标:HAND 基础 6 + 六臂 4 = 10(原 2+4=6)。
+        assertEquals(10, SlotCapacity.effectiveCapacity(SlotType.HAND, List.of(sixArms)));
+        assertEquals(5, SlotCapacity.effectiveCapacity(SlotType.CHEST, List.of(sixArms)));
     }
 
     @Test
@@ -43,7 +46,7 @@ class SlotCapacityTest {
         ModificationTemplate sixArms = template("a", Map.of(SlotType.HAND, 4));
         ModificationTemplate phantomGrip = template("b", Map.of(SlotType.HAND, 2));
 
-        assertEquals(8, SlotCapacity.effectiveCapacity(SlotType.HAND, List.of(sixArms, phantomGrip)));
+        assertEquals(12, SlotCapacity.effectiveCapacity(SlotType.HAND, List.of(sixArms, phantomGrip)));
     }
 
     private static ModificationTemplate template(String path, Map<SlotType, Integer> expands) {

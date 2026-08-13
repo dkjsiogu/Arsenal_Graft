@@ -29,6 +29,9 @@ public final class CombatSimulatorMain {
     /** top-K 保留条数(报告只用 TOP_PERCENT,但多留余量看分布)。 */
     private static final int TOP_K = 2000;
 
+    /** 采样枚举上限:30 件×72 模板空间 ~10^20,采样前 300 万即均匀代表生态。 */
+    private static final long MAX_SAMPLED_BUILDS = 1_000_000L;
+
     /** 全量 DPS 采样步长(Gini/均值用,不必全存)。 */
     private static final int SAMPLE_EVERY = 50;
 
@@ -40,6 +43,10 @@ public final class CombatSimulatorMain {
         McBootstrap.ensureBootstrap();
 
         List<ModificationTemplate> templates = SimDataLoader.loadTemplates();
+        // 等级化展开(深度构筑 §4.3):levelable 模板 → id_lvL 虚拟模板(chipCost×L、
+        // amplifies 按 growth^(L-1) 缩放)。当前 levelable 未落地,expand 恒等返回;
+        // 落地后枚举/决斗/健康度零改动——它们只看见普通模板多重集。
+        templates = LeveledTemplateFactory.expand(templates);
         SimDataLoader.applySynergies();
         System.out.println("加载模板 " + templates.size() + " 个,协同规则 "
                 + SimDataLoader.synergies().size() + " 条");
@@ -63,13 +70,17 @@ public final class CombatSimulatorMain {
         PriorityQueue<BuildEntry> singleTopHeap = new PriorityQueue<>(
                 Comparator.comparingDouble((BuildEntry e) -> e.stats().dps()));
         // 决斗代表 reservoir：全量均匀采样,覆盖坦克/纯施法/玻璃炮等非顶尖构筑
-        List<BuildStats> duelReservoir = new ArrayList<>();
+        List<BuildEntry> duelReservoir = new ArrayList<>();
         java.util.Random rnd = new java.util.Random(SimConstants.DUEL_RESERVOIR_SEED);
         long[] reservoirCount = {0};
         List<Double> dpsSample = new ArrayList<>();
+        // 放大器生态采样(深度构筑 §4 报告项):与 dpsSample 同节奏,统计渗透/乘区/环。
+        List<Double> ampMultSample = new ArrayList<>();
+        long[] ampBuilds = {0}, ampEntries = {0}, ampCycles = {0};
         long[] count = {0};
         BuildEnumerator enumerator = new BuildEnumerator(templates);
-        enumerator.forEachBuild(build -> {
+        // 30 件 × 72 模板合法空间 ~10^20,全量遍历跑不完 → 采样前 N 个(DFS 前段已跨槽位多样)。
+        enumerator.forEachBuildSampled(build -> {
             // 芯片预算:超出玩家可负担的 graft 总成本,构筑不合法(真实稀缺,非惩罚)。
             // 此前忽略 chipCost,全堆 10 件免费 → 决斗 96% 碾压;预算下必须择优。
             if (chipCost(build) > SimConstants.CHIP_BUDGET) {
@@ -79,6 +90,15 @@ public final class CombatSimulatorMain {
             BuildStats stats = BuildDpsModel.evaluate(build);
             if (count[0] % SAMPLE_EVERY == 0) {
                 dpsSample.add(stats.dps());
+                var amp = stats.amplifier();
+                ampMultSample.add(amp.totalMult());
+                if (amp.entryCount() > 0) {
+                    ampBuilds[0]++;
+                }
+                ampEntries[0] += amp.entryCount();
+                if (amp.cycle()) {
+                    ampCycles[0]++;
+                }
             }
             aoeTopHeap.add(new BuildEntry(build, stats));
             singleTopHeap.add(new BuildEntry(build, stats));
@@ -90,12 +110,13 @@ public final class CombatSimulatorMain {
             }
             // reservoir:第 n 个构筑以 RES/n 概率进池(替换随机槽)
             long n = reservoirCount[0]++;
+            BuildEntry entry = new BuildEntry(build, stats);
             if (n < SimConstants.DUEL_RESERVOIR_SIZE) {
-                duelReservoir.add(stats);
+                duelReservoir.add(entry);
             } else if (rnd.nextInt((int) n + 1) < SimConstants.DUEL_RESERVOIR_SIZE) {
-                duelReservoir.set(rnd.nextInt(SimConstants.DUEL_RESERVOIR_SIZE), stats);
+                duelReservoir.set(rnd.nextInt(SimConstants.DUEL_RESERVOIR_SIZE), entry);
             }
-        });
+        }, MAX_SAMPLED_BUILDS);
         long totalBuilds = count[0];
         System.out.println("合法构筑总数: " + totalBuilds);
 
@@ -106,23 +127,37 @@ public final class CombatSimulatorMain {
 
         // 2) 决斗胜率矩阵(代表构筑:reservoir 池先剔除地板构筑,再画像多样化工挑 K)
         double floorDps = median(dpsSample) * SimConstants.DUEL_FLOOR_MULTIPLIER;
-        List<BuildStats> viableReservoir = duelViable(duelReservoir, floorDps);
+        List<BuildEntry> viableReservoir = duelViable(duelReservoir, floorDps);
         System.out.printf("决斗 reservoir 池 %d 个,剔除地板后 %d 个(DPS≥%.0f),reservoir 均值 %.0f 中位 %.0f 最大 %.0f%n",
                 duelReservoir.size(), viableReservoir.size(), floorDps,
                 dpsSample.stream().mapToDouble(Double::doubleValue).average().orElse(0),
                 median(dpsSample),
                 dpsSample.stream().mapToDouble(Double::doubleValue).max().orElse(0));
-        List<BuildStats> duelBuilds = sampleDuelBuilds(viableReservoir);
+        List<BuildEntry> duelBuilds = sampleDuelBuilds(viableReservoir);
         System.out.println("决斗代表构筑: " + duelBuilds.size() + " 个");
-        double[][] winMatrix = DuelSimulator.winMatrix(duelBuilds);
+        double[][] winMatrix = DuelSimulator.winMatrix(
+                duelBuilds.stream().map(BuildEntry::stats).toList());
 
         // 3) 健康度报告(死模板用两 top 并集判定)
+        HealthMetrics.AmplifierAggregates ampAgg = new HealthMetrics.AmplifierAggregates(
+                ampBuilds[0], ampMultSample.size(), ampEntries[0],
+                ampMultSample.stream().mapToDouble(Double::doubleValue).average().orElse(1.0),
+                ampMultSample.stream().mapToDouble(Double::doubleValue).max().orElse(1.0),
+                ampCycles[0]);
         Report report = HealthMetrics.compute(
                 (int) totalBuilds, aoeTopEntries, singleTopEntries,
-                templates, SimDataLoader.synergies(), dpsSample);
+                templates, SimDataLoader.synergies(), dpsSample, ampAgg);
 
         // 4) 输出(HEAT 关 = noheat 版写独立文件,避免两版互相覆盖)
         String md = renderMarkdown(report, duelBuilds, winMatrix);
+        System.out.println("=== 决斗主宰模板清单 ===");
+        for (int a = 0; a < duelBuilds.size(); a++) {
+            double avgWin = averageWin(winMatrix, a);
+            if (avgWin > 0.65) {
+                System.out.println("主宰[" + a + "] 胜率" + String.format("%.0f%%", avgWin * 100)
+                        + " 模板: " + templateIds(duelBuilds.get(a)));
+            }
+        }
         String file = SimConstants.HEAT_ENABLED
                 ? "combat-sim-report.md" : "combat-sim-report-noheat.md";
         Path out = Path.of(System.getProperty("arsenalgraft.projectDir", ""),
@@ -133,11 +168,11 @@ public final class CombatSimulatorMain {
     }
 
     /** 剔除地板构筑(DPS < floor 的残废组法/半成品,只会被全堆流无脑碾压,稀释克制关系)。 */
-    private static List<BuildStats> duelViable(List<BuildStats> pool, double floorDps) {
-        List<BuildStats> viable = new ArrayList<>();
-        for (BuildStats s : pool) {
-            if (s.dps() >= floorDps) {
-                viable.add(s);
+    private static List<BuildEntry> duelViable(List<BuildEntry> pool, double floorDps) {
+        List<BuildEntry> viable = new ArrayList<>();
+        for (BuildEntry entry : pool) {
+            if (entry.stats().dps() >= floorDps) {
+                viable.add(entry);
             }
         }
         return viable;
@@ -148,7 +183,7 @@ public final class CombatSimulatorMain {
      * 每轮取与已选集合画像距离最小的未选构筑,贪心选最"远"的,让坦克/玻璃炮/
      * 纯施法都有代表,测得出克制关系而非全堆变体互殴。
      */
-    private static List<BuildStats> sampleDuelBuilds(List<BuildStats> pool) {
+    private static List<BuildEntry> sampleDuelBuilds(List<BuildEntry> pool) {
         if (pool.size() <= 2) {
             return pool;
         }
@@ -157,14 +192,14 @@ public final class CombatSimulatorMain {
             return pool;
         }
         // 锚点 = 两端极端(DPS 最高 / eHP 最高),避免全挤在中间
-        List<BuildStats> result = new ArrayList<>();
-        BuildStats maxDps = pool.get(0), maxEhp = pool.get(0);
-        for (BuildStats s : pool) {
-            if (s.dps() > maxDps.dps()) {
-                maxDps = s;
+        List<BuildEntry> result = new ArrayList<>();
+        BuildEntry maxDps = pool.get(0), maxEhp = pool.get(0);
+        for (BuildEntry entry : pool) {
+            if (entry.stats().dps() > maxDps.stats().dps()) {
+                maxDps = entry;
             }
-            if (s.ehp() > maxEhp.ehp()) {
-                maxEhp = s;
+            if (entry.stats().ehp() > maxEhp.stats().ehp()) {
+                maxEhp = entry;
             }
         }
         result.add(maxDps);
@@ -181,8 +216,8 @@ public final class CombatSimulatorMain {
                     continue;
                 }
                 double minDist = Double.MAX_VALUE;
-                for (BuildStats s : result) {
-                    minDist = Math.min(minDist, portraitDist(pool.get(i), s));
+                for (BuildEntry entry : result) {
+                    minDist = Math.min(minDist, portraitDist(pool.get(i).stats(), entry.stats()));
                 }
                 if (minDist > bestMinDist) {
                     bestMinDist = minDist;
@@ -290,11 +325,14 @@ public final class CombatSimulatorMain {
                 stats.meleeDps(), stats.spellDps(), stats.burstDps(),
                 stats.dps(), stats.aoeDps(), (int) stats.targets(), stats.ehp(),
                 stats.armor(), stats.healHps(), stats.shieldHps(), stats.flows());
+        System.out.printf("  amplifier: attack x%.2f cast x%.2f entries=%d cycle=%s%n",
+                stats.amplifier().attackMult(), stats.amplifier().castMult(),
+                stats.amplifier().entryCount(), stats.amplifier().cycle() ? "yes" : "no");
         System.out.println("  signature: " + stats.signature());
     }
 
     /** 控制台 ASCII 摘要(避免 Windows 控制台 GBK 中文乱码;完整中文报告看文件)。 */
-    private static String renderAsciiSummary(Report r, List<BuildStats> duelBuilds) {
+    private static String renderAsciiSummary(Report r, List<BuildEntry> duelBuilds) {
         StringBuilder sb = new StringBuilder();
         sb.append("=== COMBAT SIM SUMMARY ===\n");
         sb.append("total builds        : ").append(r.totalBuilds()).append("\n");
@@ -311,21 +349,45 @@ public final class CombatSimulatorMain {
           .append(r.synergyTotal()).append("\n");
         sb.append("dead templates      : ").append(r.deadTemplates().size()).append(" -> ")
           .append(String.join(",", r.deadTemplates())).append("\n");
+        sb.append("amplifier builds    : ").append(r.amplifiers().amplifierBuilds()).append("/")
+          .append(r.amplifiers().sampledBuilds())
+          .append(String.format(" (%.1f%%)", r.amplifiers().amplifierBuildRatio() * 100))
+          .append(", entries=").append(r.amplifiers().amplifierEntries())
+          .append(String.format(", totalMult mean=%.2f max=%.2f", r.amplifiers().totalMultMean(),
+                  r.amplifiers().totalMultMax()))
+          .append(", cycle builds=").append(r.amplifiers().cycleBuilds()).append("\n");
         sb.append("duel sample size    : ").append(duelBuilds.size()).append("\n");
         return sb.toString();
     }
 
-    private static String renderMarkdown(Report r, List<BuildStats> duelBuilds, double[][] winMatrix) {
+    /** 一个决斗代表对全体的平均胜率。 */
+    private static double averageWin(double[][] winMatrix, int a) {
+        double sum = 0;
+        for (int b = 0; b < winMatrix.length; b++) {
+            if (a != b) {
+                sum += winMatrix[a][b];
+            }
+        }
+        return winMatrix.length > 1 ? sum / (winMatrix.length - 1) : 0.5;
+    }
+
+    /** 一个构筑的模板 id 清单(逗号连接),让报告能看到"最强到底装了什么"。 */
+    private static String templateIds(BuildEntry entry) {
+        StringBuilder sb = new StringBuilder();
+        for (ModificationTemplate template : entry.build()) {
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            sb.append(template.getId().getPath());
+        }
+        return sb.toString();
+    }
+
+    private static String renderMarkdown(Report r, List<BuildEntry> duelBuilds, double[][] winMatrix) {
         // 决斗主宰检测:某构筑对全体代表平均胜率 >65% = 对战主宰
         double[] duelAvgWin = new double[duelBuilds.size()];
         for (int a = 0; a < duelBuilds.size(); a++) {
-            double sum = 0;
-            for (int b = 0; b < duelBuilds.size(); b++) {
-                if (a != b) {
-                    sum += winMatrix[a][b];
-                }
-            }
-            duelAvgWin[a] = duelBuilds.size() > 1 ? sum / (duelBuilds.size() - 1) : 0.5;
+            duelAvgWin[a] = averageWin(winMatrix, a);
         }
         int best = 0, worst = 0;
         for (int a = 0; a < duelBuilds.size(); a++) {
@@ -367,6 +429,21 @@ public final class CombatSimulatorMain {
           .append(" | 落差大=死区多 |\n");
         sb.append("| 协同种子可达 | ").append(r.synergyReachable()).append("/").append(r.synergyTotal())
           .append(" | ").append(r.synergyReachable() == r.synergyTotal() ? "全部可达" : "有不可达,排查").append(" |\n");
+        sb.append("| 含放大器构筑(采样) | ")
+          .append(String.format("%.1f%%", r.amplifiers().amplifierBuildRatio() * 100)).append(" (")
+          .append(r.amplifiers().amplifierBuilds()).append("/").append(r.amplifiers().sampledBuilds())
+          .append(") | 深度构筑渗透率 |\n");
+        sb.append("| 放大器条目数(采样) | ").append(r.amplifiers().amplifierEntries())
+          .append(" | 平均每构筑 ")
+          .append(String.format("%.2f", r.amplifiers().sampledBuilds() > 0
+                  ? (double) r.amplifiers().amplifierEntries() / r.amplifiers().sampledBuilds() : 0))
+          .append(" 条 |\n");
+        sb.append("| 总乘区分布(采样) | 均值 ")
+          .append(String.format("%.2f", r.amplifiers().totalMultMean())).append(" / 最大 ")
+          .append(String.format("%.2f", r.amplifiers().totalMultMax()))
+          .append(" | 放大器叠乘强度(attack×cast;无放大器=1.0) |\n");
+        sb.append("| 强化环检出(采样) | ").append(r.amplifiers().cycleBuilds()).append(" 个构筑")
+          .append(" | 跨类强化回边(自环计入),solve 内 δ 衰减收敛 |\n");
         sb.append("\n");
 
         sb.append("## 二、协同种子\n\n").append(r.synergyDetail()).append("\n\n");
@@ -391,22 +468,24 @@ public final class CombatSimulatorMain {
         }
         sb.append("```\n");
 
-        sb.append("\n**代表构筑清单**(索引 → 构筑):\n\n");
+        sb.append("\n**代表构筑清单**(索引 → 构筑 → 模板):\n\n");
         for (int a = 0; a < duelBuilds.size(); a++) {
-            sb.append(String.format("`%2d` %s (平均胜率 %.0f%%)\n\n",
-                    a, duelBuilds.get(a).signature(), duelAvgWin[a] * 100));
+            sb.append(String.format("`%2d` %s (平均胜率 %.0f%%)\n    `%s`\n\n",
+                    a, duelBuilds.get(a).stats().signature(), duelAvgWin[a] * 100,
+                    templateIds(duelBuilds.get(a))));
         }
 
         sb.append("\n**决斗主宰检测**: ");
         if (hasDuelDominance) {
             sb.append(String.format("⚠️ 有——`%d` %s 对全体代表平均胜率 %.0f%%(>65%%)%n",
-                    best, duelBuilds.get(best).signature(), duelAvgWin[best] * 100));
+                    best, duelBuilds.get(best).stats().signature(), duelAvgWin[best] * 100));
+            sb.append(String.format("    模板: `%s`%n", templateIds(duelBuilds.get(best))));
         } else {
             sb.append(String.format("无——最强代表 `%d` %s 平均胜率 %.0f%%%n",
-                    best, duelBuilds.get(best).signature(), duelAvgWin[best] * 100));
+                    best, duelBuilds.get(best).stats().signature(), duelAvgWin[best] * 100));
         }
         sb.append(String.format("最弱代表 `%d` %s 平均胜率 %.0f%%%n%n",
-                worst, duelBuilds.get(worst).signature(), duelAvgWin[worst] * 100));
+                worst, duelBuilds.get(worst).stats().signature(), duelAvgWin[worst] * 100));
         return sb.toString();
     }
 }

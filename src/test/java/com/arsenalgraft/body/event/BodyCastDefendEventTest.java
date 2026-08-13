@@ -37,6 +37,7 @@ class BodyCastDefendEventTest {
     @Test
     void castWithCasterContractEmitsRequestThenSignatureAndPressure() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork net = new BodySignalNetwork();
         BodyContext ctx = BodyContext.detached(net, List.of(voidAspect()));
 
@@ -52,6 +53,7 @@ class BodyCastDefendEventTest {
     @Test
     void castWithoutCasterContractIsLoadBearingNoOp() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork net = new BodySignalNetwork();
         BodyContext ctx = BodyContext.detached(net, List.of()); // no caster installed
 
@@ -66,6 +68,7 @@ class BodyCastDefendEventTest {
     @Test
     void echoChamberEchoesSignatureOnResolve() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork net = new BodySignalNetwork();
         ModificationBodyProfile echo = profile(BodyRoute.MAGIC, BodyOrganRole.RESERVOIR,
                 List.of(BodySignal.SPELL_SIGNATURE),
@@ -81,6 +84,7 @@ class BodyCastDefendEventTest {
     @Test
     void defendWithShieldAbsorbsAndReservoirStores() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork net = new BodySignalNetwork();
         ModificationBodyProfile shield = profile(BodyRoute.MECHANICAL, BodyOrganRole.ACTUATOR,
                 List.of(BodySignal.INCOMING_PROJECTILE),
@@ -101,6 +105,7 @@ class BodyCastDefendEventTest {
     @Test
     void defendWithoutShieldDoesNotAbsorb() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork net = new BodySignalNetwork();
         BodyContext ctx = BodyContext.detached(net, List.of()); // no shield
 
@@ -117,6 +122,7 @@ class BodyCastDefendEventTest {
     @Test
     void resolveWithZeroCastsDoesNotEchoStaleSignature() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork net = new BodySignalNetwork();
         ModificationBodyProfile echo = profile(BodyRoute.MAGIC, BodyOrganRole.RESERVOIR,
                 List.of(BodySignal.SPELL_SIGNATURE),
@@ -138,6 +144,7 @@ class BodyCastDefendEventTest {
     @Test
     void sameTickSecondDefendDoesNotDoubleStoreFirstAbsorption() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork net = new BodySignalNetwork();
         ModificationBodyProfile shield = profile(BodyRoute.MECHANICAL, BodyOrganRole.ACTUATOR,
                 List.of(BodySignal.INCOMING_PROJECTILE),
@@ -165,6 +172,7 @@ class BodyCastDefendEventTest {
     @Test
     void meleeDefendBudgetFollowsCombatTuningCap() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork net = new BodySignalNetwork();
         ModificationBodyProfile shield = profile(BodyRoute.MECHANICAL, BodyOrganRole.ACTUATOR,
                 List.of(BodySignal.INCOMING_ATTACK),
@@ -205,6 +213,7 @@ class BodyCastDefendEventTest {
     @Test
     void moveWithoutFlywheelSourcesButProducesNoStoredImpact() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork net = new BodySignalNetwork();
 
         BodyEvent event = BodyMoveEvents.dispatch(BodyContext.detached(net, List.of()), 0.535D, "motion");
@@ -217,6 +226,7 @@ class BodyCastDefendEventTest {
     @Test
     void moveWithFlywheelContractStoresImpactAndHeat() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork net = new BodySignalNetwork();
         ModificationBodyProfile flywheel = profile(BodyRoute.MECHANICAL, BodyOrganRole.RESERVOIR,
                 List.of(BodySignal.ATTACK_REQUEST, BodySignal.PARRY_REQUEST, BodySignal.FREE_LIMB),
@@ -234,6 +244,7 @@ class BodyCastDefendEventTest {
     @Test
     void zeroMagnitudeMoveIsLoadBearingNoOp() {
         BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
         BodySignalNetwork net = new BodySignalNetwork();
 
         BodyEvent event = BodyMoveEvents.dispatch(BodyContext.detached(net, List.of()), 0.0D, "motion");

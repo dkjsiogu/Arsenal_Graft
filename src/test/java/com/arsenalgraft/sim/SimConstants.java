@@ -24,8 +24,25 @@ public final class SimConstants {
     /** combat_intelligence 的 auto_attack 多武器并发利用率（冷却≥90% 全挥）。 */
     public static final double AUTO_MULTIWEAPON_UTILIZATION = 0.9;
 
-    /** 假设：每通道施法 DPS 基数（Iron's Spells 施法伤害本地无值）。 */
-    public static final double SPELL_DPS_PER_CHANNEL = 12.0;
+    /** 流利用率物理衰减率（评审团数值流杠杆①）：util_eff = util0/(1+rate×(flows−1))。 */
+    public static final double FLOW_DIMINISHING_RATE = 0.25;
+
+    /** 协同集中度封顶衰减率（杠杆②）：第 k 个协同的乘区按 0.85^(k−1) 衰减（amount 降序）。 */
+    public static final double SYNERGY_DIMINISHING_RATE = 0.85;
+
+    /** 髓鞘凝缩（assimilated_myelin）：内腔每空一格 +10% 攻速。 */
+    public static final double MYELIN_SPEED_PER_EMPTY = 0.10;
+    public static final int INTERNAL_CAPACITY = 5;
+
+    /**
+     * 铁魔法真实魔法经济（源码校准，irons-spells-n-spellbooks 1.21.1-3.16.1）：
+     * MAX_MANA 默认 100，恢复 = 每 10 tick（MANA_REGEN_TICKS）回 maxMana×mana_regen(1.0)×0.01×1.0
+     * = 2 mana/秒。代表法术满级 5：魔法飞弹（力量12 伤害6 瞬发 18mana → 9s/发 → 0.67 DPS）、
+     * 闪电箭（力量10 75mana → 37.5s/发 → 0.27 DPS）、火球（力量5 2s施法 120mana 冷却25s → 25s/发 → 0.2 DPS）。
+     * 铁魔法是"爆发资源制"不是持续 DPS——mana 是瓶颈。此前 SPELL_DPS_PER_CHANNEL=12 是拍脑袋，
+     * 把魔法高估 17-60 倍。真实施法 DPS 由 mana 恢复率(2/s)和法术 mana 成本共同决定。
+     */
+    public static final double SPELL_DPS_PER_CHANNEL = 0.5;
 
     /** 假设：每个超限法术等级带来的通道 DPS 加成比例（echo_chamber +1 级 → +15%）。 */
     public static final double SPELL_LEVEL_DPS_SCALE = 0.15;
@@ -95,6 +112,9 @@ public final class SimConstants {
     public static final double SHIELD_ABSORB = 16.0;
     public static final double SHIELD_COOLDOWN_SECONDS = 15.0;
 
+    /** 护盾技能单场决斗最多使用次数(真实:冷却限制,不是无限每秒)。 */
+    public static final int SHIELD_USES_MAX = 8;
+
     /** 决斗采样构筑数 K（跨原型 + DPS 分层）。 */
     public static final int DUEL_SAMPLE_SIZE = 64;
 
@@ -122,11 +142,23 @@ public final class SimConstants {
     /** 决斗限时（tick，超过判平局，防止自愈 > 输出导致的永不击杀退化）。 */
     public static final int DUEL_TIME_LIMIT_TICKS = 2400;
 
-    /** 决斗胜率 sigmoid 陡度（tick 差除以此值；小=接近五五开，大=接近 0/1）。 */
-    public static final double DUEL_SIGMOID_SCALE = 15.0;
+    /** 决斗开局爆发窗口(tick):攻方乘区集中度在该窗口内放大 DPS——专精流克制全能流的模型化。 */
+    public static final int DUEL_BURST_WINDOW_TICKS = 1200;
 
-    /** 最大安装件数（全局上限，PlayerModificationData 默认）。 */
-    public static final int MAX_INSTALLS = 10;
+    /**
+     * 决斗胜率的决定性指数 k(比值模型):{@code p = 1/(1 + (attTtk/defTtk)^k)}。
+     *
+     * <p>取代了此前的绝对 tick 差 sigmoid。差值模型是**尺度相关**的:它假设 ttk 在几十 tick
+     * 量级,一旦构筑内容改变导致 DPS 整体缩放,同一个绝对尺度就会把所有对局压成必胜/必败,
+     * "决斗主宰"警告随之常亮而失去信息量。比值模型尺度无关——整体 DPS 缩放 10 倍不改变任何
+     * 一对构筑的胜率。</p>
+     *
+     * <p>k=1.5:ttk 相同 → 0.5;快一倍 → 0.74;快四倍 → 0.89;快十倍 → 0.97。</p>
+     */
+    public static final double DUEL_DECISIVENESS = 1.5;
+
+    /** 最大安装件数（全局上限，PlayerModificationData 默认）。30 件大构筑目标。 */
+    public static final int MAX_INSTALLS = 30;
 
     // ============ 芯片预算（建模假设，修复"忽略成本→全堆碾压"缺口） ============
 
@@ -137,5 +169,39 @@ public final class SimConstants {
      * 命令行用 -Darsenalgraft.sim.noChipBudget=true 关掉（回到无预算现状对照）。
      */
     public static final double CHIP_BUDGET = !Boolean.getBoolean("arsenalgraft.sim.noChipBudget")
-            ? 10.0 : Double.MAX_VALUE;
+            ? 30.0 : Double.MAX_VALUE;
+
+    // ============ 放大器 / 等级化(深度构筑,见 docs/deep-build-framework.md §1.1/§3) ============
+
+    /**
+     * 放大器求解深度衰减 δ:第 d 轮强化强度 ×0.6。r·δ < 1 保证任意强化环收敛
+     * (压缩映射)——这是防失控的数学根,不是拍脑袋。
+     */
+    public static final double AMP_DEPTH_DECAY = 0.6;
+
+    /** 放大器求解最大迭代深度(框架 §3 求解层,默认 4)。 */
+    public static final int AMP_MAX_DEPTH = 4;
+
+    /** 放大器单条目速率上界 rate ∈ (0, 1.0](JSON 层校验)。 */
+    public static final double AMP_RATE_MAX = 1.0;
+
+    /** 类目乘区封顶 M_K ≤ 20.0(框架 §3 封顶层)。 */
+    public static final double AMP_CLASS_CAP = 20.0;
+
+    /** 事件乘区封顶(总线结算)≤ 256.0(框架 §3 封顶层)。 */
+    public static final double AMP_EVENT_CAP = 256.0;
+
+    /** 器官最高等级 maxLevel ≤ 5(框架 §1.3/§3 封顶层)。 */
+    public static final int AMP_LEVEL_MAX = 5;
+
+    /** 等级化默认成长倍率 growth(每级 amplifies 速率 ×growth;待 levelable 落地后由 JSON 提供)。 */
+    public static final double AMP_LEVEL_GROWTH_DEFAULT = 1.5;
+
+    /**
+     * 模拟器结算的总线类目(框架 §2):近战在 ATTACK 结算、施法在 CAST 结算,
+     * stored_impact 是 ATTACK 的 bonus 路径。内置总线类目按类目名直接结算;
+     * kinetic/arcane/flesh 等主题类目经 {@code AmplifierClassRegistry}(amplifier_classes.json
+     * 同构)按 buses 映射到总线——与运行时 amp_multiplier 表达式同一套命中规则。
+     */
+    public static final java.util.Set<String> AMP_BUILTIN_BUSES = java.util.Set.of("attack", "cast");
 }

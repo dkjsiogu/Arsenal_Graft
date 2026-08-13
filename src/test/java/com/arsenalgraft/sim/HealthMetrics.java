@@ -31,7 +31,37 @@ public final class HealthMetrics {
             List<String> deadTemplates, int synergyReachable,
             int synergyTotal, String synergyDetail,
             double allGini, double meanDps, double maxDps, double minDps,
-            String topDpsNames) {
+            String topDpsNames,
+            AmplifierAggregates amplifiers) {
+    }
+
+    /**
+     * 放大器生态聚合(深度构筑框架 §4 报告项):采样构筑中的放大器渗透/乘区分布/环检出。
+     * 全部来自枚举采样(BuildDpsModel.evaluate 的 AmplifierStats),不直接触模板数据。
+     */
+    public record AmplifierAggregates(
+            long amplifierBuilds,   // 采样中含放大器的构筑数
+            long sampledBuilds,     // 采样构筑总数
+            long amplifierEntries,  // 采样中放大器条目总数
+            double totalMultMean,   // 采样总乘区均值(attack×cast;无放大器 = 1.0)
+            double totalMultMax,    // 采样总乘区最大
+            long cycleBuilds) {     // 采样中含强化环的构筑数
+
+        public boolean hasAmplifiers() {
+            return amplifierBuilds > 0;
+        }
+
+        /** 含放大器构筑占比(0..1)。 */
+        public double amplifierBuildRatio() {
+            return sampledBuilds > 0 ? (double) amplifierBuilds / sampledBuilds : 0;
+        }
+
+        /** 环检出构筑占比(0..1)。 */
+        public double cycleBuildRatio() {
+            return sampledBuilds > 0 ? (double) cycleBuilds / sampledBuilds : 0;
+        }
+
+        public static final AmplifierAggregates NONE = new AmplifierAggregates(0, 0, 0, 1.0, 1.0, 0);
     }
 
     /**
@@ -43,7 +73,8 @@ public final class HealthMetrics {
                                  List<BuildEntry> singleTopEntries,
                                  List<ModificationTemplate> allTemplates,
                                  List<SynergyRule> synergies,
-                                 List<Double> dpsSample) {
+                                 List<Double> dpsSample,
+                                 AmplifierAggregates amplifiers) {
         // 顶层用绝对 top-N(TOP_BUILDS,默认 500)——5% 会稀释成十万级,几乎必全覆盖死模板
         int topCount = (int) Math.min(aoeTopEntries.size(),
                 Math.min(SimConstants.TOP_BUILDS, Math.max(1, Math.round(totalBuilds * SimConstants.TOP_PERCENT))));
@@ -126,7 +157,8 @@ public final class HealthMetrics {
 
         return new Report(totalBuilds, topCount, topSignatures.size(), String.join(", ", topSignatures),
                 topGini, hasDominantBuild, deadTemplates, synergyReachable, synergies.size(),
-                synergyDetail.toString(), allGini, meanDps, maxDps, minDps, names.toString());
+                synergyDetail.toString(), allGini, meanDps, maxDps, minDps, names.toString(),
+                amplifiers);
     }
 
     /** 构筑可读名:签名 + 件数 + AoE DPS。 */

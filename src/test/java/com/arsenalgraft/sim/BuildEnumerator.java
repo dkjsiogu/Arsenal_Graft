@@ -43,6 +43,45 @@ public final class BuildEnumerator {
         dfs(0, SimConstants.MAX_INSTALLS, SlotCapacity.baseCapacity(SlotType.HAND), build, consumer);
     }
 
+    /**
+     * 随机采样:直接随机挑模板填构筑,生成 maxBuilds 个,跳过 DFS。
+     * 30 件 × 72 模板的合法空间是天文数字(约 10^20),DFS 全量遍历跑不完;
+     * 随机采样从合法空间均匀抽点,是唯一可行路径。
+     */
+    public void forEachBuildSampled(Consumer<List<ModificationTemplate>> consumer, long maxBuilds) {
+        List<ModificationTemplate> all = new ArrayList<>();
+        for (List<ModificationTemplate> list : bySlot.values()) {
+            all.addAll(list);
+        }
+        if (all.isEmpty()) {
+            return;
+        }
+        java.util.Random rnd = new java.util.Random(SimConstants.DUEL_RESERVOIR_SEED);
+        int budget = (int) SimConstants.CHIP_BUDGET;
+        for (long i = 0; i < maxBuilds; i++) {
+            List<ModificationTemplate> build = new ArrayList<>();
+            int spent = 0;
+            int maxInstalls = SimConstants.MAX_INSTALLS;
+            // 随机挑模板直到填满或预算耗尽;每模板 maxInstallCount 约束。
+            while (build.size() < maxInstalls) {
+                ModificationTemplate template = all.get(rnd.nextInt(all.size()));
+                int cost = template.getChipCost();
+                if (spent + cost > budget) {
+                    break;
+                }
+                long sameCount = build.stream().filter(t -> t.getId().equals(template.getId())).count();
+                if (sameCount >= template.getMaxInstallCount()) {
+                    continue;
+                }
+                build.add(template);
+                spent += cost;
+            }
+            if (!build.isEmpty()) {
+                consumer.accept(build);
+            }
+        }
+    }
+
     /** 枚举并计数（调试用，不存全量）。 */
     public long countBuilds() {
         long[] count = {0};
