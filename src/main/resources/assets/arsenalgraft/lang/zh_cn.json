@@ -637,5 +637,7 @@
   "modification.arsenalgraft.silent_veil": "静默者",
   "modification.arsenalgraft.silent_veil.desc": "静默即力量:站定不动时把静默蓄成护甲,移动即失——与惯性飞轮(移动蓄能)互斥,选择站桩流就承担移动破静的代价",
   "modification.arsenalgraft.owl_eye": "夜枭眼",
-  "modification.arsenalgraft.owl_eye.desc": "夜晚警觉:天黑时攻击 +1.5,威胁评估夜不归零;天亮自动消退——夜间猎手的眼睛,无需任何操作"
+  "modification.arsenalgraft.owl_eye.desc": "夜晚警觉:天黑时攻击 +1.5,威胁评估夜不归零;天亮自动消退——夜间猎手的眼睛,无需任何操作",
+  "modification.arsenalgraft.echo_throat": "回声咽喉",
+  "modification.arsenalgraft.echo_throat.desc": "施法兑现:成功施法时吞下法术签名,1.5 秒后以 40% 威力自动重放一次;奥压过高时喉咙被呛住记不住咒文。吞入耗 0.5 奥压,重放注入等量回声压力"
 }
