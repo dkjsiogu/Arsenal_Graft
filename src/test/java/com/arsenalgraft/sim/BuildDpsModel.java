@@ -246,9 +246,13 @@ public final class BuildDpsModel {
         double attackRuleMult = ruleMultiplier(build, "attack", "mechanical");
         double castRuleMult = ruleMultiplier(build, "cast", "magic");
         // 防御与机动两条总线:它们不进 DPS,但真实构筑里承担生存与爆发蓄能。
-        // 不算它们,整个防御/机动维度的放大器在报告里价值恒为 0——那会让平衡评估系统性偏向输出。
-        double defenseMult = ruleMultiplier(build, "defend", "general");
-        double moveMult = ruleMultiplier(build, "move", "mechanical");
+        // 求解器乘区 + 模板规则乘区都要(运行时 amplifier_pass 挂在全部六总线,
+        // DEFEND 的招架吸收量与 MOVE 的蓄能同样被放大器放大)。
+        Map<String, Double> solvedAll = solveEntries(build);
+        double defenseMult = Math.min(SimConstants.AMP_EVENT_CAP,
+                solverBusMult(solvedAll, "defend") * ruleMultiplier(build, "defend", "general"));
+        double moveMult = Math.min(SimConstants.AMP_EVENT_CAP,
+                solverBusMult(solvedAll, "move") * ruleMultiplier(build, "move", "mechanical"));
         double attackMult = Math.min(SimConstants.AMP_EVENT_CAP, amp.attackMult() * attackRuleMult);
         double castMult = Math.min(SimConstants.AMP_EVENT_CAP, amp.castMult() * castRuleMult);
         meleeDps *= attackMult;
@@ -298,6 +302,25 @@ public final class BuildDpsModel {
      * (镜像运行时 {@code BodyEvent.multiply} 的事件乘区封顶)。</p>
      */
     static AmplifierStats amplifierStats(List<ModificationTemplate> build) {
+        Map<String, Double> solved = solveEntries(build);
+        if (solved.isEmpty()) {
+            return AmplifierStats.NONE;
+        }
+        double attack = solverBusMult(solved, "attack");
+        double cast = solverBusMult(solved, "cast");
+        return new AmplifierStats(attack, cast, countAmplifierEntries(build), hasAmplifierCycle(entriesOf(build)));
+    }
+
+    /** 收集构筑的放大器条目并求解(空构筑返回空表)。 */
+    static Map<String, Double> solveEntries(List<ModificationTemplate> build) {
+        List<AmplifierEntry> entries = entriesOf(build);
+        if (entries.isEmpty()) {
+            return java.util.Map.of();
+        }
+        return AmplifierSolver.solve(entries);
+    }
+
+    private static List<AmplifierEntry> entriesOf(List<ModificationTemplate> build) {
         List<AmplifierEntry> entries = new java.util.ArrayList<>();
         for (ModificationTemplate template : build) {
             Map<String, Double> amplifies = template.getBodyProfile().amplifies();
@@ -309,36 +332,43 @@ public final class BuildDpsModel {
                 entries.add(new AmplifierEntry(e.getKey(), e.getValue(), selfClass, 1));
             }
         }
-        if (entries.isEmpty()) {
-            return AmplifierStats.NONE;
-        }
-        Map<String, Double> solved = AmplifierSolver.solve(entries);
-        double attack = 1.0, cast = 1.0;
+        return entries;
+    }
+
+    private static int countAmplifierEntries(List<ModificationTemplate> build) {
+        return entriesOf(build).size();
+    }
+
+    /**
+     * 求解器乘区在某条总线上的值(与运行时 amplifier_pass 规则 + amp_multiplier 表达式
+     * 的 categoryHits 同语义):内置总线类目按类目名直接命中;主题类目查类目表
+     * (buses 包含该总线即命中;打桩模型无事件 route,route 区分留给运行时——
+     * 已知偏差方向:flesh 类目在模拟器里命中任意 defend/move 事件,值略高于真实)。
+     * clamp ≤ {@link SimConstants#AMP_EVENT_CAP}(镜像运行时 BodyEvent.multiply 封顶)。
+     *
+     * <p>为什么必须推广到 defend/move 等所有总线:运行时 amplifier_pass 挂在全部六总线,
+     * 放大器乘区同样放大 DEFEND 的吸收量(招架)与 MOVE 的蓄能。模拟器早先只在
+     * attack/cast 结算求解器乘区,defenseMult 只含模板规则——放大器堆的防御被系统性低估,
+     * 决斗主宰数字不诚实(偏低)。</p>
+     */
+    static double solverBusMult(Map<String, Double> solved, String bus) {
+        double factor = 1.0;
         for (Map.Entry<String, Double> m : solved.entrySet()) {
             String category = m.getKey();
             if (!SimConstants.AMP_BUILTIN_BUSES.contains(category)) {
                 // 主题类目:查类目表(未注册类目与运行时一致——总线永不命中)
                 AmplifierClass clazz = AmplifierClassRegistry.byId(category);
-                if (clazz == null) {
+                if (clazz == null || !clazz.buses().contains(bus)) {
                     continue;
                 }
-                if (clazz.buses().contains("attack")) {
-                    attack *= m.getValue();
-                }
-                if (clazz.buses().contains("cast")) {
-                    cast *= m.getValue();
-                }
+                factor *= m.getValue();
                 continue;
             }
-            if ("attack".equals(category)) {
-                attack *= m.getValue();
-            } else if ("cast".equals(category)) {
-                cast *= m.getValue();
+            if (category.equals(bus)) {
+                factor *= m.getValue();
             }
         }
-        attack = Math.min(SimConstants.AMP_EVENT_CAP, attack);
-        cast = Math.min(SimConstants.AMP_EVENT_CAP, cast);
-        return new AmplifierStats(attack, cast, entries.size(), hasAmplifierCycle(entries));
+        return Math.min(SimConstants.AMP_EVENT_CAP, factor);
     }
 
     /**
