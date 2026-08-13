@@ -332,6 +332,29 @@ public final class CombatSimulatorMain {
         System.out.println("build: " + spec);
         String legality = legalityReport(build);
         System.out.println("  " + legality);
+        // 协同激活清单:装的标签满足哪些协同规则(玩家视角的"这构筑为什么强")
+        java.util.Set<String> tags = new java.util.HashSet<>();
+        for (ModificationTemplate template : build) {
+            tags.addAll(template.getTags());
+        }
+        java.util.List<String> activeSynergies = new java.util.ArrayList<>();
+        for (com.arsenalgraft.synergy.SynergyRule rule : SimDataLoader.synergies()) {
+            if (tags.containsAll(rule.requires())) {
+                activeSynergies.add(rule.id().getPath());
+            }
+        }
+        if (!activeSynergies.isEmpty()) {
+            System.out.println("  协同激活: " + String.join(", ", activeSynergies));
+        }
+        // 规则乘区明细(模板自带的条件放大器;共享规则 amplifier_pass 已并入 solverBusMult)
+        StringBuilder ruleMults = new StringBuilder();
+        appendRuleMult(ruleMults, "attack", BuildDpsModel.ruleMultiplier(build, "attack", "mechanical"));
+        appendRuleMult(ruleMults, "cast", BuildDpsModel.ruleMultiplier(build, "cast", "magic"));
+        appendRuleMult(ruleMults, "defend", BuildDpsModel.ruleMultiplier(build, "defend", "general"));
+        appendRuleMult(ruleMults, "move", BuildDpsModel.ruleMultiplier(build, "move", "mechanical"));
+        if (ruleMults.length() > 0) {
+            System.out.println("  规则乘区: " + ruleMults);
+        }
         System.out.printf("  melee=%.1f spell=%.1f burst=%.1f | total DPS=%.1f AoE=%.1f(%d targets) | eHP=%.1f armor=%.1f heal=%.1f shield=%.1f flows=%.1f%n",
                 stats.meleeDps(), stats.spellDps(), stats.burstDps(),
                 stats.dps(), stats.aoeDps(), (int) stats.targets(), stats.ehp(),
@@ -340,6 +363,15 @@ public final class CombatSimulatorMain {
                 stats.amplifier().attackMult(), stats.amplifier().castMult(),
                 stats.amplifier().entryCount(), stats.amplifier().cycle() ? "yes" : "no");
         System.out.println("  signature: " + stats.signature());
+    }
+
+    private static void appendRuleMult(StringBuilder sb, String bus, double mult) {
+        if (mult > 1.001) {
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            sb.append(bus).append(" ×").append(String.format("%.2f", mult));
+        }
     }
 
     /**
