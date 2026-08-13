@@ -1,7 +1,7 @@
 {
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
-  "chipCost": 6,
+  "chipCost": 8,
   "requirements": [
     {
       "item": "minecraft:netherite_ingot",

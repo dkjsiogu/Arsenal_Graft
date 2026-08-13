@@ -264,6 +264,7 @@ test {
 // 跑：./gradlew runCombatSimulator → build/combat-sim-report.md(当前真实:无 heat 惩罚、无等级放大器)
 //    ./gradlew runCombatSimulator -PsimHeat → heat 设计预演版(方案三预热,写 combat-sim-report-heat.md)
 //    ./gradlew runCombatSimulator -PsimLeveled → 等级化预演版(upgradeModification 未落地)
+// (默认即无 heat 惩罚版本,-PsimNoHeat 已并入默认,不再单独说明)
 tasks.register('runCombatSimulator', JavaExec) {
     group = 'verification'
     description = 'Runs the combat-system simulator (build enumeration, DPS rankings, duel matrix, health report).'
