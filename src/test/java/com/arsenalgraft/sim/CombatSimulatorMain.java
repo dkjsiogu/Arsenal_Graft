@@ -486,9 +486,8 @@ public final class CombatSimulatorMain {
                 worst = a;
             }
         }
-        boolean hasDuelDominance = duelAvgWin[best] > 0.65;
         // 对顶层对决:最强构筑对平均胜率最高的前 8 个代表的胜率。
-        // 对全体 88% 但只对顶层 55% = 压制中游、顶端有克制(健康);对顶层也 85%+ = 顶端无解。
+        // 对全体 91% 但只对顶层 64% = 压制中游、顶端有克制(健康);对顶层也 85%+ = 顶端无解。
         List<Integer> ranked = new java.util.ArrayList<>();
         for (int a = 0; a < duelBuilds.size(); a++) {
             ranked.add(a);
@@ -505,6 +504,9 @@ public final class CombatSimulatorMain {
             }
         }
         bestVsTop = topCount > 0 ? bestVsTop / topCount : 0.5;
+        // 主宰判定(2026-08-14 收紧):对全体平均 >65% **且** 对顶层8强 >65% 才算真主宰。
+        // 打中游 91% 但打同行只有 64% = 顶端有克制,不是主宰;两个都 >65% 才是顶端无解。
+        boolean hasDuelDominance = duelAvgWin[best] > 0.65 && bestVsTop > 0.65;
 
         StringBuilder sb = new StringBuilder();
         sb.append("# Arsenal Graft 战斗系统模拟报告\n\n");
