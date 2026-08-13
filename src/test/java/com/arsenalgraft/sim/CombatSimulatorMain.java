@@ -1,6 +1,8 @@
 package com.arsenalgraft.sim;
 
 import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.api.SlotType;
+import com.arsenalgraft.body.SlotCapacity;
 import com.arsenalgraft.sim.BuildDpsModel.BuildStats;
 import com.arsenalgraft.sim.HealthMetrics.BuildEntry;
 import com.arsenalgraft.sim.HealthMetrics.Report;
@@ -124,7 +126,7 @@ public final class CombatSimulatorMain {
             }
         }, MAX_SAMPLED_BUILDS);
         long totalBuilds = count[0];
-        System.out.println("合法构筑总数: " + totalBuilds);
+        System.out.println("采样构筑数(上限 " + MAX_SAMPLED_BUILDS + "): " + totalBuilds);
 
         List<BuildEntry> aoeTopEntries = new ArrayList<>(aoeTopHeap);
         aoeTopEntries.sort(Comparator.comparingDouble((BuildEntry e) -> -e.stats().aoeDps()));
@@ -327,6 +329,8 @@ public final class CombatSimulatorMain {
         }
         BuildStats stats = BuildDpsModel.evaluate(build);
         System.out.println("build: " + spec);
+        String legality = legalityReport(build);
+        System.out.println("  " + legality);
         System.out.printf("  melee=%.1f spell=%.1f burst=%.1f | total DPS=%.1f AoE=%.1f(%d targets) | eHP=%.1f armor=%.1f heal=%.1f shield=%.1f flows=%.1f%n",
                 stats.meleeDps(), stats.spellDps(), stats.burstDps(),
                 stats.dps(), stats.aoeDps(), (int) stats.targets(), stats.ehp(),
@@ -337,11 +341,53 @@ public final class CombatSimulatorMain {
         System.out.println("  signature: " + stats.signature());
     }
 
+    /**
+     * 构筑合法性报告:芯片预算/槽位容量/数量上限/单模板上限。
+     * 玩家工具必须诚实——评估一个玩家装不出来的构筑还要给它看数值,是误导。
+     */
+    private static String legalityReport(List<ModificationTemplate> build) {
+        int spent = 0;
+        java.util.EnumMap<SlotType, Integer> used = new java.util.EnumMap<>(SlotType.class);
+        java.util.List<String> violations = new java.util.ArrayList<>();
+        for (ModificationTemplate template : build) {
+            spent += template.getChipCost();
+            SlotType slot = template.getSlotType();
+            used.merge(slot, 1, Integer::sum);
+            long same = build.stream().filter(t -> t.getId().equals(template.getId())).count();
+            if (same > template.getMaxInstallCount()) {
+                violations.add(template.getId().getPath() + " 超 maxInstallCount("
+                        + template.getMaxInstallCount() + ")");
+            }
+        }
+        if (build.size() > SimConstants.MAX_INSTALLS) {
+            violations.add("件数 " + build.size() + " > 上限 " + SimConstants.MAX_INSTALLS);
+        }
+        if (spent > SimConstants.CHIP_BUDGET) {
+            violations.add("芯片 " + spent + " > 预算 " + (int) SimConstants.CHIP_BUDGET);
+        }
+        for (Map.Entry<SlotType, Integer> entry : used.entrySet()) {
+            int cap = SlotCapacity.effectiveCapacity(entry.getKey(), build);
+            if (entry.getValue() > cap) {
+                violations.add(entry.getKey() + " " + entry.getValue() + "/" + cap);
+            }
+        }
+        String slots = used.entrySet().stream()
+                .map(e -> e.getKey() + " " + e.getValue() + "/"
+                        + SlotCapacity.effectiveCapacity(e.getKey(), build))
+                .sorted().collect(java.util.stream.Collectors.joining(" "));
+        if (violations.isEmpty()) {
+            return "合法: 芯片 " + spent + "/" + (int) SimConstants.CHIP_BUDGET
+                    + ", 槽位 " + slots;
+        }
+        return "⚠ 非法(玩家装不出来): " + String.join("; ", violations)
+                + " | 芯片 " + spent + "/" + (int) SimConstants.CHIP_BUDGET + ", 槽位 " + slots;
+    }
+
     /** 控制台 ASCII 摘要(避免 Windows 控制台 GBK 中文乱码;完整中文报告看文件)。 */
     private static String renderAsciiSummary(Report r, List<BuildEntry> duelBuilds) {
         StringBuilder sb = new StringBuilder();
         sb.append("=== COMBAT SIM SUMMARY ===\n");
-        sb.append("total builds        : ").append(r.totalBuilds()).append("\n");
+        sb.append("sampled builds      : ").append(r.totalBuilds()).append("\n");
         sb.append("top builds analyzed : ").append(r.topCount()).append("\n");
         sb.append("distinct prototypes : ").append(r.distinctTopSignatures())
           .append(" (healthy if >=4)\n");
@@ -442,7 +488,7 @@ public final class CombatSimulatorMain {
 
         sb.append("## 一、总览\n\n");
         sb.append("| 指标 | 值 | 解读 |\n|---|---|---|\n");
-        sb.append("| 合法构筑总数 | ").append(r.totalBuilds()).append(" | 槽位容量+全局上限+芯片预算约束下的可装组合 |\n");
+        sb.append("| 采样构筑数 | ").append(r.totalBuilds()).append(" | 100万随机采样(合法空间约10^20,全量跑不完);含槽位/预算/数量约束 |\n");
         sb.append("| 顶层构筑数(绝对 top-N) | ")
           .append(r.topCount()).append(" | 报告聚焦这群(≤500) |\n");
         sb.append("| 顶层不同原型签名 | ").append(r.distinctTopSignatures()).append(" | ")
