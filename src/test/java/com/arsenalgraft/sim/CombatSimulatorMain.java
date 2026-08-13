@@ -408,6 +408,24 @@ public final class CombatSimulatorMain {
             }
         }
         boolean hasDuelDominance = duelAvgWin[best] > 0.65;
+        // 对顶层对决:最强构筑对平均胜率最高的前 8 个代表的胜率。
+        // 对全体 88% 但只对顶层 55% = 压制中游、顶端有克制(健康);对顶层也 85%+ = 顶端无解。
+        List<Integer> ranked = new java.util.ArrayList<>();
+        for (int a = 0; a < duelBuilds.size(); a++) {
+            ranked.add(a);
+        }
+        ranked.sort((x, y) -> Double.compare(duelAvgWin[y], duelAvgWin[x]));
+        int topK = Math.min(8, ranked.size());
+        double bestVsTop = 0;
+        int topCount = 0;
+        for (int k = 0; k < topK; k++) {
+            int t = ranked.get(k);
+            if (t != best) {
+                bestVsTop += winMatrix[best][t];
+                topCount++;
+            }
+        }
+        bestVsTop = topCount > 0 ? bestVsTop / topCount : 0.5;
 
         StringBuilder sb = new StringBuilder();
         sb.append("# Arsenal Graft 战斗系统模拟报告\n\n");
@@ -433,9 +451,9 @@ public final class CombatSimulatorMain {
           .append(r.hasDominantBuild() ? "某原型占顶半以上,须平衡" : "无单原型霸榜").append(" |\n");
         sb.append("| 决斗主宰 | ").append(hasDuelDominance ? "是 ⚠️" : "否").append(" | ")
           .append(hasDuelDominance
-                  ? String.format("最强 %.0f%% vs 第二 %.0f%%(差距 %.0f%%),对战被压制",
+                  ? String.format("最强 %.0f%% vs 第二 %.0f%%(差距 %.0f%%);对顶层8强 %.0f%%",
                           duelAvgWin[best] * 100, duelAvgWin[second] * 100,
-                          (duelAvgWin[best] - duelAvgWin[second]) * 100)
+                          (duelAvgWin[best] - duelAvgWin[second]) * 100, bestVsTop * 100)
                   : String.format("最强代表平均胜率 %.0f%%,对战多元", duelAvgWin[best] * 100))
           .append(" |\n");
         sb.append("| 顶层 DPS Gini | ").append(String.format("%.3f", r.topGini())).append(" | ")
