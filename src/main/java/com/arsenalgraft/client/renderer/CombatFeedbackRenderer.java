@@ -21,10 +21,14 @@ public final class CombatFeedbackRenderer {
     private static final int STACK_GAP = 12;
     private static final List<Feedback> ACTIVE = new ArrayList<>();
 
-    private record Feedback(String text, int color, long spawnedTick) {
+    private record Feedback(String text, int color, long spawnedTick, String dimensionKey) {
         float age() {
             Minecraft mc = Minecraft.getInstance();
-            return (mc.level == null ? 0L : mc.level.getGameTime()) - spawnedTick;
+            if (mc.level == null || !mc.level.dimension().location().toString().equals(dimensionKey)) {
+                // 跨维度后 gameTime 不同源,age 会算成负数让浮字永不消失;直接视为过期。
+                return LIFETIME_TICKS;
+            }
+            return mc.level.getGameTime() - spawnedTick;
         }
 
         boolean expired() {
@@ -61,7 +65,8 @@ public final class CombatFeedbackRenderer {
                 return;
             }
         }
-        ACTIVE.add(new Feedback(text, color, mc.level.getGameTime()));
+        ACTIVE.add(new Feedback(text, color, mc.level.getGameTime(),
+                mc.level.dimension().location().toString()));
         if (sound != null) {
             mc.player.level().playSound(mc.player, mc.player.getX(), mc.player.getY(), mc.player.getZ(),
                     sound, SoundSource.PLAYERS, 0.8F, 1.1F);

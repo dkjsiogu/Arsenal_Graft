@@ -60,7 +60,7 @@ public final class GuidedObjectives {
         return switch (objective) {
             case 0 -> hasGraft(player);
             case 1 -> installedCount(player) >= 1;
-            case 2 -> true; // 配置动作由服务端进度触发,客户端无法直接观测;设为恒真,跳过。
+            case 2 -> hasConfigurable(player); // 已装改造中存在可配置组件(异质移植/虚相/储物),而非恒真。
             case 3 -> hasModification(player, SENSOR_TEMPLATE);
             case 4 -> hasItem(player, "rift_mechanical_altar");
             case 5 -> ClientRiftRitualState.current().structure().completeStronghold();
@@ -120,6 +120,18 @@ public final class GuidedObjectives {
     private static boolean hasModification(LocalPlayer player, ResourceLocation templateId) {
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         return data.hasModification(templateId);
+    }
+
+    /** 已装且激活的改造里是否存在可配置组件(与终端"配置"按钮同一判定)。 */
+    private static boolean hasConfigurable(LocalPlayer player) {
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        for (var modification : data.getAllModifications()) {
+            if (modification.isActive()
+                    && com.arsenalgraft.menu.ModificationComponentMenu.hasConfigurableComponent(modification)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean hasItem(LocalPlayer player, String path) {

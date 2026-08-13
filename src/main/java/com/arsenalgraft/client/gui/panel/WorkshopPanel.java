@@ -209,6 +209,7 @@ public class WorkshopPanel extends ArsenalPanel {
                 cy = chainEnd + 6;
             }
         }
+        cy = renderPlayerLoad(g, dx, cy, dw);
         return cy;
     }
 
@@ -260,7 +261,24 @@ public class WorkshopPanel extends ArsenalPanel {
 
         cy = renderRouteGoals(g, summary, dx, cy, dw);
         cy = renderMaterials(g, summary, dx, cy, dw);
+        cy = renderPlayerLoad(g, dx, cy, dw);
         return cy;
+    }
+
+    /**
+     * 身体负载区:显示当前已装改造的负载/压力(滚动到详情末尾才可见)。
+     * 修复:滚动视口重构时 renderLoad 被整体删除,工坊里看不到身体负载。
+     */
+    private int renderPlayerLoad(GuiGraphics g, int dx, int dy, int dw) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return dy;
+        }
+        PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        BodyHostProfile host = BodyProfilePanelSupport.selectedHostProfile();
+        BodyLoadSnapshot snapshot = BodyProfilePanelSupport.loadSnapshot(data.getAllModifications(), host);
+        dy = renderSectionTitle(g, dx, dy, dw, "gui.arsenalgraft.body_load");
+        return BodyProfilePanelSupport.renderLoad(g, font, dx, dy, dw, snapshot, host);
     }
 
     /** 槽位占用:当前该槽位已装 x / 有效容量。满了显示危险色。 */

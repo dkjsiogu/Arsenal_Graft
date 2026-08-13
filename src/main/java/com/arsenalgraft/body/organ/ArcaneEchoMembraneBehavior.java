@@ -1,8 +1,11 @@
 package com.arsenalgraft.body.organ;
 
+import com.arsenalgraft.body.BodyOrganRole;
+import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
+import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 
 import javax.annotation.Nonnull;
@@ -39,11 +42,16 @@ public final class ArcaneEchoMembraneBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
-    /** 契约门槛：任一激活 profile 同时监听 arcane_pressure 与 spell_signature。 */
+    /** 契约门槛：已装回响膜本身(完整契约签名唯一),共享信号门槛会让 overlimit_echo 等误激活。 */
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
         return profiles.stream().anyMatch(profile ->
-                profile.listens().contains(BodySignal.ARCANE_PRESSURE)
-                        && profile.listens().contains(BodySignal.SPELL_SIGNATURE));
+                profile.route() == BodyRoute.MAGIC
+                        && profile.role() == BodyOrganRole.CONVERTER
+                        && profile.stage() == BodyStage.MID
+                        && profile.listens().size() == 2
+                        && profile.listens().contains(BodySignal.ARCANE_PRESSURE)
+                        && profile.listens().contains(BodySignal.SPELL_SIGNATURE)
+                        && profile.outputs().isEmpty());
     }
 
     @Override

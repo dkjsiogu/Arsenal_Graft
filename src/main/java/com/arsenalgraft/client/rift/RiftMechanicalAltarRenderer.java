@@ -196,7 +196,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                                                 RiftRitualPhase phase, boolean danger) {
         int primary = danger ? RiftPalette.MAGIC_DANGER : RiftPalette.MAGIC;
         int pressure = phase == RiftRitualPhase.CRITICAL ? RiftCuboidRenderer.DANGER : primary;
-        int starAccent = phase == RiftRitualPhase.RETURNING ? 0xFF9FD8FF : RiftPalette.MAGIC_CORE_BLUE;
+        int starAccent = phase == RiftRitualPhase.RETURNING ? RiftPalette.GOVERNOR_BLUE : RiftPalette.MAGIC_CORE_BLUE;
         int starBody = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
                 ? RiftPalette.MAGIC : primary;
         int amber = phase == RiftRitualPhase.CRITICAL || phase == RiftRitualPhase.STRAINED
@@ -1739,7 +1739,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         if (stability <= 0.04F) {
             return;
         }
-        int lockColor = 0xFF9FD8FF;
+        int lockColor = RiftPalette.GOVERNOR_BLUE;
         int white = 0xFFD8DCFF;
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * 0.24F);
         for (int i = 0; i < 3; i++) {

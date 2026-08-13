@@ -19,6 +19,13 @@ import java.util.Set;
 /** SENSE：地脉根网扫描脚下环境写滋养锚定，高锚定时稳定身体。 */
 public final class RootWeaveAnchorBehavior implements OrganBehavior {
 
+    private static final java.util.Map<java.util.UUID, Long> LAST_SCAN_TICK =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void cleanupPlayer(java.util.UUID playerId) {
+        LAST_SCAN_TICK.remove(playerId);
+    }
+
     private static final String SOURCE = "root_weave";
     private static final double STABLE_MIN = 0.45D;
     private static final double RELIEF_PER_TICK = 0.5D;
@@ -58,9 +65,17 @@ public final class RootWeaveAnchorBehavior implements OrganBehavior {
         return PlayerBodySignalRuntime.hasActiveSignalOutput(profiles, BodySignal.ENVIRONMENT_ANCHOR);
     }
 
+    /** 27 格方块扫描的节流间隔(tick):环境锚是 STATE 信号,无需每 tick 重扫。 */
+    private static final int SCAN_INTERVAL_TICKS = 10;
+
     @Override
     public void tick(@Nonnull BodyContext context) {
         BodySignalNetwork network = context.network();
+        long last = LAST_SCAN_TICK.getOrDefault(context.player().getUUID(), Long.MIN_VALUE);
+        if (context.gameTime() - last < SCAN_INTERVAL_TICKS) {
+            return;
+        }
+        LAST_SCAN_TICK.put(context.player().getUUID(), context.gameTime());
         BlockPos base = context.player().blockPosition();
         int nourishing = 0;
         int scanned = 0;

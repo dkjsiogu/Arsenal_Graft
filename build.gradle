@@ -69,6 +69,14 @@ sourceSets {
     }
 }
 
+// 验收脚手架只在验证任务里被编译,普通 build 不会暴露它的编译错误——
+// 挂一个纯编译任务到 check,让 CI 至少能发现 validation 源集的语法/类型错误。
+tasks.register('compileValidationJavaGuard') {
+    group = 'verification'
+    description = 'Compiles the validation source set so CI catches AutoShot compile errors without running them.'
+    dependsOn tasks.named('compileValidationJava')
+}
+
 neoForge {
     version = project.neo_version
 
@@ -283,6 +291,10 @@ tasks.register('disableMinecraftJUnitConfigWatcher') {
 
 tasks.named('test').configure {
     dependsOn tasks.named('disableMinecraftJUnitConfigWatcher')
+}
+
+tasks.named('check').configure {
+    dependsOn tasks.named('compileValidationJavaGuard')
 }
 
 tasks.register('disableRunClientConfigWatcher') {

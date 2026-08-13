@@ -198,12 +198,13 @@ public class BodyHostEntity extends PathfinderMob {
         double base = AUTONOMY_NAVIGATION_SPEED;
         switch (spec.hostType()) {
             case MAGIC_GOLEM -> {
-                // 远程型:保持 4-8 格施法带,不进贴身;目标已在近身时也后撤拉开。
+                // 远程型:保持 4-8 格施法带——中距离 0.85 减速、近身(<3 格)0.5 大减速避免贴脸。
+                // 注意 moveTo 只会朝目标走,减速不等于后撤,近身时不会真正拉开距离。
                 double dist = distanceToSqr(target);
                 if (dist < 9.0D) {
                     base *= 0.5D;
                 } else if (dist > 64.0D) {
-                    base *= 1.0D;
+                    base *= 0.85D;
                 } else {
                     base *= 0.85D;
                 }

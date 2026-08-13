@@ -6,6 +6,7 @@ import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.body.BodyHostProfile;
 import com.arsenalgraft.body.BodyHostType;
+import com.arsenalgraft.body.SlotCapacity;
 import com.arsenalgraft.component.impl.SkillComponent;
 
 import net.minecraft.core.HolderLookup;
@@ -44,7 +45,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     private final Map<ResourceLocation, Set<UUID>> templateIndex = new ConcurrentHashMap<>();
 
     /** 最大改造数量 */
-    private int maxModifications = 10;
+    private int maxModifications = 30; // 与模拟器 MAX_INSTALLS 一致(30 件大构筑目标,2187de9c 槽位扩容配套)
 
     /** 当前承载这组身体改造协议的宿主。 */
     private BodyHostType selectedBodyHost = BodyHostType.PLAYER_BODY;
@@ -103,17 +104,56 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     /**
      * 卸载改造
      *
+     * <p>容量守卫下沉到数据层:卸载"容量授予者"(如三头六臂)会收回它给的槽位,
+     * 可能让其他区域超容——网络层、同步裁剪、clearAll 等所有路径都必须经过同一守卫,
+     * 不能只在一个 C2S 包入口拦。</p>
+     *
      * @param slotId 槽位ID
-     * @return 是否成功卸载
+     * @return 是否成功卸载(超容时返回 false,拒绝卸载)
      */
     public boolean uninstallModification(@Nonnull UUID slotId) {
-        InstalledModification removed = installedModifications.remove(slotId);
+        InstalledModification removed = installedModifications.get(slotId);
         if (removed == null) {
             return false;
         }
+        ModificationTemplate template = removed.getTemplate();
+        if (template != null && !template.getExpandsSlots().isEmpty()
+                && !canUninstallWithoutOverflow(slotId)) {
+            LOGGER.warn("拒绝卸载容量授予者 {}:卸载后会留下超容槽位", removed.getTemplateId());
+            return false;
+        }
 
+        installedModifications.remove(slotId);
         removeFromIndexes(slotId, removed);
+        return true;
+    }
 
+    /** 卸载给定改造后,是否所有槽位都不超容(容量 = 基础 + 剩余改造授予)。 */
+    private boolean canUninstallWithoutOverflow(@Nonnull UUID excludedSlotId) {
+        Map<SlotType, Integer> usage = new java.util.EnumMap<>(SlotType.class);
+        for (InstalledModification mod : installedModifications.values()) {
+            if (mod.getId().equals(excludedSlotId)) {
+                continue;
+            }
+            usage.merge(mod.getSlotType(), 1, Integer::sum);
+        }
+        for (InstalledModification mod : installedModifications.values()) {
+            if (mod.getId().equals(excludedSlotId)) {
+                continue;
+            }
+            ModificationTemplate template = mod.getTemplate();
+            if (template == null) {
+                continue;
+            }
+            for (var entry : template.getExpandsSlots().entrySet()) {
+                usage.merge(entry.getKey(), entry.getValue(), Integer::sum);
+            }
+        }
+        for (var entry : usage.entrySet()) {
+            if (entry.getValue() > SlotCapacity.baseCapacity(entry.getKey())) {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -459,7 +499,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
         maxModifications = tag.getInt("MaxModifications");
         if (maxModifications <= 0) {
-            maxModifications = 10;
+            maxModifications = 30;
         }
 
         selectedBodyHost = BodyHostType.PLAYER_BODY;

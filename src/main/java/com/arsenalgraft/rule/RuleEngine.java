@@ -64,12 +64,17 @@ public final class RuleEngine {
         }
 
         List<RuleEffect> effects = rule.effects();
-        BodySignalNetwork.Snapshot snapshot = context.network().snapshot();
+        // 单效果规则不需要快照:要么成功要么失败,失败时没有"先花储备再产出"的中间态。
+        // 多效果规则才有"consume 后 emit 中断"的半状态,需要快照回滚。快照要拷贝黑板 map,
+        // 延迟到确实需要时再取,避免每 tick 每条规则都做几次小分配。
+        BodySignalNetwork.Snapshot snapshot = effects.size() > 1 ? context.network().snapshot() : null;
         for (int i = 0; i < effects.size(); i++) {
             try {
                 effects.get(i).apply(context);
             } catch (Exception e) {
-                context.network().restore(snapshot);
+                if (snapshot != null) {
+                    context.network().restore(snapshot);
+                }
                 ArsenalGraft.LOGGER.error(
                         "[rule] 规则 {} 的第 {} 个效果失败,黑板已回滚(伤害/属性等不可逆效果无法撤销)",
                         rule.describe(), i, e);

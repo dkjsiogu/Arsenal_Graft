@@ -58,7 +58,7 @@ public record SyncModificationDataPacket(CompoundTag data) implements CustomPack
         if (tag.sizeInBytes() > MAX_SYNC_NBT_BYTES) {
             int before = tag.sizeInBytes();
             stripItemLists(tag);
-            ArsenalGraft.LOGGER.error(
+            ArsenalGraft.LOGGER.warn(
                     "玩家 {} 的改造数据同步包过大({} 字节 > 上限 {}),已剥离物品列表后发送({} 字节)。"
                             + "请检查其改造储物内是否堆放了大 NBT 物品。",
                     player.getName().getString(), before, MAX_SYNC_NBT_BYTES, tag.sizeInBytes());

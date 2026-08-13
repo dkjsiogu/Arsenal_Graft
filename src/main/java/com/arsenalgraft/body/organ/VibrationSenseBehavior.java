@@ -30,6 +30,14 @@ public final class VibrationSenseBehavior implements OrganBehavior {
     private static final double MIN_VIBRATION = 0.1D;
     private static final double MAX_VIBRATION = 1.0D;
     private static final double STRENGTH_PER_THREAT = 0.2D;
+    /** 敌对实体全量扫描的节流间隔(tick):STATE 信号无需每 tick 重扫,密集怪区多玩家时开销可观。 */
+    private static final int SCAN_INTERVAL_TICKS = 10;
+    private static final java.util.Map<java.util.UUID, Long> LAST_SCAN_TICK =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void cleanupPlayer(java.util.UUID playerId) {
+        LAST_SCAN_TICK.remove(playerId);
+    }
 
     @Nonnull
     @Override
@@ -54,7 +62,14 @@ public final class VibrationSenseBehavior implements OrganBehavior {
 
     @Override
     public void tick(@Nonnull BodyContext context) {
-        record(context.network(), vibrationStrength(context.player()));
+        ServerPlayer player = context.player();
+        long gameTime = context.gameTime();
+        Long last = LAST_SCAN_TICK.get(player.getUUID());
+        if (last != null && gameTime - last < SCAN_INTERVAL_TICKS) {
+            return;
+        }
+        LAST_SCAN_TICK.put(player.getUUID(), gameTime);
+        record(context.network(), vibrationStrength(player));
     }
 
     static void record(@Nonnull BodySignalNetwork network, double strength) {

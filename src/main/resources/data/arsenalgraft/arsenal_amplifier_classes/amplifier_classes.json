@@ -10,5 +10,9 @@
   "flesh": {
     "buses": [ "defend", "move" ],
     "routes": [ "survival", "flesh" ]
+  },
+  "amplifier": {
+    "buses": [ "attack", "cast", "defend", "mine", "place", "move" ],
+    "routes": []
   }
 }

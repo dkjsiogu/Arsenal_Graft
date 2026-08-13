@@ -35,7 +35,9 @@ public final class TrialAdrenalBehavior implements OrganBehavior {
     @Nonnull
     @Override
     public BodyTickPhase phase() {
-        return BodyTickPhase.SENSE;
+        // CONSEQUENCE:在 CombatStanceSense(SENSE,priority 30)之后调制姿态,
+        // 否则基础姿态推导会无条件覆盖本器官的抬姿。
+        return BodyTickPhase.CONSEQUENCE;
     }
 
     @Override

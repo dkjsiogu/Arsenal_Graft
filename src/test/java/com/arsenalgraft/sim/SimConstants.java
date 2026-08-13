@@ -1,5 +1,8 @@
 package com.arsenalgraft.sim;
 
+import com.arsenalgraft.api.SlotType;
+import com.arsenalgraft.body.SlotCapacity;
+
 /**
  * 模拟器可调假设常量。
  *
@@ -32,7 +35,14 @@ public final class SimConstants {
 
     /** 髓鞘凝缩（assimilated_myelin）：内腔每空一格 +10% 攻速。 */
     public static final double MYELIN_SPEED_PER_EMPTY = 0.10;
-    public static final int INTERNAL_CAPACITY = 5;
+
+    /**
+     * 内腔容量：直接读运行时槽位容量表 {@link SlotCapacity#baseCapacity(SlotType)}（INTERNAL=10，
+     * 2187de9c 已从 5 上调，30 件大构筑目标）。此前这里硬编码 5 与运行时失配——生产布局一改
+     * 模拟器静默偏离（commit-review M17）。注意 {@code AssimilatedMyelinBehavior} 内的私有
+     * INTERNAL_CAPACITY 仍是 5（生产侧遗留差异，不在本任务修改范围），模拟器以槽位容量表为准。
+     */
+    public static final int INTERNAL_CAPACITY = SlotCapacity.baseCapacity(SlotType.INTERNAL);
 
     /**
      * 铁魔法真实魔法经济（源码校准，irons-spells-n-spellbooks 1.21.1-3.16.1）：

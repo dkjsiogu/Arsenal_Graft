@@ -209,6 +209,9 @@ public final class BuildDpsModel {
 
         double burstDps = 0;
         if (hasStoredImpact) {
+            // 校准自 inertial_flywheel_spine(移动蓄能 clamp(0.2..1.5)/40t)。
+            // 已知简化:kinetic_reservoir 的受击蓄能(storeAbsorbedImpact 直接存吸收量、上限 4/击)
+            // 与移动蓄能语义不同却共享同一平均值,防御向蓄能构筑的爆发被系统性低估。
             double burstDamage = Math.min(12.0, SimConstants.STORED_IMPACT_AVG * 1.5);
             burstDps = burstDamage * 20 / SimConstants.STORED_IMPACT_INTERVAL_TICKS;
         }
@@ -265,6 +268,8 @@ public final class BuildDpsModel {
         // 群战里 total DPS = 单体 × 可达目标数。传感=使能,施法=规模。
         double meleeTargets = hasSensor ? SimConstants.AOE_MELEE_TARGETS : 1.0;
         double spellTargets = spellChannels > 0 ? SimConstants.AOE_SPELL_TARGETS : 1.0;
+        // 模型取舍:burst(蓄能爆发)是单目标判定,不按目标数放大——爆发件在群战中的
+        // 加成被低估,属保守简化。
         double aoeDps = meleeDps * meleeTargets + spellDps * spellTargets + burstDps;
         double targets = meleeTargets + (spellTargets - 1);
 
@@ -287,6 +292,8 @@ public final class BuildDpsModel {
      *       amplifier_classes.json 同构,reload 整体替换),命中类目声明了该总线的 M_K。</li>
      * </ul>
      * 打桩模型无事件 route 上下文,主题类目命中只看 buses(route 区分留给运行时)。
+     * 已知偏差方向:flesh 类目 buses=defend/move、routes=survival/flesh,模拟器里任何
+     * defend/move 事件都命中(运行时还要求路线身份),flesh/kinetic 放大器的模拟值略高于真实。
      * 总线乘区 = Π 命中该总线的 M_K,clamp ≤ {@link SimConstants#AMP_EVENT_CAP}
      * (镜像运行时 {@code BodyEvent.multiply} 的事件乘区封顶)。</p>
      */

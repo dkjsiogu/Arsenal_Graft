@@ -9,6 +9,7 @@ import com.arsenalgraft.entity.BodyHostEntitySpec;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -45,6 +46,16 @@ class GameplayLoopStateMachineTest {
         } catch (Exception e) {
             throw new IllegalStateException("Failed to load templates for loop test", e);
         }
+    }
+
+    /**
+     * 清理本测试灌进全局 {@link ModificationRegistry} 的 67 个模板。注册表是 JVM 级静态状态,
+     * 不清理会让测试顺序耦合——其它注册表相关测试可能读到这批模板,反过来本测试也会
+     * 读到别处注册的模板(如 registerTemplate 去重会让第二批同 id 模板静默跳过)。
+     */
+    @AfterAll
+    static void clearRegistry() {
+        ModificationRegistry.clearAll();
     }
 
     // ============ 主环:graft → 改造 → Sensor → 祭坛 → 满配 → 启动 → 抗反击 → echo_shard → graft_resonant ============

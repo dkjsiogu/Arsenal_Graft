@@ -670,8 +670,6 @@ public final class RiftRitualRuntime {
             return;
         }
         int spawned = 0;
-        // 生成在祭坛上一层:祭坛本体在 altarPos,怪物站到它上方才进 3.35 格判定圈。
-        double spawnY = altarPos.getY() + 1.0D;
         for (int i = 0; i < count && spawned < count; i++) {
             EntityType<?> type = pool[level.random.nextInt(pool.length)];
             Mob mob = (Mob) type.create(level);
@@ -682,14 +680,25 @@ public final class RiftRitualRuntime {
             double radius = BACKLASH_SPAWN_RADIUS * (0.7D + level.random.nextDouble() * 0.6D);
             double x = altarPos.getX() + 0.5D + Math.cos(angle) * radius;
             double z = altarPos.getZ() + 0.5D + Math.sin(angle) * radius;
-            BlockPos spawnBlock = new BlockPos((int) Math.floor(x), altarPos.getY(), (int) Math.floor(z));
-            // 只在下层是实心方块、生成点上方两格通畅的位置刷,避免怪卡进方块/掉虚空。
-            if (!level.isLoaded(spawnBlock)
-                    || !level.getBlockState(spawnBlock).isSuffocating(level, spawnBlock)
-                    || !level.getBlockState(spawnBlock.above()).isAir()
-                    || !level.getBlockState(spawnBlock.above(2)).isAir()) {
+            // 从祭坛层向下找第一个实心层作为地面:祭坛放在平地上时地面在 altarPos-1,
+            // 固定检查 altarPos 层(祭坛方块层)会把平地布局全部判成"悬空"而静默不刷。
+            int floorY = -1;
+            for (int dy = 0; dy <= 4; dy++) {
+                BlockPos probe = new BlockPos((int) Math.floor(x), altarPos.getY() - dy, (int) Math.floor(z));
+                if (!level.isLoaded(probe)) {
+                    break;
+                }
+                if (level.getBlockState(probe).isSuffocating(level, probe)
+                        && level.getBlockState(probe.above()).isAir()
+                        && level.getBlockState(probe.above(2)).isAir()) {
+                    floorY = probe.getY();
+                    break;
+                }
+            }
+            if (floorY < 0) {
                 continue;
             }
+            double spawnY = floorY + 1.0D;
             mob.moveTo(x, spawnY, z, (float) Math.toDegrees(-angle), 0.0F);
             mob.setPersistenceRequired();
             mob.addTag(BACKLASH_ATTACKER_TAG);

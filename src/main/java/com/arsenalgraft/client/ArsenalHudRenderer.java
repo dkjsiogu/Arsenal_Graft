@@ -177,12 +177,15 @@ public class ArsenalHudRenderer {
         graphics.renderItem(bookStack, HUD_X + HUD_W - 20, hudTop + HUD_H - 23);
     }
 
+    /** 与中心安全区冲突时 HUD 上移,顶部留出的净空(给准星/经验条让位)。 */
+    private static final int CENTER_CONFLICT_TOP_MARGIN = 116;
+
     /** HUD 锚点:左下,底边距 {@link #BOTTOM_MARGIN};与中心安全区冲突时上移。布局验证共用此方法。 */
     public static int hudY(int screenW, int screenH) {
         int y = Math.max(10, screenH - HUD_H - BOTTOM_MARGIN);
         int centerX = screenW / 2;
         if (HUD_X + HUD_W > centerX - CENTER_SAFE_W / 2) {
-            return Math.max(10, screenH - HUD_H - 116);
+            return Math.max(10, screenH - HUD_H - CENTER_CONFLICT_TOP_MARGIN);
         }
         return y;
     }

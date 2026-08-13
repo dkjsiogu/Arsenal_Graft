@@ -164,6 +164,14 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
             JsonObject expands = json.getAsJsonObject("expandsSlots");
             for (var entry : expands.entrySet()) {
                 SlotType slot = SlotType.fromId(entry.getKey());
+                // fromId 对未知键静默回落 UNIVERSAL——拼写错误会变成"给通用槽加容量"的无意义授予,
+                // 显式告警避免容量授予静默失效。
+                if (slot == SlotType.UNIVERSAL && !"universal".equalsIgnoreCase(entry.getKey())) {
+                    ArsenalGraft.LOGGER.warn("expandsSlots 未知槽位键 '{}',已忽略(有效: {})",
+                            entry.getKey(), java.util.Arrays.stream(SlotType.values())
+                                    .map(SlotType::getId).collect(java.util.stream.Collectors.joining(", ")));
+                    continue;
+                }
                 int amount = entry.getValue().getAsInt();
                 if (amount > 0) {
                     slots.put(slot, amount);

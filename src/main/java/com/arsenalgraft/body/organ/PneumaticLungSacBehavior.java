@@ -1,8 +1,11 @@
 package com.arsenalgraft.body.organ;
 
+import com.arsenalgraft.body.BodyOrganRole;
+import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
+import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.world.phys.Vec3;
 
@@ -34,9 +37,15 @@ public final class PneumaticLungSacBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
-    /** 契约门槛：任一激活 profile 监听 stored_impact。 */
+    /** 契约门槛：已装肺囊本身(完整契约签名唯一),而不是任一器官监听 stored_impact——共享信号门槛会让机械臂等 13 个模板误激活滑翔。 */
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile -> profile.listens().contains(BodySignal.STORED_IMPACT));
+        return profiles.stream().anyMatch(profile ->
+                profile.route() == BodyRoute.MECHANICAL
+                        && profile.role() == BodyOrganRole.CONVERTER
+                        && profile.stage() == BodyStage.MID
+                        && profile.listens().size() == 1
+                        && profile.listens().contains(BodySignal.STORED_IMPACT)
+                        && profile.outputs().isEmpty());
     }
 
     @Override

@@ -23,7 +23,9 @@ public final class AssimilatedMyelinBehavior implements OrganBehavior {
     private static final ResourceLocation MYELIN_MODIFIER_ID =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "assimilated_myelin");
     private static final double SPEED_PER_EMPTY_SLOT = 0.10D;
-    private static final int INTERNAL_CAPACITY = 5;
+    /** 内腔容量:读运行时槽位容量表(INTERNAL=10),与 SlotCapacity/模拟器同源。 */
+    private static final int INTERNAL_CAPACITY =
+            com.arsenalgraft.body.SlotCapacity.baseCapacity(com.arsenalgraft.api.SlotType.INTERNAL);
 
     @Nonnull
     @Override

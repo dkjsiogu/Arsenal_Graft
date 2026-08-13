@@ -22,6 +22,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -201,17 +202,26 @@ public final class BodyRuleContext implements RuleContext {
 
     /**
      * 已装且激活的模板标签,**保留重复**——两个都带 {@code kinetic} 的改造要数成 2,
-     * 否则玫瑰肌肉式自指计数就退化成布尔判断了。
+     * 否则玫瑰肌肉式自指计数就退化成布尔判断了。玩家与非玩家宿主同一条路:
+     * 非玩家宿主从 {@code BodyHostModificationInventory} 取,否则标签计数在傀儡身上恒为 0。
      */
     @Nonnull
     private List<String> activeTags() {
         ServerPlayer player = player();
-        if (player == null) {
-            return List.of();
+        if (player != null) {
+            return tagsOf(player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications());
         }
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        LivingEntity bodyEntity = body.body();
+        if (bodyEntity instanceof com.arsenalgraft.entity.BodyHostEntity host) {
+            return tagsOf(host.modificationInventory().getAllModifications());
+        }
+        return List.of();
+    }
+
+    @Nonnull
+    private static List<String> tagsOf(@Nonnull Collection<InstalledModification> modifications) {
         List<String> tags = new ArrayList<>();
-        for (InstalledModification mod : data.getAllModifications()) {
+        for (InstalledModification mod : modifications) {
             if (!mod.isActive()) {
                 continue;
             }

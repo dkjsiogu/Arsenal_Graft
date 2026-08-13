@@ -24,6 +24,7 @@ public final class DuelSimulator {
         // parry:只有 shield_arm 提供格挡,近战伤害占 MELEE_DAMAGE_FRACTION,被 40% 减伤。
         // DEFEND 放大器乘的是**吸收量**,在这里表现为招架减伤按 defenseMult 放大——
         // 与运行时同一条路径(BodyDefenseSignalHandler 读 scaledBonus 扣伤)。
+        // ×0.5 是"招架覆盖率"假设:决斗中不是每一击都能被招架,按一半命中率折算。
         double parryReduction = def.hasShield()
                 ? SimConstants.MELEE_DAMAGE_FRACTION * 0.4 * 0.5 * def.defenseMult()
                 : 0;
@@ -57,9 +58,9 @@ public final class DuelSimulator {
             // 真实里攻方可以等技能/爆发,但简化模型里判攻方久攻不下 = 守方胜(限时结束)。
             return SimConstants.DUEL_TIME_LIMIT_TICKS;
         }
-        // 守方技能有**总预算**:护盾最多 8 次 × 16HP = 128,heal 技能折算进 healHps 的
-        // 那一部分也有次数上限(见 BuildDpsModel:heal 10HP/10s)。预算在净输出前抵扣,
-        // 耗尽后纯 DPS 对拼——全能流"无限磨"被真实冷却与次数上限抽掉根基。
+        // 守方技能预算:护盾最多 8 次 × 16HP = 128。heal 技能(10HP/10s)在 BuildDpsModel
+        // 折算进 healHps 的每秒值,**模型里无次数上限**——自愈流在 ttk 计算中可持续回血,
+        // 这是已知建模简化(heal 的真实冷却/次数限制未单独建模),不是护盾那样的离散预算。
         double shieldBudget = def.hasShield()
                 ? SimConstants.SHIELD_ABSORB * SimConstants.SHIELD_USES_MAX
                 : 0.0;

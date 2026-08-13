@@ -152,8 +152,9 @@ final class RiftCuboidRenderer {
             CuboidMeshEmitter.plate(poseStack.last(), consumer, light, vertexColor, sx, sy, sz, normalScratch);
             return;
         }
+        // alpha-cutout 纹理已在上方走 plate 分支,能到这里的一律非 cutout,UV 按实体尺寸铺。
         CuboidMeshEmitter.cube(poseStack.last(), consumer, light, vertexColor,
-                sx, sy, sz, normalScratch, usesNormalizedUv(texture));
+                sx, sy, sz, normalScratch, false);
     }
 
     private int vertexColor(int color) {
@@ -161,10 +162,6 @@ final class RiftCuboidRenderer {
             return color;
         }
         return (color & 0xFF000000) | 0x00FFFFFF;
-    }
-
-    private static boolean usesNormalizedUv(ResourceLocation texture) {
-        return isAlphaCutoutRiftTexture(texture);
     }
 
     private static boolean isRiftOverlayTexture(ResourceLocation texture) {

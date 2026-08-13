@@ -1,8 +1,11 @@
 package com.arsenalgraft.body.organ;
 
+import com.arsenalgraft.body.BodyOrganRole;
+import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
+import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,7 +29,9 @@ public final class FearEchoBehavior implements OrganBehavior {
     @Nonnull
     @Override
     public BodyTickPhase phase() {
-        return BodyTickPhase.SENSE;
+        // CONSEQUENCE:在 CombatStanceSense(SENSE,priority 30)之后调制姿态,
+        // 否则基础姿态推导会无条件覆盖本器官的保守压姿。
+        return BodyTickPhase.CONSEQUENCE;
     }
 
     @Override
@@ -39,8 +44,16 @@ public final class FearEchoBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
+    /** 契约门槛：已装恐惧回声本身(完整签名唯一,输出 combat_stance),共享 danger_memory 门槛会让磁石脐误激活。 */
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile -> profile.listens().contains(BodySignal.DANGER_MEMORY));
+        return profiles.stream().anyMatch(profile ->
+                profile.route() == BodyRoute.SURVIVAL
+                        && profile.role() == BodyOrganRole.CONVERTER
+                        && profile.stage() == BodyStage.MID
+                        && profile.listens().size() == 1
+                        && profile.listens().contains(BodySignal.DANGER_MEMORY)
+                        && profile.outputs().size() == 1
+                        && profile.outputs().contains(BodySignal.COMBAT_STANCE));
     }
 
     @Override

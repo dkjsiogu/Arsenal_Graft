@@ -1,8 +1,11 @@
 package com.arsenalgraft.body.organ;
 
+import com.arsenalgraft.body.BodyOrganRole;
+import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
+import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,8 +43,14 @@ public final class BoneClutchBehavior implements OrganBehavior {
 
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
         return profiles.stream().anyMatch(profile ->
-                profile.listens().contains(BodySignal.HEAT)
-                        && profile.listens().contains(BodySignal.NEURAL_OVERLOAD));
+                profile.route() == BodyRoute.MECHANICAL
+                        && profile.role() == BodyOrganRole.GOVERNOR
+                        && profile.stage() == BodyStage.MID
+                        && profile.listens().size() == 2
+                        && profile.listens().contains(BodySignal.HEAT)
+                        && profile.listens().contains(BodySignal.NEURAL_OVERLOAD)
+                        && profile.outputs().size() == 1
+                        && profile.outputs().contains(BodySignal.COOLING));
     }
 
     @Override

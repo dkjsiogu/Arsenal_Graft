@@ -49,6 +49,9 @@ final class BuiltinValues {
             }
             JsonObject json = RuleParser.expectObject(arg, frame);
             BodySignal signal = parseSignal(RuleParser.getString(json, "id", frame), frame);
+            if (json.has("source") && json.has("excludeSource")) {
+                throw frame.fail("source 与 excludeSource 互斥,不能同时指定");
+            }
             if (json.has("source")) {
                 String source = RuleParser.getString(json, "source", frame);
                 return context -> context.signalFromSource(signal, source);
@@ -137,7 +140,11 @@ final class BuiltinValues {
             return category.equals(bus);
         }
         AmplifierClass clazz = AmplifierClassRegistry.byId(category);
-        return clazz != null && clazz.buses().contains(bus) && clazz.routes().contains(route);
+        if (clazz == null || !clazz.buses().contains(bus)) {
+            return false;
+        }
+        // routes 为空 = 命中任意路线(元类目 amplifier 用:放大器的放大器作用于所有事件)。
+        return clazz.routes().isEmpty() || clazz.routes().contains(route);
     }
 
     private static final Set<String> BUS_CATEGORIES =

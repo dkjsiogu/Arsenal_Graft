@@ -26,7 +26,9 @@ public final class AmplifierClassRegistry {
                 "arcane", new AmplifierClass("arcane",
                         Set.of("cast"), Set.of("magic")),
                 "flesh", new AmplifierClass("flesh",
-                        Set.of("defend", "move"), Set.of("survival", "flesh"))
+                        Set.of("defend", "move"), Set.of("survival", "flesh")),
+                "amplifier", new AmplifierClass("amplifier",
+                        Set.of("attack", "cast", "defend", "mine", "place", "move"), Set.of())
         );
     }
 

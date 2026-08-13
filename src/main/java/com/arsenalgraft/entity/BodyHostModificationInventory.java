@@ -46,9 +46,32 @@ public final class BodyHostModificationInventory implements INBTSerializable<Com
         return hostProfile.accepts(template.getSlotType());
     }
 
-    /** 按槽位 ID 移除一个已装改造(宿主不执行组件的 onUninstall 副作用)。 */
-    public boolean uninstallModification(@Nonnull java.util.UUID slotId) {
+    /**
+     * 按槽位 ID 移除一个已装改造。宿主也执行组件的 {@code onUninstall} 副作用
+     * (如 inventory 组件把物品吐回世界),否则带储物/法术书仓的改造被拆时物品静默丢失。
+     *
+     * @param host 承载宿主(用于把组件物品吐到宿主位置;可为 null 时仅摘副作用)
+     */
+    public boolean uninstallModification(@Nonnull java.util.UUID slotId, @Nullable net.minecraft.world.entity.LivingEntity host) {
+        InstalledModification mod = data.getModification(slotId);
+        if (mod == null) {
+            return false;
+        }
+        try {
+            if (host != null) {
+                mod.onUninstall(host instanceof net.minecraft.world.entity.player.Player p ? p : null);
+            }
+        } catch (Exception e) {
+            // 组件副作用失败不阻断卸载(与玩家侧 uninstallSafely 同哲学),但记日志。
+            com.arsenalgraft.ArsenalGraft.LOGGER.warn("宿主卸载改造 {} 时组件副作用失败: {}",
+                    mod.getTemplateId(), e.toString());
+        }
         return data.uninstallModification(slotId);
+    }
+
+    /** 兼容无宿主实体的调用(仅数据层移除,不触发组件副作用)。 */
+    public boolean uninstallModification(@Nonnull java.util.UUID slotId) {
+        return uninstallModification(slotId, null);
     }
 
     public int getInstalledCount() {

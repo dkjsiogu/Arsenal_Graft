@@ -80,14 +80,32 @@ final class VanillaSecondaryAttackExecutor {
         }
     }
 
+    /**
+     * 死亡时找地上那件"刚掉出去的臂武器"。不能依赖引用相等:原版 {@code ItemEntity}
+     * 每 tick 会把同种物品实体合并,合并后 {@code drop.getItem()} 是新的堆栈实例,
+     * 引用匹配会失败 → 臂库存与地面各持一份 = 物品复制。这里按内容 + 数量匹配,
+     * 并取离玩家最近的一件(死亡掉落就在脚边),把地上的堆替换成臂库存的副本。
+     */
     private static ItemEntity findDroppedStack(ServerPlayer player, ItemStack stack) {
+        ItemEntity best = null;
+        double bestDistSqr = Double.MAX_VALUE;
         for (ItemEntity drop : player.serverLevel().getEntitiesOfClass(ItemEntity.class,
                 player.getBoundingBox().inflate(4.0))) {
-            if (drop.getItem() == stack) {
-                return drop;
+            ItemStack dropped = drop.getItem();
+            if (dropped.isEmpty() || !ItemStack.isSameItemSameComponents(dropped, stack)) {
+                continue;
+            }
+            // 掉落堆必须至少包含臂库存那份的数量,才是"被合并过也可能成立"的那件。
+            if (dropped.getCount() < stack.getCount()) {
+                continue;
+            }
+            double distSqr = drop.distanceToSqr(player);
+            if (distSqr < bestDistSqr) {
+                best = drop;
+                bestDistSqr = distSqr;
             }
         }
-        return null;
+        return best;
     }
 
     private static Multimap<Holder<Attribute>, AttributeModifier> mainHandModifiers(ItemStack stack) {

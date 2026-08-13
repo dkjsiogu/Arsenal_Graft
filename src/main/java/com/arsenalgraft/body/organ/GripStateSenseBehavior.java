@@ -19,6 +19,10 @@ import java.util.Collection;
  * <p>把玩家真实的握持量（主/副手物品 + 异质移植臂占用）写成 {@code grip_state}，
  * 契约门槛是任一激活 profile 声明输出该信号。此前 grip_state 全库零写入，
  * mechanical_arm / heterograft_combat / heterograft_six_arms 声明的监听因此落空。</p>
+ *
+ * <p>当前该信号只被数据契约层消费（SignalIcons 有图标、模板声明监听），机械臂战斗
+ * 实际走 {@code MechanicalArmWeaponCache} / {@code MultiWeaponAttackHandler} 不读它——
+ * 若未来让战斗控制器真正消费握持量，从这里接入。</p>
  */
 public final class GripStateSenseBehavior implements OrganBehavior {
 
