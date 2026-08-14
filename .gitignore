@@ -42,3 +42,6 @@ output/
 
 # 编译产物
 bin/
+
+# SSH 私钥副本（仅本地使用）
+.ssh_keys/
