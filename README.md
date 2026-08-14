@@ -47,6 +47,19 @@ node tools/mechanical-arm-auto-tune.cjs iterations=900
 
 完整说明见 [TOOLS.md](TOOLS.md) 和 [tools/MECHANICAL-ARM-TOOLS.md](tools/MECHANICAL-ARM-TOOLS.md)。
 
+## 战斗模拟器
+
+仓库内置战斗数值生态模拟器：加载真实模板/协同/规则，枚举合法构筑，输出构筑多样性、放大器垄断、决斗克制、死模板等健康度指标（玩家视角的 meta 快照见 `docs/combat-simulator.md`）。
+
+```bash
+./gradlew runCombatSimulator            # 当前真实 meta(默认:无 heat 惩罚、无等级放大器)
+./gradlew runCombatSimulator -PsimHeat # heat 设计预演(方案三预热)
+./gradlew runCombatSimulator -PsimLeveled  # 等级化设计预演
+# 试构筑(玩家工具):
+./gradlew runCombatSimulator --args="--evaluate mechanical_arm,combat_intelligence"  # DPS/合法性/协同激活
+./gradlew runCombatSimulator --args="--duel 构筑A ;; 构筑B"  # 直接对战看胜率
+```
+
 ## 运行环境
 
 - Minecraft 1.21.1
