@@ -70,8 +70,8 @@ printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/
 ## 指数数值面
 
 放大器类目封顶 ×128、事件乘区封顶 ×16384;每件 vitality 血装按 2.2^n 抬生命(上限 ×512),
-血装静态系数 ×2。完全体坦克实机 `maxhp≈809,842`,完全体输出从数百进万级;
-TTK 保持长局(完全体镜像 300s 双平)。详见 [docs/deep-build-framework.md](docs/deep-build-framework.md)。
+血装静态系数 ×2。完全体坦克实机 `maxhp≈809,842`;完全体机械单发爆发 8,880、DPS ≈1.7 万,
+完全体镜像 48 秒分胜负(80 万血 × 万级 DPS)。详见 [docs/deep-build-framework.md](docs/deep-build-framework.md)。
 
 ## 怪物侧后期压力
 

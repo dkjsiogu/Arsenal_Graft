@@ -21,7 +21,7 @@ import java.util.OptionalInt;
  * {@link BodyEvent#totalMagnitude()}、蓄能已经由 mechanical_attack.json 的修饰规则注入
  * {@link BodyEvent#bonus()};本器官把"乘区多出的当量 + 蓄能"兑现成一次真实重击。
  *
- * <p>这是攻击维从"几百"跨到"几千"的兑现器:放大器乘区本身只改事件当量
+ * <p>这是攻击维从"几百"跨到"万"的兑现器:放大器乘区本身只改事件当量
  * (totalMagnitude),原伤害路径读 {@code event.bonus()} 与 vanilla 挥击——没有本器官时,
  * 乘区从不进真实伤害。装上它,{@code (基础挥击 + 蓄能) × 乘区} 的增量才真正砸进目标。</p>
  *
@@ -38,12 +38,12 @@ import java.util.OptionalInt;
  */
 public final class ImpactOverdriveAttackReactor implements BodyEventOrgan {
 
-    /** 每单位乘区当量的兑现伤害。 */
-    private static final double DAMAGE_PER_MAGNITUDE = 2.0D;
+    /** 每单位乘区当量的兑现伤害。指数律调优:完全体乘区(~10²-10⁴)兑出万级单发。 */
+    private static final double DAMAGE_PER_MAGNITUDE = 200.0D;
     /** 每点蓄能(bonus)的追加伤害——蓄能越满,重击越猛(二次曲线的一翼)。 */
     private static final double DAMAGE_PER_STORED = 1.0D;
-    /** 单次爆发伤害上界:配合乘区封顶 8.0,单发几十~300,防数值溢出。 */
-    private static final double MAX_BURST_DAMAGE = 300.0D;
+    /** 单发爆发伤害上界:配合类目/事件封顶 128/16384,完全体单发 1-2 万。 */
+    private static final double MAX_BURST_DAMAGE = 20_000.0D;
 
     @Nonnull
     @Override
