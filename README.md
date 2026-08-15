@@ -47,6 +47,29 @@ node tools/mechanical-arm-auto-tune.cjs iterations=900
 
 完整说明见 [TOOLS.md](TOOLS.md) 和 [tools/MECHANICAL-ARM-TOOLS.md](tools/MECHANICAL-ARM-TOOLS.md)。
 
+## 真实战斗测试平台
+
+仓库内置真实对战平台(不是模拟器):在真实 NeoForge 服务器内创建真实虚拟玩家(ServerPlayer),
+在 256 个虚空竞技场里高并发隔离 1v1,完整日志总线按场记录伤害/施法/信号。
+实测 400 个虚拟玩家(200 场)并发满 TPS。详见 [docs/duel-test-platform.md](docs/duel-test-platform.md)。
+
+```bash
+# 容器(ssh -p 7006 root@<COMBAT_SERVER_HOST>):
+printf "duel status\n" > /workspace/combat-server/console.in
+printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/combat-server/console.in
+```
+
+## 匠魂系攻击词条(13 件)
+
+百分比伤害、处刑、吸血、破甲、流血、灼烧、连锁电弧、屠坦咒、开膛手、巨人杀手、
+玻璃大炮、雷霆之心、猎手标记——全部数据规则,真实对战验证。
+玩家试玩报告见 [docs/whale-girl-affix-playtest.md](docs/whale-girl-affix-playtest.md)。
+
+## 改造目录网页
+
+全部 92 件改造的贴图与效果展示页,本机 `http://127.0.0.1:8099/`。
+见 [docs/mod-catalog-web.md](docs/mod-catalog-web.md)。
+
 ## 战斗模拟器
 
 仓库内置战斗数值生态模拟器：加载真实模板/协同/规则，枚举合法构筑，输出构筑多样性、放大器垄断、决斗克制、死模板等健康度指标（玩家视角的 meta 快照见 `docs/combat-simulator.md`）。
