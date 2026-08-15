@@ -742,4 +742,63 @@ class BodyPrimitiveScenarioTest {
                         BodySignal.HEAT, BodySignal.NEURAL_OVERLOAD)
         );
     }
+
+    // =====================================================================
+    // 契约唯一性:三个历史遗留的宽松契约(H5 同族)必须只命中自己的模板
+    // =====================================================================
+
+    @Test
+    void assimilatedMyelinContractOnlyMatchesItsOwnUniqueSignature() {
+        ModificationBodyProfile myelin = profile(BodyRoute.HYBRID, BodyStage.LATE,
+                BodyOrganRole.SUPPORT, List.of(BodySignal.COMBAT_STANCE), List.of());
+        // 铜灯记忆肺:也听 combat_stance 且带结构负载 —— 旧门槛会误命中。
+        ModificationBodyProfile copperLamp = copperLampProfile();
+        // 铁线框架:mechanical/mid/support 听 combat_stance —— 旧门槛会误命中。
+        ModificationBodyProfile ironwire = profile(BodyRoute.MECHANICAL, BodyStage.MID,
+                BodyOrganRole.SUPPORT, List.of(BodySignal.INCOMING_ATTACK, BodySignal.COMBAT_STANCE), List.of());
+
+        assertTrue(AssimilatedMyelinBehavior.matchesContract(List.of(myelin)));
+        assertFalse(AssimilatedMyelinBehavior.matchesContract(List.of(copperLamp)));
+        assertFalse(AssimilatedMyelinBehavior.matchesContract(List.of(ironwire)));
+        assertFalse(AssimilatedMyelinBehavior.matchesContract(List.of()));
+    }
+
+    @Test
+    void momentumBurnGlandContractOnlyMatchesItsOwnUniqueSignature() {
+        ModificationBodyProfile burn = profile(BodyRoute.MECHANICAL, BodyStage.MID,
+                BodyOrganRole.CONVERTER, List.of(BodySignal.STORED_IMPACT), List.of(BodySignal.HEAT));
+        // 机械臂:mechanical/mid/actuator 也听 stored_impact 且输出 heat —— 旧门槛会误命中。
+        ModificationBodyProfile arm = profile(BodyRoute.MECHANICAL, BodyStage.MID,
+                BodyOrganRole.ACTUATOR,
+                List.of(BodySignal.TARGET_LOCK, BodySignal.ATTACK_REQUEST,
+                        BodySignal.GRIP_STATE, BodySignal.STORED_IMPACT),
+                List.of(BodySignal.FREE_LIMB, BodySignal.SECONDARY_ATTACK, BodySignal.HEAT));
+        // 六臂:heterograft/late/actuator —— 旧门槛会误命中。
+        ModificationBodyProfile six = profile(BodyRoute.HETEROGRAFT, BodyStage.LATE,
+                BodyOrganRole.ACTUATOR,
+                List.of(BodySignal.ATTACK_REQUEST, BodySignal.GRIP_STATE, BodySignal.STORED_IMPACT),
+                List.of(BodySignal.FREE_LIMB, BodySignal.SECONDARY_ATTACK, BodySignal.HEAT,
+                        BodySignal.REJECTION));
+
+        assertTrue(MomentumBurnGlandBehavior.matchesContract(List.of(burn)));
+        assertFalse(MomentumBurnGlandBehavior.matchesContract(List.of(arm)));
+        assertFalse(MomentumBurnGlandBehavior.matchesContract(List.of(six)));
+        assertFalse(MomentumBurnGlandBehavior.matchesContract(List.of()));
+    }
+
+    @Test
+    void earthVeinDrillSpineContractOnlyMatchesItsOwnUniqueSignature() {
+        ModificationBodyProfile drill = profile(BodyRoute.MECHANICAL, BodyStage.ENDGAME,
+                BodyOrganRole.CONVERTER, List.of(BodySignal.STORED_IMPACT), List.of(BodySignal.REJECTION));
+        // 六臂移植体:也听 stored_impact 且输出 rejection —— 旧门槛会误命中。
+        ModificationBodyProfile six = profile(BodyRoute.HETEROGRAFT, BodyStage.LATE,
+                BodyOrganRole.ACTUATOR,
+                List.of(BodySignal.ATTACK_REQUEST, BodySignal.GRIP_STATE, BodySignal.STORED_IMPACT),
+                List.of(BodySignal.FREE_LIMB, BodySignal.SECONDARY_ATTACK, BodySignal.HEAT,
+                        BodySignal.REJECTION));
+
+        assertTrue(EarthVeinDrillSpineBehavior.matchesContract(List.of(drill)));
+        assertFalse(EarthVeinDrillSpineBehavior.matchesContract(List.of(six)));
+        assertFalse(EarthVeinDrillSpineBehavior.matchesContract(List.of()));
+    }
 }

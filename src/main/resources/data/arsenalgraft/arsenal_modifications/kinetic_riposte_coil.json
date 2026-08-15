@@ -1,0 +1,37 @@
+{
+  "_comment": "动能还击线圈:受击时若蓄能冲击≥2,立刻烧掉2点蓄能,把攻击伤害+3维持40tick并产1点热。蓄能池是它的弹药——不挨打它是死的,挨打后反击窗口只有2秒,取舍在玩家手里。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    { "item": "minecraft:copper_ingot", "count": 4 },
+    { "item": "minecraft:redstone", "count": 4 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "converter",
+    "resources": { "structural_load": 2 },
+    "listens": [ "incoming_attack", "stored_impact" ],
+    "outputs": [ "heat" ]
+  },
+  "components": [],
+  "tags": [ "kinetic", "defensive" ],
+  "rules": [
+    {
+      "when": { "tick": "sense" },
+      "if": {
+        "all": [
+          { "signal": "incoming_attack", ">": 0 },
+          { "signal": "stored_impact", ">=": 2 }
+        ]
+      },
+      "then": [
+        { "consume_signal": { "signal": "stored_impact", "amount": 2 } },
+        { "attribute": { "id": "minecraft:attack_damage", "amount": 3.0, "durationTicks": 40 } },
+        { "add_signal": { "signal": "heat", "amount": 1.0, "source": "kinetic_riposte_coil" } }
+      ]
+    }
+  ]
+}

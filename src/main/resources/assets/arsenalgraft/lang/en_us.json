@@ -639,5 +639,9 @@
   "modification.arsenalgraft.owl_eye": "Owl Eye",
   "modification.arsenalgraft.owl_eye.desc": "Nocturnal vigilance: at night, attack +1.5 and threat assessment never drops to zero; fades at dawn — the night hunter's eye, no input needed",
   "modification.arsenalgraft.echo_throat": "Echo Throat",
-  "modification.arsenalgraft.echo_throat.desc": "Cast payoff: on a successful cast the throat swallows the spell signature and auto-replays it at 40% power 1.5s later; a flooded throat (high arcane pressure) forgets the incantation. Swallowing costs 0.5 arcane pressure and the echo adds matching pressure."
+  "modification.arsenalgraft.echo_throat.desc": "Cast payoff: on a successful cast the throat swallows the spell signature and auto-replays it at 40% power 1.5s later; a flooded throat (high arcane pressure) forgets the incantation. Swallowing costs 0.5 arcane pressure and the echo adds matching pressure.",
+  "modification.arsenalgraft.kinetic_riposte_coil": "Kinetic Riposte Coil",
+  "modification.arsenalgraft.kinetic_riposte_coil.desc": "When hit with stored_impact >= 2: burn 2 impact, gain +3 attack damage for 2s and 1 heat. A counterattack window bought by taking hits.",
+  "modification.arsenalgraft.arcane_counterpulse_weave": "Arcane Counterpulse Weave",
+  "modification.arsenalgraft.arcane_counterpulse_weave.desc": "Casting leaves arcane signatures: each layer becomes 3 absorption (max 9 per hit) on the real DEFEND bus and one layer is consumed per hit. Cast to stack, get hit to shed."
 }
