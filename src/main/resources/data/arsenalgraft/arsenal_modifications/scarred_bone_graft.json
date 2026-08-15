@@ -29,8 +29,8 @@
       "type": "attribute",
       "modifiers": {
         "minecraft:max_health": {
-          "amount": 8.0,
-          "operation": "ADDITION"
+          "amount": 0.4,
+          "operation": "MULTIPLY_TOTAL"
         }
       }
     }

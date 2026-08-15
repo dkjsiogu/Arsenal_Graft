@@ -42,7 +42,10 @@
   ],
   "rules": [
     {
-      "when": { "bus": "cast", "role": "amplifier" },
+      "when": {
+        "bus": "cast",
+        "role": "amplifier"
+      },
       "then": [
         {
           "multiply_event": {
@@ -52,7 +55,11 @@
                   1,
                   {
                     "mul": [
-                      { "count": { "organs_outputting": "arcane_pressure" } },
+                      {
+                        "count": {
+                          "organs_outputting": "arcane_pressure"
+                        }
+                      },
                       0.3
                     ]
                   }

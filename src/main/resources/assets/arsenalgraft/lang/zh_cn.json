@@ -643,5 +643,9 @@
   "modification.arsenalgraft.kinetic_riposte_coil": "动能还击线圈",
   "modification.arsenalgraft.kinetic_riposte_coil.desc": "受击时若蓄能冲击≥2,烧掉2点蓄能,攻击伤害+3维持2秒并产1点热——挨打换来的反击窗口,不挨打就是死的",
   "modification.arsenalgraft.arcane_counterpulse_weave": "奥术反冲织层",
-  "modification.arsenalgraft.arcane_counterpulse_weave.desc": "施法留下奥术签名:真实防御总线把每层签名转成3点吸收(单次上限9),受击消耗一层——施法叠护体,被打掉层,不施法的构筑装了是死的"
+  "modification.arsenalgraft.arcane_counterpulse_weave.desc": "施法留下奥术签名:真实防御总线把每层签名转成3点吸收(单次上限9),受击消耗一层——施法叠护体,被打掉层,不施法的构筑装了是死的",
+  "modification.arsenalgraft.kinetic_momentum_matrix": "动能动量矩阵",
+  "modification.arsenalgraft.kinetic_momentum_matrix.desc": "乘区构件:蓄能≥2时攻击×(1+0.2×蓄能接线器官数),单件上限×3,可叠两件——与所有乘区叠乘,构筑越深越是指数",
+  "modification.arsenalgraft.arcane_manifold_lattice": "奥术流形晶格",
+  "modification.arsenalgraft.arcane_manifold_lattice.desc": "乘区构件:奥压≥3时施法×(1+0.25×产压器官数),单件上限×3,可叠两件——与所有乘区叠乘"
 }

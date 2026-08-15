@@ -643,5 +643,9 @@
   "modification.arsenalgraft.kinetic_riposte_coil": "Kinetic Riposte Coil",
   "modification.arsenalgraft.kinetic_riposte_coil.desc": "When hit with stored_impact >= 2: burn 2 impact, gain +3 attack damage for 2s and 1 heat. A counterattack window bought by taking hits.",
   "modification.arsenalgraft.arcane_counterpulse_weave": "Arcane Counterpulse Weave",
-  "modification.arsenalgraft.arcane_counterpulse_weave.desc": "Casting leaves arcane signatures: each layer becomes 3 absorption (max 9 per hit) on the real DEFEND bus and one layer is consumed per hit. Cast to stack, get hit to shed."
+  "modification.arsenalgraft.arcane_counterpulse_weave.desc": "Casting leaves arcane signatures: each layer becomes 3 absorption (max 9 per hit) on the real DEFEND bus and one layer is consumed per hit. Cast to stack, get hit to shed.",
+  "modification.arsenalgraft.arcane_manifold_lattice": "Arcane Manifold Lattice",
+  "modification.arsenalgraft.arcane_manifold_lattice.desc": "Multiplier organ: with arcane_pressure>=3, casts x(1+0.25 x pressure-producing organs), cap x3 each, stacks twice.",
+  "modification.arsenalgraft.kinetic_momentum_matrix": "Kinetic Momentum Matrix",
+  "modification.arsenalgraft.kinetic_momentum_matrix.desc": "Multiplier organ: with stored_impact>=2, attacks x(1+0.2 x wired organs), cap x3 each, stacks twice. Compounds with every other multiplier."
 }

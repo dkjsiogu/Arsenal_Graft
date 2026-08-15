@@ -1,0 +1,43 @@
+{
+  "_comment": "奥术流形晶格:魔法乘区构件。奥压≥3时,施法输出×(1+0.25×产出奥压的器官数),单件上限×3;与奥术放大器、回响腔等所有乘区叠乘。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 2,
+  "chipCost": 5,
+  "requirements": [
+    { "item": "minecraft:echo_shard", "count": 1 },
+    { "item": "minecraft:amethyst_block", "count": 1 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": { "arcane_stability": 2 },
+    "listens": [ "arcane_pressure", "cast_request" ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [ "arcane" ],
+  "rules": [
+    {
+      "when": { "bus": "cast", "role": "amplifier" },
+      "if": { "signal": "arcane_pressure", ">=": 3 },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  { "mul": [ { "count": { "organs_outputting": "arcane_pressure" } }, 0.25 ] }
+                ]
+              },
+              "min": 1,
+              "max": 3
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

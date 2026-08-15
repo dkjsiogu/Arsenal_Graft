@@ -34,8 +34,8 @@
   "components": [
     {
       "type": "regen",
-      "healPerPulse": 1.0,
-      "intervalTicks": 80
+      "healPerPulse": 3.0,
+      "intervalTicks": 40
     },
     {
       "type": "skill",

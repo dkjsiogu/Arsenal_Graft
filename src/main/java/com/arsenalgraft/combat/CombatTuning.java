@@ -5,6 +5,13 @@ import javax.annotation.Nonnull;
 /** Datapack-backed combat constants; defaults preserve the legacy combat math. */
 public final class CombatTuning {
 
+    // ============ 战斗生存数值面(构筑驱动指数增长) ============
+
+    /** 玩家基础生命:原版 20 → 120。指数面来自构筑乘区,不是基础值。 */
+    public static final double BASE_MAX_HEALTH = 120.0D;
+    /** 全局玩家承伤系数:给白板对局基础容错,深构筑靠乘区决定 TTK。 */
+    public static final double DAMAGE_TAKEN_SCALE = 0.5D;
+
     // ============ 深度构筑(乘区放大器)常量 ============
 
     /** 单条目速率上界:amplifies 声明值 ∈ (0, 1.0]。 */

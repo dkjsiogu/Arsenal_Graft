@@ -172,6 +172,8 @@ public class ArsenalGraft {
 
         // 注册游戏事件
         NeoForge.EVENT_BUS.register(this);
+        // 战斗生存数值面(基础生命/承伤系数):真实玩家与虚拟玩家同一入口。
+        NeoForge.EVENT_BUS.register(com.arsenalgraft.combat.CombatSurvivalScaling.INSTANCE);
 
         LOGGER.info("Arsenal Graft 初始化完成 - 改造已就绪");
     }
