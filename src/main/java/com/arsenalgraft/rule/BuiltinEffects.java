@@ -331,7 +331,8 @@ final class BuiltinEffects {
                 }
                 LivingEntity victim = target.resolve(damage);
                 if (victim != null) {
-                    RuleDamageDealer.deal(context.entity(), victim, type, (float) amount.eval(context));
+                    RuleDamageDealer.deal(context.entity(), victim, type,
+                            (float) amount.eval(context), context.currentDamageRuleKey());
                 }
             };
         });
@@ -352,7 +353,7 @@ final class BuiltinEffects {
                 }
                 damage.setAmount(damage.amount() - pierced);
                 RuleDamageDealer.deal(damage.attacker(), damage.victim(),
-                        ArsenalDamageTypes.PIERCE, pierced);
+                        ArsenalDamageTypes.PIERCE, pierced, context.currentDamageRuleKey());
             };
         });
 
@@ -375,7 +376,8 @@ final class BuiltinEffects {
                     return;
                 }
                 damage.setAmount(0.0F);
-                RuleDamageDealer.deal(damage.attacker(), damage.victim(), type, converted);
+                RuleDamageDealer.deal(damage.attacker(), damage.victim(), type, converted,
+                        context.currentDamageRuleKey());
             };
         });
     }

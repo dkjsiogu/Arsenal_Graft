@@ -173,12 +173,17 @@ class TemplateAuditTest {
         Map<String, List<ModificationTemplate>> bySignature = new HashMap<>();
         for (ModificationTemplate t : TemplateTestSupport.loadAllTemplates()) {
             ModificationBodyProfile p = t.getBodyProfile();
-            if (p.listens().isEmpty() && p.outputs().isEmpty()) {
+            if (p.listens().isEmpty() && p.outputs().isEmpty() && t.getRules().isEmpty()) {
                 continue;
             }
             String sig = p.listens().stream().map(BodySignal::id).sorted().toList()
                     + "->" + p.outputs().stream().map(BodySignal::id).sorted().toList()
                     + "|" + t.getComponents().keySet().stream().sorted().toList();
+            // 规则驱动模板(词条系)的机制差异在 rules 里,body 骨架天然同形;
+            // 把规则程序本身并入签名,才不会被"都听 attack_request"误判成换皮。
+            if (!t.getRules().isEmpty()) {
+                sig += "|rules:" + rulesFingerprint(t.getId().getPath());
+            }
             bySignature.computeIfAbsent(sig, k -> new ArrayList<>()).add(t);
         }
         List<String> duplicates = new ArrayList<>();
@@ -198,7 +203,11 @@ class TemplateAuditTest {
         List<ModificationTemplate> templates = TemplateTestSupport.loadAllTemplates();
         for (ModificationTemplate t : templates) {
             ModificationBodyProfile p = t.getBodyProfile();
-            if (p.outputs().stream().anyMatch(SignalIcons::isCombatFeedback)) {
+            boolean bodyFeedback = p.outputs().stream().anyMatch(SignalIcons::isCombatFeedback);
+            // 词条系的战斗反馈走规则效果(damage/heal/scale_damage…),不走身体输出信号。
+            boolean ruleFeedback = ruleEffectKeys(t.getId().getPath()).stream()
+                    .anyMatch(RULE_COMBAT_FEEDBACK::contains);
+            if (bodyFeedback || ruleFeedback) {
                 withFeedback++;
             }
         }
@@ -218,7 +227,10 @@ class TemplateAuditTest {
             if (p == ModificationBodyProfile.EMPTY) {
                 continue;
             }
-            bySignature.computeIfAbsent(new Signature(p), k -> new ArrayList<>())
+            // 规则驱动模板的"行为契约"还包括规则程序本身:词条系 body 骨架同形,
+            // 只按 body 门槛签名判重会把 13 件机制各异的词条误判为跨激活撞车。
+            String rules = t.getRules().isEmpty() ? "" : rulesFingerprint(t.getId().getPath());
+            bySignature.computeIfAbsent(new Signature(p, rules), k -> new ArrayList<>())
                     .add(t.getId().getPath());
         }
         List<String> collisions = new ArrayList<>();
@@ -232,13 +244,42 @@ class TemplateAuditTest {
                         + "按完整签名门槛唯一匹配,撞车会导致跨激活:\n" + String.join("\n", collisions));
     }
 
-    /** 只保留门槛相关的签名维度。 */
+    /** 只保留门槛相关的签名维度;规则模板额外带规则程序指纹。 */
     private record Signature(com.arsenalgraft.body.BodyRoute route, com.arsenalgraft.body.BodyStage stage,
-                             BodyOrganRole role, List<BodySignal> listens, List<BodySignal> outputs) {
-        Signature(ModificationBodyProfile profile) {
+                             BodyOrganRole role, List<BodySignal> listens, List<BodySignal> outputs,
+                             String rulesFingerprint) {
+        Signature(ModificationBodyProfile profile, String rulesFingerprint) {
             this(profile.route(), profile.stage(), profile.role(),
-                    profile.listens(), profile.outputs());
+                    profile.listens(), profile.outputs(), rulesFingerprint);
         }
+    }
+
+    /** 规则程序指纹:取模板 JSON 从 {@code rules} 字段起的原文(含空白差异,够判重且稳定)。 */
+    private static String rulesFingerprint(String templateName) {
+        String raw = TemplateTestSupport.templateJsonRaw(templateName);
+        int rulesAt = raw.indexOf("\"rules\"");
+        return rulesAt >= 0 ? raw.substring(rulesAt) : "";
+    }
+
+    /** 算作"战斗反馈"的规则效果键:对伤害/生命/事件强度产生可感知改变的效果。 */
+    private static final java.util.Set<String> RULE_COMBAT_FEEDBACK = java.util.Set.of(
+            "damage", "heal", "scale_damage", "set_damage",
+            "armor_pierce", "convert_damage", "add_bonus", "multiply_event");
+
+    /** 某个模板全部规则效果键的并集。 */
+    private static java.util.Set<String> ruleEffectKeys(String templateName) {
+        java.util.Set<String> keys = new TreeSet<>();
+        JsonObject template = TemplateTestSupport.templateJson(templateName);
+        if (!template.has("rules")) {
+            return keys;
+        }
+        for (JsonElement ruleElement : template.getAsJsonArray("rules")) {
+            JsonArray then = ruleElement.getAsJsonObject().getAsJsonArray("then");
+            for (JsonElement effectElement : then) {
+                keys.addAll(effectElement.getAsJsonObject().keySet());
+            }
+        }
+        return keys;
     }
 
     // =====================================================================

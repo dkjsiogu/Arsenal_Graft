@@ -507,7 +507,7 @@ class TemplateRuleScenarioTest {
         JsonObject damage = templateRuleEffect("executioner_contract", 0, "damage");
         assertEquals("arsenalgraft:pierce", damage.get("type").getAsString());
         JsonObject amount = damage.getAsJsonObject("amount");
-        JsonObject victimMax = amount.getAsJsonObject("mul").getAsJsonArray().get(0).getAsJsonObject();
+        JsonObject victimMax = amount.getAsJsonArray("mul").get(0).getAsJsonObject();
         assertEquals("max_health", victimMax.get("victim").getAsString(), "处刑伤害 = 最大生命 × 30%");
     }
 
@@ -515,9 +515,9 @@ class TemplateRuleScenarioTest {
     void percentReaperDealsPercentOfVictimCurrentHealth() {
         JsonObject damage = templateRuleEffect("percent_reaper", 0, "damage");
         assertEquals("arsenalgraft:pierce", damage.get("type").getAsString());
-        JsonObject clamp = damage.getAsJsonObject("amount");
+        JsonObject clamp = damage.getAsJsonObject("amount").getAsJsonObject("clamp");
         JsonObject value = clamp.getAsJsonObject("value");
-        JsonObject victimHealth = value.getAsJsonObject("mul").getAsJsonArray().get(0).getAsJsonObject();
+        JsonObject victimHealth = value.getAsJsonArray("mul").get(0).getAsJsonObject();
         assertEquals("health", victimHealth.get("victim").getAsString(), "百分比收割读承伤者当前生命");
         assertEquals(2.0D, clamp.get("min").getAsDouble());
         assertEquals(12.0D, clamp.get("max").getAsDouble());
@@ -526,10 +526,10 @@ class TemplateRuleScenarioTest {
     @Test
     void necroticFeederHealsAttackerByDamageShare() {
         JsonObject heal = templateRuleEffect("necrotic_feeder", 0, "heal");
-        JsonObject clamp = heal.getAsJsonObject();
+        JsonObject clamp = heal.getAsJsonObject("clamp");
         JsonObject value = clamp.getAsJsonObject("value");
-        JsonObject mul = value.getAsJsonObject("mul");
-        assertEquals("damage", mul.getAsJsonArray().get(0).getAsJsonObject().get("event").getAsString(),
+        JsonArray mul = value.getAsJsonArray("mul");
+        assertEquals("damage", mul.get(0).getAsJsonObject().get("event").getAsString(),
                 "吸血量 = 本次伤害 × 15%");
         assertEquals(1.0D, clamp.get("min").getAsDouble());
         assertEquals(8.0D, clamp.get("max").getAsDouble());

@@ -145,6 +145,7 @@ class TestGrowthPolicyTest {
             "RiftRitualSoundPlannerTest",
             "RiftRitualStateTest",
             "RiftRitualStructureTuningTest",
+            "RuleDamageChainGuardTest",
             "RuleDamageLayerTest",
             "RuleEngineTest",
             "RuleLanguageTest",

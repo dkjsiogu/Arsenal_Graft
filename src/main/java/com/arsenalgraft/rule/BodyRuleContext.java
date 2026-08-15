@@ -42,9 +42,13 @@ public final class BodyRuleContext implements RuleContext {
     private final BodyEvent event;
     @Nullable
     private final RuleDamage damage;
+    @Nullable
+    private final RuleDamageChain damageChain;
 
     private BuildIndex buildIndex;
     private List<BodyRule> rules;
+    @Nullable
+    private BodyRule currentRule;
 
     public BodyRuleContext(@Nonnull BodyContext body, @Nullable BodyEvent event) {
         this(body, event, null);
@@ -52,15 +56,28 @@ public final class BodyRuleContext implements RuleContext {
 
     public BodyRuleContext(@Nonnull BodyContext body, @Nullable BodyEvent event,
                            @Nullable RuleDamage damage) {
+        this(body, event, damage, damage != null ? RuleDamageChain.active() : null);
+    }
+
+    /** 测试/特殊派发用:显式携带伤害链,不依赖 ThreadLocal 上的活跃链。 */
+    BodyRuleContext(@Nonnull BodyContext body, @Nullable BodyEvent event,
+                    @Nullable RuleDamage damage, @Nullable RuleDamageChain damageChain) {
         this.body = body;
         this.event = event;
         this.damage = damage;
+        this.damageChain = damageChain;
     }
 
     /** 在飞伤害(仅伤害挂载点有值);效果侧改它的 amount,处理器写回原版事件。 */
     @Nullable
     public RuleDamage damage() {
         return damage;
+    }
+
+    /** 当前线程的规则伤害链(仅伤害挂载点可能非 null;见 {@link RuleDamageChain})。 */
+    @Nullable
+    public RuleDamageChain damageChain() {
+        return damageChain;
     }
 
     /**
@@ -99,6 +116,59 @@ public final class BodyRuleContext implements RuleContext {
     @Nullable
     public LivingEntity entity() {
         return body.body();
+    }
+
+    // ==================== 规则伤害链 ====================
+
+    /**
+     * 这条规则在伤害链里的发射键 = 身体所有者 | 规则来源#下标。
+     * 所有者维度很重要:攻击方与承伤方各装一件同款词条时,两件是不同实例,应当各自能发射一次。
+     */
+    @Nullable
+    public String damageRuleKey(@Nonnull BodyRule rule) {
+        if (damageChain == null) {
+            return null;
+        }
+        return ownerKey() + "|" + rule.source() + "#" + rule.index();
+    }
+
+    /** 这条规则是否已经在本伤害链里发射过伤害(发射过就跳过,防自激/互激环)。 */
+    public boolean isDamageRuleExhausted(@Nonnull BodyRule rule) {
+        String key = damageRuleKey(rule);
+        return key != null && damageChain != null && damageChain.hasEmitted(key);
+    }
+
+    /**
+     * 正在执行的这条规则的发射键,给 {@code damage} / {@code armor_pierce} /
+     * {@code convert_damage} 效果在投递伤害时打标记用。
+     */
+    @Nullable
+    public String currentDamageRuleKey() {
+        BodyRule rule = currentRule;
+        return rule == null ? null : damageRuleKey(rule);
+    }
+
+    /** 正在施加效果的规则(由 {@link RuleEngine} 在效果执行期间设置)。 */
+    @Nullable
+    BodyRule currentRule() {
+        return currentRule;
+    }
+
+    void setCurrentRule(@Nullable BodyRule rule) {
+        this.currentRule = rule;
+    }
+
+    @Nonnull
+    private String ownerKey() {
+        ServerPlayer player = player();
+        if (player != null) {
+            return "player:" + player.getUUID();
+        }
+        LivingEntity host = body.body();
+        if (host != null) {
+            return "entity:" + host.getUUID();
+        }
+        return "detached";
     }
 
     // ==================== RuleContext(无 MC 的那一面) ====================

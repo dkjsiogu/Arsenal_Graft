@@ -54,6 +54,10 @@ public final class RuleEngine {
      * @return true 表示条件命中且效果已全部施加。
      */
     public static boolean runOne(@Nonnull BodyRuleContext context, @Nonnull BodyRule rule) {
+        // 伤害链去重:这条规则在本链里已经发射过伤害,直接跳过——它自己的产出不会再喂回自己。
+        if (context.isDamageRuleExhausted(rule)) {
+            return false;
+        }
         try {
             if (!rule.condition().test(context)) {
                 return false;
@@ -68,19 +72,26 @@ public final class RuleEngine {
         // 多效果规则才有"consume 后 emit 中断"的半状态,需要快照回滚。快照要拷贝黑板 map,
         // 延迟到确实需要时再取,避免每 tick 每条规则都做几次小分配。
         BodySignalNetwork.Snapshot snapshot = effects.size() > 1 ? context.network().snapshot() : null;
-        for (int i = 0; i < effects.size(); i++) {
-            try {
-                effects.get(i).apply(context);
-            } catch (Exception e) {
-                if (snapshot != null) {
-                    context.network().restore(snapshot);
+        // 效果执行期间把当前规则挂到上下文上,伤害类效果据此给自己的产出打发射标记。
+        BodyRule previous = context.currentRule();
+        context.setCurrentRule(rule);
+        try {
+            for (int i = 0; i < effects.size(); i++) {
+                try {
+                    effects.get(i).apply(context);
+                } catch (Exception e) {
+                    if (snapshot != null) {
+                        context.network().restore(snapshot);
+                    }
+                    ArsenalGraft.LOGGER.error(
+                            "[rule] 规则 {} 的第 {} 个效果失败,黑板已回滚(伤害/属性等不可逆效果无法撤销)",
+                            rule.describe(), i, e);
+                    return false;
                 }
-                ArsenalGraft.LOGGER.error(
-                        "[rule] 规则 {} 的第 {} 个效果失败,黑板已回滚(伤害/属性等不可逆效果无法撤销)",
-                        rule.describe(), i, e);
-                return false;
             }
+            return true;
+        } finally {
+            context.setCurrentRule(previous);
         }
-        return true;
     }
 }
