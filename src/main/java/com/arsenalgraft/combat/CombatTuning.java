@@ -7,8 +7,8 @@ public final class CombatTuning {
 
     // ============ 战斗生存数值面(构筑驱动指数增长) ============
 
-    /** 玩家基础生命:原版 20 → 120。指数面来自构筑乘区,不是基础值。 */
-    public static final double BASE_MAX_HEALTH = 120.0D;
+    /** 玩家基础生命:原版 20 → 140。指数面来自构筑乘区,不是基础值。 */
+    public static final double BASE_MAX_HEALTH = 140.0D;
     /** 全局玩家承伤系数:给白板对局基础容错,深构筑靠乘区决定 TTK。 */
     public static final double DAMAGE_TAKEN_SCALE = 0.5D;
 
