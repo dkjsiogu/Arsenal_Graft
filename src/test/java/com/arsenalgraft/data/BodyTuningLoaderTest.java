@@ -29,7 +29,7 @@ class BodyTuningLoaderTest {
         BodySignalTuning.acceptDecayRates(Map.of(BodySignal.HEAT, 0.9D));
         CombatTuning.accept(new CombatTuning.Values(0.1D, 2.0D, 0.5D, 3.0D));
         MonsterPressureTuning.accept(new MonsterPressureTuning.Values(
-                false, 10.0D, 100.0D, 2.0D, 2.0D, 0.1D));
+                false, 10.0D, 100.0D, 2.0D, 2.0D, 2.0D, 0.1D));
 
         BodyTuningLoader.applyTuning(Map.of());
 
@@ -37,7 +37,7 @@ class BodyTuningLoaderTest {
         assertEquals(CombatTuning.DEFAULTS.meleeParryRatio(), CombatTuning.meleeParryRatio());
         assertEquals(CombatTuning.DEFAULTS.maxStoredImpactDamage(), CombatTuning.maxStoredImpactDamage());
         assertEquals(MonsterPressureTuning.DEFAULTS.enabled(), MonsterPressureTuning.enabled());
-        assertEquals(MonsterPressureTuning.DEFAULTS.healthScaleMax(), MonsterPressureTuning.healthScaleMax());
+        assertEquals(MonsterPressureTuning.DEFAULTS.healthTarget(), MonsterPressureTuning.healthTarget());
     }
 
     @Test
@@ -83,8 +83,9 @@ class BodyTuningLoaderTest {
                           "monster_pressure_enabled": false,
                           "monster_soft_cap_days": 20.0,
                           "monster_soft_cap_distance": 2000.0,
-                          "monster_health_scale_max": 12.0,
-                          "monster_damage_scale_max": 6.0,
+                          "monster_health_target": 1200000.0,
+                          "monster_armor_target": 800.0,
+                          "monster_damage_target": 45000.0,
                           "monster_elite_chance_max": 0.5
                         }
                         """)
@@ -93,8 +94,9 @@ class BodyTuningLoaderTest {
         assertFalse(MonsterPressureTuning.enabled());
         assertEquals(20.0D, MonsterPressureTuning.softCapDays());
         assertEquals(2000.0D, MonsterPressureTuning.softCapDistance());
-        assertEquals(12.0D, MonsterPressureTuning.healthScaleMax());
-        assertEquals(6.0D, MonsterPressureTuning.damageScaleMax());
+        assertEquals(1200000.0D, MonsterPressureTuning.healthTarget());
+        assertEquals(800.0D, MonsterPressureTuning.armorTarget());
+        assertEquals(45000.0D, MonsterPressureTuning.damageTarget());
         assertEquals(0.5D, MonsterPressureTuning.eliteChanceMax());
     }
 
@@ -106,8 +108,9 @@ class BodyTuningLoaderTest {
                           "monster_pressure_enabled": "yes",
                           "monster_soft_cap_days": 0.0,
                           "monster_soft_cap_distance": -5.0,
-                          "monster_health_scale_max": 0.5,
-                          "monster_damage_scale_max": 3.0,
+                          "monster_health_target": 0.5,
+                          "monster_armor_target": -5.0,
+                          "monster_damage_target": 3.0,
                           "monster_elite_chance_max": 1.5
                         }
                         """)
@@ -116,8 +119,9 @@ class BodyTuningLoaderTest {
         assertEquals(MonsterPressureTuning.DEFAULTS.enabled(), MonsterPressureTuning.enabled());
         assertEquals(MonsterPressureTuning.DEFAULTS.softCapDays(), MonsterPressureTuning.softCapDays());
         assertEquals(MonsterPressureTuning.DEFAULTS.softCapDistance(), MonsterPressureTuning.softCapDistance());
-        assertEquals(MonsterPressureTuning.DEFAULTS.healthScaleMax(), MonsterPressureTuning.healthScaleMax());
-        assertEquals(3.0D, MonsterPressureTuning.damageScaleMax(), "合法伤害乘数保留");
+        assertEquals(MonsterPressureTuning.DEFAULTS.healthTarget(), MonsterPressureTuning.healthTarget());
+        assertEquals(MonsterPressureTuning.DEFAULTS.armorTarget(), MonsterPressureTuning.armorTarget());
+        assertEquals(3.0D, MonsterPressureTuning.damageTarget(), "合法攻击目标保留");
         assertEquals(MonsterPressureTuning.DEFAULTS.eliteChanceMax(), MonsterPressureTuning.eliteChanceMax());
     }
 

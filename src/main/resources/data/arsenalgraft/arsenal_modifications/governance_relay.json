@@ -21,10 +21,10 @@
       "neural_capacity": 1
     },
     "amplifies": {
-      "governor": 0.2,
+      "defend": 0.4,
       "amplifier": 0.3
     },
-    "selfClass": "governor",
+    "selfClass": "defend",
     "listens": [
       "heat",
       "rejection",

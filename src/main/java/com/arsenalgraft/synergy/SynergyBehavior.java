@@ -102,7 +102,8 @@ public final class SynergyBehavior implements OrganBehavior {
 
     private static AppliedModifier applyRule(BodyContext context, SynergyRule rule) {
         Holder<Attribute> attribute = BuiltInRegistries.ATTRIBUTE.getHolder(
-                ResourceLocation.parse(rule.attributeId())).orElse(null);
+                com.arsenalgraft.component.impl.AttributeComponent.canonicalAttributeId(
+                        ResourceLocation.parse(rule.attributeId()))).orElse(null);
         if (attribute == null) {
             return null;
         }

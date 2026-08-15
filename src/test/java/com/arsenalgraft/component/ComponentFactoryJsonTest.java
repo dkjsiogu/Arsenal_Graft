@@ -84,7 +84,7 @@ class ComponentFactoryJsonTest {
 
         AttributeComponent attributes = assertInstanceOf(AttributeComponent.class, component);
         assertEquals(2, attributes.getModifiers().size());
-        assertEquals(ResourceLocation.withDefaultNamespace("armor"),
+        assertEquals(ResourceLocation.withDefaultNamespace("generic.armor"),
                 attributes.getModifiers().get(0).attributeId());
     }
 

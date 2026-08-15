@@ -21,7 +21,9 @@
       "arcane_stability": 1
     },
     "amplifies": {
-      "amplifier": 0.4
+      "amplifier": 0.4,
+      "attack": 0.4,
+      "cast": 0.4
     },
     "listens": [
       "attack_request",

@@ -21,6 +21,11 @@
     "resources": {
       "arcane_stability": 2
     },
+    "amplifies": {
+      "arcane": 0.5,
+      "amplifier": 0.2
+    },
+    "selfClass": "arcane",
     "listens": [
       "cast_request",
       "arcane_pressure"

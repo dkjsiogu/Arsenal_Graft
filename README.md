@@ -67,10 +67,17 @@ printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/
 碎甲脉冲、惩戒矩阵——全部数据规则,真实对战验证。
 玩家试玩报告见 [docs/whale-girl-affix-playtest.md](docs/whale-girl-affix-playtest.md)。
 
+## 指数数值面
+
+放大器类目封顶 ×128、事件乘区封顶 ×16384;每件 vitality 血装按 2.2^n 抬生命(上限 ×512),
+血装静态系数 ×2。完全体坦克实机 `maxhp≈809,842`,完全体输出从数百进万级;
+TTK 保持长局(完全体镜像 300s 双平)。详见 [docs/deep-build-framework.md](docs/deep-build-framework.md)。
+
 ## 怪物侧后期压力
 
-原版敌对怪物按世界天数 + 距出生点距离指数成长(第 30 天封顶生命 ×8 / 攻击 ×4),
-并按压力掷 1-3 阶精英:金名发光 + 随机词缀(反伤刺 / 再生 / 迅捷 / 重甲 / 狂暴 / 结界)。
+原版敌对怪物按世界天数 + 距出生点距离,把生命/护甲/攻击从原版值**插值到目标值**
+(第 30 天封顶:100 万血 / 600 护甲 / 3 万攻击),并按压力掷 1-3 阶精英:
+金名发光 + 确定性简单构筑(电弧武士 / 雷霆屠坦 / 收割霸主),非精英高威胁度也至少是电弧武士。
 数据包可关可调。详见 [docs/monster-pressure.md](docs/monster-pressure.md)。
 
 ## 改造目录网页

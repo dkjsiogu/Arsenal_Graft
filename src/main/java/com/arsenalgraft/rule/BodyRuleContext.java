@@ -267,7 +267,10 @@ public final class BodyRuleContext implements RuleContext {
         if (entity == null || id == null) {
             return 0.0D;
         }
-        Holder<Attribute> holder = BuiltInRegistries.ATTRIBUTE.getHolder(id).orElse(null);
+        // 与 AttributeComponent 同口径:数据包简写 minecraft:max_health 补全为注册表真实键。
+        Holder<Attribute> holder = BuiltInRegistries.ATTRIBUTE
+                .getHolder(com.arsenalgraft.component.impl.AttributeComponent.canonicalAttributeId(id))
+                .orElse(null);
         if (holder == null) {
             return 0.0D;
         }
@@ -356,13 +359,38 @@ public final class BodyRuleContext implements RuleContext {
     @Nonnull
     @Override
     public String eventRoute() {
-        return event == null ? "" : event.route().id();
+        if (event != null) {
+            return event.route().id();
+        }
+        // 伤害挂载点没有 BodyEvent,但伤害类型自带路线身份:让 amp_multiplier 与
+        // event_route 条件在规则追加伤害上也能命中对应的路线类目(指数律进入伤害链)。
+        ResourceLocation type = damage == null ? null : damage.typeId();
+        if (type == null) {
+            return "";
+        }
+        return switch (type.getPath()) {
+            case "kinetic", "pierce" -> "mechanical";
+            case "arcane" -> "magic";
+            case "flesh" -> "flesh";
+            default -> "";
+        };
     }
 
     @Nonnull
     @Override
     public String eventBus() {
-        return event == null ? "" : event.type().name().toLowerCase(Locale.ROOT);
+        if (event != null) {
+            return event.type().name().toLowerCase(Locale.ROOT);
+        }
+        ResourceLocation type = damage == null ? null : damage.typeId();
+        if (type == null) {
+            return "";
+        }
+        return switch (type.getPath()) {
+            case "kinetic", "pierce", "flesh" -> "attack";
+            case "arcane" -> "cast";
+            default -> "";
+        };
     }
 
     @Override

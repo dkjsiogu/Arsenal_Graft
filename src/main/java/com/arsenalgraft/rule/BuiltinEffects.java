@@ -256,7 +256,7 @@ final class BuiltinEffects {
             if (attributeId == null) {
                 throw frame.fail("属性 id 不合法: '" + rawId + "'");
             }
-            // 与 AttributeComponent 同口径:minecraft:generic.xxx 归一到 minecraft:xxx。
+            // 与 AttributeComponent 同口径:数据包简写 minecraft:max_health 补全为注册表真实键。
             attributeId = com.arsenalgraft.component.impl.AttributeComponent.canonicalAttributeId(attributeId);
             RuleValue amount = RuleParser.requireValue(json, "amount", frame);
             AttributeModifier.Operation operation = parseOperation(json, frame);
@@ -272,9 +272,18 @@ final class BuiltinEffects {
                 if (entity == null) {
                     return;
                 }
+                boolean maxHealth = finalAttributeId.getPath().endsWith("max_health");
+                float oldMax = maxHealth ? entity.getMaxHealth() : 0.0F;
+                float oldHealth = maxHealth ? entity.getHealth() : 0.0F;
                 RuleAttributeState.apply(entity, finalAttributeId, modifierId,
                         amount.eval(context), operation,
                         context.body().gameTime(), durationTicks);
+                if (maxHealth && oldHealth > 0.0F && entity.getMaxHealth() > oldMax + 0.01F) {
+                    // 上限被规则抬高时,当前生命按同比例跟着抬——vitality 指数律首次生效
+                    // 不会出现"上限 80 万、实际只有 1.5 万"的假血条。
+                    float ratio = entity.getMaxHealth() / oldMax;
+                    entity.setHealth(Math.min(entity.getMaxHealth(), oldHealth * ratio));
+                }
             };
         });
 

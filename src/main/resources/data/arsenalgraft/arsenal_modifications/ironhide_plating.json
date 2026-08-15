@@ -29,13 +29,14 @@
           "operation": "ADDITION"
         },
         "minecraft:max_health": {
-          "amount": 0.3,
+          "amount": 2.0,
           "operation": "MULTIPLY_TOTAL"
         }
       }
     }
   ],
   "tags": [
-    "defensive"
+    "defensive",
+    "vitality"
   ]
 }

@@ -3,10 +3,12 @@ package com.arsenalgraft.rule;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.body.organ.BodyContext;
 import com.arsenalgraft.body.organ.BodyTickPipeline;
+import com.arsenalgraft.combat.MonsterRuleBuilds;
 import com.arsenalgraft.entity.BodyHostEntity;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Monster;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -97,7 +99,10 @@ public final class RuleDamageHandler {
         return RuleEngine.run(new BodyRuleContext(body, null, damage), rules, trigger) > 0;
     }
 
-    /** 玩家与非玩家宿主都是"身体",两边跑同一套规则。其它实体没有身体,返回 null。 */
+    /**
+     * 玩家 / 非玩家宿主 / 带构筑的原版怪物都是"身体",两边跑同一套规则。
+     * 其它实体没有身体,返回 null。
+     */
     @Nullable
     private static BodyContext bodyContextOf(@Nullable Entity entity) {
         if (entity instanceof ServerPlayer player) {
@@ -107,6 +112,10 @@ public final class RuleDamageHandler {
             return BodyTickPipeline.contextForHost(host.signalNetwork(),
                     host.modificationInventory().activeProfiles(),
                     host.bodyHostProfile(), host, host.level().getGameTime());
+        }
+        if (entity instanceof Monster monster) {
+            // 怪物侧简单构筑:按事件构造的无状态身体上下文(见 MonsterRuleBuilds)。
+            return MonsterRuleBuilds.contextFor(monster);
         }
         return null;
     }

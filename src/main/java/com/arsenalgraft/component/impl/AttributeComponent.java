@@ -83,8 +83,10 @@ public class AttributeComponent extends BaseComponent {
     }
 
     public static ResourceLocation canonicalAttributeId(ResourceLocation attributeId) {
-        if ("minecraft".equals(attributeId.getNamespace()) && attributeId.getPath().startsWith("generic.")) {
-            return ResourceLocation.withDefaultNamespace(attributeId.getPath().substring("generic.".length()));
+        // 1.21.1 的注册表键是 minecraft:generic.xxx;数据包惯用简写 minecraft:max_health。
+        // 这里把无命名空间的路径补成 vanilla 真实注册表键(与实体 NBT attributes 一致)。
+        if ("minecraft".equals(attributeId.getNamespace()) && !attributeId.getPath().contains(".")) {
+            return ResourceLocation.withDefaultNamespace("generic." + attributeId.getPath());
         }
         return attributeId;
     }

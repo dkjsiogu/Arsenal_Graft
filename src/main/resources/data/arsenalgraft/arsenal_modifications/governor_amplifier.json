@@ -21,9 +21,10 @@
       "structural_load": 1
     },
     "amplifies": {
-      "governor": 0.4
+      "defend": 0.5,
+      "move": 0.3
     },
-    "selfClass": "governor",
+    "selfClass": "defend",
     "listens": [
       "heat",
       "rejection",

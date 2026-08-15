@@ -50,6 +50,12 @@ public final class RuleDamage {
         return source.getEntity();
     }
 
+    /** 本次伤害的注册表 id(如 {@code arsenalgraft:kinetic});解析失败时 null。 */
+    @Nullable
+    public ResourceLocation typeId() {
+        return source.typeHolder().unwrapKey().map(ResourceKey::location).orElse(null);
+    }
+
     public float amount() {
         return amount;
     }

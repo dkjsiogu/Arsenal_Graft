@@ -97,19 +97,23 @@ class BuildDpsModelAmplifierTest {
     /** 事件乘区封顶 ≤ AMP_EVENT_CAP:两个类目各自顶到 AMP_CLASS_CAP 后相乘仍被事件层再封一次。 */
     @Test
     void eventMultiplierCapsAtEventCap() {
-        // 5× attack rate 1.0 → M_attack=2^5=32 → 类目顶 20.0;kinetic 同理 20.0。
-        // 两者都在 ATTACK 总线结算 → 20×20=400 → 事件顶 256.0。
+        // 7× attack rate 1.0 → M_attack=2^7=128 → 类目封顶;kinetic 同理 128。
+        // 两者都在 ATTACK 总线结算 → 128×128=16384 → 恰好顶到事件封顶。
         List<ModificationTemplate> amps = List.of(
                 template("a1", amplifier(Map.of("attack", 1.0), "")),
                 template("a2", amplifier(Map.of("attack", 1.0), "")),
                 template("a3", amplifier(Map.of("attack", 1.0), "")),
                 template("a4", amplifier(Map.of("attack", 1.0), "")),
                 template("a5", amplifier(Map.of("attack", 1.0), "")),
+                template("a6", amplifier(Map.of("attack", 1.0), "")),
+                template("a7", amplifier(Map.of("attack", 1.0), "")),
                 template("k1", amplifier(Map.of("kinetic", 1.0), "")),
                 template("k2", amplifier(Map.of("kinetic", 1.0), "")),
                 template("k3", amplifier(Map.of("kinetic", 1.0), "")),
                 template("k4", amplifier(Map.of("kinetic", 1.0), "")),
-                template("k5", amplifier(Map.of("kinetic", 1.0), "")));
+                template("k5", amplifier(Map.of("kinetic", 1.0), "")),
+                template("k6", amplifier(Map.of("kinetic", 1.0), "")),
+                template("k7", amplifier(Map.of("kinetic", 1.0), "")));
         AmplifierStats stats = BuildDpsModel.amplifierStats(amps);
         assertEquals(SimConstants.AMP_EVENT_CAP, stats.attackMult(), 1e-9);
     }

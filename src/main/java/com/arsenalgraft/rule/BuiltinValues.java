@@ -5,6 +5,7 @@ import com.arsenalgraft.body.AmplifierClassRegistry;
 import com.arsenalgraft.body.AmplifierEntry;
 import com.arsenalgraft.body.AmplifierSolver;
 import com.arsenalgraft.body.BodySignal;
+import com.arsenalgraft.combat.CombatTuning;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -31,6 +32,7 @@ final class BuiltinValues {
 
     static void register() {
         registerBodyReads();
+        registerVitality();
         registerCount();
         registerAmplifier();
         registerArithmetic();
@@ -160,6 +162,27 @@ final class BuiltinValues {
 
     private static final Set<String> BUS_CATEGORIES =
             Set.of("attack", "cast", "defend", "mine", "place", "move");
+
+    // ==================== 生命力指数律 ====================
+
+    /**
+     * {@code vitality_multiplier} —— 每件带 vitality 标签的血装把生命乘区抬高一个底数:
+     * <pre>
+     *   vitality_multiplier = min(VITALITY_CAP, VITALITY_BASE ^ count(organs_with_tag "vitality"))
+     * </pre>
+     * 无血装 = 1.0。与 {@code amp_multiplier} 不同,它不依赖在飞事件/总线,
+     * tick 规则与伤害规则都能读——所以它能在 SENSE 相位持续刷新最大生命。
+     */
+    private static void registerVitality() {
+        RuleRegistries.registerValue("vitality_multiplier", (arg, frame) -> context -> {
+            int vitalityPieces = context.build().organsWithTag("vitality");
+            if (vitalityPieces <= 0) {
+                return 1.0D;
+            }
+            return Math.min(CombatTuning.VITALITY_CAP,
+                    Math.pow(CombatTuning.VITALITY_BASE, vitalityPieces));
+        });
+    }
 
     /**
      * {@code count} —— 构筑自身的计数。两种写法:

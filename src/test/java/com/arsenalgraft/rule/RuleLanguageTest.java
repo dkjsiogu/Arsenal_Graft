@@ -7,12 +7,14 @@ import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
+import com.arsenalgraft.combat.CombatTuning;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -128,6 +130,24 @@ class RuleLanguageTest {
 
         assertEquals(6.0D, eval(multiplier, new FakeRuleContext().build(focused)));
         assertEquals(2.0D, eval(multiplier, new FakeRuleContext().build(scattered)));
+    }
+
+    @Test
+    void vitalityMultiplierGrowsExponentiallyWithBloodPieces() {
+        // 生命力指数律:每件 vitality 血装 × VITALITY_BASE,件数是指数而不是系数。
+        for (int pieces = 0; pieces <= 5; pieces++) {
+            BuildIndex build = new BuildIndex(List.of(),
+                    Collections.nCopies(pieces, "vitality"));
+            double expected = Math.min(CombatTuning.VITALITY_CAP,
+                    Math.pow(CombatTuning.VITALITY_BASE, pieces));
+            assertEquals(expected, eval("{\"vitality_multiplier\": {}}",
+                    new FakeRuleContext().build(build)), 1e-9);
+        }
+        // 指数律是超线性的:5 件 ≈ 51×,不是 5×。
+        double five = eval("{\"vitality_multiplier\": {}}",
+                new FakeRuleContext().build(new BuildIndex(List.of(),
+                        Collections.nCopies(5, "vitality"))));
+        assertTrue(five > 50.0D, "五件血装应把生命抬到 50 倍以上(万级生命的地基)");
     }
 
     // ==================== 条件 ====================

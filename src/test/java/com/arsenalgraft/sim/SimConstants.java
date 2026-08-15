@@ -196,11 +196,11 @@ public final class SimConstants {
     /** 放大器单条目速率上界 rate ∈ (0, 1.0](JSON 层校验)。 */
     public static final double AMP_RATE_MAX = 1.0;
 
-    /** 类目乘区封顶 M_K ≤ 20.0(框架 §3 封顶层)。 */
-    public static final double AMP_CLASS_CAP = 8.0;
+    /** 类目乘区封顶 M_K ≤ 128(框架 §3 封顶层,2026-08-15 指数律调优)。 */
+    public static final double AMP_CLASS_CAP = 128.0;
 
-    /** 事件乘区封顶(总线结算)≤ 256.0(框架 §3 封顶层)。 */
-    public static final double AMP_EVENT_CAP = 64.0;
+    /** 事件乘区封顶(总线结算)≤ 16384 = 128²(框架 §3 封顶层,2026-08-15 指数律调优)。 */
+    public static final double AMP_EVENT_CAP = 16384.0;
 
     /** 器官最高等级 maxLevel ≤ 5(框架 §1.3/§3 封顶层)。 */
     public static final int AMP_LEVEL_MAX = 5;

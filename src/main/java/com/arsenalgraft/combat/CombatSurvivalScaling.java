@@ -1,21 +1,25 @@
 package com.arsenalgraft.combat;
 
+import com.arsenalgraft.ArsenalGraft;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
+import java.lang.reflect.Field;
+
 /**
  * 战斗生存数值面(大数值 + 长容错)。
  *
  * <p>原版 20 点生命下,任何多攻击流构筑都是 3 秒互秒——身体改造的"蓄能/防御/施法"全部来不及
- * 展开。这里把整个生存面放大:玩家基础生命拉到 {@link CombatTuning#BASE_MAX_HEALTH}(500),
+ * 展开。这里把整个生存面放大:玩家基础生命拉到 {@link CombatTuning#BASE_MAX_HEALTH}(140),
  * 入站伤害按 {@link CombatTuning#DAMAGE_TAKEN_SCALE}(0.5)折算,目标是把单挑 TTK 拉到
  * 30 秒以上,让机械臂蓄能、法术冷却、技能窗口全部进入战斗过程。</p>
  *
@@ -28,7 +32,27 @@ public final class CombatSurvivalScaling {
     private static final ResourceLocation HEALTH_MODIFIER =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "combat_base_health");
 
+    static {
+        // 原版 MAX_HEALTH 属性把值钳在 1024——指数律完全体在属性层就撞墙。
+        // 本 mod 已经全局接管战斗生存面,这里在类加载早期一次性打开硬顶。
+        raiseMaxHealthCeiling();
+    }
+
     private CombatSurvivalScaling() {
+    }
+
+    private static void raiseMaxHealthCeiling() {
+        try {
+            if (Attributes.MAX_HEALTH.value() instanceof RangedAttribute ranged) {
+                Field maxValue = RangedAttribute.class.getDeclaredField("maxValue");
+                maxValue.setAccessible(true);
+                maxValue.setDouble(ranged, CombatTuning.MAX_HEALTH_CEILING);
+                ArsenalGraft.LOGGER.info("[combat] MAX_HEALTH 硬顶已从 1024 打开到 {}",
+                        CombatTuning.MAX_HEALTH_CEILING);
+            }
+        } catch (ReflectiveOperationException e) {
+            ArsenalGraft.LOGGER.error("[combat] 打开 MAX_HEALTH 硬顶失败,万级生命不可用", e);
+        }
     }
 
     @SubscribeEvent

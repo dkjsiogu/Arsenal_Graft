@@ -105,8 +105,9 @@ public final class BodyTuningLoader extends SimpleJsonResourceReloadListener {
                 boolOr(root, "monster_pressure_enabled", defaults.enabled()),
                 doubleOr(root, "monster_soft_cap_days", defaults.softCapDays()),
                 doubleOr(root, "monster_soft_cap_distance", defaults.softCapDistance()),
-                doubleOr(root, "monster_health_scale_max", defaults.healthScaleMax()),
-                doubleOr(root, "monster_damage_scale_max", defaults.damageScaleMax()),
+                doubleOr(root, "monster_health_target", defaults.healthTarget()),
+                doubleOr(root, "monster_armor_target", defaults.armorTarget()),
+                doubleOr(root, "monster_damage_target", defaults.damageTarget()),
                 doubleOr(root, "monster_elite_chance_max", defaults.eliteChanceMax())
         );
     }

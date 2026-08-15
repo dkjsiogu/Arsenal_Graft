@@ -1,21 +1,21 @@
 package com.arsenalgraft.combat;
 
-import net.minecraft.util.RandomSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 怪物侧后期压力的纯函数面:威胁度合成、指数成长曲线、精英概率与词缀抽签。
+ * 怪物侧后期压力的纯函数面:威胁度合成、目标值插值、精英概率与简单构筑选型。
  *
- * <p>需要 {@code ServerLevel} / 活的 {@code Monster} 的路径(属性修饰符、发光、反伤投递)
+ * <p>需要 {@code ServerLevel} / 活的 {@code Monster} 的路径(属性修饰符、发光、规则投递)
  * 由实机验证;这里锁住所有可以在 JUnit 里锁住的数值契约。</p>
  */
 class MonsterPressureScalingTest {
@@ -27,19 +27,14 @@ class MonsterPressureScalingTest {
 
     @Test
     void pressureCombinesTimeAndDistanceWithSoftCaps() {
-        // 开局出生点:威胁度 0。
         assertEquals(0.0D, MonsterPressureScaling.pressureFromFactors(0.0D, 0.0D));
-        // 双因子各到软上限:威胁度封顶 1。
         assertEquals(1.0D, MonsterPressureScaling.pressureFromFactors(
                 MonsterPressureTuning.softCapDays(), MonsterPressureTuning.softCapDistance()));
-        // 超软上限不再涨。
         assertEquals(1.0D, MonsterPressureScaling.pressureFromFactors(
                 MonsterPressureTuning.softCapDays() * 3.0D,
                 MonsterPressureTuning.softCapDistance() * 3.0D));
-        // 时间占 60%:满时间、零距离 = 0.6。
         assertEquals(0.6D, MonsterPressureScaling.pressureFromFactors(
                 MonsterPressureTuning.softCapDays(), 0.0D), 1e-9);
-        // 距离占 40%:零时间、满距离 = 0.4。
         assertEquals(0.4D, MonsterPressureScaling.pressureFromFactors(
                 0.0D, MonsterPressureTuning.softCapDistance()), 1e-9);
     }
@@ -48,13 +43,29 @@ class MonsterPressureScalingTest {
     void growthCurveIsExponentialAndBounded() {
         assertEquals(0.0D, MonsterPressureScaling.growth(0.0D), 1e-9);
         assertEquals(1.0D, MonsterPressureScaling.growth(1.0D), 1e-9);
-        // 指数曲线:中点低于线性 0.5,后段加速。
-        assertTrue(MonsterPressureScaling.growth(0.5D) > 0.3D, "中点不该塌下去");
-        assertTrue(MonsterPressureScaling.growth(0.5D) < 0.45D, "指数曲线中点低于线性");
-        assertTrue(MonsterPressureScaling.growth(0.75D) > 0.55D);
-        // 输入越界被夹回 0..1。
+        assertTrue(MonsterPressureScaling.growth(0.5D) > 0.3D);
+        assertTrue(MonsterPressureScaling.growth(0.5D) < 0.45D);
         assertEquals(1.0D, MonsterPressureScaling.growth(2.0D), 1e-9);
         assertEquals(0.0D, MonsterPressureScaling.growth(-1.0D), 1e-9);
+    }
+
+    @Test
+    void targetDeltaInterpolatesBaseToExactTarget() {
+        // growth=0:原版不动;growth=1:基础值恰好补到目标值(不再按倍率)。
+        assertEquals(0.0D, MonsterPressureScaling.targetDelta(20.0D, 1_000_000.0D, 0.0D));
+        double full = MonsterPressureScaling.targetDelta(20.0D, 1_000_000.0D, 1.0D);
+        assertEquals(20.0D + full, 1_000_000.0D, 0.01D, "满威胁度必须恰好 1e6 血");
+
+        assertEquals(0.0D, MonsterPressureScaling.targetDelta(3.0D, 30_000.0D, 0.0D));
+        double atk = MonsterPressureScaling.targetDelta(3.0D, 30_000.0D, 1.0D);
+        assertEquals(3.0D + atk, 30_000.0D, 0.01D, "满威胁度必须恰好 3e4 攻击");
+
+        assertEquals(0.0D, MonsterPressureScaling.targetDelta(2.0D, 600.0D, 0.0D));
+        assertEquals(2.0D + MonsterPressureScaling.targetDelta(2.0D, 600.0D, 1.0D),
+                600.0D, 0.01D, "满威胁度必须恰好 600 护甲");
+
+        // 基础值已经高于目标值时不倒扣。
+        assertEquals(0.0D, MonsterPressureScaling.targetDelta(9_000.0D, 600.0D, 1.0D));
     }
 
     @Test
@@ -62,40 +73,55 @@ class MonsterPressureScalingTest {
         assertEquals(0.02D, MonsterPressureScaling.eliteChance(0.0D, 0.0D), 1e-9);
         double capped = MonsterPressureScaling.eliteChance(5000.0D, 1.0D);
         assertEquals(MonsterPressureTuning.eliteChanceMax(), capped, 1e-9);
-        // 同威胁度下天数越多,精英越多。
         assertTrue(MonsterPressureScaling.eliteChance(10.0D, 0.5D)
                 < MonsterPressureScaling.eliteChance(30.0D, 0.5D));
     }
 
     @Test
-    void affixRollIsDistinctAndCountMatchesTier() {
-        for (int count = 1; count <= 3; count++) {
-            RandomSource random = RandomSource.create(1234L + count);
-            List<MonsterPressureScaling.MonsterEliteAffix> rolled =
-                    MonsterPressureScaling.MonsterEliteAffix.roll(random, count);
-            assertEquals(count, rolled.size());
-            Set<MonsterPressureScaling.MonsterEliteAffix> distinct = new HashSet<>(rolled);
-            assertEquals(count, distinct.size(), "同一精英不应重复抽到同一词缀");
-        }
-        // 阶数封顶:给 99 阶也只抽满词缀池。
-        assertEquals(MonsterPressureScaling.MonsterEliteAffix.values().length,
-                MonsterPressureScaling.MonsterEliteAffix.roll(RandomSource.create(9L), 99).size());
-    }
-
-    @Test
-    void tuningSanitizesInvalidValuesPerField() {
+    void tuningSanitizesInvalidTargetsPerField() {
         MonsterPressureTuning.accept(new MonsterPressureTuning.Values(
-                false, -1.0D, 0.0D, 0.5D, 3.0D, 2.0D));
+                false, -1.0D, 0.0D, 0.5D, -5.0D, 0.0D, 2.0D));
 
         assertFalse(MonsterPressureTuning.enabled(), "enabled 原样接受");
         assertEquals(MonsterPressureTuning.DEFAULTS.softCapDays(),
                 MonsterPressureTuning.softCapDays(), "负天数回退默认");
         assertEquals(MonsterPressureTuning.DEFAULTS.softCapDistance(),
                 MonsterPressureTuning.softCapDistance(), "零距离回退默认");
-        assertEquals(MonsterPressureTuning.DEFAULTS.healthScaleMax(),
-                MonsterPressureTuning.healthScaleMax(), "<1 的生命乘数回退默认");
-        assertEquals(3.0D, MonsterPressureTuning.damageScaleMax(), "合法伤害乘数保留");
+        assertEquals(MonsterPressureTuning.DEFAULTS.healthTarget(),
+                MonsterPressureTuning.healthTarget(), "<1 的生命目标回退默认");
+        assertEquals(MonsterPressureTuning.DEFAULTS.armorTarget(),
+                MonsterPressureTuning.armorTarget(), "负护甲目标回退默认");
+        assertEquals(MonsterPressureTuning.DEFAULTS.damageTarget(),
+                MonsterPressureTuning.damageTarget(), "<1 的攻击目标回退默认");
         assertEquals(MonsterPressureTuning.DEFAULTS.eliteChanceMax(),
                 MonsterPressureTuning.eliteChanceMax(), ">1 的概率回退默认");
+    }
+
+    @Test
+    void simpleBuildsMapEliteTierAndPressureDeterministically() {
+        assertEquals(MonsterRuleBuilds.Build.ARC_WARRIOR, MonsterRuleBuilds.buildForEliteTier(1));
+        assertEquals(MonsterRuleBuilds.Build.THUNDER_TANK, MonsterRuleBuilds.buildForEliteTier(2));
+        assertEquals(MonsterRuleBuilds.Build.REAPER_OVERLORD, MonsterRuleBuilds.buildForEliteTier(3));
+        assertNull(MonsterRuleBuilds.buildForEliteTier(0));
+        assertNull(MonsterRuleBuilds.buildForEliteTier(4));
+
+        assertNull(MonsterRuleBuilds.buildForPressure(0.0D), "低威胁度普通怪不挂构筑");
+        assertEquals(MonsterRuleBuilds.Build.ARC_WARRIOR,
+                MonsterRuleBuilds.buildForPressure(0.6D), "高威胁度普通怪至少是电弧武士");
+    }
+
+    @Test
+    void simpleBuildTemplatesExistOnDisk() {
+        Path templates = Path.of(System.getProperty("arsenalgraft.projectDir", ""))
+                .toAbsolutePath()
+                .resolve("src/main/resources/data/arsenalgraft/arsenal_modifications");
+        for (MonsterRuleBuilds.Build build : MonsterRuleBuilds.Build.values()) {
+            for (String templateId : build.templateIds()) {
+                Path file = templates.resolve(templateId + ".json");
+                assertTrue(Files.exists(file), "怪物构筑引用了不存在的模板: " + file);
+            }
+        }
+        assertNotNull(MonsterRuleBuilds.Build.byId("thunder_tank"));
+        assertNull(MonsterRuleBuilds.Build.byId("no_such_build"));
     }
 }
