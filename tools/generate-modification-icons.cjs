@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /*
- * 改造图标生成器:30 个 16x16 RGBA 图标 → assets/arsenalgraft/textures/gui/modification/
+ * 改造图标生成器:首批 30 个 16x16 RGBA 图标 → assets/arsenalgraft/textures/gui/modification/
+ * 后续新增模板的图标由 tools/generate-modification-icons.py 补齐(只补缺失,不覆盖本批)。
  * 视觉规范:docs/rift-ritual-visual-spec.md §2 四侧色板 + 1px 近黑描边 + 透明背景。
  * 底座(makeImage/fillRect/fillDiamond/encodePng)复用 tools/generate-rift-rune-textures.cjs。
  *
