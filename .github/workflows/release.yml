@@ -11,29 +11,40 @@ on:
       - 'LICENSE'
       - 'LICENSE.*'
       - '.github/**'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Publish a GitHub release (bumps the patch version and pushes a tag)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: build-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   build-and-release:
+    # 机器人自己的版本 bump 提交不再触发构建;[skip ci]/[skip release] 提交跳过。
+    # 注意:workflow_dispatch / pull_request 事件没有 head_commit,先判事件类型再读消息。
     if: >-
       github.actor != 'github-actions[bot]' &&
-      !contains(github.event.head_commit.message, '[skip release]') &&
-      !contains(github.event.head_commit.message, '[skip ci]')
+      (github.event_name != 'push' ||
+        (!contains(github.event.head_commit.message, '[skip release]') &&
+         !contains(github.event.head_commit.message, '[skip ci]')))
     runs-on: ubuntu-latest
+    timeout-minutes: 90
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          # PR/分支/手动触发各自检出自己的 ref,不要固定 main;
+          # 完整历史供 release notes 的 tag 范围使用。
           fetch-depth: 0
-          ref: main
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -44,8 +55,18 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Require main for release
+        if: github.event.inputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_NAME}" != "main" ]]; then
+            echo "release 只允许从 main 发布,当前分支: ${GITHUB_REF_NAME}" >&2
+            exit 1
+          fi
+
       - name: Bump patch version
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event.inputs.publish == 'true'
         id: version
         shell: bash
         run: |
@@ -66,7 +87,7 @@ jobs:
           echo "tag=v${next}" >> "$GITHUB_OUTPUT"
 
       - name: Generate release notes
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event.inputs.publish == 'true'
         id: notes
         shell: bash
         run: |
@@ -106,10 +127,10 @@ jobs:
           echo "file=release-notes.md" >> "$GITHUB_OUTPUT"
 
       - name: Build
-        run: ./gradlew build --no-daemon
+        run: ./gradlew build --no-daemon --stacktrace
 
       - name: Commit version bump
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event.inputs.publish == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -117,21 +138,26 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add gradle.properties
-          git commit -m "release: bump to ${{ steps.version.outputs.version }} [skip ci]"
+          git commit -m "release: bump to ${{ steps.version.outputs.version }} [skip ci] [skip release]"
           git push origin HEAD:main
 
       - name: Create tag
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event.inputs.publish == 'true'
         shell: bash
         run: |
           set -euo pipefail
+
+          if git rev-parse -q --verify "refs/tags/${{ steps.version.outputs.tag }}" >/dev/null; then
+            echo "tag ${{ steps.version.outputs.tag }} 已存在,先处理远端 tag 再重新发布" >&2
+            exit 1
+          fi
 
           git tag -a "${{ steps.version.outputs.tag }}" \
             -m "Arsenal Graft ${{ steps.version.outputs.version }}"
           git push origin "${{ steps.version.outputs.tag }}"
 
       - name: Locate release jar
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event.inputs.publish == 'true'
         id: artifact
         shell: bash
         run: |
@@ -152,7 +178,7 @@ jobs:
           echo "jar=${jar}" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event.inputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash

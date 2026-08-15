@@ -67,7 +67,9 @@ printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/
 
 ## 改造目录网页
 
-全部 92 件改造的贴图与效果展示页,本机 `http://127.0.0.1:8099/`。
+全部 92 件改造的贴图与效果展示页,本机 `http://127.0.0.1:8099/`;
+GitHub Pages 自动发布 `https://dkjsiogu.github.io/Arsenal_Graft/`(`.github/workflows/pages.yml`
+监听模板/贴图/语言文件变更自动重建)。
 见 [docs/mod-catalog-web.md](docs/mod-catalog-web.md)。
 
 ## 战斗模拟器
