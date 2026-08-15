@@ -494,4 +494,44 @@ class TemplateRuleScenarioTest {
         }
         return new BuildIndex(List.of(), tags);
     }
+
+    // ==================== 攻击词条(victim 表达式 / 匠魂系) ====================
+
+    @Test
+    void executionerContractGatesOnVictimHealthRatioAndDealsMaxHealthPercent() {
+        JsonObject rule = firstRule("executioner_contract");
+        JsonObject condition = rule.getAsJsonObject("if");
+        assertEquals("health_ratio", condition.get("victim").getAsString(), "门槛应读承伤者生命比例");
+        assertEquals(0.25D, condition.get("<").getAsDouble(), "低于 25% 才是死线");
+
+        JsonObject damage = templateRuleEffect("executioner_contract", 0, "damage");
+        assertEquals("arsenalgraft:pierce", damage.get("type").getAsString());
+        JsonObject amount = damage.getAsJsonObject("amount");
+        JsonObject victimMax = amount.getAsJsonObject("mul").getAsJsonArray().get(0).getAsJsonObject();
+        assertEquals("max_health", victimMax.get("victim").getAsString(), "处刑伤害 = 最大生命 × 30%");
+    }
+
+    @Test
+    void percentReaperDealsPercentOfVictimCurrentHealth() {
+        JsonObject damage = templateRuleEffect("percent_reaper", 0, "damage");
+        assertEquals("arsenalgraft:pierce", damage.get("type").getAsString());
+        JsonObject clamp = damage.getAsJsonObject("amount");
+        JsonObject value = clamp.getAsJsonObject("value");
+        JsonObject victimHealth = value.getAsJsonObject("mul").getAsJsonArray().get(0).getAsJsonObject();
+        assertEquals("health", victimHealth.get("victim").getAsString(), "百分比收割读承伤者当前生命");
+        assertEquals(2.0D, clamp.get("min").getAsDouble());
+        assertEquals(12.0D, clamp.get("max").getAsDouble());
+    }
+
+    @Test
+    void necroticFeederHealsAttackerByDamageShare() {
+        JsonObject heal = templateRuleEffect("necrotic_feeder", 0, "heal");
+        JsonObject clamp = heal.getAsJsonObject();
+        JsonObject value = clamp.getAsJsonObject("value");
+        JsonObject mul = value.getAsJsonObject("mul");
+        assertEquals("damage", mul.getAsJsonArray().get(0).getAsJsonObject().get("event").getAsString(),
+                "吸血量 = 本次伤害 × 15%");
+        assertEquals(1.0D, clamp.get("min").getAsDouble());
+        assertEquals(8.0D, clamp.get("max").getAsDouble());
+    }
 }

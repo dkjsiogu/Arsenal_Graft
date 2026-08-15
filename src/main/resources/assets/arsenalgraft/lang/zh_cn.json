@@ -647,5 +647,19 @@
   "modification.arsenalgraft.kinetic_momentum_matrix": "动能动量矩阵",
   "modification.arsenalgraft.kinetic_momentum_matrix.desc": "乘区构件:蓄能≥2时攻击×(1+0.2×蓄能接线器官数),单件上限×3,可叠两件——与所有乘区叠乘,构筑越深越是指数",
   "modification.arsenalgraft.arcane_manifold_lattice": "奥术流形晶格",
-  "modification.arsenalgraft.arcane_manifold_lattice.desc": "乘区构件:奥压≥3时施法×(1+0.25×产压器官数),单件上限×3,可叠两件——与所有乘区叠乘"
+  "modification.arsenalgraft.arcane_manifold_lattice.desc": "乘区构件:奥压≥3时施法×(1+0.25×产压器官数),单件上限×3,可叠两件——与所有乘区叠乘",
+  "modification.arsenalgraft.percent_reaper": "百分比收割者",
+  "modification.arsenalgraft.percent_reaper.desc": "每次造成伤害追加承伤者当前生命 8% 的贯穿伤害(2-12)——百分比天然反坦克,打满血是大数字",
+  "modification.arsenalgraft.executioner_contract": "处刑契约",
+  "modification.arsenalgraft.executioner_contract.desc": "承伤者生命低于 25% 时,追加其最大生命 30% 的贯穿处刑伤害——低血线就是死线",
+  "modification.arsenalgraft.necrotic_feeder": "亡语喂食",
+  "modification.arsenalgraft.necrotic_feeder.desc": "每次造成伤害,按伤害量 15% 治疗自己(1-8)——血肉路线的续航词条",
+  "modification.arsenalgraft.piercing_needle": "穿刺针",
+  "modification.arsenalgraft.piercing_needle.desc": "每次伤害的 50% 绕甲重投为贯穿伤害——护甲坦克的克星",
+  "modification.arsenalgraft.bleeding_edge": "流血刃",
+  "modification.arsenalgraft.bleeding_edge.desc": "每次造成伤害追加 6 点血肉流血伤害——打在伤口上的第二刀",
+  "modification.arsenalgraft.fiery_ember_core": "灼热余烬芯",
+  "modification.arsenalgraft.fiery_ember_core.desc": "每次造成伤害追加 6 点火焰伤害点燃目标",
+  "modification.arsenalgraft.chain_arc_coil": "连锁电弧线圈",
+  "modification.arsenalgraft.chain_arc_coil.desc": "每次造成伤害追加 5 点奥术电弧伤害——魔法近战的导体"
 }

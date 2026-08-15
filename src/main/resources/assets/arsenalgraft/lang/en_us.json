@@ -647,5 +647,19 @@
   "modification.arsenalgraft.arcane_manifold_lattice": "Arcane Manifold Lattice",
   "modification.arsenalgraft.arcane_manifold_lattice.desc": "Multiplier organ: with arcane_pressure>=3, casts x(1+0.25 x pressure-producing organs), cap x3 each, stacks twice.",
   "modification.arsenalgraft.kinetic_momentum_matrix": "Kinetic Momentum Matrix",
-  "modification.arsenalgraft.kinetic_momentum_matrix.desc": "Multiplier organ: with stored_impact>=2, attacks x(1+0.2 x wired organs), cap x3 each, stacks twice. Compounds with every other multiplier."
+  "modification.arsenalgraft.kinetic_momentum_matrix.desc": "Multiplier organ: with stored_impact>=2, attacks x(1+0.2 x wired organs), cap x3 each, stacks twice. Compounds with every other multiplier.",
+  "modification.arsenalgraft.percent_reaper": "Percent Reaper",
+  "modification.arsenalgraft.percent_reaper.desc": "Every hit deals bonus pierce damage equal to 8% of the victim's current health (2-12). Percent damage is the natural tank killer.",
+  "modification.arsenalgraft.executioner_contract": "Executioner Contract",
+  "modification.arsenalgraft.executioner_contract.desc": "When the victim is below 25% health, add pierce damage equal to 30% of their max health. Low health is a death sentence.",
+  "modification.arsenalgraft.necrotic_feeder": "Necrotic Feeder",
+  "modification.arsenalgraft.necrotic_feeder.desc": "Heal yourself for 15% of each hit's damage (1-8). The flesh route's sustain affix.",
+  "modification.arsenalgraft.piercing_needle": "Piercing Needle",
+  "modification.arsenalgraft.piercing_needle.desc": "50% of each hit is re-dealt as armor-piercing damage. The tank breaker.",
+  "modification.arsenalgraft.bleeding_edge": "Bleeding Edge",
+  "modification.arsenalgraft.bleeding_edge.desc": "Each hit adds 6 flesh bleed damage on top of the wound.",
+  "modification.arsenalgraft.fiery_ember_core": "Fiery Ember Core",
+  "modification.arsenalgraft.fiery_ember_core.desc": "Each hit adds 6 fire damage and sets the target ablaze.",
+  "modification.arsenalgraft.chain_arc_coil": "Chain Arc Coil",
+  "modification.arsenalgraft.chain_arc_coil.desc": "Each hit adds 5 arcane damage - a conductor for magic melee."
 }

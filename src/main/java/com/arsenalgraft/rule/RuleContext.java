@@ -42,6 +42,11 @@ public interface RuleContext {
     /** 身体自身状态读数。 */
     double self(@Nonnull SelfStat stat);
 
+    /** 承伤者状态读数(仅伤害挂载点有效);无伤害上下文读作 0。 */
+    default double victim(@Nonnull VictimStat stat) {
+        return 0.0D;
+    }
+
     /** 属性当前值(如 {@code minecraft:attack_damage});属性不存在读作 0。 */
     double attribute(@Nonnull String attributeId);
 

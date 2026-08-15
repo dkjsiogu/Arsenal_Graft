@@ -176,6 +176,19 @@ public final class BodyRuleContext implements RuleContext {
         return max <= 0.0F ? 0.0D : entity.getHealth() / max;
     }
 
+    /** {@code victim} 值表达式:伤害挂载点读承伤者(百分比伤害/斩杀/吸血都靠它)。 */
+    public double victim(@Nonnull VictimStat stat) {
+        if (damage == null) {
+            return 0.0D;
+        }
+        LivingEntity victim = damage.victim();
+        return switch (stat) {
+            case HEALTH -> victim.getHealth();
+            case MAX_HEALTH -> victim.getMaxHealth();
+            case HEALTH_RATIO -> healthRatio(victim);
+        };
+    }
+
     @Override
     public double attribute(@Nonnull String attributeId) {
         LivingEntity entity = entity();

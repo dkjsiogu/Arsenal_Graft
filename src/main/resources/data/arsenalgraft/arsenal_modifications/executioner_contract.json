@@ -1,0 +1,61 @@
+{
+  "_comment": "处刑契约(匠魂 Severing/Execute 系):承伤者生命低于 25% 时,追加其最大生命 30% 的贯穿处刑伤害——低血线就是死线。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 5,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    },
+    {
+      "item": "minecraft:wither_skeleton_skull",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "neural_capacity": 2
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "victim": "health_ratio",
+        "<": 0.25
+      },
+      "then": [
+        {
+          "damage": {
+            "type": "arsenalgraft:pierce",
+            "target": "victim",
+            "amount": {
+              "mul": [
+                {
+                  "victim": "max_health"
+                },
+                0.3
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

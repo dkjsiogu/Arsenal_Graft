@@ -79,6 +79,17 @@ final class BuiltinValues {
             return context -> context.self(stat);
         });
 
+        RuleRegistries.registerValue("victim", (arg, frame) -> {
+            String id = RuleParser.expectString(arg, frame);
+            VictimStat stat;
+            try {
+                stat = VictimStat.fromId(id);
+            } catch (IllegalArgumentException e) {
+                throw frame.fail("未知承伤者状态 '" + id + "',可用: " + VictimStat.ids());
+            }
+            return context -> context.victim(stat);
+        });
+
         RuleRegistries.registerValue("attribute", (arg, frame) -> {
             String id = RuleParser.expectString(arg, frame);
             return context -> context.attribute(id);

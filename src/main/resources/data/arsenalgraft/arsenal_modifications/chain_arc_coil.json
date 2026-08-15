@@ -1,0 +1,50 @@
+{
+  "_comment": "连锁电弧线圈(匠魂链电系):每次造成伤害,追加 5 点奥术电弧伤害——魔法近战的导体。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 4
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 1
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "arcane",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "then": [
+        {
+          "damage": {
+            "type": "arsenalgraft:arcane",
+            "target": "victim",
+            "amount": 5
+          }
+        }
+      ]
+    }
+  ]
+}
