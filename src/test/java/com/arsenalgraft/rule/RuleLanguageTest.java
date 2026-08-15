@@ -143,11 +143,24 @@ class RuleLanguageTest {
             assertEquals(expected, eval("{\"vitality_multiplier\": {}}",
                     new FakeRuleContext().build(build)), 1e-9);
         }
-        // 指数律是超线性的:5 件 ≈ 51×,不是 5×。
+        // 指数律是超线性的:5 件 ≈ 335×,不是 5×。
         double five = eval("{\"vitality_multiplier\": {}}",
                 new FakeRuleContext().build(new BuildIndex(List.of(),
                         Collections.nCopies(5, "vitality"))));
-        assertTrue(five > 50.0D, "五件血装应把生命抬到 50 倍以上(万级生命的地基)");
+        assertTrue(five > 300.0D, "五件血装应把生命抬到 300 倍以上(500 万级生命的地基)");
+    }
+
+    @Test
+    void effectReadsSelfAndVictimPotionLevels() {
+        // 铁魔法联动:增幅法术落成药水效果后,规则按效果等级开门。
+        assertEquals(2.0D, eval("{\"effect\": \"irons_spellbooks:hastened\"}",
+                new FakeRuleContext().effect("irons_spellbooks:hastened", 2.0D)));
+        assertEquals(3.0D, eval("{\"effect\": {\"id\": \"irons_spellbooks:fortify\", \"target\": \"victim\"}}",
+                new FakeRuleContext().victimEffect("irons_spellbooks:fortify", 3.0D)));
+        assertEquals(0.0D, eval("{\"effect\": \"irons_spellbooks:fortify\"}",
+                new FakeRuleContext().effect("irons_spellbooks:hastened", 1.0D)));
+        assertTrue(test("{\"effect\": \"irons_spellbooks:echoing_strikes\", \">=\": 1}",
+                new FakeRuleContext().effect("irons_spellbooks:echoing_strikes", 1.0D)));
     }
 
     // ==================== 条件 ====================

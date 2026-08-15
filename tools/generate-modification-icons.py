@@ -1220,6 +1220,42 @@ def draw_retribution_matrix(g):
     chevron_right(g, 14, 8, 1, MAGIC["accent"])
 
 
+# ---- 奥术:iron_resonance_coil 铁磁回响线圈(INTERNAL:线圈 + 双重回响弧) ----
+def draw_iron_resonance_coil(g):
+    ring_circle(g, 8, 8, 5, MAGIC["body"])
+    fill_circle(g, 8, 8, 2, MAGIC["deep"])
+    px(g, 8, 8, MAGIC["energy"])
+    draw_line(g, 3, 3, 8, 8, MAGIC["accent"])
+    draw_line(g, 13, 3, 8, 8, MAGIC["accent"])
+    draw_line(g, 3, 13, 8, 8, MAGIC["accent"])
+    draw_line(g, 13, 13, 8, 8, MAGIC["accent"])
+    px(g, 3, 3, MAGIC["energy"]), px(g, 13, 3, MAGIC["energy"])
+    px(g, 3, 13, MAGIC["energy"]), px(g, 13, 13, MAGIC["energy"])
+
+
+# ---- 机械:haste_actuator 急速执行器(INTERNAL:双活塞 + 三速线) ----
+def draw_haste_actuator(g):
+    fill_rect(g, 3, 5, 4, 6, MECH["body"])
+    fill_rect(g, 9, 5, 4, 6, MECH["body"])
+    fill_rect(g, 5, 7, 6, 2, MECH["deep"])
+    px(g, 8, 7, MECH["energy"]), px(g, 8, 8, MECH["energy"])
+    chevron_right(g, 3, 2, 1, MECH["accent"])
+    chevron_right(g, 3, 2, 2, MECH["accent"])
+    chevron_right(g, 3, 2, 3, MECH["energy"])
+
+
+# ---- 混搭:fortified_anchor 坚毅锚点(CHEST:锚体 + 盾环 + 六向锚刺) ----
+def draw_fortified_anchor(g):
+    fill_rect(g, 6, 3, 4, 10, HYB["body"])
+    fill_rect(g, 6, 3, 4, 3, HYB["energy"])
+    fill_rect(g, 3, 7, 10, 2, HYB["deep"])
+    px(g, 3, 7, HYB["accent"]), px(g, 12, 7, HYB["accent"])
+    px(g, 8, 1, HYB["accent"]), px(g, 8, 14, HYB["accent"])
+    px(g, 1, 8, HYB["accent"]), px(g, 15, 8, HYB["accent"])
+    ring_circle(g, 8, 8, 6, HYB["body"])
+    px(g, 8, 8, HYB["energy"])
+
+
 # =========================================================
 # 注册表:模板 id → 绘制函数
 # =========================================================
@@ -1252,14 +1288,17 @@ DRAWS = {
     "executioner_contract": draw_executioner_contract,
     "fear_echo": draw_fear_echo,
     "fiery_ember_core": draw_fiery_ember_core,
+    "fortified_anchor": draw_fortified_anchor,
     "giant_slayer": draw_giant_slayer,
     "glass_cannon_eye": draw_glass_cannon_eye,
     "governance_relay": draw_governance_relay,
     "governor_amplifier": draw_governor_amplifier,
     "grudge_spine": draw_grudge_spine,
+    "haste_actuator": draw_haste_actuator,
     "hunter_ear": draw_hunter_ear,
     "immune_memory_plate": draw_immune_memory_plate,
     "impact_overdrive_core": draw_impact_overdrive_core,
+    "iron_resonance_coil": draw_iron_resonance_coil,
     "ironhide_plating": draw_ironhide_plating,
     "ironwire_frame": draw_ironwire_frame,
     "kinetic_loop_coupler": draw_kinetic_loop_coupler,

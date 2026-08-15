@@ -83,9 +83,9 @@ class BodyTuningLoaderTest {
                           "monster_pressure_enabled": false,
                           "monster_soft_cap_days": 20.0,
                           "monster_soft_cap_distance": 2000.0,
-                          "monster_health_target": 1200000.0,
-                          "monster_armor_target": 800.0,
-                          "monster_damage_target": 45000.0,
+                          "monster_health_target": 6000000.0,
+                          "monster_armor_target": 900.0,
+                          "monster_damage_target": 100000.0,
                           "monster_elite_chance_max": 0.5
                         }
                         """)
@@ -94,9 +94,9 @@ class BodyTuningLoaderTest {
         assertFalse(MonsterPressureTuning.enabled());
         assertEquals(20.0D, MonsterPressureTuning.softCapDays());
         assertEquals(2000.0D, MonsterPressureTuning.softCapDistance());
-        assertEquals(1200000.0D, MonsterPressureTuning.healthTarget());
-        assertEquals(800.0D, MonsterPressureTuning.armorTarget());
-        assertEquals(45000.0D, MonsterPressureTuning.damageTarget());
+        assertEquals(6000000.0D, MonsterPressureTuning.healthTarget());
+        assertEquals(900.0D, MonsterPressureTuning.armorTarget());
+        assertEquals(100000.0D, MonsterPressureTuning.damageTarget());
         assertEquals(0.5D, MonsterPressureTuning.eliteChanceMax());
     }
 

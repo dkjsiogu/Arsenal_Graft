@@ -59,30 +59,33 @@ printf "duel status\n" > /workspace/combat-server/console.in
 printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/combat-server/console.in
 ```
 
-## 匠魂系攻击词条(22 件)
+## 匠魂系攻击词条(25 件)
 
 13 件基础词条:百分比伤害、处刑、吸血、破甲、流血、灼烧、连锁电弧、屠坦咒、开膛手、
 巨人杀手、玻璃大炮、雷霆之心、猎手标记;9 件触发型词条:静电甲壳反伤、链爆透镜
 (规则伤害每深一层 +50%)、过充蓄能爆发、复仇缝合线、毒液滴腺、冰霜光晕、死绽孢子、
-碎甲脉冲、惩戒矩阵——全部数据规则,真实对战验证。
+碎甲脉冲、惩戒矩阵;3 件铁魔法联动件:铁磁回响线圈(回声打击×2 / 充能+奥术)、
+急速执行器(急速×1.3 攻速 / ×1.2 伤害)、坚毅锚点(坚毅+12 甲 / 承伤×0.7)。
+全部数据规则,真实对战验证。
 玩家试玩报告见 [docs/whale-girl-affix-playtest.md](docs/whale-girl-affix-playtest.md)。
 
 ## 指数数值面
 
-放大器类目封顶 ×128、事件乘区封顶 ×16384;每件 vitality 血装按 2.2^n 抬生命(上限 ×512),
-血装静态系数 ×2。完全体坦克实机 `maxhp≈809,842`;完全体机械单发爆发 8,880、DPS ≈1.7 万,
-完全体镜像 48 秒分胜负(80 万血 × 万级 DPS)。详见 [docs/deep-build-framework.md](docs/deep-build-framework.md)。
+放大器类目封顶 ×128、事件乘区封顶 ×16384;每件 vitality 血装按 3.2^n 抬生命(上限 ×8192),
+血装静态系数 ×2。完全体机械实机:**HP 527 万 / 单发爆发 11.1 万 / DPS ≈20 万 / 镜像 26 秒
+分胜负**;攻击放大器经 `ImpactOverdriveAttackReactor` 兑现,法术放大器经 Iron's
+`SpellDamageEvent` 兑现(深法师法术 7.5 → 80.14/发)。详见 [docs/deep-build-framework.md](docs/deep-build-framework.md)。
 
 ## 怪物侧后期压力
 
 原版敌对怪物按世界天数 + 距出生点距离,把生命/护甲/攻击从原版值**插值到目标值**
-(第 30 天封顶:100 万血 / 600 护甲 / 3 万攻击),并按压力掷 1-3 阶精英:
+(第 30 天封顶:500 万血 / 800 护甲 / 8 万攻击),并按压力掷 1-3 阶精英:
 金名发光 + 确定性简单构筑(电弧武士 / 雷霆屠坦 / 收割霸主),非精英高威胁度也至少是电弧武士。
 数据包可关可调。详见 [docs/monster-pressure.md](docs/monster-pressure.md)。
 
 ## 改造目录网页
 
-全部 101 件改造的贴图与效果展示页,本机 `http://127.0.0.1:8099/`;
+全部 104 件改造的贴图与效果展示页,本机 `http://127.0.0.1:8099/`;
 GitHub Pages 自动发布 `https://dkjsiogu.github.io/Arsenal_Graft/`(`.github/workflows/pages.yml`
 监听模板/贴图/语言文件变更自动重建)。
 见 [docs/mod-catalog-web.md](docs/mod-catalog-web.md)。

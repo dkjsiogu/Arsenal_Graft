@@ -554,6 +554,51 @@ class TemplateRuleScenarioTest {
                 "承伤侧爆发中心就是自己(victim)");
     }
 
+    // ==================== 铁魔法增幅法术联动 ====================
+
+    @Test
+    void ironResonanceCoilGatesOnEchoingStrikesAndCharged() {
+        List<BodyRule> rules = TemplateTestSupport.parseTemplateRules("iron_resonance_coil");
+        assertEquals(2, rules.size());
+        assertTrue(rules.get(0).condition().test(new FakeRuleContext()
+                .effect("irons_spellbooks:echoing_strikes", 1.0D)), "回声打击生效时近战 ×2");
+        assertFalse(rules.get(0).condition().test(new FakeRuleContext()));
+
+        assertTrue(rules.get(1).condition().test(new FakeRuleContext()
+                .effect("irons_spellbooks:charged", 2.0D)), "充能生效时追加奥术");
+        JsonArray then = firstRule("iron_resonance_coil").getAsJsonArray("then");
+        assertEquals(2.0D, then.get(0).getAsJsonObject().get("scale_damage").getAsDouble());
+    }
+
+    @Test
+    void hasteActuatorGatesOnHastenedBuff() {
+        List<BodyRule> rules = TemplateTestSupport.parseTemplateRules("haste_actuator");
+        assertEquals(2, rules.size());
+        assertTrue(rules.get(0).condition().test(new FakeRuleContext()
+                .effect("irons_spellbooks:hastened", 1.0D)));
+        assertFalse(rules.get(0).condition().test(new FakeRuleContext()));
+        assertEquals(RuleTrigger.Kind.TICK, rules.get(0).trigger().kind(), "急速加成应逐 tick 刷新");
+        assertTrue(rules.get(1).condition().test(new FakeRuleContext()
+                .effect("irons_spellbooks:hastened", 1.0D)), "急速下伤害 ×1.2");
+    }
+
+    @Test
+    void fortifiedAnchorGatesOnFortifyAndOakskin() {
+        List<BodyRule> rules = TemplateTestSupport.parseTemplateRules("fortified_anchor");
+        assertEquals(3, rules.size());
+        assertTrue(rules.get(1).condition().test(new FakeRuleContext()
+                .effect("irons_spellbooks:fortify", 1.0D)), "坚毅下承伤 ×0.7");
+        assertTrue(rules.get(2).condition().test(new FakeRuleContext()
+                .effect("irons_spellbooks:oakskin", 1.0D)), "橡木肤下承伤 ×0.85");
+        assertFalse(rules.get(1).condition().test(new FakeRuleContext()));
+        JsonArray rulesJson = TemplateTestSupport.templateJson("fortified_anchor")
+                .getAsJsonArray("rules");
+        assertEquals(0.7D, rulesJson.get(1).getAsJsonObject().getAsJsonArray("then")
+                .get(0).getAsJsonObject().get("scale_damage").getAsDouble());
+        assertEquals(0.85D, rulesJson.get(2).getAsJsonObject().getAsJsonArray("then")
+                .get(0).getAsJsonObject().get("scale_damage").getAsDouble());
+    }
+
     // ==================== 共享工具 ====================
 
     /** 取某个模板第一条规则的 then[effectIndex] 效果对象。 */

@@ -1,10 +1,7 @@
 package com.arsenalgraft.rule;
 
-import com.arsenalgraft.body.AmplifierClass;
-import com.arsenalgraft.body.AmplifierClassRegistry;
-import com.arsenalgraft.body.AmplifierEntry;
-import com.arsenalgraft.body.AmplifierSolver;
 import com.arsenalgraft.body.BodySignal;
+import com.arsenalgraft.combat.CombatAmplifiers;
 import com.arsenalgraft.combat.CombatTuning;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -13,7 +10,6 @@ import javax.annotation.Nonnull;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * 内置数值表达式。
@@ -32,6 +28,7 @@ final class BuiltinValues {
 
     static void register() {
         registerBodyReads();
+        registerEffectReads();
         registerVitality();
         registerCount();
         registerAmplifier();
@@ -127,41 +124,41 @@ final class BuiltinValues {
      */
     private static void registerAmplifier() {
         RuleRegistries.registerValue("amp_multiplier", (arg, frame) -> context -> {
-            List<AmplifierEntry> entries = context.build().amplifierEntries();
-            if (entries.isEmpty()) {
+            if (context.build().amplifierEntries().isEmpty()) {
                 return 1.0D;
             }
-            String bus = context.eventBus();
-            String route = context.eventRoute();
-            double factor = 1.0D;
-            for (Map.Entry<String, Double> multiplier : AmplifierSolver.solve(entries).entrySet()) {
-                if (categoryHits(multiplier.getKey(), bus, route)) {
-                    factor *= multiplier.getValue();
-                }
-            }
-            return factor;
+            // 与 SpellDamageAmplifier 共用 CombatAmplifiers:规则内与铁魔法事件吃同一个乘区。
+            return CombatAmplifiers.multiplierFor(context.build(), context.eventBus(), context.eventRoute());
         });
     }
 
-    /** 类目 K 是否命中当前事件的 (总线, 路线)。 */
-    private static boolean categoryHits(@Nonnull String category, @Nonnull String bus,
-                                        @Nonnull String route) {
-        if (bus.isEmpty()) {
-            return false;
-        }
-        if (BUS_CATEGORIES.contains(category)) {
-            return category.equals(bus);
-        }
-        AmplifierClass clazz = AmplifierClassRegistry.byId(category);
-        if (clazz == null || !clazz.buses().contains(bus)) {
-            return false;
-        }
-        // routes 为空 = 命中任意路线(元类目 amplifier 用:放大器的放大器作用于所有事件)。
-        return clazz.routes().isEmpty() || clazz.routes().contains(route);
-    }
+    // ==================== 药水效果读数(Iron's 增幅法术联动) ====================
 
-    private static final Set<String> BUS_CATEGORIES =
-            Set.of("attack", "cast", "defend", "mine", "place", "move");
+    /**
+     * {@code effect} —— 读身体上的药水效果等级(amplifier+1,即"效果 I"=1)。
+     * <pre>
+     * {"effect": "irons_spellbooks:hastened"}                     // 自身
+     * {"effect": {"id": "irons_spellbooks:fortify", "target": "victim"}}
+     * </pre>
+     * Iron's 的增幅法术(HASTENED/FORTIFY/ECHOING_STRIKES/OAKSKIN…)落在这里,
+     * 改造规则可以按"身上有没有增幅法术"开倍率/加属性,实现改造 × 铁魔法联动。
+     */
+    private static void registerEffectReads() {
+        RuleRegistries.registerValue("effect", (arg, frame) -> {
+            String id;
+            boolean victim;
+            if (arg.isJsonPrimitive()) {
+                id = RuleParser.expectString(arg, frame);
+                victim = false;
+            } else {
+                JsonObject json = RuleParser.expectObject(arg, frame);
+                id = RuleParser.getString(json, "id", frame);
+                String target = json.has("target") ? RuleParser.getString(json, "target", frame) : "self";
+                victim = "victim".equalsIgnoreCase(target.trim());
+            }
+            return context -> victim ? context.victimEffect(id) : context.effect(id);
+        });
+    }
 
     // ==================== 生命力指数律 ====================
 

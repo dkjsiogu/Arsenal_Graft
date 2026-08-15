@@ -38,12 +38,12 @@ import java.util.OptionalInt;
  */
 public final class ImpactOverdriveAttackReactor implements BodyEventOrgan {
 
-    /** 每单位乘区当量的兑现伤害。指数律调优:完全体乘区(~10²-10⁴)兑出万级单发。 */
-    private static final double DAMAGE_PER_MAGNITUDE = 200.0D;
+    /** 每单位乘区当量的兑现伤害。指数律调优:完全体乘区(~10²-10⁴)兑出十万级单发。 */
+    private static final double DAMAGE_PER_MAGNITUDE = 2000.0D;
     /** 每点蓄能(bonus)的追加伤害——蓄能越满,重击越猛(二次曲线的一翼)。 */
     private static final double DAMAGE_PER_STORED = 1.0D;
-    /** 单发爆发伤害上界:配合类目/事件封顶 128/16384,完全体单发 1-2 万。 */
-    private static final double MAX_BURST_DAMAGE = 20_000.0D;
+    /** 单发爆发伤害上界:配合类目/事件封顶 128/16384,完全体单发十万级。 */
+    private static final double MAX_BURST_DAMAGE = 250_000.0D;
 
     @Nonnull
     @Override

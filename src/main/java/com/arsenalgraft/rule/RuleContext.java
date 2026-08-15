@@ -47,6 +47,16 @@ public interface RuleContext {
         return 0.0D;
     }
 
+    /** 身体自身身上的药水效果等级(amplifier+1,即"效果 I"=1);无效果读作 0。 */
+    default double effect(@Nonnull String effectId) {
+        return 0.0D;
+    }
+
+    /** 承伤者身上的药水效果等级(仅伤害挂载点有效);无效果读作 0。 */
+    default double victimEffect(@Nonnull String effectId) {
+        return 0.0D;
+    }
+
     /** 属性当前值(如 {@code minecraft:attack_damage});属性不存在读作 0。 */
     double attribute(@Nonnull String attributeId);
 

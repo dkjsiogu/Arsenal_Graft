@@ -1,0 +1,70 @@
+{
+  "_comment": "急速执行器(铁魔法联动):Iron's 的急速法术生效时,攻击速度×1.3,伤害×1.2。改造 × 增幅法术。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:gold_ingot",
+      "count": 2
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "neural_capacity": 1,
+      "structural_load": 1
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "iron_link"
+  ],
+  "rules": [
+    {
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "effect": "irons_spellbooks:hastened",
+        ">=": 1
+      },
+      "then": [
+        {
+          "attribute": {
+            "id": "minecraft:attack_speed",
+            "amount": 0.3,
+            "operation": "multiply_total",
+            "durationTicks": 2
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "effect": "irons_spellbooks:hastened",
+        ">=": 1
+      },
+      "then": [
+        {
+          "scale_damage": 1.2
+        }
+      ]
+    }
+  ]
+}

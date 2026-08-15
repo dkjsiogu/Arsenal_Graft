@@ -83,6 +83,7 @@ public class IronsSpellsCompat implements ISpellCompat {
             Class.forName(SPELL_CONTAINER_CLASS);
             apiAvailable = true;
             registerCooldownModifierListener();
+            SpellDamageAmplifier.registerIfPresent();
             LOGGER.debug("Iron's Spells API 类加载成功");
         } catch (ClassNotFoundException e) {
             LOGGER.warn("Iron's Spells API 类未找到: {}", e.getMessage());

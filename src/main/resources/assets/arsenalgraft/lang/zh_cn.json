@@ -694,5 +694,11 @@
   "modification.arsenalgraft.shatter_pulse.desc": "命中护甲 ≥15 的目标时,以它为中心爆发 10 点动能冲击波(最多 5 目标)——坦克克星",
   "modification.arsenalgraft.retribution_matrix": "惩戒矩阵",
   "modification.arsenalgraft.retribution_matrix.desc": "单次承受 ≥15 伤害时,以自身为中心引爆 10 点奥术冲击波(最多 5 目标)——被集火时反清一片",
+  "modification.arsenalgraft.iron_resonance_coil": "铁磁回响线圈",
+  "modification.arsenalgraft.iron_resonance_coil.desc": "铁魔法联动:回声打击生效时近战伤害×2;充能生效时每次伤害追加 50% 奥术(5-80)",
+  "modification.arsenalgraft.haste_actuator": "急速执行器",
+  "modification.arsenalgraft.haste_actuator.desc": "铁魔法联动:急速生效时攻击速度×1.3、伤害×1.2",
+  "modification.arsenalgraft.fortified_anchor": "坚毅锚点",
+  "modification.arsenalgraft.fortified_anchor.desc": "铁魔法联动:坚毅生效时+12护甲、承伤×0.7;橡木肤生效时承伤×0.85",
   "elite.arsenalgraft.name": "精英 %s %s"
 }

@@ -33,10 +33,10 @@ public final class CombatTuning {
 
     // ============ 生命力指数律(血装叠加) ============
 
-    /** 每件 vitality 标签血装提供的生命底数:装 n 件 = ×base^n。2.2^5 ≈ 51,五件血装 + 静态系数 → 十万级生命。 */
-    public static final double VITALITY_BASE = 2.2D;
+    /** 每件 vitality 标签血装提供的生命底数:装 n 件 = ×base^n。3.2^5 ≈ 335,五件血装 + 静态系数 → 500 万级生命。 */
+    public static final double VITALITY_BASE = 3.2D;
     /** vitality 乘区上界,防止极端堆血突破 float/UI 表示边界。 */
-    public static final double VITALITY_CAP = 512.0D;
+    public static final double VITALITY_CAP = 8192.0D;
 
     public static final Values DEFAULTS = new Values(0.4D, 4.0D, 1.5D, 12.0D);
 

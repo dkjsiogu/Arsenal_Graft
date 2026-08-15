@@ -1,0 +1,82 @@
+{
+  "_comment": "铁磁回响线圈(铁魔法联动):Iron's 的回声打击法术生效时,近战伤害×2;充能法术生效时,每次伤害追加50%奥术(5-80)。改造 × 增幅法术。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 4
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 6
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "structural_load": 1,
+      "arcane_stability": 1
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "arcane",
+    "iron_link"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "effect": "irons_spellbooks:echoing_strikes",
+        ">=": 1
+      },
+      "then": [
+        {
+          "scale_damage": 2.0
+        }
+      ]
+    },
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "effect": "irons_spellbooks:charged",
+        ">=": 1
+      },
+      "then": [
+        {
+          "damage": {
+            "type": "arsenalgraft:arcane",
+            "target": "victim",
+            "amount": {
+              "clamp": {
+                "value": {
+                  "mul": [
+                    {
+                      "event": "damage"
+                    },
+                    0.5
+                  ]
+                },
+                "min": 5,
+                "max": 80
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

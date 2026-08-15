@@ -16,6 +16,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 
@@ -258,6 +260,35 @@ public final class BodyRuleContext implements RuleContext {
             case HEALTH_RATIO -> healthRatio(victim);
             case ARMOR -> victim.getArmorValue();
         };
+    }
+
+    /** {@code effect} 值表达式:自身身上的药水效果等级(含 Iron's 的 HASTENED/FORTIFY/ECHOING_STRIKES)。 */
+    @Override
+    public double effect(@Nonnull String effectId) {
+        return effectLevel(entity(), effectId);
+    }
+
+    /** {@code effect} 值表达式的 victim 目标形态。 */
+    @Override
+    public double victimEffect(@Nonnull String effectId) {
+        return damage == null ? 0.0D : effectLevel(damage.victim(), effectId);
+    }
+
+    private static double effectLevel(@Nullable LivingEntity entity, @Nonnull String effectId) {
+        if (entity == null) {
+            return 0.0D;
+        }
+        ResourceLocation id = ResourceLocation.tryParse(effectId);
+        if (id == null) {
+            return 0.0D;
+        }
+        MobEffect effect = BuiltInRegistries.MOB_EFFECT.getOptional(id).orElse(null);
+        if (effect == null) {
+            return 0.0D;
+        }
+        Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect);
+        MobEffectInstance instance = entity.getEffect(holder);
+        return instance == null ? 0.0D : instance.getAmplifier() + 1.0D;
     }
 
     @Override

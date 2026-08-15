@@ -52,20 +52,20 @@ class MonsterPressureScalingTest {
     @Test
     void targetDeltaInterpolatesBaseToExactTarget() {
         // growth=0:原版不动;growth=1:基础值恰好补到目标值(不再按倍率)。
-        assertEquals(0.0D, MonsterPressureScaling.targetDelta(20.0D, 1_000_000.0D, 0.0D));
-        double full = MonsterPressureScaling.targetDelta(20.0D, 1_000_000.0D, 1.0D);
-        assertEquals(20.0D + full, 1_000_000.0D, 0.01D, "满威胁度必须恰好 1e6 血");
+        assertEquals(0.0D, MonsterPressureScaling.targetDelta(20.0D, 5_000_000.0D, 0.0D));
+        double full = MonsterPressureScaling.targetDelta(20.0D, 5_000_000.0D, 1.0D);
+        assertEquals(20.0D + full, 5_000_000.0D, 0.01D, "满威胁度必须恰好 5e6 血");
 
-        assertEquals(0.0D, MonsterPressureScaling.targetDelta(3.0D, 30_000.0D, 0.0D));
-        double atk = MonsterPressureScaling.targetDelta(3.0D, 30_000.0D, 1.0D);
-        assertEquals(3.0D + atk, 30_000.0D, 0.01D, "满威胁度必须恰好 3e4 攻击");
+        assertEquals(0.0D, MonsterPressureScaling.targetDelta(3.0D, 80_000.0D, 0.0D));
+        double atk = MonsterPressureScaling.targetDelta(3.0D, 80_000.0D, 1.0D);
+        assertEquals(3.0D + atk, 80_000.0D, 0.01D, "满威胁度必须恰好 8e4 攻击");
 
-        assertEquals(0.0D, MonsterPressureScaling.targetDelta(2.0D, 600.0D, 0.0D));
-        assertEquals(2.0D + MonsterPressureScaling.targetDelta(2.0D, 600.0D, 1.0D),
-                600.0D, 0.01D, "满威胁度必须恰好 600 护甲");
+        assertEquals(0.0D, MonsterPressureScaling.targetDelta(2.0D, 800.0D, 0.0D));
+        assertEquals(2.0D + MonsterPressureScaling.targetDelta(2.0D, 800.0D, 1.0D),
+                800.0D, 0.01D, "满威胁度必须恰好 800 护甲");
 
         // 基础值已经高于目标值时不倒扣。
-        assertEquals(0.0D, MonsterPressureScaling.targetDelta(9_000.0D, 600.0D, 1.0D));
+        assertEquals(0.0D, MonsterPressureScaling.targetDelta(9_000.0D, 800.0D, 1.0D));
     }
 
     @Test
