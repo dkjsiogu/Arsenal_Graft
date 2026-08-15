@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /*
- * 改造图标生成器:首批 30 个 16x16 RGBA 图标 → assets/arsenalgraft/textures/gui/modification/
+ * 改造图标生成器:首批 26 个 16x16 RGBA 图标 → assets/arsenalgraft/textures/gui/modification/
  * 后续新增模板的图标由 tools/generate-modification-icons.py 补齐(只补缺失,不覆盖本批)。
+ * 混搭(hybrid)4 件已整体迁往 py 版重绘,见那边的「混搭侧三相融合」四条规则,本文件不再产出它们。
  * 视觉规范:docs/rift-ritual-visual-spec.md §2 四侧色板 + 1px 近黑描边 + 透明背景。
  * 底座(makeImage/fillRect/fillDiamond/encodePng)复用 tools/generate-rift-rune-textures.cjs。
  *
@@ -58,11 +59,6 @@ const ICONS = [
   ['heterograft_combat', drawHeterograftCombat],
   ['heterograft_phantom_grip', drawPhantomGrip],
   ['heterograft_six_arms', drawSixArms],
-  // hybrid
-  ['neural_interface', drawNeuralInterface],
-  ['neural_signal_relay', drawNeuralSignalRelay],
-  ['variable_neural_stack', drawVariableNeuralStack],
-  ['arcane_warframe', drawArcaneWarframe],
 ];
 
 function main() {
@@ -460,71 +456,6 @@ function drawSixArms(g) {
   fillRect(g, 10, 10, 2, 2, BIO.body); fillRect(g, 12, 12, 2, 2, BIO.body); // 右下臂
   px(g, 3, 13, BIO.energy);                  // 下拳指节
   px(g, 12, 13, BIO.energy);
-}
-
-/* ================= hybrid(三相:机械灰/紫晶/暗红 120° 分相) ================= */
-
-// 神经接枝:接口插头 — 上红缆 / 左灰右紫头 / 金引脚(governor)
-function drawNeuralInterface(g) {
-  fillRect(g, 7, 1, 2, 3, BIO.body);         // 神经缆(红)
-  fillRect(g, 4, 4, 4, 7, MECH.body);        // 插头左半(灰)
-  fillRect(g, 8, 4, 4, 7, MAGIC.body);       // 插头右半(紫)
-  px(g, 5, 5, MECH.deep);                    // 螺点
-  px(g, 10, 5, MAGIC.deep);
-  fillRect(g, 7, 6, 2, 1, 0xffd8dcff);       // 中缝指示灯(冷白)
-  fillRect(g, 4, 10, 8, 1, MECH.deep);       // 底部护套
-  fillRect(g, 5, 11, 2, 3, 0xffd8b45a);      // 金引脚
-  fillRect(g, 9, 11, 2, 3, 0xffd8b45a);
-}
-
-// 神经信号中继器:天线塔 — 紫波纹 / 灰桅杆 / 红基座(support)
-function drawNeuralSignalRelay(g) {
-  fillDiamond(g, 8, 3, 1, MAGIC.body);       // 天线节点
-  px(g, 8, 3, 0xffd8dcff);                   // 节点冷白
-  px(g, 4, 2, MAGIC.accent); px(g, 3, 3, MAGIC.accent); px(g, 3, 4, MAGIC.accent); px(g, 4, 5, MAGIC.accent);     // 左波纹 "("
-  px(g, 11, 2, MAGIC.accent); px(g, 12, 3, MAGIC.accent); px(g, 12, 4, MAGIC.accent); px(g, 11, 5, MAGIC.accent); // 右波纹 ")"
-  fillRect(g, 7, 5, 2, 7, MECH.body);        // 桅杆(灰)
-  px(g, 5, 11, MECH.body);                   // 支架撑角
-  px(g, 10, 11, MECH.body);
-  fillRect(g, 4, 12, 8, 2, BIO.body);        // 基座(红)
-  px(g, 6, 13, BIO.deep);                    // 基座格栅
-  px(g, 9, 13, BIO.deep);
-}
-
-// 变量神经栈:三层寄存槽(灰/紫/红)+ 选择箭头(converter)
-function drawVariableNeuralStack(g) {
-  fillRect(g, 3, 2, 10, 3, MECH.body);       // 顶槽(灰)
-  fillRect(g, 4, 3, 6, 1, MECH.deep);
-  px(g, 11, 3, MECH.accent);                 // 金指示
-  fillRect(g, 3, 6, 10, 3, MAGIC.body);      // 中槽(紫)
-  fillRect(g, 4, 7, 6, 1, MAGIC.deep);
-  px(g, 11, 7, MAGIC.energy);                // 冷白指示
-  fillRect(g, 3, 10, 10, 3, BIO.body);       // 底槽(红)
-  fillRect(g, 4, 11, 6, 1, BIO.deep);
-  px(g, 11, 11, BIO.accent);                 // 冷绿指示
-  px(g, 1, 6, 0xffd8dcff);                   // 选择箭头 ">"
-  px(g, 2, 7, 0xffd8dcff);
-  px(g, 1, 8, 0xffd8dcff);
-}
-
-// 奥术战甲:宽肩胸甲三相纹 — 左灰 / 右紫 / 下摆红(actuator)
-function drawArcaneWarframe(g) {
-  fillRect(g, 1, 3, 4, 2, MECH.body);        // 左肩甲(灰,外扩)
-  fillRect(g, 11, 3, 4, 2, MAGIC.body);      // 右肩甲(紫,外扩)
-  px(g, 2, 5, MECH.body);                    // 臂甲垂饰
-  px(g, 13, 5, MAGIC.body);
-  fillRect(g, 5, 3, 3, 2, MECH.body);        // 领胸(左灰右紫)
-  fillRect(g, 8, 3, 3, 2, MAGIC.body);
-  fillRect(g, 4, 5, 4, 4, MECH.body);        // 左胸板
-  fillRect(g, 8, 5, 4, 4, MAGIC.body);       // 右胸板
-  fillRect(g, 7, 5, 2, 1, MAGIC.deep);       // 导槽上口
-  fillRect(g, 7, 6, 2, 2, 0xffd8dcff);       // 冷白核心
-  fillRect(g, 7, 8, 2, 1, MAGIC.deep);       // 导槽下口
-  fillRect(g, 4, 9, 8, 2, BIO.body);         // 下腹甲(红)
-  fillRect(g, 5, 11, 6, 1, BIO.body);        // 束腰渐收
-  fillRect(g, 6, 12, 4, 1, BIO.body);
-  fillRect(g, 7, 13, 2, 1, BIO.body);
-  px(g, 6, 10, BIO.deep); px(g, 9, 10, BIO.deep);      // 腹甲纹
 }
 
 /* ================= 绘制基元 ================= */

@@ -11,8 +11,12 @@
       sensor→圆环眼形  actuator→肢体块链  reservoir→罐腔+液位
       governor→盾形稳定环  converter→漏斗汇聚箭头  support→支架格栅
 
+混搭侧(route=hybrid)14 件另有四条附加规则,见下方 HYB 色板处的注释。
+其中 neural_interface / neural_signal_relay / variable_neural_stack / arcane_warframe
+原由 cjs 版产出,已整体迁来重绘,cjs 版不再注册它们。
+
 只生成"模板存在但 PNG 缺失"的图标,不覆盖已有贴图。
-用法: python3 tools/generate-modification-icons.py [--all] [--preview out.png]
+用法: python3 tools/generate-modification-icons.py [--all] [--only id1,id2] [--preview out.png]
 """
 import glob
 import json
@@ -41,6 +45,20 @@ GHOST_DEEP = 0x962B1218
 COPPER = 0xFFD36B2F
 GOLD = 0xFFD8B45A
 WHITE = 0xFFD8DCFF
+PUPIL = 0xFF141018
+
+# ---------- 混搭侧(hybrid)专用:三相融合 ----------
+# 规范见 docs/rift-ritual-visual-spec.md §2.4。三侧主色同现但"不能糊成彩虹",
+# 因此混搭图标额外遵守四条:
+#   1) 面积配比 6:3:1 —— 一侧主导剪影,一侧做对位结构,第三侧只留点缀,禁止三等分平铺
+#   2) 相缝用 HYB 青(取自 mod-catalog 混搭标识色 #7FE3FF),既是家族识别也是对比锚点
+#   3) 剪影唯一 —— 混搭 14 件互不重形,尤其禁止复用"桅杆+双弧""灰紫对半块"
+#   4) 三段明暗 deep→body→energy/accent,光源固定左上
+HYB = {"body": 0xFF3E9CB8, "energy": 0xFF7FE3FF, "accent": 0xFFE8FBFF, "deep": 0xFF17414F}
+SLOT_BG = 0xFF1B1F24
+RAIL = 0xFF3A3E42
+MECH_LIT = 0xFF868B89  # 机械亮面(MECH.body 的高光档,避免 body/deep 两档拉不开)
+WOOD = 0xFF6B4A2E
 
 
 # ---------- 图像底座 ----------
@@ -117,6 +135,18 @@ def fill_diamond(g, cx, cy, radius, color):
         for x in range(cx - radius, cx + radius + 1):
             if abs(x - cx) + abs(y - cy) <= radius:
                 px(g, x, y, color)
+
+
+# 圆环的一段:keep(dx, dy) 为真的方位才画。用于镰刃这类弧形剪影。
+def arc_ring(g, cx, cy, r, color, keep):
+    hi = r * r + max(1, r >> 1)
+    ri = r - 1
+    lo = ri * ri + max(1, ri >> 1)
+    for dy in range(-r, r + 1):
+        for dx in range(-r, r + 1):
+            d = dx * dx + dy * dy
+            if lo < d <= hi and keep(dx, dy):
+                px(g, cx + dx, cy + dy, color)
 
 
 def chevron_up(g, cx, y, half, color):
@@ -834,75 +864,89 @@ def draw_phantom_limb_loom(g):
     px(g, 6, 5, GHOST_DEEP)
 
 
-# ---- 混合:assimilated_myelin 同化髓鞘(support:灰紫相间髓鞘节 + 红轴突) ----
+# ---- 混搭:assimilated_myelin 髓鞘凝缩(support:自上而下逐节收窄的髓鞘 + 郎飞结青脉冲) ----
 def draw_assimilated_myelin(g):
-    for i, color in enumerate((MECH["body"], MAGIC["body"], MECH["body"], MAGIC["body"], MECH["body"], MAGIC["body"])):
-        fill_rect(g, 4, 1 + i * 2, 8, 2, color)
-    draw_line(g, 8, 1, 8, 13, BIO["energy"])
-    px(g, 8, 13, BIO["accent"])
-    px(g, 3, 2, MECH["accent"]), px(g, 12, 4, MAGIC["accent"])
-    px(g, 3, 6, MECH["energy"]), px(g, 12, 8, MAGIC["energy"])
-    px(g, 3, 10, MECH["accent"]), px(g, 12, 12, MAGIC["accent"])
-    px(g, 8, 14, BIO["energy"]), px(g, 8, 15, BIO["energy"])
+    fill_rect(g, 7, 1, 2, 14, HYB["deep"])  # 轴突贯穿
+    for hw, y in ((4, 2), (3, 5), (2, 8), (1, 11)):  # 髓鞘节:越往下越窄=凝缩
+        fill_rect(g, 7 - hw, y, hw, 2, MECH["body"])
+        fill_rect(g, 9, y, hw, 2, MAGIC["body"])
+        fill_rect(g, 7 - hw, y + 1, hw, 1, MECH["deep"])
+        fill_rect(g, 9, y + 1, hw, 1, MAGIC["deep"])
+    for y in (4, 7, 10, 13):  # 郎飞结:空出来的一格才发亮
+        fill_rect(g, 7, y, 2, 1, HYB["energy"])
+    px(g, 3, 2, MECH["accent"]), px(g, 12, 2, MAGIC["accent"])
+    fill_rect(g, 7, 1, 2, 1, HYB["accent"])
+    px(g, 8, 14, HYB["energy"])
 
 
-# ---- 混合:bane_of_tank 坦克克星(converter:盾 + 贯穿楔) ----
+# ---- 混搭:bane_of_tank 屠坦咒(converter:铆接重甲板,咒刺自左下贯入并炸开破口) ----
 def draw_bane_of_tank(g):
-    fill_diamond(g, 8, 8, 6, MECH["body"])
-    fill_diamond(g, 8, 8, 4, MECH["deep"])
-    fill_diamond(g, 8, 8, 2, BIO["body"])
-    px(g, 8, 8, BIO["energy"])
-    draw_line(g, 1, 15, 7, 9, MAGIC["energy"])
-    px(g, 1, 15, MAGIC["accent"]), px(g, 2, 14, MAGIC["accent"])
-    px(g, 7, 9, MAGIC["accent"])
-    draw_line(g, 5, 5, 2, 2, MAGIC["accent"])
-    px(g, 2, 2, MAGIC["energy"])
-    px(g, 8, 2, MECH["accent"])
+    fill_rect(g, 2, 2, 12, 12, MECH["deep"])  # 板背
+    fill_rect(g, 3, 3, 10, 10, MECH["body"])  # 板面
+    fill_rect(g, 3, 3, 10, 1, MECH_LIT)  # 上沿高光
+    fill_rect(g, 3, 12, 10, 1, MECH["deep"])
+    for x, y in ((4, 4), (11, 4), (4, 11), (11, 11)):
+        px(g, x, y, MECH["accent"])  # 铆钉
+    fill_circle(g, 8, 8, 2, T)  # 破口:透明→自动描边成黑洞
+    px(g, 10, 6, T), px(g, 6, 10, T), px(g, 10, 10, T)
+    px(g, 11, 5, HYB["energy"]), px(g, 12, 4, HYB["body"])  # 崩裂纹
+    px(g, 5, 5, HYB["energy"]), px(g, 4, 5, HYB["body"])
+    px(g, 11, 9, HYB["energy"]), px(g, 12, 10, HYB["body"])
+    draw_line(g, 1, 14, 7, 9, BIO["deep"])  # 咒刺:刺尖没进破口
+    draw_line(g, 2, 14, 8, 9, BIO["energy"])
+    px(g, 8, 9, HYB["accent"]), px(g, 2, 13, BIO["energy"])
 
 
-# ---- 混合:executioner_contract 处刑契约(converter:卷轴 + 红封 + 斩痕) ----
+# ---- 混搭:executioner_contract 处刑契约(converter:斩首斜刃悬在血封契约之上) ----
 def draw_executioner_contract(g):
-    fill_rect(g, 2, 6, 12, 4, MAGIC["body"])
-    fill_rect(g, 1, 5, 2, 6, MAGIC["body"])
-    fill_rect(g, 13, 5, 2, 6, MAGIC["body"])
-    fill_rect(g, 3, 7, 10, 2, MAGIC["energy"])
-    fill_circle(g, 8, 8, 2, BIO["body"])
-    px(g, 8, 8, BIO["energy"])
-    draw_line(g, 4, 11, 12, 3, BIO["accent"])
-    px(g, 12, 3, BIO["energy"])
-    px(g, 4, 6, MAGIC["deep"]), px(g, 11, 10, MAGIC["deep"])
+    for x in range(2, 14):  # 斜刃:左高右低
+        edge = 3 + (x - 2) // 3
+        fill_rect(g, x, 1, 1, edge, MECH["body"])
+        px(g, x, 1, MECH_LIT)
+        px(g, x, edge - 1, MECH["deep"])  # 刃口暗带,把高光顶出来
+        px(g, x, edge, MECH["accent"])
+    px(g, 13, 6, HYB["accent"])  # 刃尖冷光
+    fill_rect(g, 2, 9, 12, 6, WHITE)  # 契约纸
+    fill_rect(g, 3, 11, 5, 1, MAGIC["deep"])  # 条款行
+    fill_rect(g, 3, 13, 4, 1, MAGIC["deep"])
+    fill_circle(g, 11, 12, 2, BIO["body"])  # 血封
+    px(g, 11, 12, BIO["energy"]), px(g, 10, 11, BIO["energy"])
+    px(g, 9, 8, HYB["energy"])  # 契成之火花
 
 
-# ---- 混合:glass_cannon_eye 玻璃大炮之瞳(converter:瞳 + 裂纹 + 炮口) ----
+# ---- 混搭:glass_cannon_eye 玻璃大炮眼(sensor:扁杏仁眼,右下崩出缺口并坠碎) ----
 def draw_glass_cannon_eye(g):
-    ring_circle(g, 8, 8, 6, MAGIC["body"])
-    fill_circle(g, 8, 8, 3, MAGIC["deep"])
-    px(g, 8, 8, MAGIC["energy"])
-    px(g, 6, 6, WHITE)
-    draw_line(g, 3, 3, 6, 5, MAGIC["accent"])
-    draw_line(g, 13, 3, 10, 5, MAGIC["accent"])
-    draw_line(g, 3, 13, 6, 11, MAGIC["accent"])
-    draw_line(g, 13, 13, 10, 11, MAGIC["accent"])
-    fill_rect(g, 13, 12, 2, 2, MECH["body"])
-    px(g, 14, 13, MECH["energy"])
-    px(g, 2, 8, MECH["deep"]), px(g, 14, 8, MECH["deep"])
+    for y, x0, w in ((6, 4, 8), (7, 2, 12), (8, 1, 14), (9, 2, 12), (10, 4, 8)):
+        fill_rect(g, x0, y, w, 1, WHITE)  # 玻璃巩膜(两端出尖)
+    fill_rect(g, 4, 6, 8, 1, MAGIC["accent"])  # 上睑:玻璃厚度压暗
+    fill_circle(g, 8, 8, 2, MAGIC["body"])  # 虹膜
+    fill_rect(g, 7, 7, 2, 2, MAGIC["deep"])  # 瞳
+    px(g, 7, 7, HYB["accent"])
+    px(g, 5, 7, WHITE)  # 玻璃反光
+    px(g, 13, 8, T), px(g, 12, 9, T)  # 右下崩掉一角
+    draw_line(g, 9, 9, 12, 12, HYB["body"])  # 单道贯穿裂纹,切出眼外
+    px(g, 10, 10, HYB["energy"])
+    fill_rect(g, 12, 13, 2, 1, WHITE)  # 坠落碎片
 
 
-# ---- 混合:governance_relay 治理中继(support:灰桅 + 紫波 + 红基座 + 权徽) ----
+# ---- 混搭:governance_relay 治理中继(support:六边中枢 + 三路 120° 分相支线) ----
 def draw_governance_relay(g):
-    fill_diamond(g, 8, 2, 1, MAGIC["body"])
-    px(g, 8, 2, WHITE)
-    px(g, 4, 3, MAGIC["accent"]), px(g, 3, 4, MAGIC["accent"]), px(g, 3, 5, MAGIC["accent"]), px(g, 4, 6, MAGIC["accent"])
-    px(g, 11, 3, MAGIC["accent"]), px(g, 12, 4, MAGIC["accent"]), px(g, 12, 5, MAGIC["accent"]), px(g, 11, 6, MAGIC["accent"])
-    fill_rect(g, 7, 5, 2, 6, MECH["body"])
-    fill_rect(g, 5, 10, 6, 2, MECH["body"])
-    px(g, 5, 11, MECH["energy"]), px(g, 10, 11, MECH["energy"])
-    fill_rect(g, 4, 12, 8, 2, BIO["body"])
-    px(g, 6, 13, BIO["deep"]), px(g, 9, 13, BIO["deep"])
-    px(g, 8, 12, BIO["accent"])
+    for y, hw in ((4, 2), (5, 3), (6, 4), (7, 4), (8, 4), (9, 4), (10, 3), (11, 2)):
+        fill_rect(g, 8 - hw, y, hw * 2, 1, MECH_LIT)
+    for y, hw in ((5, 2), (6, 3), (7, 3), (8, 3), (9, 3), (10, 2)):
+        fill_rect(g, 8 - hw, y, hw * 2, 1, MECH["body"])
+    fill_rect(g, 6, 7, 4, 2, HYB["deep"])  # 治理青芯
+    fill_rect(g, 7, 7, 2, 2, HYB["energy"])
+    px(g, 7, 7, HYB["accent"])
+    draw_line(g, 5, 6, 3, 4, HYB["body"])  # 三条外送链路
+    draw_line(g, 10, 6, 12, 4, HYB["body"])
+    fill_rect(g, 7, 12, 2, 2, HYB["body"])
+    fill_rect(g, 1, 2, 3, 2, MAGIC["body"]), px(g, 2, 2, MAGIC["energy"])  # 放大器池节点
+    fill_rect(g, 12, 2, 3, 2, BIO["body"]), px(g, 13, 2, BIO["energy"])
+    fill_rect(g, 5, 14, 6, 1, MECH["body"]), px(g, 7, 14, MECH["accent"])
 
 
-# ---- 混合:governor_amplifier 调速放大盾(support:菱形盾 + 放大锥) ----
+# ---- 机械:governor_amplifier 调速放大盾(support:菱形盾 + 放大锥;route 实为 mechanical) ----
 def draw_governor_amplifier(g):
     fill_diamond(g, 8, 8, 6, MECH["body"])
     fill_diamond(g, 8, 8, 4, MECH["deep"])
@@ -913,67 +957,162 @@ def draw_governor_amplifier(g):
     px(g, 5, 5, MECH["energy"]), px(g, 11, 11, MECH["deep"])
 
 
-# ---- 混合:immune_memory_plate 免疫记忆板(governor:灰紫对半板 + 记忆点 + 链接) ----
+# ---- 混搭:immune_memory_plate 刻痕免疫膜(governor:盾形膜 + 计数刻痕,最新一刻在记录) ----
 def draw_immune_memory_plate(g):
-    fill_rect(g, 2, 4, 6, 8, MECH["body"])
-    fill_rect(g, 8, 4, 6, 8, MAGIC["body"])
-    fill_rect(g, 3, 5, 4, 6, MECH["deep"])
-    fill_rect(g, 9, 5, 4, 6, MAGIC["deep"])
-    fill_rect(g, 7, 4, 2, 8, BIO["body"])
-    px(g, 4, 6, BIO["energy"]), px(g, 5, 9, BIO["energy"]), px(g, 4, 11, BIO["energy"])
-    px(g, 11, 6, BIO["energy"]), px(g, 10, 9, BIO["energy"]), px(g, 11, 11, BIO["energy"])
-    px(g, 8, 6, BIO["accent"]), px(g, 8, 9, BIO["accent"])
-    px(g, 2, 4, MECH["accent"]), px(g, 13, 4, MAGIC["accent"])
+    fill_rect(g, 3, 2, 10, 8, MECH["body"])  # 盾体
+    fill_rect(g, 4, 10, 8, 1, MECH["body"])
+    fill_rect(g, 5, 11, 6, 1, MECH["body"])
+    fill_rect(g, 6, 12, 4, 1, MECH["body"])
+    fill_rect(g, 7, 13, 2, 1, MECH["body"])
+    fill_rect(g, 4, 3, 8, 7, MECH["deep"])  # 内凹膜面
+    fill_rect(g, 5, 10, 6, 1, MECH["deep"])
+    fill_rect(g, 6, 11, 4, 1, MECH["deep"])
+    fill_rect(g, 3, 2, 10, 1, MECH["accent"])  # 顶沿高光
+    for x in (5, 7, 9):  # 已凝固的记忆刻
+        fill_rect(g, x, 4, 1, 5, GOLD)
+    fill_rect(g, 11, 4, 1, 5, MAGIC["body"])
+    draw_line(g, 4, 9, 12, 3, HYB["energy"])  # 正在记录的那一刻
+    px(g, 12, 3, HYB["accent"])
+    px(g, 8, 12, BIO["body"])
 
 
-# ---- 混合:momentum_loop_lattice 动量环流晶格(support:格栅 + 循环环) ----
+# ---- 混搭:momentum_loop_lattice 动量环晶格(support:晶格底 + 粗动量环 + 顺时针彗尾) ----
 def draw_momentum_loop_lattice(g):
-    for c in (5, 8, 11):
-        fill_rect(g, c, 3, 1, 10, MECH["deep"])
-        fill_rect(g, 3, c, 10, 1, MECH["deep"])
-    px(g, 5, 5, MECH["accent"]), px(g, 11, 5, MECH["accent"])
-    px(g, 5, 11, MECH["accent"]), px(g, 11, 11, MECH["accent"])
-    px(g, 8, 5, BIO["energy"]), px(g, 8, 11, BIO["energy"])
-    px(g, 5, 8, MAGIC["energy"]), px(g, 11, 8, MAGIC["energy"])
-    ring_circle(g, 8, 8, 4, MAGIC["body"])
-    px(g, 12, 8, MAGIC["accent"]), px(g, 13, 7, MAGIC["accent"]), px(g, 13, 9, MAGIC["accent"])
-    px(g, 8, 8, MECH["energy"])
+    for c in (3, 8, 13):  # 晶格
+        fill_rect(g, c, 2, 1, 12, MECH["deep"])
+        fill_rect(g, 2, c, 12, 1, MECH["deep"])
+    px(g, 3, 3, MAGIC["accent"]), px(g, 13, 3, MAGIC["accent"])
+    px(g, 3, 13, MECH["accent"]), px(g, 13, 13, MECH["accent"])
+    ring_circle(g, 8, 8, 6, HYB["deep"])  # 动量环
+    ring_circle(g, 8, 8, 5, HYB["body"])
+    for x, y in ((6, 3), (7, 3), (8, 3), (9, 3), (10, 4), (11, 5), (12, 6), (12, 7)):
+        px(g, x, y, HYB["energy"])  # 彗尾:环上一段被加速点亮
+    px(g, 12, 6, HYB["accent"])
+    chevron_down(g, 12, 10, 2, HYB["accent"])  # 顺时针箭头
+    fill_rect(g, 7, 7, 2, 2, HYB["deep"])  # 蓄能芯
+    px(g, 8, 8, HYB["energy"])
 
 
-# ---- 混合:owl_eye 鸮瞳(sensor:大瞳 + 双层环 + 耳羽) ----
+# ---- 混搭:owl_eye 夜枭眼(sensor:琥珀枭瞳 + 耳羽 + 夜色新月) ----
 def draw_owl_eye(g):
-    fill_circle(g, 8, 8, 6, BIO["body"])
-    fill_circle(g, 8, 8, 4, BIO["energy"])
-    fill_circle(g, 8, 8, 3, BIO["deep"])
-    fill_circle(g, 8, 8, 1, BIO["accent"])
-    px(g, 6, 6, BIO["energy"])
-    px(g, 3, 3, BIO["body"]), px(g, 2, 2, BIO["accent"])
-    px(g, 13, 3, BIO["body"]), px(g, 14, 2, BIO["accent"])
-    px(g, 1, 8, BIO["deep"]), px(g, 15, 8, BIO["deep"])
+    fill_circle(g, 8, 8, 6, BIO["deep"])  # 面盘羽环
+    fill_circle(g, 8, 8, 5, GOLD)  # 琥珀虹膜
+    fill_circle(g, 8, 8, 3, MECH["energy"])
+    fill_circle(g, 8, 8, 2, PUPIL)  # 夜瞳
+    px(g, 7, 6, WHITE)
+    for x, y in ((2, 1), (3, 1), (3, 2), (4, 3)):  # 耳羽
+        px(g, x, y, BIO["deep"])
+    for x, y in ((12, 1), (13, 1), (12, 2), (11, 3)):
+        px(g, x, y, BIO["deep"])
+    px(g, 2, 1, BIO["body"]), px(g, 13, 1, BIO["body"])
+    px(g, 1, 12, HYB["energy"]), px(g, 2, 13, HYB["energy"]), px(g, 1, 14, HYB["energy"])  # 新月
+    px(g, 2, 13, HYB["accent"])
 
 
-# ---- 混合:percent_reaper 百分比收割者(converter:弯镰 + 三段百分刻度) ----
+# ---- 混搭:percent_reaper 百分比收割者(converter:新月镰刃 + 木柄 + 青色百分号) ----
 def draw_percent_reaper(g):
-    fill_circle(g, 8, 6, 4, MECH["body"])
-    fill_circle(g, 9, 7, 3, T)
-    px(g, 8, 2, MECH["energy"]), px(g, 12, 6, MECH["energy"])
-    draw_line(g, 10, 9, 14, 13, MECH["body"])
-    px(g, 14, 13, MECH["deep"]), px(g, 13, 12, MECH["accent"])
-    px(g, 5, 4, MECH["accent"]), px(g, 4, 6, MECH["accent"]), px(g, 6, 3, MECH["accent"])
-    px(g, 9, 11, MAGIC["energy"]), px(g, 11, 12, MAGIC["energy"]), px(g, 13, 14, MAGIC["energy"])
+    upper_left = lambda dx, dy: dy <= 1 and dx <= 2  # noqa: E731 —— 只取左上一段弧
+    arc_ring(g, 11, 10, 8, MECH["deep"], upper_left)  # 刃背
+    arc_ring(g, 11, 10, 7, MECH["body"], upper_left)
+    arc_ring(g, 11, 10, 6, MECH["accent"], upper_left)  # 刃口在凹侧
+    draw_line(g, 11, 3, 13, 13, WOOD)  # 镰柄
+    draw_line(g, 12, 3, 14, 13, WOOD)
+    px(g, 12, 3, MECH_LIT), px(g, 11, 4, MECH_LIT)  # 刃座
+    fill_rect(g, 13, 12, 2, 2, MECH["deep"])  # 握把
+    fill_rect(g, 1, 10, 2, 2, HYB["accent"])  # 百分号
+    draw_line(g, 7, 10, 2, 15, HYB["energy"])
+    fill_rect(g, 6, 14, 2, 2, HYB["accent"])
 
 
-# ---- 混合:pressure_forge 高压熔锻(converter:上压板 + 紫晶锻芯 + 红砧) ----
+# ---- 混搭:pressure_forge 压力熔炉(converter:三压导管汇入倒梯形炉膛,底部熔池发白) ----
 def draw_pressure_forge(g):
-    fill_rect(g, 2, 1, 12, 2, MECH["body"])
-    fill_rect(g, 7, 3, 2, 3, MECH["body"])
-    fill_rect(g, 5, 6, 6, 2, MECH["body"])
-    fill_diamond(g, 8, 10, 3, MAGIC["body"])
-    fill_diamond(g, 8, 10, 1, MAGIC["energy"])
-    px(g, 8, 7, MAGIC["energy"])
-    fill_rect(g, 3, 13, 10, 2, BIO["body"])
-    px(g, 5, 13, BIO["deep"]), px(g, 10, 13, BIO["deep"])
-    px(g, 4, 12, MAGIC["energy"]), px(g, 12, 12, MAGIC["energy"])
+    fill_rect(g, 3, 1, 2, 4, MECH["energy"])  # heat
+    fill_rect(g, 7, 1, 2, 4, MAGIC["body"])  # arcane
+    fill_rect(g, 11, 1, 2, 4, BIO["body"])  # rejection
+    px(g, 3, 1, MECH["accent"]), px(g, 7, 1, MAGIC["accent"]), px(g, 11, 1, BIO["energy"])
+    fill_rect(g, 2, 5, 12, 2, MECH["body"])  # 汇流盖
+    fill_rect(g, 2, 6, 12, 1, MECH["deep"])
+    for y, x0, w in ((7, 3, 10), (8, 3, 10), (9, 4, 8), (10, 4, 8), (11, 5, 6), (12, 5, 6)):
+        fill_rect(g, x0, y, w, 1, MECH["body"])  # 倒梯形炉体
+    for y, x0, w in ((8, 5, 6), (9, 6, 4), (10, 6, 4), (11, 7, 2)):
+        fill_rect(g, x0, y, w, 1, HYB["deep"])  # 炉膛
+    fill_rect(g, 6, 9, 4, 2, HYB["body"])
+    fill_rect(g, 7, 10, 2, 1, HYB["energy"])
+    px(g, 7, 11, HYB["accent"]), px(g, 8, 11, HYB["accent"])  # 熔池开炉
+    fill_rect(g, 4, 13, 8, 2, MECH["deep"])  # 底座
+    px(g, 4, 13, MECH["accent"]), px(g, 11, 13, MECH["accent"])
+
+
+# ---- 混搭:arcane_warframe 奥术战甲(actuator:胸甲 + 上二实臂持械持咒 / 下二青色幻握臂,四臂成 X) ----
+def draw_arcane_warframe(g):
+    for y, x0, w in ((4, 5, 6), (5, 4, 8), (6, 4, 8), (7, 4, 8), (8, 5, 6),
+                     (9, 5, 6), (10, 5, 6), (11, 6, 4), (12, 6, 4)):
+        fill_rect(g, x0, y, w, 1, MECH["body"])  # 胸甲:上宽下窄,左机械半
+        fill_rect(g, 8, y, x0 + w - 8, 1, MAGIC["body"])  # 右奥术半(以中线分相)
+    fill_rect(g, 5, 4, 3, 1, MECH_LIT), fill_rect(g, 8, 4, 3, 1, MAGIC["accent"])
+    fill_rect(g, 6, 12, 2, 1, MECH["deep"]), fill_rect(g, 8, 12, 2, 1, MAGIC["deep"])
+    draw_line(g, 4, 6, 1, 3, MECH["body"])  # 左上臂:持械
+    draw_line(g, 5, 6, 2, 3, MECH["body"])
+    fill_rect(g, 1, 1, 2, 2, MECH["accent"])
+    draw_line(g, 11, 6, 14, 3, MAGIC["body"])  # 右上臂:持咒
+    draw_line(g, 10, 6, 13, 3, MAGIC["body"])
+    fill_rect(g, 13, 1, 2, 2, MAGIC["energy"])
+    draw_line(g, 5, 10, 2, 13, HYB["body"])  # 下二臂:幻握
+    fill_rect(g, 1, 13, 2, 2, HYB["energy"])
+    draw_line(g, 10, 10, 13, 13, HYB["body"])
+    fill_rect(g, 13, 13, 2, 2, HYB["energy"])
+    fill_rect(g, 6, 7, 4, 3, HYB["deep"])  # 融合核
+    fill_rect(g, 7, 8, 2, 1, HYB["energy"]), px(g, 7, 8, HYB["accent"])
+
+
+# ---- 混搭:neural_interface 神经接枝(support:左神经束三叉汇入右机械接口座,接驳点起青火) ----
+def draw_neural_interface(g):
+    fill_rect(g, 9, 3, 5, 10, MECH_LIT)  # 接口座外框
+    fill_rect(g, 10, 4, 4, 8, MECH["body"])
+    fill_rect(g, 10, 5, 3, 6, MECH["deep"])  # 插槽腔
+    fill_rect(g, 10, 5, 3, 1, MECH["accent"])  # 三根插针
+    fill_rect(g, 10, 7, 3, 1, MECH["accent"])
+    fill_rect(g, 10, 9, 3, 1, MECH["accent"])
+    fill_rect(g, 5, 6, 4, 4, MAGIC["body"])  # 神经束
+    fill_rect(g, 5, 7, 4, 2, MAGIC["deep"])
+    draw_line(g, 5, 8, 2, 5, MAGIC["body"])  # 三叉末梢
+    draw_line(g, 5, 8, 2, 11, MAGIC["body"])
+    draw_line(g, 5, 8, 1, 8, MAGIC["body"])
+    px(g, 1, 4, MAGIC["accent"]), px(g, 1, 12, MAGIC["accent"])
+    fill_rect(g, 9, 7, 1, 2, HYB["energy"])  # 接驳火花
+    px(g, 9, 6, HYB["accent"]), px(g, 9, 9, HYB["accent"])
+
+
+# ---- 混搭:neural_signal_relay 神经信号中继器(sensor:主锁定环把目标沿链路同步成幽灵副环) ----
+def draw_neural_signal_relay(g):
+    fill_circle(g, 5, 5, 4, MECH["body"])  # 主锁定环
+    fill_circle(g, 5, 5, 2, SLOT_BG)
+    px(g, 5, 5, HYB["energy"]), px(g, 4, 4, HYB["body"])
+    fill_rect(g, 5, 0, 1, 2, MECH["accent"]), fill_rect(g, 5, 9, 1, 2, MECH["accent"])
+    fill_rect(g, 0, 5, 2, 1, MECH["accent"]), fill_rect(g, 9, 5, 2, 1, MECH["accent"])
+    px(g, 3, 3, MECH_LIT)
+    fill_circle(g, 11, 11, 3, MAGIC["body"])  # 幽灵副环:同协议的邻近 Body
+    fill_circle(g, 11, 11, 1, SLOT_BG)
+    px(g, 11, 11, HYB["energy"])
+    px(g, 8, 8, HYB["energy"]), px(g, 7, 7, HYB["body"]), px(g, 9, 9, HYB["body"])  # 同步链路
+
+
+# ---- 混搭:variable_neural_stack 变量神经栈(support:带索引沟槽的诊断面板,槽位填充长度=变量值) ----
+def draw_variable_neural_stack(g):
+    fill_rect(g, 1, 2, 14, 12, MECH["body"])  # 外框
+    fill_rect(g, 2, 3, 12, 10, SLOT_BG)
+    fill_rect(g, 2, 3, 2, 10, RAIL)  # 索引沟槽
+    px(g, 3, 4, MECH["accent"]), px(g, 3, 7, MECH["accent"]), px(g, 3, 10, MECH["accent"])
+    fill_rect(g, 5, 4, 8, 2, MECH["deep"])  # 变量槽:填充长度不同
+    fill_rect(g, 5, 4, 6, 2, MAGIC["body"])
+    px(g, 5, 4, MAGIC["energy"])
+    fill_rect(g, 5, 7, 8, 2, MECH["deep"])
+    fill_rect(g, 5, 7, 3, 2, BIO["body"])
+    px(g, 5, 7, BIO["energy"])
+    fill_rect(g, 5, 10, 8, 2, MECH["deep"])
+    fill_rect(g, 5, 10, 7, 2, HYB["body"])
+    fill_rect(g, 5, 10, 7, 1, HYB["energy"])
+    px(g, 12, 10, HYB["accent"]), px(g, 12, 11, HYB["accent"])  # 读取游标
 
 
 # =========================================================
@@ -985,6 +1124,7 @@ DRAWS = {
     "arcane_counterpulse_weave": draw_arcane_counterpulse_weave,
     "arcane_echo_membrane": draw_arcane_echo_membrane,
     "arcane_manifold_lattice": draw_arcane_manifold_lattice,
+    "arcane_warframe": draw_arcane_warframe,
     "assimilated_myelin": draw_assimilated_myelin,
     "atomized_lymph": draw_atomized_lymph,
     "bane_of_tank": draw_bane_of_tank,
@@ -1023,6 +1163,8 @@ DRAWS = {
     "momentum_burn_gland": draw_momentum_burn_gland,
     "momentum_loop_lattice": draw_momentum_loop_lattice,
     "necrotic_feeder": draw_necrotic_feeder,
+    "neural_interface": draw_neural_interface,
+    "neural_signal_relay": draw_neural_signal_relay,
     "overlimit_echo": draw_overlimit_echo,
     "owl_eye": draw_owl_eye,
     "percent_reaper": draw_percent_reaper,
@@ -1040,6 +1182,7 @@ DRAWS = {
     "thunderstrike_heart": draw_thunderstrike_heart,
     "tidal_lung": draw_tidal_lung,
     "trial_adrenal": draw_trial_adrenal,
+    "variable_neural_stack": draw_variable_neural_stack,
     "wing_membrane_scapula": draw_wing_membrane_scapula,
     "wound_opener": draw_wound_opener,
 }
@@ -1057,7 +1200,13 @@ def main():
     args = sys.argv[1:]
     force_all = "--all" in args
     ids = template_ids()
-    missing = sorted(ids - existing_icons()) if not force_all else sorted(ids)
+    if "--only" in args:
+        wanted = args[args.index("--only") + 1].split(",")
+        missing = [w for w in wanted if w]
+    elif force_all:
+        missing = sorted(ids)
+    else:
+        missing = sorted(ids - existing_icons())
     unregistered = [m for m in missing if m not in DRAWS]
     if unregistered:
         print(f"[modIcons] 缺少绘制函数: {unregistered}", file=sys.stderr)

@@ -51,3 +51,7 @@ bin/
 .web-catalog/*.log
 .duel-platform/catalog-server/*-amd64
 .duel-platform/catalog-server/*-arm64
+
+# Python 运行时残留
+__pycache__/
+*.pyc
