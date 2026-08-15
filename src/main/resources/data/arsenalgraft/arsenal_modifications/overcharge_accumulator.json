@@ -1,0 +1,78 @@
+{
+  "_comment": "过充蓄能堆(蓄能爆发系):每次造成伤害把 30% 充进 overcharge,攒到 30 点一次性全打出去——周期性大数字。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:gold_ingot",
+      "count": 4
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 8
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "late",
+    "role": "reservoir",
+    "resources": {
+      "structural_load": 3
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": [
+      "overcharge"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "burst"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "then": [
+        {
+          "add_signal": {
+            "signal": "overcharge",
+            "amount": {
+              "mul": [
+                {
+                  "event": "damage"
+                },
+                0.3
+              ]
+            },
+            "source": "overcharge_accumulator"
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "signal": "overcharge",
+        ">=": 30
+      },
+      "then": [
+        {
+          "burst_signal": {
+            "signal": "overcharge",
+            "type": "arsenalgraft:kinetic",
+            "ratio": 1.0,
+            "target": "victim"
+          }
+        }
+      ]
+    }
+  ]
+}

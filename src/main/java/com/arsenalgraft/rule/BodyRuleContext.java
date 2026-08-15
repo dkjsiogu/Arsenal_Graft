@@ -328,6 +328,16 @@ public final class BodyRuleContext implements RuleContext {
         if (field == EventField.DAMAGE && damage != null) {
             return damage.amount();
         }
+        // 伤害链读数只在链活跃时(即正处在某次伤害处理栈里)有意义:规则投递的伤害
+        // 可据此知道自己位于第几层/第几跳;不要求 damage 非空,便于纯状态机测试。
+        if (damageChain != null) {
+            if (field == EventField.CHAIN_DEPTH) {
+                return damageChain.depth();
+            }
+            if (field == EventField.CHAIN_EVENTS) {
+                return damageChain.ruleDamageEvents();
+            }
+        }
         if (event == null) {
             return 0.0D;
         }
@@ -338,6 +348,8 @@ public final class BodyRuleContext implements RuleContext {
             case TOTAL -> event.totalMagnitude();
             // DEFEND 总线的 magnitude 就是入站伤害;带 DamageSource 时以 damage 为准(上面已处理)。
             case DAMAGE -> event.magnitude();
+            // 伤害链字段只在伤害挂载点可读;BodyEvent 上读作 0。
+            case CHAIN_DEPTH, CHAIN_EVENTS -> 0.0D;
         };
     }
 

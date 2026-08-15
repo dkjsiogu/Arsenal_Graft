@@ -1,0 +1,57 @@
+{
+  "_comment": "碎甲脉冲(反坦克AoE系):对高护甲目标(≥15)造成伤害时,以目标为中心爆发 10 点动能冲击波——坦克克星。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:diamond",
+      "count": 2
+    },
+    {
+      "item": "minecraft:tnt",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "late",
+    "role": "converter",
+    "resources": {
+      "structural_load": 2
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "aoe",
+    "antitank"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "victim": "armor",
+        ">=": 15
+      },
+      "then": [
+        {
+          "damage_area": {
+            "type": "arsenalgraft:kinetic",
+            "center": "victim",
+            "radius": 3,
+            "amount": 10,
+            "max_targets": 5
+          }
+        }
+      ]
+    }
+  ]
+}

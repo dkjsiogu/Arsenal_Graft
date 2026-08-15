@@ -1,0 +1,52 @@
+{
+  "_comment": "毒液滴腺(状态特效系):每次造成伤害给目标挂 60t 的中毒 II——持续的暗面输出。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:spider_eye",
+      "count": 4
+    },
+    {
+      "item": "minecraft:slime_ball",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "metabolic_load": 1
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "flesh",
+    "status"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "then": [
+        {
+          "apply_effect": {
+            "effect": "minecraft:poison",
+            "target": "victim",
+            "durationTicks": 60,
+            "amplifier": 1,
+            "visible": true
+          }
+        }
+      ]
+    }
+  ]
+}

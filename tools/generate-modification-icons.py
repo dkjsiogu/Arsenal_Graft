@@ -1115,6 +1115,111 @@ def draw_variable_neural_stack(g):
     px(g, 12, 10, HYB["accent"]), px(g, 12, 11, HYB["accent"])  # 读取游标
 
 
+# ---- 机械:static_carapace 静电甲壳(CHEST:铆钉甲板 + 中央静电折线) ----
+def draw_static_carapace(g):
+    fill_rect(g, 3, 2, 10, 11, MECH["body"])
+    fill_rect(g, 4, 3, 8, 9, MECH["deep"])
+    px(g, 3, 3, MECH["accent"]), px(g, 12, 3, MECH["accent"])
+    px(g, 3, 11, MECH["accent"]), px(g, 12, 11, MECH["accent"])
+    px(g, 5, 5, MECH_LIT), px(g, 10, 5, MECH_LIT)
+    draw_line(g, 7, 4, 5, 8, MECH["energy"])
+    draw_line(g, 5, 8, 7, 8, MECH["energy"])
+    draw_line(g, 7, 8, 9, 6, MECH["energy"])
+    draw_line(g, 9, 6, 11, 8, MECH["energy"])
+    fill_rect(g, 7, 8, 2, 1, MECH["accent"])
+
+
+# ---- 奥术:cascade_lens 链爆透镜(HEAD:三重会聚透镜 + 逐层放大箭) ----
+def draw_cascade_lens(g):
+    ring_circle(g, 8, 8, 6, MAGIC["body"])
+    ring_circle(g, 8, 8, 4, MAGIC["deep"])
+    ring_circle(g, 8, 8, 2, MAGIC["body"])
+    px(g, 8, 8, MAGIC["energy"])
+    chevron_right(g, 4, 3, 1, MAGIC["accent"])
+    chevron_right(g, 6, 3, 2, MAGIC["accent"])
+    chevron_right(g, 9, 3, 3, MAGIC["energy"])
+
+
+# ---- 机械:overcharge_accumulator 过充蓄能堆(INTERNAL:罐腔 + 液位 + 满溢爆发) ----
+def draw_overcharge_accumulator(g):
+    fill_rect(g, 3, 3, 10, 10, MECH["body"])
+    fill_rect(g, 4, 4, 8, 8, MECH["deep"])
+    fill_rect(g, 4, 8, 8, 4, MECH["energy"])
+    fill_rect(g, 4, 8, 8, 1, MECH["accent"])
+    chevron_up(g, 8, 3, 2, MECH["energy"])
+    chevron_up(g, 8, 13, 2, MECH["accent"])
+    px(g, 5, 5, MECH_LIT), px(g, 10, 5, MECH_LIT)
+
+
+# ---- 血肉:vengeful_suture 复仇缝合线(CHEST:交叉缝线 + 两端伤口节) ----
+def draw_vengeful_suture(g):
+    draw_line(g, 3, 3, 12, 12, BIO["body"])
+    draw_line(g, 12, 3, 3, 12, BIO["body"])
+    draw_line(g, 3, 3, 12, 12, BIO["accent"])
+    fill_circle(g, 3, 3, 1, BIO["deep"])
+    fill_circle(g, 12, 12, 1, BIO["deep"])
+    fill_circle(g, 12, 3, 1, BIO["energy"])
+    fill_circle(g, 3, 12, 1, BIO["energy"])
+    px(g, 8, 8, BIO["accent"])
+
+
+# ---- 血肉:venom_drip_gland 毒液滴腺(INTERNAL:腺体 + 毒滴 + 导管) ----
+def draw_venom_drip_gland(g):
+    fill_circle(g, 7, 5, 3, BIO["body"])
+    fill_circle(g, 7, 5, 1, BIO["accent"])
+    fill_rect(g, 6, 7, 2, 3, BIO["body"])
+    fill_rect(g, 5, 10, 4, 1, BIO["accent"])
+    fill_rect(g, 6, 11, 2, 2, BIO["energy"])
+    px(g, 7, 11, BIO["deep"])
+    px(g, 10, 3, BIO["accent"]), px(g, 11, 2, BIO["energy"])
+
+
+# ---- 奥术:cryo_halo 冰霜光晕(HEAD:六角冰环 + 中央晶核) ----
+def draw_cryo_halo(g):
+    ring_circle(g, 8, 8, 6, MAGIC["body"])
+    px(g, 8, 2, MAGIC["energy"]), px(g, 8, 14, MAGIC["energy"])
+    px(g, 2, 8, MAGIC["accent"]), px(g, 14, 8, MAGIC["accent"])
+    px(g, 4, 4, MAGIC["accent"]), px(g, 12, 12, MAGIC["accent"])
+    px(g, 12, 4, MAGIC["accent"]), px(g, 4, 12, MAGIC["accent"])
+    fill_diamond(g, 8, 8, 2, MAGIC["deep"])
+    px(g, 8, 8, MAGIC["energy"])
+
+
+# ---- 血肉:death_bloom_spore 死绽孢子(INTERNAL:中央孢子 + 六向菌丝放射) ----
+def draw_death_bloom_spore(g):
+    fill_circle(g, 8, 8, 3, BIO["body"])
+    fill_circle(g, 8, 8, 1, BIO["accent"])
+    px(g, 8, 3, BIO["energy"]), px(g, 8, 13, BIO["energy"])
+    px(g, 3, 8, BIO["energy"]), px(g, 13, 8, BIO["energy"])
+    px(g, 4, 4, BIO["energy"]), px(g, 12, 12, BIO["energy"])
+    px(g, 12, 4, BIO["energy"]), px(g, 4, 12, BIO["energy"])
+    px(g, 5, 2, BIO["accent"]), px(g, 11, 2, BIO["accent"])
+    px(g, 2, 5, BIO["accent"]), px(g, 2, 11, BIO["accent"])
+
+
+# ---- 机械:shatter_pulse 碎甲脉冲(INTERNAL:裂纹甲板 + 扩散冲击波) ----
+def draw_shatter_pulse(g):
+    fill_diamond(g, 8, 8, 5, MECH["body"])
+    draw_line(g, 4, 5, 8, 8, MECH["deep"])
+    draw_line(g, 8, 8, 12, 6, MECH["deep"])
+    draw_line(g, 8, 8, 6, 12, MECH["deep"])
+    px(g, 8, 3, MECH["accent"]), px(g, 13, 8, MECH["accent"])
+    px(g, 8, 13, MECH["accent"]), px(g, 3, 8, MECH["accent"])
+    px(g, 8, 8, MECH["energy"])
+    chevron_up(g, 8, 2, 1, MECH["energy"])
+
+
+# ---- 奥术:retribution_matrix 惩戒矩阵(CHEST:矩阵环 + 四向惩戒箭) ----
+def draw_retribution_matrix(g):
+    fill_diamond(g, 8, 8, 5, MAGIC["deep"])
+    ring_circle(g, 8, 8, 4, MAGIC["body"])
+    px(g, 8, 8, MAGIC["energy"])
+    chevron_up(g, 8, 2, 1, MAGIC["accent"])
+    chevron_down(g, 8, 14, 1, MAGIC["accent"])
+    chevron_left(g, 2, 8, 1, MAGIC["accent"])
+    chevron_right(g, 14, 8, 1, MAGIC["accent"])
+
+
 # =========================================================
 # 注册表:模板 id → 绘制函数
 # =========================================================
@@ -1136,7 +1241,10 @@ DRAWS = {
     "bone_clutch": draw_bone_clutch,
     "bulwark_core": draw_bulwark_core,
     "chain_arc_coil": draw_chain_arc_coil,
+    "cascade_lens": draw_cascade_lens,
     "chemical_liver_lobe": draw_chemical_liver_lobe,
+    "cryo_halo": draw_cryo_halo,
+    "death_bloom_spore": draw_death_bloom_spore,
     "earth_vein_drill_spine": draw_earth_vein_drill_spine,
     "echo_cartography_eye": draw_echo_cartography_eye,
     "echo_throat": draw_echo_throat,
@@ -1166,6 +1274,7 @@ DRAWS = {
     "neural_interface": draw_neural_interface,
     "neural_signal_relay": draw_neural_signal_relay,
     "overlimit_echo": draw_overlimit_echo,
+    "overcharge_accumulator": draw_overcharge_accumulator,
     "owl_eye": draw_owl_eye,
     "percent_reaper": draw_percent_reaper,
     "phantom_limb_loom": draw_phantom_limb_loom,
@@ -1174,15 +1283,20 @@ DRAWS = {
     "predator_marking": draw_predator_marking,
     "pressure_forge": draw_pressure_forge,
     "return_compass_heart": draw_return_compass_heart,
+    "retribution_matrix": draw_retribution_matrix,
     "root_weave": draw_root_weave,
     "scarred_bone_graft": draw_scarred_bone_graft,
+    "shatter_pulse": draw_shatter_pulse,
     "silent_veil": draw_silent_veil,
     "sniffer_turbinate": draw_sniffer_turbinate,
+    "static_carapace": draw_static_carapace,
     "territory_pleura": draw_territory_pleura,
     "thunderstrike_heart": draw_thunderstrike_heart,
     "tidal_lung": draw_tidal_lung,
     "trial_adrenal": draw_trial_adrenal,
     "variable_neural_stack": draw_variable_neural_stack,
+    "vengeful_suture": draw_vengeful_suture,
+    "venom_drip_gland": draw_venom_drip_gland,
     "wing_membrane_scapula": draw_wing_membrane_scapula,
     "wound_opener": draw_wound_opener,
 }

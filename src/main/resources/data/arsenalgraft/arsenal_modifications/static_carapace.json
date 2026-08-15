@@ -1,0 +1,50 @@
+{
+  "_comment": "静电甲壳(反伤系):每次承受伤害,对攻击者回敬 4 点动能反冲——挨打也是输出。",
+  "slotType": "CHEST",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 6
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 3
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "structural_load": 2
+    },
+    "listens": [
+      "incoming_attack"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "retaliation"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "taken"
+      },
+      "then": [
+        {
+          "damage": {
+            "type": "arsenalgraft:kinetic",
+            "target": "attacker",
+            "amount": 4
+          }
+        }
+      ]
+    }
+  ]
+}

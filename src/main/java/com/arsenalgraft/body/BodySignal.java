@@ -19,6 +19,8 @@ public enum BodySignal {
     SIGNAL_VARIABLE("signal_variable", BodySignalCategory.CAPABILITY, BodySignalLifecycle.STATE),
     IMPACT_ABSORBED("impact_absorbed", BodySignalCategory.RESERVOIR, BodySignalLifecycle.PULSE),
     STORED_IMPACT("stored_impact", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
+    OVERCHARGE("overcharge", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
+    VENGEANCE("vengeance", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
     BLOOD_RESERVE("blood_reserve", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
     DANGER_MEMORY("danger_memory", BodySignalCategory.SENSE, BodySignalLifecycle.STATE),
     ENVIRONMENT_ANCHOR("environment_anchor", BodySignalCategory.GOVERNOR, BodySignalLifecycle.STATE),

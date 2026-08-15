@@ -1,0 +1,60 @@
+{
+  "_comment": "冰霜光晕(状态特效系):每次造成伤害挂 60t 减速 II,并追加 3 点奥术寒霜——控场与追击两用。",
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:packed_ice",
+      "count": 4
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 1
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "arcane",
+    "status",
+    "control"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "then": [
+        {
+          "apply_effect": {
+            "effect": "minecraft:slowness",
+            "target": "victim",
+            "durationTicks": 60,
+            "amplifier": 1,
+            "visible": true
+          }
+        },
+        {
+          "damage": {
+            "type": "arsenalgraft:arcane",
+            "target": "victim",
+            "amount": 3
+          }
+        }
+      ]
+    }
+  ]
+}

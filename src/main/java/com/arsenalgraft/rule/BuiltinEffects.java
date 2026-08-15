@@ -13,14 +13,21 @@ import com.arsenalgraft.combat.ArsenalDamageTypes;
 import com.arsenalgraft.combat.CombatTuning;
 import com.arsenalgraft.combat.RuleDamageDealer;
 import com.google.gson.JsonObject;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.phys.AABB;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -357,6 +364,128 @@ final class BuiltinEffects {
             };
         });
 
+        // 命中挂药水效果:毒/减速/凋零这类"攻击特效词条"的通用原语。
+        // 效果 id 在解析期只做 ResourceLocation 校验,注册表在施加时查——规则可以在数据加载期
+        // 引用任何已安装 mod 的效果,且纯 JUnit 解析测试不依赖注册表。
+        RuleRegistries.registerEffect("apply_effect", (arg, frame) -> {
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            String rawEffect = RuleParser.getString(json, "effect", frame);
+            ResourceLocation effectId = ResourceLocation.tryParse(rawEffect);
+            if (effectId == null) {
+                throw frame.fail("药水效果 id 不合法: '" + rawEffect + "'");
+            }
+            RuleValue duration = RuleParser.requireValue(json, "durationTicks", frame);
+            RuleValue amplifier = RuleParser.requireValue(json, "amplifier", frame);
+            DamageTarget target = DamageTarget.parse(json, frame);
+            boolean ambient = json.has("ambient") && json.get("ambient").getAsBoolean();
+            boolean visible = !json.has("visible") || json.get("visible").getAsBoolean();
+            return context -> {
+                RuleDamage damage = context.damage();
+                if (damage == null) {
+                    return;
+                }
+                LivingEntity victim = target.resolve(damage);
+                if (victim == null) {
+                    return;
+                }
+                int ticks = Math.max(1, (int) Math.round(duration.eval(context)));
+                int level = Math.max(0, Math.min(255, (int) Math.round(amplifier.eval(context))));
+                BuiltInRegistries.MOB_EFFECT.getOptional(effectId).ifPresent(effect -> {
+                    Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect);
+                    victim.addEffect(new MobEffectInstance(holder, ticks, level, ambient, visible));
+                });
+            };
+        });
+
+        // 把整格信号库当成"弹药"一次性打出去:伤害 = 信号强度 × ratio,然后清空该信号。
+        // 作为复合原语存在,是因为"先读信号再投伤害再清信号"拆成三个效果会踩规则引擎的
+        // 求值顺序陷阱(清完再读就恒为 0),而且投伤害 + 清信号要原子地走同一条发射键。
+        RuleRegistries.registerEffect("burst_signal", (arg, frame) -> {
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            BodySignal signal = BuiltinValues.parseSignal(
+                    RuleParser.getString(json, "signal", frame), frame);
+            String rawType = RuleParser.getString(json, "type", frame);
+            ResourceKey<DamageType> type = ArsenalDamageTypes.byId(rawType);
+            if (type == null) {
+                throw frame.fail("伤害类型 id 不合法: '" + rawType + "'");
+            }
+            RuleValue ratio = RuleParser.requireValue(json, "ratio", frame);
+            DamageTarget target = DamageTarget.parse(json, frame);
+            return context -> {
+                RuleDamage damage = context.damage();
+                if (damage == null) {
+                    return;
+                }
+                double strength = context.signal(signal);
+                if (!(strength > 0.0D)) {
+                    return;
+                }
+                double factor = ratio.eval(context);
+                if (!Double.isFinite(factor) || factor <= 0.0D) {
+                    return;
+                }
+                LivingEntity victim = target.resolve(damage);
+                if (victim == null) {
+                    return;
+                }
+                RuleDamageDealer.deal(context.entity(), victim, type,
+                        (float) (strength * factor), context.currentDamageRuleKey());
+                consume(context.network(), signal, strength);
+            };
+        });
+
+        // 范围爆发:以 victim/attacker 为中心,对附近存活实体投递带类型伤害。
+        // 每个目标都是一次独立的规则伤害事件(计入链预算),所以 max_targets 同时是 AoE 的
+        // 威力上限与预算闸门;规则所有者与中心实体本身不挨自己的爆发。
+        RuleRegistries.registerEffect("damage_area", (arg, frame) -> {
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            String rawType = RuleParser.getString(json, "type", frame);
+            ResourceKey<DamageType> type = ArsenalDamageTypes.byId(rawType);
+            if (type == null) {
+                throw frame.fail("伤害类型 id 不合法: '" + rawType + "'");
+            }
+            RuleValue amount = RuleParser.requireValue(json, "amount", frame);
+            RuleValue radius = RuleParser.requireValue(json, "radius", frame);
+            AreaCenter center = AreaCenter.parse(json, frame);
+            int maxTargets = json.has("max_targets")
+                    ? Math.max(1, Math.min(32, json.get("max_targets").getAsInt()))
+                    : 6;
+            return context -> {
+                RuleDamage damage = context.damage();
+                if (damage == null) {
+                    return;
+                }
+                LivingEntity centerEntity = center.resolve(damage);
+                if (centerEntity == null) {
+                    return;
+                }
+                double range = radius.eval(context);
+                if (!Double.isFinite(range) || range <= 0.0D) {
+                    return;
+                }
+                range = Math.min(16.0D, range);
+                float dealt = (float) amount.eval(context);
+                if (dealt <= 0.0F) {
+                    return;
+                }
+                // 归属:规则所有者在场时记它(承伤侧爆发是"我的反击",击杀/仇恨归我);
+                // 否则退回根伤害的攻击者。
+                Entity attribution = context.entity();
+                if (attribution == null) {
+                    attribution = damage.attacker();
+                }
+                LivingEntity owner = context.entity();
+                AABB box = centerEntity.getBoundingBox().inflate(range);
+                List<LivingEntity> candidates = centerEntity.level().getEntitiesOfClass(
+                        LivingEntity.class, box,
+                        e -> e.isAlive() && e != centerEntity && e != owner);
+                for (int i = 0; i < candidates.size() && i < maxTargets; i++) {
+                    RuleDamageDealer.deal(attribution, candidates.get(i), type, dealt,
+                            context.currentDamageRuleKey());
+                }
+            };
+        });
+
         // 伤害类型转换:原伤害清零,全额以新类型重投。
         // 代价明确写在这里:重投是一次**新的**伤害,新类型的免疫/抗性/附魔按新类型判定,
         // 原类型上挂着的其它 mod 的后续处理不会再跑。
@@ -405,6 +534,30 @@ final class BuiltinEffects {
                 return damage.victim();
             }
             return damage.attacker() instanceof LivingEntity living ? living : null;
+        }
+    }
+
+    /** {@code damage_area} 的爆发中心选择。 */
+    private enum AreaCenter {
+        VICTIM,
+        ATTACKER;
+
+        static AreaCenter parse(@Nonnull JsonObject json, @Nonnull RuleParseException.Frame frame) {
+            if (!json.has("center")) {
+                return VICTIM;
+            }
+            String raw = RuleParser.getString(json, "center", frame);
+            return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+                case "victim" -> VICTIM;
+                case "attacker" -> ATTACKER;
+                default -> throw frame.fail("未知爆发中心 '" + raw + "',可用: victim / attacker");
+            };
+        }
+
+        @Nullable
+        LivingEntity resolve(@Nonnull RuleDamage damage) {
+            return this == VICTIM ? damage.victim()
+                    : damage.attacker() instanceof LivingEntity living ? living : null;
         }
     }
 

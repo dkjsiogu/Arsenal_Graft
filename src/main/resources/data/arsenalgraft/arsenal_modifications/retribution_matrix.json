@@ -1,0 +1,57 @@
+{
+  "_comment": "惩戒矩阵(受击爆发系):单次承受 ≥15 伤害时,以自身为中心引爆 10 点奥术冲击波——被集火时反清一片。",
+  "slotType": "CHEST",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:diamond",
+      "count": 2
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "late",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 2
+    },
+    "listens": [
+      "incoming_attack"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "arcane",
+    "aoe",
+    "retaliation"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "event": "damage",
+        ">=": 15
+      },
+      "then": [
+        {
+          "damage_area": {
+            "type": "arsenalgraft:arcane",
+            "center": "victim",
+            "radius": 4,
+            "amount": 10,
+            "max_targets": 5
+          }
+        }
+      ]
+    }
+  ]
+}

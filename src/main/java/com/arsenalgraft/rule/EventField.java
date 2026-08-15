@@ -20,7 +20,11 @@ public enum EventField {
     /** (magnitude + bonus) × multiplier——只在输出总线上有意义。 */
     TOTAL("total"),
     /** 本次伤害量。仅伤害挂载点(damage_dealt/damage_taken 与 DEFEND)有值。 */
-    DAMAGE("damage");
+    DAMAGE("damage"),
+    /** 当前伤害在规则伤害链里的嵌套深度:0=根伤害,规则投递的伤害逐层 +1(见 {@link RuleDamageChain})。 */
+    CHAIN_DEPTH("chain_depth"),
+    /** 本伤害链已发生的规则伤害事件数(含当前正在结算的);根伤害上是 0。 */
+    CHAIN_EVENTS("chain_events");
 
     private final String id;
 

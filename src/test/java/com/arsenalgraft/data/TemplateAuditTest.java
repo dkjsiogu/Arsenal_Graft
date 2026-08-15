@@ -264,7 +264,8 @@ class TemplateAuditTest {
     /** 算作"战斗反馈"的规则效果键:对伤害/生命/事件强度产生可感知改变的效果。 */
     private static final java.util.Set<String> RULE_COMBAT_FEEDBACK = java.util.Set.of(
             "damage", "heal", "scale_damage", "set_damage",
-            "armor_pierce", "convert_damage", "add_bonus", "multiply_event");
+            "armor_pierce", "convert_damage", "add_bonus", "multiply_event",
+            "apply_effect", "burst_signal", "damage_area");
 
     /** 某个模板全部规则效果键的并集。 */
     private static java.util.Set<String> ruleEffectKeys(String templateName) {

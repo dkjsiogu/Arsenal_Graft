@@ -148,6 +148,32 @@ class RuleDamageChainGuardTest {
         assertEquals(0, RuleDamageChain.enter().emittedRules(), "新链是干净的");
     }
 
+    @Test
+    void chainDepthAndEventsAreReadableThroughEventFields() {
+        RuleDamageChain chain = RuleDamageChain.enter();
+        BodyRuleContext context = new BodyRuleContext(
+                BodyContext.detached(new BodySignalNetwork(), List.of()), null, null, chain);
+
+        // 根伤害层:链深 0,还没有任何规则伤害事件。
+        assertEquals(0.0D, context.event(EventField.CHAIN_DEPTH));
+        assertEquals(0.0D, context.event(EventField.CHAIN_EVENTS));
+
+        // 第一层规则投递的伤害:进规则层时 depth=1、events=1。
+        chain.markEmitted("player:x|arsenalgraft:chain_arc_coil#0");
+        chain.pushDamage();
+        assertEquals(1.0D, context.event(EventField.CHAIN_DEPTH));
+        assertEquals(1.0D, context.event(EventField.CHAIN_EVENTS));
+
+        // 第二层:链深继续涨,预算计数只增不减。
+        chain.pushDamage();
+        assertEquals(2.0D, context.event(EventField.CHAIN_DEPTH));
+        assertEquals(2.0D, context.event(EventField.CHAIN_EVENTS));
+        chain.popDamage();
+        chain.popDamage();
+        assertEquals(0.0D, context.event(EventField.CHAIN_DEPTH));
+        assertEquals(2.0D, context.event(EventField.CHAIN_EVENTS));
+    }
+
     // ==================== 工具 ====================
 
     private static double strength(BodySignalNetwork network) {

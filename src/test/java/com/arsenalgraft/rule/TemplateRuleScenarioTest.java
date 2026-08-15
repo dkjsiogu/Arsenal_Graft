@@ -454,6 +454,106 @@ class TemplateRuleScenarioTest {
                 "效果应作用在攻击力上,与老实现的 RAGE_AMOUNT 一致");
     }
 
+    // ==================== 触发型词条(伤害链第二阶段) ====================
+
+    @Test
+    void staticCarapaceReboundsKineticDamageAtTheAttacker() {
+        BodyRule rule = TemplateTestSupport.parseTemplateRules("static_carapace").get(0);
+
+        assertEquals(RuleTrigger.DamageDirection.TAKEN, rule.trigger().damage(),
+                "静电甲壳应挂在承伤侧");
+        JsonObject damage = templateRuleEffect("static_carapace", 0, "damage");
+        assertEquals("arsenalgraft:kinetic", damage.get("type").getAsString());
+        assertEquals("attacker", damage.get("target").getAsString(), "反伤目标必须是攻击者");
+        assertEquals(4.0D, damage.get("amount").getAsDouble());
+    }
+
+    @Test
+    void cascadeLensAmplifiesRuleDamageByChainDepth() {
+        BodyRule rule = TemplateTestSupport.parseTemplateRules("cascade_lens").get(0);
+
+        assertTrue(rule.condition().test(new FakeRuleContext()
+                .event(EventField.CHAIN_DEPTH, 1.0D)), "第 1 层规则伤害应命中链爆透镜");
+        assertFalse(rule.condition().test(new FakeRuleContext()
+                .event(EventField.CHAIN_DEPTH, 0.0D)), "根伤害不应被链爆透镜增幅");
+
+        JsonObject scale = templateRuleEffect("cascade_lens", 0, "scale_damage");
+        JsonArray add = scale.getAsJsonArray("add");
+        assertEquals(1.0D, add.get(0).getAsDouble(), "基数是 ×1");
+        assertEquals(0.5D, add.get(1).getAsJsonObject().getAsJsonArray("mul").get(1).getAsDouble(),
+                "每层 +0.5 倍");
+    }
+
+    @Test
+    void overchargeAccumulatorChargesThenBurstsAtThirty() {
+        List<BodyRule> rules = TemplateTestSupport.parseTemplateRules("overcharge_accumulator");
+        assertEquals(2, rules.size());
+
+        BodyRule burst = rules.get(1);
+        assertFalse(burst.condition().test(new FakeRuleContext()
+                .signal(BodySignal.OVERCHARGE, 29.0D)), "29 过充不应爆发");
+        assertTrue(burst.condition().test(new FakeRuleContext()
+                .signal(BodySignal.OVERCHARGE, 30.0D)), "30 过充应触发全量爆发");
+
+        JsonObject template = TemplateTestSupport.templateJson("overcharge_accumulator");
+        JsonArray then = template.getAsJsonArray("rules").get(1).getAsJsonObject()
+                .getAsJsonArray("then");
+        assertEquals("burst_signal", then.get(0).getAsJsonObject().keySet().iterator().next(),
+                "爆发必须走 burst_signal 原子原语,拆成读-打-清会踩求值顺序陷阱");
+    }
+
+    @Test
+    void vengefulSutureChargesOnTakenAndBurstsOnDealtAtTwenty() {
+        List<BodyRule> rules = TemplateTestSupport.parseTemplateRules("vengeful_suture");
+        assertEquals(2, rules.size());
+        assertEquals(RuleTrigger.DamageDirection.TAKEN, rules.get(0).trigger().damage(),
+                "复仇蓄力应挂在承伤侧");
+        assertEquals(RuleTrigger.DamageDirection.DEALT, rules.get(1).trigger().damage(),
+                "复仇释放应挂在攻击侧");
+
+        assertFalse(rules.get(1).condition().test(new FakeRuleContext()
+                .signal(BodySignal.VENGEANCE, 19.0D)));
+        assertTrue(rules.get(1).condition().test(new FakeRuleContext()
+                .signal(BodySignal.VENGEANCE, 20.0D)));
+    }
+
+    @Test
+    void statusAffixesUseApplyEffectOnHit() {
+        JsonObject poison = templateRuleEffect("venom_drip_gland", 0, "apply_effect");
+        assertEquals("minecraft:poison", poison.get("effect").getAsString());
+        assertEquals("victim", poison.get("target").getAsString());
+        assertEquals(60, poison.get("durationTicks").getAsInt());
+        assertEquals(1, poison.get("amplifier").getAsInt());
+
+        JsonObject slow = templateRuleEffect("cryo_halo", 0, "apply_effect");
+        assertEquals("minecraft:slowness", slow.get("effect").getAsString());
+        assertEquals(60, slow.get("durationTicks").getAsInt());
+        assertEquals(1, slow.get("amplifier").getAsInt());
+    }
+
+    @Test
+    void aoeAffixesUseDamageAreaWithTheirKillGates() {
+        BodyRule bloom = TemplateTestSupport.parseTemplateRules("death_bloom_spore").get(0);
+        JsonObject bloomCond = firstRule("death_bloom_spore").getAsJsonObject("if");
+        assertEquals("health_ratio", bloomCond.get("victim").getAsString());
+        assertEquals(0.3D, bloomCond.get("<").getAsDouble(), "死绽孢子应在目标低于 30% 时触发");
+        JsonObject bloomArea = templateRuleEffect("death_bloom_spore", 0, "damage_area");
+        assertEquals("victim", bloomArea.get("center").getAsString());
+        assertEquals(6, bloomArea.get("max_targets").getAsInt());
+
+        JsonObject shatter = templateRuleEffect("shatter_pulse", 0, "damage_area");
+        assertEquals("arsenalgraft:kinetic", shatter.get("type").getAsString());
+        JsonObject shatterCond = firstRule("shatter_pulse").getAsJsonObject("if");
+        assertEquals(15.0D, shatterCond.get(">=").getAsDouble(), "碎甲脉冲门槛 = 护甲 15");
+
+        BodyRule matrix = TemplateTestSupport.parseTemplateRules("retribution_matrix").get(0);
+        assertEquals(RuleTrigger.DamageDirection.TAKEN, matrix.trigger().damage(),
+                "惩戒矩阵应挂在承伤侧");
+        JsonObject matrixArea = templateRuleEffect("retribution_matrix", 0, "damage_area");
+        assertEquals("victim", matrixArea.get("center").getAsString(),
+                "承伤侧爆发中心就是自己(victim)");
+    }
+
     // ==================== 共享工具 ====================
 
     /** 取某个模板第一条规则的 then[effectIndex] 效果对象。 */
