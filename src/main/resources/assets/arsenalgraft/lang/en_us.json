@@ -693,5 +693,6 @@
   "modification.arsenalgraft.shatter_pulse": "Shatter Pulse",
   "modification.arsenalgraft.shatter_pulse.desc": "Hitting a target with 15+ armor erupts a 10 kinetic shockwave around it, up to 5 targets.",
   "modification.arsenalgraft.retribution_matrix": "Retribution Matrix",
-  "modification.arsenalgraft.retribution_matrix.desc": "Taking 15+ damage in one hit detonates a 10 arcane nova around you, up to 5 targets."
+  "modification.arsenalgraft.retribution_matrix.desc": "Taking 15+ damage in one hit detonates a 10 arcane nova around you, up to 5 targets.",
+  "elite.arsenalgraft.name": "Elite %s %s"
 }

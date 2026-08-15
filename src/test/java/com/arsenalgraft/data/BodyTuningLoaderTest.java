@@ -4,6 +4,7 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalTuning;
 import com.arsenalgraft.combat.CombatTuning;
+import com.arsenalgraft.combat.MonsterPressureTuning;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.AfterEach;
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class BodyTuningLoaderTest {
 
@@ -19,18 +21,23 @@ class BodyTuningLoaderTest {
     void resetTuning() {
         BodySignalTuning.reset();
         CombatTuning.reset();
+        MonsterPressureTuning.reset();
     }
 
     @Test
     void missingFilesKeepDefaults() {
         BodySignalTuning.acceptDecayRates(Map.of(BodySignal.HEAT, 0.9D));
         CombatTuning.accept(new CombatTuning.Values(0.1D, 2.0D, 0.5D, 3.0D));
+        MonsterPressureTuning.accept(new MonsterPressureTuning.Values(
+                false, 10.0D, 100.0D, 2.0D, 2.0D, 0.1D));
 
         BodyTuningLoader.applyTuning(Map.of());
 
         assertEquals(BodySignalTuning.DEFAULT_DECAY, BodySignalTuning.decayRate(BodySignal.HEAT));
         assertEquals(CombatTuning.DEFAULTS.meleeParryRatio(), CombatTuning.meleeParryRatio());
         assertEquals(CombatTuning.DEFAULTS.maxStoredImpactDamage(), CombatTuning.maxStoredImpactDamage());
+        assertEquals(MonsterPressureTuning.DEFAULTS.enabled(), MonsterPressureTuning.enabled());
+        assertEquals(MonsterPressureTuning.DEFAULTS.healthScaleMax(), MonsterPressureTuning.healthScaleMax());
     }
 
     @Test
@@ -62,6 +69,56 @@ class BodyTuningLoaderTest {
         assertEquals(6.0D, CombatTuning.maxMeleeParry());
         assertEquals(2.0D, CombatTuning.storedImpactDamageMultiplier());
         assertEquals(18.0D, CombatTuning.maxStoredImpactDamage());
+    }
+
+    @Test
+    void loadsMonsterPressureTuningFromCombatTuningFile() {
+        BodyTuningLoader.applyTuning(Map.of(
+                id("combat_tuning"), JsonParser.parseString("""
+                        {
+                          "melee_parry_ratio": 0.4,
+                          "max_melee_parry": 4.0,
+                          "stored_impact_damage_multiplier": 1.5,
+                          "max_stored_impact_damage": 12.0,
+                          "monster_pressure_enabled": false,
+                          "monster_soft_cap_days": 20.0,
+                          "monster_soft_cap_distance": 2000.0,
+                          "monster_health_scale_max": 12.0,
+                          "monster_damage_scale_max": 6.0,
+                          "monster_elite_chance_max": 0.5
+                        }
+                        """)
+        ));
+
+        assertFalse(MonsterPressureTuning.enabled());
+        assertEquals(20.0D, MonsterPressureTuning.softCapDays());
+        assertEquals(2000.0D, MonsterPressureTuning.softCapDistance());
+        assertEquals(12.0D, MonsterPressureTuning.healthScaleMax());
+        assertEquals(6.0D, MonsterPressureTuning.damageScaleMax());
+        assertEquals(0.5D, MonsterPressureTuning.eliteChanceMax());
+    }
+
+    @Test
+    void invalidMonsterPressureNumbersFallBackPerField() {
+        BodyTuningLoader.applyTuning(Map.of(
+                id("combat_tuning"), JsonParser.parseString("""
+                        {
+                          "monster_pressure_enabled": "yes",
+                          "monster_soft_cap_days": 0.0,
+                          "monster_soft_cap_distance": -5.0,
+                          "monster_health_scale_max": 0.5,
+                          "monster_damage_scale_max": 3.0,
+                          "monster_elite_chance_max": 1.5
+                        }
+                        """)
+        ));
+
+        assertEquals(MonsterPressureTuning.DEFAULTS.enabled(), MonsterPressureTuning.enabled());
+        assertEquals(MonsterPressureTuning.DEFAULTS.softCapDays(), MonsterPressureTuning.softCapDays());
+        assertEquals(MonsterPressureTuning.DEFAULTS.softCapDistance(), MonsterPressureTuning.softCapDistance());
+        assertEquals(MonsterPressureTuning.DEFAULTS.healthScaleMax(), MonsterPressureTuning.healthScaleMax());
+        assertEquals(3.0D, MonsterPressureTuning.damageScaleMax(), "合法伤害乘数保留");
+        assertEquals(MonsterPressureTuning.DEFAULTS.eliteChanceMax(), MonsterPressureTuning.eliteChanceMax());
     }
 
     @Test

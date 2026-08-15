@@ -121,6 +121,7 @@ class TestGrowthPolicyTest {
             "ModificationComponentMenuTest",
             "ModificationDataLoaderTest",
             "ModificationRegistryTest",
+            "MonsterPressureScalingTest",
             "MultiWeaponAttackHandlerTest",
             "OwlEyeBehaviorTest",
             "PacketCodecRoundTripTest",

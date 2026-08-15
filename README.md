@@ -59,11 +59,19 @@ printf "duel status\n" > /workspace/combat-server/console.in
 printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/combat-server/console.in
 ```
 
-## 匠魂系攻击词条(13 件)
+## 匠魂系攻击词条(22 件)
 
-百分比伤害、处刑、吸血、破甲、流血、灼烧、连锁电弧、屠坦咒、开膛手、巨人杀手、
-玻璃大炮、雷霆之心、猎手标记——全部数据规则,真实对战验证。
+13 件基础词条:百分比伤害、处刑、吸血、破甲、流血、灼烧、连锁电弧、屠坦咒、开膛手、
+巨人杀手、玻璃大炮、雷霆之心、猎手标记;9 件触发型词条:静电甲壳反伤、链爆透镜
+(规则伤害每深一层 +50%)、过充蓄能爆发、复仇缝合线、毒液滴腺、冰霜光晕、死绽孢子、
+碎甲脉冲、惩戒矩阵——全部数据规则,真实对战验证。
 玩家试玩报告见 [docs/whale-girl-affix-playtest.md](docs/whale-girl-affix-playtest.md)。
+
+## 怪物侧后期压力
+
+原版敌对怪物按世界天数 + 距出生点距离指数成长(第 30 天封顶生命 ×8 / 攻击 ×4),
+并按压力掷 1-3 阶精英:金名发光 + 随机词缀(反伤刺 / 再生 / 迅捷 / 重甲 / 狂暴 / 结界)。
+数据包可关可调。详见 [docs/monster-pressure.md](docs/monster-pressure.md)。
 
 ## 改造目录网页
 

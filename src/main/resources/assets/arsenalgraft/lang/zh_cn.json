@@ -693,5 +693,6 @@
   "modification.arsenalgraft.shatter_pulse": "碎甲脉冲",
   "modification.arsenalgraft.shatter_pulse.desc": "命中护甲 ≥15 的目标时,以它为中心爆发 10 点动能冲击波(最多 5 目标)——坦克克星",
   "modification.arsenalgraft.retribution_matrix": "惩戒矩阵",
-  "modification.arsenalgraft.retribution_matrix.desc": "单次承受 ≥15 伤害时,以自身为中心引爆 10 点奥术冲击波(最多 5 目标)——被集火时反清一片"
+  "modification.arsenalgraft.retribution_matrix.desc": "单次承受 ≥15 伤害时,以自身为中心引爆 10 点奥术冲击波(最多 5 目标)——被集火时反清一片",
+  "elite.arsenalgraft.name": "精英 %s %s"
 }
