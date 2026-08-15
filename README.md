@@ -73,8 +73,9 @@ printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/
 
 放大器类目封顶 ×128、事件乘区封顶 ×16384;每件 vitality 血装按 3.2^n 抬生命(上限 ×8192),
 血装静态系数 ×2。完全体机械实机:**HP 527 万 / 单发爆发 11.1 万 / DPS ≈20 万 / 镜像 26 秒
-分胜负**;攻击放大器经 `ImpactOverdriveAttackReactor` 兑现,法术放大器经 Iron's
-`SpellDamageEvent` 兑现(深法师法术 7.5 → 80.14/发)。详见 [docs/deep-build-framework.md](docs/deep-build-framework.md)。
+分胜负**;完全体法师走"慢施法换重炮":`SpellDamageEvent` 按乘区当量兑现
+(175/单位、上限 320 万),实机单发落地 **≈136 万、4-5 发分胜负、镜像 35 秒、对完全体机械
+五五开(35s 险胜)**。详见 [docs/deep-build-framework.md](docs/deep-build-framework.md)。
 
 ## 怪物侧后期压力
 

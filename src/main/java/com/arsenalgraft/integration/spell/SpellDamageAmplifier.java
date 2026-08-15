@@ -23,11 +23,18 @@ import java.util.List;
  * ({@code amp_multiplier} 同款 {@link CombatAmplifiers})乘进这次法术伤害。</p>
  *
  * <p>这是攻击放大器之外的第二条"指数律进真实伤害"路径:机械走 ImpactOverdrive,
- * 法术走 SpellDamageEvent,两边吃同一个求解器。</p>
+ * 法术走 SpellDamageEvent,两边吃同一个求解器。与机械侧同样的兑现曲线——基础伤害先按
+ * 乘区放大,再按乘区当量追加伤害,最后单发封顶:完全体(×16384)单发约 296 万,
+ * 承伤折半与护甲后落地约 130 万,4-5 发分胜负,和机械侧 26 秒 TTK 对齐。</p>
  */
 public final class SpellDamageAmplifier {
 
     private static final String EVENT_CLASS = "io.redspace.ironsspellbooks.api.events.SpellDamageEvent";
+
+    /** 每单位乘区当量追加伤害:满乘区 16384 时追加约 286 万(指数律的兑现率)。 */
+    private static final double DAMAGE_PER_MAGNITUDE = 175.0D;
+    /** 单发法术伤害上界:完全体 = 基础×16384 + 16383×175 ≈ 296 万(承伤折半/护甲后约 130 万)。 */
+    private static final double MAX_SPELL_DAMAGE = 3_200_000.0D;
 
     private static volatile boolean registered = false;
 
@@ -66,7 +73,8 @@ public final class SpellDamageAmplifier {
                         return;
                     }
                     float amount = (float) getAmount.invoke(event);
-                    float amplified = (float) Math.min(1.0E9F, amount * multiplier);
+                    float amplified = (float) Math.min(MAX_SPELL_DAMAGE,
+                            amount * multiplier + (multiplier - 1.0D) * DAMAGE_PER_MAGNITUDE);
                     setAmount.invoke(event, amplified);
                 } catch (ReflectiveOperationException e) {
                     ArsenalGraft.LOGGER.warn("[ironLink] 法术伤害放大器跳过本次事件: {}", e.toString());
