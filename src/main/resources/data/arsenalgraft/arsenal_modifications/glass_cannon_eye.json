@@ -1,0 +1,64 @@
+{
+  "_comment": "玻璃大炮眼:自己满血(≥90%)时伤害×1.6,残血(<40%)时×0.6——满血是神,残血是玻璃。",
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:glass",
+      "count": 4
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "late",
+    "role": "converter",
+    "resources": {
+      "neural_capacity": 2
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "self": "health_ratio",
+        ">=": 0.9
+      },
+      "then": [
+        {
+          "scale_damage": 1.6
+        }
+      ]
+    },
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "self": "health_ratio",
+        "<": 0.4
+      },
+      "then": [
+        {
+          "scale_damage": 0.6
+        }
+      ]
+    }
+  ]
+}

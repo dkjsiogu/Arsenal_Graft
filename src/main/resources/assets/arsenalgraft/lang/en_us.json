@@ -661,5 +661,17 @@
   "modification.arsenalgraft.fiery_ember_core": "Fiery Ember Core",
   "modification.arsenalgraft.fiery_ember_core.desc": "Each hit adds 6 fire damage and sets the target ablaze.",
   "modification.arsenalgraft.chain_arc_coil": "Chain Arc Coil",
-  "modification.arsenalgraft.chain_arc_coil.desc": "Each hit adds 5 arcane damage - a conductor for magic melee."
+  "modification.arsenalgraft.chain_arc_coil.desc": "Each hit adds 5 arcane damage - a conductor for magic melee.",
+  "modification.arsenalgraft.bane_of_tank": "Bane of Tanks",
+  "modification.arsenalgraft.bane_of_tank.desc": "When the victim has 15+ armor: x1.4 damage plus 4 pierce. A curse for tin cans.",
+  "modification.arsenalgraft.wound_opener": "Wound Opener",
+  "modification.arsenalgraft.wound_opener.desc": "Above 70% victim health: add 10% of their current health as flesh damage (3-14). The opener of the health staircase.",
+  "modification.arsenalgraft.giant_slayer": "Giant Slayer",
+  "modification.arsenalgraft.giant_slayer.desc": "When the victim has over 160 max health: x1.5 damage. Bigger prey, bigger hits.",
+  "modification.arsenalgraft.glass_cannon_eye": "Glass Cannon Eye",
+  "modification.arsenalgraft.glass_cannon_eye.desc": "At full health deal x1.6 damage; below 40% deal x0.6. A god while pristine, glass when hurt.",
+  "modification.arsenalgraft.thunderstrike_heart": "Thunderstrike Heart",
+  "modification.arsenalgraft.thunderstrike_heart.desc": "Each hit adds 50% of its damage as arcane thunder (3-10). Lightning on the wound.",
+  "modification.arsenalgraft.predator_marking": "Predator Marking",
+  "modification.arsenalgraft.predator_marking.desc": "Each hit adds 4 flesh bite damage and heals you for 2. Bite what you kill."
 }

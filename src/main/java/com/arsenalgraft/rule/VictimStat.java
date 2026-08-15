@@ -4,7 +4,8 @@ package com.arsenalgraft.rule;
 public enum VictimStat {
     HEALTH("health"),
     MAX_HEALTH("max_health"),
-    HEALTH_RATIO("health_ratio");
+    HEALTH_RATIO("health_ratio"),
+    ARMOR("armor");
 
     private final String id;
 

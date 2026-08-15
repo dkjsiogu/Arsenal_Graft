@@ -661,5 +661,17 @@
   "modification.arsenalgraft.fiery_ember_core": "灼热余烬芯",
   "modification.arsenalgraft.fiery_ember_core.desc": "每次造成伤害追加 6 点火焰伤害点燃目标",
   "modification.arsenalgraft.chain_arc_coil": "连锁电弧线圈",
-  "modification.arsenalgraft.chain_arc_coil.desc": "每次造成伤害追加 5 点奥术电弧伤害——魔法近战的导体"
+  "modification.arsenalgraft.chain_arc_coil.desc": "每次造成伤害追加 5 点奥术电弧伤害——魔法近战的导体",
+  "modification.arsenalgraft.bane_of_tank": "屠坦咒",
+  "modification.arsenalgraft.bane_of_tank.desc": "承伤者护甲≥15时伤害×1.4并追加4点贯穿——铁罐头专用咒",
+  "modification.arsenalgraft.wound_opener": "开膛手",
+  "modification.arsenalgraft.wound_opener.desc": "承伤者生命>70%时追加当前生命10%血肉伤害(3-14)——血量阶梯的起手件",
+  "modification.arsenalgraft.giant_slayer": "巨人杀手",
+  "modification.arsenalgraft.giant_slayer.desc": "承伤者最大生命>160时伤害×1.5——专打大血牛",
+  "modification.arsenalgraft.glass_cannon_eye": "玻璃大炮眼",
+  "modification.arsenalgraft.glass_cannon_eye.desc": "自己满血时伤害×1.6,残血(<40%)时×0.6——满血是神,残血是玻璃",
+  "modification.arsenalgraft.thunderstrike_heart": "雷霆之心",
+  "modification.arsenalgraft.thunderstrike_heart.desc": "每次伤害追加其50%奥术雷霆(3-10)——闪电劈在伤口上",
+  "modification.arsenalgraft.predator_marking": "猎手标记",
+  "modification.arsenalgraft.predator_marking.desc": "每次命中追加4点血肉撕咬并治疗自己2点——打了就吃"
 }

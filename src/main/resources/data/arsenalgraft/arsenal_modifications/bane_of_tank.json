@@ -1,0 +1,57 @@
+{
+  "_comment": "屠坦咒(匠魂 Bane 系):承伤者护甲≥15 时,伤害×1.4 并追加 4 点贯穿——铁罐头专用咒。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:obsidian",
+      "count": 4
+    },
+    {
+      "item": "minecraft:iron_block",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "late",
+    "role": "converter",
+    "resources": {
+      "neural_capacity": 2
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "victim": "armor",
+        ">=": 15
+      },
+      "then": [
+        {
+          "scale_damage": 1.4
+        },
+        {
+          "damage": {
+            "type": "arsenalgraft:pierce",
+            "target": "victim",
+            "amount": 4
+          }
+        }
+      ]
+    }
+  ]
+}

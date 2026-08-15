@@ -1,0 +1,63 @@
+{
+  "_comment": "雷霆之心:每次造成伤害,追加本次伤害 50% 的奥术雷霆(3-10)——像闪电劈在伤口上。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:copper_block",
+      "count": 1
+    },
+    {
+      "item": "minecraft:lightning_rod",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "late",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 2
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "arcane",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "then": [
+        {
+          "damage": {
+            "type": "arsenalgraft:arcane",
+            "target": "victim",
+            "amount": {
+              "clamp": {
+                "value": {
+                  "mul": [
+                    {
+                      "event": "damage"
+                    },
+                    0.5
+                  ]
+                },
+                "min": 3,
+                "max": 10
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

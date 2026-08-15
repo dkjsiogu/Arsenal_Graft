@@ -186,6 +186,7 @@ public final class BodyRuleContext implements RuleContext {
             case HEALTH -> victim.getHealth();
             case MAX_HEALTH -> victim.getMaxHealth();
             case HEALTH_RATIO -> healthRatio(victim);
+            case ARMOR -> victim.getArmorValue();
         };
     }
 
