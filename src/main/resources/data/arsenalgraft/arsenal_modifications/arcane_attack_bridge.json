@@ -39,7 +39,17 @@
     ],
     "outputs": []
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "irons_spellbooks:max_mana": {
+          "amount": 10000.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
   "tags": [
     "arcane",
     "attack_bridge",
