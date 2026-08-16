@@ -21,7 +21,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -199,10 +198,8 @@ public record ModificationActionPacket(
             ArsenalGraft.LOGGER.info("玩家 {} 安装改造 {}", player.getName().getString(), templateId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.modification_installed",
                     template.getDisplayName()));
-            MechanicalArmWeaponCache.invalidate(player.getUUID());
             ArsenalProgression.recordInstallation(player);
-            // 同步到客户端
-            PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+            // 装载/卸载的缓存失效与同步由 ModificationRegistry 统一广播
         } else {
             ArsenalGraft.LOGGER.warn("玩家 {} 安装改造 {} 失败（可能已达上限）",
                     player.getName().getString(), templateId);
@@ -301,7 +298,7 @@ public record ModificationActionPacket(
 
     private static void syncAfterModificationStateChange(ServerPlayer player) {
         MechanicalArmWeaponCache.invalidate(player.getUUID());
-        PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+        com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "改造开关");
     }
 
     private static void handleUninstall(ServerPlayer player, String modificationId) {
@@ -330,11 +327,8 @@ public record ModificationActionPacket(
 
         boolean success = ModificationRegistry.removeModification(player, modificationId);
         if (success) {
-            MechanicalArmWeaponCache.invalidate(player.getUUID());
             ArsenalGraft.LOGGER.info("玩家 {} 卸载改造 {}", player.getName().getString(), modificationId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.modification_removed", modificationId));
-            // 同步到客户端
-            PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
         } else {
             ArsenalGraft.LOGGER.warn("玩家 {} 卸载改造 {} 失败", player.getName().getString(), modificationId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.uninstall_failed"));

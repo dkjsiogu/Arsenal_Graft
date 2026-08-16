@@ -4,6 +4,7 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.capability.RemotePlayerModifications;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
 import com.arsenalgraft.client.gui.MechanicalArmDebugScreen;
 import com.arsenalgraft.client.guidance.ArsenalGuidance;
@@ -64,6 +65,7 @@ public class ClientEventHandler {
     private static boolean lastCastDown = false;
     /** 每 tick 复用的在场玩家 id 集合(P7:避免逐 tick new HashSet)。仅客户端 tick 线程使用。 */
     private static final Set<Integer> ACTIVE_PLAYER_IDS = new HashSet<>();
+    private static final Set<java.util.UUID> ACTIVE_PLAYER_UUIDS = new HashSet<>();
 
     static void invalidateLocalCaches() {
         cachedAutoAttack = null;
@@ -88,6 +90,9 @@ public class ClientEventHandler {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             invalidateLocalCaches();
+            // 远程玩家改造快照随会话失效;不能放进 invalidateLocalCaches,
+            // 那条路径在每次收到自己的同步包时也会走,会误清其他玩家的数据。
+            RemotePlayerModifications.clear();
             RiftDebugPreviewState.clear();
             VoidAspectBookInertia.clear();
             ArsenalGuidance.resetSession();
@@ -99,14 +104,17 @@ public class ClientEventHandler {
         MechanicalArmAnimationManager.tick();
         // 推进每个玩家的机械臂运动惯性(随玩家加速度被甩、阻尼回稳)。
         ACTIVE_PLAYER_IDS.clear();
+        ACTIVE_PLAYER_UUIDS.clear();
         for (AbstractClientPlayer levelPlayer : mc.level.players()) {
             ACTIVE_PLAYER_IDS.add(levelPlayer.getId());
+            ACTIVE_PLAYER_UUIDS.add(levelPlayer.getUUID());
             MechanicalArmInertia.tick(levelPlayer);
             VoidAspectBookInertia.tick(levelPlayer);
         }
         MechanicalArmInertia.retainOnly(ACTIVE_PLAYER_IDS);
         VoidAspectBookInertia.retainOnly(ACTIVE_PLAYER_IDS);
         MechanicalArmLayer.retainWeaponLists(ACTIVE_PLAYER_IDS);
+        RemotePlayerModifications.retain(ACTIVE_PLAYER_UUIDS);
         ArsenalGuidance.tick(mc.player);
         com.arsenalgraft.client.guidance.GuidedObjectives.tick(mc.player);
         RiftRitualSoundscape.tick(mc);

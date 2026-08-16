@@ -134,6 +134,23 @@ class PacketCodecRoundTripTest {
     }
 
     @Test
+    void syncTrackedModificationDataRoundTrip() {
+        // 远程玩家快照包:UUID + NBT 都要原样往返(空 NBT 会被解码为空 CompoundTag 而非 null)
+        CompoundTag tag = new CompoundTag();
+        tag.putLong("InstalledTime", 4242L);
+        tag.putString("TemplateId", "arsenalgraft_test:remote_arm");
+        java.util.UUID playerId = java.util.UUID.fromString("0f1e2d3c-4b5a-6978-8976-a5b4c3d2e1f0");
+        SyncTrackedModificationDataPacket original = new SyncTrackedModificationDataPacket(playerId, tag);
+        SyncTrackedModificationDataPacket decoded = roundTrip(original, SyncTrackedModificationDataPacket.STREAM_CODEC);
+        assertEquals(playerId, decoded.playerId());
+        assertEquals(tag, decoded.data());
+        assertEquals(original, decoded);
+
+        SyncTrackedModificationDataPacket empty = new SyncTrackedModificationDataPacket(playerId, new CompoundTag());
+        assertEquals(empty, roundTrip(empty, SyncTrackedModificationDataPacket.STREAM_CODEC));
+    }
+
+    @Test
     void syncVoidAspectTargetsRoundTrip() {
         List<SyncVoidAspectTargetsPacket.Target> targets = List.of(
                 new SyncVoidAspectTargetsPacket.Target(0, 11, 1.5, 2.5, 3.5),

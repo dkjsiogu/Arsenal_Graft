@@ -48,6 +48,13 @@ public class ArsenalNetwork {
                 SyncCatalogPacket::handle
         );
 
+        // 远程玩家改造数据(服务端→追踪者客户端):第三人称机械臂/虚相书渲染数据源
+        registrar.playToClient(
+                SyncTrackedModificationDataPacket.TYPE,
+                SyncTrackedModificationDataPacket.STREAM_CODEC,
+                SyncTrackedModificationDataPacket::handle
+        );
+
         registrar.playToClient(
                 SyncVoidAspectTargetsPacket.TYPE,
                 SyncVoidAspectTargetsPacket.STREAM_CODEC,

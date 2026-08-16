@@ -3,8 +3,8 @@ package com.arsenalgraft.combat;
 import com.arsenalgraft.api.GripType;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.SlotFilter;
-import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.capability.RemotePlayerModifications;
 import com.arsenalgraft.component.impl.HeterograftComponent;
 import com.arsenalgraft.component.impl.InventoryComponent;
 import net.minecraft.world.entity.player.Player;
@@ -68,12 +68,15 @@ public class MechanicalArmWeaponCache {
 
     /**
      * 从改造系统获取武器列表（仅主动武器，用于攻击）
+     *
+     * <p>客户端渲染远程玩家时读 {@link RemotePlayerModifications} 的同步快照,
+     * 其余场景(服务端结算、本地玩家)走 capability 真源。</p>
      */
     private static List<WeaponSlotInfo> fetchWeaponsFromModifications(Player player) {
         List<WeaponSlotInfo> weapons = new ArrayList<>();
         int globalSlotIndex = 0;
 
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        PlayerModificationData data = RemotePlayerModifications.view(player);
 
         for (InstalledModification mod : data.getAllModifications()) {
             if (!mod.isActive()) continue;

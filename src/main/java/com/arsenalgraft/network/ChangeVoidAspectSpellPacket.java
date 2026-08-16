@@ -7,7 +7,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 public record ChangeVoidAspectSpellPacket(int delta, boolean book) implements CustomPacketPayload {
@@ -52,7 +51,7 @@ public record ChangeVoidAspectSpellPacket(int delta, boolean book) implements Cu
                 ? VoidAspectAccess.changeBook(instance, clampedDelta)
                 : VoidAspectAccess.changeSpell(instance, clampedDelta);
         if (changed) {
-            PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+            com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "虚相法术切换");
         }
     }
 

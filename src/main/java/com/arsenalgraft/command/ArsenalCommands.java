@@ -10,7 +10,6 @@ import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import com.arsenalgraft.network.SyncCatalogPacket;
 import com.arsenalgraft.network.SyncRiftDebugPreviewPacket;
-import com.arsenalgraft.network.SyncModificationDataPacket;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.RiftRitualRuntime;
@@ -203,8 +202,7 @@ public class ArsenalCommands {
             var installed = ModificationRegistry.grantModification(player, templateId);
 
             if (installed != null) {
-                MechanicalArmWeaponCache.invalidate(player.getUUID());
-                PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+                // 缓存失效与同步由 ModificationRegistry 统一广播
 
                 source.sendSuccess(() -> colored(
                         "成功为玩家 " + player.getName().getString() + " 安装改造 " + templateId,
@@ -229,8 +227,7 @@ public class ArsenalCommands {
             boolean success = ModificationRegistry.removeModification(player, modificationId);
 
             if (success) {
-                MechanicalArmWeaponCache.invalidate(player.getUUID());
-                PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+                // 缓存失效与同步由 ModificationRegistry 统一广播
 
                 source.sendSuccess(() -> colored(
                         "成功移除玩家 " + player.getName().getString() + " 的改造 " + modificationId,
@@ -256,7 +253,7 @@ public class ArsenalCommands {
             int count = data.getAllModifications().size();
             data.clearAllModifications(player);
             MechanicalArmWeaponCache.invalidate(player.getUUID());
-            PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+            com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "命令清除改造");
 
             source.sendSuccess(() -> colored(
                     "成功清除玩家 " + player.getName().getString() + " 的 " + count + " 个改造",

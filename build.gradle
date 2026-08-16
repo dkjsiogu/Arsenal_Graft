@@ -99,6 +99,8 @@ neoForge {
                     System.getProperty('arsenalgraft.mechanicalArmDebugSwing', '0.40')
             systemProperty 'arsenalgraft.autoShot',
                     System.getProperty('arsenalgraft.autoShot', 'false')
+            systemProperty 'arsenalgraft.remoteArmShot',
+                    System.getProperty('arsenalgraft.remoteArmShot', 'false')
             systemProperty 'arsenalgraft.miningAutoShot',
                     System.getProperty('arsenalgraft.miningAutoShot', 'false')
             systemProperty 'arsenalgraft.configAutoShot',
@@ -152,7 +154,9 @@ neoForge {
             int watchH = fighter ? 360 : 720
             String watchMem = fighter ? '768M' : '1G'
             if (watchServer != null && !watchServer.isBlank()) {
-                programArguments.addAll '--quickPlayMultiplayer', watchServer + ':25565'
+                // watchServer 可带端口(127.0.0.1:25566);省略时默认 25565。
+                String watchAddress = watchServer.contains(':') ? watchServer : watchServer + ':25565'
+                programArguments.addAll '--quickPlayMultiplayer', watchAddress
                 programArguments.addAll '--username', watchName
                 programArguments.addAll '--width', String.valueOf(watchW), '--height', String.valueOf(watchH)
                 logger.lifecycle('Arsenal Graft runClient role={} name={} gameDir={} mem={} server={}',

@@ -1,8 +1,8 @@
 package com.arsenalgraft.client.renderer;
 
 import com.arsenalgraft.api.InstalledModification;
-import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.capability.RemotePlayerModifications;
 import com.arsenalgraft.component.impl.InventoryComponent;
 import com.arsenalgraft.component.impl.VoidAspectComponent;
 import com.arsenalgraft.client.VoidAspectTargetingState;
@@ -132,7 +132,8 @@ public class VoidAspectLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 
     @Nullable
     private static VoidAspectRenderTarget buildRenderTarget(AbstractClientPlayer player) {
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        // 远程玩家读同步快照,自己走 capability,机械臂侧同构(见 MechanicalArmWeaponCache)。
+        PlayerModificationData data = RemotePlayerModifications.view(player);
         for (InstalledModification modification : data.getAllModifications()) {
             if (!modification.isActive()) {
                 continue;

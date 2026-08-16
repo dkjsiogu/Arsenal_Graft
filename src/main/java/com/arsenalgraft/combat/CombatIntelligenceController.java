@@ -13,14 +13,12 @@ import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache.WeaponSlotInfo;
 import com.arsenalgraft.component.impl.AutoAttackComponent;
-import com.arsenalgraft.network.SyncModificationDataPacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -177,7 +175,7 @@ public final class CombatIntelligenceController {
             ), true);
         }
 
-        PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+        com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "自动攻击模式切换");
     }
 
     public static void cleanupPlayer(UUID playerId) {

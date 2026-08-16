@@ -21,6 +21,10 @@ public final class ClientPacketBridge {
         invoke("handleSyncModificationData", SyncModificationDataPacket.class, packet);
     }
 
+    public static void handleSyncTrackedModificationData(SyncTrackedModificationDataPacket packet) {
+        invoke("handleSyncTrackedModificationData", SyncTrackedModificationDataPacket.class, packet);
+    }
+
     public static void handleSyncCatalog(SyncCatalogPacket packet) {
         invoke("handleSyncCatalog", SyncCatalogPacket.class, packet);
     }

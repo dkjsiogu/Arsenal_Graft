@@ -11,7 +11,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /**
@@ -86,7 +85,7 @@ public record ActivateSkillPacket(ResourceLocation skillId) implements CustomPac
                         if (activated) {
                             ArsenalGraft.LOGGER.debug("玩家 {} 激活技能 {}",
                                     player.getName().getString(), skillId);
-                            PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+                            com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "技能激活冷却变更");
                             return;
                         } else {
                             ArsenalGraft.LOGGER.debug("技能 {} 冷却中", skillId);
