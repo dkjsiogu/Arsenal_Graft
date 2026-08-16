@@ -138,6 +138,14 @@ neoForge {
                 programArguments.addAll '--quickPlaySingleplayer', quickPlayWorld
                 programArguments.addAll '--width', '1600', '--height', '900'
             }
+
+            // 无头观战模式: -Darsenalgraft.watchServer=<COMBAT_SERVER_HOST> 时直接连远程战斗服务器。
+            def watchServer = System.getProperty('arsenalgraft.watchServer', '')
+            if (watchServer != null && !watchServer.isBlank()) {
+                programArguments.addAll '--quickPlayMultiplayer', watchServer + ':25565'
+                programArguments.addAll '--width', '1280', '--height', '720'
+                logger.lifecycle('Arsenal Graft runClient is watching remote server {}', watchServer)
+            }
         }
 
         server {
@@ -208,6 +216,9 @@ dependencies {
     localRuntime "maven.modrinth:geckolib:${geckolib_version}"
     localRuntime "maven.modrinth:playeranimator:${playeranimator_version}"
     localRuntime "maven.modrinth:curios:${curios_version}"
+    // 与战斗服务器对齐的本地 mod：AxiomCore 与 duel 平台（无头观战客户端需要同款 mod 列表）。
+    localRuntime files('../AxiomCore/build/libs/axiomcore-0.5.0.jar')
+    localRuntime files('.duel-platform/arsenalgraft-duel/build/libs/arsenalgraft-duel-2.0.0.jar')
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
