@@ -67,6 +67,15 @@ public final class EchoThroatBehavior implements OrganBehavior {
     /** 每玩家待回响记录;事件半写入、tick 半读取。包可见供 {@link EchoThroatCastReactor} 访问。 */
     static final Map<UUID, Pending> PENDING = new ConcurrentHashMap<>();
 
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("echo_throat", EchoThroatBehavior::cleanupPlayer);
+    }
+
+    /** 玩家登出/重生时清掉待回响记录,避免跨会话残留旧咒文。 */
+    public static void cleanupPlayer(UUID playerId) {
+        PENDING.remove(playerId);
+    }
+
     /** 一条待回响记录:吞下的签名 + 到期游戏时间 + 目标。 */
     public record Pending(double payload, long expiresAt, @Nullable String subject) {
     }

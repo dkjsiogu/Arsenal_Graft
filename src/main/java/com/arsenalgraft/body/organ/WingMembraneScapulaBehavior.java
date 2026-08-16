@@ -99,6 +99,10 @@ public final class WingMembraneScapulaBehavior implements OrganBehavior {
     }
 
     /** 玩家登出/重生时清掉其上次落地状态。 */
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("WingMembraneScapulaBehavior", WingMembraneScapulaBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         PREVIOUS_GROUNDED.remove(playerId);
     }

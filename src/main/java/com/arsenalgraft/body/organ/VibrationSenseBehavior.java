@@ -35,6 +35,10 @@ public final class VibrationSenseBehavior implements OrganBehavior {
     private static final java.util.Map<java.util.UUID, Long> LAST_SCAN_TICK =
             new java.util.concurrent.ConcurrentHashMap<>();
 
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("VibrationSenseBehavior", VibrationSenseBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(java.util.UUID playerId) {
         LAST_SCAN_TICK.remove(playerId);
     }

@@ -97,6 +97,10 @@ public final class SnifferTurbinateBehavior implements OrganBehavior {
                 + ":" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
     }
 
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("SnifferTurbinateBehavior", SnifferTurbinateBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         LAST_POSITION.remove(playerId);
     }

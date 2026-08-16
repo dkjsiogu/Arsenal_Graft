@@ -8,7 +8,7 @@ import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
 import com.arsenalgraft.client.renderer.VoidAspectLayer;
 import com.arsenalgraft.client.rift.ClientRiftRitualState;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
-import com.arsenalgraft.combat.WeaponSwingPacket;
+import com.arsenalgraft.network.WeaponSwingPacket;
 import com.arsenalgraft.integration.spell.SpellBridge;
 import com.arsenalgraft.network.SyncCatalogPacket;
 import com.arsenalgraft.network.SyncModificationDataPacket;

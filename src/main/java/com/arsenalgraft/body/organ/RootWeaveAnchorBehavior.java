@@ -22,6 +22,10 @@ public final class RootWeaveAnchorBehavior implements OrganBehavior {
     private static final java.util.Map<java.util.UUID, Long> LAST_SCAN_TICK =
             new java.util.concurrent.ConcurrentHashMap<>();
 
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("RootWeaveAnchorBehavior", RootWeaveAnchorBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(java.util.UUID playerId) {
         LAST_SCAN_TICK.remove(playerId);
     }

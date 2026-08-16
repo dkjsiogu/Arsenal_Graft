@@ -1,4 +1,4 @@
-package com.arsenalgraft.combat;
+package com.arsenalgraft.network;
 
 import net.minecraft.world.item.ItemStack;
 import org.junit.jupiter.api.Test;

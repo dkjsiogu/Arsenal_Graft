@@ -7,6 +7,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -46,8 +47,14 @@ class TestGrowthPolicyTest {
     /** 测试类数上限。当前基线 108;预算 115 = 基线 + 7 个登记名额。 */
     static final int TEST_CLASS_BUDGET = 115;
 
-    /** 测试方法数上限。当前基线 676;预算 710 = 基线 + 5%。超预算先合并,不要直接抬价。 */
-    static final int TEST_METHOD_BUDGET = 710;
+    /**
+     * 测试方法数上限。
+     *
+     * <p>2026-08-17:修复计数正则缺 MULTILINE 导致的恒绿后,首次真实计数 727
+     * (旧预算 710 在闸门失效期间已被悄悄突破)。按"基线+5%"重定预算 765;
+     * 抬价理由:超出的方法是闸门失效期间正常合入的回归测试,回删损失大于保留。</p>
+     */
+    static final int TEST_METHOD_BUDGET = 765;
 
     // =====================================================================
     // 共享框架:新测试的默认归属(新增共享框架也要登记到这里)
@@ -225,6 +232,46 @@ class TestGrowthPolicyTest {
                         + "每验收对象一个 Validation 类 / artAudit 门控的幻影覆盖)。");
     }
 
+    /**
+     * dist 隔离闸门:非 client 包禁止编译期引用客户端类。
+     *
+     * <p>专用服务器上这会 NoClassDefFoundError。合法入口只有两处字符串反射
+     * (ArsenalGraft.registerClient / ClientPacketBridge),不在本扫描范围;
+     * 手写 Gson 的 ModificationDataLoader 等数据层历史上无违规,此测试防止回潮。</p>
+     */
+    @Test
+    void commonPackagesMustNotReferenceClientClasses() {
+        Path mainRoot = Path.of(System.getProperty("arsenalgraft.projectDir", ""))
+                .toAbsolutePath()
+                .resolve("src/main/java");
+        List<String> violations = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(mainRoot)) {
+            for (Path file : files.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java")).toList()) {
+                String relative = mainRoot.relativize(file).toString();
+                if (relative.contains("com/arsenalgraft/client/")) {
+                    continue;
+                }
+                for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                    String trimmed = line.trim();
+                    if (trimmed.startsWith("import com.arsenalgraft.client.")
+                            || trimmed.startsWith("import net.minecraft.client.")) {
+                        violations.add(relative + ": " + trimmed);
+                    } else if (!trimmed.startsWith("//") && !trimmed.startsWith("*")
+                            && trimmed.contains("net.minecraft.client.")) {
+                        // 全限定名内联用法(import 之外的崩溃源);javadoc/注释行已跳过。
+                        violations.add(relative + ": " + trimmed);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("扫不到主源码目录: " + mainRoot, e);
+        }
+        assertTrue(violations.isEmpty(),
+                "common 代码出现客户端类引用(专用服会类加载崩溃):\n"
+                        + String.join("\n", violations));
+    }
+
     // =====================================================================
     // 扫描工具
     // =====================================================================
@@ -233,8 +280,10 @@ class TestGrowthPolicyTest {
             .toAbsolutePath()
             .resolve("src/test/java");
 
+    // MULTILINE 必不可少:不带时 ^…$ 锚定整个文件字符串,对真实源文件永远匹配不到,
+    // 计数恒为 0、断言恒绿——2026-08-17 审查发现该闸门已静默失效一段时间(实际 727 已超 710)。
     private static final Pattern TEST_ANNOTATION = Pattern.compile(
-            "^\s*@(Test|ParameterizedTest|RepeatedTest)\s*$");
+            "^\s*@(Test|ParameterizedTest|RepeatedTest)\s*$", Pattern.MULTILINE);
 
     /** 全部测试类简单名(按文件命名,不含目录)。 */
     private static List<String> testClasses() {

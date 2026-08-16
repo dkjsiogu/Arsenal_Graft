@@ -66,6 +66,20 @@ public class MechanicalArmWeaponCache {
         playerCaches.clear();
     }
 
+    /** 超过该 tick 数未被读取的条目视为死条目,由 {@link #prune} 清扫。 */
+    private static final long PRUNE_AFTER_TICKS = 600L;
+
+    /**
+     * 清扫长时间未访问的条目(客户端 tick 调用)。
+     *
+     * <p>TTL 到期只是读侧判定失效,条目本身不驱逐——远程玩家退出渲染范围后条目会常驻到断线。
+     * 游戏时间双端同钟,单机集成服的共享表也安全。</p>
+     */
+    public static void prune(long currentTick) {
+        playerCaches.entrySet().removeIf(
+                entry -> currentTick - entry.getValue().createdTick > PRUNE_AFTER_TICKS);
+    }
+
     /**
      * 从改造系统获取武器列表（仅主动武器，用于攻击）
      *

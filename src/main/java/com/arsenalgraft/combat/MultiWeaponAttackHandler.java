@@ -26,6 +26,7 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import com.arsenalgraft.network.WeaponSwingPacket;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;

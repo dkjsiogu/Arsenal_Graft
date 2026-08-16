@@ -164,6 +164,10 @@ public final class EarthVeinDrillSpineBehavior implements OrganBehavior {
     }
 
     /** 玩家登出/重生时清掉其遁地节拍。 */
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("EarthVeinDrillSpineBehavior", EarthVeinDrillSpineBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         LAST_BURROW_TICK.remove(playerId);
     }

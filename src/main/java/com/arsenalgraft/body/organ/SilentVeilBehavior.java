@@ -105,7 +105,11 @@ public final class SilentVeilBehavior implements OrganBehavior {
         write(context.network(), next);
     }
 
-    /** 玩家登出/重生时清掉位移历史,避免快照泄漏。挂在 PlayerBodySignalRuntime.cleanupPlayer 的既有链条上。 */
+    /** 玩家登出/重生时清掉位移历史,避免快照泄漏(经 PlayerCleanupRegistry 派发)。 */
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("SilentVeilBehavior", SilentVeilBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(@Nonnull UUID playerId) {
         SNAPSHOTS.remove(playerId);
     }

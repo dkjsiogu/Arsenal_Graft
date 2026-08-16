@@ -12,6 +12,7 @@ import com.arsenalgraft.body.organ.BodyTickPipeline;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache.WeaponSlotInfo;
+import com.arsenalgraft.network.WeaponSwingPacket;
 import com.arsenalgraft.component.impl.AutoAttackComponent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;

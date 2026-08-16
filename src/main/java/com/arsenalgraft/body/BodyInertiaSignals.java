@@ -24,6 +24,10 @@ public final class BodyInertiaSignals {
      *
      * @param playerId Player UUID.
      */
+    static {
+        PlayerCleanupRegistry.register("BodyInertiaSignals", BodyInertiaSignals::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(@Nonnull UUID playerId) {
         SNAPSHOTS.remove(playerId);
     }

@@ -16,6 +16,7 @@ import com.arsenalgraft.client.renderer.MechanicalArmLayer;
 import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
 import com.arsenalgraft.client.renderer.VoidAspectBookInertia;
 import com.arsenalgraft.client.renderer.VoidAspectLayer;
+import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import com.arsenalgraft.component.VoidAspectAccess;
 import com.arsenalgraft.component.impl.AutoAttackComponent;
 import com.arsenalgraft.component.impl.MagicTargetingComponent;
@@ -93,6 +94,8 @@ public class ClientEventHandler {
             // 远程玩家改造快照随会话失效;不能放进 invalidateLocalCaches,
             // 那条路径在每次收到自己的同步包时也会走,会误清其他玩家的数据。
             RemotePlayerModifications.clear();
+            // 武器缓存是双端共用静态表,单机断线=集成服也在停,清空无损。
+            MechanicalArmWeaponCache.invalidateAll();
             RiftDebugPreviewState.clear();
             VoidAspectBookInertia.clear();
             ArsenalGuidance.resetSession();
@@ -115,6 +118,8 @@ public class ClientEventHandler {
         VoidAspectBookInertia.retainOnly(ACTIVE_PLAYER_IDS);
         MechanicalArmLayer.retainWeaponLists(ACTIVE_PLAYER_IDS);
         RemotePlayerModifications.retain(ACTIVE_PLAYER_UUIDS);
+        // 驱逐退出视野后不再被读取的武器缓存条目(服务端靠登出/重生钩子清理)。
+        com.arsenalgraft.combat.MechanicalArmWeaponCache.prune(mc.level.getGameTime());
         ArsenalGuidance.tick(mc.player);
         com.arsenalgraft.client.guidance.GuidedObjectives.tick(mc.player);
         RiftRitualSoundscape.tick(mc);

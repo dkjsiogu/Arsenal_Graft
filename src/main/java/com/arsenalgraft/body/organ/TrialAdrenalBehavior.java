@@ -111,6 +111,10 @@ public final class TrialAdrenalBehavior implements OrganBehavior {
     }
 
     /** 玩家登出/重生时清掉其试炼节奏。 */
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("TrialAdrenalBehavior", TrialAdrenalBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         RHYTHM.remove(playerId);
     }

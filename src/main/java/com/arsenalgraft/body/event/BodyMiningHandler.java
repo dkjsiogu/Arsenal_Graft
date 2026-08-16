@@ -46,6 +46,10 @@ public final class BodyMiningHandler {
         }
     }
 
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("BodyMiningHandler", BodyMiningHandler::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         processing.remove(playerId);
     }

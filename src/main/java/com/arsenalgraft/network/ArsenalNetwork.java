@@ -1,7 +1,6 @@
 package com.arsenalgraft.network;
 
 import com.arsenalgraft.ArsenalGraft;
-import com.arsenalgraft.combat.WeaponSwingPacket;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;

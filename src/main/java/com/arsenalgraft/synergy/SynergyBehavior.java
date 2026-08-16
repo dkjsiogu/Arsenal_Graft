@@ -82,6 +82,10 @@ public final class SynergyBehavior implements OrganBehavior {
     }
 
     /** 玩家登出/重生时清掉其协同修饰符记录。 */
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("SynergyBehavior", SynergyBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         APPLIED.remove(playerId);
     }

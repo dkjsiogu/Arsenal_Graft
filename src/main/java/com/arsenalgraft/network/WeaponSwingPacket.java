@@ -1,4 +1,4 @@
-package com.arsenalgraft.combat;
+package com.arsenalgraft.network;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.network.ClientPacketBridge;

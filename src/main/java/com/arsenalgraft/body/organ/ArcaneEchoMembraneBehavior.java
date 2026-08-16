@@ -98,6 +98,10 @@ public final class ArcaneEchoMembraneBehavior implements OrganBehavior {
     }
 
     /** 玩家登出/重生时清掉其回响增幅记录。 */
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("ArcaneEchoMembraneBehavior", ArcaneEchoMembraneBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         AMPLIFICATION.remove(playerId);
     }

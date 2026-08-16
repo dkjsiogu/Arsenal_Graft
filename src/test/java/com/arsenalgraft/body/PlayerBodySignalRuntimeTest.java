@@ -16,6 +16,23 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PlayerBodySignalRuntimeTest {
 
     @Test
+    void cleanupPlayerDispatchesThroughCleanupRegistry() {
+        // 自注册清理链:探针回调应随 cleanupPlayer 派发(器官类真实表的清理走同一条链,
+        // 其静态块自注册,SilentVeilBehavior 等已加载类同批生效)。
+        java.util.UUID playerId = java.util.UUID.randomUUID();
+        java.util.concurrent.atomic.AtomicBoolean probeInvoked = new java.util.concurrent.atomic.AtomicBoolean(false);
+        PlayerCleanupRegistry.register("test_probe", id -> {
+            if (id.equals(playerId)) {
+                probeInvoked.set(true);
+            }
+        });
+
+        PlayerBodySignalRuntime.cleanupPlayer(playerId);
+
+        assertTrue(probeInvoked.get(), "注册表探针应随 cleanupPlayer 派发");
+    }
+
+    @Test
     void targetingSignalsRemainWhenExecutorIsMissing() {
         BodySignalNetwork network = new BodySignalNetwork();
 

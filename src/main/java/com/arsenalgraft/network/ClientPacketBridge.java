@@ -1,6 +1,5 @@
 package com.arsenalgraft.network;
 
-import com.arsenalgraft.combat.WeaponSwingPacket;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.loading.FMLEnvironment;
 
