@@ -52,6 +52,7 @@ node tools/mechanical-arm-auto-tune.cjs iterations=900
 仓库内置真实对战平台(不是模拟器):在真实 NeoForge 服务器内创建真实虚拟玩家(ServerPlayer),
 在 256 个虚空竞技场里高并发隔离 1v1,完整日志总线按场记录伤害/施法/信号。
 实测 400 个虚拟玩家(200 场)并发满 TPS。详见 [docs/duel-test-platform.md](docs/duel-test-platform.md)。
+实时 3D 观战页:服务器 `http://127.0.0.1:8123/`(公网需放行 8123,或用 SSH 隧道)。
 
 ```bash
 # 容器(ssh -p 7006 root@<COMBAT_SERVER_HOST>):
