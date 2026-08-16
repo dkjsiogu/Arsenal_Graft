@@ -139,12 +139,24 @@ neoForge {
                 programArguments.addAll '--width', '1600', '--height', '900'
             }
 
-            // 无头观战模式: -Darsenalgraft.watchServer=<COMBAT_SERVER_HOST> 时直接连远程战斗服务器。
+            // 无头观战/战斗模式: -Darsenalgraft.watchServer=<COMBAT_SERVER_HOST> 时直接连远程战斗服务器。
+            // 支持多开压内存: -Darsenalgraft.watchRole=fighter|spectator
+            //                  -Darsenalgraft.watchName=玩家名
+            //                  -Darsenalgraft.gameDir=独立游戏目录
             def watchServer = System.getProperty('arsenalgraft.watchServer', '')
+            def watchRole = System.getProperty('arsenalgraft.watchRole', 'spectator')
+            def watchName = System.getProperty('arsenalgraft.watchName', 'Dev')
+            def watchGameDir = System.getProperty('arsenalgraft.gameDir', 'run')
+            boolean fighter = 'fighter'.equals(watchRole)
+            int watchW = fighter ? 640 : 1280
+            int watchH = fighter ? 360 : 720
+            String watchMem = fighter ? '768M' : '1G'
             if (watchServer != null && !watchServer.isBlank()) {
                 programArguments.addAll '--quickPlayMultiplayer', watchServer + ':25565'
-                programArguments.addAll '--width', '1280', '--height', '720'
-                logger.lifecycle('Arsenal Graft runClient is watching remote server {}', watchServer)
+                programArguments.addAll '--username', watchName
+                programArguments.addAll '--width', String.valueOf(watchW), '--height', String.valueOf(watchH)
+                logger.lifecycle('Arsenal Graft runClient role={} name={} gameDir={} mem={} server={}',
+                        watchRole, watchName, watchGameDir, watchMem, watchServer)
             }
         }
 
