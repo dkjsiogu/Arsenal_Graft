@@ -1,0 +1,48 @@
+{
+  "_comment": "奥术打击桥(魔法→攻击总线):安装后,施法者造成的铁魔法伤害会额外以一次 ATTACK 事件走攻击总线,使冲击超载核心、动能蓄能、怨念脊等攻击侧改造也能在法术命中时执行;同时伤害规则的 amp_multiplier 在攻击方视角把奥术伤害视为 attack 总线。",
+  "slotType": "CHEST",
+  "maxInstallCount": 1,
+  "chipCost": 5,
+  "requirements": [
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 8
+    },
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "requires": [
+    "irons_spellbooks"
+  ],
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 3,
+      "structural_load": 1
+    },
+    "amplifies": {
+      "attack": 0.5,
+      "amplifier": 0.3
+    },
+    "listens": [
+      "cast_request",
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "arcane",
+    "attack_bridge",
+    "iron_link"
+  ]
+}

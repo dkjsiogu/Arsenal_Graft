@@ -15,6 +15,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -417,11 +418,37 @@ public final class BodyRuleContext implements RuleContext {
         if (type == null) {
             return "";
         }
+        // 奥术打击桥:攻击方视角把奥术伤害也认作 attack 总线,让伤害规则里的
+        // amp_multiplier / 未来 event_bus 条件能吃到攻击侧乘区;承伤方仍按 cast 处理。
+        boolean arcaneAsAttack = "arcane".equals(type.getPath())
+                && damage != null && isAttackerContext() && hasActiveTag("attack_bridge");
         return switch (type.getPath()) {
             case "kinetic", "pierce", "flesh" -> "attack";
-            case "arcane" -> "cast";
+            case "arcane" -> arcaneAsAttack ? "attack" : "cast";
             default -> "";
         };
+    }
+
+    /** 当前上下文是否就是造成这次伤害的那具身体(而不是承伤方)。 */
+    private boolean isAttackerContext() {
+        if (damage == null) {
+            return false;
+        }
+        Entity attacker = damage.attacker();
+        if (attacker == null) {
+            return false;
+        }
+        return attacker == body.player() || attacker == body.body();
+    }
+
+    private boolean hasActiveTag(@Nonnull String tag) {
+        String wanted = tag.trim().toLowerCase(Locale.ROOT);
+        for (String installed : activeTags()) {
+            if (installed.equalsIgnoreCase(wanted)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

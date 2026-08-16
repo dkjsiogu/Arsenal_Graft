@@ -596,6 +596,8 @@
   "modification.arsenalgraft.overlimit_echo.desc": "When spell strength inflates past twice the channel capacity, the signature surges exponentially and channels temporarily double, burning arcane pressure",
   "modification.arsenalgraft.impact_overdrive_core": "Impact Overdrive Core",
   "modification.arsenalgraft.impact_overdrive_core.desc": "Endgame transformation: converts multiplier gains and stored impact into real damage, capped at 300 per hit",
+  "modification.arsenalgraft.arcane_attack_bridge": "Arcane Attack Bridge",
+  "modification.arsenalgraft.arcane_attack_bridge.desc": "Magic-to-attack bridge: Iron's spell damage also fires an ATTACK body event, so attack-gated modifications (Impact Overdrive, kinetic stored impact, etc.) execute on spell hits; dealt-side amp_multiplier sees arcane damage as the attack bus",
   "modification.arsenalgraft.kinetic_overdrive": "Kinetic Overdrive",
   "modification.arsenalgraft.kinetic_overdrive.desc": "Highest-rate kinetic amplifier x1.5 — the apex multiplier of melee builds",
   "modification.arsenalgraft.kinetic_loop_coupler": "Kinetic Loop Coupler",

@@ -596,6 +596,8 @@
   "modification.arsenalgraft.overlimit_echo.desc": "施法强度被乘区通胀到通道两倍时,印记指数暴涨、通道临时翻倍,烧奥压持续",
   "modification.arsenalgraft.impact_overdrive_core": "蓄能爆发核心",
   "modification.arsenalgraft.impact_overdrive_core.desc": "终局质变:把乘区增量与蓄能兑现成真实伤害,单发上限 300",
+  "modification.arsenalgraft.arcane_attack_bridge": "奥术打击桥",
+  "modification.arsenalgraft.arcane_attack_bridge.desc": "魔法→攻击总线:施法者造成的铁魔法伤害会额外走一次 ATTACK 事件,让冲击超载核心、动能蓄能等攻击侧改造也能在法术命中时执行;攻击方伤害规则的 amp_multiplier 把奥术伤害视为 attack",
   "modification.arsenalgraft.kinetic_overdrive": "动能超频器",
   "modification.arsenalgraft.kinetic_overdrive.desc": "动能类最高倍率放大器 ×1.5,机械构筑的巅峰乘区",
   "modification.arsenalgraft.kinetic_loop_coupler": "动能环路耦合器",
