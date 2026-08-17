@@ -68,6 +68,11 @@ public class ClientEventHandler {
     private static final Set<Integer> ACTIVE_PLAYER_IDS = new HashSet<>();
     private static final Set<java.util.UUID> ACTIVE_PLAYER_UUIDS = new HashSet<>();
 
+    private static boolean isWatchClient() {
+        String watchServer = System.getProperty("arsenalgraft.watchServer");
+        return watchServer != null && !watchServer.isBlank();
+    }
+
     static void invalidateLocalCaches() {
         cachedAutoAttack = null;
         cachedMagicTargeting = null;
@@ -101,6 +106,11 @@ public class ClientEventHandler {
             ArsenalGuidance.resetSession();
             com.arsenalgraft.client.guidance.GuidedObjectives.resetSession();
             return;
+        }
+
+        // 无头观战端强制隐藏 HUD：F1 在 Xvfb 下不可靠，直接每 tick 锁定 hideGui。
+        if (isWatchClient()) {
+            mc.options.hideGui = true;
         }
 
         MechanicalArmAnimationManager.updateTick(mc.level.getGameTime());
