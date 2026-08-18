@@ -69,9 +69,34 @@ public final class BodyEventDispatcher {
         return event;
     }
 
+    /**
+     * Runs only AMPLIFIER then MODIFIER — no REACTOR — and returns the accumulated multiplier.
+     *
+     * <p>Exists for damage that is delivered outside the body-event buses but must still ride the
+     * player's build multipliers: Iron's {@code SpellDamageEvent} lands long after the CAST event
+     * that produced it (projectile travel), so the spell-damage listener re-fires a CAST event here
+     * purely to collect amplification. REACTOR is deliberately skipped — reactors have side effects
+     * ({@code record_cast} writes arcane pressure) that already ran at real cast time, and running
+     * them again per damage tick would double-count them.</p>
+     *
+     * <p>The event must already be sourced by the caller: the real action (the spell) is what
+     * authorises it, so the load-bearing SOURCE gate has effectively already been satisfied.</p>
+     */
+    @Nonnull
+    public static BodyEvent amplifyOnly(@Nonnull BodyContext context, @Nonnull BodyEvent event) {
+        if (!event.isSourced() || event.isCancelled()) {
+            return event;
+        }
+        runRole(context, event, BodyEventRole.AMPLIFIER);
+        if (event.isCancelled()) {
+            return event;
+        }
+        runRole(context, event, BodyEventRole.MODIFIER);
+        return event;
+    }
+
     private static void runRole(@Nonnull BodyContext context, @Nonnull BodyEvent event,
-                                @Nonnull BodyEventRole role) {
-        for (BodyEventOrgan organ : BodyEventRegistry.forEventRole(event.type(), role)) {
+                                @Nonnull BodyEventRole role) {        for (BodyEventOrgan organ : BodyEventRegistry.forEventRole(event.type(), role)) {
             runGuarded(organ, context, event);
         }
     }

@@ -5,6 +5,7 @@ import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.capability.RemotePlayerModifications;
 import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
+import com.arsenalgraft.client.renderer.ManaShieldLayer;
 import com.arsenalgraft.client.renderer.VoidAspectLayer;
 import com.arsenalgraft.client.rift.ClientRiftRitualState;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
@@ -98,8 +99,19 @@ public final class ClientPayloadHandlers {
         }
     }
 
-    /** 身体信号关键时刻事件 → 战斗浮字 + 音效。 */
+    /** 身体信号关键时刻事件 → 战斗浮字 + 音效 + 护盾渲染。 */
     public static void handleBodySignalEvent(com.arsenalgraft.network.BodySignalEventPacket packet) {
         com.arsenalgraft.client.renderer.CombatFeedbackRenderer.accept(packet.kind(), packet.amount());
+        // 魔力护盾吸收事件 → 更新渲染层状态(所有玩家都能看到受击者的护盾闪烁)
+        if (packet.kind() == com.arsenalgraft.network.BodySignalEventPacket.EventKind.MANA_SHIELD_ABSORB) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null) {
+                net.minecraft.world.entity.Entity entity = mc.level.getEntity(packet.entityId());
+                if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
+                    float ratio = com.arsenalgraft.integration.spell.ManaAccess.ratio(living);
+                    ManaShieldLayer.onAbsorb(living.getUUID(), packet.amount(), ratio);
+                }
+            }
+        }
     }
 }

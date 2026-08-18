@@ -86,4 +86,17 @@ public interface RuleContext {
      * 无伤害上下文时为 false。阶段 3 接上真实 {@code DamageSource} 之后才会有非 false 的返回。
      */
     boolean damageTypeMatches(@Nonnull String typeOrTag);
+
+    /** 玩家当前装备的 Curios 物品数量(非空槽位)。Curios 未加载时返回 0。 */
+    default int curiosEquippedCount() {
+        return 0;
+    }
+
+    /**
+     * 所有已装备 Curios 物品上指定属性的 ADD_VALUE 修饰符总和。
+     * Curios 未加载时返回 0。
+     */
+    default double curiosAttribute(@Nonnull String attributeId) {
+        return 0.0D;
+    }
 }

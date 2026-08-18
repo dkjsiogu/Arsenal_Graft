@@ -226,7 +226,136 @@ def draw_amplifier_chamber(g):
     px(g, 8, 12, MAGIC["accent"])
 
 
-# ---- 奥术:arcane_amplifier 奥术放大器(support:喇叭口 + 声波) ----
+# ---- 奥术:curio_adrenal_socket 饰品肾上腺素插座(actuator:首饰嵌槽 + 电弧脉动) ----
+def draw_curio_adrenal_socket(g):
+    ring_circle(g, 8, 8, 6, MAGIC["body"])
+    ring_circle(g, 8, 8, 4, MAGIC["deep"])
+    fill_diamond(g, 8, 8, 1, MAGIC["energy"])
+    px(g, 8, 2, MAGIC["accent"]), px(g, 8, 14, MAGIC["accent"])
+    px(g, 2, 8, MAGIC["accent"]), px(g, 14, 8, MAGIC["accent"])
+    px(g, 5, 5, MAGIC["energy"]), px(g, 11, 5, MAGIC["energy"])
+    px(g, 5, 11, MAGIC["energy"]), px(g, 11, 11, MAGIC["energy"])
+
+
+# ---- 奥术:resonant_curio_core 共鸣饰品核心(converter:首饰环 + 向心共振) ----
+def draw_resonant_curio_core(g):
+    fill_circle(g, 8, 8, 7, MAGIC["body"])
+    fill_circle(g, 8, 8, 5, MAGIC["deep"])
+    fill_circle(g, 8, 8, 2, MAGIC["energy"])
+    for x, y in [(8, 1), (12, 4), (14, 8), (12, 12), (8, 15), (4, 12), (2, 8), (4, 4)]:
+        px(g, x, y, MAGIC["accent"])
+    px(g, 5, 4, MAGIC["energy"]), px(g, 11, 4, MAGIC["energy"])
+    px(g, 5, 12, MAGIC["energy"]), px(g, 11, 12, MAGIC["energy"])
+
+
+# ---- 奥术:arcane_curio_matrix 奥术饰品织阵(support:网格结点 + 环状编织) ----
+def draw_arcane_curio_matrix(g):
+    for r in (4, 8, 12):
+        fill_rect(g, r - 1, r - 1, 3, 3, MAGIC["body"])
+        fill_rect(g, r, r, 1, 1, MAGIC["energy"])
+    fill_rect(g, 3, 3, 1, 11, MAGIC["body"])
+    fill_rect(g, 13, 3, 1, 11, MAGIC["body"])
+    fill_rect(g, 5, 6, 7, 1, MAGIC["accent"])
+    fill_rect(g, 5, 10, 7, 1, MAGIC["accent"])
+    px(g, 8, 2, MAGIC["energy"]), px(g, 8, 14, MAGIC["energy"])
+
+
+# ---- 奥术:curio_amplifier_socket 饰品放大器座(support:逐渐放大的嵌套环 + 箭头) ----
+def draw_curio_amplifier_socket(g):
+    fill_circle(g, 8, 8, 3, MAGIC["body"])
+    fill_circle(g, 8, 8, 2, MAGIC["deep"])
+    ring_circle(g, 8, 8, 5, MAGIC["accent"])
+    ring_circle(g, 8, 8, 7, MAGIC["body"])
+    chevron_up(g, 8, 4, 1, MAGIC["energy"])
+    chevron_up(g, 8, 2, 2, MAGIC["accent"])
+    px(g, 8, 12, MAGIC["energy"]), px(g, 8, 14, MAGIC["energy"])
+
+
+# ---- 奥术:blood_furnace 生命燃炉(converter:火炉 + 滴血) ----
+def draw_blood_furnace(g):
+    fill_rect(g, 4, 2, 8, 10, MAGIC["body"])
+    fill_rect(g, 4, 2, 8, 2, MAGIC["accent"])
+    fill_rect(g, 5, 4, 6, 6, MAGIC["deep"])
+    fill_diamond(g, 8, 9, 1, MECH["energy"])
+    px(g, 6, 12, BIO["body"]), px(g, 10, 12, BIO["body"])
+    px(g, 7, 13, BIO["energy"]), px(g, 9, 13, BIO["energy"])
+    px(g, 8, 14, BIO["energy"])
+
+
+# ---- 奥术:arcane_blood_pump 蓝血泵(converter:泵体 + 流向箭头) ----
+def draw_arcane_blood_pump(g):
+    fill_rect(g, 3, 3, 10, 5, MAGIC["body"])
+    fill_rect(g, 3, 3, 2, 5, MAGIC["accent"])
+    fill_rect(g, 5, 8, 6, 2, MAGIC["body"])
+    fill_rect(g, 5, 10, 6, 1, MAGIC["accent"])
+    chevron_up(g, 8, 12, 1, MAGIC["energy"])
+    chevron_up(g, 8, 14, 2, MAGIC["energy"])
+
+
+# ---- 奥术:mana_thirst 玛那饥渴(converter:尖牙 + 虹吸弧) ----
+def draw_mana_thirst(g):
+    fill_rect(g, 3, 7, 2, 1, MAGIC["body"])
+    fill_rect(g, 11, 7, 2, 1, MAGIC["body"])
+    fill_rect(g, 5, 5, 6, 5, MAGIC["deep"])
+    fill_diamond(g, 8, 8, 2, MAGIC["body"])
+    fill_rect(g, 8, 5, 1, 3, MAGIC["energy"])
+    px(g, 8, 4, MAGIC["accent"])
+    px(g, 4, 9, MAGIC["energy"]), px(g, 12, 9, MAGIC["energy"])
+
+
+# ---- 奥术:armor_furnace 护甲熔炉(converter:盾形 + 熔炉腔) ----
+def draw_armor_furnace(g):
+    fill_rect(g, 4, 2, 8, 10, MECH["body"])
+    fill_rect(g, 4, 2, 8, 2, MECH["accent"])
+    fill_rect(g, 5, 4, 6, 6, MECH["deep"])
+    fill_diamond(g, 8, 9, 1, MAGIC["energy"])
+    px(g, 8, 4, MAGIC["energy"])
+    ring_circle(g, 8, 12, 3, MAGIC["body"])
+    fill_circle(g, 8, 12, 1, MAGIC["energy"])
+
+
+# ---- 奥术:arcane_blood_ward 蓝血守卫(support:护盾 + 魔力环) ----
+def draw_arcane_blood_ward(g):
+    fill_circle(g, 8, 8, 5, MAGIC["body"])
+    fill_circle(g, 8, 8, 3, MAGIC["deep"])
+    ring_circle(g, 8, 8, 7, MAGIC["accent"])
+    chevron_up(g, 8, 4, 1, MAGIC["energy"])
+    fill_rect(g, 6, 10, 4, 2, MAGIC["accent"])
+    fill_rect(g, 7, 10, 2, 2, MAGIC["energy"])
+# ---- 奥术:spell_feedback_loop 法术反馈环(amplifier:循环箭头环) ----
+def draw_spell_feedback_loop(g):
+    ring_circle(g, 8, 8, 6, MAGIC["accent"])
+    ring_circle(g, 8, 8, 4, MAGIC["body"])
+    fill_circle(g, 8, 8, 2, MAGIC["energy"])
+    px(g, 8, 1, MAGIC["accent"]), px(g, 8, 2, MAGIC["accent"])
+    px(g, 8, 14, MAGIC["accent"]), px(g, 8, 13, MAGIC["accent"])
+    px(g, 1, 8, MAGIC["accent"]), px(g, 2, 8, MAGIC["accent"])
+    px(g, 14, 8, MAGIC["accent"]), px(g, 13, 8, MAGIC["accent"])
+# ---- 奥术:spell_thief 法术窃贼(converter:钩爪+吸管) ----
+def draw_spell_thief(g):
+    fill_rect(g, 3, 2, 3, 5, MAGIC["body"])
+    fill_rect(g, 5, 2, 2, 3, MAGIC["accent"])
+    px(g, 8, 5, MAGIC["energy"]), px(g, 9, 5, MAGIC["energy"]), px(g, 10, 5, MAGIC["energy"])
+    px(g, 10, 6, MAGIC["energy"]), px(g, 10, 7, MAGIC["energy"])
+    px(g, 11, 7, MAGIC["energy"]), px(g, 11, 8, MAGIC["energy"])
+    fill_rect(g, 11, 8, 4, 2, MAGIC["body"])
+    fill_diamond(g, 14, 9, 2, MAGIC["energy"])
+# ---- 奥术:mana_overload 法力过载(amplifier:爆裂星) ----
+def draw_mana_overload(g):
+    fill_circle(g, 8, 8, 5, MAGIC["body"])
+    fill_circle(g, 8, 8, 3, MAGIC["deep"])
+    for dx, dy in [(0, -5), (0, 5), (-5, 0), (5, 0), (-3, -3), (3, -3), (-3, 3), (3, 3)]:
+        px(g, 8 + dx, 8 + dy, MAGIC["energy"])
+    fill_circle(g, 8, 8, 1, MAGIC["accent"])
+# ---- 奥术:arcane_shield 奥术护盾(support:盾牌+魔力环) ----
+def draw_arcane_shield(g):
+    fill_rect(g, 4, 3, 8, 10, MAGIC["body"])
+    fill_rect(g, 5, 4, 6, 8, MAGIC["deep"])
+    ring_circle(g, 8, 8, 7, MAGIC["accent"])
+    px(g, 7, 6, MAGIC["energy"]), px(g, 9, 6, MAGIC["energy"])
+    px(g, 8, 7, MAGIC["energy"]), px(g, 7, 8, MAGIC["energy"])
+    px(g, 9, 8, MAGIC["energy"]), px(g, 8, 9, MAGIC["energy"])
+    px(g, 8, 10, MAGIC["energy"])
 def draw_arcane_amplifier(g):
     fill_rect(g, 2, 6, 2, 4, MAGIC["body"])
     fill_rect(g, 4, 5, 3, 6, MAGIC["body"])
@@ -1278,8 +1407,17 @@ DRAWS = {
     "bulwark_core": draw_bulwark_core,
     "chain_arc_coil": draw_chain_arc_coil,
     "cascade_lens": draw_cascade_lens,
+    "arcane_blood_pump": draw_arcane_blood_pump,
+    "arcane_blood_ward": draw_arcane_blood_ward,
+    "armor_furnace": draw_armor_furnace,
+    "blood_furnace": draw_blood_furnace,
+    "mana_thirst": draw_mana_thirst,
     "chemical_liver_lobe": draw_chemical_liver_lobe,
     "cryo_halo": draw_cryo_halo,
+    "curio_adrenal_socket": draw_curio_adrenal_socket,
+    "curio_amplifier_socket": draw_curio_amplifier_socket,
+    "arcane_curio_matrix": draw_arcane_curio_matrix,
+    "resonant_curio_core": draw_resonant_curio_core,
     "death_bloom_spore": draw_death_bloom_spore,
     "earth_vein_drill_spine": draw_earth_vein_drill_spine,
     "echo_cartography_eye": draw_echo_cartography_eye,
@@ -1338,6 +1476,10 @@ DRAWS = {
     "venom_drip_gland": draw_venom_drip_gland,
     "wing_membrane_scapula": draw_wing_membrane_scapula,
     "wound_opener": draw_wound_opener,
+    "spell_feedback_loop": draw_spell_feedback_loop,
+    "spell_thief": draw_spell_thief,
+    "mana_overload": draw_mana_overload,
+    "arcane_shield": draw_arcane_shield,
 }
 
 

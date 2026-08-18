@@ -61,6 +61,12 @@ public final class CombatFeedbackRenderer {
                 color = 0xFFD8B45A;
                 sound = SoundEvents.IRON_GOLEM_ATTACK;
             }
+            case MANA_SHIELD_ABSORB -> {
+                text = Component.translatable("feedback.arsenalgraft.mana_shield",
+                        Math.round(amount)).getString();
+                color = 0xFFAA66FF;
+                sound = SoundEvents.AMETHYST_BLOCK_CHIME;
+            }
             default -> {
                 return;
             }

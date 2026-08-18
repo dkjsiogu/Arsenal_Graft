@@ -55,6 +55,7 @@ final class BuiltinEffects {
         registerBodyEffects();
         registerDamageEffects();
         registerCombatEffects();
+        registerManaEffects();
     }
 
     // ==================== 战斗领域效果 ====================
@@ -120,6 +121,157 @@ final class BuiltinEffects {
                 PlayerBodySignalRuntime.logSnapshot(context.player(), "inertial_flywheel_move");
             }
         });
+    }
+
+    // ==================== 法力效果 ====================
+
+    /**
+     * {@code consume_mana} —— 消耗当前法力,返回实际消耗量(不足额时按剩余量部分扣除)。
+     * 用法: {@code {"consume_mana": <表达式>}}。
+     * 法力不足时效果按比例缩水,不会全有或全无。
+     * Iron's 缺失时静默跳过。
+     */
+    private static void registerManaEffects() {
+        RuleRegistries.registerEffect("consume_mana", (arg, frame) -> {
+            RuleValue amount = RuleParser.parseValue(arg, frame);
+            return context -> {
+                var entity = context.entity();
+                if (entity == null) return;
+                com.arsenalgraft.integration.spell.ManaAccess.consume(entity, (float) amount.eval(context));
+            };
+        });
+
+        RuleRegistries.registerEffect("restore_mana", (arg, frame) -> {
+            RuleValue amount = RuleParser.parseValue(arg, frame);
+            return context -> {
+                var entity = context.entity();
+                if (entity == null) return;
+                com.arsenalgraft.integration.spell.ManaAccess.restore(entity, (float) amount.eval(context));
+            };
+        });
+
+        registerManaCompositeEffects();
+    }
+
+    /**
+     * 法力复合原语——**原子的**"读法力 → 扣法力 → 按实扣量兑现"。
+     *
+     * <p>为什么不让数据包用 {@code consume_mana} + {@code scale_damage} 自己拼:这正是
+     * {@code burst_signal} 当初存在的理由——读-花-兑现拆成三个效果后,兑现量读的是**扣款前**
+     * 的法力,法力不足时就会出现"没扣够却按满额兑现"。原子原语让兑现量严格等于实际扣款量,
+     * 求值顺序不再是数据包作者要操心的事。</p>
+     */
+    private static void registerManaCompositeEffects() {
+        // 法力护盾:受击时烧蓝抵伤。比例上限决定强度天花板,法力池决定能撑多久——
+        // 蓝空了就真的裸奔,这是它与"无条件减伤"的根本区别。
+        RuleRegistries.registerEffect("mana_shield", (arg, frame) -> {
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            RuleValue absorbPerMana = RuleParser.requireValue(json, "absorb_per_mana", frame);
+            RuleValue maxAbsorbRatio = RuleParser.requireValue(json, "max_absorb_ratio", frame);
+            return context -> {
+                RuleDamage damage = context.damage();
+                LivingEntity entity = context.entity();
+                if (damage == null || entity == null) {
+                    return;
+                }
+                double incoming = damage.amount();
+                double rate = absorbPerMana.eval(context);
+                double ratio = Math.max(0.0D, Math.min(1.0D, maxAbsorbRatio.eval(context)));
+                if (incoming <= 0.0D || rate <= 0.0D || ratio <= 0.0D) {
+                    return;
+                }
+                // 想挡的量 → 换算成需要的法力 → 实际只能扣到多少 → 按实扣量折回吸收量。
+                double wantedAbsorb = incoming * ratio;
+                float neededMana = (float) (wantedAbsorb / rate);
+                float spent = com.arsenalgraft.integration.spell.ManaAccess.consume(entity, neededMana);
+                if (spent <= 0.0F) {
+                    return;
+                }
+                double absorbed = Math.min(wantedAbsorb, spent * rate);
+                damage.setAmount((float) Math.max(0.0D, incoming - absorbed));
+                // 通知所有追踪者:护盾吸收事件 → 客户端渲染层闪烁 + 浮字 + 音效。
+                // 广播给所有能看到这个实体的玩家,不只被打的那个。
+                if (context.entity() instanceof net.minecraft.server.level.ServerPlayer sp) {
+                    com.arsenalgraft.network.BodySignalEventPacket.broadcast(sp,
+                            com.arsenalgraft.network.BodySignalEventPacket.EventKind.MANA_SHIELD_ABSORB,
+                            (float) absorbed);
+                }
+            };
+        });
+
+        // 超载施法:把法力当这一发的赌注。烧掉池子的百分之多少,就给多少倍率
+        // (payout 写成 {"self":"max_mana"} 时:满池梭哈 = ×2,自带尺度无关性)。
+        RuleRegistries.registerEffect("overcast", (arg, frame) -> {
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            RuleValue manaAmount = RuleParser.requireValue(json, "mana", frame);
+            RuleValue payout = RuleParser.requireValue(json, "payout", frame);
+            RuleValue reserveRatio = json.has("reserve")
+                    ? RuleParser.requireValue(json, "reserve", frame)
+                    : null;
+            return context -> {
+                BodyEvent event = context.rawEvent();
+                LivingEntity entity = context.entity();
+                if (event == null || entity == null) {
+                    return;
+                }
+                double perUnit = payout.eval(context);
+                if (perUnit <= 0.0D) {
+                    return;
+                }
+                double wanted = spendableMana(context, entity, manaAmount, reserveRatio);
+                if (wanted <= 0.0D) {
+                    return;
+                }
+                float spent = com.arsenalgraft.integration.spell.ManaAccess.consume(entity, (float) wanted);
+                if (spent <= 0.0F) {
+                    return;
+                }
+                event.multiply(1.0D + spent / perUnit);
+            };
+        });
+
+        // 法力灼烧:{@code overcast} 的伤害挂载点版本——近战/规则伤害侧的法力出口。
+        // 与超载共用同一池法力,所以"烧在法术上还是烧在拳头上"成为实时取舍。
+        RuleRegistries.registerEffect("mana_burn", (arg, frame) -> {
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            RuleValue manaAmount = RuleParser.requireValue(json, "mana", frame);
+            RuleValue payout = RuleParser.requireValue(json, "payout", frame);
+            RuleValue reserveRatio = json.has("reserve")
+                    ? RuleParser.requireValue(json, "reserve", frame)
+                    : null;
+            return context -> {
+                RuleDamage damage = context.damage();
+                LivingEntity entity = context.entity();
+                if (damage == null || entity == null || damage.amount() <= 0.0F) {
+                    return;
+                }
+                double perUnit = payout.eval(context);
+                if (perUnit <= 0.0D) {
+                    return;
+                }
+                double wanted = spendableMana(context, entity, manaAmount, reserveRatio);
+                if (wanted <= 0.0D) {
+                    return;
+                }
+                float spent = com.arsenalgraft.integration.spell.ManaAccess.consume(entity, (float) wanted);
+                if (spent <= 0.0F) {
+                    return;
+                }
+                damage.setAmount((float) (damage.amount() * (1.0D + spent / perUnit)));
+            };
+        });
+    }
+
+    /** 本次想烧多少法力:表达式给出的期望量,再被"留底比例"截断(留底防止超载把施法本身饿死)。 */
+    private static double spendableMana(@Nonnull RuleContext context, @Nonnull LivingEntity entity,
+                                        @Nonnull RuleValue manaAmount, @Nullable RuleValue reserveRatio) {
+        double wanted = manaAmount.eval(context);
+        if (reserveRatio == null) {
+            return wanted;
+        }
+        double reserve = Math.max(0.0D, Math.min(1.0D, reserveRatio.eval(context)))
+                * com.arsenalgraft.integration.spell.ManaAccess.max(entity);
+        return Math.min(wanted, com.arsenalgraft.integration.spell.ManaAccess.current(entity) - reserve);
     }
 
     // ==================== 事件强度 ====================

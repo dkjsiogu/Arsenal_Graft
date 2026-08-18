@@ -1,0 +1,78 @@
+{
+  "_comment": "法术反馈环:施法压力越大,下一发越猛。每点 arcane_pressure(排除 body_load 安装负荷基线)放大 0.5% 施法强度,上限 2x。这条规则以前是空气件——CAST 总线的规则乘区进不了法术真实伤害(SpellDamageAmplifier 只读 body.amplifies 静态数据);现在法术伤害改走事件管线后它真的生效了,所以上限从 5x 下调到 2x,避免一个从未验证过的乘区突然叠进指数链。",
+  "slotType": "HAND",
+  "maxInstallCount": 1,
+  "chipCost": 5,
+  "requirements": [
+    {
+      "item": "minecraft:echo_shard",
+      "count": 4
+    },
+    {
+      "item": "minecraft:amethyst_block",
+      "count": 2
+    },
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "amplifier",
+    "resources": {
+      "arcane_stability": 2,
+      "neural_capacity": 1
+    },
+    "amplifies": {
+      "cast": 0.3
+    },
+    "listens": [
+      "cast_request",
+      "arcane_pressure"
+    ],
+    "outputs": [
+      "arcane_pressure"
+    ]
+  },
+  "tags": [
+    "arcane",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "bus": "cast",
+        "role": "amplifier"
+      },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  {
+                    "mul": [
+                      {
+                        "signal": {
+                          "id": "arcane_pressure",
+                          "excludeSource": "body_load"
+                        }
+                      },
+                      0.005
+                    ]
+                  }
+                ]
+              },
+              "min": 1,
+              "max": 2
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

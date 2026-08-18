@@ -253,6 +253,48 @@ class BodyCastDefendEventTest {
         assertFalse(net.has(BodySignal.STORED_IMPACT));
     }
 
+    /**
+     * 法术伤害的放大路径:{@code SpellDamageAmplifier} 在 Iron's 的 SpellDamageEvent 上补发一个
+     * CAST 事件收乘区。它必须跑 AMPLIFIER(否则规则写的施法放大器——超载施法、法力过载、
+     * 反馈环——对法术真实伤害完全无效,这正是修复前的状态:那条路只读 body.amplifies 静态数据),
+     * 但必须跳过 REACTOR(record_cast 的奥压已在真实施法时记过一次,每次伤害再记就把奥压
+     * 刷成了"命中次数"的函数)。
+     */
+    @Test
+    void amplifyOnlyRunsAmplifiersButSkipsReactors() {
+        BodyEventOrgans.bootstrap();
+        com.arsenalgraft.support.SharedRuleTestSupport.loadShippedRules();
+        BodySignalNetwork net = new BodySignalNetwork();
+        BodyContext ctx = BodyContext.detached(net, List.of(voidAspect()));
+
+        AtomicInteger reactorRuns = new AtomicInteger();
+        BodyEventRegistry.register(organ(BodyEventType.CAST, BodyEventRole.AMPLIFIER, 500,
+                (c, e) -> e.multiply(3.0D)));
+        BodyEventRegistry.register(organ(BodyEventType.CAST, BodyEventRole.REACTOR, 500,
+                (c, e) -> reactorRuns.incrementAndGet()));
+
+        BodyEvent event = new BodyEvent(BodyEventType.CAST, BodySourceArchetype.CONDUIT,
+                BodyRoute.MAGIC, 1000.0D, null);
+        event.markSourced();
+        BodyEventDispatcher.amplifyOnly(ctx, event);
+
+        assertEquals(3.0D, event.multiplier(), 0.0001D, "AMPLIFIER 必须跑到,否则法术乘区丢失");
+        assertEquals(0, reactorRuns.get(), "REACTOR 必须跳过,否则奥压按命中次数重复记账");
+    }
+
+    @Test
+    void amplifyOnlyStaysLoadBearingWhenUnsourced() {
+        BodyEventOrgans.bootstrap();
+        BodySignalNetwork net = new BodySignalNetwork();
+        BodyContext ctx = BodyContext.detached(net, List.of());
+
+        BodyEvent event = new BodyEvent(BodyEventType.CAST, BodySourceArchetype.CONDUIT,
+                BodyRoute.MAGIC, 1000.0D, null);
+        BodyEventDispatcher.amplifyOnly(ctx, event); // 没 markSourced
+
+        assertEquals(1.0D, event.multiplier(), 0.0001D, "未授权的事件不该被放大");
+    }
+
     private static BodyEventOrgan organ(BodyEventType type, BodyEventRole role, int priority,
                                         BiConsumer<BodyContext, BodyEvent> action) {
         return new BodyEventOrgan() {

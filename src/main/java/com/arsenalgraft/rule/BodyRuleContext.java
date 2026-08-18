@@ -11,6 +11,8 @@ import com.arsenalgraft.body.event.BodyEventFlag;
 import com.arsenalgraft.body.organ.BodyContext;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.integration.curios.CuriosCompat;
+import com.arsenalgraft.integration.spell.ManaAccess;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
@@ -236,6 +238,9 @@ public final class BodyRuleContext implements RuleContext {
             case ARMOR -> entity == null ? 0.0D : entity.getArmorValue();
             case ABSORPTION -> entity == null ? 0.0D : entity.getAbsorptionAmount();
             case FOOD -> player() == null ? 0.0D : player().getFoodData().getFoodLevel();
+            case MANA -> ManaAccess.current(entity);
+            case MAX_MANA -> ManaAccess.max(entity);
+            case MANA_RATIO -> ManaAccess.ratio(entity);
             case POS_Y -> entity == null ? 0.0D : entity.getY();
             case ORGAN_COUNT -> build().organCount();
         };
@@ -467,5 +472,19 @@ public final class BodyRuleContext implements RuleContext {
     @Override
     public boolean damageTypeMatches(@Nonnull String typeOrTag) {
         return damage != null && damage.typeMatches(typeOrTag);
+    }
+
+    // ==================== Curios 值表达式 ====================
+
+    @Override
+    public int curiosEquippedCount() {
+        LivingEntity entity = entity();
+        return entity == null ? 0 : CuriosCompat.countEquipped(entity);
+    }
+
+    @Override
+    public double curiosAttribute(@Nonnull String attributeId) {
+        LivingEntity entity = entity();
+        return entity == null ? 0.0D : CuriosCompat.sumAttribute(entity, attributeId);
     }
 }

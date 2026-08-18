@@ -1,0 +1,74 @@
+{
+  "_comment": "奥术护盾:受击时烧掉当前法力抵消伤害。比例上限决定它最多挡掉一击的多少,法力池决定它能挡多久——蓝空了就真的裸奔。与旧实现是两个东西:旧版读 max_mana 算出一个恒等于 min 钳位的减伤(法师 5 万蓝时永久 90% 减伤),而且一点法力都不花。兑换率挂在 vitality_multiplier 上,所以它随指数律阶梯一起长,不会在后期变成白板。",
+  "slotType": "FEET",
+  "maxInstallCount": 1,
+  "chipCost": 5,
+  "requirements": [
+    {
+      "item": "minecraft:echo_shard",
+      "count": 3
+    },
+    {
+      "item": "minecraft:diamond_block",
+      "count": 2
+    },
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 3,
+      "structural_load": 1
+    },
+    "listens": [
+      "incoming_projectile",
+      "incoming_attack"
+    ],
+    "outputs": [
+      "arcane_pressure"
+    ]
+  },
+  "tags": [
+    "arcane",
+    "defensive"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "self": "mana",
+        ">": 0
+      },
+      "then": [
+        {
+          "mana_shield": {
+            "absorb_per_mana": {
+              "mul": [
+                {
+                  "vitality_multiplier": {}
+                },
+                0.5
+              ]
+            },
+            "max_absorb_ratio": 0.5
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "arcane_pressure",
+            "amount": 1,
+            "source": "arcane_shield"
+          }
+        }
+      ]
+    }
+  ]
+}

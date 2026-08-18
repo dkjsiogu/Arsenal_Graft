@@ -3,24 +3,24 @@ package com.arsenalgraft.integration.spell;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.body.event.BodyAttackEvents;
 import com.arsenalgraft.body.event.BodyEvent;
+import com.arsenalgraft.body.event.BodyEventDispatcher;
+import com.arsenalgraft.body.event.BodyEventType;
+import com.arsenalgraft.body.event.BodySourceArchetype;
 import com.arsenalgraft.body.organ.BodyTickPipeline;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
-import com.arsenalgraft.combat.CombatAmplifiers;
-import com.arsenalgraft.rule.BuildIndex;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.neoforged.bus.api.Event;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.lang.reflect.Method;
-import java.util.List;
 
 /**
  * 铁魔法伤害 × 改造放大器联动。
@@ -75,23 +75,21 @@ public final class SpellDamageAmplifier {
                     }
                     var body = BodyTickPipeline.contextFor(player);
                     boolean attackBridge = hasAttackBridge(player);
-                    double multiplier = CombatAmplifiers.multiplierFor(
-                            new BuildIndex(body.profiles(), List.of()), "cast", "magic");
-                    double attackMultiplier = 1.0D;
-                    // 奥术打击桥:法术伤害同时按 attack 总线吃攻击侧放大器,再叠乘回 CAST 乘区。
+                    float amount = (float) getAmount.invoke(event);
+                    // CAST 乘区经**规则管线**取得,而不是直接问 CombatAmplifiers。
+                    // 差别是承重的:直接问只拿得到 body.amplifies 的静态数据,拿不到规则里
+                    // multiply_event 写的动态乘区(超载施法、法力过载、反馈环全在那一侧)。
+                    // 走事件后两者合流——静态部分由 arsenal_rules/amplifier_pass.json 的
+                    // amp_multiplier 供给,与旧的直接调用同一个 CombatAmplifiers,数值等价。
+                    double multiplier = castMultiplier(body, target, amount);
                     if (attackBridge) {
-                        attackMultiplier = CombatAmplifiers.multiplierFor(
-                                new BuildIndex(body.profiles(), List.of()), "attack", "magic");
-                        multiplier *= attackMultiplier;
+                        // 奥术打击桥:法术伤害同时按 attack 总线吃攻击侧放大器,再叠乘回 CAST 乘区。
+                        multiplier *= fireAttackBridge(player, target);
                     }
                     if (multiplier > 1.0D) {
-                        float amount = (float) getAmount.invoke(event);
                         float amplified = (float) Math.min(MAX_SPELL_DAMAGE,
                                 amount * multiplier + (multiplier - 1.0D) * DAMAGE_PER_MAGNITUDE);
                         setAmount.invoke(event, amplified);
-                    }
-                    if (attackBridge) {
-                        fireAttackBridge(player, target);
                     }
                 } catch (ReflectiveOperationException e) {
                     ArsenalGraft.LOGGER.warn("[ironLink] 法术伤害放大器跳过本次事件: {}", e.toString());
@@ -104,12 +102,37 @@ public final class SpellDamageAmplifier {
     }
 
     /**
+     * 这一发法术的 CAST 乘区:补发一个 CAST 事件,只跑 AMPLIFIER/MODIFIER 收乘区。
+     *
+     * <p>magnitude 用真实法术伤害而不是"施法通道数",这样规则里读 {@code {"event":"magnitude"}}
+     * 的条件在法术侧有意义。REACTOR 不跑——{@code record_cast} 的奥压已经在真实施法时记过一次,
+     * 每次伤害再记一次会把奥压刷成伤害次数的函数。</p>
+     */
+    private static double castMultiplier(com.arsenalgraft.body.organ.BodyContext body,
+                                         LivingEntity target, float amount) {
+        BodyEvent event = new BodyEvent(BodyEventType.CAST, BodySourceArchetype.CONDUIT,
+                BodyRoute.MAGIC, amount, PlayerBodySignalRuntime.subject(target));
+        // 真实法术就是这次事件的授权源:法术已经打出去了,不需要再找 SOURCE 器官批准。
+        event.markSourced();
+        BodyEventDispatcher.amplifyOnly(body, event);
+        if (amount <= 0.0F) {
+            return event.multiplier();
+        }
+        // totalMagnitude = (magnitude + bonus) × multiplier,magnitude 就是本次伤害,
+        // 所以除回去同时收下 multiply_event 的乘区与 add_bonus 的加成,两种放大器写法都算数。
+        return Math.max(1.0D, event.totalMagnitude() / amount);
+    }
+
+    /**
      * 奥术打击桥:把一次法术命中额外投到 ATTACK 总线上,让攻击侧改造(蓄能爆发核心、
      * 动能蓄能/超频、怨念脊等)也能在法术命中时执行。
+     *
+     * @return 攻击侧累积的乘区,叠乘回法术伤害(旧实现单独问 CombatAmplifiers 拿静态值,
+     *         现在与 CAST 侧一样从事件里读,规则写的攻击放大器同样算数)。
      */
-    private static void fireAttackBridge(ServerPlayer player, LivingEntity target) {
+    private static double fireAttackBridge(ServerPlayer player, LivingEntity target) {
         if (player == null || target == null || !target.isAlive() || player.isDeadOrDying()) {
-            return;
+            return 1.0D;
         }
         try {
             var body = BodyTickPipeline.contextFor(player);
@@ -120,8 +143,10 @@ public final class SpellDamageAmplifier {
                 event.markSourced();
             }
             BodyAttackEvents.resolve(body, event, 1, true);
+            return event.multiplier();
         } catch (Exception e) {
             ArsenalGraft.LOGGER.warn("[ironLink] 奥术打击桥附加攻击事件失败: {}", e.toString());
+            return 1.0D;
         }
     }
 

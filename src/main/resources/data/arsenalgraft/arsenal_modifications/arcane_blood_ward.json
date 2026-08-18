@@ -1,0 +1,100 @@
+{
+  "_comment": "蓝血守卫:危急时把法力烧成血肉。只在生命低于 35% 时启动,每 tick 扣掉最大法力的 2% 换成治疗——烧光全池约回三成血,然后必须脱战等回蓝。这是身体读自己状态自动兑现的形状(与血泵心室同款):玩家不管条,构筑决定它在不在,姿态决定它救不救得回来。旧版的注释写'最大魔力的 10% 转生命上限',实现却是 organ_count × 5000 —— 修反馈环时换了公式没改注释,两边完全对不上;而且它抬的是生命上限,不消耗任何东西。",
+  "slotType": "HAND",
+  "maxInstallCount": 1,
+  "chipCost": 5,
+  "requirements": [
+    {
+      "item": "minecraft:echo_shard",
+      "count": 4
+    },
+    {
+      "item": "minecraft:diamond_block",
+      "count": 2
+    },
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 3,
+      "metabolic_load": 2
+    },
+    "listens": [
+      "arcane_pressure"
+    ],
+    "outputs": [
+      "arcane_pressure"
+    ]
+  },
+  "tags": [
+    "arcane",
+    "defensive",
+    "sustain"
+  ],
+  "rules": [
+    {
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "all": [
+          {
+            "self": "health_ratio",
+            "<": 0.35
+          },
+          {
+            "self": "mana",
+            ">=": {
+              "mul": [
+                {
+                  "self": "max_mana"
+                },
+                0.02
+              ]
+            }
+          }
+        ]
+      },
+      "then": [
+        {
+          "consume_mana": {
+            "mul": [
+              {
+                "self": "max_mana"
+              },
+              0.02
+            ]
+          }
+        },
+        {
+          "heal": {
+            "mul": [
+              {
+                "self": "max_mana"
+              },
+              0.02,
+              {
+                "vitality_multiplier": {}
+              },
+              0.6
+            ]
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "arcane_pressure",
+            "amount": 3,
+            "source": "arcane_blood_ward"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -3,6 +3,7 @@ package com.arsenalgraft.rule;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.combat.CombatAmplifiers;
 import com.arsenalgraft.combat.CombatTuning;
+import com.arsenalgraft.integration.curios.CuriosCompat;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -30,6 +31,7 @@ final class BuiltinValues {
         registerBodyReads();
         registerEffectReads();
         registerVitality();
+        registerCurios();
         registerCount();
         registerAmplifier();
         registerArithmetic();
@@ -157,6 +159,36 @@ final class BuiltinValues {
                 victim = "victim".equalsIgnoreCase(target.trim());
             }
             return context -> victim ? context.victimEffect(id) : context.effect(id);
+        });
+    }
+
+    // ==================== Curios 读数 ====================
+
+    /**
+     * {@code curios} —— 玩家装备的 Curios 首饰数量与属性。
+     * <pre>
+     * {"curios": "equipped_count"}                     // 已装备 Curios 数量
+     * {"curios": {"attribute": "irons_spellbooks:spell_power"}}  // 所有 Curios 上某属性的总和
+     * </pre>
+     * Curios 未加载时均返回 0。
+     */
+    private static void registerCurios() {
+        RuleRegistries.registerValue("curios", (arg, frame) -> {
+            if (arg.isJsonPrimitive() && arg.getAsJsonPrimitive().isString()) {
+                String id = arg.getAsString().trim().toLowerCase(Locale.ROOT);
+                if (!"equipped_count".equals(id)) {
+                    throw frame.fail("未知 curios 读数 '" + id
+                            + "',可用: equipped_count; "
+                            + "属性查询请写成 {\"attribute\": \"irons_spellbooks:spell_power\"}");
+                }
+                return context -> context.curiosEquippedCount();
+            }
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            if (!json.has("attribute")) {
+                throw frame.fail("curios 对象必须有 attribute 字段");
+            }
+            String attributeId = RuleParser.getString(json, "attribute", frame);
+            return context -> context.curiosAttribute(attributeId);
         });
     }
 

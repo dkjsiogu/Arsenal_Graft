@@ -1,0 +1,68 @@
+{
+  "_comment": "饰品魔力织阵:你每装一件 Curios 首饰,最大魔力 +10。通过每 tick 刷新 atribyte 实现,Curos 未加载时 = 0。",
+  "slotType": "BACK",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:diamond",
+      "count": 2
+    },
+    {
+      "item": "minecraft:lapis_block",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "late",
+    "role": "support",
+    "resources": {
+      "arcane_stability": 1,
+      "neural_capacity": 1
+    },
+    "listens": [
+      "arcane_pressure"
+    ],
+    "outputs": []
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "irons_spellbooks:max_mana": {
+          "amount": 0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "arcane",
+    "sustain"
+  ],
+  "rules": [
+    {
+      "when": {
+        "tick": "sense"
+      },
+      "then": [
+        {
+          "attribute": {
+            "id": "irons_spellbooks:max_mana",
+            "amount": {
+              "mul": [
+                {
+                  "curios": "equipped_count"
+                },
+                10
+              ]
+            },
+            "operation": "add_value"
+          }
+        }
+      ]
+    }
+  ]
+}

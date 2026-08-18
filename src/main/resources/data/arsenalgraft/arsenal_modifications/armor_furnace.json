@@ -1,0 +1,79 @@
+{
+  "_comment": "护甲熔炉:铁甲也是施法燃料。每 tick 把护甲值 × 0.05 转成法术强度,上限 +20。兑现率是重调过的:Iron's 的 spell_power 是百分比属性,默认 1.0、**注册表硬钳在 100**,旧版的 armor × 0.5 上限 5000 会让任何 200 护甲以上的构筑瞬间顶满,曲线整段退化成常数。现在 400 护甲才吃满 +20,重甲法师的每一点护甲都还在换东西。",
+  "slotType": "BACK",
+  "maxInstallCount": 1,
+  "chipCost": 5,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_block",
+      "count": 1
+    },
+    {
+      "item": "minecraft:amethyst_block",
+      "count": 2
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 2,
+      "structural_load": 3
+    },
+    "listens": [
+      "cast_request"
+    ],
+    "outputs": []
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "irons_spellbooks:spell_power": {
+          "amount": 0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "arcane",
+    "defensive"
+  ],
+  "rules": [
+    {
+      "when": {
+        "tick": "sense"
+      },
+      "then": [
+        {
+          "attribute": {
+            "id": "irons_spellbooks:spell_power",
+            "amount": {
+              "clamp": {
+                "value": {
+                  "mul": [
+                    {
+                      "attribute": "minecraft:armor"
+                    },
+                    0.05
+                  ]
+                },
+                "min": 0,
+                "max": 20
+              }
+            },
+            "operation": "add_value",
+            "durationTicks": 2
+          }
+        }
+      ]
+    }
+  ]
+}

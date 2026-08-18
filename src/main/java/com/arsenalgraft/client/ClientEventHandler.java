@@ -14,6 +14,7 @@ import com.arsenalgraft.client.renderer.MechanicalArmDebug;
 import com.arsenalgraft.client.renderer.MechanicalArmInertia;
 import com.arsenalgraft.client.renderer.MechanicalArmLayer;
 import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
+import com.arsenalgraft.client.renderer.ManaShieldLayer;
 import com.arsenalgraft.client.renderer.VoidAspectBookInertia;
 import com.arsenalgraft.client.renderer.VoidAspectLayer;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
@@ -89,6 +90,7 @@ public class ClientEventHandler {
         MechanicalArmInertia.clearAll();
         MechanicalArmAnimationManager.clearAll();
         MechanicalArmLayer.clearWeaponListCache();
+        ManaShieldLayer.clear();
     }
 
     @SubscribeEvent
@@ -133,6 +135,7 @@ public class ClientEventHandler {
         ArsenalGuidance.tick(mc.player);
         com.arsenalgraft.client.guidance.GuidedObjectives.tick(mc.player);
         RiftRitualSoundscape.tick(mc);
+        ManaShieldLayer.tick();
 
         if (mc.screen != null) {
             handleAttackReleaseOnly(mc);

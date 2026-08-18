@@ -599,6 +599,99 @@ class TemplateRuleScenarioTest {
                 .get(0).getAsJsonObject().get("scale_damage").getAsDouble());
     }
 
+    // =====================================================================
+    // 法力流量层:魔法路线的强度货币
+    //
+    // 这一组锁的是一个**类**的回归,而不是单个模板的数值:法力类改造历来读
+    // `irons_spellbooks:max_mana`(上限,一个静态属性)却在注释里声称读"当前魔力",
+    // 于是转换退化成 `属性A × 常数 → 属性B`——永不枯竭、无时序、无取舍。
+    // 下面每条测试都盯着"这件改造有没有真的花掉当前法力"。
+    // =====================================================================
+
+    @Test
+    void arcaneShieldSpendsManaInsteadOfFlatMitigation() {
+        JsonObject rule = firstRule("arcane_shield");
+        assertEquals("taken", rule.getAsJsonObject("when").get("damage").getAsString());
+
+        // 门控读**当前**法力,不是上限:没蓝就该裸奔。
+        assertEquals("mana", rule.getAsJsonObject("if").get("self").getAsString(),
+                "奥术护盾必须以当前法力为门控");
+
+        JsonObject shield = templateRuleEffect("arcane_shield", 0, "mana_shield");
+        assertNotNull(shield, "奥术护盾必须走 mana_shield 原子原语");
+        assertTrue(shield.has("absorb_per_mana") && shield.has("max_absorb_ratio"));
+        assertEquals(0.5D, shield.get("max_absorb_ratio").getAsDouble(),
+                "吸收比例上限决定强度天花板,必须显式写死");
+
+        // 回归守卫:旧实现是 scale_damage = clamp(1 - max_mana/2000, 0.1, 1),
+        // 法师 5 万蓝时恒等于 0.1 —— 一个不花任何资源的无条件 90% 减伤。
+        String raw = TemplateTestSupport.templateJsonRaw("arcane_shield");
+        assertFalse(raw.contains("scale_damage"),
+                "奥术护盾不得退回成常数减伤:它的强度必须由实际扣掉的法力兑现");
+        assertFalse(raw.contains("irons_spellbooks:max_mana"),
+                "奥术护盾不得读法力上限——上限不会因为挨打而减少,读它就等于不花钱");
+    }
+
+    @Test
+    void manaOverloadBurnsCurrentManaForCastMultiplier() {
+        JsonObject rule = firstRule("mana_overload");
+        assertEquals("cast", rule.getAsJsonObject("when").get("bus").getAsString());
+        assertEquals("amplifier", rule.getAsJsonObject("when").get("role").getAsString());
+
+        JsonObject overcast = templateRuleEffect("mana_overload", 0, "overcast");
+        assertNotNull(overcast, "法力过载 = 超载施法,必须走 overcast 原子原语");
+
+        // 烧的是当前法力的一部分。
+        JsonObject manaTerm = overcast.getAsJsonObject("mana")
+                .getAsJsonArray("mul").get(0).getAsJsonObject();
+        assertEquals("mana", manaTerm.get("self").getAsString(), "超载烧的是当前法力");
+
+        // payout 写成 max_mana:烧掉池子的百分之多少就加多少倍率,与绝对量级无关。
+        assertEquals("max_mana", overcast.getAsJsonObject("payout").get("self").getAsString(),
+                "兑现率按池子比例算,早期与终局共用同一个公式");
+        assertTrue(overcast.has("reserve"), "必须留底,否则超载会把下一发施法直接饿死");
+    }
+
+    @Test
+    void manaThirstBurnsManaOnDealtDamage() {
+        JsonObject rule = firstRule("mana_thirst");
+        assertEquals("dealt", rule.getAsJsonObject("when").get("damage").getAsString());
+        assertEquals("mana_ratio", rule.getAsJsonObject("if").get("self").getAsString());
+
+        JsonObject burn = templateRuleEffect("mana_thirst", 0, "mana_burn");
+        assertNotNull(burn, "玛那饥渴必须真的烧蓝,而不是把上限换算成攻击力");
+        assertEquals("mana",
+                burn.getAsJsonObject("mana").getAsJsonArray("mul").get(0).getAsJsonObject()
+                        .get("self").getAsString());
+    }
+
+    @Test
+    void spellThiefRestoresRealManaNotTheCeiling() {
+        JsonObject restore = templateRuleEffect("spell_thief", 0, "restore_mana");
+        assertNotNull(restore, "法术窃贼必须回**当前**法力");
+        assertEquals("max_health",
+                restore.getAsJsonArray("mul").get(0).getAsJsonObject().get("victim").getAsString(),
+                "抽取量按目标最大生命算:打肉盾回蓝");
+
+        // 回归守卫:旧实现用 attribute 抬 max_mana,且修饰符 id 在解析期固定,
+        // 每次触发是覆盖而非叠加——"偷取"从来没有累积过。
+        assertFalse(TemplateTestSupport.templateJsonRaw("spell_thief").contains("\"attribute\""),
+                "抬上限不等于给蓝:法术窃贼不得再用 attribute 修饰符实现");
+    }
+
+    @Test
+    void manaConvertersVerifyBalanceBeforeSpending() {
+        // 分两步写(先验额度、再扣款、再兑现)的转换件,必须把额度验在 if 里:
+        // consume_mana 不足额时按剩余量部分扣除,不验就会出现"扣不够却按满额兑现"。
+        for (String template : List.of("arcane_blood_pump", "arcane_blood_ward")) {
+            JsonObject rule = firstRule(template);
+            assertEquals("sense", rule.getAsJsonObject("when").get("tick").getAsString(), template);
+            assertNotNull(rule.get("if"), template + " 必须先验法力额度再扣款");
+            assertTrue(TemplateTestSupport.templateJsonRaw(template).contains("consume_mana"),
+                    template + " 必须真的扣当前法力");
+        }
+    }
+
     // ==================== 共享工具 ====================
 
     /** 取某个模板第一条规则的 then[effectIndex] 效果对象。 */

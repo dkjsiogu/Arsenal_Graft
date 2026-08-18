@@ -13,8 +13,11 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * <p>信号黑板在服务端,纯客户端无法知道"刚才格挡成功/蓄了一次重击/过热了"。
  * 这些是战斗手感的核心,所以服务端在关键时刻发一条事件,客户端弹浮字+音效。
  * 事件很稀疏(格挡/蓄能重击/过热),不会刷屏。
+ *
+ * <p>entityId 标识事件来源实体(谁被打了/谁格挡了),客户端据此把特效渲染到正确的人身上。
+ * 0 表示来源不明(仅弹浮字,无特效)。
  */
-public record BodySignalEventPacket(EventKind kind, float amount) implements CustomPacketPayload {
+public record BodySignalEventPacket(EventKind kind, float amount, int entityId) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<BodySignalEventPacket> TYPE =
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "body_signal_event"));
 
@@ -23,20 +26,36 @@ public record BodySignalEventPacket(EventKind kind, float amount) implements Cus
 
     public enum EventKind {
         PARRY,
-        STORED_IMPACT_ATTACK
+        STORED_IMPACT_ATTACK,
+        MANA_SHIELD_ABSORB
     }
 
     public static void send(net.minecraft.server.level.ServerPlayer player, EventKind kind, float amount) {
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, new BodySignalEventPacket(kind, amount));
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player,
+                new BodySignalEventPacket(kind, amount, player.getId()));
+    }
+
+    /** 广播给所有追踪该实体的玩家(旁观者也能看到护盾特效)。 */
+    public static void broadcast(net.minecraft.server.level.ServerPlayer player, EventKind kind, float amount) {
+        var packet = new BodySignalEventPacket(kind, amount, player.getId());
+        // 受击者自己
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, packet);
+        // 追踪此玩家的其他玩家(旁观者)
+        for (net.minecraft.server.level.ServerPlayer viewer : player.server.getPlayerList().getPlayers()) {
+            if (viewer != player && viewer.hasLineOfSight(player)) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(viewer, packet);
+            }
+        }
     }
 
     private static void encode(FriendlyByteBuf buf, BodySignalEventPacket packet) {
         buf.writeEnum(packet.kind());
         buf.writeFloat(packet.amount());
+        buf.writeInt(packet.entityId());
     }
 
     private static BodySignalEventPacket decode(FriendlyByteBuf buf) {
-        return new BodySignalEventPacket(buf.readEnum(EventKind.class), buf.readFloat());
+        return new BodySignalEventPacket(buf.readEnum(EventKind.class), buf.readFloat(), buf.readInt());
     }
 
     @Override

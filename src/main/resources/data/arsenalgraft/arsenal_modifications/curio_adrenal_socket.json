@@ -1,0 +1,69 @@
+{
+  "_comment": "饰品肾上腺素插座:把 Curios 饰品的数量转化为魔力回复。每装一件 Curios,魔力回复 +3。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 1,
+  "requirements": [
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 2
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "early",
+    "role": "actuator",
+    "resources": {
+      "arcane_stability": 1
+    },
+    "listens": [
+      "cast_request"
+    ],
+    "outputs": [
+      "arcane_pressure"
+    ]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "irons_spellbooks:mana_regen": {
+          "amount": 0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "arcane",
+    "sustain"
+  ],
+  "rules": [
+    {
+      "when": {
+        "tick": "sense"
+      },
+      "then": [
+        {
+          "attribute": {
+            "id": "irons_spellbooks:mana_regen",
+            "amount": {
+              "mul": [
+                {
+                  "curios": "equipped_count"
+                },
+                3
+              ]
+            },
+            "operation": "add_value"
+          }
+        }
+      ]
+    }
+  ]
+}
