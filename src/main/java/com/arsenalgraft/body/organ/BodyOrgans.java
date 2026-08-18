@@ -62,5 +62,8 @@ public final class BodyOrgans {
                 BodyOrganRegistry.register(new com.arsenalgraft.rule.RuleDrivenOrganBehavior(phase));
             }
         }
+        // 大威能器官:飞行/加速
+        BodyOrganRegistry.register(new ArcaneWingsBehavior());
+        BodyOrganRegistry.register(new ArcaneSprintBehavior());
     }
 }

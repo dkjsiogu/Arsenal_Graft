@@ -70,7 +70,9 @@ class BehaviorMigrationDebtTest {
             "PneumaticLungSac",      // 气动肺囊:呼吸/水下状态
             "SilentVeil",            // 静默者:玩家三维位移采样(规则语言无"没有移动"判定)
             "TidalLung",             // 潮汐肺:读流体/降雨/天气(规则语言无环境判定)
-            "OwlEye"                 // 夜枭眼:读世界时间(规则语言无 dayTime 读数)
+            "OwlEye",                // 夜枭眼:读世界时间(规则语言无 dayTime 读数)
+            "ArcaneWings",           // 大威能:魔能飞行(世界操作:改玩家飞行能力)
+            "ArcaneSprint"           // 大威能:魔能加速(世界操作:修改移动速度属性)
     ));
 
     /**

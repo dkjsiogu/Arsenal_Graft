@@ -9,6 +9,8 @@ import com.arsenalgraft.body.event.organ.IncomingThreatSource;
 import com.arsenalgraft.body.event.organ.MagicPhaseExtractMineOrgan;
 import com.arsenalgraft.body.event.organ.MechanicalLimbAttackSource;
 import com.arsenalgraft.body.event.organ.MechanicalSmashMineOrgan;
+import com.arsenalgraft.body.event.organ.MountainCompressOrgan;
+import com.arsenalgraft.body.event.organ.MountainDeployOrgan;
 import com.arsenalgraft.body.event.organ.StructureRedeployOrgan;
 import com.arsenalgraft.body.event.organ.VoidAspectCastSource;
 
@@ -35,6 +37,10 @@ public final class BodyEventOrgans {
         BodyEventRegistry.register(new MagicPhaseExtractMineOrgan());
         // PLACE bus: first consumer of the compressed_structure item.
         BodyEventRegistry.register(new StructureRedeployOrgan());
+        // MINE bus: mountain compression (大威能搬山).
+        BodyEventRegistry.register(new MountainCompressOrgan());
+        // PLACE bus: mountain deployment (大威能还原).
+        BodyEventRegistry.register(new MountainDeployOrgan());
         // CAST bus: magic casting (Void Aspect / Hex Core), conduit source.
         BodyEventRegistry.register(new VoidAspectCastSource());
         BodyEventRegistry.register(new EchoChamberCastReactor());
