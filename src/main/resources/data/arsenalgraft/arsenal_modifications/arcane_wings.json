@@ -1,0 +1,30 @@
+{
+  "_comment": "魔能之翼:消耗魔能获取飞行能力。每 tick 消耗 0.5 魔能维持飞行,魔能耗尽时自动降落。魔能上限越高飞得越久。",
+  "slotType": "BACK",
+  "maxInstallCount": 1,
+  "chipCost": 5,
+  "requirements": [
+    { "item": "minecraft:elytra", "count": 1 },
+    { "item": "minecraft:phantom_membrane", "count": 8 },
+    { "item": "minecraft:netherite_ingot", "count": 1 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "actuator",
+    "resources": {
+      "arcane_stability": 2,
+      "neural_capacity": 2
+    },
+    "listens": [
+      "target_lock"
+    ],
+    "outputs": [
+      "arcane_pressure",
+      "heat"
+    ]
+  },
+  "components": [],
+  "tags": ["arcane", "mobility", "sustain"]
+}

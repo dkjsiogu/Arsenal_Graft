@@ -1,0 +1,29 @@
+{
+  "_comment": "魔能疾走:消耗魔能提升移动速度。每 tick 消耗 0.2 魔能,速度提升 40%。魔能耗尽时速度恢复。",
+  "slotType": "LEGS",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    { "item": "minecraft:sugar", "count": 16 },
+    { "item": "minecraft:amethyst_shard", "count": 8 },
+    { "item": "minecraft:blaze_rod", "count": 2 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "late",
+    "role": "actuator",
+    "resources": {
+      "arcane_stability": 1,
+      "metabolic_load": 1
+    },
+    "listens": [
+      "cast_request"
+    ],
+    "outputs": [
+      "incoming_attack"
+    ]
+  },
+  "components": [],
+  "tags": ["arcane", "mobility"]
+}
