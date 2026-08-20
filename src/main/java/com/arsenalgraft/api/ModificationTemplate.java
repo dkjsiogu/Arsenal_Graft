@@ -225,7 +225,9 @@ public class ModificationTemplate {
         }
 
         public Builder displayName(String displayName) {
-            this.displayName = Component.literal(displayName);
+            // 字符串重载按可翻译 key 处理；未被语言文件覆盖时 Minecraft 会回退显示 key 文本本身，
+            // 因此既支持 lang key 也兼容测试里直接传 id path 的场景。
+            this.displayName = Component.translatable(displayName);
             return this;
         }
 
