@@ -105,6 +105,8 @@ neoForge {
                     System.getProperty('arsenalgraft.miningAutoShot', 'false')
             systemProperty 'arsenalgraft.configAutoShot',
                     System.getProperty('arsenalgraft.configAutoShot', 'false')
+            systemProperty 'arsenalgraft.arcaneAutoShot',
+                    System.getProperty('arsenalgraft.arcaneAutoShot', 'false')
             systemProperty 'arsenalgraft.voidAspectAutoShot',
                     System.getProperty('arsenalgraft.voidAspectAutoShot', 'false')
             systemProperty 'arsenalgraft.riftAutoShot',
@@ -221,7 +223,12 @@ dependencies {
 
     // AxiomCore - 可选依赖
     // 编译时依赖（本地开发）
-    compileOnly files('../AxiomCore/build/libs/axiomcore-0.3.2.jar')
+    // 优先 ../AxiomCore 的标准本地项目路径;本机只读挂载时退到根目录 tmp 的镜像 jar。
+    def axiomCoreCompileJar = file('../AxiomCore/build/libs/axiomcore-0.3.2.jar')
+    if (!axiomCoreCompileJar.exists()) {
+        axiomCoreCompileJar = file("$rootDir/tmp/axiomcore-0.3.2.jar")
+    }
+    compileOnly files(axiomCoreCompileJar)
     
     // 运行时可选（本地开发测试）
     // localRuntime files('../AxiomCore/build/libs/axiomcore-0.3.2.jar')
@@ -328,7 +335,11 @@ tasks.register('disableMinecraftJUnitConfigWatcher') {
 }
 
 tasks.named('test').configure {
-    dependsOn tasks.named('disableMinecraftJUnitConfigWatcher')
+    // unitTest 禁用时（launcher/run-mods 验证流程）不存在 prepareNeoForgeTestFiles，
+    // 不要挂一个不存在的 FML 配置任务。
+    if (!useRunModsValidation) {
+        dependsOn tasks.named('disableMinecraftJUnitConfigWatcher')
+    }
 }
 
 tasks.named('check').configure {

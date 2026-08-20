@@ -1,0 +1,42 @@
+{
+  "_comment": "虚空之翼:奥术能量给玩家真正的飞行能力。启动需魔能≥10,激活时每 tick 消耗 0.5 魔能;飞行是魔法路线第一个不依赖鞘翅的移动动词。",
+  "slotType": "BACK",
+  "maxInstallCount": 1,
+  "chipCost": 5,
+  "requirements": [
+    {
+      "item": "minecraft:elytra",
+      "count": 1
+    },
+    {
+      "item": "minecraft:phantom_membrane",
+      "count": 8
+    },
+    {
+      "item": "minecraft:amethyst_block",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "actuator",
+    "resources": {
+      "neural_capacity": 3,
+      "arcane_stability": 5
+    },
+    "listens": [
+      "cast_request"
+    ],
+    "outputs": [
+      "arcane_pressure",
+      "heat"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "arcane",
+    "mobility"
+  ]
+}

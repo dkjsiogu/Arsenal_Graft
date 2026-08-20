@@ -77,5 +77,63 @@
         }
       ]
     }
-  ]
+  ],
+  "levelable": {
+    "maxLevel": 5,
+    "growth": 1.5,
+    "upgrades": [
+      {
+        "level": 2,
+        "requirements": [
+          {
+            "item": "minecraft:amethyst_block",
+            "count": 2
+          },
+          {
+            "item": "minecraft:echo_shard",
+            "count": 4
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "requirements": [
+          {
+            "item": "minecraft:amethyst_block",
+            "count": 4
+          },
+          {
+            "item": "minecraft:echo_shard",
+            "count": 8
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "requirements": [
+          {
+            "item": "minecraft:amethyst_block",
+            "count": 8
+          },
+          {
+            "item": "minecraft:echo_shard",
+            "count": 16
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "requirements": [
+          {
+            "item": "minecraft:amethyst_block",
+            "count": 16
+          },
+          {
+            "item": "minecraft:echo_shard",
+            "count": 32
+          }
+        ]
+      }
+    ]
+  }
 }

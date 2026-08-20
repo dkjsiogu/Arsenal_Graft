@@ -56,6 +56,10 @@ public final class ClientPacketBridge {
         invoke("handleBodySignalEvent", BodySignalEventPacket.class, packet);
     }
 
+    public static void handleSyncArcaneEnergy(SyncArcaneEnergyPacket packet) {
+        invoke("handleSyncArcaneEnergy", SyncArcaneEnergyPacket.class, packet);
+    }
+
     private static <T> void invoke(String methodName, Class<T> packetType, T packet) {
         if (FMLEnvironment.dist != Dist.CLIENT) {
             return;

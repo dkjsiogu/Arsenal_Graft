@@ -43,6 +43,8 @@ public class ArsenalHudRenderer {
     private static int cachedActiveMods = 0;
     private static int cachedTotalMods = 0;
     private static long lastCacheUpdate = -100;
+    private static double cachedArcaneCurrent = -1;
+    private static double cachedArcaneMax = 0;
 
     private record VoidAspectHudEntry(@Nullable ResourceLocation spellId, ItemStack bookStack, boolean ready,
                                       int bookIndex, int spellIndex, VoidAspectColorLoader.Color color) {}
@@ -53,6 +55,14 @@ public class ArsenalHudRenderer {
         cachedActiveMods = 0;
         cachedTotalMods = 0;
         lastCacheUpdate = -100;
+        cachedArcaneCurrent = -1;
+        cachedArcaneMax = 0;
+    }
+
+    /** 客户端收到魔能同步包后写入 HUD 缓存。 */
+    public static void acceptArcaneEnergy(double current, double max) {
+        cachedArcaneCurrent = current;
+        cachedArcaneMax = Math.max(0, max);
     }
 
     @SubscribeEvent
@@ -133,8 +143,18 @@ public class ArsenalHudRenderer {
                 Component.translatable("gui.arsenalgraft.hud_mods", cachedActiveMods, cachedTotalMods),
                 HUD_X + 6, y + 5, ArsenalScreenStyle.TEXT_DIM, false);
 
-        renderVoidAspectLine(graphics, mc, y + 17);
+        renderArcaneEnergyLine(graphics, mc, y + 17);
+        renderVoidAspectLine(graphics, mc, y + 29);
         renderVoidAspectBook(graphics, y);
+    }
+
+    private static void renderArcaneEnergyLine(GuiGraphics graphics, Minecraft mc, int y) {
+        if (cachedArcaneCurrent < 0 || cachedArcaneMax <= 0) {
+            return;
+        }
+        String text = Component.translatable("gui.arsenalgraft.hud_arcane_energy",
+                Math.round(cachedArcaneCurrent), Math.round(cachedArcaneMax)).getString();
+        graphics.drawString(mc.font, text, HUD_X + 6, y, ArsenalScreenStyle.OK, false);
     }
 
     private static void renderVoidAspectLine(GuiGraphics graphics, Minecraft mc, int y) {

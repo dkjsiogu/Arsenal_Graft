@@ -190,6 +190,13 @@ public class ArsenalNetwork {
                 BodySignalEventPacket::handle
         );
 
+        // 魔能当前值同步(服务端 → 客户端):HUD 显示用。
+        registrar.playToClient(
+                SyncArcaneEnergyPacket.TYPE,
+                SyncArcaneEnergyPacket.STREAM_CODEC,
+                SyncArcaneEnergyPacket::handle
+        );
+
         // 注册武器挥舞动画包（服务端→客户端）
         registrar.playToClient(
                 WeaponSwingPacket.TYPE,

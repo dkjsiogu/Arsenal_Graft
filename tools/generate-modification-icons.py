@@ -340,7 +340,34 @@ def draw_spell_thief(g):
     px(g, 11, 7, MAGIC["energy"]), px(g, 11, 8, MAGIC["energy"])
     fill_rect(g, 11, 8, 4, 2, MAGIC["body"])
     fill_diamond(g, 14, 9, 2, MAGIC["energy"])
-# ---- 奥术:mana_overload 法力过载(amplifier:爆裂星) ----
+# ---- 奥术:void_wings 虚空之翼(actuator:翅膀展开 + 奥术弧) ----
+def draw_void_wings(g):
+    for xo, yo in [(3, 2), (5, 1), (7, 2), (9, 1), (11, 2)]:
+        px(g, xo, yo, MAGIC["body"])
+    for xo, yo in [(4, 2), (6, 1), (8, 2), (10, 1), (12, 2)]:
+        px(g, xo, yo, MAGIC["accent"])
+    for xo, yo in [(1, 4), (2, 3), (3, 4), (4, 3), (5, 4), (6, 3), (7, 4)]:
+        px(g, xo, yo, MAGIC["body"])
+    for xo, yo in [(9, 4), (10, 3), (11, 4), (12, 3), (13, 4), (14, 3), (15, 4)]:
+        px(g, xo, yo, MAGIC["body"])
+    fill_rect(g, 2, 5, 12, 4, MAGIC["deep"])
+    fill_rect(g, 6, 6, 4, 4, MAGIC["energy"])
+    px(g, 8, 5, MAGIC["accent"]), px(g, 8, 10, MAGIC["accent"])
+    px(g, 5, 8, MAGIC["accent"]), px(g, 11, 8, MAGIC["accent"])
+
+
+# ---- 奥术:arcane_sprint 魔能疾走(actuator:奔跑腿 + 风痕) ----
+def draw_arcane_sprint(g):
+    fill_rect(g, 5, 5, 6, 8, MAGIC["body"])
+    fill_rect(g, 6, 6, 4, 6, MAGIC["deep"])
+    fill_rect(g, 3, 9, 2, 4, MAGIC["body"])
+    fill_rect(g, 11, 9, 2, 4, MAGIC["body"])
+    px(g, 4, 13, MAGIC["accent"]), px(g, 12, 13, MAGIC["accent"])
+    for x in (2, 1, 0):
+        px(g, x, 11, MAGIC["energy"])
+    for x in (14, 15):
+        px(g, x, 11, MAGIC["energy"])
+    px(g, 8, 4, MAGIC["accent"]), px(g, 8, 3, MAGIC["accent"])
 def draw_mana_overload(g):
     fill_circle(g, 8, 8, 5, MAGIC["body"])
     fill_circle(g, 8, 8, 3, MAGIC["deep"])
@@ -1400,6 +1427,8 @@ DRAWS = {
     "bane_of_tank": draw_bane_of_tank,
     "bastion_resonator": draw_bastion_resonator,
     "bleeding_edge": draw_bleeding_edge,
+    "void_wings": draw_void_wings,
+    "arcane_sprint": draw_arcane_sprint,
     "blood_bastion": draw_blood_bastion,
     "blood_pump_heart": draw_blood_pump_heart,
     "blood_rage_gland": draw_blood_rage_gland,

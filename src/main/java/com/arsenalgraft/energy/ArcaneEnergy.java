@@ -81,6 +81,13 @@ public final class ArcaneEnergy {
         return restored;
     }
 
+    /** 直接设置当前魔能(登录/重生时从持久 NBT 恢复),钳在 0..max。 */
+    public static void setCurrent(LivingEntity entity, double value) {
+        EnergyData data = DATA.computeIfAbsent(entity.getUUID(), k -> new EnergyData());
+        data.energy = Math.max(0.0D, Math.min(max(entity), value));
+        sync(entity);
+    }
+
     /** 每 tick 回能。由服务器 tick 事件调用。 */
     public static void tick(LivingEntity entity) {
         if (entity.level().isClientSide) return;

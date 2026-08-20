@@ -67,6 +67,9 @@ public class ModificationTemplate {
      */
     private final List<com.arsenalgraft.rule.BodyRule> rules;
 
+    /** 等级化规格(顶层 {@code levelable});缺省不可升级。 */
+    private final LevelableSpec levelable;
+
     // ==================== 构造函数 ====================
 
     private ModificationTemplate(Builder builder) {
@@ -85,6 +88,7 @@ public class ModificationTemplate {
         this.tags = Collections.unmodifiableSet(new LinkedHashSet<>(builder.tags));
         this.expandsSlots = Collections.unmodifiableMap(new EnumMap<>(builder.expandsSlots));
         this.rules = List.copyOf(builder.rules);
+        this.levelable = builder.levelable;
     }
 
     // ==================== Getter ====================
@@ -180,6 +184,12 @@ public class ModificationTemplate {
         return rules;
     }
 
+    /** 等级化规格;模板未配置时返回 {@link LevelableSpec#NONE}(不可升级)。 */
+    @Nonnull
+    public LevelableSpec getLevelable() {
+        return levelable;
+    }
+
     // ==================== Builder ====================
 
     public static Builder builder(ResourceLocation id) {
@@ -202,6 +212,7 @@ public class ModificationTemplate {
         private final Set<String> tags = new LinkedHashSet<>();
         private final EnumMap<SlotType, Integer> expandsSlots = new EnumMap<>(SlotType.class);
         private final List<com.arsenalgraft.rule.BodyRule> rules = new ArrayList<>();
+        private LevelableSpec levelable = LevelableSpec.NONE;
 
         public Builder(ResourceLocation id) {
             this.id = id;
@@ -310,6 +321,11 @@ public class ModificationTemplate {
         }
 
         /** 数据驱动的行为规则（{@code rules} 数组的解析结果）。 */
+        public Builder levelable(LevelableSpec levelable) {
+            this.levelable = levelable != null ? levelable : LevelableSpec.NONE;
+            return this;
+        }
+
         public Builder rules(Collection<com.arsenalgraft.rule.BodyRule> rules) {
             this.rules.clear();
             if (rules != null) {

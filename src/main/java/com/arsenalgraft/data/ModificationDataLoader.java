@@ -114,7 +114,10 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
                 .bodyProfile(parseBodyProfile(json))
                 .tags(parseTags(json))
                 .expandsSlotAll(parseExpandsSlots(json))
-                .rules(com.arsenalgraft.rule.RuleParser.parseRules(id, json));
+                .rules(com.arsenalgraft.rule.RuleParser.parseRules(id, json))
+                .levelable(com.arsenalgraft.api.LevelableSpec.fromJson(
+                        json.has("levelable") && json.get("levelable").isJsonObject()
+                                ? json.getAsJsonObject("levelable") : null));
 
         // 解析组件
         if (json.has("components")) {
