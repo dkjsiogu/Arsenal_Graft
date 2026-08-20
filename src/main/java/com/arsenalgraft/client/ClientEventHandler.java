@@ -81,6 +81,7 @@ public class ClientEventHandler {
         MechanicalArmInertia.clearAll();
         MechanicalArmAnimationManager.clearAll();
         MechanicalArmLayer.clearWeaponListCache();
+        ClientBodyPressureState.clearAll();
     }
 
     @SubscribeEvent
@@ -107,6 +108,7 @@ public class ClientEventHandler {
         MechanicalArmInertia.retainOnly(ACTIVE_PLAYER_IDS);
         VoidAspectBookInertia.retainOnly(ACTIVE_PLAYER_IDS);
         MechanicalArmLayer.retainWeaponLists(ACTIVE_PLAYER_IDS);
+        ClientBodyPressureState.retainOnly(ACTIVE_PLAYER_IDS);
         ArsenalGuidance.tick(mc.player);
         com.arsenalgraft.client.guidance.GuidedObjectives.tick(mc.player);
         RiftRitualSoundscape.tick(mc);

@@ -184,6 +184,13 @@ public class ArsenalNetwork {
                 BodySignalEventPacket::handle
         );
 
+        // 身体压力信号快照(服务端 → 客户端):周期下发过热/排异/奥压/神经过载,驱动身体特效。
+        registrar.playToClient(
+                SyncBodyPressurePacket.TYPE,
+                SyncBodyPressurePacket.STREAM_CODEC,
+                SyncBodyPressurePacket::handle
+        );
+
         // 注册武器挥舞动画包（服务端→客户端）
         registrar.playToClient(
                 WeaponSwingPacket.TYPE,

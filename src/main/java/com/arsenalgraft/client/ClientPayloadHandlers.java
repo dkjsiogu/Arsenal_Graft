@@ -82,4 +82,9 @@ public final class ClientPayloadHandlers {
     public static void handleBodySignalEvent(com.arsenalgraft.network.BodySignalEventPacket packet) {
         com.arsenalgraft.client.renderer.CombatFeedbackRenderer.accept(packet.kind(), packet.amount());
     }
+
+    /** 身体压力信号快照 → 更新客户端压力缓存,驱动身体特效。 */
+    public static void handleSyncBodyPressure(com.arsenalgraft.network.SyncBodyPressurePacket packet) {
+        com.arsenalgraft.client.ClientBodyPressureState.accept(packet);
+    }
 }

@@ -64,6 +64,7 @@ public class PlayerDataSyncHandler {
             MagicTargetingPacket.cleanupPlayer(player.getUUID());
             BodyThreatPredictionHandler.cleanupPlayer(player.getUUID());
             PlayerBodySignalRuntime.cleanupPlayer(player.getUUID());
+            BodyPressureSync.cleanupPlayer(player.getUUID());
             com.arsenalgraft.skill.SkillShieldState.cleanup(player.getUUID());
             // 镇守仪式先落盘再卸载:进度可以等玩家回来，但抽空方块的原始状态丢了就还不回地形。
             RiftRitualRuntime.persistAndUnload(player);
@@ -139,6 +140,7 @@ public class PlayerDataSyncHandler {
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             com.arsenalgraft.skill.SkillShieldState.tick(player.getUUID());
         }
+        BodyPressureSync.tick(event.getServer());
     }
 
     /**

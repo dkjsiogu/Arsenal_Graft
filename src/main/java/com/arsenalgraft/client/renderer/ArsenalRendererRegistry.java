@@ -40,6 +40,7 @@ public class ArsenalRendererRegistry {
             if (renderer instanceof PlayerRenderer playerRenderer) {
                 playerRenderer.addLayer(new MechanicalArmLayer(playerRenderer));
                 playerRenderer.addLayer(new VoidAspectLayer(playerRenderer));
+                playerRenderer.addLayer(new BodySignalVfxLayer(playerRenderer));
                 ArsenalGraft.LOGGER.info("已为玩家模型 {} 添加机械臂渲染层", skin);
             }
         }
