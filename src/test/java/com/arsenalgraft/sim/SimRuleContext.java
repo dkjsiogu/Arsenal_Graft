@@ -149,7 +149,7 @@ public final class SimRuleContext implements RuleContext {
         return switch (field) {
             case MAGNITUDE, TOTAL -> 1.0D;
             case MULTIPLIER -> 1.0D;
-            case BONUS, DAMAGE -> 0.0D;
+            case BONUS, DAMAGE, CHAIN_DEPTH, CHAIN_EVENTS -> 0.0D;
         };
     }
 

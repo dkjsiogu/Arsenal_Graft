@@ -3,7 +3,10 @@ package com.arsenalgraft.body.organ;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.api.SlotType;
+import com.arsenalgraft.body.BodyOrganRole;
+import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
+import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.capability.ArsenalCapabilities;
@@ -23,7 +26,9 @@ public final class AssimilatedMyelinBehavior implements OrganBehavior {
     private static final ResourceLocation MYELIN_MODIFIER_ID =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "assimilated_myelin");
     private static final double SPEED_PER_EMPTY_SLOT = 0.10D;
-    private static final int INTERNAL_CAPACITY = 5;
+    /** 内腔容量:读运行时槽位容量表(INTERNAL=10),与 SlotCapacity/模拟器同源。 */
+    private static final int INTERNAL_CAPACITY =
+            com.arsenalgraft.body.SlotCapacity.baseCapacity(com.arsenalgraft.api.SlotType.INTERNAL);
 
     @Nonnull
     @Override
@@ -41,12 +46,16 @@ public final class AssimilatedMyelinBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
-    /** 契约门槛：已装髓鞘凝缩模板(监听战斗姿态 + 消耗结构负载)。 */
+    /** 契约门槛：完整签名唯一匹配髓鞘凝缩(hybrid/late/support 听 combat_stance 无输出)。
+     *  宽松的"听战斗姿态+有结构负载"会命中铜灯记忆肺与铁线框架,让没装髓鞘的构筑白拿攻速。 */
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
         return profiles.stream().anyMatch(profile ->
-                profile.listens().contains(BodySignal.COMBAT_STANCE)
-                        && profile.resources().containsKey(
-                                com.arsenalgraft.body.BodyResource.STRUCTURAL_LOAD));
+                profile.route() == BodyRoute.HYBRID
+                        && profile.stage() == BodyStage.LATE
+                        && profile.role() == BodyOrganRole.SUPPORT
+                        && profile.listens().size() == 1
+                        && profile.listens().contains(BodySignal.COMBAT_STANCE)
+                        && profile.outputs().isEmpty());
     }
 
     @Override

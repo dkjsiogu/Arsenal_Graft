@@ -13,9 +13,11 @@ class AttributeComponentTest {
     @Test
     void canonicalizesLegacyGenericAttributeIds() {
         ResourceLocation oldId = ResourceLocation.withDefaultNamespace("generic.attack_damage");
-        ResourceLocation newId = ResourceLocation.withDefaultNamespace("attack_damage");
+        ResourceLocation shortId = ResourceLocation.withDefaultNamespace("attack_damage");
 
-        assertEquals(newId, AttributeComponent.canonicalAttributeId(oldId));
+        // 1.21.1 注册表真实键带 generic. 前缀;数据包简写必须补全,旧式全写原样保留。
+        assertEquals(oldId, AttributeComponent.canonicalAttributeId(oldId));
+        assertEquals(oldId, AttributeComponent.canonicalAttributeId(shortId));
     }
 
     @Test
@@ -23,7 +25,7 @@ class AttributeComponentTest {
         AttributeComponent component = new AttributeComponent();
         component.addModifier(ResourceLocation.withDefaultNamespace("generic.max_health"), 4.0);
 
-        assertEquals(ResourceLocation.withDefaultNamespace("max_health"),
+        assertEquals(ResourceLocation.withDefaultNamespace("generic.max_health"),
                 component.getModifiers().getFirst().attributeId());
     }
 
@@ -43,7 +45,7 @@ class AttributeComponentTest {
         AttributeComponent component = new AttributeComponent();
         component.deserializeNBT(null, tag);
 
-        assertEquals(ResourceLocation.withDefaultNamespace("movement_speed"),
+        assertEquals(ResourceLocation.withDefaultNamespace("generic.movement_speed"),
                 component.getModifiers().getFirst().attributeId());
     }
 

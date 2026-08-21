@@ -1,0 +1,52 @@
+{
+  "_comment": "灼热余烬芯(匠魂 Fiery):每次造成伤害,追加 6 点火焰伤害点燃目标。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:blaze_powder",
+      "count": 4
+    },
+    {
+      "item": "minecraft:magma_cream",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": [
+      "heat"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "then": [
+        {
+          "damage": {
+            "type": "minecraft:on_fire",
+            "target": "victim",
+            "amount": 6
+          }
+        }
+      ]
+    }
+  ]
+}

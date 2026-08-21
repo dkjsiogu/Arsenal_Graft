@@ -1,0 +1,83 @@
+{
+  "_comment": "坚毅锚点(铁魔法联动):Iron's 的坚毅/橡木肤法术生效时,+12护甲,承伤×0.7/×0.85。改造 × 增幅法术。",
+  "slotType": "CHEST",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 6
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "structural_load": 2
+    },
+    "listens": [
+      "incoming_attack"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "defensive",
+    "iron_link"
+  ],
+  "rules": [
+    {
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "effect": "irons_spellbooks:fortify",
+        ">=": 1
+      },
+      "then": [
+        {
+          "attribute": {
+            "id": "minecraft:armor",
+            "amount": 12,
+            "operation": "add_value",
+            "durationTicks": 2
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "effect": "irons_spellbooks:fortify",
+        ">=": 1
+      },
+      "then": [
+        {
+          "scale_damage": 0.7
+        }
+      ]
+    },
+    {
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "effect": "irons_spellbooks:oakskin",
+        ">=": 1
+      },
+      "then": [
+        {
+          "scale_damage": 0.85
+        }
+      ]
+    }
+  ]
+}

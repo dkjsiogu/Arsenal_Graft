@@ -16,7 +16,7 @@ public class MagicTargetingComponent extends BaseComponent {
     private boolean enabled = true;
     private int maxTargetDistance = 12;
     private int scanInterval = 4;
-    private TargetMode targetMode = TargetMode.AOE;
+    private TargetMode targetMode = TargetMode.LOCK;
     private boolean targetPlayers = false;
     private boolean targetNeutralMobs = false;
     private boolean autoFaceTarget = true;

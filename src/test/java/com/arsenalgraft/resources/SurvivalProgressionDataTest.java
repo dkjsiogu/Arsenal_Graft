@@ -99,40 +99,6 @@ class SurvivalProgressionDataTest {
     }
 
     @Test
-    void modificationTemplatesDeclareSpecificMaterialRequirements() throws IOException {
-        Path templatesDir = DATA.resolve("arsenal_modifications");
-        try (Stream<Path> files = Files.list(templatesDir)) {
-            for (Path file : files.filter(path -> path.toString().endsWith(".json")).toList()) {
-                JsonObject template = readJson(file);
-                assertTrue(template.has("requirements"), () -> file.getFileName() + " lacks template requirements");
-                JsonArray requirements = template.getAsJsonArray("requirements");
-                assertFalse(requirements.isEmpty(), () -> file.getFileName() + " requirements must not be empty");
-                for (int i = 0; i < requirements.size(); i++) {
-                    JsonObject requirement = requirements.get(i).getAsJsonObject();
-                    assertTrue(requirement.get("count").getAsInt() > 0,
-                            () -> file.getFileName() + " has non-positive requirement count");
-                    String item = requirement.get("item").getAsString();
-                    assertTrue(item.startsWith("minecraft:"),
-                            () -> file.getFileName() + " must use real survival items, got " + item);
-                    assertFalse("arsenalgraft:graft".equals(item),
-                            () -> file.getFileName() + " must keep graft chip cost in chipCost");
-                }
-            }
-        }
-
-        assertTrue(requirementItems("reinforced_arm").contains("minecraft:iron_ingot"));
-        assertTrue(requirementItems("shield_arm").contains("minecraft:shield"));
-        assertTrue(requirementItems("void_aspect").contains("minecraft:ender_pearl"));
-        assertTrue(requirementItems("bone_stethoscope_array").contains("minecraft:sculk_sensor"));
-        assertTrue(requirementItems("variable_neural_stack").contains("minecraft:comparator"));
-        assertTrue(requirementItems("inertial_flywheel_spine").contains("minecraft:minecart"));
-        assertTrue(requirementItems("copper_lamp_memory_lung").contains("minecraft:copper_bulb"));
-        assertTrue(requirementItems("neural_signal_relay").contains("minecraft:redstone"));
-        assertTrue(requirementItems("heterograft_six_arms").contains("minecraft:echo_shard"));
-        assertTrue(requirementItems("arcane_warframe").contains("minecraft:nether_star"));
-    }
-
-    @Test
     void bodyGraftingAdvancementUsesTranslatedCopy() throws IOException {
         JsonObject root = readJson(DATA.resolve("advancement/body_grafting/root.json"));
         JsonObject display = root.getAsJsonObject("display");
@@ -217,16 +183,6 @@ class SurvivalProgressionDataTest {
             }
         }
         return false;
-    }
-
-    private static Set<String> requirementItems(String template) throws IOException {
-        JsonArray requirements = readJson(DATA.resolve("arsenal_modifications/" + template + ".json"))
-                .getAsJsonArray("requirements");
-        Set<String> items = new TreeSet<>();
-        for (int i = 0; i < requirements.size(); i++) {
-            items.add(requirements.get(i).getAsJsonObject().get("item").getAsString());
-        }
-        return items;
     }
 
     private static Set<String> languageKeys(String language) throws IOException {

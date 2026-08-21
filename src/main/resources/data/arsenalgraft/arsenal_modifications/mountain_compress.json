@@ -1,0 +1,29 @@
+{
+  "_comment": "搬山术:把一座山压缩成一个物品。在目标方块上使用,扫描附近地形(半径 24)并压缩成一个 3D 缩略图物品。消耗 30 魔能。",
+  "slotType": "HAND",
+  "maxInstallCount": 1,
+  "chipCost": 6,
+  "requirements": [
+    { "item": "minecraft:echo_shard", "count": 8 },
+    { "item": "minecraft:diamond_block", "count": 3 },
+    { "item": "minecraft:netherite_block", "count": 1 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "actuator",
+    "resources": {
+      "arcane_stability": 4,
+      "neural_capacity": 3
+    },
+    "listens": [
+      "cast_request"
+    ],
+    "outputs": [
+      "arcane_pressure"
+    ]
+  },
+  "components": [],
+  "tags": ["arcane", "economy"]
+}

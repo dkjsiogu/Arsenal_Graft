@@ -10,7 +10,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import java.util.Objects;
@@ -50,7 +49,7 @@ public record SelectBodyHostPacket(BodyHostType hostType) implements CustomPacke
             PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
             data.setSelectedBodyHostType(packet.hostType());
             PlayerBodySignalRuntime.refreshInstalledLoad(player);
-            PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+            com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "身体宿主切换");
         });
     }
 }

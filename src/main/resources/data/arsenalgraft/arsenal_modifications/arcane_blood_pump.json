@@ -1,0 +1,100 @@
+{
+  "_comment": "蓝血泵:持续烧法力维持奥术装甲。每 tick 扣掉最大法力的 0.2%(约 4%/秒,满池能撑 25 秒),换来随指数律阶梯成长的护甲。这是'廉价但持续'的防御出口,与奥术护盾的'昂贵但按需'形成对照——两者抢同一池法力。旧版读 max_mana × 5% 直接给护甲:上限是静态属性,所以护甲白给、法力一点没少。条件里先验证法力足额,再扣款、再授甲,所以不会出现扣不够却按满额授甲。",
+  "slotType": "FEET",
+  "maxInstallCount": 1,
+  "chipCost": 5,
+  "requirements": [
+    {
+      "item": "minecraft:diamond_block",
+      "count": 1
+    },
+    {
+      "item": "minecraft:amethyst_block",
+      "count": 2
+    },
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 2,
+      "structural_load": 2
+    },
+    "listens": [
+      "arcane_pressure"
+    ],
+    "outputs": []
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:armor": {
+          "amount": 0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "arcane",
+    "defensive"
+  ],
+  "rules": [
+    {
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "self": "mana",
+        ">=": {
+          "mul": [
+            {
+              "self": "max_mana"
+            },
+            0.002
+          ]
+        }
+      },
+      "then": [
+        {
+          "consume_mana": {
+            "mul": [
+              {
+                "self": "max_mana"
+              },
+              0.002
+            ]
+          }
+        },
+        {
+          "attribute": {
+            "id": "minecraft:armor",
+            "amount": {
+              "clamp": {
+                "value": {
+                  "mul": [
+                    {
+                      "vitality_multiplier": {}
+                    },
+                    3
+                  ]
+                },
+                "min": 0,
+                "max": 2000
+              }
+            },
+            "operation": "add_value",
+            "durationTicks": 2
+          }
+        }
+      ]
+    }
+  ]
+}

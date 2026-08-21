@@ -11,7 +11,9 @@ import java.util.Map;
 /**
  * Resolves and draws the per-modification list icons under
  * {@code assets/arsenalgraft/textures/gui/modification/&lt;path&gt;.png}, keyed by the template id's
- * path. The texture set is generated offline by {@code tools/generate-modification-icons.cjs}.
+ * path. The texture set is generated offline by {@code tools/generate-modification-icons.cjs}
+ * (original 30) and supplemented by {@code tools/generate-modification-icons.py} (the remaining
+ * templates, run with {@code python3 tools/generate-modification-icons.py}).
  *
  * <p>Missing textures fall back to drawing nothing (the list row still shows the name), cached so a
  * template without an icon does not spam the texture manager each frame.</p>

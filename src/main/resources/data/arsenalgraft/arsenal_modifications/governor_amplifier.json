@@ -1,7 +1,7 @@
 {
   "slotType": "INTERNAL",
   "maxInstallCount": 2,
-  "chipCost": 4,
+  "chipCost": 5,
   "requirements": [
     {
       "item": "minecraft:heart_of_the_sea",
@@ -21,9 +21,10 @@
       "structural_load": 1
     },
     "amplifies": {
-      "governor": 0.4
+      "defend": 0.5,
+      "move": 0.3
     },
-    "selfClass": "governor",
+    "selfClass": "defend",
     "listens": [
       "heat",
       "rejection",

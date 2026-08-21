@@ -21,6 +21,11 @@
     "resources": {
       "arcane_stability": 2
     },
+    "amplifies": {
+      "arcane": 0.5,
+      "amplifier": 0.2
+    },
+    "selfClass": "arcane",
     "listens": [
       "cast_request",
       "arcane_pressure"
@@ -42,7 +47,10 @@
   ],
   "rules": [
     {
-      "when": { "bus": "cast", "role": "amplifier" },
+      "when": {
+        "bus": "cast",
+        "role": "amplifier"
+      },
       "then": [
         {
           "multiply_event": {
@@ -52,7 +60,11 @@
                   1,
                   {
                     "mul": [
-                      { "count": { "organs_outputting": "arcane_pressure" } },
+                      {
+                        "count": {
+                          "organs_outputting": "arcane_pressure"
+                        }
+                      },
                       0.3
                     ]
                   }
@@ -65,5 +77,63 @@
         }
       ]
     }
-  ]
+  ],
+  "levelable": {
+    "maxLevel": 5,
+    "growth": 1.5,
+    "upgrades": [
+      {
+        "level": 2,
+        "requirements": [
+          {
+            "item": "minecraft:amethyst_block",
+            "count": 2
+          },
+          {
+            "item": "minecraft:echo_shard",
+            "count": 4
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "requirements": [
+          {
+            "item": "minecraft:amethyst_block",
+            "count": 4
+          },
+          {
+            "item": "minecraft:echo_shard",
+            "count": 8
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "requirements": [
+          {
+            "item": "minecraft:amethyst_block",
+            "count": 8
+          },
+          {
+            "item": "minecraft:echo_shard",
+            "count": 16
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "requirements": [
+          {
+            "item": "minecraft:amethyst_block",
+            "count": 16
+          },
+          {
+            "item": "minecraft:echo_shard",
+            "count": 32
+          }
+        ]
+      }
+    ]
+  }
 }

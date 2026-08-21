@@ -21,6 +21,8 @@ final class FakeRuleContext implements RuleContext {
     private final Map<SelfStat, Double> selfStats = new EnumMap<>(SelfStat.class);
     private final Map<String, Double> attributes = new HashMap<>();
     private final Map<EventField, Double> eventFields = new EnumMap<>(EventField.class);
+    private final Map<String, Double> effects = new HashMap<>();
+    private final Map<String, Double> victimEffects = new HashMap<>();
 
     private BuildIndex build = BuildIndex.EMPTY;
     private boolean hasEvent;
@@ -45,6 +47,16 @@ final class FakeRuleContext implements RuleContext {
 
     FakeRuleContext attribute(String id, double value) {
         attributes.put(id, value);
+        return this;
+    }
+
+    FakeRuleContext effect(String id, double level) {
+        effects.put(id, level);
+        return this;
+    }
+
+    FakeRuleContext victimEffect(String id, double level) {
+        victimEffects.put(id, level);
         return this;
     }
 
@@ -108,6 +120,16 @@ final class FakeRuleContext implements RuleContext {
     @Override
     public double self(@Nonnull SelfStat stat) {
         return selfStats.getOrDefault(stat, 0.0D);
+    }
+
+    @Override
+    public double effect(@Nonnull String effectId) {
+        return effects.getOrDefault(effectId, 0.0D);
+    }
+
+    @Override
+    public double victimEffect(@Nonnull String effectId) {
+        return victimEffects.getOrDefault(effectId, 0.0D);
     }
 
     @Override

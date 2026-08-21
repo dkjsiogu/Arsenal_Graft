@@ -32,7 +32,9 @@ public final class SignalIcons {
             case ATTACK_REQUEST, CAST_REQUEST, PARRY_REQUEST, SECONDARY_ATTACK,
                  SPELL_SIGNATURE, COMBAT_STANCE,
                  // 蓄能与吸收冲击是攻击链的前奏,算执行动作的一部分。
-                 STORED_IMPACT, IMPACT_ABSORBED -> ChainRole.ACTION;
+                 STORED_IMPACT, IMPACT_ABSORBED,
+                 // 过充与复仇是"蓄能→爆发"型弹药,同属执行动作前奏。
+                 OVERCHARGE, VENGEANCE -> ChainRole.ACTION;
             case HEAT, REJECTION, ARCANE_PRESSURE, NEURAL_OVERLOAD -> ChainRole.COST;
             case COOLING, SUPPRESSION, STABILIZING -> ChainRole.RELIEF;
             default -> ChainRole.UTILITY; // free_limb/grip_state/spell_channel_ready/signal_variable/kinetic_output/biomass/phase_charge
@@ -68,6 +70,8 @@ public final class SignalIcons {
             case SIGNAL_VARIABLE -> "◌";
             case IMPACT_ABSORBED -> "▣";
             case STORED_IMPACT -> "◉";
+            case OVERCHARGE -> "↯";
+            case VENGEANCE -> "⟁";
             case SPELL_SIGNATURE -> "❖";
             case KINETIC_OUTPUT -> "◄";
             case BIOMASS -> "◢";
@@ -84,10 +88,12 @@ public final class SignalIcons {
             case BLOOD_RESERVE -> "♥";
             case DANGER_MEMORY -> "⌖";
             case ENVIRONMENT_ANCHOR -> "☘";
+            case TIDAL_FLOW -> "〰";
             case LYMPH_BUFFER -> "◒";
             case SEALED_TERRAIN -> "◈";
             case ECHO_TRACE -> "⌬";
             case STRUCTURE_MEMORY -> "≋";
+            case GRUDGE -> "♨";
         };
     }
 

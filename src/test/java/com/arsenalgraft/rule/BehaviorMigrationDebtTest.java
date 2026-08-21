@@ -35,6 +35,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>{@link #PENDING_MIGRATION} 的条数只能降不能升({@link #PENDING_CEILING} 是硬上限)。</li>
  *   <li>迁完一个就从清单里删掉,上限跟着降。清单空了 = 迁移完成。</li>
  * </ul>
+ *
+ * <p>叙事校准:pressure_forge.json / overlimit_echo.json / amplifier_pass.json 对应的行为
+ * 从未以 Java 类存在过(仓库 git 历史核实),它们是<b>新增数据规则</b>而非"迁移"——
+ * 因此 {@link #migratedBehavioursAreReallyGone()} 只对历史中真实存在过、现已删除的类
+ * 做"确认已消失",不把不存在的类写进清单。</p>
  */
 class BehaviorMigrationDebtTest {
 
@@ -62,7 +67,12 @@ class BehaviorMigrationDebtTest {
             "InstalledLoadSense",    // 安装负荷:从已装模板算压力基线
             "PhantomLimbLoom",       // 幻肢织机:实体/物品交互
             "TrialAdrenal",          // 试炼肾上腺:玩家状态效果
-            "PneumaticLungSac"       // 气动肺囊:呼吸/水下状态
+            "PneumaticLungSac",      // 气动肺囊:呼吸/水下状态
+            "SilentVeil",            // 静默者:玩家三维位移采样(规则语言无"没有移动"判定)
+            "TidalLung",             // 潮汐肺:读流体/降雨/天气(规则语言无环境判定)
+            "OwlEye",                // 夜枭眼:读世界时间(规则语言无 dayTime 读数)
+            "ArcaneWings",           // 大威能:魔能飞行(世界操作:改玩家飞行能力)
+            "ArcaneSprint"           // 大威能:魔能加速(世界操作:修改移动速度属性)
     ));
 
     /**
@@ -123,15 +133,18 @@ class BehaviorMigrationDebtTest {
 
     @Test
     void migratedBehavioursAreReallyGone() {
-        // 已迁移的类必须真的从源码树消失,而不是留着不注册——留着就是第二套心智模型的种子。
+        // 数据化实现的类必须真的从源码树消失,而不是留着不注册——留着就是第二套心智模型的种子。
+        // 以下名字全部经 git 历史核实(git log --all --objects)真实存在过并被删除。
+        // PressureForgeBehavior / OverlimitEchoBehavior / AmplifierPassOrgan 从未作为类存在过——
+        // pressure_forge.json / overlimit_echo.json / amplifier_pass.json 是新增数据规则而非迁移,
+        // 对它们的"确认已消失"是验证不存在类的缺席(空洞断言),故不在此列。
         List<String> migrated = List.of(
-                "BloodRageGlandBehavior", "PressureForgeBehavior", "OverlimitEchoBehavior",
-                "StoredImpactAttackModifier", "MechanicalHeatReactor", "ShieldParryModifier",
-                "KineticStoreReactor", "ArcanePressureCastReactor", "InertialFlywheelMoveReactor",
-                "AmplifierPassOrgan");
+                "BloodRageGlandBehavior", "StoredImpactAttackModifier", "MechanicalHeatReactor",
+                "ShieldParryModifier", "KineticStoreReactor", "ArcanePressureCastReactor",
+                "InertialFlywheelMoveReactor");
         for (String name : migrated) {
             assertTrue(findSource(name).isEmpty(),
-                    name + " 已迁移成数据规则,但源码仍在: " + findSource(name));
+                    name + " 已数据化(类应删除),但源码仍在: " + findSource(name));
         }
     }
 

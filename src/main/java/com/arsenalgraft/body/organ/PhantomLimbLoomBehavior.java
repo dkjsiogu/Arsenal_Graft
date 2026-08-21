@@ -90,6 +90,10 @@ public final class PhantomLimbLoomBehavior implements OrganBehavior {
     }
 
     /** 玩家登出/重生时清掉其预编窗口。 */
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("PhantomLimbLoomBehavior", PhantomLimbLoomBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         PREARM_EXPIRY.remove(playerId);
     }

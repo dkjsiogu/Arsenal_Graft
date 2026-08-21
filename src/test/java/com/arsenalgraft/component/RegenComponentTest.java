@@ -3,7 +3,6 @@ package com.arsenalgraft.component;
 import com.arsenalgraft.component.impl.RegenComponent;
 import com.arsenalgraft.support.McBootstrap;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.world.entity.player.Player;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -21,9 +20,9 @@ class RegenComponentTest {
     }
 
     @Test
-    void healsRealHealthEveryInterval() {
+    void nbtConfigRoundTripsHealAndInterval() {
         RegenComponent component = new RegenComponent().healPerPulse(1.0F).intervalTicks(4);
-        Player player = null; // heal() 只在真实玩家上可观测;这里验证 tick 推进与 NBT 往返。
+        // heal() 只在真实玩家上可观测(实机/AutoShot 覆盖);纯 JUnit 验证配置的 NBT 往返。
 
         // 配置往返
         CompoundTag tag = component.serializeNBT(null);

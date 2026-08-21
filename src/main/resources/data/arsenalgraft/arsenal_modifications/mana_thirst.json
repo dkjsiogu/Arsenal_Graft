@@ -1,0 +1,77 @@
+{
+  "_comment": "玛那饥渴:法力烧在拳头上。每次造成伤害烧掉当前法力的一部分,按实际烧掉的量放大这次伤害——与超载施法共用同一池,所以'蓝拿去轰法术还是拿去砍人'是实时取舍。池子越空倍率越低,自带衰减曲线,直到回蓝跟上。旧版读的是 max_mana(上限)而不是当前法力,注释却写着'当前魔力的 2%':它只是把一个静态属性换算成攻击力,永不枯竭、无取舍。",
+  "slotType": "HAND",
+  "maxInstallCount": 1,
+  "chipCost": 5,
+  "requirements": [
+    {
+      "item": "minecraft:echo_shard",
+      "count": 4
+    },
+    {
+      "item": "minecraft:diamond_block",
+      "count": 1
+    },
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 2,
+      "neural_capacity": 1
+    },
+    "listens": [
+      "arcane_pressure",
+      "attack_request"
+    ],
+    "outputs": [
+      "arcane_pressure"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "arcane",
+    "sustain",
+    "attack_bridge"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "self": "mana_ratio",
+        ">": 0.1
+      },
+      "then": [
+        {
+          "mana_burn": {
+            "mana": {
+              "mul": [
+                {
+                  "self": "mana"
+                },
+                0.08
+              ]
+            },
+            "payout": {
+              "mul": [
+                {
+                  "self": "max_mana"
+                },
+                0.1
+              ]
+            },
+            "reserve": 0.1
+          }
+        }
+      ]
+    }
+  ]
+}

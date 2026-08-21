@@ -1,0 +1,57 @@
+{
+  "_comment": "死绽孢子(斩杀AoE系):目标低于 30% 生命时,以它为中心爆发 14 点血肉伤害,波及周围最多 6 个目标——处决清场。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:nether_wart",
+      "count": 4
+    },
+    {
+      "item": "minecraft:bone",
+      "count": 6
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "late",
+    "role": "converter",
+    "resources": {
+      "metabolic_load": 2
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "flesh",
+    "aoe",
+    "execute"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "victim": "health_ratio",
+        "<": 0.3
+      },
+      "then": [
+        {
+          "damage_area": {
+            "type": "arsenalgraft:flesh",
+            "center": "victim",
+            "radius": 4,
+            "amount": 14,
+            "max_targets": 6
+          }
+        }
+      ]
+    }
+  ]
+}

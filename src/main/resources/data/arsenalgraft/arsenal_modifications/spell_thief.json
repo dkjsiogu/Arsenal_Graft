@@ -1,0 +1,64 @@
+{
+  "_comment": "法术窃贼:打人回蓝。每次造成伤害按目标最大生命的 0.2% 恢复**当前**法力——目标越厚,抽得越多。这是法师在战斗中唯一能主动加速装填的路径,让超载/护盾的持续开销有得补,持久战流派因此成立。旧版用 attribute 抬 max_mana(上限)且 durationTicks=100:一是抬上限不等于给蓝,二是同一条规则的修饰符 id 在解析期就固定了,每次触发是覆盖而不是叠加,所谓'偷取'从来没有累积过。",
+  "slotType": "HAND",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:echo_shard",
+      "count": 3
+    },
+    {
+      "item": "minecraft:lapis_block",
+      "count": 2
+    },
+    {
+      "item": "minecraft:amethyst_block",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "reservoir",
+    "resources": {
+      "arcane_stability": 1,
+      "neural_capacity": 1
+    },
+    "listens": [
+      "attack_request",
+      "spell_signature"
+    ],
+    "outputs": [
+      "arcane_pressure"
+    ]
+  },
+  "tags": [
+    "arcane",
+    "sustain"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "victim": "max_health",
+        ">": 0
+      },
+      "then": [
+        {
+          "restore_mana": {
+            "mul": [
+              {
+                "victim": "max_health"
+              },
+              0.002
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -47,6 +47,64 @@ node tools/mechanical-arm-auto-tune.cjs iterations=900
 
 完整说明见 [TOOLS.md](TOOLS.md) 和 [tools/MECHANICAL-ARM-TOOLS.md](tools/MECHANICAL-ARM-TOOLS.md)。
 
+## 真实战斗测试平台
+
+仓库内置真实对战平台(不是模拟器):在真实 NeoForge 服务器内创建真实虚拟玩家(ServerPlayer),
+在 256 个虚空竞技场里高并发隔离 1v1,完整日志总线按场记录伤害/施法/信号。
+实测 400 个虚拟玩家(200 场)并发满 TPS。详见 [docs/duel-test-platform.md](docs/duel-test-platform.md)。
+实时 3D 观战页:服务器 `http://127.0.0.1:8123/`(公网需放行 8123,或用 SSH 隧道)。
+
+```bash
+# 容器(ssh -p 7006 root@<COMBAT_SERVER_HOST>):
+printf "duel status\n" > /workspace/combat-server/console.in
+printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/combat-server/console.in
+```
+
+## 匠魂系攻击词条(25 件)
+
+13 件基础词条:百分比伤害、处刑、吸血、破甲、流血、灼烧、连锁电弧、屠坦咒、开膛手、
+巨人杀手、玻璃大炮、雷霆之心、猎手标记;9 件触发型词条:静电甲壳反伤、链爆透镜
+(规则伤害每深一层 +50%)、过充蓄能爆发、复仇缝合线、毒液滴腺、冰霜光晕、死绽孢子、
+碎甲脉冲、惩戒矩阵;3 件铁魔法联动件:铁磁回响线圈(回声打击×2 / 充能+奥术)、
+急速执行器(急速×1.3 攻速 / ×1.2 伤害)、坚毅锚点(坚毅+12 甲 / 承伤×0.7)。
+全部数据规则,真实对战验证。
+玩家试玩报告见 [docs/whale-girl-affix-playtest.md](docs/whale-girl-affix-playtest.md)。
+
+## 指数数值面
+
+放大器类目封顶 ×128、事件乘区封顶 ×16384;每件 vitality 血装按 3.2^n 抬生命(上限 ×8192),
+血装静态系数 ×2。完全体机械实机:**HP 527 万 / 单发爆发 11.1 万 / DPS ≈20 万 / 镜像 26 秒
+分胜负**;完全体法师走"慢施法换重炮":`SpellDamageEvent` 按乘区当量兑现
+(175/单位、上限 320 万),实机单发落地 **≈136 万、4-5 发分胜负、镜像 35 秒、对完全体机械
+五五开(35s 险胜)**。详见 [docs/deep-build-framework.md](docs/deep-build-framework.md)。
+
+## 怪物侧后期压力
+
+原版敌对怪物按世界天数 + 距出生点距离,把生命/护甲/攻击从原版值**插值到目标值**
+(第 30 天封顶:500 万血 / 800 护甲 / 8 万攻击),并按压力掷 1-3 阶精英:
+金名发光 + 确定性简单构筑(电弧武士 / 雷霆屠坦 / 收割霸主),非精英高威胁度也至少是电弧武士。
+数据包可关可调。详见 [docs/monster-pressure.md](docs/monster-pressure.md)。
+
+## 改造目录网页
+
+全部 104 件改造的贴图与效果展示页,本机 `http://127.0.0.1:8099/`;
+GitHub Pages 自动发布 `https://dkjsiogu.github.io/Arsenal_Graft/`(`.github/workflows/pages.yml`
+监听模板/贴图/语言文件变更自动重建)。
+见 [docs/mod-catalog-web.md](docs/mod-catalog-web.md)。
+
+## 战斗模拟器
+
+仓库内置战斗数值生态模拟器：加载真实模板/协同/规则，枚举合法构筑，输出构筑多样性、放大器垄断、决斗克制、死模板等健康度指标（玩家视角的 meta 快照见 `docs/combat-simulator.md`）。
+
+```bash
+./gradlew runCombatSimulator            # 当前真实 meta(默认:无 heat 惩罚、无等级放大器)
+./gradlew runCombatSimulator -PsimHeat # heat 设计预演(方案三预热)
+./gradlew runCombatSimulator -PsimLeveled  # 等级化设计预演
+# 试构筑(玩家工具):
+./gradlew runCombatSimulator --args="--evaluate mechanical_arm,combat_intelligence"  # DPS/合法性/协同激活
+./gradlew runCombatSimulator --args="--duel 构筑A ;; 构筑B"  # 直接对战看胜率
+```
+
 ## 运行环境
 
 - Minecraft 1.21.1

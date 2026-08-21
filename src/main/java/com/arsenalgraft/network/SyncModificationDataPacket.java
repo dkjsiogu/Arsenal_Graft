@@ -53,21 +53,31 @@ public record SyncModificationDataPacket(CompoundTag data) implements CustomPack
      * 这里的降级只影响机械臂渲染的持物显示。</p>
      */
     public static SyncModificationDataPacket fromPlayer(Player player) {
+        return new SyncModificationDataPacket(buildSyncNbt(player));
+    }
+
+    /** 预留头部空间的 NBT 大小上限(客户端 payload 硬限制约 1MiB)。 */
+    static final int MAX_SYNC_NBT_BYTES = 768 * 1024;
+
+    /**
+     * 构建带大小防护的同步 NBT(自己与远程旁观者两种同步包共用)。
+     *
+     * <p>超限时剥离所有组件的物品列表("Items",仅 Inventory/Heterograft 组件序列化使用该键):
+     * 降级只影响机械臂渲染的持物显示,不阻断同步。</p>
+     */
+    static CompoundTag buildSyncNbt(Player player) {
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         CompoundTag tag = data.serializeNBT(player.registryAccess());
         if (tag.sizeInBytes() > MAX_SYNC_NBT_BYTES) {
             int before = tag.sizeInBytes();
             stripItemLists(tag);
-            ArsenalGraft.LOGGER.error(
+            ArsenalGraft.LOGGER.warn(
                     "玩家 {} 的改造数据同步包过大({} 字节 > 上限 {}),已剥离物品列表后发送({} 字节)。"
                             + "请检查其改造储物内是否堆放了大 NBT 物品。",
                     player.getName().getString(), before, MAX_SYNC_NBT_BYTES, tag.sizeInBytes());
         }
-        return new SyncModificationDataPacket(tag);
+        return tag;
     }
-
-    /** 预留头部空间的 NBT 大小上限(客户端 payload 硬限制约 1MiB)。 */
-    private static final int MAX_SYNC_NBT_BYTES = 768 * 1024;
 
     /** 递归移除所有 "Items" 列表(仅 Inventory/Heterograft 组件序列化使用该键)。 */
     private static void stripItemLists(CompoundTag tag) {

@@ -1,6 +1,8 @@
 package com.arsenalgraft.sim;
 
 import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.api.SlotType;
+import com.arsenalgraft.body.SlotCapacity;
 import com.arsenalgraft.sim.BuildDpsModel.BuildStats;
 import com.arsenalgraft.sim.HealthMetrics.BuildEntry;
 import com.arsenalgraft.sim.HealthMetrics.Report;
@@ -44,9 +46,15 @@ public final class CombatSimulatorMain {
 
         List<ModificationTemplate> templates = SimDataLoader.loadTemplates();
         // 等级化展开(深度构筑 §4.3):levelable 模板 → id_lvL 虚拟模板(chipCost×L、
-        // amplifies 按 growth^(L-1) 缩放)。当前 levelable 未落地,expand 恒等返回;
-        // 落地后枚举/决斗/健康度零改动——它们只看见普通模板多重集。
+        // amplifies 按 growth^(L-1) 缩放)。默认关闭——运行时 upgradeModification 未落地,
+        // 玩家拿不到等级放大器,模拟器默认模拟玩家玩得到的游戏;
+        // -PsimLeveled 显式开启设计预演(报告头部会标注)。
         templates = LeveledTemplateFactory.expand(templates);
+        if (Boolean.getBoolean("arsenalgraft.sim.levels")) {
+            System.out.println("[模式] 等级化预演:开启(-PsimLeveled),构筑可含 lv2-5 放大器");
+        } else {
+            System.out.println("[模式] 当前真实:等级化关闭(upgradeModification 未落地),无 lv>1 放大器");
+        }
         SimDataLoader.applySynergies();
         System.out.println("加载模板 " + templates.size() + " 个,协同规则 "
                 + SimDataLoader.synergies().size() + " 条");
@@ -118,7 +126,7 @@ public final class CombatSimulatorMain {
             }
         }, MAX_SAMPLED_BUILDS);
         long totalBuilds = count[0];
-        System.out.println("合法构筑总数: " + totalBuilds);
+        System.out.println("采样构筑数(上限 " + MAX_SAMPLED_BUILDS + "): " + totalBuilds);
 
         List<BuildEntry> aoeTopEntries = new ArrayList<>(aoeTopHeap);
         aoeTopEntries.sort(Comparator.comparingDouble((BuildEntry e) -> -e.stats().aoeDps()));
@@ -158,8 +166,9 @@ public final class CombatSimulatorMain {
                         + " 模板: " + templateIds(duelBuilds.get(a)));
             }
         }
+        // 默认(当前真实,heat 关)写主报告;heat 设计预演写 -heat 版,避免覆盖。
         String file = SimConstants.HEAT_ENABLED
-                ? "combat-sim-report.md" : "combat-sim-report-noheat.md";
+                ? "combat-sim-report-heat.md" : "combat-sim-report.md";
         Path out = Path.of(System.getProperty("arsenalgraft.projectDir", ""),
                 "build", file);
         Files.writeString(out, md, StandardCharsets.UTF_8);
@@ -321,6 +330,31 @@ public final class CombatSimulatorMain {
         }
         BuildStats stats = BuildDpsModel.evaluate(build);
         System.out.println("build: " + spec);
+        String legality = legalityReport(build);
+        System.out.println("  " + legality);
+        // 协同激活清单:装的标签满足哪些协同规则(玩家视角的"这构筑为什么强")
+        java.util.Set<String> tags = new java.util.HashSet<>();
+        for (ModificationTemplate template : build) {
+            tags.addAll(template.getTags());
+        }
+        java.util.List<String> activeSynergies = new java.util.ArrayList<>();
+        for (com.arsenalgraft.synergy.SynergyRule rule : SimDataLoader.synergies()) {
+            if (tags.containsAll(rule.requires())) {
+                activeSynergies.add(rule.id().getPath());
+            }
+        }
+        if (!activeSynergies.isEmpty()) {
+            System.out.println("  协同激活: " + String.join(", ", activeSynergies));
+        }
+        // 规则乘区明细(模板自带的条件放大器;共享规则 amplifier_pass 已并入 solverBusMult)
+        StringBuilder ruleMults = new StringBuilder();
+        appendRuleMult(ruleMults, "attack", BuildDpsModel.ruleMultiplier(build, "attack", "mechanical"));
+        appendRuleMult(ruleMults, "cast", BuildDpsModel.ruleMultiplier(build, "cast", "magic"));
+        appendRuleMult(ruleMults, "defend", BuildDpsModel.ruleMultiplier(build, "defend", "general"));
+        appendRuleMult(ruleMults, "move", BuildDpsModel.ruleMultiplier(build, "move", "mechanical"));
+        if (ruleMults.length() > 0) {
+            System.out.println("  规则乘区: " + ruleMults);
+        }
         System.out.printf("  melee=%.1f spell=%.1f burst=%.1f | total DPS=%.1f AoE=%.1f(%d targets) | eHP=%.1f armor=%.1f heal=%.1f shield=%.1f flows=%.1f%n",
                 stats.meleeDps(), stats.spellDps(), stats.burstDps(),
                 stats.dps(), stats.aoeDps(), (int) stats.targets(), stats.ehp(),
@@ -331,11 +365,62 @@ public final class CombatSimulatorMain {
         System.out.println("  signature: " + stats.signature());
     }
 
+    private static void appendRuleMult(StringBuilder sb, String bus, double mult) {
+        if (mult > 1.001) {
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            sb.append(bus).append(" ×").append(String.format("%.2f", mult));
+        }
+    }
+
+    /**
+     * 构筑合法性报告:芯片预算/槽位容量/数量上限/单模板上限。
+     * 玩家工具必须诚实——评估一个玩家装不出来的构筑还要给它看数值,是误导。
+     */
+    private static String legalityReport(List<ModificationTemplate> build) {
+        int spent = 0;
+        java.util.EnumMap<SlotType, Integer> used = new java.util.EnumMap<>(SlotType.class);
+        java.util.List<String> violations = new java.util.ArrayList<>();
+        for (ModificationTemplate template : build) {
+            spent += template.getChipCost();
+            SlotType slot = template.getSlotType();
+            used.merge(slot, 1, Integer::sum);
+            long same = build.stream().filter(t -> t.getId().equals(template.getId())).count();
+            if (same > template.getMaxInstallCount()) {
+                violations.add(template.getId().getPath() + " 超 maxInstallCount("
+                        + template.getMaxInstallCount() + ")");
+            }
+        }
+        if (build.size() > SimConstants.MAX_INSTALLS) {
+            violations.add("件数 " + build.size() + " > 上限 " + SimConstants.MAX_INSTALLS);
+        }
+        if (spent > SimConstants.CHIP_BUDGET) {
+            violations.add("芯片 " + spent + " > 预算 " + (int) SimConstants.CHIP_BUDGET);
+        }
+        for (Map.Entry<SlotType, Integer> entry : used.entrySet()) {
+            int cap = SlotCapacity.effectiveCapacity(entry.getKey(), build);
+            if (entry.getValue() > cap) {
+                violations.add(entry.getKey() + " " + entry.getValue() + "/" + cap);
+            }
+        }
+        String slots = used.entrySet().stream()
+                .map(e -> e.getKey() + " " + e.getValue() + "/"
+                        + SlotCapacity.effectiveCapacity(e.getKey(), build))
+                .sorted().collect(java.util.stream.Collectors.joining(" "));
+        if (violations.isEmpty()) {
+            return "合法: 芯片 " + spent + "/" + (int) SimConstants.CHIP_BUDGET
+                    + ", 槽位 " + slots;
+        }
+        return "⚠ 非法(玩家装不出来): " + String.join("; ", violations)
+                + " | 芯片 " + spent + "/" + (int) SimConstants.CHIP_BUDGET + ", 槽位 " + slots;
+    }
+
     /** 控制台 ASCII 摘要(避免 Windows 控制台 GBK 中文乱码;完整中文报告看文件)。 */
     private static String renderAsciiSummary(Report r, List<BuildEntry> duelBuilds) {
         StringBuilder sb = new StringBuilder();
         sb.append("=== COMBAT SIM SUMMARY ===\n");
-        sb.append("total builds        : ").append(r.totalBuilds()).append("\n");
+        sb.append("sampled builds      : ").append(r.totalBuilds()).append("\n");
         sb.append("top builds analyzed : ").append(r.topCount()).append("\n");
         sb.append("distinct prototypes : ").append(r.distinctTopSignatures())
           .append(" (healthy if >=4)\n");
@@ -389,26 +474,56 @@ public final class CombatSimulatorMain {
         for (int a = 0; a < duelBuilds.size(); a++) {
             duelAvgWin[a] = averageWin(winMatrix, a);
         }
-        int best = 0, worst = 0;
+        int best = 0, worst = 0, second = -1;
         for (int a = 0; a < duelBuilds.size(); a++) {
             if (duelAvgWin[a] > duelAvgWin[best]) {
+                second = best;
                 best = a;
+            } else if (second < 0 || (a != best && duelAvgWin[a] > duelAvgWin[second])) {
+                second = a;
             }
             if (duelAvgWin[a] < duelAvgWin[worst]) {
                 worst = a;
             }
         }
-        boolean hasDuelDominance = duelAvgWin[best] > 0.65;
+        // 对顶层对决:最强构筑对平均胜率最高的前 8 个代表的胜率。
+        // 对全体 91% 但只对顶层 64% = 压制中游、顶端有克制(健康);对顶层也 85%+ = 顶端无解。
+        List<Integer> ranked = new java.util.ArrayList<>();
+        for (int a = 0; a < duelBuilds.size(); a++) {
+            ranked.add(a);
+        }
+        ranked.sort((x, y) -> Double.compare(duelAvgWin[y], duelAvgWin[x]));
+        int topK = Math.min(8, ranked.size());
+        double bestVsTop = 0;
+        int topCount = 0;
+        for (int k = 0; k < topK; k++) {
+            int t = ranked.get(k);
+            if (t != best) {
+                bestVsTop += winMatrix[best][t];
+                topCount++;
+            }
+        }
+        bestVsTop = topCount > 0 ? bestVsTop / topCount : 0.5;
+        // 主宰判定(2026-08-14 收紧):对全体平均 >65% **且** 对顶层8强 >65% 才算真主宰。
+        // 打中游 91% 但打同行只有 64% = 顶端有克制,不是主宰;两个都 >65% 才是顶端无解。
+        boolean hasDuelDominance = duelAvgWin[best] > 0.65 && bestVsTop > 0.65;
 
         StringBuilder sb = new StringBuilder();
         sb.append("# Arsenal Graft 战斗系统模拟报告\n\n");
         sb.append("> 自动生成（`./gradlew runCombatSimulator`）。数值是模型不是真值——")
           .append("武器伤害/施法 DPS/持续惩罚是假设（见 docs/combat-simulator.md），")
-          .append("真实数字来自代码。用途：评估构筑多样性与平衡健康度，不是直接证明好玩。\n\n");
+          .append("真实数字来自代码。用途：评估构筑多样性与平衡健康度，不是直接证明好玩。\n");
+        sb.append(">\n> 模式：")
+          .append(SimConstants.HEAT_ENABLED ? "HEAT 开（设计意图模型）" : "HEAT 关（当前真实）")
+          .append(" × ")
+          .append(Boolean.getBoolean("arsenalgraft.sim.levels")
+                  ? "等级化预演（-PsimLeveled，构筑可含 lv2-5 放大器）"
+                  : "当前真实（等级化关闭，upgradeModification 未落地）")
+          .append("\n\n");
 
         sb.append("## 一、总览\n\n");
         sb.append("| 指标 | 值 | 解读 |\n|---|---|---|\n");
-        sb.append("| 合法构筑总数 | ").append(r.totalBuilds()).append(" | 槽位容量+全局上限+芯片预算约束下的可装组合 |\n");
+        sb.append("| 采样构筑数 | ").append(r.totalBuilds()).append(" | 100万随机采样(合法空间约10^20,全量跑不完);含槽位/预算/数量约束 |\n");
         sb.append("| 顶层构筑数(绝对 top-N) | ")
           .append(r.topCount()).append(" | 报告聚焦这群(≤500) |\n");
         sb.append("| 顶层不同原型签名 | ").append(r.distinctTopSignatures()).append(" | ")
@@ -417,7 +532,9 @@ public final class CombatSimulatorMain {
           .append(r.hasDominantBuild() ? "某原型占顶半以上,须平衡" : "无单原型霸榜").append(" |\n");
         sb.append("| 决斗主宰 | ").append(hasDuelDominance ? "是 ⚠️" : "否").append(" | ")
           .append(hasDuelDominance
-                  ? String.format("某构筑对全体代表平均胜率 %.0f%%,对战被压制", duelAvgWin[best] * 100)
+                  ? String.format("最强 %.0f%% vs 第二 %.0f%%(差距 %.0f%%);对顶层8强 %.0f%%",
+                          duelAvgWin[best] * 100, duelAvgWin[second] * 100,
+                          (duelAvgWin[best] - duelAvgWin[second]) * 100, bestVsTop * 100)
                   : String.format("最强代表平均胜率 %.0f%%,对战多元", duelAvgWin[best] * 100))
           .append(" |\n");
         sb.append("| 顶层 DPS Gini | ").append(String.format("%.3f", r.topGini())).append(" | ")
@@ -444,6 +561,12 @@ public final class CombatSimulatorMain {
           .append(" | 放大器叠乘强度(attack×cast;无放大器=1.0) |\n");
         sb.append("| 强化环检出(采样) | ").append(r.amplifiers().cycleBuilds()).append(" 个构筑")
           .append(" | 跨类强化回边(自环计入),solve 内 δ 衰减收敛 |\n");
+        sb.append("| 顶层放大器依赖度 | ")
+          .append(String.format("%.0f%%", r.topAmplifierDependence() * 100))
+          .append(" | 顶层中攻击/施法乘区≥2 的构筑占比;越高越依赖放大器堆 |\n");
+        sb.append("| 非放大器构筑强度比 | ")
+          .append(String.format("%.0f%%", r.nonAmplifierDpsRatio() * 100))
+          .append(" | 顶层最强的非放大器构筑 ÷ 顶层最强 DPS;越低=垄断越狠 |\n");
         sb.append("\n");
 
         sb.append("## 二、协同种子\n\n").append(r.synergyDetail()).append("\n\n");

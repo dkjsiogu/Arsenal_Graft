@@ -1,0 +1,50 @@
+{
+  "_comment": "巨人杀手:承伤者最大生命 >160 时伤害×1.5——专打大血牛,对手越肉越疼。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:diamond_sword",
+      "count": 1
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "late",
+    "role": "converter",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "victim": "max_health",
+        ">": 160
+      },
+      "then": [
+        {
+          "scale_damage": 1.5
+        }
+      ]
+    }
+  ]
+}

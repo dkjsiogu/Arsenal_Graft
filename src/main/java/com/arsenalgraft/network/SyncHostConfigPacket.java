@@ -17,11 +17,9 @@ import java.util.List;
 
 /**
  * 服务端 → 客户端:部署点附近的宿主列表(宿主配置界面的数据源)。
- *
- * <p>{@code open=true} 时客户端打开宿主配置界面并展示这批宿主;每次安装/移除后
- * 服务端再发 {@code open=false} 的同包刷新列表,界面保持打开。
+ * 打开动作由单独的 {@link OpenHostConfigPacket} 承担,本包只负责数据。
  */
-public record SyncHostConfigPacket(boolean open, List<HostRow> hosts) implements CustomPacketPayload {
+public record SyncHostConfigPacket(List<HostRow> hosts) implements CustomPacketPayload {
     public static final Type<SyncHostConfigPacket> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "sync_host_config"));
 
@@ -42,7 +40,6 @@ public record SyncHostConfigPacket(boolean open, List<HostRow> hosts) implements
     }
 
     private static void encode(FriendlyByteBuf buf, SyncHostConfigPacket packet) {
-        buf.writeBoolean(packet.open());
         List<HostRow> hosts = packet.hosts();
         buf.writeVarInt(hosts.size());
         for (HostRow row : hosts) {
@@ -58,7 +55,6 @@ public record SyncHostConfigPacket(boolean open, List<HostRow> hosts) implements
     }
 
     private static SyncHostConfigPacket decode(FriendlyByteBuf buf) {
-        boolean open = buf.readBoolean();
         int count = buf.readVarInt();
         List<HostRow> hosts = new ArrayList<>(Math.min(count, 64));
         for (int i = 0; i < count; i++) {
@@ -72,7 +68,7 @@ public record SyncHostConfigPacket(boolean open, List<HostRow> hosts) implements
             }
             hosts.add(new HostRow(hostId, customName, type, installed));
         }
-        return new SyncHostConfigPacket(open, hosts);
+        return new SyncHostConfigPacket(hosts);
     }
 
     @Override
@@ -101,11 +97,7 @@ public record SyncHostConfigPacket(boolean open, List<HostRow> hosts) implements
         return rows;
     }
 
-    public static SyncHostConfigPacket open(List<HostRow> hosts) {
-        return new SyncHostConfigPacket(true, hosts);
-    }
-
     public static SyncHostConfigPacket refresh(List<HostRow> hosts) {
-        return new SyncHostConfigPacket(false, hosts);
+        return new SyncHostConfigPacket(hosts);
     }
 }

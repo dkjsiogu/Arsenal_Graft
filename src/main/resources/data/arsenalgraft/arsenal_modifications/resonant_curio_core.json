@@ -1,0 +1,79 @@
+{
+  "_comment": "共鸣饰品核心:你身上每一件 Curios 首饰的 spell_power 属性都会被加总,然后由这件改造在你施法时放大。",
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:echo_shard",
+      "count": 2
+    },
+    {
+      "item": "minecraft:amethyst_block",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 2,
+      "neural_capacity": 1
+    },
+    "listens": [
+      "cast_request",
+      "spell_signature"
+    ],
+    "outputs": [
+      "arcane_pressure"
+    ]
+  },
+  "components": [
+    {
+      "type": "hex_core",
+      "location": "HEAD",
+      "maxConcurrentCasts": 2,
+      "cooldownModifier": 0.95,
+      "manaModifier": 0.95
+    }
+  ],
+  "tags": [
+    "arcane",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "bus": "cast",
+        "role": "amplifier"
+      },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  {
+                    "div": [
+                      {
+                        "curios": {
+                          "attribute": "irons_spellbooks:spell_power"
+                        }
+                      },
+                      100
+                    ]
+                  }
+                ]
+              },
+              "min": 1,
+              "max": 2.5
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

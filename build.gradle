@@ -69,6 +69,14 @@ sourceSets {
     }
 }
 
+// 验收脚手架只在验证任务里被编译,普通 build 不会暴露它的编译错误——
+// 挂一个纯编译任务到 check,让 CI 至少能发现 validation 源集的语法/类型错误。
+tasks.register('compileValidationJavaGuard') {
+    group = 'verification'
+    description = 'Compiles the validation source set so CI catches AutoShot compile errors without running them.'
+    dependsOn tasks.named('compileValidationJava')
+}
+
 neoForge {
     version = project.neo_version
 
@@ -91,10 +99,14 @@ neoForge {
                     System.getProperty('arsenalgraft.mechanicalArmDebugSwing', '0.40')
             systemProperty 'arsenalgraft.autoShot',
                     System.getProperty('arsenalgraft.autoShot', 'false')
+            systemProperty 'arsenalgraft.remoteArmShot',
+                    System.getProperty('arsenalgraft.remoteArmShot', 'false')
             systemProperty 'arsenalgraft.miningAutoShot',
                     System.getProperty('arsenalgraft.miningAutoShot', 'false')
             systemProperty 'arsenalgraft.configAutoShot',
                     System.getProperty('arsenalgraft.configAutoShot', 'false')
+            systemProperty 'arsenalgraft.arcaneAutoShot',
+                    System.getProperty('arsenalgraft.arcaneAutoShot', 'false')
             systemProperty 'arsenalgraft.voidAspectAutoShot',
                     System.getProperty('arsenalgraft.voidAspectAutoShot', 'false')
             systemProperty 'arsenalgraft.riftAutoShot',
@@ -129,6 +141,28 @@ neoForge {
             if (quickPlayWorld != null && !quickPlayWorld.isBlank()) {
                 programArguments.addAll '--quickPlaySingleplayer', quickPlayWorld
                 programArguments.addAll '--width', '1600', '--height', '900'
+            }
+
+            // 无头观战/战斗模式: -Darsenalgraft.watchServer=<COMBAT_SERVER_HOST> 时直接连远程战斗服务器。
+            // 支持多开压内存: -Darsenalgraft.watchRole=fighter|spectator
+            //                  -Darsenalgraft.watchName=玩家名
+            //                  -Darsenalgraft.gameDir=独立游戏目录
+            def watchServer = System.getProperty('arsenalgraft.watchServer', '')
+            def watchRole = System.getProperty('arsenalgraft.watchRole', 'spectator')
+            def watchName = System.getProperty('arsenalgraft.watchName', 'Dev')
+            def watchGameDir = System.getProperty('arsenalgraft.gameDir', 'run')
+            boolean fighter = 'fighter'.equals(watchRole)
+            int watchW = fighter ? 640 : 1280
+            int watchH = fighter ? 360 : 720
+            String watchMem = fighter ? '768M' : '1G'
+            if (watchServer != null && !watchServer.isBlank()) {
+                // watchServer 可带端口(127.0.0.1:25566);省略时默认 25565。
+                String watchAddress = watchServer.contains(':') ? watchServer : watchServer + ':25565'
+                programArguments.addAll '--quickPlayMultiplayer', watchAddress
+                programArguments.addAll '--username', watchName
+                programArguments.addAll '--width', String.valueOf(watchW), '--height', String.valueOf(watchH)
+                logger.lifecycle('Arsenal Graft runClient role={} name={} gameDir={} mem={} server={}',
+                        watchRole, watchName, watchGameDir, watchMem, watchServer)
             }
         }
 
@@ -189,10 +223,18 @@ dependencies {
 
     // AxiomCore - 可选依赖
     // 编译时依赖（本地开发）
-    compileOnly files('../AxiomCore/build/libs/axiomcore-0.3.2.jar')
+    // 优先 ../AxiomCore 的标准本地项目路径;本机只读挂载时退到根目录 tmp 的镜像 jar。
+    def axiomCoreCompileJar = file('../AxiomCore/build/libs/axiomcore-0.3.2.jar')
+    if (!axiomCoreCompileJar.exists()) {
+        axiomCoreCompileJar = file("$rootDir/tmp/axiomcore-0.3.2.jar")
+    }
+    compileOnly files(axiomCoreCompileJar)
     
     // 运行时可选（本地开发测试）
     // localRuntime files('../AxiomCore/build/libs/axiomcore-0.3.2.jar')
+
+    // Curios - 编译依赖（决斗平台需要它编译；运行时由 localRuntime 提供）
+    compileOnly "maven.modrinth:curios:${curios_version}"
 
     // 真实 VoidAspect 运行验证环境
     localRuntime "maven.modrinth:irons-spells-n-spellbooks:${irons_spellbooks_version}"
@@ -200,6 +242,9 @@ dependencies {
     localRuntime "maven.modrinth:geckolib:${geckolib_version}"
     localRuntime "maven.modrinth:playeranimator:${playeranimator_version}"
     localRuntime "maven.modrinth:curios:${curios_version}"
+    // 与战斗服务器对齐的本地 mod：AxiomCore 与 duel 平台（无头观战客户端需要同款 mod 列表）。
+    localRuntime files('../AxiomCore/build/libs/axiomcore-0.5.0.jar')
+    localRuntime files('.duel-platform/arsenalgraft-duel/build/libs/arsenalgraft-duel-2.0.0.jar')
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
@@ -253,16 +298,24 @@ test {
 }
 
 // 战斗模拟器 CLI：枚举合法构筑 + 打桩 DPS 排行 + 决斗胜率 + 健康度报告。
-// 跑：./gradlew runCombatSimulator → build/combat-sim-report.md
-//    ./gradlew runCombatSimulator -PsimNoHeat → 当前 mod 真实(无 heat 惩罚)对比版
+// 跑：./gradlew runCombatSimulator → build/combat-sim-report.md(当前真实:无 heat 惩罚、无等级放大器)
+//    ./gradlew runCombatSimulator -PsimHeat → heat 设计预演版(方案三预热,写 combat-sim-report-heat.md)
+//    ./gradlew runCombatSimulator -PsimLeveled → 等级化预演版(upgradeModification 未落地)
+// (默认即无 heat 惩罚版本,-PsimNoHeat 已并入默认,不再单独说明)
 tasks.register('runCombatSimulator', JavaExec) {
     group = 'verification'
     description = 'Runs the combat-system simulator (build enumeration, DPS rankings, duel matrix, health report).'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'com.arsenalgraft.sim.CombatSimulatorMain'
     systemProperty 'arsenalgraft.projectDir', project.projectDir.absolutePath
+    if (project.hasProperty('simHeat')) {
+        systemProperty 'arsenalgraft.sim.heat', 'true'
+    }
     if (project.hasProperty('simNoHeat')) {
         systemProperty 'arsenalgraft.sim.noHeat', 'true'
+    }
+    if (project.hasProperty('simLeveled')) {
+        systemProperty 'arsenalgraft.sim.levels', 'true'
     }
 }
 
@@ -282,7 +335,15 @@ tasks.register('disableMinecraftJUnitConfigWatcher') {
 }
 
 tasks.named('test').configure {
-    dependsOn tasks.named('disableMinecraftJUnitConfigWatcher')
+    // unitTest 禁用时（launcher/run-mods 验证流程）不存在 prepareNeoForgeTestFiles，
+    // 不要挂一个不存在的 FML 配置任务。
+    if (!useRunModsValidation) {
+        dependsOn tasks.named('disableMinecraftJUnitConfigWatcher')
+    }
+}
+
+tasks.named('check').configure {
+    dependsOn tasks.named('compileValidationJavaGuard')
 }
 
 tasks.register('disableRunClientConfigWatcher') {

@@ -170,8 +170,13 @@ public class ArsenalGraft {
         // 注册规则语言的内置表达式/条件/效果（必须在数据包加载前完成，模板解析要用）
         com.arsenalgraft.rule.RuleRegistries.bootstrap();
 
+        // 注册魔能属性
+        com.arsenalgraft.energy.ArcaneEnergy.ATTRIBUTES.register(modEventBus);
+
         // 注册游戏事件
         NeoForge.EVENT_BUS.register(this);
+        // 战斗生存数值面(基础生命/承伤系数):真实玩家与虚拟玩家同一入口。
+        NeoForge.EVENT_BUS.register(com.arsenalgraft.combat.CombatSurvivalScaling.INSTANCE);
 
         LOGGER.info("Arsenal Graft 初始化完成 - 改造已就绪");
     }

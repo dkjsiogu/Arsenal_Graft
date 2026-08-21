@@ -1,8 +1,11 @@
 package com.arsenalgraft.body.organ;
 
+import com.arsenalgraft.body.BodyOrganRole;
+import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
+import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.world.phys.Vec3;
 
@@ -40,9 +43,16 @@ public final class WingMembraneScapulaBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
+    /** 契约门槛：已装翼膜肩胛本身(完整签名唯一),共享信号门槛会让其它蓄能器官误激活。 */
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile -> profile.listens().contains(BodySignal.STORED_IMPACT)
-                && profile.listens().contains(BodySignal.INCOMING_ATTACK));
+        return profiles.stream().anyMatch(profile ->
+                profile.route() == BodyRoute.MECHANICAL
+                        && profile.role() == BodyOrganRole.CONVERTER
+                        && profile.stage() == BodyStage.MID
+                        && profile.listens().size() == 2
+                        && profile.listens().contains(BodySignal.STORED_IMPACT)
+                        && profile.listens().contains(BodySignal.INCOMING_ATTACK)
+                        && profile.outputs().isEmpty());
     }
 
     @Override
@@ -89,6 +99,10 @@ public final class WingMembraneScapulaBehavior implements OrganBehavior {
     }
 
     /** 玩家登出/重生时清掉其上次落地状态。 */
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("WingMembraneScapulaBehavior", WingMembraneScapulaBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         PREVIOUS_GROUNDED.remove(playerId);
     }

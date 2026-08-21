@@ -68,7 +68,8 @@ public record HostModificationActionPacket(Action action, int hostId, ResourceLo
             if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
-            if (!(player.serverLevel().getEntity(packet.hostId()) instanceof BodyHostEntity host)) {
+            if (!(player.serverLevel().getEntity(packet.hostId()) instanceof BodyHostEntity host)
+                    || !host.isAlive()) {
                 return;
             }
             if (player.distanceToSqr(host) > HOST_INTERACTION_DISTANCE_SQR) {
@@ -136,7 +137,7 @@ public record HostModificationActionPacket(Action action, int hostId, ResourceLo
         boolean removed = false;
         for (InstalledModification mod : List.copyOf(inventory.getAllModifications())) {
             if (mod.getTemplateId().equals(templateId)) {
-                if (inventory.uninstallModification(mod.getSlotId())) {
+                if (inventory.uninstallModification(mod.getSlotId(), host)) {
                     removed = true;
                 }
             }

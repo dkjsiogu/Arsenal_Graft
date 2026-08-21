@@ -5,6 +5,7 @@ import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalTuning;
 import com.arsenalgraft.body.event.organ.MineTuning;
 import com.arsenalgraft.combat.CombatTuning;
+import com.arsenalgraft.combat.MonsterPressureTuning;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -38,6 +39,7 @@ public final class BodyTuningLoader extends SimpleJsonResourceReloadListener {
     public static void applyTuning(@Nonnull Map<ResourceLocation, JsonElement> data) {
         BodySignalTuning.reset();
         CombatTuning.reset();
+        MonsterPressureTuning.reset();
         MineTuning.reset();
 
         int loaded = 0;
@@ -56,6 +58,7 @@ public final class BodyTuningLoader extends SimpleJsonResourceReloadListener {
                     loaded++;
                 } else if (COMBAT_TUNING.equals(path)) {
                     CombatTuning.accept(parseCombatTuning(root));
+                    MonsterPressureTuning.accept(parseMonsterPressureTuning(root));
                     loaded++;
                 } else if (MINE_TUNING.equals(path)) {
                     MineTuning.accept(parseMineTuning(root));
@@ -94,6 +97,27 @@ public final class BodyTuningLoader extends SimpleJsonResourceReloadListener {
                 doubleOr(root, "stored_impact_damage_multiplier", defaults.storedImpactDamageMultiplier()),
                 doubleOr(root, "max_stored_impact_damage", defaults.maxStoredImpactDamage())
         );
+    }
+
+    private static MonsterPressureTuning.Values parseMonsterPressureTuning(JsonObject root) {
+        MonsterPressureTuning.Values defaults = MonsterPressureTuning.DEFAULTS;
+        return new MonsterPressureTuning.Values(
+                boolOr(root, "monster_pressure_enabled", defaults.enabled()),
+                doubleOr(root, "monster_soft_cap_days", defaults.softCapDays()),
+                doubleOr(root, "monster_soft_cap_distance", defaults.softCapDistance()),
+                doubleOr(root, "monster_health_target", defaults.healthTarget()),
+                doubleOr(root, "monster_armor_target", defaults.armorTarget()),
+                doubleOr(root, "monster_damage_target", defaults.damageTarget()),
+                doubleOr(root, "monster_elite_chance_max", defaults.eliteChanceMax())
+        );
+    }
+
+    private static boolean boolOr(JsonObject root, String field, boolean fallback) {
+        if (!root.has(field) || !root.get(field).isJsonPrimitive()
+                || !root.get(field).getAsJsonPrimitive().isBoolean()) {
+            return fallback;
+        }
+        return root.get(field).getAsBoolean();
     }
 
     private static double doubleOr(JsonObject root, String field, double fallback) {

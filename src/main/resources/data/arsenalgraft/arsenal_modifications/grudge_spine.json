@@ -1,0 +1,81 @@
+{
+  "_comment": "苦行脊:受击 → 存怨 → 反击。DEFEND 总线把入站伤害全额写入 grudge(读 magnitude 而非扣掉招架后的净伤——盾臂招架不减存怨量,招架蓄怨成立);下一次真实落地的身体攻击把怨恨全额花成加成(放大器乘区放大花出去的怨恨)并清空。grudge 是 DECAYING_STATE,每 tick 自然消散——记仇,但怨气留不久,趁热打铁。装它 = 选择挨打流:结构负载是'硬扛'的代价,战斗中的受击-反击是自然循环,玩家不需要故意挨打。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:bone",
+      "count": 8
+    },
+    {
+      "item": "minecraft:cactus",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "mid",
+    "role": "reservoir",
+    "resources": {
+      "structural_load": 2,
+      "metabolic_load": 1
+    },
+    "listens": [
+      "incoming_attack",
+      "incoming_projectile"
+    ],
+    "outputs": [
+      "grudge"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "flesh",
+    "defensive",
+    "sustain"
+  ],
+  "rules": [
+    {
+      "_comment": "受击 → 存怨:入站伤害全额进 grudge。读 magnitude:招架吸收/预测脉冲也计怨(招架蓄怨),净伤口径留给后续调校。",
+      "when": { "bus": "defend", "role": "reactor" },
+      "if": { "event": "magnitude", ">": 0 },
+      "then": [
+        {
+          "add_signal": {
+            "signal": "grudge",
+            "amount": { "event": "magnitude" },
+            "source": "grudge_spine"
+          }
+        }
+      ]
+    },
+    {
+      "_comment": "有怨 → 反击:至少命中一下的真实身体攻击,把怨恨全额加成(放大器乘区放大),然后清空。",
+      "when": { "bus": "attack", "role": "modifier" },
+      "if": {
+        "all": [
+          { "event": "magnitude", ">": 0 },
+          { "signal": "grudge", ">": 0 }
+        ]
+      },
+      "then": [
+        {
+          "add_bonus": {
+            "mul": [
+              { "signal": "grudge" },
+              { "amp_multiplier": {} }
+            ]
+          }
+        },
+        {
+          "consume_signal": {
+            "signal": "grudge",
+            "amount": { "signal": "grudge" }
+          }
+        }
+      ]
+    }
+  ]
+}

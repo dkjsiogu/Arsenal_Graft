@@ -42,6 +42,21 @@ public interface RuleContext {
     /** 身体自身状态读数。 */
     double self(@Nonnull SelfStat stat);
 
+    /** 承伤者状态读数(仅伤害挂载点有效);无伤害上下文读作 0。 */
+    default double victim(@Nonnull VictimStat stat) {
+        return 0.0D;
+    }
+
+    /** 身体自身身上的药水效果等级(amplifier+1,即"效果 I"=1);无效果读作 0。 */
+    default double effect(@Nonnull String effectId) {
+        return 0.0D;
+    }
+
+    /** 承伤者身上的药水效果等级(仅伤害挂载点有效);无效果读作 0。 */
+    default double victimEffect(@Nonnull String effectId) {
+        return 0.0D;
+    }
+
     /** 属性当前值(如 {@code minecraft:attack_damage});属性不存在读作 0。 */
     double attribute(@Nonnull String attributeId);
 
@@ -71,4 +86,17 @@ public interface RuleContext {
      * 无伤害上下文时为 false。阶段 3 接上真实 {@code DamageSource} 之后才会有非 false 的返回。
      */
     boolean damageTypeMatches(@Nonnull String typeOrTag);
+
+    /** 玩家当前装备的 Curios 物品数量(非空槽位)。Curios 未加载时返回 0。 */
+    default int curiosEquippedCount() {
+        return 0;
+    }
+
+    /**
+     * 所有已装备 Curios 物品上指定属性的 ADD_VALUE 修饰符总和。
+     * Curios 未加载时返回 0。
+     */
+    default double curiosAttribute(@Nonnull String attributeId) {
+        return 0.0D;
+    }
 }

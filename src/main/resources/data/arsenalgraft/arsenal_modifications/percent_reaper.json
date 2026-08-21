@@ -1,0 +1,63 @@
+{
+  "_comment": "百分比收割者(用户点名词条):每次造成伤害,追加承伤者当前生命 8% 的贯穿伤害(2-12)。打满血坦克是大数字,打残血是收割——百分比天然反坦克。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 1
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "hybrid",
+    "stage": "late",
+    "role": "converter",
+    "resources": {
+      "neural_capacity": 2
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "then": [
+        {
+          "damage": {
+            "type": "arsenalgraft:pierce",
+            "target": "victim",
+            "amount": {
+              "clamp": {
+                "value": {
+                  "mul": [
+                    {
+                      "victim": "health"
+                    },
+                    0.08
+                  ]
+                },
+                "min": 2,
+                "max": 12
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

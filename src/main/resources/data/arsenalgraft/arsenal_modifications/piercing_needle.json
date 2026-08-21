@@ -1,0 +1,46 @@
+{
+  "_comment": "穿刺针(匠魂 Pierce):每次伤害的 50% 绕甲重投为贯穿伤害——护甲坦克的克星。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:iron_sword",
+      "count": 1
+    },
+    {
+      "item": "minecraft:pointed_dripstone",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "early",
+    "role": "support",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "then": [
+        {
+          "armor_pierce": 0.5
+        }
+      ]
+    }
+  ]
+}

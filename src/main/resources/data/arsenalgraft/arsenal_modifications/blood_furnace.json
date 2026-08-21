@@ -1,0 +1,82 @@
+{
+  "_comment": "生命燃炉:把血肉的规模铸成法力容量。每 tick 按最大生命的 1% 重算最大法力上限(封顶 5 万),血装堆得越高,弹匣越深。这是**容量层**,静态是对的——它是构筑期的投入,代价写在槽位、芯片与奥术稳定度负载上,不是战斗中的流量。注意 Iron's 的回蓝 = maxMana × mana_regen × 1% 每 10 tick,所以抬高上限同时抬高了装填速度:这件改造决定法师能不能负担超载施法与奥术护盾的持续开销。",
+  "slotType": "BACK",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 4
+    },
+    {
+      "item": "minecraft:amethyst_block",
+      "count": 2
+    },
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "reservoir",
+    "resources": {
+      "arcane_stability": 3,
+      "metabolic_load": 2
+    },
+    "listens": [
+      "arcane_pressure"
+    ],
+    "outputs": [
+      "arcane_pressure"
+    ]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "irons_spellbooks:max_mana": {
+          "amount": 0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "arcane",
+    "flesh",
+    "sustain"
+  ],
+  "rules": [
+    {
+      "when": {
+        "tick": "sense"
+      },
+      "then": [
+        {
+          "attribute": {
+            "id": "irons_spellbooks:max_mana",
+            "amount": {
+              "clamp": {
+                "value": {
+                  "mul": [
+                    {
+                      "self": "max_health"
+                    },
+                    0.02
+                  ]
+                },
+                "min": 0,
+                "max": 200000
+              }
+            },
+            "operation": "add_value",
+            "durationTicks": 2
+          }
+        }
+      ]
+    }
+  ]
+}

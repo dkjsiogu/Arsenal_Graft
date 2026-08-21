@@ -5,9 +5,11 @@ import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.body.organ.BodyContext;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.combat.MonsterRuleBuilds;
 import com.arsenalgraft.entity.BodyHostEntity;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Monster;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -59,6 +61,10 @@ public final class InstalledRules {
         LivingEntity body = context.body();
         if (body instanceof BodyHostEntity host) {
             return collect(host.modificationInventory().getAllModifications());
+        }
+        if (body instanceof Monster monster) {
+            // 原版怪物带 MonsterRuleBuilds 挂的简单构筑(精英/高威胁度)。
+            return MonsterRuleBuilds.rulesFor(monster);
         }
         return List.of();
     }

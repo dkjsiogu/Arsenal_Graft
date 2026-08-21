@@ -22,7 +22,7 @@ class BodySignalEventPacketTest {
     @Test
     void parryEventRoundTrips() {
         BodySignalEventPacket packet = new BodySignalEventPacket(
-                BodySignalEventPacket.EventKind.PARRY, 4.5F);
+                BodySignalEventPacket.EventKind.PARRY, 4.5F, 0);
         BodySignalEventPacket decoded = roundTrip(packet);
         assertEquals(BodySignalEventPacket.EventKind.PARRY, decoded.kind());
         assertEquals(4.5F, decoded.amount(), 1e-6F);
@@ -31,7 +31,7 @@ class BodySignalEventPacketTest {
     @Test
     void storedImpactEventRoundTrips() {
         BodySignalEventPacket packet = new BodySignalEventPacket(
-                BodySignalEventPacket.EventKind.STORED_IMPACT_ATTACK, 9.0F);
+                BodySignalEventPacket.EventKind.STORED_IMPACT_ATTACK, 9.0F, 0);
         BodySignalEventPacket decoded = roundTrip(packet);
         assertEquals(BodySignalEventPacket.EventKind.STORED_IMPACT_ATTACK, decoded.kind());
         assertEquals(9.0F, decoded.amount(), 1e-6F);

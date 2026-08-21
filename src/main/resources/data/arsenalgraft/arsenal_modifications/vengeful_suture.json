@@ -1,0 +1,78 @@
+{
+  "_comment": "复仇缝合线(复仇蓄力系):承受伤害的 50% 缝进 vengeance,攒到 20 点在下次造成伤害时全量撕出去。",
+  "slotType": "CHEST",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:bone",
+      "count": 4
+    },
+    {
+      "item": "minecraft:string",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "mid",
+    "role": "reservoir",
+    "resources": {
+      "metabolic_load": 2
+    },
+    "listens": [
+      "incoming_attack"
+    ],
+    "outputs": [
+      "vengeance"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "flesh",
+    "retaliation"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "taken"
+      },
+      "then": [
+        {
+          "add_signal": {
+            "signal": "vengeance",
+            "amount": {
+              "mul": [
+                {
+                  "event": "damage"
+                },
+                0.5
+              ]
+            },
+            "source": "vengeful_suture"
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "signal": "vengeance",
+        ">=": 20
+      },
+      "then": [
+        {
+          "burst_signal": {
+            "signal": "vengeance",
+            "type": "arsenalgraft:flesh",
+            "ratio": 1.0,
+            "target": "victim"
+          }
+        }
+      ]
+    }
+  ]
+}

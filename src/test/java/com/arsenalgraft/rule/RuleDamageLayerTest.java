@@ -112,7 +112,123 @@ class RuleDamageLayerTest {
         assertEquals(1, rules.get(0).effects().size());
     }
 
-    // ==================== 数据 / 翻译一致性 ====================
+    @Test
+    void applyEffectParsesScaledDurationAndAmplifier() {
+        List<BodyRule> rules = parse("""
+                [{ "when": {"damage":"dealt"},
+                   "then": [{ "apply_effect": { "effect": "minecraft:poison",
+                                                "target": "victim",
+                                                "durationTicks": {"mul": [{"event":"damage"}, 2]},
+                                                "amplifier": 1 } }] }]
+                """);
+
+        assertEquals(1, rules.get(0).effects().size());
+    }
+
+    @Test
+    void applyEffectAcceptsAttackerTarget() {
+        List<BodyRule> rules = parse("""
+                [{ "when": {"damage":"taken"},
+                   "then": [{ "apply_effect": { "effect": "minecraft:slowness",
+                                                "target": "attacker",
+                                                "durationTicks": 40,
+                                                "amplifier": 0 } }] }]
+                """);
+
+        assertEquals(1, rules.get(0).effects().size());
+    }
+
+    @Test
+    void applyEffectRejectsMalformedEffectId() {
+        RuleParseException error = assertThrows(RuleParseException.class, () -> parse("""
+                [{ "when": {"damage":"dealt"},
+                   "then": [{ "apply_effect": { "effect": "NOT A VALID ID",
+                                                "durationTicks": 40,
+                                                "amplifier": 0 } }] }]
+                """));
+
+        assertTrue(error.getMessage().contains("不合法"), error.getMessage());
+    }
+
+    @Test
+    void burstSignalParsesWithSignalTypeAndRatio() {
+        List<BodyRule> rules = parse("""
+                [{ "when": {"damage":"dealt"},
+                   "then": [{ "burst_signal": { "signal": "overcharge",
+                                                "type": "arsenalgraft:kinetic",
+                                                "ratio": 1.0,
+                                                "target": "victim" } }] }]
+                """);
+
+        assertEquals(1, rules.get(0).effects().size());
+    }
+
+    @Test
+    void burstSignalRejectsUnknownDamageType() {
+        RuleParseException error = assertThrows(RuleParseException.class, () -> parse("""
+                [{ "when": {"damage":"dealt"},
+                   "then": [{ "burst_signal": { "signal": "overcharge",
+                                                "type": "NOT A VALID ID",
+                                                "ratio": 1.0 } }] }]
+                """));
+
+        assertTrue(error.getMessage().contains("不合法"), error.getMessage());
+    }
+
+    @Test
+    void damageAreaParsesWithCenterAndMaxTargets() {
+        List<BodyRule> rules = parse("""
+                [{ "when": {"damage":"dealt"},
+                   "then": [{ "damage_area": { "type": "arsenalgraft:flesh",
+                                               "center": "victim",
+                                               "radius": 4,
+                                               "amount": 14,
+                                               "max_targets": 6 } }] }]
+                """);
+
+        assertEquals(1, rules.get(0).effects().size());
+    }
+
+    @Test
+    void damageAreaRejectsUnknownCenter() {
+        RuleParseException error = assertThrows(RuleParseException.class, () -> parse("""
+                [{ "when": {"damage":"dealt"},
+                   "then": [{ "damage_area": { "type": "arsenalgraft:flesh",
+                                               "center": "bystander",
+                                               "radius": 4,
+                                               "amount": 14 } }] }]
+                """));
+
+        assertTrue(error.getMessage().contains("victim"), error.getMessage());
+    }
+
+    @Test
+    void damageAreaCapsMaxTargets() {
+        List<BodyRule> rules = parse("""
+                [{ "when": {"damage":"dealt"},
+                   "then": [{ "damage_area": { "type": "arsenalgraft:kinetic",
+                                               "radius": 3,
+                                               "amount": 10,
+                                               "max_targets": 999 } }] }]
+                """);
+
+        assertEquals(1, rules.get(0).effects().size());
+    }
+
+    @Test
+    void chainDepthAndChainEventsFieldsParseAsEventReads() {
+        // 链深/链事件是 EventField 的新成员,必须能被表达式与条件解析。
+        List<BodyRule> rules = parse("""
+                [{ "when": {"damage":"dealt"},
+                   "if": {"event":"chain_depth", ">": 0},
+                   "then": [{ "scale_damage": {"add": [1, {"mul": [{"event":"chain_depth"}, 0.5]}]} }] }]
+                """);
+
+        assertEquals(1, rules.size());
+        assertTrue(rules.get(0).condition().test(new FakeRuleContext()
+                .event(EventField.CHAIN_DEPTH, 2.0D)),
+                "chain_depth > 0 应命中第 2 层规则伤害");
+    }
 
     @Test
     void everyCustomDamageTypeHasDataAndDeathMessages() throws IOException {

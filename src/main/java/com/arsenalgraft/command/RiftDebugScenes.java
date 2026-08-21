@@ -288,7 +288,9 @@ public final class RiftDebugScenes {
 
     private static void forceMobFriendlyDifficulty(ServerPlayer player) {
         if (player.server.getWorldData().getDifficulty() == Difficulty.PEACEFUL) {
-            player.server.setDifficulty(Difficulty.NORMAL, true);
+            // 第二个参数是"锁定难度"标志,不能传 true——那会把存档难度永久锁定为 NORMAL。
+            // 该调用仍会写盘(autoshot 验收路径,仅开发者世界使用,已知限制),但至少不锁死难度。
+            player.server.setDifficulty(Difficulty.NORMAL, false);
             ArsenalGraft.LOGGER.info("[riftAutoShot] raised difficulty to NORMAL for backlash mob scenes");
         }
     }

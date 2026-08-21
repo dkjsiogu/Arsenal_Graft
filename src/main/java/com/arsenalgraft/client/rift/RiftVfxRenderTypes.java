@@ -6,7 +6,16 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.RenderType;
 
-final class RiftVfxRenderTypes extends RenderType {
+/**
+ * 能量类特效的 RenderType 集合。原本是裂隙专属(包私有),现在魔力护盾渲染层也在用,
+ * 所以提到 public。
+ *
+ * <p>注意这与 {@code client/renderer/EnergyVfxPrimitives} 的分工:那边是共享的**顶点发射**
+ * 原语(线段/火花/光束),这边是共享的**渲染状态**。如果之后再多几个跨特性消费者,
+ * 按 framework-api.md 的共享渲染原语约定,这个类应当搬到 {@code client/renderer/} 去,
+ * 而不是让更多包反向依赖 {@code client.rift}。</p>
+ */
+public final class RiftVfxRenderTypes extends RenderType {
     private static final TransparencyStateShard VORTEX_DARKEN_TRANSPARENCY = new TransparencyStateShard(
             "arsenalgraft_vortex_darken",
             () -> {
@@ -52,7 +61,7 @@ final class RiftVfxRenderTypes extends RenderType {
                     .setCullState(NO_CULL)
                     .createCompositeState(false));
 
-    static final RenderType VORTEX_GLOW = create(
+    public static final RenderType VORTEX_GLOW = create(
             "arsenalgraft_rift_vortex_glow",
             DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.TRIANGLES,
@@ -97,7 +106,7 @@ final class RiftVfxRenderTypes extends RenderType {
                     .setCullState(NO_CULL)
                     .createCompositeState(false));
 
-    static final RenderType VORTEX_TRANSLUCENT = create(
+    public static final RenderType VORTEX_TRANSLUCENT = create(
             "arsenalgraft_rift_vortex_translucent",
             DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.TRIANGLES,

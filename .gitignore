@@ -40,3 +40,16 @@ output/
 
 # 编译产物
 bin/
+
+# SSH 私钥副本（仅本地使用）
+.ssh_keys/
+
+# 目录页运行产物
+.web-catalog/index.html
+.web-catalog/*.log
+.duel-platform/catalog-server/*-amd64
+.duel-platform/catalog-server/*-arm64
+
+# Python 运行时残留
+__pycache__/
+*.pyc

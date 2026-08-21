@@ -15,6 +15,7 @@ import com.arsenalgraft.network.AutoAttackPacket;
 import com.arsenalgraft.network.MagicTargetingPacket;
 import com.arsenalgraft.network.SyncCatalogPacket;
 import com.arsenalgraft.network.SyncModificationDataPacket;
+import com.arsenalgraft.network.SyncTrackedModificationDataPacket;
 import com.arsenalgraft.rift.RiftRitualRuntime;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -39,7 +40,7 @@ public class PlayerDataSyncHandler {
     @SubscribeEvent
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            syncPlayerData(player, "登录");
+            syncModificationData(player, "登录");
             RiftRitualRuntime.restore(player);
             RiftRitualRuntime.syncPlayer(player);
             // 下发改造库摘要（专用服上客户端注册表为空，需显式同步）
@@ -82,7 +83,7 @@ public class PlayerDataSyncHandler {
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             cleanupTransientPlayerState(player);
-            syncPlayerData(player, "重生");
+            syncModificationData(player, "重生");
             RiftRitualRuntime.syncPlayer(player);
         }
     }
@@ -93,7 +94,7 @@ public class PlayerDataSyncHandler {
     @SubscribeEvent
     public static void onPlayerChangeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            syncPlayerData(player, "切换维度");
+            syncModificationData(player, "切换维度");
             RiftRitualRuntime.syncPlayer(player);
         }
     }
@@ -105,12 +106,26 @@ public class PlayerDataSyncHandler {
             int removed = data.removeUnavailableModifications(player);
             if (removed > 0) {
                 MechanicalArmWeaponCache.invalidate(player.getUUID());
-                PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+                syncModificationData(player, "数据包同步清理悬空改造");
                 ArsenalGraft.LOGGER.warn("玩家 {} 的 {} 个悬空改造已在数据包同步后移除",
                         player.getName().getString(), removed);
             }
             PacketDistributor.sendToPlayer(player, SyncCatalogPacket.create());
         });
+    }
+
+    /**
+     * 观察者开始追踪某玩家时,把被追踪者的改造数据发给观察者。
+     *
+     * <p>登录/重生/换维度都会重建追踪关系并重触发本事件,无需在那些事件里对旁观者补发。
+     * 这是远程玩家机械臂/虚相书第三人称渲染的数据入口。</p>
+     */
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getEntity() instanceof ServerPlayer viewer
+                && event.getTarget() instanceof ServerPlayer target) {
+            PacketDistributor.sendToPlayer(viewer, SyncTrackedModificationDataPacket.fromPlayer(target));
+        }
     }
 
     private static void cleanupTransientPlayerState(ServerPlayer player) {
@@ -154,10 +169,14 @@ public class PlayerDataSyncHandler {
     }
 
     /**
-     * 同步玩家数据到客户端
+     * 同步玩家数据到客户端:自己收全量包(写 capability),追踪者收远程包(写快照存储)。
+     *
+     * <p>所有会改动改造数据的路径(安装/卸载/菜单/技能冷却/施法选择等)都必须经由本方法,
+     * 保证旁观者看到的机械臂武器、虚相书与本人一致。</p>
      */
-    private static void syncPlayerData(ServerPlayer player, String reason) {
+    public static void syncModificationData(ServerPlayer player, String reason) {
         PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+        PacketDistributor.sendToPlayersTrackingEntity(player, SyncTrackedModificationDataPacket.fromPlayer(player));
         ArsenalGraft.LOGGER.debug("同步玩家 {} 的改造数据到客户端（原因: {}）",
                 player.getName().getString(), reason);
     }

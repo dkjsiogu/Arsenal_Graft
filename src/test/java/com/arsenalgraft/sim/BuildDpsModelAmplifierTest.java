@@ -97,19 +97,23 @@ class BuildDpsModelAmplifierTest {
     /** 事件乘区封顶 ≤ AMP_EVENT_CAP:两个类目各自顶到 AMP_CLASS_CAP 后相乘仍被事件层再封一次。 */
     @Test
     void eventMultiplierCapsAtEventCap() {
-        // 5× attack rate 1.0 → M_attack=2^5=32 → 类目顶 20.0;kinetic 同理 20.0。
-        // 两者都在 ATTACK 总线结算 → 20×20=400 → 事件顶 256.0。
+        // 7× attack rate 1.0 → M_attack=2^7=128 → 类目封顶;kinetic 同理 128。
+        // 两者都在 ATTACK 总线结算 → 128×128=16384 → 恰好顶到事件封顶。
         List<ModificationTemplate> amps = List.of(
                 template("a1", amplifier(Map.of("attack", 1.0), "")),
                 template("a2", amplifier(Map.of("attack", 1.0), "")),
                 template("a3", amplifier(Map.of("attack", 1.0), "")),
                 template("a4", amplifier(Map.of("attack", 1.0), "")),
                 template("a5", amplifier(Map.of("attack", 1.0), "")),
+                template("a6", amplifier(Map.of("attack", 1.0), "")),
+                template("a7", amplifier(Map.of("attack", 1.0), "")),
                 template("k1", amplifier(Map.of("kinetic", 1.0), "")),
                 template("k2", amplifier(Map.of("kinetic", 1.0), "")),
                 template("k3", amplifier(Map.of("kinetic", 1.0), "")),
                 template("k4", amplifier(Map.of("kinetic", 1.0), "")),
-                template("k5", amplifier(Map.of("kinetic", 1.0), "")));
+                template("k5", amplifier(Map.of("kinetic", 1.0), "")),
+                template("k6", amplifier(Map.of("kinetic", 1.0), "")),
+                template("k7", amplifier(Map.of("kinetic", 1.0), "")));
         AmplifierStats stats = BuildDpsModel.amplifierStats(amps);
         assertEquals(SimConstants.AMP_EVENT_CAP, stats.attackMult(), 1e-9);
     }
@@ -133,5 +137,47 @@ class BuildDpsModelAmplifierTest {
         assertFalse(BuildDpsModel.hasAmplifierCycle(List.of(flat)));
         assertFalse(BuildDpsModel.amplifierStats(List.of(
                 template("flat_amp", amplifier(Map.of("attack", 0.3), "")))).cycle());
+    }
+
+    /**
+     * 求解器乘区命中全部六总线(运行时 amplifier_pass 语义):amplifier 元类目
+     * buses=全部六总线,routes=空=任意路线——它乘 DEFEND 的吸收量与 MOVE 的蓄能,
+     * 不止 attack/cast。早先模拟器只结算 attack/cast,放大器堆的防御被系统性低估。
+     */
+    @Test
+    void amplifierCategoryHitsAllSixBuses() {
+        Map<String, Double> solved = BuildDpsModel.solveEntries(List.of(
+                template("relay", amplifier(Map.of("amplifier", 0.3), "governor"))));
+
+        for (String bus : java.util.List.of("attack", "cast", "defend", "mine", "place", "move")) {
+            assertTrue(BuildDpsModel.solverBusMult(solved, bus) > 1.0,
+                    "amplifier 元类目应命中 " + bus + " 总线(与 amplifier_classes.json 一致)");
+        }
+    }
+
+    /** 防御总线乘区(招架吸收量)现在包含求解器乘区:带 relay 的构筑 defenseMult > 1。 */
+    @Test
+    void defenseMultIncludesSolverMultiplier() {
+        BuildStats withRelay = BuildDpsModel.evaluate(List.of(
+                template("shield_arm", amplifier(Map.of(), "")),
+                template("relay", amplifier(Map.of("amplifier", 0.3), "governor"))));
+        BuildStats withoutRelay = BuildDpsModel.evaluate(List.of(
+                template("shield_arm", amplifier(Map.of(), ""))));
+
+        assertTrue(withRelay.defenseMult() > withoutRelay.defenseMult(),
+                "DEFEND 总线应吃到放大器乘区(运行时 amplifier_pass 挂在 defend)");
+    }
+
+    /** MOVE 总线乘区(位移蓄能)包含求解器乘区:带 relay 的构筑 moveMult > 1。 */
+    @Test
+    void moveMultIncludesSolverMultiplier() {
+        BuildStats withRelay = BuildDpsModel.evaluate(List.of(
+                template("inertial_flywheel_spine", amplifier(Map.of(), "")),
+                template("relay", amplifier(Map.of("amplifier", 0.3), "governor"))));
+        BuildStats withoutRelay = BuildDpsModel.evaluate(List.of(
+                template("inertial_flywheel_spine", amplifier(Map.of(), ""))));
+
+        assertTrue(withRelay.moveMult() > withoutRelay.moveMult(),
+                "MOVE 总线应吃到放大器乘区(位移蓄能经 stored_impact 抬爆发)");
     }
 }

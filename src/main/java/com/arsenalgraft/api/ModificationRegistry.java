@@ -180,11 +180,20 @@ public class ModificationRegistry {
 
         if (installed != null && applyInstalledModification(data, installed, player)) {
             ArsenalGraft.LOGGER.info("玩家 {} 安装改造: {}", player.getName().getString(), templateId);
+            syncAfterMutation(player, "Registry 安装 " + templateId);
         } else {
             installed = null;
         }
 
         return installed;
+    }
+
+    /** 服务端装载/卸载后同步自己与追踪者:命令、C2S 包、平台 bot 直连 API 的统一出口。 */
+    private static void syncAfterMutation(Player player, String reason) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            com.arsenalgraft.combat.MechanicalArmWeaponCache.invalidate(serverPlayer.getUUID());
+            com.arsenalgraft.network.ModificationDataSync.sync(serverPlayer, reason);
+        }
     }
 
     static boolean applyInstalledModification(PlayerModificationData data, InstalledModification installed, @Nullable Player player) {
@@ -230,6 +239,7 @@ public class ModificationRegistry {
         }
         if (removed > 0) {
             ArsenalGraft.LOGGER.info("玩家 {} 移除改造: {} x{}", player.getName().getString(), templateId, removed);
+            syncAfterMutation(player, "Registry 批量移除 " + templateId);
         }
 
         return removed;
@@ -253,6 +263,7 @@ public class ModificationRegistry {
                 boolean removed = data.uninstallModification(slotId);
                 if (removed) {
                     ArsenalGraft.LOGGER.info("玩家 {} 移除改造实例: {}", player.getName().getString(), modificationId);
+                    syncAfterMutation(player, "Registry 移除实例 " + modificationId);
                 }
                 return removed;
             }

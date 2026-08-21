@@ -1,8 +1,11 @@
 package com.arsenalgraft.body.organ;
 
+import com.arsenalgraft.body.BodyOrganRole;
+import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
+import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -44,10 +47,17 @@ public final class MomentumBurnGlandBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
-    /** 契约门槛：任一激活 profile 监听 stored_impact 且输出 heat(区别于滑翔件/遁地件)。 */
+    /** 契约门槛：完整签名唯一匹配燃储腺(mechanical/mid/converter 听 stored_impact 输出 heat)。
+     *  宽松的"听蓄能+产热"会命中机械臂/六臂/战斗芯片等 5 个模板,让没装燃储腺的构筑白得燃速。 */
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile -> profile.listens().contains(BodySignal.STORED_IMPACT)
-                && profile.outputs().contains(BodySignal.HEAT));
+        return profiles.stream().anyMatch(profile ->
+                profile.route() == BodyRoute.MECHANICAL
+                        && profile.stage() == BodyStage.MID
+                        && profile.role() == BodyOrganRole.CONVERTER
+                        && profile.listens().size() == 1
+                        && profile.listens().contains(BodySignal.STORED_IMPACT)
+                        && profile.outputs().size() == 1
+                        && profile.outputs().contains(BodySignal.HEAT));
     }
 
     @Override

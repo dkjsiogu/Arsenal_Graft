@@ -62,13 +62,9 @@ public final class PlayerBodySignalRuntime {
      */
     public static void cleanupPlayer(@Nonnull UUID playerId) {
         NETWORKS.remove(playerId);
-        BodyInertiaSignals.cleanupPlayer(playerId);
-        com.arsenalgraft.synergy.SynergyBehavior.cleanupPlayer(playerId);
-        com.arsenalgraft.body.organ.WingMembraneScapulaBehavior.cleanupPlayer(playerId);
-        com.arsenalgraft.body.organ.TrialAdrenalBehavior.cleanupPlayer(playerId);
-        com.arsenalgraft.body.organ.PhantomLimbLoomBehavior.cleanupPlayer(playerId);
-        // 规则施加的瞬态属性修饰符:实体已不可达,只丢记录（修饰符本身随实体实例消失）。
-        com.arsenalgraft.rule.RuleAttributeState.forget(playerId);
+        // 各器官/处理器/规则侧的瞬态表在各自类里向 PlayerCleanupRegistry 自注册,这里统一派发。
+        // (历史教训:手工链漏挂过 6 张表,注释声称已挂实际没挂。)
+        PlayerCleanupRegistry.runAll(playerId);
     }
 
     /**

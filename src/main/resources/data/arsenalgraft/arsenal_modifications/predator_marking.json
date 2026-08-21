@@ -1,0 +1,54 @@
+{
+  "_comment": "猎手标记:每次命中追加 4 点血肉撕咬并治疗自己 2 点——打了就吃。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:bone",
+      "count": 4
+    },
+    {
+      "item": "minecraft:rabbit_foot",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "metabolic_load": 1
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "flesh",
+    "sustain",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "then": [
+        {
+          "damage": {
+            "type": "arsenalgraft:flesh",
+            "target": "victim",
+            "amount": 4
+          }
+        },
+        {
+          "heal": 2
+        }
+      ]
+    }
+  ]
+}

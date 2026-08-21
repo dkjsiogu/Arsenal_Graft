@@ -47,6 +47,11 @@ public final class BuildEnumerator {
      * 随机采样:直接随机挑模板填构筑,生成 maxBuilds 个,跳过 DFS。
      * 30 件 × 72 模板的合法空间是天文数字(约 10^20),DFS 全量遍历跑不完;
      * 随机采样从合法空间均匀抽点,是唯一可行路径。
+     *
+     * <p><b>槽位容量必须与 DFS 同一口径</b>:曾经只查芯片预算+maxInstallCount,
+     * 10 个 BACK 件/20 个 INTERNAL 件都"合法"——报告里的构筑因此能无视槽位机会成本
+     * (放大器堆 5 件 INTERNAL 白拿 ×20 是模拟器放行,不是游戏允许)。
+     * 现在逐件查 {@link SlotCapacity#effectiveCapacity}(含六臂的 HAND+4 授予)。</p>
      */
     public void forEachBuildSampled(Consumer<List<ModificationTemplate>> consumer, long maxBuilds) {
         List<ModificationTemplate> all = new ArrayList<>();
@@ -62,7 +67,7 @@ public final class BuildEnumerator {
             List<ModificationTemplate> build = new ArrayList<>();
             int spent = 0;
             int maxInstalls = SimConstants.MAX_INSTALLS;
-            // 随机挑模板直到填满或预算耗尽;每模板 maxInstallCount 约束。
+            // 随机挑模板直到填满或预算耗尽;每模板 maxInstallCount + 槽位容量约束。
             while (build.size() < maxInstalls) {
                 ModificationTemplate template = all.get(rnd.nextInt(all.size()));
                 int cost = template.getChipCost();
@@ -71,6 +76,11 @@ public final class BuildEnumerator {
                 }
                 long sameCount = build.stream().filter(t -> t.getId().equals(template.getId())).count();
                 if (sameCount >= template.getMaxInstallCount()) {
+                    continue;
+                }
+                SlotType slot = template.getSlotType();
+                long usedInSlot = build.stream().filter(t -> t.getSlotType() == slot).count();
+                if (usedInSlot >= SlotCapacity.effectiveCapacity(slot, build)) {
                     continue;
                 }
                 build.add(template);

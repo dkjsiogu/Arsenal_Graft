@@ -107,6 +107,10 @@ public final class EchoCartographyEyeBehavior implements OrganBehavior {
                 + ":" + pos.getX() + "," + pos.getY() + "," + pos.getZ();
     }
 
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("EchoCartographyEyeBehavior", EchoCartographyEyeBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         TRACES.remove(playerId);
         LAST_POSITION.remove(playerId);

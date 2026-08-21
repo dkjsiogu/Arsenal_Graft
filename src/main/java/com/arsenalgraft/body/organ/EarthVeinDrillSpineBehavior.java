@@ -1,8 +1,11 @@
 package com.arsenalgraft.body.organ;
 
+import com.arsenalgraft.body.BodyOrganRole;
+import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
+import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -56,10 +59,17 @@ public final class EarthVeinDrillSpineBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
-    /** 契约门槛：任一激活 profile 监听 stored_impact 且输出 rejection(遁地件独有签名)。 */
+    /** 契约门槛：完整签名唯一匹配地脉钻脊(mechanical/endgame/converter 听 stored_impact 输出 rejection)。
+     *  宽松的"听蓄能+产排异"会命中六臂移植体,让装六臂的玩家疾跑撞墙直接遁地。 */
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile -> profile.listens().contains(BodySignal.STORED_IMPACT)
-                && profile.outputs().contains(BodySignal.REJECTION));
+        return profiles.stream().anyMatch(profile ->
+                profile.route() == BodyRoute.MECHANICAL
+                        && profile.stage() == BodyStage.ENDGAME
+                        && profile.role() == BodyOrganRole.CONVERTER
+                        && profile.listens().size() == 1
+                        && profile.listens().contains(BodySignal.STORED_IMPACT)
+                        && profile.outputs().size() == 1
+                        && profile.outputs().contains(BodySignal.REJECTION));
     }
 
     @Override
@@ -154,6 +164,10 @@ public final class EarthVeinDrillSpineBehavior implements OrganBehavior {
     }
 
     /** 玩家登出/重生时清掉其遁地节拍。 */
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("EarthVeinDrillSpineBehavior", EarthVeinDrillSpineBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         LAST_BURROW_TICK.remove(playerId);
     }

@@ -121,6 +121,10 @@ public final class RuleAttributeState {
     }
 
     /** 实体已下线、只剩 UUID 时的兜底清理(拿不到实体就只丢记录)。 */
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("RuleAttributeState", RuleAttributeState::forget);
+    }
+
     public static void forget(@Nonnull UUID entityId) {
         APPLIED.remove(entityId);
     }

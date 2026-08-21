@@ -53,7 +53,7 @@ public final class RiftHudRenderer {
                         ArsenalScreenStyle.percent(state.vesselExposure()))
                 : Component.translatable("gui.arsenalgraft.rift_hud_threat", state.backlashThreat());
         int threatColor = state.governorStability() > 0.05F
-                ? 0xFF9FD8FF
+                ? RiftPalette.GOVERNOR_BLUE
                 : state.vesselExposure() > 0.05F || state.phase().dangerous()
                 ? ArsenalScreenStyle.DANGER
                 : ArsenalScreenStyle.TEXT_DIM;

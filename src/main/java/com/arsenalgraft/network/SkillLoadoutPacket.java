@@ -10,7 +10,6 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 import javax.annotation.Nullable;
@@ -74,7 +73,7 @@ public record SkillLoadoutPacket(int slot, @Nullable ResourceLocation skillId) i
                 return;
             }
 
-            PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+            com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "技能装配变更");
         });
     }
 

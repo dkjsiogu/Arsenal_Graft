@@ -120,7 +120,11 @@ public final class RuleParser {
             if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
                 throw frame.fail("必须是整数");
             }
-            priority = value.getAsInt();
+            double priorityValue = value.getAsDouble();
+            if (priorityValue != Math.floor(priorityValue)) {
+                throw frame.fail("必须是整数(收到 " + priorityValue + ",getAsInt 会静默截断)");
+            }
+            priority = (int) priorityValue;
             frame.pop();
         }
         return new BodyRule(source, index, priority, trigger, condition, effects);

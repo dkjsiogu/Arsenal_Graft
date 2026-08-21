@@ -93,12 +93,12 @@ class ModificationDataLoaderTest {
                 {
                   "slotType": "BACK",
                   "requiresAxiomCore": true,
-                  "requires": ["irons_spellbooks", "axiomcore", "", "ars_nouveau"]
+                  "requires": ["irons_spellbooks", "axiomcore", "", "curios"]
                 }
                 """);
 
         assertTrue(template.getRequiredMods().contains("irons_spellbooks"));
-        assertTrue(template.getRequiredMods().contains("ars_nouveau"));
+        assertTrue(template.getRequiredMods().contains("curios"));
         assertTrue(template.getRequiredMods().contains("axiomcore"));
         assertFalse(template.getRequiredMods().contains(""), "空 mod id 不该进入闸门");
         assertEquals(3, template.getRequiredMods().size(), "axiomcore 不该因为重复出现两次");

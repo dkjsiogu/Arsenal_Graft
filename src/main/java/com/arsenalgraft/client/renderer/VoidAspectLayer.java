@@ -1,8 +1,8 @@
 package com.arsenalgraft.client.renderer;
 
 import com.arsenalgraft.api.InstalledModification;
-import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.capability.RemotePlayerModifications;
 import com.arsenalgraft.component.impl.InventoryComponent;
 import com.arsenalgraft.component.impl.VoidAspectComponent;
 import com.arsenalgraft.client.VoidAspectTargetingState;
@@ -28,6 +28,8 @@ import java.util.Map;
 
 public class VoidAspectLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
     private static final int RENDER_TARGET_CACHE_TICKS = 2;
+    /** 过期驱逐阈值(远超 2t 刷新窗,只为清走退出视野的残留)。 */
+    private static final long PRUNE_AFTER_TICKS = 100L;
     private static final Map<Integer, CachedRenderTarget> RENDER_TARGET_CACHE = new HashMap<>();
 
     public VoidAspectLayer(PlayerRenderer renderer) {
@@ -121,6 +123,11 @@ public class VoidAspectLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
     @Nullable
     private static VoidAspectRenderTarget find(AbstractClientPlayer player) {
         long gameTime = player.level().getGameTime();
+        // 每秒顺手驱逐一次过期条目:玩家退出渲染范围后不再被查,留到断线才清会累积。
+        if (gameTime % 20 == 0) {
+            RENDER_TARGET_CACHE.entrySet()
+                    .removeIf(entry -> gameTime - entry.getValue().gameTime() > PRUNE_AFTER_TICKS);
+        }
         CachedRenderTarget cached = RENDER_TARGET_CACHE.get(player.getId());
         if (cached != null && gameTime - cached.gameTime() <= RENDER_TARGET_CACHE_TICKS) {
             return cached.target();
@@ -132,7 +139,8 @@ public class VoidAspectLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
 
     @Nullable
     private static VoidAspectRenderTarget buildRenderTarget(AbstractClientPlayer player) {
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        // 远程玩家读同步快照,自己走 capability,机械臂侧同构(见 MechanicalArmWeaponCache)。
+        PlayerModificationData data = RemotePlayerModifications.view(player);
         for (InstalledModification modification : data.getAllModifications()) {
             if (!modification.isActive()) {
                 continue;

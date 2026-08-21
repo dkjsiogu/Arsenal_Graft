@@ -1,0 +1,29 @@
+{
+  "_comment": "搬山还原:把压缩的山物品还原到世界中。手持压缩物品右键,消耗 10 魔能,把山放置在目标位置。",
+  "slotType": "HAND",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    { "item": "minecraft:echo_shard", "count": 4 },
+    { "item": "minecraft:diamond_block", "count": 1 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "actuator",
+    "resources": {
+      "arcane_stability": 2,
+      "neural_capacity": 2
+    },
+    "listens": [
+      "target_lock"
+    ],
+    "outputs": [
+      "heat"
+    ],
+    "consumes": ["arsenalgraft:compressed_structure"]
+  },
+  "components": [],
+  "tags": ["arcane", "economy"]
+}

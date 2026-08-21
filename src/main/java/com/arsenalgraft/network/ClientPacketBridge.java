@@ -1,6 +1,5 @@
 package com.arsenalgraft.network;
 
-import com.arsenalgraft.combat.WeaponSwingPacket;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.loading.FMLEnvironment;
 
@@ -19,6 +18,10 @@ public final class ClientPacketBridge {
 
     public static void handleSyncModificationData(SyncModificationDataPacket packet) {
         invoke("handleSyncModificationData", SyncModificationDataPacket.class, packet);
+    }
+
+    public static void handleSyncTrackedModificationData(SyncTrackedModificationDataPacket packet) {
+        invoke("handleSyncTrackedModificationData", SyncTrackedModificationDataPacket.class, packet);
     }
 
     public static void handleSyncCatalog(SyncCatalogPacket packet) {
@@ -55,6 +58,8 @@ public final class ClientPacketBridge {
 
     public static void handleSyncBodyPressure(SyncBodyPressurePacket packet) {
         invoke("handleSyncBodyPressure", SyncBodyPressurePacket.class, packet);
+    public static void handleSyncArcaneEnergy(SyncArcaneEnergyPacket packet) {
+        invoke("handleSyncArcaneEnergy", SyncArcaneEnergyPacket.class, packet);
     }
 
     private static <T> void invoke(String methodName, Class<T> packetType, T packet) {

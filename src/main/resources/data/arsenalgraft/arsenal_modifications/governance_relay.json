@@ -1,7 +1,7 @@
 {
   "slotType": "INTERNAL",
   "maxInstallCount": 2,
-  "chipCost": 4,
+  "chipCost": 6,
   "requirements": [
     {
       "item": "minecraft:netherite_ingot",
@@ -21,10 +21,10 @@
       "neural_capacity": 1
     },
     "amplifies": {
-      "governor": 0.2,
+      "defend": 0.4,
       "amplifier": 0.3
     },
-    "selfClass": "governor",
+    "selfClass": "defend",
     "listens": [
       "heat",
       "rejection",

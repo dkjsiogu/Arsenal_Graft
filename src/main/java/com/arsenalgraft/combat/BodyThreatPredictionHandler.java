@@ -31,8 +31,13 @@ public final class BodyThreatPredictionHandler {
     private static final double MELEE_BASE_REACH = 2.0;
     private static final double MELEE_IMPACT_STRENGTH = 2.5;
     private static final long MELEE_PREDICTION_COOLDOWN_TICKS = 18L;
+    /** 预判记录保留时长(远超 18t 冷却窗口;过期条目对 wasPredictedAttack 语义上也不再相关)。 */
+    private static final long PREDICTION_RETENTION_TICKS = 200L;
+    /** 摊销清扫间隔:每次写入计数,倒计数归零时全表扫一遍过期条目。 */
+    private static final long PREDICTION_SWEEP_INTERVAL = 512L;
     private static final Map<UUID, Integer> LAST_PREDICTED_PROJECTILES = new ConcurrentHashMap<>();
     private static final Map<ThreatKey, Long> LAST_PREDICTED_ATTACKS = new ConcurrentHashMap<>();
+    private static long sweepCountdown = PREDICTION_SWEEP_INTERVAL;
 
     private BodyThreatPredictionHandler() {
     }
@@ -103,7 +108,7 @@ public final class BodyThreatPredictionHandler {
             double absorbed = PlayerBodySignalRuntime.recordReactiveParry(network, profiles,
                     BodySignal.INCOMING_ATTACK, incomingStrength, subject);
             ThreatKey key = new ThreatKey(player.getUUID(), attacker.getId());
-            LAST_PREDICTED_ATTACKS.put(key, currentTick);
+            recordPredictedAttack(key, currentTick);
             if (absorbed <= 0.0) {
                 PlayerBodySignalRuntime.logSnapshot(player, "predicted_attack");
                 return;
@@ -112,6 +117,21 @@ public final class BodyThreatPredictionHandler {
             PlayerBodySignalRuntime.storeAbsorbedImpact(network, profiles, absorbed, subject);
             PlayerBodySignalRuntime.logSnapshot(player, "predicted_attack_parry");
             return;
+        }
+    }
+
+    /**
+     * 记录一次近战预判,并摊销清扫过期条目。
+     *
+     * <p>key 是"玩家×怪物 entityId",刷怪场长会话里怪物 id 只增(且会被复用),
+     * 不清扫会让表单调膨胀、复用 id 误读旧冷却。</p>
+     */
+    private static void recordPredictedAttack(ThreatKey key, long currentTick) {
+        LAST_PREDICTED_ATTACKS.put(key, currentTick);
+        if (--sweepCountdown <= 0) {
+            sweepCountdown = PREDICTION_SWEEP_INTERVAL;
+            LAST_PREDICTED_ATTACKS.entrySet()
+                    .removeIf(entry -> currentTick - entry.getValue() > PREDICTION_RETENTION_TICKS);
         }
     }
 

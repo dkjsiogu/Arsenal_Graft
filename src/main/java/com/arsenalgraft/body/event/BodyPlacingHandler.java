@@ -64,6 +64,10 @@ public final class BodyPlacingHandler {
         }
     }
 
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("BodyPlacingHandler", BodyPlacingHandler::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         processing.remove(playerId);
     }

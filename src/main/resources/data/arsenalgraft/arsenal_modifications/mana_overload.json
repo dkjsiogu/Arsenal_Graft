@@ -1,0 +1,78 @@
+{
+  "_comment": "法力过载:超载施法。每次法术命中烧掉当前法力的一部分,烧掉池子的百分之多少就给这一发多少倍率(满池梭哈≈×2)。这是法力真正成为'伤害赌注'的那件改造:蓝可以拿去轰、拿去挡、拿去砍,三个出口抢同一池。留底 12% 防止超载把下一次施法本身饿死。旧版读 arcane_pressure 给乘区,而 CAST 总线的规则乘区当时根本进不了法术伤害(SpellDamageAmplifier 只读 body.amplifies 静态数据),所以它是个不做事的空气件。",
+  "slotType": "HAND",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:echo_shard",
+      "count": 3
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 4
+    },
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "amplifier",
+    "resources": {
+      "arcane_stability": 3,
+      "neural_capacity": 2
+    },
+    "listens": [
+      "cast_request",
+      "arcane_pressure"
+    ],
+    "outputs": [
+      "arcane_pressure"
+    ]
+  },
+  "tags": [
+    "arcane",
+    "sustain"
+  ],
+  "rules": [
+    {
+      "when": {
+        "bus": "cast",
+        "role": "amplifier"
+      },
+      "if": {
+        "self": "mana_ratio",
+        ">": 0.12
+      },
+      "then": [
+        {
+          "overcast": {
+            "mana": {
+              "mul": [
+                {
+                  "self": "mana"
+                },
+                0.2
+              ]
+            },
+            "payout": {
+              "self": "max_mana"
+            },
+            "reserve": 0.12
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "arcane_pressure",
+            "amount": 2,
+            "source": "mana_overload"
+          }
+        }
+      ]
+    }
+  ]
+}

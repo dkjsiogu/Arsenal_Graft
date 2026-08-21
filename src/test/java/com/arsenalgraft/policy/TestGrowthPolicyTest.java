@@ -1,0 +1,318 @@
+package com.arsenalgraft.policy;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * 测试增长政策护栏 —— 「至少不允许暴力增长」的机器闸门。
+ *
+ * <p>2026-08-14 测试套件瘦身(711 → 676 方法,129 → 108 类)后立下的三条规矩:</p>
+ *
+ * <ol>
+ *   <li><b>预算制</b>:测试类数与测试方法总数有硬上限。逼近上限时先合并/精简,
+ *       而不是直接抬价——抬价必须在这里改常量并写理由。</li>
+ *   <li><b>登记制</b>:任何未登记的新测试类直接红。新测试<b>默认进共享框架</b>
+ *       (模板数据卫生 → {@code TemplateAuditTest};单模板规则场景 →
+ *       {@code TemplateRuleScenarioTest};AutoShot 验收账本 → {@code RiftAutoShotValidationTest};
+ *       布局几何验收 → {@code RiftLayoutAuditTest})。确需独立类(真正的新 Java 原语)时,
+ *       把它加进 {@link #REGISTERED_CLASSES} 并写理由——登记动作本身就是一次人工审查。</li>
+ *   <li><b>禁回潮</b>:被合并掉的专属测试形态(每模板一个专属规则测试类、每器官一个
+ *       行为测试类、每验收对象一个 Validation 类、artAudit 门控的幻影覆盖)不得以新名字复活。
+ *       它们要么进共享框架,要么登记并解释为什么非独立不可。</li>
+ * </ol>
+ *
+ * <p>扫描基于 {@code src/test/java} 源文件(注解行计数),不是 JUnit 运行计数——
+ * 它要管住的是"写测试的人",而不是"跑测试的人"。</p>
+ */
+class TestGrowthPolicyTest {
+
+    // =====================================================================
+    // 预算(改这里必须写理由)
+    // =====================================================================
+
+    /** 测试类数上限。当前基线 108;预算 115 = 基线 + 7 个登记名额。 */
+    static final int TEST_CLASS_BUDGET = 115;
+
+    /**
+     * 测试方法数上限。
+     *
+     * <p>2026-08-17:修复计数正则缺 MULTILINE 导致的恒绿后,首次真实计数 727
+     * (旧预算 710 在闸门失效期间已被悄悄突破)。按"基线+5%"重定预算 765;
+     * 抬价理由:超出的方法是闸门失效期间正常合入的回归测试,回删损失大于保留。</p>
+     */
+    static final int TEST_METHOD_BUDGET = 765;
+
+    // =====================================================================
+    // 共享框架:新测试的默认归属(新增共享框架也要登记到这里)
+    // =====================================================================
+
+    static final Set<String> SHARED_HARNESSES = Set.of(
+            "TemplateAuditTest",
+            "TemplateRuleScenarioTest",
+            "RiftAutoShotValidationTest",
+            "RiftLayoutAuditTest",
+            "BodyPrimitiveScenarioTest"
+    );
+
+    // =====================================================================
+    // 登记制:2026-08-14 瘦身基线后允许存在的全部测试类。
+    // 新类必须出现在这里(或成为新的共享框架并同时登记),否则测试红。
+    // =====================================================================
+
+    static final Set<String> REGISTERED_CLASSES = Set.of(
+            "ArsenalCapabilitiesRespawnTest",
+            "ArsenalHudRendererTest",
+            "AttributeComponentTest",
+            "AutoAttackComponentTest",
+            "BehaviorMigrationDebtTest",
+            "BodyCastDefendEventTest",
+            "BodyEventDispatcherTest",
+            "BodyHostCombatBrainTest",
+            "BodyHostEntitySpecTest",
+            "BodyHostModificationInventoryTest",
+            "BodyHostProfileTest",
+            "BodyInertiaSignalsTest",
+            "BodyLoadAnalyzerTest",
+            "BodyOrgansBootstrapTest",
+            "BodySignalDiagnosticsTest",
+            "BodySignalEventPacketTest",
+            "BodySignalNetworkTest",
+            "BodyThreatPredictionHandlerTest",
+            "BodyTickPipelineTest",
+            "BodyTuningLoaderTest",
+            "BuildDpsModelAmplifierTest",
+            "BuildDpsModelRuleAmplifierTest",
+            "BuildIndexTest",
+            "CatalogRouteLayoutTest",
+            "ClientModificationCatalogTest",
+            "CombatStanceSenseBehaviorTest",
+            "CombatTargetingTest",
+            "ComponentFactoryJsonTest",
+            "CopperLampMemoryBehaviorTest",
+            "DuelScaleInvarianceTest",
+            "EchoThroatTest",
+            "EffectComponentTest",
+            "EnergyVfxPrimitivesTest",
+            "GameplayLoopStateMachineTest",
+            "GripStateSenseBehaviorTest",
+            "GripTypeTest",
+            "HealthMetricsTest",
+            "HeterograftComponentLogicTest",
+            "HexCoreComponentTest",
+            "InstalledModificationSerializationTest",
+            "InventoryComponentLogicTest",
+            "IronsSpellsCompatTest",
+            "LanguageCoverageTest",
+            "MagicTargetingComponentTest",
+            "MechanicalArmAnimationManagerTest",
+            "MechanicalArmCuboidRendererTest",
+            "MechanicalArmKinematicsTest",
+            "MechanicalArmPartTemplateTest",
+            "MigratedRulesLoadBearingTest",
+            "MineTuningTest",
+            "ModificationActionPacketTest",
+            "ModificationComponentMenuTest",
+            "ModificationDataLoaderTest",
+            "ModificationRegistryTest",
+            "MonsterPressureScalingTest",
+            "MultiWeaponAttackHandlerTest",
+            "OwlEyeBehaviorTest",
+            "PacketCodecRoundTripTest",
+            "PacketGuardTest",
+            "PlayerBodySignalRuntimeTest",
+            "PlayerModificationDataTest",
+            "RegenComponentTest",
+            "RiftAltarAnchorTest",
+            "RiftAutoShotValidationTest",
+            "RiftCoreModelValidationTest",
+            "RiftCoreModularResourceTest",
+            "RiftCorePartTemplateTest",
+            "RiftCoreScaleValidationTest",
+            "RiftCoreStyleSheetValidationTest",
+            "RiftCuboidRendererTest",
+            "RiftDebugPreviewStateTest",
+            "RiftEnvironmentVisualsTest",
+            "RiftLayoutAuditTest",
+            "RiftPanelLayoutTest",
+            "RiftRitualRuntimeContractTest",
+            "RiftRitualSnapshotTest",
+            "RiftRitualSoundPlannerTest",
+            "RiftRitualStateTest",
+            "RiftRitualStructureTuningTest",
+            "RuleDamageChainGuardTest",
+            "RuleDamageLayerTest",
+            "RuleEngineTest",
+            "RuleLanguageTest",
+            "RuleOrderingTest",
+            "RuleParserTest",
+            "RuntimeDocsBoundaryTest",
+            "SecondaryWeaponAttributeHandlerTest",
+            "SignalIconsTest",
+            "SilentVeilBehaviorTest",
+            "SkillComponentTest",
+            "SkillRegistryTest",
+            "SkillShieldStateTest",
+            "SlotCapacityTest",
+            "SlotFilterTest",
+            "SlotTypeAliasTest",
+            "SlotTypeTest",
+            "SurvivalProgressionDataTest",
+            "SyncCatalogPacketTest",
+            "SynergyBehaviorTest",
+            "SynergyDataLoaderTest",
+            "SynergyResolverTest",
+            "TemplateAuditTest",
+            "TemplateRuleScenarioTest",
+            "TestGrowthPolicyTest",
+            "TidalLungBehaviorTest",
+            "VanillaSecondaryAttackExecutorTest",
+            "VibrationSenseBehaviorTest",
+            "VoidAspectBookInertiaTest",
+            "VoidAspectCastingPoseTest",
+            "VoidAspectComponentTest",
+            "WeaponCooldownManagerTest",
+            "WeaponSwingPacketTest"
+    );
+
+    // =====================================================================
+    // 断言
+    // =====================================================================
+
+    @Test
+    void testClassCountStaysWithinBudget() {
+        int classes = testClasses().size();
+        assertTrue(classes <= TEST_CLASS_BUDGET,
+                "测试类数 " + classes + " 超过预算 " + TEST_CLASS_BUDGET
+                        + "。先合并进共享框架(TemplateAuditTest / TemplateRuleScenarioTest / "
+                        + "RiftAutoShotValidationTest / RiftLayoutAuditTest),确需新增类时"
+                        + "把 TestGrowthPolicyTest.TEST_CLASS_BUDGET 抬高并写理由。");
+    }
+
+    @Test
+    void testMethodCountStaysWithinBudget() {
+        int methods = totalTestMethods();
+        assertTrue(methods <= TEST_METHOD_BUDGET,
+                "测试方法数 " + methods + " 超过预算 " + TEST_METHOD_BUDGET
+                        + "。先精简重复断言,不要直接抬价;确需抬价时改常量并写理由。");
+    }
+
+    @Test
+    void everyTestClassIsRegisteredOrShared() {
+        Set<String> unregistered = new TreeSet<>();
+        for (String className : testClasses()) {
+            if (!REGISTERED_CLASSES.contains(className) && !SHARED_HARNESSES.contains(className)) {
+                unregistered.add(className);
+            }
+        }
+        assertTrue(unregistered.isEmpty(),
+                "未登记的测试类: " + unregistered + "\n"
+                        + "新测试默认进共享框架:"
+                        + "模板数据卫生 → data/TemplateAuditTest;"
+                        + "单模板规则场景 → rule/TemplateRuleScenarioTest;"
+                        + "AutoShot 验收账本 → client/rift/RiftAutoShotValidationTest;"
+                        + "布局几何验收 → client/gui/panel/RiftLayoutAuditTest。\n"
+                        + "确需独立类(真正的新 Java 原语)时,把它加进"
+                        + " TestGrowthPolicyTest.REGISTERED_CLASSES 并写理由——"
+                        + "登记动作本身就是一次人工审查。禁止以新名字复活被合并掉的"
+                        + "专属测试形态(每模板一个规则测试类 / 每器官一个行为测试类 /"
+                        + "每验收对象一个 Validation 类 / artAudit 门控的幻影覆盖)。");
+    }
+
+    /**
+     * dist 隔离闸门:非 client 包禁止编译期引用客户端类。
+     *
+     * <p>专用服务器上这会 NoClassDefFoundError。合法入口只有两处字符串反射
+     * (ArsenalGraft.registerClient / ClientPacketBridge),不在本扫描范围;
+     * 手写 Gson 的 ModificationDataLoader 等数据层历史上无违规,此测试防止回潮。</p>
+     */
+    @Test
+    void commonPackagesMustNotReferenceClientClasses() {
+        Path mainRoot = Path.of(System.getProperty("arsenalgraft.projectDir", ""))
+                .toAbsolutePath()
+                .resolve("src/main/java");
+        List<String> violations = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(mainRoot)) {
+            for (Path file : files.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java")).toList()) {
+                String relative = mainRoot.relativize(file).toString();
+                if (relative.contains("com/arsenalgraft/client/")) {
+                    continue;
+                }
+                for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                    String trimmed = line.trim();
+                    if (trimmed.startsWith("import com.arsenalgraft.client.")
+                            || trimmed.startsWith("import net.minecraft.client.")) {
+                        violations.add(relative + ": " + trimmed);
+                    } else if (!trimmed.startsWith("//") && !trimmed.startsWith("*")
+                            && trimmed.contains("net.minecraft.client.")) {
+                        // 全限定名内联用法(import 之外的崩溃源);javadoc/注释行已跳过。
+                        violations.add(relative + ": " + trimmed);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("扫不到主源码目录: " + mainRoot, e);
+        }
+        assertTrue(violations.isEmpty(),
+                "common 代码出现客户端类引用(专用服会类加载崩溃):\n"
+                        + String.join("\n", violations));
+    }
+
+    // =====================================================================
+    // 扫描工具
+    // =====================================================================
+
+    private static final Path TEST_ROOT = Path.of(System.getProperty("arsenalgraft.projectDir", ""))
+            .toAbsolutePath()
+            .resolve("src/test/java");
+
+    // MULTILINE 必不可少:不带时 ^…$ 锚定整个文件字符串,对真实源文件永远匹配不到,
+    // 计数恒为 0、断言恒绿——2026-08-17 审查发现该闸门已静默失效一段时间(实际 727 已超 710)。
+    private static final Pattern TEST_ANNOTATION = Pattern.compile(
+            "^\s*@(Test|ParameterizedTest|RepeatedTest)\s*$", Pattern.MULTILINE);
+
+    /** 全部测试类简单名(按文件命名,不含目录)。 */
+    private static List<String> testClasses() {
+        try (Stream<Path> files = Files.walk(TEST_ROOT)) {
+            return files.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().endsWith("Test.java"))
+                    .map(path -> path.getFileName().toString().replace(".java", ""))
+                    .sorted()
+                    .toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException("扫不到测试目录: " + TEST_ROOT, e);
+        }
+    }
+
+    /** 测试方法总数:按注解行计数(与 JUnit 运行计数一致,见瘦身基线 676)。 */
+    private static int totalTestMethods() {
+        int count = 0;
+        try (Stream<Path> files = Files.walk(TEST_ROOT)) {
+            for (Path file : files.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().endsWith("Test.java")).toList()) {
+                String source = Files.readString(file, StandardCharsets.UTF_8);
+                Matcher matcher = TEST_ANNOTATION.matcher(source);
+                while (matcher.find()) {
+                    count++;
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("读不到测试源码: " + TEST_ROOT, e);
+        }
+        return count;
+    }
+}

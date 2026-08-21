@@ -11,7 +11,6 @@ import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.component.VoidAspectAccess;
 import com.arsenalgraft.component.impl.MagicTargetingComponent;
-import com.arsenalgraft.network.SyncModificationDataPacket;
 import com.arsenalgraft.network.SyncVoidAspectTargetsPacket;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -101,7 +100,7 @@ public final class MagicTargetingController {
                 "message.arsenalgraft.magic_target_mode",
                 component.getTargetMode().name()
         ), true);
-        PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+        com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "魔法索敌模式切换");
     }
 
     public static void cleanupPlayer(UUID playerId) {

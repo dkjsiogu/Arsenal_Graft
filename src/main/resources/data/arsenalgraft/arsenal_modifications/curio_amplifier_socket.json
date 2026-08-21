@@ -1,0 +1,79 @@
+{
+  "_comment": "饰品放大器座:你身上每一件 Curios 首饰给你施法乘区 +12%(封顶 +60%)。零件时无效果。旧版用 add_bonus 写这条规则——bonus 是加进事件的修饰通道的**绝对量**,在百万级法术伤害上加 0.6 等于什么都没做,与注释说的'乘区 +12%'不是一回事;现在改用 multiply_event,注释与实现一致。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 6,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 1
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "endgame",
+    "role": "support",
+    "resources": {
+      "arcane_stability": 2,
+      "neural_capacity": 1
+    },
+    "amplifies": {
+      "arcane": 0.12
+    },
+    "selfClass": "arcane",
+    "listens": [
+      "cast_request",
+      "arcane_pressure"
+    ],
+    "outputs": []
+  },
+  "components": [
+    {
+      "type": "hex_core",
+      "location": "HAND",
+      "maxConcurrentCasts": 2,
+      "cooldownModifier": 0.9,
+      "manaModifier": 0.95,
+      "spellLevelBonus": 1
+    }
+  ],
+  "tags": [
+    "arcane"
+  ],
+  "rules": [
+    {
+      "when": {
+        "bus": "cast",
+        "role": "amplifier"
+      },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  {
+                    "mul": [
+                      {
+                        "curios": "equipped_count"
+                      },
+                      0.12
+                    ]
+                  }
+                ]
+              },
+              "min": 1,
+              "max": 1.6
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

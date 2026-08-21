@@ -38,7 +38,14 @@ public final class SynergyDataLoader extends SimpleJsonResourceReloadListener {
             }
             JsonObject object = entry.getValue().getAsJsonObject();
             if (object.has("requires") && object.get("requires").isJsonArray()) {
-                SynergyRule rule = parseRule(entry.getKey(), object);
+                // 单规则文件:id 取文件路径末段(去目录与 .json),避免 id 含路径/扩展名。
+                String path = entry.getKey().getPath();
+                int slash = path.lastIndexOf('/');
+                String name = (slash >= 0 ? path.substring(slash + 1) : path)
+                        .replace(".json", "");
+                ResourceLocation singleId = ResourceLocation.fromNamespaceAndPath(
+                        entry.getKey().getNamespace(), name);
+                SynergyRule rule = parseRule(singleId, object);
                 if (rule != null) {
                     rules.put(rule.id(), rule);
                 }
@@ -73,7 +80,12 @@ public final class SynergyDataLoader extends SimpleJsonResourceReloadListener {
         for (JsonElement element : json.getAsJsonArray("requires")) {
             requires.add(element.getAsString());
         }
-        String attribute = json.has("attribute") ? json.get("attribute").getAsString() : null;
+        // 缺 attribute 的规则在 SynergyBehavior 里会 NPE(ResourceLocation.parse(null)),
+        // 与"缺 requires"一样按坏规则跳过。
+        if (!json.has("attribute") || json.get("attribute").getAsString().isBlank()) {
+            return null;
+        }
+        String attribute = json.get("attribute").getAsString();
         double amount = json.has("amount") ? json.get("amount").getAsDouble() : 0.0;
         AttributeModifier.Operation operation = json.has("operation")
                 ? parseOperation(json.get("operation").getAsString()) : AttributeModifier.Operation.ADD_VALUE;

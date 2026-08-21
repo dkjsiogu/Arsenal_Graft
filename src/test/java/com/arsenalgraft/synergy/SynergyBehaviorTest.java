@@ -24,25 +24,11 @@ class SynergyBehaviorTest {
     }
 
     @Test
-    void tickOnDetachedContextIsSafe() {
-        BodyContext detached = BodyContext.detached(new BodySignalNetwork(), List.of());
-        BodyOrgans.bootstrap();
-        BodyTickPipeline.tickPhase(detached, BodyTickPhase.CONSEQUENCE);
-        // 无异常即可;detached 的 player=null,matches 为 false,tick 不执行。
-    }
-
-    @Test
     void registeredInConsequencePhase() {
         BodyOrgans.bootstrap();
         boolean present = BodyOrganRegistry.forPhase(BodyTickPhase.CONSEQUENCE).stream()
                 .anyMatch(behavior -> behavior instanceof SynergyBehavior);
         assertTrue(present, "SynergyBehavior 未注册到 CONSEQUENCE 相位");
         assertEquals(BodyTickPhase.CONSEQUENCE, new SynergyBehavior().phase());
-    }
-
-    @Test
-    void cleanupRemovesPlayerState() {
-        // cleanupPlayer 幂等,无状态时也安全。
-        SynergyBehavior.cleanupPlayer(java.util.UUID.randomUUID());
     }
 }

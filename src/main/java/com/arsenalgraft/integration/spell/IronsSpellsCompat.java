@@ -39,8 +39,37 @@ public class IronsSpellsCompat implements ISpellCompat {
     private static final String SPELL_PRE_CAST_EVENT_CLASS = "io.redspace.ironsspellbooks.api.events.SpellPreCastEvent";
     private static final String SPELL_REGISTRY_CLASS = "io.redspace.ironsspellbooks.api.registry.SpellRegistry";
     private static final String DEFAULT_VOID_ASPECT_SLOT = "arsenalgraft:void_aspect";
+    /** Iron's 冷却添加事件:在 {@code PlayerCooldowns.addCooldown} 之前触发,可改写生效冷却。 */
+    private static final String COOLDOWN_PRE_EVENT_CLASS =
+            "io.redspace.ironsspellbooks.api.events.SpellCooldownAddedEvent$Pre";
     private static final boolean STATIC_API_AVAILABLE = isClassPresent(SPELL_CONTAINER_CLASS)
             && isClassPresent(ABSTRACT_SPELL_CLASS);
+
+    /** 冷却事件监听是否已注册(每个 JVM 一次;Iron's 缺失时保持 false)。 */
+    private static volatile boolean cooldownListenerRegistered = false;
+
+    // 反射缓存:施法是高频路径(每 tick 每通道),Class.forName/getMethod 只解析一次。
+    private static Method GET_PLAYER_MAGIC_DATA;
+    private static Method GET_MANA;
+    private static Method ADD_MANA;
+    private static volatile boolean reflectionResolved = false;
+
+    /** 缓存 Iron's 常用反射方法(失败时静默保持 null,调用方各自兜底)。 */
+    private static synchronized void resolveReflection() {
+        if (reflectionResolved) {
+            return;
+        }
+        reflectionResolved = true;
+        try {
+            Class<?> magicDataClass = Class.forName(MAGIC_DATA_CLASS);
+            GET_PLAYER_MAGIC_DATA = magicDataClass.getMethod(
+                    "getPlayerMagicData", net.minecraft.world.entity.LivingEntity.class);
+            GET_MANA = magicDataClass.getMethod("getMana");
+            ADD_MANA = magicDataClass.getMethod("addMana", float.class);
+        } catch (ReflectiveOperationException e) {
+            LOGGER.warn("缓存 Iron's Spells 反射方法失败: {}", e.toString());
+        }
+    }
 
     private boolean apiAvailable = false;
 
@@ -53,6 +82,8 @@ public class IronsSpellsCompat implements ISpellCompat {
             Class.forName("io.redspace.ironsspellbooks.api.magic.MagicData");
             Class.forName(SPELL_CONTAINER_CLASS);
             apiAvailable = true;
+            registerCooldownModifierListener();
+            SpellDamageAmplifier.registerIfPresent();
             LOGGER.debug("Iron's Spells API 类加载成功");
         } catch (ClassNotFoundException e) {
             LOGGER.warn("Iron's Spells API 类未找到: {}", e.getMessage());
@@ -90,9 +121,12 @@ public class IronsSpellsCompat implements ISpellCompat {
                                  @Nonnull CastingConduit conduit) {
         if (!apiAvailable) return false;
 
-        // 魔力修正:只改门槛判断,不碰 Iron's 真实扣费。系数<1 允许用更少魔力施法。
+        // 魔力门槛:Iron's canBeCastedBy 按全价魔力判断且不可绕过,manaModifier<1 的"放宽门槛"
+        // 无法在 Iron's 侧生效(85% 魔力时 Iron's 会拒绝),故门槛侧保持全价;
+        // 消耗侧的真实减免由施法成功后的 refundManaAfterCast 兑现(见该方法的说明)。
+        // manaModifier>1(如 arcane_amplifier 1.1)则作为收紧门槛在这里生效。
         return !isOnCooldown(player, spellId)
-                && hasEnoughMana(player, spellId, conduit.getManaModifier());
+                && hasEnoughMana(player, spellId, Math.max(1.0f, conduit.getManaModifier()));
     }
 
     @Override
@@ -136,7 +170,7 @@ public class IronsSpellsCompat implements ISpellCompat {
             if (result) {
                 PlayerBodySignalRuntime.recordHexCoreOvercast((ServerPlayer) player,
                         overcast.bonus(), spellId.toString());
-                applyCooldownModifier(player, spellId, conduit);
+                refundManaAfterCast(player, spellId, conduit);
                 LOGGER.info("Iron's Spells: 成功施放法术 {} Lv.{}{}",
                         spellId,
                         overcast.finalLevel(),
@@ -164,7 +198,7 @@ public class IronsSpellsCompat implements ISpellCompat {
             if (result) {
                 PlayerBodySignalRuntime.recordHexCoreOvercast((ServerPlayer) player,
                         overcast.bonus(), spellEntry.spellId().toString());
-                applyCooldownModifier(player, spellEntry.spellId(), conduit);
+                refundManaAfterCast(player, spellEntry.spellId(), conduit);
                 LOGGER.info("Iron's Spells: 法术书释放 {} Lv.{}{} via {}",
                         spellEntry.spellId(),
                         overcast.finalLevel(),
@@ -220,7 +254,7 @@ public class IronsSpellsCompat implements ISpellCompat {
             castSpell.invoke(spellEntry.spell(), player.level(), overcast.finalLevel(), serverPlayer, castSource, true);
             PlayerBodySignalRuntime.recordHexCoreOvercast(serverPlayer,
                     overcast.bonus(), spellEntry.spellId().toString());
-            applyCooldownModifier(player, spellEntry.spellId(), conduit);
+            refundManaAfterCast(player, spellEntry.spellId(), conduit);
             LOGGER.debug("Iron's Spells: 虚相追加通道释放 {} Lv.{}{}",
                     spellEntry.spellId(),
                     overcast.finalLevel(),
@@ -370,6 +404,11 @@ public class IronsSpellsCompat implements ISpellCompat {
 
     @Override
     public int getSpellManaCost(@Nonnull Player player, @Nonnull ResourceLocation spellId) {
+        return readSpellManaCost(spellId);
+    }
+
+    /** 静态版魔力消耗读取(refundManaAfterCast 等静态路径复用)。 */
+    private static int readSpellManaCost(@Nonnull ResourceLocation spellId) {
         try {
             Class<?> spellRegistryClass = Class.forName(SPELL_REGISTRY_CLASS);
             java.lang.reflect.Method getSpellMethod = spellRegistryClass.getMethod(
@@ -465,58 +504,106 @@ public class IronsSpellsCompat implements ISpellCompat {
 
     @Nullable
     private static Object playerMagicData(Player player) throws ReflectiveOperationException {
-        Class<?> magicDataClass = Class.forName(MAGIC_DATA_CLASS);
-        Method getDataMethod = magicDataClass.getMethod(
-                "getPlayerMagicData",
-                net.minecraft.world.entity.LivingEntity.class);
-        return getDataMethod.invoke(null, player);
+        resolveReflection();
+        if (GET_PLAYER_MAGIC_DATA == null) {
+            throw new ReflectiveOperationException("Iron's MagicData 反射未解析");
+        }
+        return GET_PLAYER_MAGIC_DATA.invoke(null, player);
     }
 
     /**
-     * 施法成功后覆盖 Iron's 的完整冷却为 修正后 的冷却。
-     * 用 Iron's 自身的 PlayerCooldowns.addCooldown 正规 API,不破坏内部一致性。
+     * 注册 Iron's 冷却修正监听(每个 JVM 一次)。Iron's 在法术**完成**时(castSpell 内)才
+     * {@code MagicManager.addCooldown},此前在 attemptInitiateCast 返回后立即覆盖会被它无条件
+     * 覆盖回去——正确做法是监听 {@code SpellCooldownAddedEvent$Pre}(在写入冷却前触发,可改写),
+     * 且它读的是 {@code getEffectiveSpellCooldown}(已含 Iron's 冷却缩减属性换算),不再丢失缩减。
      */
-    private static void applyCooldownModifier(Player player, ResourceLocation spellId, CastingConduit conduit) {
+    public static synchronized void registerCooldownModifierListener() {
+        if (cooldownListenerRegistered || !STATIC_API_AVAILABLE) {
+            return;
+        }
         try {
-            float modifier = conduit.getCooldownModifier();
-            if (modifier >= 1.0f) {
-                return;
-            }
-            Object magicData = playerMagicData(player);
-            if (magicData == null) {
-                return;
-            }
-            Object cooldowns = magicData.getClass().getMethod("getPlayerCooldowns").invoke(magicData);
-            if (cooldowns == null) {
-                return;
-            }
-            Class<?> cooldownInstanceClass = Class.forName(
-                    "io.redspace.ironsspellbooks.capabilities.magic.PlayerCooldowns");
-            int baseCooldown = readSpellCooldownTicks(spellId);
-            int shortened = Math.max(1, (int) (baseCooldown * modifier));
-            cooldownInstanceClass.getMethod("removeCooldown", String.class)
-                    .invoke(cooldowns, spellId.toString());
-            cooldownInstanceClass.getMethod("addCooldown", String.class, int.class)
-                    .invoke(cooldowns, spellId.toString(), shortened);
+            Class<?> preEventClass = Class.forName(COOLDOWN_PRE_EVENT_CLASS);
+            net.neoforged.bus.api.IEventBus bus = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+            Method addListener = net.neoforged.bus.api.IEventBus.class.getMethod(
+                    "addListener", Class.class, java.util.function.Consumer.class);
+            addListener.invoke(bus, preEventClass,
+                    (java.util.function.Consumer<Object>) event -> applyCooldownModifierEvent(event));
+            cooldownListenerRegistered = true;
+            LOGGER.debug("Iron's Spells 冷却修正监听已注册");
         } catch (Exception e) {
-            LOGGER.debug("应用 Iron's Spells 冷却修正失败: {}", e.getMessage());
+            LOGGER.warn("注册 Iron's Spells 冷却修正监听失败(冷却修正不可用): {}", e.toString());
         }
     }
 
-    private static int readSpellCooldownTicks(ResourceLocation spellId) {
+    /** 冷却事件回调:玩家装有冷却修正的导管时改写生效冷却。 */
+    private static void applyCooldownModifierEvent(Object preEvent) {
         try {
-            Class<?> spellRegistryClass = Class.forName(SPELL_REGISTRY_CLASS);
-            java.lang.reflect.Method getSpellMethod = spellRegistryClass.getMethod(
-                    "getSpell", ResourceLocation.class);
-            Object spell = getSpellMethod.invoke(null, spellId);
-            if (spell != null) {
-                java.lang.reflect.Method getCooldownMethod = spell.getClass().getMethod("getSpellCooldown");
-                return (int) getCooldownMethod.invoke(spell);
+            Player player = (Player) preEvent.getClass().getMethod("getEntity").invoke(preEvent);
+            if (player == null || player.level().isClientSide()) {
+                return;
+            }
+            float bestModifier = 1.0f;
+            for (var conduit : activeConduits(player)) {
+                bestModifier = Math.min(bestModifier, conduit.getCooldownModifier());
+            }
+            if (bestModifier >= 1.0f) {
+                return;
+            }
+            Method getEffective = preEvent.getClass().getMethod("getEffectiveCooldown");
+            int base = (int) getEffective.invoke(preEvent);
+            int shortened = Math.max(1, (int) (base * bestModifier));
+            preEvent.getClass().getMethod("setEffectiveCooldown", int.class)
+                    .invoke(preEvent, shortened);
+        } catch (Exception e) {
+            LOGGER.debug("应用 Iron's Spells 冷却修正失败: {}", e.toString());
+        }
+    }
+
+    /** 玩家已装且激活的施法导管组件(虚相/咒核)。 */
+    private static List<CastingConduit> activeConduits(Player player) {
+        List<CastingConduit> conduits = new ArrayList<>();
+        try {
+            var data = player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+            for (var mod : data.getAllModifications()) {
+                if (!mod.isActive()) {
+                    continue;
+                }
+                for (var component : mod.getComponents().values()) {
+                    if (component instanceof CastingConduit conduit) {
+                        conduits.add(conduit);
+                    }
+                }
             }
         } catch (Exception e) {
-            LOGGER.debug("读取 Iron's Spells 冷却失败: {}", e.getMessage());
+            LOGGER.debug("读取已装施法导管失败: {}", e.toString());
         }
-        return 100;
+        return conduits;
+    }
+
+    /**
+     * 施法成功后的魔力返还:manaModifier &lt; 1 时把差额魔力加回(净消耗 = 全价 × modifier)。
+     * Iron's 的 canBeCastedBy 按全价魔力判断且不可绕过,所以"用更少魔力施法"的实现方式是
+     * 门槛仍全价、扣费后返还——玩家在 85% 魔力时仍会被 Iron's 拒绝(如实),但成功施法后
+     * 实际消耗按 modifier 比例扣除,描述"魔力消耗-X%"兑现的是消耗侧。
+     */
+    private static void refundManaAfterCast(Player player, ResourceLocation spellId, CastingConduit conduit) {
+        try {
+            float modifier = conduit.getManaModifier();
+            if (modifier >= 1.0f) {
+                return;
+            }
+            int cost = readSpellManaCost(spellId);
+            float refund = cost * (1.0f - modifier);
+            if (refund <= 0.0f) {
+                return;
+            }
+            Object magicData = playerMagicData(player);
+            if (magicData != null) {
+                ADD_MANA.invoke(magicData, refund);
+            }
+        } catch (Exception e) {
+            LOGGER.debug("返还 Iron's Spells 魔力失败: {}", e.toString());
+        }
     }
 
     private static CastGate canBeCastedBy(Object spell, int spellLevel, Object castSource,

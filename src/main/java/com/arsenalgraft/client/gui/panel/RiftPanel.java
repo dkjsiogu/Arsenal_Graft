@@ -110,11 +110,11 @@ public class RiftPanel extends ArsenalPanel {
         cy = drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_vessel",
                 pos(RiftRitualStructureScanner.VESSEL_OFFSETS[0]), structure.vesselNodes(), 1);
         cy = drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_pipe",
-                "±1/0,0/±1", structure.pipelineNodes(), 4);
+                offsetsRel(RiftRitualStructureScanner.PIPELINE_OFFSETS), structure.pipelineNodes(), 4);
         cy = drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_boundary",
-                "±2/±2", structure.boundaryNodes(), 4);
+                offsetsRel(RiftRitualStructureScanner.BOUNDARY_OFFSETS), structure.boundaryNodes(), 4);
         cy = drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_host",
-                "0/±3", structure.hostDeploymentNodes(), 2);
+                offsetsRel(RiftRitualStructureScanner.HOST_DEPLOYMENT_OFFSETS), structure.hostDeploymentNodes(), 2);
         cy = drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_maintenance",
                 pos(RiftRitualStructureScanner.MAINTENANCE_OFFSETS[0]), structure.maintenanceNodes(), 1);
         drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_stabilizer",
@@ -135,6 +135,21 @@ public class RiftPanel extends ArsenalPanel {
 
     private static String pos(net.minecraft.core.BlockPos offset) {
         return offset.getX() + "/" + offset.getY() + "/" + offset.getZ();
+    }
+
+    /** 多个偏移合并成 "±x/±z,±x/±z" 的展示串(与 Scanner 数据联动,避免硬编码失配)。 */
+    private static String offsetsRel(net.minecraft.core.BlockPos[] offsets) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < offsets.length; i++) {
+            if (i > 0) {
+                sb.append(',');
+            }
+            net.minecraft.core.BlockPos offset = offsets[i];
+            sb.append(offset.getX() >= 0 ? "+" : "").append(offset.getX());
+            sb.append('/');
+            sb.append(offset.getZ() >= 0 ? "+" : "").append(offset.getZ());
+        }
+        return sb.toString();
     }
 
     private int drawStatusStack(GuiGraphics g, RiftRitualVisualState state, int sx, int sy, int sw) {
@@ -223,7 +238,7 @@ public class RiftPanel extends ArsenalPanel {
                     : Component.translatable("gui.arsenalgraft.rift_host_routes");
             g.drawString(font, bottom, bx + 7, by + 44,
                     state.governorStability() > 0.05F
-                            ? 0xFF9FD8FF
+                            ? RiftPalette.GOVERNOR_BLUE
                             : state.vesselExposure() > 0.05F ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.TEXT_DIM,
                     false);
             return;

@@ -10,7 +10,6 @@ import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import com.arsenalgraft.network.SyncCatalogPacket;
 import com.arsenalgraft.network.SyncRiftDebugPreviewPacket;
-import com.arsenalgraft.network.SyncModificationDataPacket;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.RiftRitualRuntime;
@@ -100,6 +99,11 @@ public class ArsenalCommands {
                         .then(Commands.argument("player", EntityArgument.player())
                                 .then(Commands.argument("modificationId", StringArgumentType.string())
                                         .executes(ArsenalCommands::removeModification))))
+                .then(Commands.literal("upgrade")
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .then(Commands.argument("template", ResourceLocationArgument.id())
+                                        .suggests(TEMPLATE_SUGGESTIONS)
+                                        .executes(ArsenalCommands::upgradeModification))))
                 .then(Commands.literal("clear")
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(ArsenalCommands::clearModifications)))
@@ -203,8 +207,7 @@ public class ArsenalCommands {
             var installed = ModificationRegistry.grantModification(player, templateId);
 
             if (installed != null) {
-                MechanicalArmWeaponCache.invalidate(player.getUUID());
-                PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+                // 缓存失效与同步由 ModificationRegistry 统一广播
 
                 source.sendSuccess(() -> colored(
                         "成功为玩家 " + player.getName().getString() + " 安装改造 " + templateId,
@@ -220,6 +223,39 @@ public class ArsenalCommands {
         }
     }
 
+    private static int upgradeModification(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        try {
+            ServerPlayer player = EntityArgument.getPlayer(context, "player");
+            net.minecraft.resources.ResourceLocation templateId = ResourceLocationArgument.getId(context, "template");
+            PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+            com.arsenalgraft.api.InstalledModification target = null;
+            for (com.arsenalgraft.api.InstalledModification mod : data.getAllModifications()) {
+                if (mod.getTemplate() != null && mod.getTemplate().getId().equals(templateId)) {
+                    target = mod;
+                    break;
+                }
+            }
+            if (target == null) {
+                source.sendFailure(colored("玩家没有该改造: " + templateId, ChatFormatting.RED));
+                return 0;
+            }
+            com.arsenalgraft.api.InstalledModification upgraded = data.upgradeModification(player, target.getSlotId());
+            if (upgraded == null) {
+                source.sendFailure(colored("升级失败(未配置 levelable / 材料不足 / 已满级)", ChatFormatting.RED));
+                return 0;
+            }
+            com.arsenalgraft.network.ModificationDataSync.sync(player, "upgrade command");
+            source.sendSuccess(() -> colored(
+                    "玩家 " + player.getName().getString() + " 的 " + templateId + " 升级到 Lv" + upgraded.getLevel(),
+                    ChatFormatting.GREEN), true);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("命令执行失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
     private static int removeModification(CommandContext<CommandSourceStack> context) {
         CommandSourceStack source = context.getSource();
 
@@ -229,8 +265,7 @@ public class ArsenalCommands {
             boolean success = ModificationRegistry.removeModification(player, modificationId);
 
             if (success) {
-                MechanicalArmWeaponCache.invalidate(player.getUUID());
-                PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+                // 缓存失效与同步由 ModificationRegistry 统一广播
 
                 source.sendSuccess(() -> colored(
                         "成功移除玩家 " + player.getName().getString() + " 的改造 " + modificationId,
@@ -256,7 +291,7 @@ public class ArsenalCommands {
             int count = data.getAllModifications().size();
             data.clearAllModifications(player);
             MechanicalArmWeaponCache.invalidate(player.getUUID());
-            PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
+            com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "命令清除改造");
 
             source.sendSuccess(() -> colored(
                     "成功清除玩家 " + player.getName().getString() + " 的 " + count + " 个改造",

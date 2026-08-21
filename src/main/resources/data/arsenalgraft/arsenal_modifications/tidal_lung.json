@@ -1,0 +1,34 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:pufferfish",
+      "count": 2
+    },
+    {
+      "item": "minecraft:kelp",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "survival",
+    "stage": "early",
+    "role": "converter",
+    "resources": {
+      "metabolic_load": 1
+    },
+    "listens": [],
+    "outputs": [
+      "tidal_flow"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "flesh",
+    "mobility",
+    "sustain"
+  ]
+}

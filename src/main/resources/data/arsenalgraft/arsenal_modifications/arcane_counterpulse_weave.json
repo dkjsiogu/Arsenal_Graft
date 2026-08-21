@@ -1,0 +1,37 @@
+{
+  "_comment": "奥术反冲织层:施法会留下持久的奥术签名(每通道一层),真实防御总线把每层签名转成3点吸收(单次上限9)并在受击时消耗一层。施法=给自己叠护体,被打=掉层;不施法的构筑装了是死的。",
+  "slotType": "CHEST",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    { "item": "minecraft:amethyst_shard", "count": 4 },
+    { "item": "minecraft:phantom_membrane", "count": 2 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "mid",
+    "role": "converter",
+    "resources": { "arcane_stability": 2 },
+    "listens": [ "arcane_pressure", "incoming_attack" ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [ "arcane", "defensive" ],
+  "rules": [
+    {
+      "when": { "bus": "defend", "role": "modifier" },
+      "if": { "signal": "spell_signature", ">": 0 },
+      "then": [
+        {
+          "add_bonus": {
+            "clamp": { "value": { "mul": [ { "signal": "spell_signature" }, 3 ] }, "min": 0, "max": 9 }
+          }
+        },
+        {
+          "consume_signal": { "signal": "spell_signature", "amount": 1 }
+        }
+      ]
+    }
+  ]
+}

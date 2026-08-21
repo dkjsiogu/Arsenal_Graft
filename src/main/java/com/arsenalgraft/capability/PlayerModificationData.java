@@ -6,6 +6,7 @@ import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.body.BodyHostProfile;
 import com.arsenalgraft.body.BodyHostType;
+import com.arsenalgraft.body.SlotCapacity;
 import com.arsenalgraft.component.impl.SkillComponent;
 
 import net.minecraft.core.HolderLookup;
@@ -44,7 +45,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     private final Map<ResourceLocation, Set<UUID>> templateIndex = new ConcurrentHashMap<>();
 
     /** 最大改造数量 */
-    private int maxModifications = 10;
+    private int maxModifications = 30; // 与模拟器 MAX_INSTALLS 一致(30 件大构筑目标,2187de9c 槽位扩容配套)
 
     /** 当前承载这组身体改造协议的宿主。 */
     private BodyHostType selectedBodyHost = BodyHostType.PLAYER_BODY;
@@ -103,40 +104,73 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     /**
      * 卸载改造
      *
+     * <p>容量守卫下沉到数据层:卸载"容量授予者"(如三头六臂)会收回它给的槽位,
+     * 可能让其他区域超容——网络层、同步裁剪、clearAll 等所有路径都必须经过同一守卫,
+     * 不能只在一个 C2S 包入口拦。</p>
+     *
      * @param slotId 槽位ID
-     * @return 是否成功卸载
+     * @return 是否成功卸载(超容时返回 false,拒绝卸载)
      */
     public boolean uninstallModification(@Nonnull UUID slotId) {
-        InstalledModification removed = installedModifications.remove(slotId);
+        InstalledModification removed = installedModifications.get(slotId);
         if (removed == null) {
             return false;
         }
+        ModificationTemplate template = removed.getTemplate();
+        if (template != null && !template.getExpandsSlots().isEmpty()
+                && !canUninstallWithoutOverflow(slotId)) {
+            LOGGER.warn("拒绝卸载容量授予者 {}:卸载后会留下超容槽位", removed.getTemplateId());
+            return false;
+        }
 
+        installedModifications.remove(slotId);
         removeFromIndexes(slotId, removed);
+        return true;
+    }
 
+    /** 卸载给定改造后,是否所有槽位都不超容(容量 = 基础 + 剩余改造授予)。 */
+    private boolean canUninstallWithoutOverflow(@Nonnull UUID excludedSlotId) {
+        Map<SlotType, Integer> usage = new java.util.EnumMap<>(SlotType.class);
+        for (InstalledModification mod : installedModifications.values()) {
+            if (mod.getId().equals(excludedSlotId)) {
+                continue;
+            }
+            usage.merge(mod.getSlotType(), 1, Integer::sum);
+        }
+        for (InstalledModification mod : installedModifications.values()) {
+            if (mod.getId().equals(excludedSlotId)) {
+                continue;
+            }
+            ModificationTemplate template = mod.getTemplate();
+            if (template == null) {
+                continue;
+            }
+            for (var entry : template.getExpandsSlots().entrySet()) {
+                usage.merge(entry.getKey(), entry.getValue(), Integer::sum);
+            }
+        }
+        for (var entry : usage.entrySet()) {
+            if (entry.getValue() > SlotCapacity.baseCapacity(entry.getKey())) {
+                return false;
+            }
+        }
         return true;
     }
 
     /**
-     * 升级已安装改造(Lv → Lv+1)。深度构筑等级化(框架 §1.3/§6 第二次提交)。
+     * 升级已安装改造(Lv → Lv+1)。深度构筑等级化(§1.3/§6 第二次提交)。
      *
-     * <p>契约(待 levelable 解析落地后填充实现,当前为接口占位):</p>
+     * <p>读取模板顶层 {@code levelable} 数据;模板未配置或已满级时失败。</p>
      * <ol>
      *   <li>校验:槽位存在改造,且 level &lt; levelable.maxLevel(数据层约束 ≤5)</li>
      *   <li>校验:玩家持有 upgrades[level].requirements 的全部物品(TemplateRequirement item×count)</li>
-     *   <li>校验:玩家持有足够 graft 芯片(等级芯片成本,框架 §3 经济层"芯片预算 + 等级芯片成本 ×L")</li>
-     *   <li>全部校验通过后扣材料 + 扣芯片 → {@code level++}(先校验后扣费,
-     *       与 installModification 的"先装后扣"一致,避免校验失败白扣)</li>
+     *   <li>校验:玩家持有足够 graft 芯片(等级芯片成本 = 安装 chipCost × (targetLevel-1))</li>
+     *   <li>全部校验通过后扣材料 + 扣芯片 → {@code mod.setLevel(targetLevel)}</li>
      * </ol>
      *
-     * <p>levelable 数据将由 {@code ModificationBodyProfile} 侧的解析落地
-     * (与 amplifies 同批),届时经模板的 bodyProfile 读入;等级成长速率的缩放
-     * (growth^(L-1))在模板数据里,实例侧只需推进 {@link InstalledModification#setLevel}。
-     * 当前 levelable 未落地,恒返回 null 并记警告。</p>
-     *
-     * @param player 执行升级的玩家(材料/芯片从他身上扣)
+     * @param player 执行升级的玩家(材料/芯片从他身上扣;创造模式免扣)
      * @param slotId 目标改造的槽位 ID
-     * @return 升级后的改造实例;失败(槽位不存在/满级/材料不足/芯片不足/未落地)返回 null
+     * @return 升级后的改造实例;失败返回 null
      */
     @Nullable
     public InstalledModification upgradeModification(@Nonnull net.minecraft.world.entity.player.Player player,
@@ -146,13 +180,81 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
             LOGGER.warn("升级失败:槽位 {} 无已安装改造", slotId);
             return null;
         }
-        // TODO(等级化):levelable 解析落地(ModificationBodyProfile 侧)后实现——
-        // 读 template.getBodyProfile() 的 levelable(满级/升级要求),校验材料与
-        // graft 芯片(ArsenalGraft.GRAFT,参照 ModificationActionPacket.countItem/consumeItem),
-        // 全部通过后扣费并 mod.setLevel(level+1),失败发对应消息。
-        LOGGER.warn("升级改造 {} 未实现:levelable 解析尚未落地(依赖 ModificationBodyProfile 扩展)",
-                mod.getTemplateId());
-        return null;
+        ModificationTemplate template = mod.getTemplate();
+        if (template == null) {
+            LOGGER.warn("升级失败:槽位 {} 模板不可用", slotId);
+            return null;
+        }
+        com.arsenalgraft.api.LevelableSpec spec = template.getLevelable();
+        if (!spec.canUpgrade()) {
+            LOGGER.warn("升级失败:改造 {} 未配置 levelable", template.getId());
+            return null;
+        }
+        int targetLevel = mod.getLevel() + 1;
+        if (targetLevel > spec.maxLevel()) {
+            LOGGER.warn("升级失败:改造 {} 已满级(Lv{})", template.getId(), mod.getLevel());
+            return null;
+        }
+        boolean creative = player.isCreative();
+        if (!creative) {
+            int chipCost = spec.upgradeChipCost(template.getChipCost(), targetLevel);
+            if (countItem(player, com.arsenalgraft.ArsenalGraft.GRAFT.get()) < chipCost) {
+                LOGGER.warn("升级失败:{} 缺少 graft 芯片(需要 {})", player.getName().getString(), chipCost);
+                return null;
+            }
+            java.util.List<com.arsenalgraft.api.TemplateRequirement> reqs = spec.requirementsFor(targetLevel);
+            if (!hasRequirements(player, reqs)) {
+                LOGGER.warn("升级失败:{} 缺少升级材料", player.getName().getString());
+                return null;
+            }
+            if (chipCost > 0) {
+                consumeItem(player, com.arsenalgraft.ArsenalGraft.GRAFT.get(), chipCost);
+            }
+            consumeRequirements(player, reqs);
+        }
+        mod.setLevel(targetLevel);
+        LOGGER.info("升级成功:{} {} → Lv{}(基础成本 {} / growth {})",
+                player.getName().getString(), template.getId(), targetLevel, template.getChipCost(), spec.growth());
+        return mod;
+    }
+
+    private static int countItem(net.minecraft.world.entity.player.Player player, net.minecraft.world.item.Item item) {
+        int count = 0;
+        for (var stack : player.getInventory().items) {
+            if (stack.is(item)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    private static void consumeItem(net.minecraft.world.entity.player.Player player, net.minecraft.world.item.Item item, int amount) {
+        int remaining = amount;
+        for (var stack : player.getInventory().items) {
+            if (remaining <= 0) return;
+            if (stack.is(item)) {
+                int take = Math.min(remaining, stack.getCount());
+                stack.shrink(take);
+                remaining -= take;
+            }
+        }
+    }
+
+    private static boolean hasRequirements(net.minecraft.world.entity.player.Player player,
+                                           java.util.List<com.arsenalgraft.api.TemplateRequirement> reqs) {
+        for (com.arsenalgraft.api.TemplateRequirement req : reqs) {
+            if (countItem(player, net.minecraft.core.registries.BuiltInRegistries.ITEM.get(req.itemId())) < req.count()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void consumeRequirements(net.minecraft.world.entity.player.Player player,
+                                    java.util.List<com.arsenalgraft.api.TemplateRequirement> reqs) {
+        for (com.arsenalgraft.api.TemplateRequirement req : reqs) {
+            consumeItem(player, net.minecraft.core.registries.BuiltInRegistries.ITEM.get(req.itemId()), req.count());
+        }
     }
 
     /** 某槽位当前已装改造数。 */
@@ -459,7 +561,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
         maxModifications = tag.getInt("MaxModifications");
         if (maxModifications <= 0) {
-            maxModifications = 10;
+            maxModifications = 30;
         }
 
         selectedBodyHost = BodyHostType.PLAYER_BODY;

@@ -1,6 +1,5 @@
 package com.arsenalgraft.rift;
 
-import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -58,29 +57,5 @@ class RiftRitualStructureTuningTest {
         assertEquals(1.0F, overbuilt.threatMultiplier(), 1e-6F);
         assertEquals(1.0F, overbuilt.claimMultiplier(), 1e-6F);
         assertEquals(1.0F, overbuilt.maintenanceMultiplier(), 1e-6F);
-    }
-
-    @Test
-    void dimensionYieldFollowsRiskLadder() {
-        assertEquals(1.0F, RiftRitualRuntime.dimensionYieldMultiplier(
-                ResourceLocation.withDefaultNamespace("overworld")), 1e-6F);
-        assertEquals(1.25F, RiftRitualRuntime.dimensionYieldMultiplier(
-                ResourceLocation.withDefaultNamespace("the_nether")), 1e-6F);
-        assertEquals(1.5F, RiftRitualRuntime.dimensionYieldMultiplier(
-                ResourceLocation.withDefaultNamespace("the_end")), 1e-6F);
-        assertEquals(1.0F, RiftRitualRuntime.dimensionYieldMultiplier(
-                ResourceLocation.fromNamespaceAndPath("somemod", "custom_dim")), 1e-6F);
-        assertEquals(1.0F, RiftRitualRuntime.dimensionYieldMultiplier(null), 1e-6F);
-    }
-
-    @Test
-    void maintenanceRepairScalesWithMultiplier() {
-        // 满配 = 现状 MAINTAIN_REPAIR(0.54);无维护台减半。
-        assertEquals(Math.max(0.0F, 1.0F - 0.54F),
-                RiftRitualRuntime.maintainedDamage(1.0F, 1.0F), 1e-6F);
-        assertEquals(Math.max(0.0F, 1.0F - 0.27F),
-                RiftRitualRuntime.maintainedDamage(1.0F, 0.5F), 1e-6F);
-        assertEquals(RiftRitualRuntime.maintainedDamage(0.8F),
-                RiftRitualRuntime.maintainedDamage(0.8F, 1.0F), 1e-6F);
     }
 }

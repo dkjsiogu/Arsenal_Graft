@@ -82,6 +82,10 @@ public final class SynergyBehavior implements OrganBehavior {
     }
 
     /** 玩家登出/重生时清掉其协同修饰符记录。 */
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("SynergyBehavior", SynergyBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         APPLIED.remove(playerId);
     }
@@ -102,7 +106,8 @@ public final class SynergyBehavior implements OrganBehavior {
 
     private static AppliedModifier applyRule(BodyContext context, SynergyRule rule) {
         Holder<Attribute> attribute = BuiltInRegistries.ATTRIBUTE.getHolder(
-                ResourceLocation.parse(rule.attributeId())).orElse(null);
+                com.arsenalgraft.component.impl.AttributeComponent.canonicalAttributeId(
+                        ResourceLocation.parse(rule.attributeId()))).orElse(null);
         if (attribute == null) {
             return null;
         }

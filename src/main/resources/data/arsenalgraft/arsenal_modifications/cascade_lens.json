@@ -1,0 +1,62 @@
+{
+  "_comment": "链爆透镜(链深增幅系):规则投递的伤害每深一层 +50%——它不吃根伤害,专吃电弧/收割者/处刑者这些二次伤害。",
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:diamond",
+      "count": 2
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "magic",
+    "stage": "late",
+    "role": "converter",
+    "resources": {
+      "arcane_stability": 2
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "arcane",
+    "chain"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "event": "chain_depth",
+        ">": 0
+      },
+      "then": [
+        {
+          "scale_damage": {
+            "add": [
+              1,
+              {
+                "mul": [
+                  {
+                    "event": "chain_depth"
+                  },
+                  0.5
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

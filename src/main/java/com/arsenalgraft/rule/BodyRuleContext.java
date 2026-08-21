@@ -11,17 +11,23 @@ import com.arsenalgraft.body.event.BodyEventFlag;
 import com.arsenalgraft.body.organ.BodyContext;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.integration.curios.CuriosCompat;
+import com.arsenalgraft.integration.spell.ManaAccess;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -41,9 +47,13 @@ public final class BodyRuleContext implements RuleContext {
     private final BodyEvent event;
     @Nullable
     private final RuleDamage damage;
+    @Nullable
+    private final RuleDamageChain damageChain;
 
     private BuildIndex buildIndex;
     private List<BodyRule> rules;
+    @Nullable
+    private BodyRule currentRule;
 
     public BodyRuleContext(@Nonnull BodyContext body, @Nullable BodyEvent event) {
         this(body, event, null);
@@ -51,15 +61,28 @@ public final class BodyRuleContext implements RuleContext {
 
     public BodyRuleContext(@Nonnull BodyContext body, @Nullable BodyEvent event,
                            @Nullable RuleDamage damage) {
+        this(body, event, damage, damage != null ? RuleDamageChain.active() : null);
+    }
+
+    /** 测试/特殊派发用:显式携带伤害链,不依赖 ThreadLocal 上的活跃链。 */
+    BodyRuleContext(@Nonnull BodyContext body, @Nullable BodyEvent event,
+                    @Nullable RuleDamage damage, @Nullable RuleDamageChain damageChain) {
         this.body = body;
         this.event = event;
         this.damage = damage;
+        this.damageChain = damageChain;
     }
 
     /** 在飞伤害(仅伤害挂载点有值);效果侧改它的 amount,处理器写回原版事件。 */
     @Nullable
     public RuleDamage damage() {
         return damage;
+    }
+
+    /** 当前线程的规则伤害链(仅伤害挂载点可能非 null;见 {@link RuleDamageChain})。 */
+    @Nullable
+    public RuleDamageChain damageChain() {
+        return damageChain;
     }
 
     /**
@@ -98,6 +121,59 @@ public final class BodyRuleContext implements RuleContext {
     @Nullable
     public LivingEntity entity() {
         return body.body();
+    }
+
+    // ==================== 规则伤害链 ====================
+
+    /**
+     * 这条规则在伤害链里的发射键 = 身体所有者 | 规则来源#下标。
+     * 所有者维度很重要:攻击方与承伤方各装一件同款词条时,两件是不同实例,应当各自能发射一次。
+     */
+    @Nullable
+    public String damageRuleKey(@Nonnull BodyRule rule) {
+        if (damageChain == null) {
+            return null;
+        }
+        return ownerKey() + "|" + rule.source() + "#" + rule.index();
+    }
+
+    /** 这条规则是否已经在本伤害链里发射过伤害(发射过就跳过,防自激/互激环)。 */
+    public boolean isDamageRuleExhausted(@Nonnull BodyRule rule) {
+        String key = damageRuleKey(rule);
+        return key != null && damageChain != null && damageChain.hasEmitted(key);
+    }
+
+    /**
+     * 正在执行的这条规则的发射键,给 {@code damage} / {@code armor_pierce} /
+     * {@code convert_damage} 效果在投递伤害时打标记用。
+     */
+    @Nullable
+    public String currentDamageRuleKey() {
+        BodyRule rule = currentRule;
+        return rule == null ? null : damageRuleKey(rule);
+    }
+
+    /** 正在施加效果的规则(由 {@link RuleEngine} 在效果执行期间设置)。 */
+    @Nullable
+    BodyRule currentRule() {
+        return currentRule;
+    }
+
+    void setCurrentRule(@Nullable BodyRule rule) {
+        this.currentRule = rule;
+    }
+
+    @Nonnull
+    private String ownerKey() {
+        ServerPlayer player = player();
+        if (player != null) {
+            return "player:" + player.getUUID();
+        }
+        LivingEntity host = body.body();
+        if (host != null) {
+            return "entity:" + host.getUUID();
+        }
+        return "detached";
     }
 
     // ==================== RuleContext(无 MC 的那一面) ====================
@@ -162,6 +238,9 @@ public final class BodyRuleContext implements RuleContext {
             case ARMOR -> entity == null ? 0.0D : entity.getArmorValue();
             case ABSORPTION -> entity == null ? 0.0D : entity.getAbsorptionAmount();
             case FOOD -> player() == null ? 0.0D : player().getFoodData().getFoodLevel();
+            case MANA -> ManaAccess.current(entity);
+            case MAX_MANA -> ManaAccess.max(entity);
+            case MANA_RATIO -> ManaAccess.ratio(entity);
             case POS_Y -> entity == null ? 0.0D : entity.getY();
             case ORGAN_COUNT -> build().organCount();
         };
@@ -175,6 +254,49 @@ public final class BodyRuleContext implements RuleContext {
         return max <= 0.0F ? 0.0D : entity.getHealth() / max;
     }
 
+    /** {@code victim} 值表达式:伤害挂载点读承伤者(百分比伤害/斩杀/吸血都靠它)。 */
+    public double victim(@Nonnull VictimStat stat) {
+        if (damage == null) {
+            return 0.0D;
+        }
+        LivingEntity victim = damage.victim();
+        return switch (stat) {
+            case HEALTH -> victim.getHealth();
+            case MAX_HEALTH -> victim.getMaxHealth();
+            case HEALTH_RATIO -> healthRatio(victim);
+            case ARMOR -> victim.getArmorValue();
+        };
+    }
+
+    /** {@code effect} 值表达式:自身身上的药水效果等级(含 Iron's 的 HASTENED/FORTIFY/ECHOING_STRIKES)。 */
+    @Override
+    public double effect(@Nonnull String effectId) {
+        return effectLevel(entity(), effectId);
+    }
+
+    /** {@code effect} 值表达式的 victim 目标形态。 */
+    @Override
+    public double victimEffect(@Nonnull String effectId) {
+        return damage == null ? 0.0D : effectLevel(damage.victim(), effectId);
+    }
+
+    private static double effectLevel(@Nullable LivingEntity entity, @Nonnull String effectId) {
+        if (entity == null) {
+            return 0.0D;
+        }
+        ResourceLocation id = ResourceLocation.tryParse(effectId);
+        if (id == null) {
+            return 0.0D;
+        }
+        MobEffect effect = BuiltInRegistries.MOB_EFFECT.getOptional(id).orElse(null);
+        if (effect == null) {
+            return 0.0D;
+        }
+        Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect);
+        MobEffectInstance instance = entity.getEffect(holder);
+        return instance == null ? 0.0D : instance.getAmplifier() + 1.0D;
+    }
+
     @Override
     public double attribute(@Nonnull String attributeId) {
         LivingEntity entity = entity();
@@ -182,7 +304,10 @@ public final class BodyRuleContext implements RuleContext {
         if (entity == null || id == null) {
             return 0.0D;
         }
-        Holder<Attribute> holder = BuiltInRegistries.ATTRIBUTE.getHolder(id).orElse(null);
+        // 与 AttributeComponent 同口径:数据包简写 minecraft:max_health 补全为注册表真实键。
+        Holder<Attribute> holder = BuiltInRegistries.ATTRIBUTE
+                .getHolder(com.arsenalgraft.component.impl.AttributeComponent.canonicalAttributeId(id))
+                .orElse(null);
         if (holder == null) {
             return 0.0D;
         }
@@ -201,17 +326,26 @@ public final class BodyRuleContext implements RuleContext {
 
     /**
      * 已装且激活的模板标签,**保留重复**——两个都带 {@code kinetic} 的改造要数成 2,
-     * 否则玫瑰肌肉式自指计数就退化成布尔判断了。
+     * 否则玫瑰肌肉式自指计数就退化成布尔判断了。玩家与非玩家宿主同一条路:
+     * 非玩家宿主从 {@code BodyHostModificationInventory} 取,否则标签计数在傀儡身上恒为 0。
      */
     @Nonnull
     private List<String> activeTags() {
         ServerPlayer player = player();
-        if (player == null) {
-            return List.of();
+        if (player != null) {
+            return tagsOf(player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications());
         }
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        LivingEntity bodyEntity = body.body();
+        if (bodyEntity instanceof com.arsenalgraft.entity.BodyHostEntity host) {
+            return tagsOf(host.modificationInventory().getAllModifications());
+        }
+        return List.of();
+    }
+
+    @Nonnull
+    private static List<String> tagsOf(@Nonnull Collection<InstalledModification> modifications) {
         List<String> tags = new ArrayList<>();
-        for (InstalledModification mod : data.getAllModifications()) {
+        for (InstalledModification mod : modifications) {
             if (!mod.isActive()) {
                 continue;
             }
@@ -234,6 +368,16 @@ public final class BodyRuleContext implements RuleContext {
         if (field == EventField.DAMAGE && damage != null) {
             return damage.amount();
         }
+        // 伤害链读数只在链活跃时(即正处在某次伤害处理栈里)有意义:规则投递的伤害
+        // 可据此知道自己位于第几层/第几跳;不要求 damage 非空,便于纯状态机测试。
+        if (damageChain != null) {
+            if (field == EventField.CHAIN_DEPTH) {
+                return damageChain.depth();
+            }
+            if (field == EventField.CHAIN_EVENTS) {
+                return damageChain.ruleDamageEvents();
+            }
+        }
         if (event == null) {
             return 0.0D;
         }
@@ -244,19 +388,72 @@ public final class BodyRuleContext implements RuleContext {
             case TOTAL -> event.totalMagnitude();
             // DEFEND 总线的 magnitude 就是入站伤害;带 DamageSource 时以 damage 为准(上面已处理)。
             case DAMAGE -> event.magnitude();
+            // 伤害链字段只在伤害挂载点可读;BodyEvent 上读作 0。
+            case CHAIN_DEPTH, CHAIN_EVENTS -> 0.0D;
         };
     }
 
     @Nonnull
     @Override
     public String eventRoute() {
-        return event == null ? "" : event.route().id();
+        if (event != null) {
+            return event.route().id();
+        }
+        // 伤害挂载点没有 BodyEvent,但伤害类型自带路线身份:让 amp_multiplier 与
+        // event_route 条件在规则追加伤害上也能命中对应的路线类目(指数律进入伤害链)。
+        ResourceLocation type = damage == null ? null : damage.typeId();
+        if (type == null) {
+            return "";
+        }
+        return switch (type.getPath()) {
+            case "kinetic", "pierce" -> "mechanical";
+            case "arcane" -> "magic";
+            case "flesh" -> "flesh";
+            default -> "";
+        };
     }
 
     @Nonnull
     @Override
     public String eventBus() {
-        return event == null ? "" : event.type().name().toLowerCase(Locale.ROOT);
+        if (event != null) {
+            return event.type().name().toLowerCase(Locale.ROOT);
+        }
+        ResourceLocation type = damage == null ? null : damage.typeId();
+        if (type == null) {
+            return "";
+        }
+        // 奥术打击桥:攻击方视角把奥术伤害也认作 attack 总线,让伤害规则里的
+        // amp_multiplier / 未来 event_bus 条件能吃到攻击侧乘区;承伤方仍按 cast 处理。
+        boolean arcaneAsAttack = "arcane".equals(type.getPath())
+                && damage != null && isAttackerContext() && hasActiveTag("attack_bridge");
+        return switch (type.getPath()) {
+            case "kinetic", "pierce", "flesh" -> "attack";
+            case "arcane" -> arcaneAsAttack ? "attack" : "cast";
+            default -> "";
+        };
+    }
+
+    /** 当前上下文是否就是造成这次伤害的那具身体(而不是承伤方)。 */
+    private boolean isAttackerContext() {
+        if (damage == null) {
+            return false;
+        }
+        Entity attacker = damage.attacker();
+        if (attacker == null) {
+            return false;
+        }
+        return attacker == body.player() || attacker == body.body();
+    }
+
+    private boolean hasActiveTag(@Nonnull String tag) {
+        String wanted = tag.trim().toLowerCase(Locale.ROOT);
+        for (String installed : activeTags()) {
+            if (installed.equalsIgnoreCase(wanted)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -275,5 +472,19 @@ public final class BodyRuleContext implements RuleContext {
     @Override
     public boolean damageTypeMatches(@Nonnull String typeOrTag) {
         return damage != null && damage.typeMatches(typeOrTag);
+    }
+
+    // ==================== Curios 值表达式 ====================
+
+    @Override
+    public int curiosEquippedCount() {
+        LivingEntity entity = entity();
+        return entity == null ? 0 : CuriosCompat.countEquipped(entity);
+    }
+
+    @Override
+    public double curiosAttribute(@Nonnull String attributeId) {
+        LivingEntity entity = entity();
+        return entity == null ? 0.0D : CuriosCompat.sumAttribute(entity, attributeId);
     }
 }

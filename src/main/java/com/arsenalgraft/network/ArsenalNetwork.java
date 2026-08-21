@@ -1,7 +1,6 @@
 package com.arsenalgraft.network;
 
 import com.arsenalgraft.ArsenalGraft;
-import com.arsenalgraft.combat.WeaponSwingPacket;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -46,6 +45,13 @@ public class ArsenalNetwork {
                 SyncCatalogPacket.TYPE,
                 SyncCatalogPacket.STREAM_CODEC,
                 SyncCatalogPacket::handle
+        );
+
+        // 远程玩家改造数据(服务端→追踪者客户端):第三人称机械臂/虚相书渲染数据源
+        registrar.playToClient(
+                SyncTrackedModificationDataPacket.TYPE,
+                SyncTrackedModificationDataPacket.STREAM_CODEC,
+                SyncTrackedModificationDataPacket::handle
         );
 
         registrar.playToClient(
@@ -189,6 +195,11 @@ public class ArsenalNetwork {
                 SyncBodyPressurePacket.TYPE,
                 SyncBodyPressurePacket.STREAM_CODEC,
                 SyncBodyPressurePacket::handle
+        // 魔能当前值同步(服务端 → 客户端):HUD 显示用。
+        registrar.playToClient(
+                SyncArcaneEnergyPacket.TYPE,
+                SyncArcaneEnergyPacket.STREAM_CODEC,
+                SyncArcaneEnergyPacket::handle
         );
 
         // 注册武器挥舞动画包（服务端→客户端）

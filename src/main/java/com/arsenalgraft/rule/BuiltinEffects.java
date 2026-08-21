@@ -13,14 +13,21 @@ import com.arsenalgraft.combat.ArsenalDamageTypes;
 import com.arsenalgraft.combat.CombatTuning;
 import com.arsenalgraft.combat.RuleDamageDealer;
 import com.google.gson.JsonObject;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.phys.AABB;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -48,6 +55,7 @@ final class BuiltinEffects {
         registerBodyEffects();
         registerDamageEffects();
         registerCombatEffects();
+        registerManaEffects();
     }
 
     // ==================== 战斗领域效果 ====================
@@ -113,6 +121,157 @@ final class BuiltinEffects {
                 PlayerBodySignalRuntime.logSnapshot(context.player(), "inertial_flywheel_move");
             }
         });
+    }
+
+    // ==================== 法力效果 ====================
+
+    /**
+     * {@code consume_mana} —— 消耗当前法力,返回实际消耗量(不足额时按剩余量部分扣除)。
+     * 用法: {@code {"consume_mana": <表达式>}}。
+     * 法力不足时效果按比例缩水,不会全有或全无。
+     * Iron's 缺失时静默跳过。
+     */
+    private static void registerManaEffects() {
+        RuleRegistries.registerEffect("consume_mana", (arg, frame) -> {
+            RuleValue amount = RuleParser.parseValue(arg, frame);
+            return context -> {
+                var entity = context.entity();
+                if (entity == null) return;
+                com.arsenalgraft.integration.spell.ManaAccess.consume(entity, (float) amount.eval(context));
+            };
+        });
+
+        RuleRegistries.registerEffect("restore_mana", (arg, frame) -> {
+            RuleValue amount = RuleParser.parseValue(arg, frame);
+            return context -> {
+                var entity = context.entity();
+                if (entity == null) return;
+                com.arsenalgraft.integration.spell.ManaAccess.restore(entity, (float) amount.eval(context));
+            };
+        });
+
+        registerManaCompositeEffects();
+    }
+
+    /**
+     * 法力复合原语——**原子的**"读法力 → 扣法力 → 按实扣量兑现"。
+     *
+     * <p>为什么不让数据包用 {@code consume_mana} + {@code scale_damage} 自己拼:这正是
+     * {@code burst_signal} 当初存在的理由——读-花-兑现拆成三个效果后,兑现量读的是**扣款前**
+     * 的法力,法力不足时就会出现"没扣够却按满额兑现"。原子原语让兑现量严格等于实际扣款量,
+     * 求值顺序不再是数据包作者要操心的事。</p>
+     */
+    private static void registerManaCompositeEffects() {
+        // 法力护盾:受击时烧蓝抵伤。比例上限决定强度天花板,法力池决定能撑多久——
+        // 蓝空了就真的裸奔,这是它与"无条件减伤"的根本区别。
+        RuleRegistries.registerEffect("mana_shield", (arg, frame) -> {
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            RuleValue absorbPerMana = RuleParser.requireValue(json, "absorb_per_mana", frame);
+            RuleValue maxAbsorbRatio = RuleParser.requireValue(json, "max_absorb_ratio", frame);
+            return context -> {
+                RuleDamage damage = context.damage();
+                LivingEntity entity = context.entity();
+                if (damage == null || entity == null) {
+                    return;
+                }
+                double incoming = damage.amount();
+                double rate = absorbPerMana.eval(context);
+                double ratio = Math.max(0.0D, Math.min(1.0D, maxAbsorbRatio.eval(context)));
+                if (incoming <= 0.0D || rate <= 0.0D || ratio <= 0.0D) {
+                    return;
+                }
+                // 想挡的量 → 换算成需要的法力 → 实际只能扣到多少 → 按实扣量折回吸收量。
+                double wantedAbsorb = incoming * ratio;
+                float neededMana = (float) (wantedAbsorb / rate);
+                float spent = com.arsenalgraft.integration.spell.ManaAccess.consume(entity, neededMana);
+                if (spent <= 0.0F) {
+                    return;
+                }
+                double absorbed = Math.min(wantedAbsorb, spent * rate);
+                damage.setAmount((float) Math.max(0.0D, incoming - absorbed));
+                // 通知所有追踪者:护盾吸收事件 → 客户端渲染层闪烁 + 浮字 + 音效。
+                // 广播给所有能看到这个实体的玩家,不只被打的那个。
+                if (context.entity() instanceof net.minecraft.server.level.ServerPlayer sp) {
+                    com.arsenalgraft.network.BodySignalEventPacket.broadcast(sp,
+                            com.arsenalgraft.network.BodySignalEventPacket.EventKind.MANA_SHIELD_ABSORB,
+                            (float) absorbed);
+                }
+            };
+        });
+
+        // 超载施法:把法力当这一发的赌注。烧掉池子的百分之多少,就给多少倍率
+        // (payout 写成 {"self":"max_mana"} 时:满池梭哈 = ×2,自带尺度无关性)。
+        RuleRegistries.registerEffect("overcast", (arg, frame) -> {
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            RuleValue manaAmount = RuleParser.requireValue(json, "mana", frame);
+            RuleValue payout = RuleParser.requireValue(json, "payout", frame);
+            RuleValue reserveRatio = json.has("reserve")
+                    ? RuleParser.requireValue(json, "reserve", frame)
+                    : null;
+            return context -> {
+                BodyEvent event = context.rawEvent();
+                LivingEntity entity = context.entity();
+                if (event == null || entity == null) {
+                    return;
+                }
+                double perUnit = payout.eval(context);
+                if (perUnit <= 0.0D) {
+                    return;
+                }
+                double wanted = spendableMana(context, entity, manaAmount, reserveRatio);
+                if (wanted <= 0.0D) {
+                    return;
+                }
+                float spent = com.arsenalgraft.integration.spell.ManaAccess.consume(entity, (float) wanted);
+                if (spent <= 0.0F) {
+                    return;
+                }
+                event.multiply(1.0D + spent / perUnit);
+            };
+        });
+
+        // 法力灼烧:{@code overcast} 的伤害挂载点版本——近战/规则伤害侧的法力出口。
+        // 与超载共用同一池法力,所以"烧在法术上还是烧在拳头上"成为实时取舍。
+        RuleRegistries.registerEffect("mana_burn", (arg, frame) -> {
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            RuleValue manaAmount = RuleParser.requireValue(json, "mana", frame);
+            RuleValue payout = RuleParser.requireValue(json, "payout", frame);
+            RuleValue reserveRatio = json.has("reserve")
+                    ? RuleParser.requireValue(json, "reserve", frame)
+                    : null;
+            return context -> {
+                RuleDamage damage = context.damage();
+                LivingEntity entity = context.entity();
+                if (damage == null || entity == null || damage.amount() <= 0.0F) {
+                    return;
+                }
+                double perUnit = payout.eval(context);
+                if (perUnit <= 0.0D) {
+                    return;
+                }
+                double wanted = spendableMana(context, entity, manaAmount, reserveRatio);
+                if (wanted <= 0.0D) {
+                    return;
+                }
+                float spent = com.arsenalgraft.integration.spell.ManaAccess.consume(entity, (float) wanted);
+                if (spent <= 0.0F) {
+                    return;
+                }
+                damage.setAmount((float) (damage.amount() * (1.0D + spent / perUnit)));
+            };
+        });
+    }
+
+    /** 本次想烧多少法力:表达式给出的期望量,再被"留底比例"截断(留底防止超载把施法本身饿死)。 */
+    private static double spendableMana(@Nonnull RuleContext context, @Nonnull LivingEntity entity,
+                                        @Nonnull RuleValue manaAmount, @Nullable RuleValue reserveRatio) {
+        double wanted = manaAmount.eval(context);
+        if (reserveRatio == null) {
+            return wanted;
+        }
+        double reserve = Math.max(0.0D, Math.min(1.0D, reserveRatio.eval(context)))
+                * com.arsenalgraft.integration.spell.ManaAccess.max(entity);
+        return Math.min(wanted, com.arsenalgraft.integration.spell.ManaAccess.current(entity) - reserve);
     }
 
     // ==================== 事件强度 ====================
@@ -249,7 +408,7 @@ final class BuiltinEffects {
             if (attributeId == null) {
                 throw frame.fail("属性 id 不合法: '" + rawId + "'");
             }
-            // 与 AttributeComponent 同口径:minecraft:generic.xxx 归一到 minecraft:xxx。
+            // 与 AttributeComponent 同口径:数据包简写 minecraft:max_health 补全为注册表真实键。
             attributeId = com.arsenalgraft.component.impl.AttributeComponent.canonicalAttributeId(attributeId);
             RuleValue amount = RuleParser.requireValue(json, "amount", frame);
             AttributeModifier.Operation operation = parseOperation(json, frame);
@@ -265,9 +424,18 @@ final class BuiltinEffects {
                 if (entity == null) {
                     return;
                 }
+                boolean maxHealth = finalAttributeId.getPath().endsWith("max_health");
+                float oldMax = maxHealth ? entity.getMaxHealth() : 0.0F;
+                float oldHealth = maxHealth ? entity.getHealth() : 0.0F;
                 RuleAttributeState.apply(entity, finalAttributeId, modifierId,
                         amount.eval(context), operation,
                         context.body().gameTime(), durationTicks);
+                if (maxHealth && oldHealth > 0.0F && entity.getMaxHealth() > oldMax + 0.01F) {
+                    // 上限被规则抬高时,当前生命按同比例跟着抬——vitality 指数律首次生效
+                    // 不会出现"上限 80 万、实际只有 1.5 万"的假血条。
+                    float ratio = entity.getMaxHealth() / oldMax;
+                    entity.setHealth(Math.min(entity.getMaxHealth(), oldHealth * ratio));
+                }
             };
         });
 
@@ -331,7 +499,8 @@ final class BuiltinEffects {
                 }
                 LivingEntity victim = target.resolve(damage);
                 if (victim != null) {
-                    RuleDamageDealer.deal(context.entity(), victim, type, (float) amount.eval(context));
+                    RuleDamageDealer.deal(context.entity(), victim, type,
+                            (float) amount.eval(context), context.currentDamageRuleKey());
                 }
             };
         });
@@ -352,7 +521,129 @@ final class BuiltinEffects {
                 }
                 damage.setAmount(damage.amount() - pierced);
                 RuleDamageDealer.deal(damage.attacker(), damage.victim(),
-                        ArsenalDamageTypes.PIERCE, pierced);
+                        ArsenalDamageTypes.PIERCE, pierced, context.currentDamageRuleKey());
+            };
+        });
+
+        // 命中挂药水效果:毒/减速/凋零这类"攻击特效词条"的通用原语。
+        // 效果 id 在解析期只做 ResourceLocation 校验,注册表在施加时查——规则可以在数据加载期
+        // 引用任何已安装 mod 的效果,且纯 JUnit 解析测试不依赖注册表。
+        RuleRegistries.registerEffect("apply_effect", (arg, frame) -> {
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            String rawEffect = RuleParser.getString(json, "effect", frame);
+            ResourceLocation effectId = ResourceLocation.tryParse(rawEffect);
+            if (effectId == null) {
+                throw frame.fail("药水效果 id 不合法: '" + rawEffect + "'");
+            }
+            RuleValue duration = RuleParser.requireValue(json, "durationTicks", frame);
+            RuleValue amplifier = RuleParser.requireValue(json, "amplifier", frame);
+            DamageTarget target = DamageTarget.parse(json, frame);
+            boolean ambient = json.has("ambient") && json.get("ambient").getAsBoolean();
+            boolean visible = !json.has("visible") || json.get("visible").getAsBoolean();
+            return context -> {
+                RuleDamage damage = context.damage();
+                if (damage == null) {
+                    return;
+                }
+                LivingEntity victim = target.resolve(damage);
+                if (victim == null) {
+                    return;
+                }
+                int ticks = Math.max(1, (int) Math.round(duration.eval(context)));
+                int level = Math.max(0, Math.min(255, (int) Math.round(amplifier.eval(context))));
+                BuiltInRegistries.MOB_EFFECT.getOptional(effectId).ifPresent(effect -> {
+                    Holder<MobEffect> holder = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(effect);
+                    victim.addEffect(new MobEffectInstance(holder, ticks, level, ambient, visible));
+                });
+            };
+        });
+
+        // 把整格信号库当成"弹药"一次性打出去:伤害 = 信号强度 × ratio,然后清空该信号。
+        // 作为复合原语存在,是因为"先读信号再投伤害再清信号"拆成三个效果会踩规则引擎的
+        // 求值顺序陷阱(清完再读就恒为 0),而且投伤害 + 清信号要原子地走同一条发射键。
+        RuleRegistries.registerEffect("burst_signal", (arg, frame) -> {
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            BodySignal signal = BuiltinValues.parseSignal(
+                    RuleParser.getString(json, "signal", frame), frame);
+            String rawType = RuleParser.getString(json, "type", frame);
+            ResourceKey<DamageType> type = ArsenalDamageTypes.byId(rawType);
+            if (type == null) {
+                throw frame.fail("伤害类型 id 不合法: '" + rawType + "'");
+            }
+            RuleValue ratio = RuleParser.requireValue(json, "ratio", frame);
+            DamageTarget target = DamageTarget.parse(json, frame);
+            return context -> {
+                RuleDamage damage = context.damage();
+                if (damage == null) {
+                    return;
+                }
+                double strength = context.signal(signal);
+                if (!(strength > 0.0D)) {
+                    return;
+                }
+                double factor = ratio.eval(context);
+                if (!Double.isFinite(factor) || factor <= 0.0D) {
+                    return;
+                }
+                LivingEntity victim = target.resolve(damage);
+                if (victim == null) {
+                    return;
+                }
+                RuleDamageDealer.deal(context.entity(), victim, type,
+                        (float) (strength * factor), context.currentDamageRuleKey());
+                consume(context.network(), signal, strength);
+            };
+        });
+
+        // 范围爆发:以 victim/attacker 为中心,对附近存活实体投递带类型伤害。
+        // 每个目标都是一次独立的规则伤害事件(计入链预算),所以 max_targets 同时是 AoE 的
+        // 威力上限与预算闸门;规则所有者与中心实体本身不挨自己的爆发。
+        RuleRegistries.registerEffect("damage_area", (arg, frame) -> {
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            String rawType = RuleParser.getString(json, "type", frame);
+            ResourceKey<DamageType> type = ArsenalDamageTypes.byId(rawType);
+            if (type == null) {
+                throw frame.fail("伤害类型 id 不合法: '" + rawType + "'");
+            }
+            RuleValue amount = RuleParser.requireValue(json, "amount", frame);
+            RuleValue radius = RuleParser.requireValue(json, "radius", frame);
+            AreaCenter center = AreaCenter.parse(json, frame);
+            int maxTargets = json.has("max_targets")
+                    ? Math.max(1, Math.min(32, json.get("max_targets").getAsInt()))
+                    : 6;
+            return context -> {
+                RuleDamage damage = context.damage();
+                if (damage == null) {
+                    return;
+                }
+                LivingEntity centerEntity = center.resolve(damage);
+                if (centerEntity == null) {
+                    return;
+                }
+                double range = radius.eval(context);
+                if (!Double.isFinite(range) || range <= 0.0D) {
+                    return;
+                }
+                range = Math.min(16.0D, range);
+                float dealt = (float) amount.eval(context);
+                if (dealt <= 0.0F) {
+                    return;
+                }
+                // 归属:规则所有者在场时记它(承伤侧爆发是"我的反击",击杀/仇恨归我);
+                // 否则退回根伤害的攻击者。
+                Entity attribution = context.entity();
+                if (attribution == null) {
+                    attribution = damage.attacker();
+                }
+                LivingEntity owner = context.entity();
+                AABB box = centerEntity.getBoundingBox().inflate(range);
+                List<LivingEntity> candidates = centerEntity.level().getEntitiesOfClass(
+                        LivingEntity.class, box,
+                        e -> e.isAlive() && e != centerEntity && e != owner);
+                for (int i = 0; i < candidates.size() && i < maxTargets; i++) {
+                    RuleDamageDealer.deal(attribution, candidates.get(i), type, dealt,
+                            context.currentDamageRuleKey());
+                }
             };
         });
 
@@ -375,7 +666,8 @@ final class BuiltinEffects {
                     return;
                 }
                 damage.setAmount(0.0F);
-                RuleDamageDealer.deal(damage.attacker(), damage.victim(), type, converted);
+                RuleDamageDealer.deal(damage.attacker(), damage.victim(), type, converted,
+                        context.currentDamageRuleKey());
             };
         });
     }
@@ -403,6 +695,30 @@ final class BuiltinEffects {
                 return damage.victim();
             }
             return damage.attacker() instanceof LivingEntity living ? living : null;
+        }
+    }
+
+    /** {@code damage_area} 的爆发中心选择。 */
+    private enum AreaCenter {
+        VICTIM,
+        ATTACKER;
+
+        static AreaCenter parse(@Nonnull JsonObject json, @Nonnull RuleParseException.Frame frame) {
+            if (!json.has("center")) {
+                return VICTIM;
+            }
+            String raw = RuleParser.getString(json, "center", frame);
+            return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+                case "victim" -> VICTIM;
+                case "attacker" -> ATTACKER;
+                default -> throw frame.fail("未知爆发中心 '" + raw + "',可用: victim / attacker");
+            };
+        }
+
+        @Nullable
+        LivingEntity resolve(@Nonnull RuleDamage damage) {
+            return this == VICTIM ? damage.victim()
+                    : damage.attacker() instanceof LivingEntity living ? living : null;
         }
     }
 

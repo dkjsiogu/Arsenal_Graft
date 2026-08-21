@@ -48,7 +48,6 @@ public class HostsPanel extends ArsenalPanel {
     private static final int LEFT_W = 148;
     private static final int GAP = 8;
     private static final int RIGHT_X = LEFT_W + GAP;
-    private static final int RIGHT_W = 200;
     private static final int ROW_H = 16;
     private static final int DEPLOY_TOP = 92;
 
@@ -65,7 +64,7 @@ public class HostsPanel extends ArsenalPanel {
     public void init() {
     }
 
-    /** 服务端下发宿主列表;open=true 且本面板已激活时自动跳到部署宿主区。 */
+    /** 服务端下发宿主列表;面板已激活时展示这批宿主。 */
     public void accept(SyncHostConfigPacket packet) {
         hosts.clear();
         hosts.addAll(packet.hosts());

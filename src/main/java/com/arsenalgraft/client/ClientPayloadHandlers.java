@@ -3,10 +3,13 @@ package com.arsenalgraft.client;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.capability.RemotePlayerModifications;
 import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
+import com.arsenalgraft.client.renderer.ManaShieldLayer;
+import com.arsenalgraft.client.renderer.VoidAspectLayer;
 import com.arsenalgraft.client.rift.ClientRiftRitualState;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
-import com.arsenalgraft.combat.WeaponSwingPacket;
+import com.arsenalgraft.network.WeaponSwingPacket;
 import com.arsenalgraft.integration.spell.SpellBridge;
 import com.arsenalgraft.network.SyncCatalogPacket;
 import com.arsenalgraft.network.SyncModificationDataPacket;
@@ -31,6 +34,24 @@ public final class ClientPayloadHandlers {
         ClientEventHandler.invalidateLocalCaches();
         SpellBridge.invalidateCaches();
         ArsenalGraft.LOGGER.debug("Client modification data synced");
+    }
+
+    /** 远程玩家改造数据 → 客户端快照存储,机械臂/虚相书第三人称渲染即可见。 */
+    public static void handleSyncTrackedModificationData(com.arsenalgraft.network.SyncTrackedModificationDataPacket packet) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) {
+            return;
+        }
+        java.util.UUID playerId = packet.playerId();
+        // 用登录档案 ID 判定自己:mc.player 在换维度瞬间可能尚未就绪,误存会让 view() 永远读到旧快照。
+        if (playerId.equals(mc.getUser().getProfileId())) {
+            // 误收到自己的数据时按既有本地路径处理,避免两份数据分叉。
+            handleSyncModificationData(new SyncModificationDataPacket(packet.data()));
+            return;
+        }
+        RemotePlayerModifications.accept(playerId, mc.level.registryAccess(), packet.data());
+        MechanicalArmWeaponCache.invalidate(playerId);
+        VoidAspectLayer.invalidateCache();
     }
 
     public static void handleSyncCatalog(SyncCatalogPacket packet) {
@@ -78,9 +99,25 @@ public final class ClientPayloadHandlers {
         }
     }
 
-    /** 身体信号关键时刻事件 → 战斗浮字 + 音效。 */
+    /** 身体信号关键时刻事件 → 战斗浮字 + 音效 + 护盾渲染。 */
     public static void handleBodySignalEvent(com.arsenalgraft.network.BodySignalEventPacket packet) {
         com.arsenalgraft.client.renderer.CombatFeedbackRenderer.accept(packet.kind(), packet.amount());
+        // 魔力护盾吸收事件 → 更新渲染层状态(所有玩家都能看到受击者的护盾闪烁)
+        if (packet.kind() == com.arsenalgraft.network.BodySignalEventPacket.EventKind.MANA_SHIELD_ABSORB) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level != null) {
+                net.minecraft.world.entity.Entity entity = mc.level.getEntity(packet.entityId());
+                if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
+                    float ratio = com.arsenalgraft.integration.spell.ManaAccess.ratio(living);
+                    ManaShieldLayer.onAbsorb(living.getUUID(), packet.amount(), ratio);
+                }
+            }
+        }
+    }
+
+    /** 魔能当前值 → HUD 缓存。 */
+    public static void handleSyncArcaneEnergy(com.arsenalgraft.network.SyncArcaneEnergyPacket packet) {
+        com.arsenalgraft.client.ArsenalHudRenderer.acceptArcaneEnergy(packet.current(), packet.max());
     }
 
     /** 身体压力信号快照 → 更新客户端压力缓存,驱动身体特效。 */

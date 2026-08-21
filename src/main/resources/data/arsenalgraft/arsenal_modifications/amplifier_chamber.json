@@ -1,7 +1,7 @@
 {
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
-  "chipCost": 6,
+  "chipCost": 8,
   "requirements": [
     {
       "item": "minecraft:netherite_ingot",
@@ -21,7 +21,9 @@
       "arcane_stability": 1
     },
     "amplifies": {
-      "amplifier": 0.4
+      "amplifier": 0.4,
+      "attack": 0.4,
+      "cast": 0.4
     },
     "listens": [
       "attack_request",

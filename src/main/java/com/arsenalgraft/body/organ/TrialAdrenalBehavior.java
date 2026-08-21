@@ -35,7 +35,9 @@ public final class TrialAdrenalBehavior implements OrganBehavior {
     @Nonnull
     @Override
     public BodyTickPhase phase() {
-        return BodyTickPhase.SENSE;
+        // CONSEQUENCE:在 CombatStanceSense(SENSE,priority 30)之后调制姿态,
+        // 否则基础姿态推导会无条件覆盖本器官的抬姿。
+        return BodyTickPhase.CONSEQUENCE;
     }
 
     @Override
@@ -109,6 +111,10 @@ public final class TrialAdrenalBehavior implements OrganBehavior {
     }
 
     /** 玩家登出/重生时清掉其试炼节奏。 */
+    static {
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("TrialAdrenalBehavior", TrialAdrenalBehavior::cleanupPlayer);
+    }
+
     public static void cleanupPlayer(UUID playerId) {
         RHYTHM.remove(playerId);
     }

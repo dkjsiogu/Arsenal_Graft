@@ -11,7 +11,6 @@ import com.arsenalgraft.component.impl.HeterograftComponent;
 import com.arsenalgraft.component.impl.InventoryComponent;
 import com.arsenalgraft.component.impl.VoidAspectComponent;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
-import com.arsenalgraft.network.SyncModificationDataPacket;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -21,7 +20,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -226,7 +224,7 @@ public class ModificationComponentMenu extends AbstractContainerMenu {
         super.removed(player);
         if (!player.level().isClientSide && player instanceof ServerPlayer serverPlayer) {
             MechanicalArmWeaponCache.invalidate(serverPlayer.getUUID());
-            PacketDistributor.sendToPlayer(serverPlayer, SyncModificationDataPacket.fromPlayer(serverPlayer));
+            com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(serverPlayer, "改造配置界面关闭");
         }
     }
 

@@ -1,0 +1,59 @@
+{
+  "_comment": "亡语喂食(匠魂 Necrotic 吸血):每次造成伤害,按伤害量的 15% 治疗自己(1-8)。血肉路线的续航词条。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:ghast_tear",
+      "count": 1
+    },
+    {
+      "item": "minecraft:rotten_flesh",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "metabolic_load": 2
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "flesh",
+    "sustain"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "then": [
+        {
+          "heal": {
+            "clamp": {
+              "value": {
+                "mul": [
+                  {
+                    "event": "damage"
+                  },
+                  0.15
+                ]
+              },
+              "min": 1,
+              "max": 8
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

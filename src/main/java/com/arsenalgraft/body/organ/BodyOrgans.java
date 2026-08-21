@@ -22,6 +22,7 @@ public final class BodyOrgans {
         BodyOrganRegistry.register(new MoveEventBehavior());
         BodyOrganRegistry.register(new GripStateSenseBehavior());
         BodyOrganRegistry.register(new VibrationSenseBehavior());
+        BodyOrganRegistry.register(new OwlEyeBehavior());
         BodyOrganRegistry.register(new CombatStanceSenseBehavior());
         BodyOrganRegistry.register(new CopperLampMemoryBehavior());
         BodyOrganRegistry.register(new GovernorBehavior());
@@ -30,9 +31,11 @@ public final class BodyOrgans {
         // 血怒腺已迁移成数据规则（blood_rage_gland.json 的 rules），不再需要 Java 行为类。
         // 等价性由 BloodRageGlandMigrationTest 直接对发布的模板 JSON 锁定。
         BodyOrganRegistry.register(new ArcaneEchoMembraneBehavior());
+        BodyOrganRegistry.register(new com.arsenalgraft.body.event.organ.EchoThroatBehavior());
         BodyOrganRegistry.register(new ImmuneMemoryGovernorBehavior());
         BodyOrganRegistry.register(new ReturnCompassSenseBehavior());
         BodyOrganRegistry.register(new RootWeaveAnchorBehavior());
+        BodyOrganRegistry.register(new TidalLungBehavior());
         BodyOrganRegistry.register(new AtomizedLymphBehavior());
         BodyOrganRegistry.register(new ChemicalLiverLobeBehavior());
         BodyOrganRegistry.register(new TerritoryPleuraBehavior());
@@ -44,6 +47,7 @@ public final class BodyOrgans {
         BodyOrganRegistry.register(new TrialAdrenalBehavior());
         BodyOrganRegistry.register(new PhantomLimbLoomBehavior());
         BodyOrganRegistry.register(new FearEchoBehavior());
+        BodyOrganRegistry.register(new SilentVeilBehavior());
         BodyOrganRegistry.register(new LodestoneNavelBehavior());
         // 超限回响已迁移成数据规则（overlimit_echo.json 的 rules）。
         BodyOrganRegistry.register(new MomentumBurnGlandBehavior());
@@ -58,5 +62,8 @@ public final class BodyOrgans {
                 BodyOrganRegistry.register(new com.arsenalgraft.rule.RuleDrivenOrganBehavior(phase));
             }
         }
+        // 大威能器官:飞行/加速
+        BodyOrganRegistry.register(new ArcaneWingsBehavior());
+        BodyOrganRegistry.register(new ArcaneSprintBehavior());
     }
 }

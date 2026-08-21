@@ -8,7 +8,15 @@
     "routes": [ "magic" ]
   },
   "flesh": {
-    "buses": [ "defend", "move" ],
+    "buses": [ "attack", "defend", "move" ],
     "routes": [ "survival", "flesh" ]
+  },
+  "governor": {
+    "buses": [ "defend" ],
+    "routes": []
+  },
+  "amplifier": {
+    "buses": [ "attack", "cast", "defend", "mine", "place", "move" ],
+    "routes": []
   }
 }

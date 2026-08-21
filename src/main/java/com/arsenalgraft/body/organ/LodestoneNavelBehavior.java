@@ -1,8 +1,11 @@
 package com.arsenalgraft.body.organ;
 
+import com.arsenalgraft.body.BodyOrganRole;
+import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
+import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,8 +41,15 @@ public final class LodestoneNavelBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
+    /** 契约门槛：已装磁石脐本身(完整签名唯一,输出为空),共享 danger_memory 门槛会让恐惧回声误激活。 */
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile -> profile.listens().contains(BodySignal.DANGER_MEMORY));
+        return profiles.stream().anyMatch(profile ->
+                profile.route() == BodyRoute.SURVIVAL
+                        && profile.role() == BodyOrganRole.SUPPORT
+                        && profile.stage() == BodyStage.MID
+                        && profile.listens().size() == 1
+                        && profile.listens().contains(BodySignal.DANGER_MEMORY)
+                        && profile.outputs().isEmpty());
     }
 
     @Override

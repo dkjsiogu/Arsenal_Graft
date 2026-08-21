@@ -44,8 +44,8 @@
       "type": "attribute",
       "modifiers": {
         "minecraft:attack_damage": {
-          "amount": 1.0,
-          "operation": "ADDITION"
+          "amount": 0.15,
+          "operation": "MULTIPLY_TOTAL"
         },
         "minecraft:attack_speed": {
           "amount": 0.1,

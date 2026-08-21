@@ -1,0 +1,43 @@
+{
+  "_comment": "动能动量矩阵:乘区构件。蓄能≥2时,攻击输出×(1+0.2×接在 stored_impact 上的器官数),单件上限×3;与动能谐振器、还击线圈等所有乘区叠乘——构筑越深,输出越是指数。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 2,
+  "chipCost": 5,
+  "requirements": [
+    { "item": "minecraft:netherite_ingot", "count": 1 },
+    { "item": "minecraft:redstone_block", "count": 1 }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "endgame",
+    "role": "converter",
+    "resources": { "structural_load": 2 },
+    "listens": [ "stored_impact", "attack_request" ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [ "kinetic" ],
+  "rules": [
+    {
+      "when": { "bus": "attack", "role": "amplifier" },
+      "if": { "signal": "stored_impact", ">=": 2 },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  { "mul": [ { "count": { "organs_wired": "stored_impact" } }, 0.2 ] }
+                ]
+              },
+              "min": 1,
+              "max": 3
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

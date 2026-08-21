@@ -25,17 +25,18 @@
       "type": "attribute",
       "modifiers": {
         "minecraft:armor": {
-          "amount": 3.0,
+          "amount": 6.0,
           "operation": "ADDITION"
         },
         "minecraft:max_health": {
-          "amount": 4.0,
-          "operation": "ADDITION"
+          "amount": 2.0,
+          "operation": "MULTIPLY_TOTAL"
         }
       }
     }
   ],
   "tags": [
-    "defensive"
+    "defensive",
+    "vitality"
   ]
 }

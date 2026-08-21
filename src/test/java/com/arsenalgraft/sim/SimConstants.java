@@ -1,5 +1,8 @@
 package com.arsenalgraft.sim;
 
+import com.arsenalgraft.api.SlotType;
+import com.arsenalgraft.body.SlotCapacity;
+
 /**
  * 模拟器可调假设常量。
  *
@@ -32,7 +35,14 @@ public final class SimConstants {
 
     /** 髓鞘凝缩（assimilated_myelin）：内腔每空一格 +10% 攻速。 */
     public static final double MYELIN_SPEED_PER_EMPTY = 0.10;
-    public static final int INTERNAL_CAPACITY = 5;
+
+    /**
+     * 内腔容量：直接读运行时槽位容量表 {@link SlotCapacity#baseCapacity(SlotType)}（INTERNAL=10，
+     * 2187de9c 已从 5 上调，30 件大构筑目标）。此前这里硬编码 5 与运行时失配——生产布局一改
+     * 模拟器静默偏离（commit-review M17）。注意 {@code AssimilatedMyelinBehavior} 内的私有
+     * INTERNAL_CAPACITY 仍是 5（生产侧遗留差异，不在本任务修改范围），模拟器以槽位容量表为准。
+     */
+    public static final int INTERNAL_CAPACITY = SlotCapacity.baseCapacity(SlotType.INTERNAL);
 
     /**
      * 铁魔法真实魔法经济（源码校准，irons-spells-n-spellbooks 1.21.1-3.16.1）：
@@ -59,11 +69,12 @@ public final class SimConstants {
     /**
      * heat 惩罚开关。诚实性说明：当前代码里 heat 只是 BodySignal 数据（多臂/施法会累积
      * heat 压力信号），运行时**没有惩罚**（压力惩罚层已重构移除，heat 保留给方案三）。
-     * 所以 HEAT_ENABLED=true 是"设计意图模型"（方案三预热），false 才是 mod 当前真实表现。
-     * 跑两版对比可看"当前堆流无代价"vs"未来引入热代价"的平衡差异。
-     * 命令行用 -Darsenalgraft.sim.noHeat=true 关掉。
+     * <b>默认关 = mod 当前真实</b>（2026-08-14 起：默认报告必须模拟玩家玩得到的游戏，
+     * 与等级化默认关同一原则）。设计意图模型（方案三预热）用 -PsimHeat 显式开启。
+     * 命令行用 -Darsenalgraft.sim.heat=true 开启、-Darsenalgraft.sim.noHeat=true 关闭。
      */
-    public static final boolean HEAT_ENABLED = !Boolean.getBoolean("arsenalgraft.sim.noHeat");
+    public static final boolean HEAT_ENABLED = Boolean.getBoolean("arsenalgraft.sim.heat")
+            && !Boolean.getBoolean("arsenalgraft.sim.noHeat");
 
     /** 每额外攻击流/施法通道产生的热量（机械与施法各算各的）。 */
     public static final double HEAT_PER_EXTRA_FLOW = 1.0;
@@ -177,7 +188,7 @@ public final class SimConstants {
      * 放大器求解深度衰减 δ:第 d 轮强化强度 ×0.6。r·δ < 1 保证任意强化环收敛
      * (压缩映射)——这是防失控的数学根,不是拍脑袋。
      */
-    public static final double AMP_DEPTH_DECAY = 0.6;
+    public static final double AMP_DEPTH_DECAY = 0.35;
 
     /** 放大器求解最大迭代深度(框架 §3 求解层,默认 4)。 */
     public static final int AMP_MAX_DEPTH = 4;
@@ -185,11 +196,11 @@ public final class SimConstants {
     /** 放大器单条目速率上界 rate ∈ (0, 1.0](JSON 层校验)。 */
     public static final double AMP_RATE_MAX = 1.0;
 
-    /** 类目乘区封顶 M_K ≤ 20.0(框架 §3 封顶层)。 */
-    public static final double AMP_CLASS_CAP = 20.0;
+    /** 类目乘区封顶 M_K ≤ 128(框架 §3 封顶层,2026-08-15 指数律调优)。 */
+    public static final double AMP_CLASS_CAP = 128.0;
 
-    /** 事件乘区封顶(总线结算)≤ 256.0(框架 §3 封顶层)。 */
-    public static final double AMP_EVENT_CAP = 256.0;
+    /** 事件乘区封顶(总线结算)≤ 16384 = 128²(框架 §3 封顶层,2026-08-15 指数律调优)。 */
+    public static final double AMP_EVENT_CAP = 16384.0;
 
     /** 器官最高等级 maxLevel ≤ 5(框架 §1.3/§3 封顶层)。 */
     public static final int AMP_LEVEL_MAX = 5;

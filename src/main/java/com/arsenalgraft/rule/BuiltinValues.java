@@ -1,10 +1,9 @@
 package com.arsenalgraft.rule;
 
-import com.arsenalgraft.body.AmplifierClass;
-import com.arsenalgraft.body.AmplifierClassRegistry;
-import com.arsenalgraft.body.AmplifierEntry;
-import com.arsenalgraft.body.AmplifierSolver;
 import com.arsenalgraft.body.BodySignal;
+import com.arsenalgraft.combat.CombatAmplifiers;
+import com.arsenalgraft.combat.CombatTuning;
+import com.arsenalgraft.integration.curios.CuriosCompat;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -12,7 +11,6 @@ import javax.annotation.Nonnull;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * 内置数值表达式。
@@ -31,6 +29,9 @@ final class BuiltinValues {
 
     static void register() {
         registerBodyReads();
+        registerEffectReads();
+        registerVitality();
+        registerCurios();
         registerCount();
         registerAmplifier();
         registerArithmetic();
@@ -49,6 +50,9 @@ final class BuiltinValues {
             }
             JsonObject json = RuleParser.expectObject(arg, frame);
             BodySignal signal = parseSignal(RuleParser.getString(json, "id", frame), frame);
+            if (json.has("source") && json.has("excludeSource")) {
+                throw frame.fail("source 与 excludeSource 互斥,不能同时指定");
+            }
             if (json.has("source")) {
                 String source = RuleParser.getString(json, "source", frame);
                 return context -> context.signalFromSource(signal, source);
@@ -74,6 +78,17 @@ final class BuiltinValues {
                 throw frame.fail("未知自身状态 '" + id + "',可用: " + selfStatIds());
             }
             return context -> context.self(stat);
+        });
+
+        RuleRegistries.registerValue("victim", (arg, frame) -> {
+            String id = RuleParser.expectString(arg, frame);
+            VictimStat stat;
+            try {
+                stat = VictimStat.fromId(id);
+            } catch (IllegalArgumentException e) {
+                throw frame.fail("未知承伤者状态 '" + id + "',可用: " + VictimStat.ids());
+            }
+            return context -> context.victim(stat);
         });
 
         RuleRegistries.registerValue("attribute", (arg, frame) -> {
@@ -111,37 +126,92 @@ final class BuiltinValues {
      */
     private static void registerAmplifier() {
         RuleRegistries.registerValue("amp_multiplier", (arg, frame) -> context -> {
-            List<AmplifierEntry> entries = context.build().amplifierEntries();
-            if (entries.isEmpty()) {
+            if (context.build().amplifierEntries().isEmpty()) {
                 return 1.0D;
             }
-            String bus = context.eventBus();
-            String route = context.eventRoute();
-            double factor = 1.0D;
-            for (Map.Entry<String, Double> multiplier : AmplifierSolver.solve(entries).entrySet()) {
-                if (categoryHits(multiplier.getKey(), bus, route)) {
-                    factor *= multiplier.getValue();
-                }
-            }
-            return factor;
+            // 与 SpellDamageAmplifier 共用 CombatAmplifiers:规则内与铁魔法事件吃同一个乘区。
+            return CombatAmplifiers.multiplierFor(context.build(), context.eventBus(), context.eventRoute());
         });
     }
 
-    /** 类目 K 是否命中当前事件的 (总线, 路线)。 */
-    private static boolean categoryHits(@Nonnull String category, @Nonnull String bus,
-                                        @Nonnull String route) {
-        if (bus.isEmpty()) {
-            return false;
-        }
-        if (BUS_CATEGORIES.contains(category)) {
-            return category.equals(bus);
-        }
-        AmplifierClass clazz = AmplifierClassRegistry.byId(category);
-        return clazz != null && clazz.buses().contains(bus) && clazz.routes().contains(route);
+    // ==================== 药水效果读数(Iron's 增幅法术联动) ====================
+
+    /**
+     * {@code effect} —— 读身体上的药水效果等级(amplifier+1,即"效果 I"=1)。
+     * <pre>
+     * {"effect": "irons_spellbooks:hastened"}                     // 自身
+     * {"effect": {"id": "irons_spellbooks:fortify", "target": "victim"}}
+     * </pre>
+     * Iron's 的增幅法术(HASTENED/FORTIFY/ECHOING_STRIKES/OAKSKIN…)落在这里,
+     * 改造规则可以按"身上有没有增幅法术"开倍率/加属性,实现改造 × 铁魔法联动。
+     */
+    private static void registerEffectReads() {
+        RuleRegistries.registerValue("effect", (arg, frame) -> {
+            String id;
+            boolean victim;
+            if (arg.isJsonPrimitive()) {
+                id = RuleParser.expectString(arg, frame);
+                victim = false;
+            } else {
+                JsonObject json = RuleParser.expectObject(arg, frame);
+                id = RuleParser.getString(json, "id", frame);
+                String target = json.has("target") ? RuleParser.getString(json, "target", frame) : "self";
+                victim = "victim".equalsIgnoreCase(target.trim());
+            }
+            return context -> victim ? context.victimEffect(id) : context.effect(id);
+        });
     }
 
-    private static final Set<String> BUS_CATEGORIES =
-            Set.of("attack", "cast", "defend", "mine", "place", "move");
+    // ==================== Curios 读数 ====================
+
+    /**
+     * {@code curios} —— 玩家装备的 Curios 首饰数量与属性。
+     * <pre>
+     * {"curios": "equipped_count"}                     // 已装备 Curios 数量
+     * {"curios": {"attribute": "irons_spellbooks:spell_power"}}  // 所有 Curios 上某属性的总和
+     * </pre>
+     * Curios 未加载时均返回 0。
+     */
+    private static void registerCurios() {
+        RuleRegistries.registerValue("curios", (arg, frame) -> {
+            if (arg.isJsonPrimitive() && arg.getAsJsonPrimitive().isString()) {
+                String id = arg.getAsString().trim().toLowerCase(Locale.ROOT);
+                if (!"equipped_count".equals(id)) {
+                    throw frame.fail("未知 curios 读数 '" + id
+                            + "',可用: equipped_count; "
+                            + "属性查询请写成 {\"attribute\": \"irons_spellbooks:spell_power\"}");
+                }
+                return context -> context.curiosEquippedCount();
+            }
+            JsonObject json = RuleParser.expectObject(arg, frame);
+            if (!json.has("attribute")) {
+                throw frame.fail("curios 对象必须有 attribute 字段");
+            }
+            String attributeId = RuleParser.getString(json, "attribute", frame);
+            return context -> context.curiosAttribute(attributeId);
+        });
+    }
+
+    // ==================== 生命力指数律 ====================
+
+    /**
+     * {@code vitality_multiplier} —— 每件带 vitality 标签的血装把生命乘区抬高一个底数:
+     * <pre>
+     *   vitality_multiplier = min(VITALITY_CAP, VITALITY_BASE ^ count(organs_with_tag "vitality"))
+     * </pre>
+     * 无血装 = 1.0。与 {@code amp_multiplier} 不同,它不依赖在飞事件/总线,
+     * tick 规则与伤害规则都能读——所以它能在 SENSE 相位持续刷新最大生命。
+     */
+    private static void registerVitality() {
+        RuleRegistries.registerValue("vitality_multiplier", (arg, frame) -> context -> {
+            int vitalityPieces = context.build().organsWithTag("vitality");
+            if (vitalityPieces <= 0) {
+                return 1.0D;
+            }
+            return Math.min(CombatTuning.VITALITY_CAP,
+                    Math.pow(CombatTuning.VITALITY_BASE, vitalityPieces));
+        });
+    }
 
     /**
      * {@code count} —— 构筑自身的计数。两种写法:

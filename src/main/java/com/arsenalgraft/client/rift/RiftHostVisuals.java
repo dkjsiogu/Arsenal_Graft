@@ -30,7 +30,7 @@ public final class RiftHostVisuals {
     private static final int MAX_HOSTS = 8;
     private static final double HOST_RANGE = 64.0D;
     private static final int SHADOW = 0xFF141C22;
-    private static final int LINK_CORE = 0xFFD8F4FF;
+    private static final int LINK_CORE = com.arsenalgraft.body.BodyHostType.PLAYER_BODY.hostColor();
     private static final int LINK_EDGE = 0xFF5FA8FF;
     private static final int FLESH_DARK = RiftPalette.BIO_DARK;
     private static final int DAMAGE = 0xFFD94A38;

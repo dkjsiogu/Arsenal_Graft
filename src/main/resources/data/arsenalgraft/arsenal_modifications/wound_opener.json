@@ -1,0 +1,67 @@
+{
+  "_comment": "开膛手(血量区间三件套·起手):承伤者生命高于 70% 时,追加其当前生命 10% 贯穿伤害(3-14)。与百分比收割(全程)/处刑契约(收尾)拼成一套血量阶梯。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:flint",
+      "count": 4
+    },
+    {
+      "item": "minecraft:iron_sword",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "metabolic_load": 1
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": []
+  },
+  "components": [],
+  "tags": [
+    "flesh",
+    "multihit"
+  ],
+  "rules": [
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "victim": "health_ratio",
+        ">": 0.7
+      },
+      "then": [
+        {
+          "damage": {
+            "type": "arsenalgraft:flesh",
+            "target": "victim",
+            "amount": {
+              "clamp": {
+                "value": {
+                  "mul": [
+                    {
+                      "victim": "health"
+                    },
+                    0.1
+                  ]
+                },
+                "min": 3,
+                "max": 14
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
