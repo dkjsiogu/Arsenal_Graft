@@ -1,4 +1,5 @@
 {
+  "_comment": "放大器腔室:枢纽件——它的价值是'放大放大器'(amplifies.amplifier 是求解器强化图的中心节点)。原先 attack/cast 各挂 0.4 常数,单装一件和装满一身给的一样多。现在拆成两层:静态率减半到 0.2 只负责**强化图拓扑**(rule-language.md §8:amplifies 是喂给 AmplifierSolver 的数据,深度 4 迭代 + 跨类强化;整条删掉会改写全部放大器的拓扑并推翻已验证的决斗数值),差额由构筑推导补回——1 + 0.05 × 接在 attack_request/cast_request 主干上的器官数(各自封顶 1.5)。净效果:空构筑显著变弱,满构筑回到原量级。这才是'倍率来自构筑'。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "chipCost": 8,
@@ -22,8 +23,8 @@
     },
     "amplifies": {
       "amplifier": 0.4,
-      "attack": 0.4,
-      "cast": 0.4
+      "attack": 0.2,
+      "cast": 0.2
     },
     "listens": [
       "attack_request",
@@ -34,5 +35,71 @@
   "components": [],
   "tags": [
     "arcane"
+  ],
+  "rules": [
+    {
+      "_comment": "攻击主干共振:数 attack_request 这条线上接了几个器官。",
+      "when": {
+        "bus": "attack",
+        "role": "amplifier"
+      },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  {
+                    "mul": [
+                      {
+                        "count": {
+                          "organs_wired": "attack_request"
+                        }
+                      },
+                      0.05
+                    ]
+                  }
+                ]
+              },
+              "min": 1,
+              "max": 1.5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "_comment": "施法主干共振:同一个公式换 cast_request 这条线。",
+      "when": {
+        "bus": "cast",
+        "role": "amplifier"
+      },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  {
+                    "mul": [
+                      {
+                        "count": {
+                          "organs_wired": "cast_request"
+                        }
+                      },
+                      0.05
+                    ]
+                  }
+                ]
+              },
+              "min": 1,
+              "max": 1.5
+            }
+          }
+        }
+      ]
+    }
   ]
 }

@@ -1,4 +1,5 @@
 {
+  "_comment": "治理中继:把身上治理件的能力中继放大到防御上。原先只有 defend 0.4 常数——装一件治理件和装五件给的一样多,中继却什么都没'中继'。现在拆成两层:静态率减半到 0.2 只负责强化图拓扑(见 rule-language.md §8),差额由构筑推导补回——1 + 0.08 ×(输出 cooling/suppression/stabilizing 的器官数之和),封顶 1.5。没有治理件时推导项是 1.0,中继名副其实。",
   "slotType": "INTERNAL",
   "maxInstallCount": 2,
   "chipCost": 6,
@@ -21,7 +22,7 @@
       "neural_capacity": 1
     },
     "amplifies": {
-      "defend": 0.4,
+      "defend": 0.2,
       "amplifier": 0.3
     },
     "selfClass": "defend",
@@ -36,5 +37,41 @@
   "tags": [
     "defensive",
     "arcane"
+  ],
+  "rules": [
+    {
+      "_comment": "中继增益按治理件数量算。DEFEND 总线上乘区放大的是从入站伤害里扣掉的吸收量。",
+      "when": {
+        "bus": "defend",
+        "role": "amplifier"
+      },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  {
+                    "mul": [
+                      {
+                        "add": [
+                          { "count": { "organs_outputting": "cooling" } },
+                          { "count": { "organs_outputting": "suppression" } },
+                          { "count": { "organs_outputting": "stabilizing" } }
+                        ]
+                      },
+                      0.08
+                    ]
+                  }
+                ]
+              },
+              "min": 1,
+              "max": 1.5
+            }
+          }
+        }
+      ]
+    }
   ]
 }

@@ -1,0 +1,54 @@
+{
+  "_comment": "铜线触须(BACK,早期,机械感知器):背上一束铜丝触须,专读**冲着你飞过来的东西**。与皮下压觉膜分工明确:压觉膜读近战(incoming_attack),触须读投射物(incoming_projectile)——两个早期感知器不是同一条规则换数字,它们喂的是威胁预测里两条不同的扫描路径。装上后 BodyThreatPredictionHandler 会真的扫附近轨迹与你反应盒相交的 Projectile 实体,盾臂招架箭雨、疤骨抗箭因此在早期就有信号来源。第二个不占头部槽的感知器(BACK,容量 3)。",
+  "slotType": "BACK",
+  "maxInstallCount": 1,
+  "chipCost": 1,
+  "requirements": [
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 4
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "early",
+    "role": "sensor",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": [
+      "combat_stance",
+      "incoming_projectile"
+    ],
+    "outputs": [
+      "threat_score",
+      "incoming_projectile"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "sensing",
+    "defensive"
+  ],
+  "rules": [
+    {
+      "_comment": "触须读风:站着不动时铜丝最灵敏(移动会把自己的气流噪声盖过来)。静止 = 没有位移信号在飞时,威胁评估 +2。这是'世界是外围神经'的早期廉价版:你的姿态决定感知质量。",
+      "when": { "tick": "sense" },
+      "if": { "signal": "combat_stance", ">": 0 },
+      "then": [
+        {
+          "add_signal": {
+            "signal": "threat_score",
+            "amount": 2,
+            "source": "copper_whisker_array"
+          }
+        }
+      ]
+    }
+  ]
+}

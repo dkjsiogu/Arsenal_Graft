@@ -1,4 +1,5 @@
 {
+  "_comment": "噬食胃囊:(血肉×挖掘) 把地形吞成生物质。吞是 Java 原语(FleshDevourMineOrgan 分帧铲平球形区域并写 biomass),消化是这条规则——每 tick 烧 6 点生物质回 2 点血。吞下一座山换来一段时间的持续再生,饥饿是当场的代价。生物质的第二个消费者是亡语喂食(吸血按生物质加码),所以它是一条真的线,不是自产自消。",
   "slotType": "CHEST",
   "maxInstallCount": 1,
   "chipCost": 3,
@@ -24,7 +25,9 @@
     "resources": {
       "metabolic_load": 3
     },
-    "listens": [],
+    "listens": [
+      "biomass"
+    ],
     "outputs": [
       "biomass"
     ]
@@ -34,5 +37,16 @@
     "flesh",
     "economy",
     "sustain"
+  ],
+  "rules": [
+    {
+      "_comment": "消化:攒够 10 点才开始代谢,每 tick 烧 6 点回 2 点血。biomass 是 DECAYING_STATE,不消化的部分会自然散掉——吞完就该趁热用。",
+      "when": { "tick": "sense" },
+      "if": { "signal": "biomass", ">=": 10 },
+      "then": [
+        { "consume_signal": { "signal": "biomass", "amount": 6 } },
+        { "heal": 2 }
+      ]
+    }
   ]
 }

@@ -351,4 +351,275 @@ class TemplateAuditTest {
         }
         return items;
     }
+
+    // =====================================================================
+    // 契约不悬空的两条新闸门(2026-08-21)
+    //
+    // 原有断言查的是"契约非空"与"声明的信号真实存在",查不出下面两种悬空:
+    //   ① 装饰契约:listens 有值,但既不 outputs、又没有 rules、也没有行为组件
+    //      —— 工坊卡片的"条件"行是假的,玩家读到的机制不存在;
+    //   ② 信号自环:一个信号只有产它的那一个模板在消费
+    //      —— 违反 body-philosophy.md 铁律 8(新信号须能被 ≥2 个器官消费),
+    //         adding-body-organs.md §0.4 管这个叫"死胡同"。
+    // 两条都只读磁盘上发布的数据,不在测试里另抄一份账本。
+    // =====================================================================
+
+    @Test
+    void declaredListensMustBeHonouredSomewhere() {
+        String mainSource = mainSourceBlob();
+        // 登记制而不是启发式:早期版本用"模板 id 是否出现在主源码里"当逃生门,结果
+        // static_carapace 因为出现在 MonsterRuleBuilds 的精英构筑清单里而被误判为已兑现——
+        // id 出现在一份 loadout 名单里,完全不能证明它的 listens 被谁读了。
+        // 现在只认这张表,且每条都必须指出兑现它的类;类名写错或被删就红。
+        for (Map.Entry<String, String> entry : JAVA_HONOURED_LISTENS.entrySet()) {
+            assertTrue(mainSource.contains("class " + entry.getValue()),
+                    "登记的兑现类不存在: " + entry.getValue()
+                            + "(模板 " + entry.getKey() + ")——类被删或改名时请同步这张表。");
+            assertTrue(templateFileNames().contains(entry.getKey()),
+                    "登记的模板不存在: " + entry.getKey() + "——模板被删时请同步这张表。");
+        }
+        List<String> decorative = new ArrayList<>();
+        for (String name : templateFileNames()) {
+            JsonObject json = TemplateTestSupport.templateJson(name);
+            JsonObject body = json.getAsJsonObject("body");
+            if (body == null || !body.has("listens") || body.getAsJsonArray("listens").isEmpty()) {
+                continue;
+            }
+            boolean outputs = body.has("outputs") && !body.getAsJsonArray("outputs").isEmpty();
+            boolean governs = body.has("governors") && !body.getAsJsonObject("governors").isEmpty();
+            boolean rules = json.has("rules") && !json.getAsJsonArray("rules").isEmpty();
+            boolean behaviourComponent = false;
+            if (json.has("components")) {
+                for (JsonElement element : json.getAsJsonArray("components")) {
+                    String type = element.getAsJsonObject().get("type").getAsString();
+                    // attribute 是纯数值组件,不构成"兑现 listens 的行为"。
+                    if (!"attribute".equals(type)) {
+                        behaviourComponent = true;
+                    }
+                }
+            }
+            if (!outputs && !governs && !rules && !behaviourComponent
+                    && !JAVA_HONOURED_LISTENS.containsKey(name)) {
+                decorative.add(name);
+            }
+        }
+        assertTrue(decorative.isEmpty(),
+                "这些模板声明了 listens 却无人兑现(工坊卡片的条件行是假的): " + decorative + "\n"
+                        + "三选一:补 rules 让 listens 真的被读;删掉 listens;"
+                        + "或者行为确实是 Java 原语——登记到 JAVA_HONOURED_LISTENS"
+                        + "并写出兑现它的类名(登记动作本身就是一次人工审查)。");
+    }
+
+    /**
+     * 由 Java 行为兑现 {@code listens} 的模板:模板 id → 兑现它的类。
+     *
+     * <p>这批模板的 body 契约只有 listens(无 outputs / 无 governors / 无 rules /
+     * 无行为组件),行为写在 Java 里:前五个按模板 id 门控,
+     * {@code impact_overdrive_core} 按契约门控(匹配 listens 里的
+     * STORED_IMPACT + ATTACK_REQUEST,不写 id)。两种都不该被判成装饰契约。</p>
+     *
+     * <p>长期方向见 {@code BehaviorMigrationDebtTest}:这些行为迁进规则语言后,
+     * 对应条目应当从这张表里删掉。</p>
+     */
+    private static final Map<String, String> JAVA_HONOURED_LISTENS = Map.of(
+            "arcane_echo_membrane", "ArcaneEchoMembraneBehavior",
+            "assimilated_myelin", "AssimilatedMyelinBehavior",
+            "lodestone_navel", "LodestoneNavelBehavior",
+            "pneumatic_lung_sac", "PneumaticLungSacBehavior",
+            "wing_membrane_scapula", "WingMembraneScapulaBehavior",
+            "impact_overdrive_core", "ImpactOverdriveAttackReactor"
+    );
+
+    @Test
+    void producedSignalsMustHaveASecondConsumer() {
+        Map<String, java.util.Set<String>> producers = new HashMap<>();
+        Map<String, java.util.Set<String>> consumers = new HashMap<>();
+        for (String name : templateFileNames()) {
+            JsonObject json = TemplateTestSupport.templateJson(name);
+            JsonObject body = json.getAsJsonObject("body");
+            if (body != null) {
+                for (JsonElement element : optionalArray(body, "outputs")) {
+                    producers.computeIfAbsent(element.getAsString(), key -> new TreeSet<>()).add(name);
+                }
+                for (JsonElement element : optionalArray(body, "listens")) {
+                    consumers.computeIfAbsent(element.getAsString(), key -> new TreeSet<>()).add(name);
+                }
+            }
+            for (String signal : signalsReadByRules(json)) {
+                consumers.computeIfAbsent(signal, key -> new TreeSet<>()).add(name);
+            }
+            for (String signal : signalsWrittenByRules(json)) {
+                producers.computeIfAbsent(signal, key -> new TreeSet<>()).add(name);
+            }
+        }
+        java.util.Set<String> javaConsumed = javaConsumedSignals();
+        java.util.Set<String> orphans = new TreeSet<>();
+        List<String> detail = new ArrayList<>();
+        for (Map.Entry<String, java.util.Set<String>> entry : producers.entrySet()) {
+            String signal = entry.getKey();
+            if (javaConsumed.contains(signal)) {
+                continue;
+            }
+            java.util.Set<String> signalConsumers = consumers.getOrDefault(signal, java.util.Set.of());
+            // 自环 = 唯一的消费者就是产它的那个模板;零消费者同样算。
+            boolean selfLoopOnly = signalConsumers.size() < 2
+                    && entry.getValue().containsAll(signalConsumers);
+            if (selfLoopOnly) {
+                orphans.add(signal);
+                detail.add(signal + "(产: " + entry.getValue() + " / 消费者: " + signalConsumers + ")");
+            }
+        }
+        java.util.Set<String> unexpected = new TreeSet<>(orphans);
+        unexpected.removeAll(KNOWN_SELF_LOOP_SIGNALS);
+        assertTrue(unexpected.isEmpty(),
+                "这些信号是自环(只有产它的模板在消费),违反涌现红线: " + detail + "\n"
+                        + "给它找第二个消费者(最好挂在另一条挂载点上),"
+                        + "或删掉信号降级成模板内部状态。"
+                        + "确认暂时留债时加进 KNOWN_SELF_LOOP_SIGNALS 并写理由。");
+        java.util.Set<String> fixed = new TreeSet<>(KNOWN_SELF_LOOP_SIGNALS);
+        fixed.removeAll(orphans);
+        assertTrue(fixed.isEmpty(),
+                "这些信号已经不是自环了,请从 KNOWN_SELF_LOOP_SIGNALS 删掉(债只能减不能挂): " + fixed);
+    }
+
+    /**
+     * 已知自环信号的**只减不增**债务清单。
+     *
+     * <p>它们都由 MINE 总线或环境感知类 Java 器官写入,但至今没有第二个读它的器官——
+     * 违反 body-philosophy.md 铁律 8(新信号须能被 ≥2 个器官消费)与
+     * adding-body-organs.md §0.4「产出没有第二个消费者就是死胡同」。
+     * 这批是本次收敛之前就存在的存量债,不是新引入的:2026-08-21 补闸门时如实记录,
+     * 并由下面的"已修复必须删条目"断言保证它只能变短。</p>
+     *
+     * <p>各条现状:{@code environment_anchor} / {@code tidal_flow} / {@code sealed_terrain} /
+     * {@code diagnostic_trace} 只被写入方自己写,没有任何别的器官读;{@code phase_charge}
+     * 由奥术摄取环与压力熔炉产出却无人读。({@code kinetic_output} 不在此列——它虽然只有
+     * 一个消费者,但那是追风晶格,与产它的液压破碎机不是同一个器官,属于"接线偏薄"
+     * 而不是自环。)</p>
+     */
+    private static final java.util.Set<String> KNOWN_SELF_LOOP_SIGNALS = java.util.Set.of(
+            "environment_anchor",
+            "tidal_flow",
+            "sealed_terrain",
+            "phase_charge",
+            "diagnostic_trace"
+    );
+
+    /** 规则树里被读的信号:if/表达式的 signal、consume_signal、burst_signal、count.organs_*。 */
+    private static java.util.Set<String> signalsReadByRules(JsonObject template) {
+        java.util.Set<String> found = new TreeSet<>();
+        collectSignals(template.get("rules"), found, false);
+        return found;
+    }
+
+    /** 规则树里被写的信号:emit_signal / add_signal。 */
+    private static java.util.Set<String> signalsWrittenByRules(JsonObject template) {
+        java.util.Set<String> found = new TreeSet<>();
+        collectSignals(template.get("rules"), found, true);
+        return found;
+    }
+
+    private static void collectSignals(JsonElement node, java.util.Set<String> found, boolean writes) {
+        if (node == null || node.isJsonNull()) {
+            return;
+        }
+        if (node.isJsonArray()) {
+            for (JsonElement element : node.getAsJsonArray()) {
+                collectSignals(element, found, writes);
+            }
+            return;
+        }
+        if (!node.isJsonObject()) {
+            return;
+        }
+        JsonObject object = node.getAsJsonObject();
+        for (String key : List.of("emit_signal", "add_signal")) {
+            if (writes && object.has(key) && object.get(key).isJsonObject()) {
+                JsonObject payload = object.getAsJsonObject(key);
+                if (payload.has("signal")) {
+                    found.add(payload.get("signal").getAsString());
+                }
+            }
+        }
+        if (!writes) {
+            for (String key : List.of("consume_signal", "burst_signal")) {
+                if (object.has(key) && object.get(key).isJsonObject()) {
+                    JsonObject payload = object.getAsJsonObject(key);
+                    if (payload.has("signal")) {
+                        found.add(payload.get("signal").getAsString());
+                    }
+                }
+            }
+            if (object.has("signal")) {
+                JsonElement signal = object.get("signal");
+                if (signal.isJsonPrimitive() && !object.has("amount")) {
+                    found.add(signal.getAsString());
+                } else if (signal.isJsonObject() && signal.getAsJsonObject().has("id")) {
+                    found.add(signal.getAsJsonObject().get("id").getAsString());
+                }
+            }
+            if (object.has("signal_sources") && object.get("signal_sources").isJsonPrimitive()) {
+                found.add(object.get("signal_sources").getAsString());
+            }
+            if (object.has("count") && object.get("count").isJsonObject()) {
+                JsonObject count = object.getAsJsonObject("count");
+                for (String key : List.of("organs_wired", "organs_listening", "organs_outputting")) {
+                    if (count.has(key)) {
+                        found.add(count.get(key).getAsString());
+                    }
+                }
+            }
+        }
+        for (String key : object.keySet()) {
+            collectSignals(object.get(key), found, writes);
+        }
+    }
+
+    /**
+     * 主源码里被 Java **读取**的信号。
+     *
+     * <p>只认真正的读 API(`BodySignalNetwork.read/pulses/has` 与规则上下文的 `signal(...)`),
+     * 不认"BodySignal.X 在源码里出现过"——早期版本用后者当逃生门,结果 biomass 因为
+     * {@code FleshDevourMineOrgan} 把它当 {@code currencySignal()} **写入**而被判成"有消费者",
+     * 自环闸门因此恒绿。写入方不是消费方。</p>
+     */
+    private static java.util.Set<String> javaConsumedSignals() {
+        String source = mainSourceBlob();
+        java.util.Set<String> consumed = new TreeSet<>();
+        for (BodySignal signal : BodySignal.values()) {
+            String token = "BodySignal." + signal.name();
+            for (String reader : List.of("read(", "pulses(", "has(", "signal(")) {
+                if (source.contains(reader + token)) {
+                    consumed.add(signal.id());
+                    break;
+                }
+            }
+        }
+        return consumed;
+    }
+
+    private static String mainSourceBlob() {
+        if (mainSourceCache != null) {
+            return mainSourceCache;
+        }
+        java.nio.file.Path root = TemplateTestSupport.projectRoot().resolve("src/main/java");
+        StringBuilder builder = new StringBuilder();
+        try (var stream = java.nio.file.Files.walk(root)) {
+            for (var file : stream.filter(java.nio.file.Files::isRegularFile)
+                    .filter(p -> p.toString().endsWith(".java")).toList()) {
+                builder.append(java.nio.file.Files.readString(file,
+                        java.nio.charset.StandardCharsets.UTF_8));
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        mainSourceCache = builder.toString();
+        return mainSourceCache;
+    }
+
+    private static String mainSourceCache;
+
+    private static Iterable<JsonElement> optionalArray(JsonObject object, String field) {
+        return object.has(field) ? object.getAsJsonArray(field) : new JsonArray();
+    }
 }

@@ -1,5 +1,5 @@
 {
-  "_comment": "惩戒矩阵(受击爆发系):单次承受 ≥15 伤害时,以自身为中心引爆 10 点奥术冲击波——被集火时反清一片。",
+  "_comment": "惩戒矩阵(受击爆发系):单次承受 ≥15 伤害时,以自身为中心引爆 10 点奥术冲击波——被集火时反清一片。第二条规则读苦行脊攒下的 grudge:积怨越深,冲击波越宽越重(半径 6/最多 6 个目标),**不花怨气**——花它是苦行脊反击那一下的活。于是 grudge 有了第三个挂载点:defend 存怨、attack 花怨、taken 引爆。",
   "slotType": "CHEST",
   "maxInstallCount": 1,
   "chipCost": 4,
@@ -22,7 +22,8 @@
       "arcane_stability": 2
     },
     "listens": [
-      "incoming_attack"
+      "incoming_attack",
+      "grudge"
     ],
     "outputs": []
   },
@@ -49,6 +50,33 @@
             "radius": 4,
             "amount": 10,
             "max_targets": 5
+          }
+        }
+      ]
+    },
+    {
+      "_comment": "积怨引爆:怨气 ≥20 时追加一记更宽的冲击波,威力按怨气量算(4-40)。门槛比基础规则低(不要求单次 15 伤害)——攒够怨气本身就是条件。",
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "signal": "grudge",
+        ">=": 20
+      },
+      "then": [
+        {
+          "damage_area": {
+            "type": "arsenalgraft:arcane",
+            "center": "victim",
+            "radius": 6,
+            "amount": {
+              "clamp": {
+                "value": { "mul": [ { "signal": "grudge" }, 0.4 ] },
+                "min": 4,
+                "max": 40
+              }
+            },
+            "max_targets": 6
           }
         }
       ]

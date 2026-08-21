@@ -1,4 +1,5 @@
 {
+  "_comment": "铁皮镀装(LEGS,早期):护甲 + 生命的机械打底件。原先 listens 声明监听 incoming_attack 却没有任何规则读它——工坊卡片的'条件'行是假的。现在兑现:承伤按镀装厚度折算减免(每点护甲 0.4%,最多减 18%)。护甲越厚镀装越顶得住,数值来自身体自身状态而不是常数。",
   "slotType": "LEGS",
   "maxInstallCount": 1,
   "chipCost": 2,
@@ -38,5 +39,29 @@
   "tags": [
     "defensive",
     "vitality"
+  ],
+  "rules": [
+    {
+      "_comment": "镀装硬抗:每点护甲 0.4% 减伤,系数下限 0.82(最多减 18%)。",
+      "when": {
+        "damage": "taken"
+      },
+      "then": [
+        {
+          "scale_damage": {
+            "clamp": {
+              "value": {
+                "sub": [
+                  1,
+                  { "mul": [ { "self": "armor" }, 0.004 ] }
+                ]
+              },
+              "min": 0.82,
+              "max": 1
+            }
+          }
+        }
+      ]
+    }
   ]
 }

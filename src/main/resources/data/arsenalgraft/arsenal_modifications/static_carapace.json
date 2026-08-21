@@ -1,5 +1,5 @@
 {
-  "_comment": "静电甲壳(反伤系):每次承受伤害,对攻击者回敬 4 点动能反冲——挨打也是输出。",
+  "_comment": "静电甲壳(反伤系):每次承受伤害,对攻击者回敬 4 点动能反冲——挨打也是输出。装了过充蓄能堆时它会**抢弹药**:攒够 12 点过充,受击那一刻按 60% 效率放给攻击者并清空——你的爆发被挪去挡这一下了。两件模板都不点名对方,张力从 overcharge 这条线自己长出来:轰还是挡,由你什么时候被打决定。",
   "slotType": "CHEST",
   "maxInstallCount": 1,
   "chipCost": 2,
@@ -22,7 +22,8 @@
       "structural_load": 2
     },
     "listens": [
-      "incoming_attack"
+      "incoming_attack",
+      "overcharge"
     ],
     "outputs": []
   },
@@ -42,6 +43,26 @@
             "type": "arsenalgraft:kinetic",
             "target": "attacker",
             "amount": 4
+          }
+        }
+      ]
+    },
+    {
+      "_comment": "过充放电:攒够 12 点就在受击时原子地放给攻击者(burst_signal 读-打-清一次做完),效率 60% 低于蓄能堆自己打出去的 100%——防御性挪用是要折价的。",
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "signal": "overcharge",
+        ">=": 12
+      },
+      "then": [
+        {
+          "burst_signal": {
+            "signal": "overcharge",
+            "type": "arsenalgraft:kinetic",
+            "ratio": 0.6,
+            "target": "attacker"
           }
         }
       ]

@@ -1,0 +1,65 @@
+{
+  "_comment": "皮下压觉膜(FEET,早期,血肉感知器):一层长在脚底的压觉膜,靠地面传来的震动读周围——不看,只是感觉到。它是仓库里**第一个不占头部槽的感知器**:原先四个感知器全挤在 HEAD(容量 3),感知这条链早期根本铺不开;压觉膜挪到 FEET(容量 6,几乎没人用),让'早期就能接上招架/入库链'成为可能。输出 incoming_attack + threat_score 后,BodyThreatPredictionHandler 会真的扫附近已锁定你的敌怪并发预警脉冲,盾臂招架与动能入库因此在早期就能成链。血肉路线原先只有疤骨移植一件早期件,这是第二件。",
+  "slotType": "FEET",
+  "maxInstallCount": 1,
+  "chipCost": 1,
+  "requirements": [
+    {
+      "item": "minecraft:rotten_flesh",
+      "count": 4
+    },
+    {
+      "item": "minecraft:string",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "flesh",
+    "stage": "early",
+    "role": "sensor",
+    "resources": {
+      "metabolic_load": 1
+    },
+    "listens": [
+      "combat_stance",
+      "incoming_attack"
+    ],
+    "outputs": [
+      "threat_score",
+      "incoming_attack"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "sensing",
+    "flesh"
+  ],
+  "rules": [
+    {
+      "_comment": "越疼越敏感:血量掉下来时压觉膜读得更狠,把威胁评估抬高(受伤的动物警觉性更高)。写 threat_score 是真的进黑板——索敌与宿主战斗脑都读这条线。",
+      "when": { "tick": "sense" },
+      "if": { "self": "health_ratio", "<": 0.6 },
+      "then": [
+        {
+          "add_signal": {
+            "signal": "threat_score",
+            "amount": {
+              "clamp": {
+                "value": {
+                  "mul": [
+                    { "sub": [ 1, { "self": "health_ratio" } ] },
+                    4
+                  ]
+                },
+                "min": 0,
+                "max": 3
+              }
+            },
+            "source": "subdermal_pressure_membrane"
+          }
+        }
+      ]
+    }
+  ]
+}

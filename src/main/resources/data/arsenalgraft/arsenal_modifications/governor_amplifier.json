@@ -1,4 +1,5 @@
 {
+  "_comment": "调速放大器:身上产压的器官越多,它把治理件的减压能力放得越大。**修了一处死路**:GovernorAmplifierBehavior 的契约门控读 amplifies.governor,而全仓库没有任何模板声明过这个类目——这个名叫'治理放大器'的件从来没激活过它自己的治理通道。现在补上 governor 类目(治理减压没有事件总线,只能走 GOVERN 相位,是规则语言表达不了、必须留在 Java 的那一类原语)。defend/move 的静态率减半到 0.25/0.15 只负责强化图拓扑,差额由按压力源器官数推导的乘区补回(封顶 1.5/1.3)——身体越吵,调速器越忙也越强。",
   "slotType": "INTERNAL",
   "maxInstallCount": 2,
   "chipCost": 5,
@@ -21,8 +22,9 @@
       "structural_load": 1
     },
     "amplifies": {
-      "defend": 0.5,
-      "move": 0.3
+      "defend": 0.25,
+      "move": 0.15,
+      "governor": 0.5
     },
     "selfClass": "defend",
     "listens": [
@@ -37,5 +39,75 @@
   "tags": [
     "defensive",
     "sustain"
+  ],
+  "rules": [
+    {
+      "_comment": "承伤减免按压力源器官数推导:身体越吵,调速器越忙也越强。",
+      "when": {
+        "bus": "defend",
+        "role": "amplifier"
+      },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  {
+                    "mul": [
+                      {
+                        "add": [
+                          { "count": { "organs_outputting": "heat" } },
+                          { "count": { "organs_outputting": "rejection" } },
+                          { "count": { "organs_outputting": "arcane_pressure" } }
+                        ]
+                      },
+                      0.06
+                    ]
+                  }
+                ]
+              },
+              "min": 1,
+              "max": 1.5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "_comment": "位移侧同一口径,封顶更低——调速器的主业是防御不是机动。",
+      "when": {
+        "bus": "move",
+        "role": "amplifier"
+      },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  {
+                    "mul": [
+                      {
+                        "add": [
+                          { "count": { "organs_outputting": "heat" } },
+                          { "count": { "organs_outputting": "rejection" } },
+                          { "count": { "organs_outputting": "arcane_pressure" } }
+                        ]
+                      },
+                      0.04
+                    ]
+                  }
+                ]
+              },
+              "min": 1,
+              "max": 1.3
+            }
+          }
+        }
+      ]
+    }
   ]
 }

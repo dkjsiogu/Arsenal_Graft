@@ -1,4 +1,5 @@
 {
+  "_comment": "疤骨移植(CHEST,早期):血肉打底件。原先 listens 声明监听 incoming_projectile 却没规则读它。现在兑现,而且**只对投射物生效**(damage_type 条件门控 #minecraft:is_projectile)——疤骨挡的是箭不是拳头:远程伤害 ×0.75,近战不受影响。与铁皮镀装的全伤害小减免形成真实分工:一个抗箭,一个抗砍,不是同一条规则换个数字。",
   "slotType": "CHEST",
   "maxInstallCount": 1,
   "chipCost": 2,
@@ -40,5 +41,19 @@
     "flesh",
     "sustain",
     "vitality"
+  ],
+  "rules": [
+    {
+      "_comment": "疤骨抗箭:只在投射物伤害上生效,近战不减。",
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "damage_type": "#minecraft:is_projectile"
+      },
+      "then": [
+        { "scale_damage": 0.75 }
+      ]
+    }
   ]
 }

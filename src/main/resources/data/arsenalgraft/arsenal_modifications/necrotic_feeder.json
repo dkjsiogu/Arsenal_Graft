@@ -1,5 +1,5 @@
 {
-  "_comment": "亡语喂食(匠魂 Necrotic 吸血):每次造成伤害,按伤害量的 15% 治疗自己(1-8)。血肉路线的续航词条。",
+  "_comment": "亡语喂食(匠魂 Necrotic 吸血):每次造成伤害,按伤害量的 15% 治疗自己(1-8)。血肉路线的续航词条。第二条规则读噬食胃囊攒下的 biomass:胃里有货时吸血加码并烧掉 3 点——生物质从'吞地形'的死胡同变成吸血的燃料,跨了 mine → damage 两条总线。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "chipCost": 3,
@@ -22,7 +22,8 @@
       "metabolic_load": 2
     },
     "listens": [
-      "attack_request"
+      "attack_request",
+      "biomass"
     ],
     "outputs": []
   },
@@ -51,6 +52,33 @@
               "min": 1,
               "max": 8
             }
+          }
+        }
+      ]
+    },
+    {
+      "_comment": "生物质加餐:胃里有存货时每次打人多回一口,按存量算(0-4),并烧 3 点。与消化规则争同一池生物质——装齐两件时吞下的山既回血也喂吸血,但耗得更快。",
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "signal": "biomass",
+        ">=": 5
+      },
+      "then": [
+        {
+          "heal": {
+            "clamp": {
+              "value": { "mul": [ { "signal": "biomass" }, 0.05 ] },
+              "min": 0,
+              "max": 4
+            }
+          }
+        },
+        {
+          "consume_signal": {
+            "signal": "biomass",
+            "amount": 3
           }
         }
       ]

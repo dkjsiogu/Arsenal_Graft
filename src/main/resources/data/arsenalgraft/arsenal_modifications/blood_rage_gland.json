@@ -1,4 +1,5 @@
 {
+  "_comment": "血怒腺:低血 + 储备见底 + 正在挨打时自己烧出攻击力。第二条规则读复仇缝合线攒下的 vengeance——**只读不花**:怨气是状态不是弹药,缝合线负责把它撕出去,血怒腺只是因为身体里怨气高就更凶。两件模板互不点名,组合从 vengeance 这条线长出来。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "chipCost": 2,
@@ -22,7 +23,8 @@
     },
     "listens": [
       "blood_reserve",
-      "incoming_attack"
+      "incoming_attack",
+      "vengeance"
     ],
     "outputs": []
   },
@@ -43,6 +45,25 @@
       },
       "then": [
         { "attribute": { "id": "minecraft:attack_damage", "amount": 2.0 } }
+      ]
+    },
+    {
+      "_comment": "怨气加成:每 tick 重算,怨气散了下一 tick 自动消失(省略 durationTicks = 本 tick 末过期)。只读不消耗——花掉 vengeance 是缝合线的活。",
+      "when": { "tick": "sense" },
+      "if": { "signal": "vengeance", ">=": 15 },
+      "then": [
+        {
+          "attribute": {
+            "id": "minecraft:attack_damage",
+            "amount": {
+              "clamp": {
+                "value": { "mul": [ { "signal": "vengeance" }, 0.08 ] },
+                "min": 0,
+                "max": 5
+              }
+            }
+          }
+        }
       ]
     }
   ]

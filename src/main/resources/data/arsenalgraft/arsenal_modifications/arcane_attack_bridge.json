@@ -1,5 +1,5 @@
 {
-  "_comment": "奥术打击桥(魔法→攻击总线):安装后,施法者造成的铁魔法伤害会额外以一次 ATTACK 事件走攻击总线,使冲击超载核心、动能蓄能、怨念脊等攻击侧改造也能在法术命中时执行;同时伤害规则的 amp_multiplier 在攻击方视角把奥术伤害视为 attack 总线。",
+  "_comment": "奥术打击桥(魔法→攻击总线):安装后,施法者造成的铁魔法伤害会额外以一次 ATTACK 事件走攻击总线,使冲击超载核心、动能蓄能、怨念脊等攻击侧改造也能在法术命中时执行;同时伤害规则的 amp_multiplier 在攻击方视角把奥术伤害视为 attack 总线。桥的价值本该取决于**桥那头接了多少攻击侧器官**,所以 attack 静态率减半到 0.25 只负责强化图拓扑(见 rule-language.md §8),差额由推导补回:1 + 0.06 × 接在 attack_request 主干上的器官数(封顶 1.5)。没有攻击侧器官时推导项是 1.0——桥通了才有价值。",
   "slotType": "CHEST",
   "maxInstallCount": 1,
   "chipCost": 5,
@@ -30,7 +30,7 @@
       "structural_load": 1
     },
     "amplifies": {
-      "attack": 0.5,
+      "attack": 0.25,
       "amplifier": 0.3
     },
     "listens": [
@@ -54,5 +54,39 @@
     "arcane",
     "attack_bridge",
     "iron_link"
+  ],
+  "rules": [
+    {
+      "_comment": "桥的通量 = 桥那头接了几个攻击侧器官。",
+      "when": {
+        "bus": "attack",
+        "role": "amplifier"
+      },
+      "then": [
+        {
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1,
+                  {
+                    "mul": [
+                      {
+                        "count": {
+                          "organs_wired": "attack_request"
+                        }
+                      },
+                      0.06
+                    ]
+                  }
+                ]
+              },
+              "min": 1,
+              "max": 1.5
+            }
+          }
+        }
+      ]
+    }
   ]
 }

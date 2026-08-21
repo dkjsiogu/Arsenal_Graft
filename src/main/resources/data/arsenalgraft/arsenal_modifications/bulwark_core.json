@@ -1,4 +1,5 @@
 {
+  "_comment": "壁垒核心(CHEST,中期):它 listens 两条威胁信号却什么都不读,是三件装饰契约里最该修的一个——因为它的名字承诺的是'壁垒',一个应当参与网络的角色。现在它真的参与:承伤时按最大生命的比例吸收一部分(重击吸得多、擦伤吸得少),并把吸收量写进 impact_absorbed。这条线原先只有动能蓄压器一个消费者,壁垒核心成了它的第二个生产者——蓄能流构筑因此多一条不靠盾臂招架的进货渠道。这是'补规则'而不是'删 listens':壁垒该是节点,不该是词条。",
   "slotType": "CHEST",
   "maxInstallCount": 1,
   "chipCost": 3,
@@ -23,6 +24,9 @@
     "listens": [
       "incoming_projectile",
       "incoming_attack"
+    ],
+    "outputs": [
+      "impact_absorbed"
     ]
   },
   "components": [
@@ -44,5 +48,29 @@
     "defensive",
     "flesh",
     "vitality"
+  ],
+  "rules": [
+    {
+      "_comment": "壁垒吸收:门槛是'这一下达到最大生命的 2%'——擦伤不触发,重击才吸。吸收量 = 本次伤害 15%,同时写进 impact_absorbed 供蓄能类器官入库。",
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "event": "damage",
+        ">": {
+          "mul": [ { "self": "max_health" }, 0.02 ]
+        }
+      },
+      "then": [
+        { "scale_damage": 0.85 },
+        {
+          "add_signal": {
+            "signal": "impact_absorbed",
+            "amount": { "mul": [ { "event": "damage" }, 0.15 ] },
+            "source": "bulwark_core"
+          }
+        }
+      ]
+    }
   ]
 }
