@@ -58,6 +58,8 @@ public final class ClientPacketBridge {
 
     public static void handleSyncBodyPressure(SyncBodyPressurePacket packet) {
         invoke("handleSyncBodyPressure", SyncBodyPressurePacket.class, packet);
+    }
+
     public static void handleSyncArcaneEnergy(SyncArcaneEnergyPacket packet) {
         invoke("handleSyncArcaneEnergy", SyncArcaneEnergyPacket.class, packet);
     }

@@ -195,6 +195,8 @@ public class ArsenalNetwork {
                 SyncBodyPressurePacket.TYPE,
                 SyncBodyPressurePacket.STREAM_CODEC,
                 SyncBodyPressurePacket::handle
+        );
+
         // 魔能当前值同步(服务端 → 客户端):HUD 显示用。
         registrar.playToClient(
                 SyncArcaneEnergyPacket.TYPE,

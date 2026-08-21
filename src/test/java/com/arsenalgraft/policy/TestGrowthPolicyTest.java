@@ -249,7 +249,8 @@ class TestGrowthPolicyTest {
             for (Path file : files.filter(Files::isRegularFile)
                     .filter(path -> path.toString().endsWith(".java")).toList()) {
                 String relative = mainRoot.relativize(file).toString();
-                if (relative.contains("com/arsenalgraft/client/")) {
+                // Windows 下 relativize 返回反斜杠路径,统一成斜杠再判断包前缀。
+                if (relative.replace('\\', '/').contains("com/arsenalgraft/client/")) {
                     continue;
                 }
                 for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
