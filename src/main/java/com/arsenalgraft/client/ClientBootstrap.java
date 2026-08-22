@@ -25,6 +25,13 @@ public final class ClientBootstrap {
 
     private static void registerClientReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(new com.arsenalgraft.synergy.SynergyDataLoader());
+        event.registerReloadListener(new net.minecraft.server.packs.resources.ResourceManagerReloadListener() {
+            @Override
+            public void onResourceManagerReload(net.minecraft.server.packs.resources.ResourceManager resourceManager) {
+                // 语言文件重载(含玩家在设置里切换语言)后重建本地化显示,不必等重连。
+                ClientModificationCatalog.invalidateLocalization();
+            }
+        });
     }
 
     private static void clientSetup(FMLClientSetupEvent event) {

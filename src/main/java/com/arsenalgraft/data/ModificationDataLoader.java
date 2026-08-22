@@ -91,10 +91,11 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
      */
     public static ModificationTemplate parseTemplate(ResourceLocation id, JsonObject json) {
         Component displayName = parseText(json, "displayName", "displayNameKey",
-                "modification." + id.getNamespace() + "." + id.getPath(), id.getNamespace().equals(ArsenalGraft.MODID));
+                com.arsenalgraft.api.ModificationText.nameKey(id),
+                com.arsenalgraft.api.ModificationText.prefersProjectLanguageKey(id));
         Component description = parseText(json, "description", "descriptionKey",
-                "modification." + id.getNamespace() + "." + id.getPath() + ".desc",
-                id.getNamespace().equals(ArsenalGraft.MODID));
+                com.arsenalgraft.api.ModificationText.descriptionKey(id),
+                com.arsenalgraft.api.ModificationText.prefersProjectLanguageKey(id));
         SlotType slotType = SlotType.fromId(json.get("slotType").getAsString());
         int maxInstallCount = json.has("maxInstallCount") ? json.get("maxInstallCount").getAsInt() : 1;
         int chipCost = json.has("chipCost") ? json.get("chipCost").getAsInt() : 1;

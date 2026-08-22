@@ -51,6 +51,8 @@ class CatalogRouteLayoutTest {
         return new TemplateSummary(
                 ResourceLocation.fromNamespaceAndPath("arsenalgraft", path),
                 path,
+                null,
+                List.of(),
                 List.of(),
                 SlotType.BACK,
                 1,

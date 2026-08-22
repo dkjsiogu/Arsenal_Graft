@@ -43,6 +43,8 @@ class SyncCatalogPacketTest {
         TemplateSummary summary = new TemplateSummary(
                 id("entry"),
                 "entry",
+                null,
+                List.of(),
                 List.of(),
                 SlotType.UNIVERSAL,
                 0,
@@ -64,6 +66,8 @@ class SyncCatalogPacketTest {
         TemplateSummary summary = new TemplateSummary(
                 id("large_entry"),
                 "x".repeat(300_000),
+                null,
+                List.of(),
                 List.of(),
                 SlotType.UNIVERSAL,
                 0,
