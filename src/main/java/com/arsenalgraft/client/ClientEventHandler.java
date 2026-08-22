@@ -11,6 +11,7 @@ import com.arsenalgraft.client.guidance.ArsenalGuidance;
 import com.arsenalgraft.client.rift.ClientRiftRitualState;
 import com.arsenalgraft.client.rift.RiftRitualSoundscape;
 import com.arsenalgraft.client.renderer.MechanicalArmDebug;
+import com.arsenalgraft.client.ArcaneMovementVfx;
 import com.arsenalgraft.client.renderer.MechanicalArmInertia;
 import com.arsenalgraft.client.renderer.MechanicalArmLayer;
 import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
@@ -134,6 +135,7 @@ public class ClientEventHandler {
         RemotePlayerModifications.retain(ACTIVE_PLAYER_UUIDS);
         // 驱逐退出视野后不再被读取的武器缓存条目(服务端靠登出/重生钩子清理)。
         com.arsenalgraft.combat.MechanicalArmWeaponCache.prune(mc.level.getGameTime());
+        ArcaneMovementVfx.tick(mc.player);
         ArsenalGuidance.tick(mc.player);
         com.arsenalgraft.client.guidance.GuidedObjectives.tick(mc.player);
         RiftRitualSoundscape.tick(mc);
