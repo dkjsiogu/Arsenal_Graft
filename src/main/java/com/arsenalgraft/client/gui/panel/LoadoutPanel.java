@@ -127,8 +127,12 @@ public class LoadoutPanel extends ArsenalPanel {
                 int statusColor = isBound(data, skill) ? ArsenalScreenStyle.OK : ArsenalScreenStyle.TEXT_DIM;
                 ArsenalScreenStyle.drawListRow(g, listX + 1, ry, listW - 2, ENTRY_H - 1,
                         selected, hovered, statusColor);
-                g.drawString(font, ClientTextUtil.trimToWidth(font, ClientSkillLoadouts.displayName(skill), listW - 16),
-                        listX + 7, ry + 3, ArsenalScreenStyle.TEXT, false);
+                boolean hasIcon = com.arsenalgraft.client.gui.SkillIcons.draw(
+                        g, skill, listX + 2, ry + (ENTRY_H - 12) / 2, 12);
+                int textX = hasIcon ? listX + 16 : listX + 7;
+                g.drawString(font, ClientTextUtil.trimToWidth(font,
+                                ClientSkillLoadouts.displayName(skill), listW - (textX - listX) - 6),
+                        textX, ry + 3, ArsenalScreenStyle.TEXT, false);
             }
             ry += ENTRY_H;
         }
@@ -161,12 +165,18 @@ public class LoadoutPanel extends ArsenalPanel {
             g.drawString(font, Component.translatable("gui.arsenalgraft.skill_slot", slot + 1),
                     sx + 6, slotY + 5, color, false);
 
-            Component skillText = bound != null
-                    ? Component.literal(ClientTextUtil.trimToWidth(font, ClientSkillLoadouts.displayName(bound), sw - 12))
-                    : Component.translatable("gui.arsenalgraft.unbound");
-            g.drawString(font, skillText, sx + 6, slotY + 18,
-                    bound == null ? ArsenalScreenStyle.TEXT_FAINT : valid ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.DANGER,
-                    false);
+            if (bound != null && com.arsenalgraft.client.gui.SkillIcons.draw(g, bound, sx + 5, slotY + 10, 16)) {
+                g.drawString(font, ClientTextUtil.trimToWidth(font, ClientSkillLoadouts.displayName(bound), sw - 28),
+                        sx + 24, slotY + 18,
+                        valid ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.DANGER, false);
+            } else {
+                Component skillText = bound != null
+                        ? Component.literal(ClientTextUtil.trimToWidth(font, ClientSkillLoadouts.displayName(bound), sw - 12))
+                        : Component.translatable("gui.arsenalgraft.unbound");
+                g.drawString(font, skillText, sx + 6, slotY + 18,
+                        bound == null ? ArsenalScreenStyle.TEXT_FAINT : valid ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.DANGER,
+                        false);
+            }
         }
     }
 
