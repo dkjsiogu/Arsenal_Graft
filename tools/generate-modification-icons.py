@@ -1412,6 +1412,90 @@ def draw_fortified_anchor(g):
     px(g, 8, 8, HYB["energy"])
 
 
+# ---- 奥术:arcane_attack_bridge 奥术打击桥(CHEST:左奥术锚点 + 桥拱 + 右攻击锚点) ----
+def draw_arcane_attack_bridge(g):
+    ring_circle(g, 4, 8, 3, MAGIC["body"])
+    fill_diamond(g, 4, 8, 1, MAGIC["energy"])
+    fill_circle(g, 12, 8, 2, MECH["body"])
+    px(g, 12, 8, MECH["energy"])
+    draw_line(g, 6, 9, 8, 5, MAGIC["accent"])
+    draw_line(g, 8, 5, 10, 9, MAGIC["accent"])
+    draw_line(g, 6, 9, 10, 9, MAGIC["body"])
+    px(g, 8, 5, MAGIC["energy"])
+    px(g, 8, 9, MAGIC["energy"])
+    px(g, 2, 8, MAGIC["accent"])
+    px(g, 14, 8, MECH["accent"])
+
+
+# ---- 奥术:arcane_wings 奥术翼(旧档兼容:V形羽翼 + 中央符石) ----
+def draw_arcane_wings(g):
+    for i in range(5):
+        fill_rect(g, 2 + i, 9 - i, 2, 1, MAGIC["body"])
+        fill_rect(g, 13 - i, 9 - i, 2, 1, MAGIC["body"])
+    px(g, 2, 4, MAGIC["energy"])
+    px(g, 14, 4, MAGIC["energy"])
+    fill_diamond(g, 8, 9, 2, MAGIC["deep"])
+    px(g, 8, 9, MAGIC["energy"])
+    px(g, 8, 5, MAGIC["accent"])
+    px(g, 5, 5, MAGIC["accent"])
+    px(g, 11, 5, MAGIC["accent"])
+
+
+# ---- 机械:copper_whisker_array 铜线触须(BACK:背部基座 + 三束铜须 + 感知尖点) ----
+def draw_copper_whisker_array(g):
+    fill_rect(g, 7, 12, 2, 2, MECH["body"])
+    fill_rect(g, 6, 12, 4, 1, MECH["accent"])
+    draw_line(g, 8, 12, 4, 3, MECH["body"])
+    draw_line(g, 8, 12, 8, 2, MECH["body"])
+    draw_line(g, 8, 12, 12, 3, MECH["body"])
+    px(g, 4, 3, MECH["energy"])
+    px(g, 8, 2, MECH["accent"])
+    px(g, 12, 3, MECH["energy"])
+    px(g, 2, 5, MECH["accent"])
+    px(g, 14, 5, MECH["accent"])
+    px(g, 8, 7, MECH["energy"])
+
+
+# ---- 奥术:mountain_compress 搬山压缩(HAND:山体轮廓 + 下压箭头 + 压缩方块) ----
+def draw_mountain_compress(g):
+    draw_line(g, 2, 8, 6, 2, MECH["body"])
+    draw_line(g, 6, 2, 11, 8, MECH["body"])
+    fill_rect(g, 2, 8, 10, 1, MECH["body"])
+    px(g, 6, 2, MECH["accent"])
+    chevron_down(g, 8, 10, 1, MAGIC["energy"])
+    chevron_down(g, 8, 12, 1, MAGIC["accent"])
+    fill_rect(g, 6, 13, 5, 2, MAGIC["body"])
+    fill_rect(g, 7, 13, 1, 1, MAGIC["energy"])
+    px(g, 10, 13, MAGIC["accent"])
+
+
+# ---- 奥术:mountain_deploy 搬山还原(HAND:压缩方块 + 上托箭头 + 展开山体) ----
+def draw_mountain_deploy(g):
+    fill_rect(g, 6, 11, 4, 3, MAGIC["body"])
+    fill_rect(g, 7, 11, 1, 1, MAGIC["energy"])
+    chevron_up(g, 8, 9, 1, MAGIC["energy"])
+    chevron_up(g, 8, 7, 2, MAGIC["accent"])
+    draw_line(g, 3, 9, 7, 3, MECH["body"])
+    draw_line(g, 7, 3, 12, 9, MECH["body"])
+    px(g, 7, 3, MECH["accent"])
+    px(g, 6, 13, MAGIC["accent"])
+    px(g, 10, 13, MAGIC["accent"])
+
+
+# ---- 血肉:subdermal_pressure_membrane 皮下压觉膜(FEET:脚底膜 + 震动波纹) ----
+def draw_subdermal_pressure_membrane(g):
+    fill_rect(g, 3, 11, 10, 2, BIO["body"])
+    fill_rect(g, 3, 11, 10, 1, BIO["accent"])
+    ring_circle(g, 8, 8, 3, BIO["energy"])
+    ring_circle(g, 8, 8, 5, BIO["body"])
+    px(g, 8, 8, BIO["energy"])
+    px(g, 5, 13, BIO["accent"])
+    px(g, 8, 13, BIO["energy"])
+    px(g, 11, 13, BIO["accent"])
+    px(g, 4, 4, BIO["energy"])
+    px(g, 12, 4, BIO["energy"])
+
+
 # =========================================================
 # 注册表:模板 id → 绘制函数
 # =========================================================
@@ -1505,6 +1589,12 @@ DRAWS = {
     "venom_drip_gland": draw_venom_drip_gland,
     "wing_membrane_scapula": draw_wing_membrane_scapula,
     "wound_opener": draw_wound_opener,
+    "arcane_attack_bridge": draw_arcane_attack_bridge,
+    "arcane_wings": draw_arcane_wings,
+    "copper_whisker_array": draw_copper_whisker_array,
+    "mountain_compress": draw_mountain_compress,
+    "mountain_deploy": draw_mountain_deploy,
+    "subdermal_pressure_membrane": draw_subdermal_pressure_membrane,
     "spell_feedback_loop": draw_spell_feedback_loop,
     "spell_thief": draw_spell_thief,
     "mana_overload": draw_mana_overload,

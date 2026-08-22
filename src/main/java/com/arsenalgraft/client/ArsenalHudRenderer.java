@@ -42,6 +42,7 @@ public class ArsenalHudRenderer {
             null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
     private static int cachedActiveMods = 0;
     private static int cachedTotalMods = 0;
+    private static List<ResourceLocation> cachedActiveIconIds = List.of();
     private static long lastCacheUpdate = -100;
     private static double cachedArcaneCurrent = -1;
     private static double cachedArcaneMax = 0;
@@ -54,6 +55,7 @@ public class ArsenalHudRenderer {
                 null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
         cachedActiveMods = 0;
         cachedTotalMods = 0;
+        cachedActiveIconIds = List.of();
         lastCacheUpdate = -100;
         cachedArcaneCurrent = -1;
         cachedArcaneMax = 0;
@@ -93,11 +95,16 @@ public class ArsenalHudRenderer {
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         cachedTotalMods = data.getInstalledCount();
         cachedActiveMods = 0;
+        List<ResourceLocation> iconIds = new ArrayList<>();
         for (InstalledModification mod : data.getAllModifications()) {
             if (mod.isActive()) {
                 cachedActiveMods++;
+                if (iconIds.size() < 5) {
+                    iconIds.add(mod.getTemplateId());
+                }
             }
         }
+        cachedActiveIconIds = List.copyOf(iconIds);
 
         cachedVoidAspect = new VoidAspectHudEntry(
                 null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
@@ -143,9 +150,21 @@ public class ArsenalHudRenderer {
                 Component.translatable("gui.arsenalgraft.hud_mods", cachedActiveMods, cachedTotalMods),
                 HUD_X + 6, y + 5, ArsenalScreenStyle.TEXT_DIM, false);
 
-        renderArcaneEnergyLine(graphics, mc, y + 17);
-        renderVoidAspectLine(graphics, mc, y + 29);
+        renderActiveModIcons(graphics, y);
+        renderArcaneEnergyLine(graphics, mc, y + 28);
+        renderVoidAspectLine(graphics, mc, y + 39);
         renderVoidAspectBook(graphics, y);
+    }
+
+    /** 已激活改造的紧凑图标行(最多 5 枚,10px),让 HUD 一眼能认出装了哪些身体件。 */
+    private static void renderActiveModIcons(GuiGraphics graphics, int hudTop) {
+        int x = HUD_X + 6;
+        int y = hudTop + 15;
+        for (ResourceLocation id : cachedActiveIconIds) {
+            if (com.arsenalgraft.client.gui.ModificationIcons.draw(graphics, id, x, y, 10)) {
+                x += 12;
+            }
+        }
     }
 
     private static void renderArcaneEnergyLine(GuiGraphics graphics, Minecraft mc, int y) {

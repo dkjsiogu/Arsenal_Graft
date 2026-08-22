@@ -21,12 +21,16 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
 public final class TerminalGuiAutoShot {
     private static final boolean ENABLED = Boolean.getBoolean("arsenalgraft.terminalShot");
+    private static final String WORLD = System.getProperty("arsenalgraft.quickPlaySingleplayer", "devworld");
+    private static final boolean QUICK_PLAY_ACTIVE = !WORLD.isBlank();
     private static int ticks = -1;
     private static int startupTicks = 0;
+    private static int menuTicks = 0;
     private static int step = 0;
     private static boolean done = false;
     private static boolean hudFramePrepared = false;
     private static boolean optionsCaptured = false;
+    private static boolean worldOpenRequested = false;
     private static TutorialSteps originalTutorialStep = TutorialSteps.MOVEMENT;
 
     private TerminalGuiAutoShot() {}
@@ -42,6 +46,7 @@ public final class TerminalGuiAutoShot {
             if (startupTicks > 2400) {
                 fail(mc, "timed out waiting for a loaded singleplayer world");
             }
+            bootstrapWorld(mc);
             return;
         }
         ticks++;
@@ -64,6 +69,9 @@ public final class TerminalGuiAutoShot {
         if (ticks == 45) send(mc, "arsenal grant " + player + " arsenalgraft:cooling_module");
         if (ticks == 50) send(mc, "arsenal grant " + player + " arsenalgraft:regeneration_module");
         if (ticks == 55) send(mc, "arsenal grant " + player + " arsenalgraft:variable_neural_stack");
+        if (ticks == 60) send(mc, "give " + player + " arsenalgraft:magic_golem_adapter 1");
+        if (ticks == 65) send(mc, "give " + player + " arsenalgraft:mechanical_automaton_adapter 1");
+        if (ticks == 70) send(mc, "give " + player + " arsenalgraft:flesh_golem_adapter 1");
 
         switch (step) {
             case 0 -> {
@@ -72,7 +80,7 @@ public final class TerminalGuiAutoShot {
                 }
                 PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
                 if (data.getInstalledCount() < 7) {
-                    if (ticks > 200) {
+                    if (ticks > 600) {
                         fail(mc, "expected 7 synchronized modifications, found " + data.getInstalledCount());
                     }
                     return;
@@ -103,7 +111,7 @@ public final class TerminalGuiAutoShot {
             }
             default -> fail(mc, "invalid screenshot step " + step);
         }
-        if (ticks > 500 && !done) {
+        if (ticks > 1200 && !done) {
             fail(mc, "timed out while walking terminal tabs at step " + step);
         }
     }
@@ -125,6 +133,50 @@ public final class TerminalGuiAutoShot {
             throw new IllegalStateException("[terminalShot] refusing " + screenshot
                     + ": arsenal terminal is not open");
         }
+    }
+
+    /** 进入世界前的自举:存档缺失就自建;已有存档但被确认框挡着就按掉。 */
+    private static void bootstrapWorld(Minecraft mc) {
+        if (!mc.isGameLoadFinished()) {
+            return;
+        }
+        menuTicks++;
+        if (menuTicks > 1200) {
+            fail(mc, "never entered a world within 1200 menu ticks");
+            return;
+        }
+        if (worldOpenRequested) {
+            if (mc.screen != null && AutoShotSupport.confirmProceedButton(mc)) {
+                ArsenalGraft.LOGGER.info("[terminalShot] pressed proceed on {}",
+                        mc.screen.getClass().getSimpleName());
+            }
+            return;
+        }
+        String world = WORLD.isBlank() ? "devworld" : WORLD;
+        boolean exists = mc.getLevelSource().levelExists(world);
+        if (!exists) {
+            worldOpenRequested = true;
+            ArsenalGraft.LOGGER.info("[terminalShot] save '{}' missing, creating it", world);
+            AutoShotSupport.createFreshWorld(mc, world);
+            return;
+        }
+        if (QUICK_PLAY_ACTIVE) {
+            // 原版 quickPlay 正在加载,交给它;但确认框/回弹会把它卡住,超时后自己接管。
+            if (mc.screen != null && AutoShotSupport.confirmProceedButton(mc)) {
+                ArsenalGraft.LOGGER.info("[terminalShot] pressed proceed on {}",
+                        mc.screen.getClass().getSimpleName());
+            }
+            if (menuTicks < 300) {
+                return;
+            }
+            ArsenalGraft.LOGGER.info("[terminalShot] quickPlay did not enter '{}', taking over", world);
+        }
+        worldOpenRequested = true;
+        ArsenalGraft.LOGGER.info("[terminalShot] opening world '{}'", world);
+        mc.createWorldOpenFlows().openWorld(world, () -> {
+            ArsenalGraft.LOGGER.error("[terminalShot] openWorld('{}') bounced back to the menu", world);
+            mc.setScreen(new net.minecraft.client.gui.screens.TitleScreen());
+        });
     }
 
     private static void fail(Minecraft mc, String reason) {
