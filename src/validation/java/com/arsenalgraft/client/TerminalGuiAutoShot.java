@@ -33,6 +33,7 @@ public final class TerminalGuiAutoShot {
     private static boolean worldOpenRequested = false;
     private static boolean selectedSynced = false;
     private static boolean selectedOverview = false;
+    private static boolean selectedWorkshop = false;
     private static TutorialSteps originalTutorialStep = TutorialSteps.MOVEMENT;
 
     private TerminalGuiAutoShot() {}
@@ -97,6 +98,7 @@ public final class TerminalGuiAutoShot {
                 step = 1;
                 selectedSynced = false;
                 selectedOverview = false;
+                selectedWorkshop = false;
             }
             case 1 -> {
                 if (!selectedOverview) {
@@ -113,7 +115,21 @@ public final class TerminalGuiAutoShot {
                 }
                 captureTab(mc, 150, "terminal_overview", ArsenalTerminalScreen.Tab.WORKSHOP);
             }
-            case 2 -> captureTab(mc, 190, "terminal_workshop", ArsenalTerminalScreen.Tab.HOSTS);
+            case 2 -> {
+                if (!selectedWorkshop) {
+                    if (ticks < 170) {
+                        return;
+                    }
+                    if (selectFirstWorkshopRow(mc)) {
+                        clearTransientUi(mc);
+                        selectedWorkshop = true;
+                    } else if (ticks > 600) {
+                        fail(mc, "could not select a workshop row");
+                    }
+                    return;
+                }
+                captureTab(mc, 210, "terminal_workshop", ArsenalTerminalScreen.Tab.HOSTS);
+            }
             case 3 -> captureTab(mc, 230, "terminal_hosts", ArsenalTerminalScreen.Tab.SKILLS);
             case 4 -> captureTab(mc, 270, "terminal_skills", ArsenalTerminalScreen.Tab.RIFT);
             case 5 -> {
@@ -146,31 +162,26 @@ public final class TerminalGuiAutoShot {
         step++;
     }
 
-    /** 在概览左列表里点击第一条是改造的行(跳过区域标题),让右侧详情/信号链有内容。 */
+    /** 让概览/工坊选中第一项,确保截图右侧有详情。 */
     private static boolean selectFirstOverviewRow(Minecraft mc) {
         if (!(mc.screen instanceof ArsenalTerminalScreen terminal)) {
             return false;
         }
-        var panel = terminal.activePanel();
-        if (!(panel instanceof com.arsenalgraft.client.gui.panel.OverviewPanel overview)) {
+        if (terminal.activePanel() instanceof com.arsenalgraft.client.gui.panel.OverviewPanel overview) {
+            overview.selectFirstInstalledForValidation();
+            return true;
+        }
+        return false;
+    }
+
+    /** 在工坊左列表里点击第一条模板行,让右侧详情/信号链/协同预览有内容。 */
+    private static boolean selectFirstWorkshopRow(Minecraft mc) {
+        if (!(mc.screen instanceof ArsenalTerminalScreen terminal)) {
             return false;
         }
-        // OverviewPanel 不暴露坐标给外部,这里按终端布局常量推断列表 Y:
-        // topPos = (height - TERMINAL_H)/2; contentY = topPos + TAB_BAR_Y_OFFSET + TAB_H + CONTENT_TOP_GAP;
-        int topPos = (mc.screen.height - com.arsenalgraft.client.gui.panel.RiftPanelLayout.TERMINAL_H) / 2;
-        int contentY = topPos + com.arsenalgraft.client.gui.panel.RiftPanelLayout.TAB_BAR_Y_OFFSET
-                + com.arsenalgraft.client.gui.ArsenalScreenStyle.TAB_H
-                + com.arsenalgraft.client.gui.panel.RiftPanelLayout.CONTENT_TOP_GAP;
-        int listX = terminal.leftPos() + com.arsenalgraft.client.gui.panel.RiftPanelLayout.TERMINAL_INSET;
-        int listY = contentY + 16;
-        int entryY = listY + 2;
-        // 遍历前 40 行,找非区域标题:区域标题的 y 落在 header 行(改造行点击后详情会显示)。
-        for (int row = 0; row < 40; row++) {
-            int ry = entryY + row * com.arsenalgraft.client.gui.panel.OverviewPanel.ENTRY_H;
-            // 区域标题在 rows 里也是同高度,但点击页会用 rect 判定;这里直接用 mouseClicked 试探。
-            if (overview.mouseClicked(listX + 8, ry + 6, 0)) {
-                return true;
-            }
+        if (terminal.activePanel() instanceof com.arsenalgraft.client.gui.panel.WorkshopPanel workshop) {
+            workshop.selectFirstTemplateForValidation();
+            return true;
         }
         return false;
     }

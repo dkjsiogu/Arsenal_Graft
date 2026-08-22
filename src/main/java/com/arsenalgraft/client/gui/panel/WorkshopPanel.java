@@ -39,7 +39,8 @@ public class WorkshopPanel extends ArsenalPanel {
 
     private static final int LEFT_W = 150;
     private static final int GAP = 6;
-    private static final int ENTRY_H = 13;
+    /** 列表行高;验收脚本有最坏情况点击坐标,保持包内/外部可见的单一布局常量。 */
+    public static final int ENTRY_H = 13;
 
     private final List<CatalogRouteLayout.Row> rows = new ArrayList<>();
     private String selectedInstalledId;
@@ -514,6 +515,25 @@ public class WorkshopPanel extends ArsenalPanel {
     @Nullable
     private TemplateSummary selectedTemplate() {
         return selectedTemplateId == null ? null : ClientModificationCatalog.get(selectedTemplateId);
+    }
+
+    /** 供实机验收脚本选中工坊列表第一个模板行,避免坐标在 UI 缩放下漂移。 */
+    public void selectFirstTemplateForValidation() {
+        refresh();
+        for (CatalogRouteLayout.Row row : rows) {
+            if (row.summary() != null) {
+                TemplateSummary s = row.summary();
+                InstalledModification installed = installedFor(s.id());
+                if (installed != null) {
+                    selectedInstalledId = installed.getId();
+                    selectedTemplateId = null;
+                } else {
+                    selectedTemplateId = s.id();
+                    selectedInstalledId = null;
+                }
+                return;
+            }
+        }
     }
 
 

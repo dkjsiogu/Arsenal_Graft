@@ -156,6 +156,15 @@ public class OverviewPanel extends ArsenalPanel {
         return null;
     }
 
+    /** 供实机验收脚本选中第一件已安装改造,避免坐标在 UI 缩放下漂移。 */
+    public void selectFirstInstalledForValidation() {
+        refresh();
+        for (InstalledModification mod : mods) {
+            selectedId = mod.getId();
+            return;
+        }
+    }
+
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         refresh();
