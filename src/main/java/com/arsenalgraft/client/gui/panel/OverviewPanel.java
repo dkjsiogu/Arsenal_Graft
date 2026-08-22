@@ -55,7 +55,8 @@ public class OverviewPanel extends ArsenalPanel {
 
     private static final int LEFT_W = 140;
     private static final int GAP = 6;
-    private static final int ENTRY_H = 13;
+    /** 列表行高;验收脚本有最坏情况点击坐标,保持包内/外部可见的单一布局常量。 */
+    public static final int ENTRY_H = 13;
 
     private final List<InstalledModification> mods = new ArrayList<>();
     private String selectedId = null;
