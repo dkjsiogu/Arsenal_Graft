@@ -44,10 +44,12 @@ public final class ArcaneEnergyEvents {
     public static void onPlayerClone(PlayerEvent.Clone event) {
         Player original = event.getOriginal();
         Player player = event.getEntity();
-        if (original != null && original.getPersistentData().contains(SAVE_KEY, net.minecraft.nbt.Tag.TAG_DOUBLE)) {
-            ArcaneEnergy.setCurrent(player, original.getPersistentData().getDouble(SAVE_KEY));
+        // 克隆(重生/换维度)时新旧玩家 UUID 相同且内存池按 UUID 索引：
+        // 必须先读旧实体的当前内存值，再删旧槽，否则 setCurrent 写入的正是随后被 remove 删掉的那条。
+        // 也不该读 persistentData——那只在登出时刷新，会话中途是陈旧值。
+        if (original != null && player != null) {
+            ArcaneEnergy.migrate(original, player);
         }
-        ArcaneEnergy.remove(original.getUUID());
     }
 
     @SubscribeEvent

@@ -1,11 +1,7 @@
 package com.arsenalgraft.energy;
 
-import net.minecraft.Util;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -17,11 +13,12 @@ import java.util.UUID;
  * 魔能系统——独立于 Iron's Spells 的本模组法力池。
  *
  * <p>魔能是本模组的自建能量系统,不依赖任何外部 mod。它有自己的属性(attribute),
- * 自己的当前值存储(PlayerAttachment),以及一套完整的规则语言表达式。
+ * 自己的当前值存储(静态服务器内存池),以及一套完整的规则语言表达式。
  * 这样以后接入任何魔法 mod 只需要写一个转换桥,而不是把整个系统挂在那家 mod 上。</p>
  *
- * <p>存储方案:最大魔能走原版属性系统(Attribute),当前魔能走 PlayerAttachment。
- * 回能算法:每 tick 回复 maxEnergy × regenRate / 100,登录/重生时从 NBT 恢复。</p>
+ * <p>存储方案:最大魔能走原版属性系统(Attribute),当前魔能走本类静态内存池(服务端专用)。
+ * 回能算法:每 tick 回复 maxEnergy × regenRate / 100;登录/重生时由
+ * {@link ArcaneEnergyEvents} 从持久 NBT 恢复,登出时写回 NBT。</p>
  */
 public final class ArcaneEnergy {
 
@@ -65,7 +62,6 @@ public final class ArcaneEnergy {
         if (data == null) return 0;
         double spent = Math.min(data.energy, amount);
         data.energy -= spent;
-        sync(entity);
         return spent;
     }
 
@@ -77,7 +73,6 @@ public final class ArcaneEnergy {
         double restored = Math.min(amount, max - data.energy);
         if (restored <= 0) return 0;
         data.energy += restored;
-        sync(entity);
         return restored;
     }
 
@@ -85,7 +80,6 @@ public final class ArcaneEnergy {
     public static void setCurrent(LivingEntity entity, double value) {
         EnergyData data = DATA.computeIfAbsent(entity.getUUID(), k -> new EnergyData());
         data.energy = Math.max(0.0D, Math.min(max(entity), value));
-        sync(entity);
     }
 
     /** 每 tick 回能。由服务器 tick 事件调用。 */
@@ -101,29 +95,21 @@ public final class ArcaneEnergy {
         data.energy = Math.min(m, data.energy + regen);
     }
 
-    /** 登录/重生时从 NBT 恢复。 */
-    public static void load(LivingEntity entity, CompoundTag tag) {
-        double val = tag.getDouble("arcane_energy");
-        if (val > 0) {
-            DATA.computeIfAbsent(entity.getUUID(), k -> new EnergyData()).energy = val;
-        }
-    }
-
-    /** 保存到 NBT。 */
-    public static void save(LivingEntity entity, CompoundTag tag) {
-        EnergyData data = DATA.get(entity.getUUID());
-        if (data != null) {
-            tag.putDouble("arcane_energy", data.energy);
-        }
-    }
-
-    /** 清理(登出/死亡)。 */
+    /** 清理(登出/死亡/重生迁移)。 */
     public static void remove(UUID uuid) {
         DATA.remove(uuid);
     }
 
-    private static void sync(LivingEntity entity) {
-        // 未来:在这里发同步包给客户端
+    /** 把旧实体的当前值迁移给同 UUID 的新实体：先读内存值，旧槽删除，新槽写入。 */
+    public static void migrate(LivingEntity original, LivingEntity replacement) {
+        if (original == null || replacement == null) {
+            return;
+        }
+        double value = current(original);
+        remove(original.getUUID());
+        if (value > 0) {
+            setCurrent(replacement, value);
+        }
     }
 
     private static class EnergyData {
