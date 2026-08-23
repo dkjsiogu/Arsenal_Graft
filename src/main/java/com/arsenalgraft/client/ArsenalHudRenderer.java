@@ -46,6 +46,8 @@ public class ArsenalHudRenderer {
     private static long lastCacheUpdate = -100;
     private static double cachedArcaneCurrent = -1;
     private static double cachedArcaneMax = 0;
+    private static double cachedAetherCurrent = -1;
+    private static double cachedAetherMax = 0;
 
     private record VoidAspectHudEntry(@Nullable ResourceLocation spellId, ItemStack bookStack, boolean ready,
                                       int bookIndex, int spellIndex, VoidAspectColorLoader.Color color) {}
@@ -59,12 +61,20 @@ public class ArsenalHudRenderer {
         lastCacheUpdate = -100;
         cachedArcaneCurrent = -1;
         cachedArcaneMax = 0;
+        cachedAetherCurrent = -1;
+        cachedAetherMax = 0;
     }
 
     /** 客户端收到魔能同步包后写入 HUD 缓存。 */
     public static void acceptArcaneEnergy(double current, double max) {
         cachedArcaneCurrent = current;
         cachedArcaneMax = Math.max(0, max);
+    }
+
+    /** 客户端收到以太相能量同步包后写入 HUD 缓存。 */
+    public static void acceptAetherPhaseEnergy(double current, double max) {
+        cachedAetherCurrent = current;
+        cachedAetherMax = Math.max(0, max);
     }
 
     @SubscribeEvent
@@ -155,6 +165,7 @@ public class ArsenalHudRenderer {
         renderVoidAspectLine(graphics, mc, y + 39);
         renderSkillLines(graphics, mc, y + 50);
         renderVoidAspectBook(graphics, y);
+        renderAetherPhaseMarker(graphics, mc, y + 28);
     }
 
     /** 技能槽:在 HUD 底部显示已绑定技能的小图标（无绑定则留空）。 */
@@ -196,6 +207,19 @@ public class ArsenalHudRenderer {
         String text = Component.translatable("gui.arsenalgraft.hud_arcane_energy",
                 Math.round(cachedArcaneCurrent), Math.round(cachedArcaneMax)).getString();
         graphics.drawString(mc.font, text, HUD_X + 6, y, ArsenalScreenStyle.OK, false);
+    }
+
+    
+
+    /** 以太相能量紧凑标记:与魔能同行右侧显示,避免 HUD 增高撞 Rift 布局。 */
+    private static void renderAetherPhaseMarker(GuiGraphics graphics, Minecraft mc, int y) {
+        if (cachedAetherCurrent < 0 || cachedAetherMax <= 0) {
+            return;
+        }
+        String text = Component.translatable("gui.arsenalgraft.hud_aether_phase_marker",
+                Math.round(cachedAetherCurrent), Math.round(cachedAetherMax)).getString();
+        int x = HUD_X + 6 + 44;
+        graphics.drawString(mc.font, text, x, y, ArsenalScreenStyle.OK, false);
     }
 
     private static void renderVoidAspectLine(GuiGraphics graphics, Minecraft mc, int y) {

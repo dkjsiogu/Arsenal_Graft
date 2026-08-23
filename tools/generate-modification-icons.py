@@ -1296,6 +1296,37 @@ def draw_cascade_lens(g):
     chevron_right(g, 9, 3, 3, MAGIC["energy"])
 
 
+# ---- 机械:aether_phase_engine 以太相引擎(INTERNAL:六边形能量核心 + 无限环) ----
+def draw_aether_phase_engine(g):
+    fill_rect(g, 2, 4, 12, 8, MECH["body"])  # 引擎底座
+    fill_rect(g, 3, 5, 10, 6, MECH["deep"])
+    draw_line(g, 1, 5, 4, 2, MECH["energy"]) # 左侧能量脊
+    draw_line(g, 4, 2, 8, 2, MECH["energy"])
+    draw_line(g, 8, 2, 12, 5, MECH["energy"])
+    draw_line(g, 12, 5, 15, 5, MECH["energy"])
+    draw_line(g, 1, 11, 4, 14, MECH["energy"])
+    draw_line(g, 4, 14, 8, 14, MECH["energy"])
+    draw_line(g, 8, 14, 12, 11, MECH["energy"])
+    draw_line(g, 12, 11, 15, 11, MECH["energy"])
+    fill_circle(g, 8, 8, 3, MECH["accent"])  # 中央反应芯
+    fill_circle(g, 8, 8, 1, MECH["energy"])
+    px(g, 8, 5, MECH["accent"]), px(g, 8, 11, MECH["accent"])
+    px(g, 5, 8, MECH["accent"]), px(g, 11, 8, MECH["accent"])
+
+
+# ---- 机械:aether_phase_time_field 以太相·时间缓滞(INTERNAL:时钟核心 + 散开波纹) ----
+def draw_aether_phase_time_field(g):
+    fill_circle(g, 8, 8, 5, MECH["body"])  # 时钟外环
+    fill_circle(g, 8, 8, 3, MECH["deep"])
+    px(g, 8, 8, MECH["accent"])
+    draw_line(g, 8, 8, 8, 5, MECH["energy"])  # 时针
+    draw_line(g, 8, 8, 11, 8, MECH["energy"])  # 分针
+    px(g, 8, 8, MECH["accent"])
+    ring_circle(g, 8, 8, 7, MECH["energy"])  # 外扩时间波纹
+    px(g, 1, 8, MECH["accent"]), px(g, 15, 8, MECH["accent"])
+    px(g, 4, 13, MECH["accent"]), px(g, 12, 13, MECH["accent"])
+
+
 # ---- 机械:overcharge_accumulator 过充蓄能堆(INTERNAL:罐腔 + 液位 + 满溢爆发) ----
 def draw_overcharge_accumulator(g):
     fill_rect(g, 3, 3, 10, 10, MECH["body"])
@@ -1595,6 +1626,8 @@ DRAWS = {
     "mountain_compress": draw_mountain_compress,
     "mountain_deploy": draw_mountain_deploy,
     "subdermal_pressure_membrane": draw_subdermal_pressure_membrane,
+    "aether_phase_engine": draw_aether_phase_engine,
+    "aether_phase_time_field": draw_aether_phase_time_field,
     "spell_feedback_loop": draw_spell_feedback_loop,
     "spell_thief": draw_spell_thief,
     "mana_overload": draw_mana_overload,

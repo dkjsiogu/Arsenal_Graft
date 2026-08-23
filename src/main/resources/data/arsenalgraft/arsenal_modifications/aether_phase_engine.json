@@ -1,0 +1,38 @@
+{
+  "_comment": "以太相引擎:机械侧能量核心。当前无限输出能量,后续由经济设计接管。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 6,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 2
+    },
+    {
+      "item": "minecraft:lightning_rod",
+      "count": 1
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "endgame",
+    "role": "support",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": [
+      "stored_impact",
+      "attack_request"
+    ],
+    "outputs": [
+      "heat"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "aether"
+  ],
+  "rules": []
+}

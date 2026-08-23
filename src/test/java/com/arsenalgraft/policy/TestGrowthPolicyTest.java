@@ -74,6 +74,7 @@ class TestGrowthPolicyTest {
     // =====================================================================
 
     static final Set<String> REGISTERED_CLASSES = Set.of(
+            "AetherPhaseTimeFieldTest",
             "ArsenalCapabilitiesRespawnTest",
             "ArsenalHudRendererTest",
             "AttributeComponentTest",

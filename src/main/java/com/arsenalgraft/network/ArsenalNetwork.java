@@ -204,6 +204,20 @@ public class ArsenalNetwork {
                 SyncArcaneEnergyPacket::handle
         );
 
+        // 以太相能量当前值同步(服务端 → 客户端):HUD 显示用。
+        registrar.playToClient(
+                SyncAetherPhaseEnergyPacket.TYPE,
+                SyncAetherPhaseEnergyPacket.STREAM_CODEC,
+                SyncAetherPhaseEnergyPacket::handle
+        );
+
+        // 以太相时间场状态同步(服务端 → 客户端):让附近玩家看到时间领域。
+        registrar.playToClient(
+                SyncAetherPhaseFieldPacket.TYPE,
+                SyncAetherPhaseFieldPacket.STREAM_CODEC,
+                SyncAetherPhaseFieldPacket::handle
+        );
+
         // 注册武器挥舞动画包（服务端→客户端）
         registrar.playToClient(
                 WeaponSwingPacket.TYPE,

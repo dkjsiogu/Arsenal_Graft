@@ -64,6 +64,14 @@ public final class ClientPacketBridge {
         invoke("handleSyncArcaneEnergy", SyncArcaneEnergyPacket.class, packet);
     }
 
+    public static void handleSyncAetherPhaseEnergy(SyncAetherPhaseEnergyPacket packet) {
+        invoke("handleSyncAetherPhaseEnergy", SyncAetherPhaseEnergyPacket.class, packet);
+    }
+
+    public static void handleSyncAetherPhaseField(SyncAetherPhaseFieldPacket packet) {
+        invoke("handleSyncAetherPhaseField", SyncAetherPhaseFieldPacket.class, packet);
+    }
+
     private static <T> void invoke(String methodName, Class<T> packetType, T packet) {
         if (FMLEnvironment.dist != Dist.CLIENT) {
             return;

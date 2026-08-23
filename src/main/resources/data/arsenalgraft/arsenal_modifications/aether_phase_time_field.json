@@ -1,0 +1,44 @@
+{
+  "_comment": "以太相·时间缓滞领域:以玩家为中心的时间场——越靠近玩家,一切时间越慢。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 8,
+  "requirements": [
+    {
+      "item": "minecraft:netherite_ingot",
+      "count": 2
+    },
+    {
+      "item": "minecraft:clock",
+      "count": 1
+    },
+    {
+      "item": "minecraft:sculk",
+      "count": 2
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "endgame",
+    "role": "actuator",
+    "resources": {
+      "structural_load": 3,
+      "neural_capacity": 2
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": [
+      "stored_impact",
+      "heat"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "kinetic",
+    "aether",
+    "mobility"
+  ],
+  "rules": []
+}

@@ -120,6 +120,16 @@ public final class ClientPayloadHandlers {
         com.arsenalgraft.client.ArsenalHudRenderer.acceptArcaneEnergy(packet.current(), packet.max());
     }
 
+    /** 以太相能量当前值 → HUD 缓存。 */
+    public static void handleSyncAetherPhaseEnergy(com.arsenalgraft.network.SyncAetherPhaseEnergyPacket packet) {
+        com.arsenalgraft.client.ArsenalHudRenderer.acceptAetherPhaseEnergy(packet.current(), packet.max());
+    }
+
+    /** 以太相时间场状态 → 客户端领域缓存。 */
+    public static void handleSyncAetherPhaseField(com.arsenalgraft.network.SyncAetherPhaseFieldPacket packet) {
+        com.arsenalgraft.client.chrono.AetherPhaseClientField.accept(packet);
+    }
+
     /** 身体压力信号快照 → 更新客户端压力缓存,驱动身体特效。 */
     public static void handleSyncBodyPressure(com.arsenalgraft.network.SyncBodyPressurePacket packet) {
         com.arsenalgraft.client.ClientBodyPressureState.accept(packet);
