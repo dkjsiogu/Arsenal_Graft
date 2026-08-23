@@ -4,6 +4,7 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
@@ -39,6 +40,8 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -139,6 +142,12 @@ public final class VoidAspectAutoShot {
     private static UUID serverCopperLampSlotId = null;
     private static Integer originalClientMaxModifications = null;
     private static Integer originalServerMaxModifications = null;
+    private static CompoundTag clientModificationSnapshot = null;
+    private static CompoundTag serverModificationSnapshot = null;
+    private static final ResourceLocation VALIDATION_HEAD_EXPANDER =
+            ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "validation_head_expander");
+    private static UUID clientHeadExpanderSlotId = null;
+    private static UUID serverHeadExpanderSlotId = null;
     private static final List<UUID> clientDefenseSlotIds = new ArrayList<>();
     private static final List<UUID> serverDefenseSlotIds = new ArrayList<>();
     private static List<ItemStack> clientInventorySnapshot = null;
@@ -205,6 +214,7 @@ public final class VoidAspectAutoShot {
             }
             ticks++;
             if (ticks == 5) {
+                prepareCleanValidationState(mc);
                 ensurePreviewVoidAspect(mc);
                 ensurePreviewEchoChamber(mc);
                 ensurePreviewMagicTargeting(mc);
@@ -439,6 +449,113 @@ public final class VoidAspectAutoShot {
         } catch (RuntimeException e) {
             abort(mc, e.getMessage());
             throw e;
+        }
+    }
+
+    /**
+     * 验证前把客户端/服务端玩家已装改造整体快照并清空,避免残留的 HEAD/INTERNAL 改造占满
+     * 槽位容量,导致回响腔/索敌芯片/战斗芯片等临时验证件静默装失败。
+     * 再安装一个运行时 INTERNAL 模板(expandsSlots HEAD +5),保证验证期 HEAD 槽够装
+     * 回响腔/索敌/稳定器/中继等多头改造。验证结束后由 {@link #restorePreparedModsSnapshot} 恢复。
+     */
+    private static void prepareCleanValidationState(Minecraft mc) {
+        if (mc.player == null || clientModificationSnapshot != null) {
+            return;
+        }
+        PlayerModificationData clientData = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        if (mc.getSingleplayerServer() != null) {
+            HolderLookup.Provider provider = mc.level.registryAccess();
+            clientModificationSnapshot = clientData.serializeNBT(provider);
+            ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+            if (serverPlayer != null) {
+                serverModificationSnapshot = serverPlayer.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                        .serializeNBT(provider);
+                serverPlayer.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                        .clearAllModifications(serverPlayer);
+            }
+            clientData.clearAllModifications(mc.player);
+            RegisterHeadExpander expander = registerHeadExpander();
+            clientHeadExpanderSlotId = installHeadExpander(mc.player, clientData, expander);
+            if (serverPlayer != null) {
+                serverHeadExpanderSlotId = installHeadExpander(serverPlayer,
+                        serverPlayer.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA), expander);
+            }
+            ArsenalGraft.LOGGER.info("[voidAspectAutoShot] cleared player modifications and installed "
+                    + "temporary HEAD expander for clean validation state");
+        }
+    }
+
+    /** 运行时注册一个 INTERNAL 槽位、扩 HEAD +5 的验证用模板(不落发行物或数据包)。 */
+    private static RegisterHeadExpander registerHeadExpander() {
+        if (ModificationRegistry.getTemplate(VALIDATION_HEAD_EXPANDER) == null) {
+            ModificationTemplate template = ModificationTemplate.builder(VALIDATION_HEAD_EXPANDER)
+                    .displayName("validation head expander")
+                    .slotType(SlotType.INTERNAL)
+                    .chipCost(0)
+                    .maxInstallCount(1)
+                    .expandsSlot(SlotType.HEAD, 5)
+                    .build();
+            ModificationRegistry.registerTemplate(template);
+        }
+        return new RegisterHeadExpander();
+    }
+
+    private record RegisterHeadExpander() {}
+
+    @Nullable
+    private static UUID installHeadExpander(Player player, PlayerModificationData data, RegisterHeadExpander expander) {
+        ModificationTemplate template = ModificationRegistry.getTemplate(VALIDATION_HEAD_EXPANDER);
+        if (template == null) {
+            return null;
+        }
+        InstalledModification installed = data.installModification(template);
+        if (installed == null) {
+            ArsenalGraft.LOGGER.warn("[voidAspectAutoShot] failed to install HEAD expander on {}",
+                    player.getName().getString());
+            return null;
+        }
+        return installed.getSlotId();
+    }
+
+    private static void restorePreparedModsSnapshot(Minecraft mc) {
+        if (mc.player == null) {
+            return;
+        }
+        HolderLookup.Provider provider = mc.level != null ? mc.level.registryAccess() : null;
+        if (provider == null) {
+            return;
+        }
+        if (clientModificationSnapshot != null) {
+            // 恢复快照会覆盖当前所有临时改造;HEAD expander 是临时模板,随快照一起被清掉。
+            mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                    .deserializeNBT(provider, clientModificationSnapshot);
+            clientModificationSnapshot = null;
+            clientHeadExpanderSlotId = null;
+        } else if (clientHeadExpanderSlotId != null) {
+            mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                    .uninstallModification(clientHeadExpanderSlotId);
+            clientHeadExpanderSlotId = null;
+        }
+        if (serverModificationSnapshot != null && mc.getSingleplayerServer() != null) {
+            ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+            if (serverPlayer != null) {
+                serverPlayer.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                        .deserializeNBT(provider, serverModificationSnapshot);
+                PacketDistributor.sendToPlayer(serverPlayer,
+                        SyncModificationDataPacket.fromPlayer(serverPlayer));
+            }
+            serverModificationSnapshot = null;
+            serverHeadExpanderSlotId = null;
+        } else if (serverHeadExpanderSlotId != null && mc.getSingleplayerServer() != null) {
+            ServerPlayer serverPlayer = mc.getSingleplayerServer().getPlayerList().getPlayer(mc.player.getUUID());
+            if (serverPlayer != null) {
+                serverPlayer.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                        .uninstallModification(serverHeadExpanderSlotId);
+            }
+            serverHeadExpanderSlotId = null;
+        }
+        if (ModificationRegistry.getTemplate(VALIDATION_HEAD_EXPANDER) != null) {
+            ModificationRegistry.unregisterTemplate(VALIDATION_HEAD_EXPANDER);
         }
     }
 
@@ -1768,6 +1885,7 @@ public final class VoidAspectAutoShot {
     private static void cleanupPreviewArtifacts(Minecraft mc) {
         if (mc.player != null) {
             restoreClientHost(mc.player);
+            restorePreparedModsSnapshot(mc);
             restoreInventorySnapshot(findTarget(mc), clientInventorySnapshot);
             if (clientPreviewSlotId != null) {
                 PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
