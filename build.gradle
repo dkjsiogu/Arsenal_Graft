@@ -107,6 +107,8 @@ neoForge {
                     System.getProperty('arsenalgraft.configAutoShot', 'false')
             systemProperty 'arsenalgraft.arcaneAutoShot',
                     System.getProperty('arsenalgraft.arcaneAutoShot', 'false')
+            systemProperty 'arsenalgraft.aetherPhaseAutoShot',
+                    System.getProperty('arsenalgraft.aetherPhaseAutoShot', 'false')
             systemProperty 'arsenalgraft.voidAspectAutoShot',
                     System.getProperty('arsenalgraft.voidAspectAutoShot', 'false')
             systemProperty 'arsenalgraft.riftAutoShot',

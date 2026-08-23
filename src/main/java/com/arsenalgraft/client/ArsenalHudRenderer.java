@@ -209,7 +209,6 @@ public class ArsenalHudRenderer {
         graphics.drawString(mc.font, text, HUD_X + 6, y, ArsenalScreenStyle.OK, false);
     }
 
-    
 
     /** 以太相能量紧凑标记:与魔能同行右侧显示,避免 HUD 增高撞 Rift 布局。 */
     private static void renderAetherPhaseMarker(GuiGraphics graphics, Minecraft mc, int y) {
