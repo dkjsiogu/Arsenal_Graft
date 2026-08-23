@@ -34,7 +34,7 @@ public class ArsenalHudRenderer {
     // 公开为布局单一来源:RiftHudLayoutValidation 直接引用,避免两份坐标漂移。
     public static final int HUD_X = 10;
     public static final int HUD_W = 92;
-    public static final int HUD_H = 48;
+    public static final int HUD_H = 60;
     private static final int CENTER_SAFE_W = 340;
     private static final int BOTTOM_MARGIN = 22;
 
@@ -153,7 +153,29 @@ public class ArsenalHudRenderer {
         renderActiveModIcons(graphics, y);
         renderArcaneEnergyLine(graphics, mc, y + 28);
         renderVoidAspectLine(graphics, mc, y + 39);
+        renderSkillLines(graphics, mc, y + 50);
         renderVoidAspectBook(graphics, y);
+    }
+
+    /** 技能槽:在 HUD 底部显示已绑定技能的小图标（无绑定则留空）。 */
+    private static void renderSkillLines(GuiGraphics graphics, Minecraft mc, int y) {
+        if (mc.player == null) {
+            return;
+        }
+        PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        int x = HUD_X + 6;
+        for (int slot = 0; slot < PlayerModificationData.SKILL_LOADOUT_SIZE; slot++) {
+            ResourceLocation skill = data.getSkillLoadout(slot);
+            if (skill == null) {
+                continue;
+            }
+            if (!com.arsenalgraft.client.gui.SkillIcons.draw(graphics, skill, x, y - 1, 10)) {
+                graphics.drawString(mc.font,
+                        Component.translatable("skill." + skill.getNamespace() + "." + skill.getPath()),
+                        x, y, ArsenalScreenStyle.TEXT_DIM, false);
+            }
+            x += 12;
+        }
     }
 
     /** 已激活改造的紧凑图标行(最多 5 枚,10px),让 HUD 一眼能认出装了哪些身体件。 */
