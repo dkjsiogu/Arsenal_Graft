@@ -1,0 +1,110 @@
+{
+  "_comment": "热能锅炉核心:抽取以太相功率烧成蒸汽。转化有热力学代价——每单位蒸汽都伴随废热,散热不足会把结构压力顶上去。",
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 4,
+  "requirements": [
+    {
+      "item": "minecraft:blast_furnace",
+      "count": 1
+    },
+    {
+      "item": "minecraft:copper_block",
+      "count": 4
+    }
+  ],
+  "requiresAxiomCore": false,
+  "body": {
+    "route": "mechanical",
+    "stage": "mid",
+    "role": "converter",
+    "resources": {
+      "structural_load": 2
+    },
+    "listens": [
+      "aether_power"
+    ],
+    "outputs": [
+      "steam_charge",
+      "heat"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "mechanical",
+    "converter",
+    "steam",
+    "aether"
+  ],
+  "rules": [
+    {
+      "_comment": "取电优先级 -20:废热居中(1.2)。缺省会退化成按模板 id 的字母序取电,那是意外不是设计——供电不足时谁先取、谁挨饿必须可解释。 容量上限见 if 条件:储备满了就停机——衰减是每 tick 减定值,对连续产出拦不住发散。 过热 80.0 停机:阈值要留出能同时容纳多台转化器的余量,太紧会退化成'最低热的那台独吞热预算、其余饿死'(实测 30 时锅炉恒为 0)。 产热 0.4/tick,与 heat 的全局衰减 0.25/tick 一起决定无散热时的稳态占空比。",
+      "priority": -20,
+      "when": {
+        "tick": "hub"
+      },
+      "if": {
+        "all": [
+          {
+            "signal": "aether_power",
+            ">=": 4.0
+          },
+          {
+            "signal": "steam_charge",
+            "<": 40.0
+          },
+          {
+            "signal": "heat",
+            "<": 80.0
+          }
+        ]
+      },
+      "then": [
+        {
+          "consume_signal": {
+            "signal": "aether_power",
+            "amount": 4.0
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "steam_charge",
+            "amount": 3.0,
+            "source": "thermal_boiler_core"
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "heat",
+            "amount": 0.4,
+            "source": "thermal_boiler_core"
+          }
+        }
+      ]
+    }
+  ],
+  "levelable": {
+    "maxLevel": 3,
+    "growth": 1.35,
+    "upgrades": [
+      {
+        "level": 2,
+        "requirements": [
+          {
+            "item": "minecraft:copper_block",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "requirements": [
+          {
+            "item": "minecraft:netherite_scrap",
+            "count": 2
+          }
+        ]
+      }
+    ]
+  }
+}

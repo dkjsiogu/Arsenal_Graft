@@ -63,6 +63,10 @@ class BehaviorMigrationDebtTest {
             "MoveEvent",             // 位移采样器:读玩家真实移动
             "ThreatPredictionSense", // 威胁预测:扫描在飞弹射物
             "GripStateSense",        // 握持状态:读物品栏
+            "AetherPhaseEngine",     // 机械动力链源头:读已装引擎的**等级**换算输出功率。
+                                     // 规则语言没有"读某个已装改造的等级"这个值表达式,
+                                     // 与 GripStateSense 读物品栏同类——桥接能力层状态到黑板。
+                                     // 若日后补上 {"modification_level": "<id>"} 表达式,这条可迁成数据规则。
             "CombatStanceSense",     // 战斗姿态:读玩家战斗状态
             "InstalledLoadSense",    // 安装负荷:从已装模板算压力基线
             "PhantomLimbLoom",       // 幻肢织机:实体/物品交互

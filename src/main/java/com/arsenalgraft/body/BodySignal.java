@@ -26,6 +26,19 @@ public enum BodySignal {
     ENVIRONMENT_ANCHOR("environment_anchor", BodySignalCategory.GOVERNOR, BodySignalLifecycle.STATE),
     LYMPH_BUFFER("lymph_buffer", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
     SEALED_TERRAIN("sealed_terrain", BodySignalCategory.GOVERNOR, BodySignalLifecycle.STATE),
+
+    // ── 机械动力链 ────────────────────────────────────────────────────────────
+    // 以太相引擎是永动机:能量池无限,但瞬时**功率**有限。机械路线的成长轴就是
+    // 抬高根部流量,再由 converter 类改造把它转成各种中间形态去驱动终端改造。
+    //
+    // aether_power 是**流量**不是储量,所以用 STATE:每 tick 由引擎覆盖写成当前输出功率,
+    // 本 tick 没被转化器取走的部分自然蒸发——这正是"无限能量 ≠ 无限功率"的语义。
+    // 三种中间形态则是 RESERVOIR + DECAYING_STATE:可囤积、会缓慢泄漏,囤多了也存不住。
+    AETHER_POWER("aether_power", BodySignalCategory.RESERVOIR, BodySignalLifecycle.STATE),
+    STEAM_CHARGE("steam_charge", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
+    HYDRAULIC_PRESSURE("hydraulic_pressure", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
+    CAPACITOR_CHARGE("capacitor_charge", BodySignalCategory.RESERVOIR, BodySignalLifecycle.DECAYING_STATE),
+
     ECHO_TRACE("echo_trace", BodySignalCategory.SENSE, BodySignalLifecycle.DECAYING_STATE),
     STRUCTURE_MEMORY("structure_memory", BodySignalCategory.SENSE, BodySignalLifecycle.STATE),
     SPELL_SIGNATURE("spell_signature", BodySignalCategory.RESERVOIR, BodySignalLifecycle.STATE),

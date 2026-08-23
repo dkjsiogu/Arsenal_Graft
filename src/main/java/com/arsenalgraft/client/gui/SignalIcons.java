@@ -91,6 +91,11 @@ public final class SignalIcons {
             case TIDAL_FLOW -> "〰";
             case LYMPH_BUFFER -> "◒";
             case SEALED_TERRAIN -> "◈";
+            // 机械动力链:功率是源头(齿轮),三种中间形态各给一个形态直觉的符号。
+            case AETHER_POWER -> "⚙";
+            case STEAM_CHARGE -> "☁";
+            case HYDRAULIC_PRESSURE -> "⬢";
+            case CAPACITOR_CHARGE -> "⏦";
             case ECHO_TRACE -> "⌬";
             case STRUCTURE_MEMORY -> "≋";
             case GRUDGE -> "♨";

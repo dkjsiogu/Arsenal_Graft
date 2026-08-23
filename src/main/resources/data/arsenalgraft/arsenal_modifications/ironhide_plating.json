@@ -18,7 +18,8 @@
       "structural_load": 2
     },
     "listens": [
-      "incoming_attack"
+      "incoming_attack",
+      "hydraulic_pressure"
     ]
   },
   "components": [
@@ -53,13 +54,41 @@
               "value": {
                 "sub": [
                   1,
-                  { "mul": [ { "self": "armor" }, 0.004 ] }
+                  {
+                    "mul": [
+                      {
+                        "self": "armor"
+                      },
+                      0.004
+                    ]
+                  }
                 ]
               },
               "min": 0.82,
               "max": 1
             }
           }
+        }
+      ]
+    },
+    {
+      "_comment": "液压驱动:有液压储备时烧掉抵消一部分承伤——机械动力链的防护分支终端。",
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "signal": "hydraulic_pressure",
+        ">=": 2.0
+      },
+      "then": [
+        {
+          "consume_signal": {
+            "signal": "hydraulic_pressure",
+            "amount": 2.0
+          }
+        },
+        {
+          "multiply_event": 0.78
         }
       ]
     }

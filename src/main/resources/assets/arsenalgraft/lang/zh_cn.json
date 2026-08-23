@@ -749,5 +749,15 @@
   "modification.arsenalgraft.mana_overload.desc": "奥压每点放大 1% 施法强度(上限 3×)。高压力高回报。",
   "modification.arsenalgraft.arcane_shield": "奥术护盾",
   "modification.arsenalgraft.arcane_shield.desc": "每 2000 魔力减免 1% 承伤(上限 90% 减免)。有蓝就是有命。",
-  "elite.arsenalgraft.name": "精英 %s %s"
+  "elite.arsenalgraft.name": "精英 %s %s",
+  "body_signal.arsenalgraft.aether_power": "以太相功率",
+  "body_signal.arsenalgraft.steam_charge": "蒸汽压",
+  "body_signal.arsenalgraft.hydraulic_pressure": "液压",
+  "body_signal.arsenalgraft.capacitor_charge": "电容电荷",
+  "modification.arsenalgraft.thermal_boiler_core": "热能锅炉核心",
+  "modification.arsenalgraft.thermal_boiler_core.desc": "把以太相功率烧成蒸汽压;转化伴随废热,散热不足会顶高结构压力",
+  "modification.arsenalgraft.hydraulic_compressor": "液压压缩机",
+  "modification.arsenalgraft.hydraulic_compressor.desc": "把以太相功率压成液压储备,驱动防护与结构类改造;保压好但废热集中",
+  "modification.arsenalgraft.arc_capacitor_bank": "电弧电容组",
+  "modification.arsenalgraft.arc_capacitor_bank.desc": "把以太相功率充进电容,驱动感知与精密类改造;废热最低但电荷泄漏最快"
 }

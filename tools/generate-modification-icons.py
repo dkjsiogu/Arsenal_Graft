@@ -1565,6 +1565,51 @@ def draw_subdermal_pressure_membrane(g):
 # =========================================================
 # 注册表:模板 id → 绘制函数
 # =========================================================
+# ---- 机械动力链:thermal_boiler_core 热能锅炉核心(converter:锅炉腔 + 上升蒸汽) ----
+def draw_thermal_boiler_core(g):
+    # 锅炉本体:厚壁罐 + 底部火口,顶上冒蒸汽——一眼读出"烧出蒸汽"。
+    fill_rect(g, 4, 6, 8, 8, MECH["body"])
+    fill_rect(g, 5, 7, 6, 6, MECH["deep"])
+    px(g, 4, 6, T), px(g, 11, 6, T), px(g, 4, 13, T), px(g, 11, 13, T)
+    fill_rect(g, 5, 11, 6, 2, MECH["energy"])
+    fill_rect(g, 6, 12, 4, 1, GOLD)
+    fill_rect(g, 5, 7, 6, 1, MECH_LIT)
+    # 蒸汽:两股错开的团絮,别画成直线否则读成天线。
+    px(g, 6, 4, WHITE), px(g, 7, 3, WHITE), px(g, 6, 2, WHITE)
+    px(g, 9, 4, MECH_LIT), px(g, 10, 3, WHITE), px(g, 9, 2, MECH_LIT)
+    px(g, 8, 5, WHITE)
+
+
+# ---- 机械动力链:hydraulic_compressor 液压压缩机(converter:活塞 + 受压腔) ----
+def draw_hydraulic_compressor(g):
+    # 活塞杆自上而下压进腔体,腔体两侧鼓出——"压缩"靠形态而不是靠符号。
+    fill_rect(g, 7, 1, 2, 5, MECH_LIT)
+    fill_rect(g, 5, 5, 6, 2, MECH["body"])
+    fill_rect(g, 3, 8, 10, 6, MECH["body"])
+    fill_rect(g, 4, 9, 8, 4, MECH["deep"])
+    px(g, 3, 8, T), px(g, 12, 8, T), px(g, 3, 13, T), px(g, 12, 13, T)
+    fill_rect(g, 4, 11, 8, 2, MAGIC["accent"])
+    fill_rect(g, 4, 11, 8, 1, MAGIC["energy"])
+    px(g, 2, 10, MECH["body"]), px(g, 13, 10, MECH["body"])
+    px(g, 7, 5, GOLD)
+
+
+# ---- 机械动力链:arc_capacitor_bank 电弧电容组(converter:双极板 + 弧光) ----
+def draw_arc_capacitor_bank(g):
+    # 两片极板夹一道电弧:电容最直白的画法,且与锅炉/活塞的剪影完全不撞。
+    fill_rect(g, 2, 3, 3, 10, MECH["body"])
+    fill_rect(g, 11, 3, 3, 10, MECH["body"])
+    fill_rect(g, 3, 4, 1, 8, MECH_LIT)
+    fill_rect(g, 12, 4, 1, 8, MECH["deep"])
+    # 锯齿弧光:中间三段折线,颜色用魔能蓝白档表示"电"。
+    draw_line(g, 6, 4, 8, 7, MAGIC["energy"])
+    draw_line(g, 8, 7, 6, 9, MAGIC["accent"])
+    draw_line(g, 6, 9, 9, 12, MAGIC["energy"])
+    px(g, 7, 6, WHITE), px(g, 7, 10, WHITE)
+    px(g, 2, 3, T), px(g, 4, 3, T), px(g, 11, 3, T), px(g, 13, 3, T)
+    px(g, 2, 12, T), px(g, 4, 12, T), px(g, 11, 12, T), px(g, 13, 12, T)
+
+
 DRAWS = {
     "amplifier_chamber": draw_amplifier_chamber,
     "arcane_amplifier": draw_arcane_amplifier,
@@ -1658,6 +1703,9 @@ DRAWS = {
     "arcane_attack_bridge": draw_arcane_attack_bridge,
     "arcane_wings": draw_arcane_wings,
     "copper_whisker_array": draw_copper_whisker_array,
+    "thermal_boiler_core": draw_thermal_boiler_core,
+    "hydraulic_compressor": draw_hydraulic_compressor,
+    "arc_capacitor_bank": draw_arc_capacitor_bank,
     "mountain_compress": draw_mountain_compress,
     "mountain_deploy": draw_mountain_deploy,
     "subdermal_pressure_membrane": draw_subdermal_pressure_membrane,

@@ -749,5 +749,15 @@
   "modification.arsenalgraft.mana_overload.desc": "Each point of arcane pressure amplifies cast by 1% (cap 3x). High pressure, high reward.",
   "modification.arsenalgraft.arcane_shield": "Arcane Shield",
   "modification.arsenalgraft.arcane_shield.desc": "Each 2000 mana reduces incoming damage by 1% (cap 90% reduction). Mana is your shield.",
-  "elite.arsenalgraft.name": "Elite %s %s"
+  "elite.arsenalgraft.name": "Elite %s %s",
+  "body_signal.arsenalgraft.aether_power": "Aether Power",
+  "body_signal.arsenalgraft.steam_charge": "Steam Charge",
+  "body_signal.arsenalgraft.hydraulic_pressure": "Hydraulic Pressure",
+  "body_signal.arsenalgraft.capacitor_charge": "Capacitor Charge",
+  "modification.arsenalgraft.thermal_boiler_core": "Thermal Boiler Core",
+  "modification.arsenalgraft.thermal_boiler_core.desc": "Burns aether power into steam charge; conversion vents waste heat",
+  "modification.arsenalgraft.hydraulic_compressor": "Hydraulic Compressor",
+  "modification.arsenalgraft.hydraulic_compressor.desc": "Compresses aether power into hydraulic pressure for defensive grafts",
+  "modification.arsenalgraft.arc_capacitor_bank": "Arc Capacitor Bank",
+  "modification.arsenalgraft.arc_capacitor_bank.desc": "Charges aether power into capacitors for sensory and precision grafts"
 }

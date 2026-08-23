@@ -622,4 +622,52 @@ class TemplateAuditTest {
     private static Iterable<JsonElement> optionalArray(JsonObject object, String field) {
         return object.has(field) ? object.getAsJsonArray(field) : new JsonArray();
     }
+
+    /**
+     * 机械动力链:每一支转化器都必须为它产出的中间形态付出废热。
+     *
+     * <p>这是这条链的热力学红线。少了它,转化就是白嫖:功率进去、蒸汽出来、没有代价,
+     * 那么"装几支转化器"就不再是取舍,`cooling_module` 这类散热改造也失去存在理由。
+     * 用契约(listens aether_power + outputs heat)而不是模板名单来判定,
+     * 这样以后新加的转化器自动被这条规则管住。</p>
+     */
+    @Test
+    void everyPowerConverterVentsHeat() {
+        List<String> offenders = new ArrayList<>();
+        for (ModificationTemplate t : TemplateTestSupport.loadAllTemplates()) {
+            var profile = t.getBodyProfile();
+            if (!profile.listens().contains(BodySignal.AETHER_POWER)) {
+                continue;
+            }
+            if (!profile.outputs().contains(BodySignal.HEAT)) {
+                offenders.add(t.getId().getPath());
+            }
+        }
+        assertTrue(offenders.isEmpty(),
+                "这些改造抽取以太相功率却不排废热,违反动力链的热力学代价: " + offenders);
+    }
+
+    /**
+     * 机械动力链:抽功率的改造必须真的产出某种中间形态,不能把功率吞掉就没了。
+     *
+     * <p>{@code aether_power} 是流量不是储量,吞掉即蒸发。一个只吃不吐的改造在玩法上
+     * 等于"凭空削弱你的引擎",而且因为没有产出信号,涌现红线那条规则也管不到它。</p>
+     */
+    @Test
+    void everyPowerConverterProducesAnIntermediate() {
+        List<String> offenders = new ArrayList<>();
+        for (ModificationTemplate t : TemplateTestSupport.loadAllTemplates()) {
+            var profile = t.getBodyProfile();
+            if (!profile.listens().contains(BodySignal.AETHER_POWER)) {
+                continue;
+            }
+            boolean produces = profile.outputs().stream()
+                    .anyMatch(sig -> sig != BodySignal.HEAT && sig != BodySignal.AETHER_POWER);
+            if (!produces) {
+                offenders.add(t.getId().getPath());
+            }
+        }
+        assertTrue(offenders.isEmpty(),
+                "这些改造抽取以太相功率却不产出任何中间形态,等于凭空削弱引擎: " + offenders);
+    }
 }

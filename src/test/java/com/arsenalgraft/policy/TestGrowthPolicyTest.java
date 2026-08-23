@@ -79,6 +79,9 @@ class TestGrowthPolicyTest {
             // 器官,塞不进 TemplateAuditTest 之类的共享框架;倒数关系与钳位若回归,
             // 三层视觉会同时错且极难在实机里定位,故保留独立断言。
             "AetherPhaseSubjectiveTimeTest",
+            // 独立类理由:机械动力链的功率曲线标定点。"Lv3 带不动全部三支转化器、Lv4 能带动"
+            // 决定了前期是否需要在转化器之间取舍;这条标定漂移时玩法会悄悄消失而不报错。
+            "AetherPhaseEngineOutputTest",
             "AetherPhaseTimeFieldTest",
             "ArsenalCapabilitiesRespawnTest",
             "ArsenalHudRendererTest",

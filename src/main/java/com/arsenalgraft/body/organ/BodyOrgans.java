@@ -62,6 +62,8 @@ public final class BodyOrgans {
                 BodyOrganRegistry.register(new com.arsenalgraft.rule.RuleDrivenOrganBehavior(phase));
             }
         }
+        // 机械动力链源头:以太相引擎把当前输出功率写上黑板,供 HUB 相位的转化器取用。
+        BodyOrganRegistry.register(new AetherPhaseEngineBehavior());
         // 大威能器官:飞行/加速
         BodyOrganRegistry.register(new ArcaneWingsBehavior());
         BodyOrganRegistry.register(new ArcaneSprintBehavior());

@@ -25,7 +25,9 @@
       "structural_load": 3,
       "neural_capacity": 1
     },
-    "listens": [],
+    "listens": [
+      "steam_charge"
+    ],
     "outputs": [
       "kinetic_output",
       "heat"
@@ -36,5 +38,29 @@
     "kinetic",
     "economy",
     "multihit"
+  ],
+  "rules": [
+    {
+      "_comment": "蒸汽驱动:有蒸汽时烧掉换攻击乘区——机械动力链的力量分支终端。",
+      "when": {
+        "bus": "attack",
+        "role": "amplifier"
+      },
+      "if": {
+        "signal": "steam_charge",
+        ">=": 3.0
+      },
+      "then": [
+        {
+          "consume_signal": {
+            "signal": "steam_charge",
+            "amount": 3.0
+          }
+        },
+        {
+          "multiply_event": 1.35
+        }
+      ]
+    }
   ]
 }

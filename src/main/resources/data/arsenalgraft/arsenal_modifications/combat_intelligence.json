@@ -24,7 +24,8 @@
       "target_lock",
       "free_limb",
       "stored_impact",
-      "combat_stance"
+      "combat_stance",
+      "capacitor_charge"
     ],
     "outputs": [
       "attack_request",
@@ -58,5 +59,32 @@
   "tags": [
     "kinetic",
     "sensing"
+  ],
+  "rules": [
+    {
+      "_comment": "电容驱动:有电荷时烧掉强化目标锁定——机械动力链的感知分支终端,与时间场共用电容池。",
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "signal": "capacitor_charge",
+        ">=": 1.5
+      },
+      "then": [
+        {
+          "consume_signal": {
+            "signal": "capacitor_charge",
+            "amount": 1.5
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "threat_score",
+            "amount": 1.0,
+            "source": "combat_intelligence"
+          }
+        }
+      ]
+    }
   ]
 }

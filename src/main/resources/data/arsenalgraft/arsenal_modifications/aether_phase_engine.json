@@ -1,5 +1,5 @@
 {
-  "_comment": "以太相引擎:机械侧能量核心。当前无限输出能量,后续由经济设计接管。",
+  "_comment": "以太相引擎:机械侧能量核心。能量池无限,但瞬时输出功率有限——升级引擎抬高功率上限是机械路线的成长轴。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "chipCost": 6,
@@ -26,6 +26,7 @@
       "attack_request"
     ],
     "outputs": [
+      "aether_power",
       "heat"
     ]
   },
@@ -34,5 +35,63 @@
     "kinetic",
     "aether"
   ],
-  "rules": []
+  "rules": [],
+  "levelable": {
+    "maxLevel": 5,
+    "growth": 1.4,
+    "upgrades": [
+      {
+        "level": 2,
+        "requirements": [
+          {
+            "item": "minecraft:netherite_scrap",
+            "count": 2
+          },
+          {
+            "item": "minecraft:copper_block",
+            "count": 8
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "requirements": [
+          {
+            "item": "minecraft:netherite_ingot",
+            "count": 2
+          },
+          {
+            "item": "minecraft:amethyst_block",
+            "count": 4
+          }
+        ]
+      },
+      {
+        "level": 4,
+        "requirements": [
+          {
+            "item": "minecraft:netherite_ingot",
+            "count": 4
+          },
+          {
+            "item": "minecraft:echo_shard",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "level": 5,
+        "requirements": [
+          {
+            "item": "minecraft:netherite_block",
+            "count": 1
+          },
+          {
+            "item": "minecraft:nether_star",
+            "count": 1
+          }
+        ]
+      }
+    ]
+  }
 }

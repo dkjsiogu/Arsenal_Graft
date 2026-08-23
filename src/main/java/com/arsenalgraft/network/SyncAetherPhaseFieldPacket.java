@@ -29,11 +29,15 @@ public record SyncAetherPhaseFieldPacket(int playerId, double x, double y, doubl
 
     /** 从服务端领域状态生成同步包。 */
     public static SyncAetherPhaseFieldPacket fromServer(ServerPlayer player) {
+        // 发<b>实际生效</b>的半径/强度而不是默认值:引擎功率不足时领域会降效运行,
+        // 客户端的穹顶尺寸与残影强度必须跟着退,否则画面显示的是一个并不存在的完全体领域。
+        AetherPhaseTimeField field = AetherPhaseTimeFieldRuntime.effectiveField(player);
+        double radius = field != null ? field.radius() : AetherPhaseTimeFieldRuntime.DEFAULT_RADIUS;
+        double strength = field != null ? field.strength() : AetherPhaseTimeFieldRuntime.DEFAULT_STRENGTH;
         return new SyncAetherPhaseFieldPacket(
                 player.getId(),
                 player.getX(), player.getY(), player.getZ(),
-                AetherPhaseTimeFieldRuntime.DEFAULT_RADIUS,
-                AetherPhaseTimeFieldRuntime.DEFAULT_STRENGTH
+                radius, strength
         );
     }
 

@@ -20,6 +20,10 @@ public final class AetherPhaseAutoShot {
     private static final boolean ENABLED = Boolean.getBoolean("arsenalgraft.aetherPhaseAutoShot");
     private static final String ENGINE = "arsenalgraft:aether_phase_engine";
     private static final String FIELD = "arsenalgraft:aether_phase_time_field";
+    private static final String[] CONVERTERS = {
+            "arsenalgraft:arc_capacitor_bank",
+            "arsenalgraft:thermal_boiler_core",
+    };
     private static int ticks = -1;
     private static boolean granted = false;
     private static boolean summoned = false;
@@ -47,6 +51,16 @@ public final class AetherPhaseAutoShot {
                     + mc.player.getGameProfile().getName() + " " + ENGINE);
             mc.player.connection.sendCommand("arsenal grant "
                     + mc.player.getGameProfile().getName() + " " + FIELD);
+            // 动力链验收:装上电容转化器,时间场才有电可吃(它现在挂在链末,不再直连引擎)。
+            for (String conv : CONVERTERS) {
+                mc.player.connection.sendCommand("arsenal grant "
+                        + mc.player.getGameProfile().getName() + " " + conv);
+            }
+            // 把引擎升到 Lv4:低等级供不满整条链,截图会拍到降效后的领域。
+            for (int i = 0; i < 3; i++) {
+                mc.player.connection.sendCommand("arsenal upgrade "
+                        + mc.player.getGameProfile().getName() + " " + ENGINE);
+            }
             granted = true;
             ArsenalGraft.LOGGER.info("[aetherPhaseAutoShot] uninstall old + granted engine & field");
         }

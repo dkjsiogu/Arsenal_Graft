@@ -4,6 +4,9 @@
     "stored_impact": 0.25,
     "heat": 0.25,
     "arcane_pressure": 0.25,
-    "diagnostic_trace": 0.25
+    "diagnostic_trace": 0.25,
+    "steam_charge": 0.22,
+    "hydraulic_pressure": 0.1,
+    "capacitor_charge": 0.35
   }
 }
