@@ -35,6 +35,8 @@ import java.util.List;
 import java.util.Locale;
 
 /** 工坊:改造的单一浏览与安装入口,按路线分组。 */
+import com.arsenalgraft.client.gui.ModificationIcons;
+
 public class WorkshopPanel extends ArsenalPanel {
 
     private static final int LEFT_W = 150;
@@ -142,8 +144,9 @@ public class WorkshopPanel extends ArsenalPanel {
                             : s.requiresAxiomCore() ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.TEXT_DIM;
                     ArsenalScreenStyle.drawListRow(g, listX + 1, ry, listW - 2, ENTRY_H - 1, isSel, hov, statusColor);
                     boolean hasIcon = com.arsenalgraft.client.gui.ModificationIcons.draw(
-                            g, s.id(), listX + 2, ry + (ENTRY_H - 12) / 2, 12);
-                    int textX = hasIcon ? listX + 16 : listX + 6;
+                            g, s.id(), listX + 2, ry + (ENTRY_H - ModificationIcons.COMPACT) / 2,
+                            ModificationIcons.COMPACT);
+                    int textX = hasIcon ? listX + 12 : listX + 6;
                     String prefix = installed != null ? "* " : "";
                     g.drawString(font, prefix + ClientTextUtil.trimToWidth(font, s.name(), listW - (textX - listX) - 6),
                             textX, ry + 2, ArsenalScreenStyle.TEXT, false);

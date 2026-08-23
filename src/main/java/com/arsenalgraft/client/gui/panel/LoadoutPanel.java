@@ -19,6 +19,8 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.arsenalgraft.client.gui.ModificationIcons;
+
 public class LoadoutPanel extends ArsenalPanel {
 
     private static final int LEFT_W = 150;
@@ -128,8 +130,9 @@ public class LoadoutPanel extends ArsenalPanel {
                 ArsenalScreenStyle.drawListRow(g, listX + 1, ry, listW - 2, ENTRY_H - 1,
                         selected, hovered, statusColor);
                 boolean hasIcon = com.arsenalgraft.client.gui.SkillIcons.draw(
-                        g, skill, listX + 2, ry + (ENTRY_H - 12) / 2, 12);
-                int textX = hasIcon ? listX + 16 : listX + 7;
+                        g, skill, listX + 2, ry + (ENTRY_H - ModificationIcons.COMPACT) / 2,
+                        ModificationIcons.COMPACT);
+                int textX = hasIcon ? listX + 12 : listX + 7;
                 g.drawString(font, ClientTextUtil.trimToWidth(font,
                                 ClientSkillLoadouts.displayName(skill), listW - (textX - listX) - 6),
                         textX, ry + 3, ArsenalScreenStyle.TEXT, false);

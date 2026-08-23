@@ -680,13 +680,17 @@ def draw_momentum_burn_gland(g):
 
 # ---- 机械:piercing_needle 穿刺针(support:斜针 + 针眼) ----
 def draw_piercing_needle(g):
-    draw_line(g, 2, 13, 11, 4, MECH["body"])
-    draw_line(g, 2, 14, 10, 5, MECH["body"])
-    draw_line(g, 3, 13, 12, 4, MECH["body"])
-    fill_rect(g, 9, 5, 2, 2, T)
-    px(g, 12, 3, MECH["energy"])
-    px(g, 13, 2, MECH["accent"])
-    px(g, 3, 12, MECH["deep"]), px(g, 5, 10, MECH["accent"])
+    # 原图仅 19% 不透明，8px 下只剩几个孤立像素。补下端握柄与导向槽把视觉重量撑起来，
+    # 针体本身保持细长——重量来自握柄，锐利感来自针尖，两者不互相稀释。
+    fill_rect(g, 1, 11, 5, 4, MECH["body"])
+    fill_rect(g, 2, 12, 3, 2, MECH["deep"])
+    px(g, 2, 12, MECH_LIT), px(g, 4, 13, MECH["energy"])
+    draw_line(g, 4, 11, 12, 3, MECH_LIT)
+    draw_line(g, 5, 12, 13, 4, MECH["body"])
+    draw_line(g, 6, 12, 13, 5, MECH["deep"])
+    px(g, 13, 3, MECH["energy"])
+    px(g, 14, 2, MECH["accent"])
+    px(g, 8, 8, MECH["accent"])
 
 
 # ---- 机械:pneumatic_lung_sac 气动肺囊(converter:菱形风箱 + 气箭) ----
@@ -757,10 +761,17 @@ def draw_blood_pump_heart(g):
     fill_rect(g, 6, 10, 4, 1, BIO["body"])
     fill_rect(g, 7, 11, 2, 1, BIO["body"])
     px(g, 4, 4, BIO["energy"]), px(g, 3, 5, BIO["energy"])
-    chevron_up(g, 2, 8, 1, BIO["accent"])
-    px(g, 1, 9, BIO["accent"]), px(g, 2, 10, BIO["accent"])
-    chevron_down(g, 14, 7, 1, BIO["energy"])
-    px(g, 15, 6, BIO["energy"]), px(g, 14, 5, BIO["energy"])
+    # 与 regeneration_module 同为"红心+绿件"，8px 下只剩一颗红心。
+    # 本件是 pump（泵），把两侧软组织换成铜制进出管与阀体：红+铜 对 红+绿，
+    # 靠色相而非位置区分，缩放后依然成立。
+    # 管体用实心铜而非机械灰：8px 下形状细节全丢，只有色块能撑住对比。
+    fill_rect(g, 0, 7, 4, 2, COPPER)
+    px(g, 3, 7, GOLD), px(g, 0, 8, MECH["deep"])
+    fill_rect(g, 12, 4, 4, 2, COPPER)
+    px(g, 12, 4, GOLD), px(g, 15, 5, MECH["deep"])
+    # 阀体只占心尖凹口 2x2，不掏空心形本体（挖大了会读成马蹄铁）。
+    fill_rect(g, 7, 4, 2, 2, MECH["deep"])
+    px(g, 7, 4, COPPER)
 
 
 # ---- 血肉:chemical_liver_lobe 化学肝叶(converter:肝叶 + 气泡 + 导管) ----
@@ -885,12 +896,17 @@ def draw_tidal_lung(g):
     px(g, 13, 4, T), px(g, 13, 11, T)
     draw_line(g, 6, 4, 4, 8, BIO["deep"])
     draw_line(g, 9, 4, 11, 8, BIO["deep"])
-    draw_line(g, 3, 8, 6, 6, BIO["accent"])
-    draw_line(g, 12, 8, 9, 6, BIO["accent"])
-    draw_line(g, 3, 10, 6, 9, BIO["accent"])
-    draw_line(g, 12, 10, 9, 9, BIO["accent"])
-    fill_rect(g, 3, 10, 3, 1, BIO["energy"])
-    fill_rect(g, 10, 10, 3, 1, BIO["energy"])
+    # 与 copper_lamp_memory_lung 同为"红肺+叶脉点"，10px 下只剩两团红。
+    # tidal=潮汐，把叶脉与液面换成 MAGIC 冷蓝档（调色板内既有色），
+    # 下半肺整体压一层水位，形成"红肺装蓝水"的高对比读法。
+    fill_rect(g, 2, 9, 5, 3, MAGIC["deep"])
+    fill_rect(g, 9, 9, 5, 3, MAGIC["deep"])
+    fill_rect(g, 2, 9, 5, 1, MAGIC["accent"])
+    fill_rect(g, 9, 9, 5, 1, MAGIC["accent"])
+    draw_line(g, 3, 7, 6, 5, MAGIC["accent"])
+    draw_line(g, 12, 7, 9, 5, MAGIC["accent"])
+    px(g, 3, 11, MAGIC["energy"]), px(g, 5, 11, MAGIC["energy"])
+    px(g, 10, 11, MAGIC["energy"]), px(g, 12, 11, MAGIC["energy"])
 
 
 # ---- 血肉:predator_marking 捕食者标记(converter:三道利爪) ----
@@ -905,13 +921,19 @@ def draw_predator_marking(g):
 
 # ---- 血肉:wound_opener 创口开启者(converter:裂口 + 血珠) ----
 def draw_wound_opener(g):
-    draw_line(g, 3, 4, 11, 11, BIO["body"])
-    draw_line(g, 4, 3, 12, 11, BIO["body"])
-    draw_line(g, 4, 5, 12, 12, BIO["body"])
-    draw_line(g, 6, 7, 10, 10, BIO["deep"])
-    px(g, 7, 8, BIO["energy"]), px(g, 9, 9, BIO["energy"])
-    px(g, 11, 12, BIO["energy"])
-    px(g, 3, 4, BIO["accent"]), px(g, 5, 5, BIO["accent"])
+    # 原图仅 19% 不透明（一条斜线），8px 下几乎消失。改画成"撑开器"本形：
+    # 上下两片对开的钳叶 + 中心转轴，剪影闭合、左右对称，缩放后仍能认出是把张开的器械。
+    for i in range(5):
+        fill_rect(g, 3 + i, 3 + i, 3, 1, BIO["body"])
+        fill_rect(g, 3 + i, 12 - i, 3, 1, BIO["body"])
+    fill_rect(g, 4, 4, 2, 1, BIO["energy"])
+    fill_rect(g, 4, 11, 2, 1, BIO["energy"])
+    fill_rect(g, 8, 7, 6, 1, BIO["deep"])
+    fill_rect(g, 8, 8, 6, 1, BIO["deep"])
+    fill_rect(g, 11, 7, 3, 2, BIO["body"])
+    px(g, 13, 7, BIO["accent"])
+    fill_rect(g, 7, 6, 3, 4, MECH["body"])
+    px(g, 8, 7, MECH["energy"]), px(g, 8, 8, MECH["deep"])
 
 
 # ---- 血肉:necrotic_feeder 坏死喂食者(converter:中央口器 + 四向吸取触须) ----
@@ -1104,13 +1126,18 @@ def draw_governance_relay(g):
 
 # ---- 机械:governor_amplifier 调速放大盾(support:菱形盾 + 放大锥;route 实为 mechanical) ----
 def draw_governor_amplifier(g):
-    fill_diamond(g, 8, 8, 6, MECH["body"])
-    fill_diamond(g, 8, 8, 4, MECH["deep"])
-    fill_rect(g, 7, 5, 2, 6, MECH["energy"])
-    chevron_right(g, 14, 8, 2, MECH["energy"])
-    px(g, 8, 2, MECH["accent"]), px(g, 2, 8, MECH["accent"])
-    px(g, 14, 8, MECH["accent"]), px(g, 8, 14, MECH["accent"])
-    px(g, 5, 5, MECH["energy"]), px(g, 11, 11, MECH["deep"])
+    # 与 bulwark_core 同为 mechanical/support，原本共用"灰菱形+橙心"底框，8px 下同图。
+    # 菱形留给 bulwark_core（盾=防御），本件改为竖向增益塔：底座 → 塔身 → 顶部溢出箭头，
+    # 剪影从"对角对称"变成"上下有向"，主色换 GOLD 增益金。
+    fill_rect(g, 3, 12, 10, 2, MECH["body"])
+    fill_rect(g, 4, 13, 8, 1, MECH["deep"])
+    fill_rect(g, 6, 5, 4, 7, MECH["body"])
+    fill_rect(g, 7, 6, 2, 6, MECH["deep"])
+    for i, y in enumerate((10, 8, 6)):
+        fill_rect(g, 7, y, 2, 1, GOLD if i else MECH["energy"])
+    chevron_up(g, 8, 1, 3, GOLD)
+    px(g, 8, 2, MECH["energy"])
+    px(g, 3, 12, MECH["accent"]), px(g, 12, 12, MECH["accent"])
 
 
 # ---- 混搭:immune_memory_plate 刻痕免疫膜(governor:盾形膜 + 计数刻痕,最新一刻在记录) ----
@@ -1363,13 +1390,17 @@ def draw_venom_drip_gland(g):
 
 # ---- 奥术:cryo_halo 冰霜光晕(HEAD:六角冰环 + 中央晶核) ----
 def draw_cryo_halo(g):
-    ring_circle(g, 8, 8, 6, MAGIC["body"])
-    px(g, 8, 2, MAGIC["energy"]), px(g, 8, 14, MAGIC["energy"])
-    px(g, 2, 8, MAGIC["accent"]), px(g, 14, 8, MAGIC["accent"])
-    px(g, 4, 4, MAGIC["accent"]), px(g, 12, 12, MAGIC["accent"])
-    px(g, 12, 4, MAGIC["accent"]), px(g, 4, 12, MAGIC["accent"])
+    # 与 arcane_stabilizer 同为"紫环+中心点"，10px 下无法分辨。
+    # 改用 MAGIC.accent 冷蓝做环体（调色板内既有色，不新增色相；青色留给混搭线做家族标识），
+    # 并把四正位换成外凸冰棱，剪影从"光滑圆环"变成"带刺冰环"。
+    ring_circle(g, 8, 8, 6, MAGIC["accent"])
+    for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+        px(g, 8 + dx * 7, 8 + dy * 7, MAGIC["energy"])
+        px(g, 8 + dx * 6, 8 + dy * 6, MAGIC["energy"])
+    px(g, 4, 4, MAGIC["energy"]), px(g, 12, 12, MAGIC["energy"])
+    px(g, 12, 4, MAGIC["energy"]), px(g, 4, 12, MAGIC["energy"])
     fill_diamond(g, 8, 8, 2, MAGIC["deep"])
-    px(g, 8, 8, MAGIC["energy"])
+    px(g, 8, 8, WHITE)
 
 
 # ---- 血肉:death_bloom_spore 死绽孢子(INTERNAL:中央孢子 + 六向菌丝放射) ----
@@ -1502,15 +1533,19 @@ def draw_mountain_compress(g):
 
 # ---- 奥术:mountain_deploy 搬山还原(HAND:压缩方块 + 上托箭头 + 展开山体) ----
 def draw_mountain_deploy(g):
+    # 与 mountain_compress 的唯一区别原本只是 1px 箭头方向，8px 下必然糊在一起。
+    # 改为冷暖对立：compress 保持冷灰山（收拢/固化），deploy 整山换 MECH.energy 暖铜
+    # （释放/展开），并把山体填实、体量放大——色相与体量差在任何缩放下都活得下来。
     fill_rect(g, 6, 11, 4, 3, MAGIC["body"])
     fill_rect(g, 7, 11, 1, 1, MAGIC["energy"])
-    chevron_up(g, 8, 9, 1, MAGIC["energy"])
-    chevron_up(g, 8, 7, 2, MAGIC["accent"])
-    draw_line(g, 3, 9, 7, 3, MECH["body"])
-    draw_line(g, 7, 3, 12, 9, MECH["body"])
-    px(g, 7, 3, MECH["accent"])
-    px(g, 6, 13, MAGIC["accent"])
-    px(g, 10, 13, MAGIC["accent"])
+    chevron_up(g, 8, 9, 1, GOLD)
+    for i in range(5):
+        fill_rect(g, 7 - i, 3 + i, 3 + i * 2, 1, MECH["energy"])
+    fill_rect(g, 4, 7, 9, 1, MECH["energy"])
+    px(g, 7, 3, GOLD), px(g, 8, 4, GOLD)
+    px(g, 4, 7, MECH["accent"]), px(g, 12, 7, MECH["accent"])
+    px(g, 6, 13, GOLD)
+    px(g, 10, 13, GOLD)
 
 
 # ---- 血肉:subdermal_pressure_membrane 皮下压觉膜(FEET:脚底膜 + 震动波纹) ----

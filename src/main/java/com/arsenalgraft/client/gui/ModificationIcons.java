@@ -21,6 +21,17 @@ import java.util.Map;
 public final class ModificationIcons {
 
     public static final int SIZE = 16;
+
+    /**
+     * 紧凑列表/HUD 用的边长。
+     *
+     * <p>图标源图是 16x16 像素画，{@code blit} 走 GL_NEAREST，缩放**必须取 16 的整数分之一**，
+     * 否则采样会不均匀丢行：16→10 每 8 行丢 3 行、16→12 每 4 行丢 1 行，1px 的内部细节
+     * （区分 mountain_compress/deploy 的箭头、盾牌的内缘）和描边都会碎掉。
+     * HUD 行高 13px、面板行高 13~14px 都放不下 16，因此紧凑档统一取 8（干净的 2:1 抽样）。</p>
+     */
+    public static final int COMPACT = 8;
+
     private static final Map<ResourceLocation, ResourceLocation> RESOLVED = new HashMap<>();
 
     private ModificationIcons() {

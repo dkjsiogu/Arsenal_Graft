@@ -30,6 +30,8 @@ import java.util.Set;
 /**
  * OverviewPanel - 概览：按身体区域分组列出已装改造 + 人体状态图 + 详情 + 启停/卸载。
  */
+import com.arsenalgraft.client.gui.ModificationIcons;
+
 public class OverviewPanel extends ArsenalPanel {
 
     /** 身体区域（视觉分组）→ 槽位类型集合。 */
@@ -298,8 +300,9 @@ public class OverviewPanel extends ArsenalPanel {
                     int statusColor = mod.isActive() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.INACTIVE;
                     ArsenalScreenStyle.drawListRow(g, listX + 1, ry, listW - 2, ENTRY_H - 1, isSel, hov, statusColor);
                     boolean hasIcon = com.arsenalgraft.client.gui.ModificationIcons.draw(
-                            g, mod.getTemplateId(), listX + 2, ry + (ENTRY_H - 12) / 2, 12);
-                    int textX = hasIcon ? listX + 16 : listX + 7;
+                            g, mod.getTemplateId(), listX + 2, ry + (ENTRY_H - ModificationIcons.COMPACT) / 2,
+                            ModificationIcons.COMPACT);
+                    int textX = hasIcon ? listX + 12 : listX + 7;
                     String name = ClientTextUtil.trimToWidth(font, displayName(mod), listW - (textX - listX) - 6);
                     g.drawString(font, name, textX, ry + 2, ArsenalScreenStyle.TEXT, false);
                 }

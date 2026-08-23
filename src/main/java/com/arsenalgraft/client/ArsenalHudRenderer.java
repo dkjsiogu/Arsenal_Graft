@@ -35,6 +35,14 @@ public class ArsenalHudRenderer {
     public static final int HUD_X = 10;
     public static final int HUD_W = 92;
     public static final int HUD_H = 60;
+
+    /**
+     * HUD 图标边长，见 {@link com.arsenalgraft.client.gui.ModificationIcons#COMPACT}
+     * （16 的整数分之一，避免 NEAREST 采样丢行把像素画糊掉）。
+     */
+    private static final int HUD_ICON = com.arsenalgraft.client.gui.ModificationIcons.COMPACT;
+    /** 图标行的水平步进（图标 8px + 4px 间隔）。 */
+    private static final int HUD_ICON_STRIDE = 12;
     private static final int CENTER_SAFE_W = 340;
     private static final int BOTTOM_MARGIN = 22;
 
@@ -180,22 +188,22 @@ public class ArsenalHudRenderer {
             if (skill == null) {
                 continue;
             }
-            if (!com.arsenalgraft.client.gui.SkillIcons.draw(graphics, skill, x, y - 1, 10)) {
+            if (!com.arsenalgraft.client.gui.SkillIcons.draw(graphics, skill, x, y - 1, HUD_ICON)) {
                 graphics.drawString(mc.font,
                         Component.translatable("skill." + skill.getNamespace() + "." + skill.getPath()),
                         x, y, ArsenalScreenStyle.TEXT_DIM, false);
             }
-            x += 12;
+            x += HUD_ICON_STRIDE;
         }
     }
 
-    /** 已激活改造的紧凑图标行(最多 5 枚,10px),让 HUD 一眼能认出装了哪些身体件。 */
+    /** 已激活改造的紧凑图标行(最多 5 枚,8px),让 HUD 一眼能认出装了哪些身体件。 */
     private static void renderActiveModIcons(GuiGraphics graphics, int hudTop) {
         int x = HUD_X + 6;
         int y = hudTop + 15;
         for (ResourceLocation id : cachedActiveIconIds) {
-            if (com.arsenalgraft.client.gui.ModificationIcons.draw(graphics, id, x, y, 10)) {
-                x += 12;
+            if (com.arsenalgraft.client.gui.ModificationIcons.draw(graphics, id, x, y, HUD_ICON)) {
+                x += HUD_ICON_STRIDE;
             }
         }
     }
