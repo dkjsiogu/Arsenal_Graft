@@ -1,60 +1,189 @@
 package com.arsenalgraft.client.chrono;
 
-import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
+import com.arsenalgraft.chrono.AetherPhaseSubjectiveTime;
+import com.arsenalgraft.chrono.AetherPhaseTimeField;
 import com.arsenalgraft.network.SyncAetherPhaseFieldPacket;
-import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4f;
 
+import javax.annotation.Nullable;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 以太相时间缓滞领域——客户端视觉层。
+ * 以太相时间缓滞领域——客户端状态层。
  *
- * <p>通过 {@link SyncAetherPhaseFieldPacket} 接收服务端广播的时间场状态,
- * 每个激活玩家都是领域中心。客户端负责:
- * <ul>
- *   <li>每 tick 在领域内撒“时间尘埃”粒子;</li>
- *   <li>渲染同心时间波纹,越靠近中心越密集;</li>
- *   <li>对领域内实体画“被时间拉住”的拖影线。</li>
- * </ul>
- * </p>
+ * <p>只负责三件事:接收服务端广播的领域状态、撒环境粒子、以及回答
+ * 「本地玩家现在处在哪个时间参考系」。世界内的视觉由
+ * {@link AetherPhaseFieldRenderer} 画,镜头与屏幕效果由
+ * {@link AetherPhaseViewEffects} / {@link AetherPhaseScreenOverlay} 负责。</p>
+ *
+ * <p>关键在于参考系:同一个领域,主人看到的是世界变慢,被罩住的人看到的是世界加速。
+ * 换算见 {@link AetherPhaseSubjectiveTime}。</p>
  */
 @EventBusSubscriber(modid = "arsenalgraft", value = Dist.CLIENT)
 public final class AetherPhaseClientField {
 
     public static final double DEFAULT_RADIUS = 8.0;
 
+    /** 超过这么多 tick 没收到该领域的同步包就判定为已失效。 */
+    private static final long STALE_TICKS = 40L;
+
+    /**
+     * 验收用的参考系强制覆盖:{@code -Darsenalgraft.aetherPhaseForceFrame=subject|observer}。
+     *
+     * <p>SUBJECT 视角天然需要"别人的领域罩住自己",单人存档里做不出来。这个开关让
+     * 两个参考系都能在 runClient 里截图验收与调参。默认空值 = 不干预正常解析,
+     * 生产环境不会触发。</p>
+     */
+    private static final String FORCE_FRAME =
+            System.getProperty("arsenalgraft.aetherPhaseForceFrame", "").trim().toLowerCase();
+
     private static final Map<Integer, FieldEntry> FIELDS = new ConcurrentHashMap<>();
 
     private AetherPhaseClientField() {
     }
 
+    /** 本地玩家所处的时间参考系。 */
+    public enum Frame {
+        /** 不在任何领域内。 */
+        NONE,
+        /** 自己是领域主人:世界相对自己变慢。 */
+        OBSERVER,
+        /** 被别人的领域罩住:世界相对自己加速。 */
+        SUBJECT
+    }
+
+    /**
+     * 本地玩家的时间参考系快照。
+     *
+     * @param frame     参考系
+     * @param timeScale 本地玩家自己的时间倍率 (0,1];OBSERVER 恒为 1
+     * @param intensity 观感强度 0..1,已按参考系换算
+     * @param center    领域中心(世界坐标);NONE 时为 null
+     * @param radius    领域半径
+     */
+    public record LocalFrame(Frame frame, double timeScale, double intensity,
+                             @Nullable Vec3 center, double radius) {
+
+        public static final LocalFrame NONE = new LocalFrame(Frame.NONE, 1.0, 0.0, null, 0.0);
+
+        public boolean active() {
+            return frame != Frame.NONE && intensity > 0.001;
+        }
+    }
+
     /** 接收服务端同步的时间场状态。 */
     public static void accept(SyncAetherPhaseFieldPacket packet) {
-        FieldEntry entry = new FieldEntry(
+        FIELDS.put(packet.playerId(), new FieldEntry(
                 new Vec3(packet.x(), packet.y(), packet.z()),
-                packet.radius(), packet.strength(), packet.playerId());
-        FIELDS.put(packet.playerId(), entry);
+                packet.radius(), packet.strength(), packet.playerId()));
     }
 
     public static void clear() {
         FIELDS.clear();
+    }
+
+    public static boolean isEmpty() {
+        return FIELDS.isEmpty();
+    }
+
+    public static Iterable<FieldEntry> fields() {
+        return FIELDS.values();
+    }
+
+    /**
+     * 解析本地玩家当前的时间参考系。
+     *
+     * <p>取距离最近的领域。若本地玩家就是该领域的主人 → OBSERVER(自己不受减速,
+     * 强度按场心最慢倍率算,表示"我让世界慢了多少");否则按本地玩家所在位置算出
+     * 自己的时间倍率 → SUBJECT。</p>
+     */
+    public static LocalFrame localFrame() {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || FIELDS.isEmpty()) {
+            return LocalFrame.NONE;
+        }
+        Vec3 eye = mc.player.getEyePosition();
+        FieldEntry nearest = null;
+        double bestSq = Double.MAX_VALUE;
+        for (FieldEntry f : FIELDS.values()) {
+            double d = f.center.distanceToSqr(eye);
+            if (d < bestSq) {
+                bestSq = d;
+                nearest = f;
+            }
+        }
+        if (nearest == null) {
+            return LocalFrame.NONE;
+        }
+        double ownScale = nearest.field().scaleAt(
+                nearest.center.x, nearest.center.y, nearest.center.z, eye.x, eye.y, eye.z);
+        if (!FORCE_FRAME.isEmpty()) {
+            return forcedFrame(nearest, ownScale);
+        }
+        if (nearest.playerId == mc.player.getId()) {
+            // 主人自己不受减速(服务端 timeScaleFor 对 owner 返回 1.0),
+            // 强度取场心最慢倍率——表示"我把世界压到了多慢"。
+            double intensity = AetherPhaseSubjectiveTime.observerIntensity(nearest.strength);
+            return new LocalFrame(Frame.OBSERVER, 1.0, intensity, nearest.center, nearest.radius);
+        }
+        if (ownScale >= 1.0) {
+            return LocalFrame.NONE;
+        }
+        double intensity = AetherPhaseSubjectiveTime.subjectIntensity(ownScale);
+        return new LocalFrame(Frame.SUBJECT, ownScale, intensity, nearest.center, nearest.radius);
+    }
+
+    /**
+     * 验收覆盖:把本地玩家强制解释成指定参考系。
+     *
+     * <p>SUBJECT 分支刻意仍用真实的 {@code ownScale}(而不是写死一个强度),
+     * 这样截图里看到的就是玩家真实站位下该有的效果,走近走远仍会变化——
+     * 覆盖的只是"这个领域是谁的",不是效果本身。</p>
+     */
+    private static LocalFrame forcedFrame(FieldEntry nearest, double ownScale) {
+        if ("observer".equals(FORCE_FRAME)) {
+            return new LocalFrame(Frame.OBSERVER, 1.0,
+                    AetherPhaseSubjectiveTime.observerIntensity(nearest.strength),
+                    nearest.center, nearest.radius);
+        }
+        if ("subject".equals(FORCE_FRAME)) {
+            // 场外时给一个刚好可见的下限,免得截图里什么都没有。
+            double scale = ownScale >= 1.0 ? 0.5 : ownScale;
+            return new LocalFrame(Frame.SUBJECT, scale,
+                    AetherPhaseSubjectiveTime.subjectIntensity(scale),
+                    nearest.center, nearest.radius);
+        }
+        return LocalFrame.NONE;
+    }
+
+    /**
+     * 某个实体在本地玩家眼中的时间倍率(渲染用)。
+     *
+     * <p>纯客户端估算:用同步过来的领域参数跑一遍与服务端相同的 {@code scaleAt}。
+     * 领域主人不受减速。</p>
+     */
+    public static double renderScaleFor(Entity entity) {
+        if (entity == null || FIELDS.isEmpty()) {
+            return 1.0;
+        }
+        double best = 1.0;
+        for (FieldEntry f : FIELDS.values()) {
+            if (entity.getId() == f.playerId) {
+                continue;
+            }
+            best = Math.min(best, f.field().scaleAt(f.center.x, f.center.y, f.center.z,
+                    entity.getX(), entity.getY(), entity.getZ()));
+        }
+        return best;
     }
 
     @SubscribeEvent
@@ -69,7 +198,7 @@ public final class AetherPhaseClientField {
         }
         long gameTime = mc.level.getGameTime();
         for (FieldEntry field : FIELDS.values()) {
-            if (gameTime - field.lastSeen > 40) {
+            if (gameTime - field.lastSeen > STALE_TICKS) {
                 FIELDS.remove(field.playerId, field);
                 continue;
             }
@@ -77,35 +206,19 @@ public final class AetherPhaseClientField {
         }
     }
 
-    @SubscribeEvent
-    public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
-            return;
-        }
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || FIELDS.isEmpty()) {
-            return;
-        }
-        MultiBufferSource.BufferSource buffer = mc.renderBuffers().bufferSource();
-        VertexConsumer consumer = buffer.getBuffer(RenderType.lightning());
-        PoseStack poseStack = event.getPoseStack();
-        Camera camera = event.getCamera();
-        Vec3 cameraPos = camera.getPosition();
-        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        float ticks = mc.player.tickCount + partial;
-
-        poseStack.pushPose();
-        poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
-        Matrix4f matrix = poseStack.last().pose();
-        for (FieldEntry field : FIELDS.values()) {
-            renderTimeRings(matrix, consumer, field.center, (float) field.radius, ticks);
-            renderEntityLag(matrix, consumer, mc.level, field.center, field.radius, partial, ticks);
-        }
-        poseStack.popPose();
-        buffer.endBatch(RenderType.lightning());
-    }
-
+    /**
+     * 环境粒子:向心飘落的时间尘埃。
+     *
+     * <p>速度按参考系反转——主人看到尘埃几乎静止(时间凝滞),被罩住的人看到尘埃
+     * 飞速掠过(世界在加速)。同一批粒子,两种读法。</p>
+     */
     private static void spawnDust(ClientLevel level, Vec3 center, double radius) {
+        LocalFrame local = localFrame();
+        double speedFactor = switch (local.frame()) {
+            case SUBJECT -> AetherPhaseSubjectiveTime.apparentWorldSpeed(local.timeScale());
+            case OBSERVER -> 0.25;
+            case NONE -> 1.0;
+        };
         var random = level.random;
         for (int i = 0; i < 3; i++) {
             double angle = random.nextDouble() * Math.PI * 2.0;
@@ -113,69 +226,51 @@ public final class AetherPhaseClientField {
             double x = center.x + Math.cos(angle) * dist;
             double z = center.z + Math.sin(angle) * dist;
             double y = center.y + (random.nextDouble() - 0.5) * 2.0;
-            double speed = 0.01 + (1.0 - dist / radius) * 0.03;
-            level.addParticle(ParticleTypes.END_ROD,
-                    x, y, z,
+            double speed = (0.01 + (1.0 - dist / radius) * 0.03) * speedFactor;
+            level.addParticle(ParticleTypes.END_ROD, x, y, z,
                     -Math.cos(angle) * speed, 0.0, -Math.sin(angle) * speed);
         }
     }
 
-    private static void renderTimeRings(Matrix4f matrix, VertexConsumer consumer, Vec3 center,
-                                        float radius, float ticks) {
-        int color = 0xFF7FE3FF;
-        var glow = EnergyVfxPrimitives.argb(color);
-        int rings = Math.max(3, (int) Math.ceil(radius / 1.6F));
-        for (int ring = 0; ring < rings; ring++) {
-            float ringRadius = 0.8F + ring * (radius / rings);
-            float pulse = 0.55F + 0.25F * (float) Math.sin(ticks * 0.07F + ring * 1.1F);
-            float alpha = 0.30F * pulse * (1.0F - ring * 0.10F);
-            Vec3 prev = center.add(ringRadius, 0.0, 0.0);
-            for (int i = 1; i <= 8; i++) {
-                double angle = Math.PI * 2.0 * i / 8.0;
-                Vec3 cur = center.add(Math.cos(angle) * ringRadius, 0.0, Math.sin(angle) * ringRadius);
-                EnergyVfxPrimitives.flatSegment(matrix, consumer, prev, cur, glow, alpha, 0.026F);
-                prev = cur;
-            }
-        }
-    }
-
-    private static void renderEntityLag(Matrix4f matrix, VertexConsumer consumer, ClientLevel level,
-                                        Vec3 center, double radius, float partial, float ticks) {
-        for (Entity entity : level.entitiesForRendering()) {
-            if (entity == null || entity.isRemoved() || entity instanceof Player) {
-                continue;
-            }
-            Vec3 pos = entity.position();
-            if (pos.distanceToSqr(center) >= radius * radius) {
-                continue;
-            }
-            double scale = 1.0 - pos.distanceTo(center) / radius;
-            if (scale <= 0.05) {
-                continue;
-            }
-            Vec3 dir = center.subtract(pos).normalize();
-            Vec3 tail = pos.subtract(dir.scale(0.12 + 0.45 * scale));
-            int color = 0xFF7FE3FF;
-            var glow = EnergyVfxPrimitives.argb(color);
-            float alpha = (float) (0.16 + 0.24 * scale);
-            EnergyVfxPrimitives.flatSegment(matrix, consumer, pos, tail, glow, alpha, 0.030F);
-        }
-    }
-
-    private static final class FieldEntry {
+    /** 一个已同步到客户端的领域。 */
+    public static final class FieldEntry {
         final Vec3 center;
         final double radius;
         final double strength;
         final int playerId;
-        long lastSeen;
+        final long lastSeen;
+
+        private final AetherPhaseTimeField field;
 
         FieldEntry(Vec3 center, double radius, double strength, int playerId) {
             this.center = center;
             this.radius = radius;
             this.strength = strength;
             this.playerId = playerId;
+            this.field = new AetherPhaseTimeField(radius, strength);
             this.lastSeen = Minecraft.getInstance().level != null
                     ? Minecraft.getInstance().level.getGameTime() : 0L;
+        }
+
+        public Vec3 center() {
+            return center;
+        }
+
+        public double radius() {
+            return radius;
+        }
+
+        public double strength() {
+            return strength;
+        }
+
+        public int playerId() {
+            return playerId;
+        }
+
+        /** 与服务端同一份场强数学,客户端据此自行推算各点倍率,无需逐实体同步。 */
+        public AetherPhaseTimeField field() {
+            return field;
         }
     }
 }

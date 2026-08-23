@@ -38,40 +38,80 @@ public final class AetherPhaseAutoShot {
         }
         ticks++;
         if (!granted && ticks == 20) {
+            // 命令反馈会把聊天框刷满,盖掉半个画面——截图验收前先关掉。
+            mc.player.connection.sendCommand("gamerule sendCommandFeedback false");
+            // 先清空全部旧改造,避免重跑测试时因 maxInstallCount=1 达到安装上限。
+            mc.player.connection.sendCommand("arsenal clear "
+                    + mc.player.getGameProfile().getName());
             mc.player.connection.sendCommand("arsenal grant "
                     + mc.player.getGameProfile().getName() + " " + ENGINE);
             mc.player.connection.sendCommand("arsenal grant "
                     + mc.player.getGameProfile().getName() + " " + FIELD);
             granted = true;
-            ArsenalGraft.LOGGER.info("[aetherPhaseAutoShot] granted engine + field");
+            ArsenalGraft.LOGGER.info("[aetherPhaseAutoShot] uninstall old + granted engine & field");
         }
         if (granted && !summoned && ticks == 60) {
-            // 在玩家面前 4 格生成僵尸,并丢一组金锭作为掉落物(时间场内应凝滞)。
-            mc.player.connection.sendCommand("summon minecraft:zombie ~ ~ ~ "
+            // 先清出空旷平台,让时间场和测试实体不被树/地形遮挡。
+            // 平台要盖过整个领域直径(半径 8),否则赤道环大半埋在草地/树下被深度剔除。
+            sendFill(mc, "~-11 ~ ~-11 ~11 ~4 ~11 air");
+            sendFill(mc, "~-11 ~-1 ~-11 ~11 ~-1 ~11 stone");
+            // 残影是本效果的核心读点,而残影需要速度向量——所以这里必须有真正在动的实体。
+            // 带 AI 的僵尸会朝玩家走(持续位移),抛物飞行的掉落物给出明确的方向与速率,
+            // 另留一只 NoAI 僵尸用于对照"静止实体只画钉住标记、不画残影"这条分支。
+            mc.player.connection.sendCommand("summon minecraft:zombie ^2 ^ ^6 "
+                    + "{Invulnerable:1b,PersistenceRequired:1b}");
+            mc.player.connection.sendCommand("summon minecraft:zombie ^-2 ^ ^6 "
                     + "{NoAI:1b,Invulnerable:1b}");
-            mc.player.connection.sendCommand("summon minecraft:item ~ ~1 ~ "
-                    + "{Item:{id:\"minecraft:gold_ingot\",Count:16b}}");
             summoned = true;
-            ArsenalGraft.LOGGER.info("[aetherPhaseAutoShot] summoned test entities");
+            ArsenalGraft.LOGGER.info("[aetherPhaseAutoShot] summoned moving + static test entities");
         }
+        // 持续抛出掉落物,保证每次截图时场内都有正在飞行的实体可画残影。
+        if (summoned && !done && ticks % 15 == 0) {
+            mc.player.connection.sendCommand("summon minecraft:item ^ ^1 ^3 "
+                    + "{Motion:[0.35,0.32,0.0],Item:{id:\"minecraft:gold_ingot\",Count:8b}}");
+        }
+        // 转向与快门必须分开:Screenshot.grab 抓的是主渲染目标里<b>已经渲染好</b>的那一帧,
+        // 而它是在本 tick 的 setXRot/setYRot 生效之前渲染的。同 tick 转向+截图会导致
+        // 每张图都拍到上一个机位(第二轮验收里"俯视"那张实际拍的是侧视)。
+        // 这里统一提前 5 tick 转向,留足一帧以上的余量。
+        aim(mc, 155, 0, 0);
         if (granted && ticks == 160) {
-            grab(mc, "aether_phase_field_front");
+            grab(mc, "aether_phase_" + frameTag() + "_front");
         }
+        aim(mc, 215, 90, 0);
         if (granted && ticks == 220) {
-            mc.player.setYRot(90);
-            grab(mc, "aether_phase_field_side");
+            grab(mc, "aether_phase_" + frameTag() + "_side");
         }
+        // 俯视:钟盘画在玩家脚下,只有低头才拍得到。MC 里 XRot 为正表示向下看。
+        aim(mc, 275, 0, 40);
         if (granted && ticks == 280) {
-            mc.player.setYRot(0);
-            mc.player.setXRot(-20);
-            grab(mc, "aether_phase_field_near");
+            grab(mc, "aether_phase_" + frameTag() + "_dial");
+        }
+        // 仰视:看穹顶顶部收口与经线弧。
+        aim(mc, 335, 0, -35);
+        if (granted && ticks == 340) {
+            grab(mc, "aether_phase_" + frameTag() + "_dome");
             done = true;
             mc.execute(mc::stop);
         }
-        if (ticks > 500) {
+        if (ticks > 600) {
             ArsenalGraft.LOGGER.warn("[aetherPhaseAutoShot] timed out");
             done = true;
             mc.execute(mc::stop);
+        }
+    }
+
+    /** 截图名里带上参考系,避免 observer/subject 两轮验收互相覆盖。 */
+    private static String frameTag() {
+        String forced = System.getProperty("arsenalgraft.aetherPhaseForceFrame", "").trim();
+        return forced.isEmpty() ? "observer" : forced.toLowerCase();
+    }
+
+    /** 在指定 tick 摆好机位;截图统一在其后若干 tick 触发,见调用处的说明。 */
+    private static void aim(Minecraft mc, int atTick, float yaw, float pitch) {
+        if (granted && ticks == atTick) {
+            mc.player.setYRot(yaw);
+            mc.player.setXRot(pitch);
         }
     }
 
@@ -80,5 +120,9 @@ public final class AetherPhaseAutoShot {
         Screenshot.grab(mc.gameDirectory, name + ".png", target,
                 msg -> ArsenalGraft.LOGGER.info("[aetherPhaseAutoShot] {}", msg.getString()));
         ArsenalGraft.LOGGER.info("[aetherPhaseAutoShot] grabbed {}", name);
+    }
+
+    private static void sendFill(Minecraft mc, String relativeCoords) {
+        mc.player.connection.sendCommand("fill " + relativeCoords + " replace");
     }
 }

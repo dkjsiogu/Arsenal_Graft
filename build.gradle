@@ -109,6 +109,12 @@ neoForge {
                     System.getProperty('arsenalgraft.arcaneAutoShot', 'false')
             systemProperty 'arsenalgraft.aetherPhaseAutoShot',
                     System.getProperty('arsenalgraft.aetherPhaseAutoShot', 'false')
+            // 参考系强制覆盖(subject|observer):SUBJECT 视角需要"别人的领域",
+            // 单人存档做不出来,验收时用这个开关分别截两个视角。
+            systemProperty 'arsenalgraft.aetherPhaseForceFrame',
+                    System.getProperty('arsenalgraft.aetherPhaseForceFrame', '')
+            systemProperty 'arsenalgraft.aetherPhaseDiag',
+                    System.getProperty('arsenalgraft.aetherPhaseDiag', 'false')
             systemProperty 'arsenalgraft.voidAspectAutoShot',
                     System.getProperty('arsenalgraft.voidAspectAutoShot', 'false')
             systemProperty 'arsenalgraft.riftAutoShot',

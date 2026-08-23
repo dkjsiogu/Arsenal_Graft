@@ -74,6 +74,11 @@ class TestGrowthPolicyTest {
     // =====================================================================
 
     static final Set<String> REGISTERED_CLASSES = Set.of(
+            // 独立类理由:以太相「主观时间」换算是一条新的纯数学原语(同一时间倍率在
+            // 两个参考系里互为倒数),被镜头/屏幕/世界三层渲染共用。它不属于任何模板或
+            // 器官,塞不进 TemplateAuditTest 之类的共享框架;倒数关系与钳位若回归,
+            // 三层视觉会同时错且极难在实机里定位,故保留独立断言。
+            "AetherPhaseSubjectiveTimeTest",
             "AetherPhaseTimeFieldTest",
             "ArsenalCapabilitiesRespawnTest",
             "ArsenalHudRendererTest",
