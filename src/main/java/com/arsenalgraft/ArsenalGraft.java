@@ -127,7 +127,10 @@ public class ArsenalGraft {
                     .withTabsBefore(CreativeModeTabs.COMBAT)
                     .icon(() -> GRAFT.get().getDefaultInstance())
                     .displayItems((parameters, output) -> {
+                        // 三级芯片一起列出:漏掉高品级会让创造模式测不了 late/endgame 安装。
                         output.accept(GRAFT.get());
+                        output.accept(GRAFT_RESONANT.get());
+                        output.accept(GRAFT_AXIOM.get());
                         output.accept(ArsenalBlocks.RIFT_MECHANICAL_ALTAR_ITEM.get());
                         output.accept(ArsenalBlocks.RIFT_VESSEL_ITEM.get());
                         output.accept(ArsenalBlocks.RIFT_PIPELINE_NODE_ITEM.get());

@@ -327,8 +327,11 @@ public class HostsPanel extends ArsenalPanel {
         int count = 0;
         for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
             ItemStack stack = mc.player.getInventory().getItem(i);
-            if (stack.is(com.arsenalgraft.ArsenalGraft.GRAFT.get())) {
-                count += stack.getCount();
+            for (com.arsenalgraft.api.GraftTier tier : com.arsenalgraft.api.GraftTier.values()) {
+                if (stack.is(tier.item())) {
+                    count += stack.getCount();
+                    break;
+                }
             }
         }
         return count;

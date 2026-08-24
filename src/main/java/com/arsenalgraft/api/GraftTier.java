@@ -76,4 +76,54 @@ public enum GraftTier {
     public boolean satisfies(@Nonnull GraftTier required) {
         return this.ordinal() >= required.ordinal();
     }
+
+    /**
+     * 数出一批物品栏里能满足该门槛的芯片总数(高品级顶替低品级)。
+     *
+     * <p>放在这里而不是各调用点各写一遍:玩家安装、宿主安装、升级、工坊界面显示
+     * 一共四条路径都要这个语义,写四遍必然漂移——而漂移的表现是"界面说能装、
+     * 服务端说不行",或者更糟的"界面禁用按钮、其实装得起"。</p>
+     */
+    public static int countUsable(@Nonnull java.util.List<net.minecraft.world.item.ItemStack> items,
+                                  @Nonnull GraftTier required) {
+        int total = 0;
+        for (net.minecraft.world.item.ItemStack stack : items) {
+            for (GraftTier tier : values()) {
+                if (tier.satisfies(required) && stack.is(tier.item())) {
+                    total += stack.getCount();
+                    break;
+                }
+            }
+        }
+        return total;
+    }
+
+    /**
+     * 从一批物品栏里扣芯片,<b>从低品级往高品级扣</b>。
+     *
+     * <p>顺序不是随意的:反过来会把稀有的公理芯片先花在低阶改造上,
+     * 玩家事后才发现装不了终局内容。</p>
+     */
+    public static void consumeUsable(@Nonnull java.util.List<net.minecraft.world.item.ItemStack> items,
+                                     @Nonnull GraftTier required, int amount) {
+        int remaining = amount;
+        for (GraftTier tier : values()) {
+            if (remaining <= 0) {
+                return;
+            }
+            if (!tier.satisfies(required)) {
+                continue;
+            }
+            for (net.minecraft.world.item.ItemStack stack : items) {
+                if (remaining <= 0) {
+                    break;
+                }
+                if (stack.is(tier.item())) {
+                    int take = Math.min(stack.getCount(), remaining);
+                    stack.shrink(take);
+                    remaining -= take;
+                }
+            }
+        }
+    }
 }

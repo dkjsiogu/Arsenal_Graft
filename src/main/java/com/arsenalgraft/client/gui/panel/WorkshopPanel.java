@@ -5,6 +5,7 @@ import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.api.TemplateRequirement;
+import com.arsenalgraft.api.GraftTier;
 import com.arsenalgraft.api.TemplateSummary;
 import com.arsenalgraft.body.BodyHostProfile;
 import com.arsenalgraft.body.BodyLoadSnapshot;
@@ -360,12 +361,15 @@ public class WorkshopPanel extends ArsenalPanel {
     private int renderMaterials(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
         Minecraft mc = Minecraft.getInstance();
         boolean creative = mc.player != null && mc.player.isCreative();
-        int grafts = cachedCount(ArsenalGraft.GRAFT.get());
+        // 按**该阶段要求的品级**统计,而不是一律数基础芯片。数错的后果不只是显示不准:
+        // 手里只有共鸣芯片时会判定不可装并禁用按钮,而服务端其实允许——把玩家锁在外面。
+        GraftTier required = GraftTier.requiredFor(summary.bodyProfile().stage());
+        int grafts = usableChips(required);
         boolean modsOk = summary.hasRequiredMods();
         dy = renderSectionTitle(g, dx, dy, dw, "gui.arsenalgraft.materials");
         int costY = dy;
         boolean chipOk = creative || grafts >= summary.chipCost();
-        g.drawString(font, materialLine("item.arsenalgraft.graft", summary.chipCost(), grafts),
+        g.drawString(font, materialLine(required.translationKey(), summary.chipCost(), grafts),
                 dx + 4, costY, chipOk ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
         for (TemplateRequirement requirement : summary.requirements()) {
             int have = count(requirement.itemId());
@@ -392,7 +396,8 @@ public class WorkshopPanel extends ArsenalPanel {
         boolean canInstall = hasTemplate
                 && template.hasRequiredMods()
                 && (creative || hasItemRequirements(template))
-                && (creative || cachedCount(ArsenalGraft.GRAFT.get()) >= template.chipCost());
+                && (creative || usableChips(GraftTier.requiredFor(template.bodyProfile().stage()))
+                        >= template.chipCost());
 
         installBtn.visible = hasTemplate || hasInstalled;
         installBtn.active = canInstall || (hasInstalled && ModificationComponentMenu.hasConfigurableComponent(installed));
@@ -614,4 +619,16 @@ public class WorkshopPanel extends ArsenalPanel {
         }
         return count;
     }
+
+    /** 手里能用于该门槛的芯片总数(高品级顶替低品级),语义与服务端 GraftTier.countUsable 一致。 */
+    private int usableChips(GraftTier required) {
+        int total = 0;
+        for (GraftTier tier : GraftTier.values()) {
+            if (tier.satisfies(required)) {
+                total += cachedCount(tier.item());
+            }
+        }
+        return total;
+    }
+
 }

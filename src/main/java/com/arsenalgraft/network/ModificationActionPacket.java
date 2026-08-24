@@ -178,7 +178,7 @@ public record ModificationActionPacket(
         // 在此之前 stage 对进度不承重,凑够材料开局就能装终局改造。
         GraftTier required = GraftTier.requiredFor(template.getBodyProfile().stage());
         if (!creative) {
-            if (countUsableChips(player, required) < chipCost) {
+            if (GraftTier.countUsable(player.getInventory().items, required) < chipCost) {
                 player.sendSystemMessage(Component.translatable(
                         "message.arsenalgraft.insufficient_graft_tier",
                         Component.translatable(required.translationKey()), chipCost));
@@ -195,7 +195,7 @@ public record ModificationActionPacket(
         if (installed != null) {
             // 安装成功后再扣除材料，避免上限失败时白扣
             if (!creative && chipCost > 0) {
-                consumeChips(player, required, chipCost);
+                GraftTier.consumeUsable(player.getInventory().items, required, chipCost);
             }
             if (!creative) {
                 consumeTemplateRequirements(player.getInventory().items, template.getRequirements());
@@ -377,43 +377,5 @@ public record ModificationActionPacket(
         return new ModificationActionPacket(Action.TOGGLE, null, modificationId);
     }
 
-    /**
-     * 数出玩家身上能用于该门槛的芯片总数(高品级可顶替低品级)。
-     *
-     * @param required 该改造阶段要求的最低品级
-     */
-    private static int countUsableChips(ServerPlayer player, GraftTier required) {
-        int total = 0;
-        for (GraftTier tier : GraftTier.values()) {
-            if (tier.satisfies(required)) {
-                total += countItem(player, tier.item());
-            }
-        }
-        return total;
-    }
-
-    /**
-     * 扣芯片:<b>从低品级往高品级扣</b>。
-     *
-     * <p>顺序不是随意的——反过来会把稀有的公理芯片先花在低阶改造上,
-     * 玩家事后才发现装不了终局内容。低阶优先是唯一不会让人吃亏的顺序。</p>
-     */
-    private static void consumeChips(ServerPlayer player, GraftTier required, int amount) {
-        int remaining = amount;
-        for (GraftTier tier : GraftTier.values()) {
-            if (remaining <= 0) {
-                return;
-            }
-            if (!tier.satisfies(required)) {
-                continue;
-            }
-            int have = countItem(player, tier.item());
-            int take = Math.min(have, remaining);
-            if (take > 0) {
-                consumeItem(player, tier.item(), take);
-                remaining -= take;
-            }
-        }
-    }
 
 }

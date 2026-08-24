@@ -198,7 +198,10 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         boolean creative = player.isCreative();
         if (!creative) {
             int chipCost = spec.upgradeChipCost(template.getChipCost(), targetLevel);
-            if (countItem(player, com.arsenalgraft.ArsenalGraft.GRAFT.get()) < chipCost) {
+            // 与安装同一道品级门槛:否则升级终局改造只要基础芯片,等于绕开阀门。
+            com.arsenalgraft.api.GraftTier required =
+                    com.arsenalgraft.api.GraftTier.requiredFor(template.getBodyProfile().stage());
+            if (com.arsenalgraft.api.GraftTier.countUsable(player.getInventory().items, required) < chipCost) {
                 LOGGER.warn("升级失败:{} 缺少 graft 芯片(需要 {})", player.getName().getString(), chipCost);
                 return null;
             }
@@ -208,7 +211,8 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
                 return null;
             }
             if (chipCost > 0) {
-                consumeItem(player, com.arsenalgraft.ArsenalGraft.GRAFT.get(), chipCost);
+                com.arsenalgraft.api.GraftTier.consumeUsable(
+                        player.getInventory().items, required, chipCost);
             }
             consumeRequirements(player, reqs);
         }

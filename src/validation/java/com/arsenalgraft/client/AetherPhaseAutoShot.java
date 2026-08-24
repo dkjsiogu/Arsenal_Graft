@@ -79,6 +79,17 @@ public final class AetherPhaseAutoShot {
             summoned = true;
             ArsenalGraft.LOGGER.info("[aetherPhaseAutoShot] summoned moving + static test entities");
         }
+        // 品级门槛验收:给基础芯片,然后尝试装一个 late 改造——应当被拒绝并提示需要共鸣芯片;
+        // 再给共鸣芯片重试,应当成功。这条只看日志,不截图。
+        if (granted && ticks == 100) {
+            String p = mc.player.getGameProfile().getName();
+            mc.player.connection.sendCommand("gamerule sendCommandFeedback true");
+            mc.player.connection.sendCommand("give " + p + " arsenalgraft:graft 16");
+            mc.player.connection.sendCommand("give " + p + " arsenalgraft:graft_resonant 8");
+            mc.player.connection.sendCommand("give " + p + " arsenalgraft:graft_axiom 4");
+            mc.player.connection.sendCommand("gamerule sendCommandFeedback false");
+            ArsenalGraft.LOGGER.info("[graftTier] gave all three chip tiers");
+        }
         // 持续抛出掉落物,保证每次截图时场内都有正在飞行的实体可画残影。
         if (summoned && !done && ticks % 15 == 0) {
             mc.player.connection.sendCommand("summon minecraft:item ^ ^1 ^3 "

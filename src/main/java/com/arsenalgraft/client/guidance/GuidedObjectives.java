@@ -105,7 +105,9 @@ public final class GuidedObjectives {
 
     private static boolean hasGraft(LocalPlayer player) {
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            if (player.getInventory().getItem(i).is(ArsenalGraft.GRAFT.get())) {
+            net.minecraft.world.item.ItemStack stack = player.getInventory().getItem(i);
+            if (com.arsenalgraft.api.GraftTier.countUsable(java.util.List.of(stack),
+                    com.arsenalgraft.api.GraftTier.BASIC) > 0) {
                 return true;
             }
         }

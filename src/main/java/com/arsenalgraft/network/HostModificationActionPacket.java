@@ -1,6 +1,7 @@
 package com.arsenalgraft.network;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.GraftTier;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
@@ -100,11 +101,14 @@ public record HostModificationActionPacket(Action action, int hostId, ResourceLo
         }
 
         boolean creative = player.isCreative();
+        // 与玩家安装路径同一道品级门槛。漏掉这里等于门槛旁路:
+        // 用基础芯片就能给宿主装 endgame 改造,横向推进的阀门被绕开。
+        GraftTier required = GraftTier.requiredFor(template.getBodyProfile().stage());
         if (!creative) {
-            int grafts = ModificationActionPacket.countMainInventoryItems(
-                    player.getInventory().items, ArsenalGraft.GRAFT.get());
-            if (grafts < template.getChipCost()) {
-                player.sendSystemMessage(Component.translatable("message.arsenalgraft.insufficient_materials"));
+            if (GraftTier.countUsable(player.getInventory().items, required) < template.getChipCost()) {
+                player.sendSystemMessage(Component.translatable(
+                        "message.arsenalgraft.insufficient_graft_tier",
+                        Component.translatable(required.translationKey()), template.getChipCost()));
                 return;
             }
             if (!ModificationActionPacket.hasTemplateRequirements(
@@ -121,8 +125,7 @@ public record HostModificationActionPacket(Action action, int hostId, ResourceLo
         }
         // 装成功后再扣料,与玩家安装路径一致:上限/槽位失败时不白扣。
         if (!creative && template.getChipCost() > 0) {
-            ModificationActionPacket.consumeMainInventoryItems(
-                    player.getInventory().items, ArsenalGraft.GRAFT.get(), template.getChipCost());
+            GraftTier.consumeUsable(player.getInventory().items, required, template.getChipCost());
         }
         if (!creative) {
             ModificationActionPacket.consumeTemplateRequirements(

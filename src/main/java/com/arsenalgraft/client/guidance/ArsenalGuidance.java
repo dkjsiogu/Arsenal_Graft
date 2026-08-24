@@ -46,7 +46,9 @@ public final class ArsenalGuidance {
     private static boolean hasGraft(LocalPlayer player) {
         var inventory = player.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
-            if (inventory.getItem(i).is(ArsenalGraft.GRAFT.get())) {
+            net.minecraft.world.item.ItemStack stack = inventory.getItem(i);
+            if (com.arsenalgraft.api.GraftTier.countUsable(java.util.List.of(stack),
+                    com.arsenalgraft.api.GraftTier.BASIC) > 0) {
                 return true;
             }
         }
