@@ -759,5 +759,8 @@
   "modification.arsenalgraft.hydraulic_compressor": "Hydraulic Compressor",
   "modification.arsenalgraft.hydraulic_compressor.desc": "Compresses aether power into hydraulic pressure for defensive grafts",
   "modification.arsenalgraft.arc_capacitor_bank": "Arc Capacitor Bank",
-  "modification.arsenalgraft.arc_capacitor_bank.desc": "Charges aether power into capacitors for sensory and precision grafts"
+  "modification.arsenalgraft.arc_capacitor_bank.desc": "Charges aether power into capacitors for sensory and precision grafts",
+  "item.arsenalgraft.graft_resonant": "Resonant Graft Chip",
+  "item.arsenalgraft.graft_axiom": "Axiom Graft Chip",
+  "message.arsenalgraft.insufficient_graft_tier": "Requires %2$s × %1$s"
 }

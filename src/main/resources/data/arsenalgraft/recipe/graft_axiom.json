@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "NSN",
+    "RGR",
+    "NSN"
+  ],
+  "key": {
+    "N": {
+      "item": "minecraft:netherite_ingot"
+    },
+    "S": {
+      "item": "minecraft:nether_star"
+    },
+    "R": {
+      "item": "minecraft:echo_shard"
+    },
+    "G": {
+      "item": "arsenalgraft:graft_resonant"
+    }
+  },
+  "result": {
+    "id": "arsenalgraft:graft_axiom",
+    "count": 1
+  }
+}

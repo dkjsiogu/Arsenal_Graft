@@ -759,5 +759,8 @@
   "modification.arsenalgraft.hydraulic_compressor": "液压压缩机",
   "modification.arsenalgraft.hydraulic_compressor.desc": "把以太相功率压成液压储备,驱动防护与结构类改造;保压好但废热集中",
   "modification.arsenalgraft.arc_capacitor_bank": "电弧电容组",
-  "modification.arsenalgraft.arc_capacitor_bank.desc": "把以太相功率充进电容,驱动感知与精密类改造;废热最低但电荷泄漏最快"
+  "modification.arsenalgraft.arc_capacitor_bank.desc": "把以太相功率充进电容,驱动感知与精密类改造;废热最低但电荷泄漏最快",
+  "item.arsenalgraft.graft_resonant": "共鸣移植芯片",
+  "item.arsenalgraft.graft_axiom": "公理移植芯片",
+  "message.arsenalgraft.insufficient_graft_tier": "需要 %2$s 个 %1$s"
 }

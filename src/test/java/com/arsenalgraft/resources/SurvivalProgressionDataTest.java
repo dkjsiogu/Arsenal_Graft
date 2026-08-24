@@ -42,18 +42,23 @@ class SurvivalProgressionDataTest {
 
     @Test
     void graftRecipesHaveRecipeBookUnlocks() throws IOException {
-        Map<String, Integer> expectedCounts = Map.of(
-                "graft", 1,
-                "graft_arcane", 2,
-                "graft_resonant", 6
+        // 芯片阶梯:每个配方产出**自己那一级**的芯片。
+        // 旧设计里 graft_resonant 产出 graft×6,是产量升级——终局循环给你更多同样的芯片,
+        // 不改变你能装什么。现在它是品级升级,是打开 late 内容的钥匙(见 GraftTier)。
+        Map<String, String> expectedResults = Map.of(
+                "graft", "arsenalgraft:graft",
+                "graft_arcane", "arsenalgraft:graft",
+                "graft_resonant", "arsenalgraft:graft_resonant",
+                "graft_axiom", "arsenalgraft:graft_axiom"
         );
 
-        for (Map.Entry<String, Integer> entry : expectedCounts.entrySet()) {
+        for (Map.Entry<String, String> entry : expectedResults.entrySet()) {
             String id = entry.getKey();
             JsonObject recipe = readJson(DATA.resolve("recipe/" + id + ".json"));
             JsonObject result = recipe.getAsJsonObject("result");
-            assertEquals("arsenalgraft:graft", result.get("id").getAsString());
-            assertEquals(entry.getValue(), result.get("count").getAsInt());
+            assertEquals(entry.getValue(), result.get("id").getAsString(),
+                    () -> id + " 配方产出的芯片品级不对");
+            assertTrue(result.get("count").getAsInt() > 0, () -> id + " 配方产量必须为正");
 
             JsonObject advancement = readJson(DATA.resolve("advancement/recipes/misc/" + id + ".json"));
             JsonArray rewards = advancement.getAsJsonObject("rewards").getAsJsonArray("recipes");

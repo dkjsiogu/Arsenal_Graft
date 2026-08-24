@@ -83,6 +83,19 @@ public class ArsenalGraft {
             () -> new Item(new Item.Properties().stacksTo(16)));
 
     /**
+     * 共鸣移植芯片——安装 late 阶段改造的门票。
+     *
+     * <p>配方吃镇守仪式产出的 echo_shard,所以"打完仪式"这件事第一次真正改变了
+     * 玩家能装什么,而不只是给更多同样的芯片。品级语义见 {@link com.arsenalgraft.api.GraftTier}。</p>
+     */
+    public static final DeferredHolder<Item, Item> GRAFT_RESONANT = ITEMS.register("graft_resonant",
+            () -> new Item(new Item.Properties().stacksTo(16)));
+
+    /** 公理移植芯片——安装 endgame 阶段改造的门票。 */
+    public static final DeferredHolder<Item, Item> GRAFT_AXIOM = ITEMS.register("graft_axiom",
+            () -> new Item(new Item.Properties().stacksTo(16)));
+
+    /**
      * A whole structure (e.g. a mountain) phase-compressed into a single item by the magic mining
      * route. The block count is stored in its {@code minecraft:custom_data}; what it unpacks into is
      * future work.
