@@ -23,6 +23,13 @@ public final class AetherPhaseAutoShot {
     private static final String[] CONVERTERS = {
             "arsenalgraft:arc_capacitor_bank",
             "arsenalgraft:thermal_boiler_core",
+            // 液压支线:此前三轮验收都没装它,整条 hydraulic_pressure → ironhide_plating
+            // 只有单测覆盖。三支全开还能顺带验证 Lv4 引擎带得动全部转化器。
+            "arsenalgraft:hydraulic_compressor",
+    };
+    private static final String[] TERMINALS = {
+            "arsenalgraft:ironhide_plating",
+            "arsenalgraft:hydraulic_pulverizer",
     };
     private static int ticks = -1;
     private static boolean granted = false;
@@ -55,6 +62,10 @@ public final class AetherPhaseAutoShot {
             for (String conv : CONVERTERS) {
                 mc.player.connection.sendCommand("arsenal grant "
                         + mc.player.getGameProfile().getName() + " " + conv);
+            }
+            for (String t : TERMINALS) {
+                mc.player.connection.sendCommand("arsenal grant "
+                        + mc.player.getGameProfile().getName() + " " + t);
             }
             // 把引擎升到 Lv4:低等级供不满整条链,截图会拍到降效后的领域。
             for (int i = 0; i < 3; i++) {

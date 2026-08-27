@@ -72,6 +72,17 @@ public final class SimConstants {
      * <b>默认关 = mod 当前真实</b>（2026-08-14 起：默认报告必须模拟玩家玩得到的游戏，
      * 与等级化默认关同一原则）。设计意图模型（方案三预热）用 -PsimHeat 显式开启。
      * 命令行用 -Darsenalgraft.sim.heat=true 开启、-Darsenalgraft.sim.noHeat=true 关闭。
+     *
+     * <p><b>2026-08-24 起这条注释与运行时不再一致，改动前请先读这段。</b>
+     * 机械动力链落地后 heat <b>有了真实后果</b>：转化器在 heat 超过阈值时停机
+     * （见 thermal_boiler_core 等模板的 rules），无散热时稳态占空比约 42%。
+     * 同理等级也不再"玩家拿不到"——以太相引擎可升级，且整条动力链的��出功率
+     * 由等级决定。</p>
+     *
+     * <p>但模拟器<b>完全没有建模信号链</b>（既不建 aether_power 流量、也不建
+     * 转化器/中间形态/终端的消费关系），所以这两个开关无论开关都无法反映动力链。
+     * 也就是说：默认报告已经不等于"玩家玩得到的游戏"，它反映的是动力链之外的那部分。
+     * 在给动力链调数值时<b>不要引用这份报告</b>——它对此没有意见。</p>
      */
     public static final boolean HEAT_ENABLED = Boolean.getBoolean("arsenalgraft.sim.heat")
             && !Boolean.getBoolean("arsenalgraft.sim.noHeat");
