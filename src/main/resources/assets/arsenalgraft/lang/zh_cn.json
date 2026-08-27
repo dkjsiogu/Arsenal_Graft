@@ -762,5 +762,7 @@
   "modification.arsenalgraft.arc_capacitor_bank.desc": "把以太相功率充进电容,驱动感知与精密类改造;废热最低但电荷泄漏最快",
   "item.arsenalgraft.graft_resonant": "共鸣移植芯片",
   "item.arsenalgraft.graft_axiom": "公理移植芯片",
-  "message.arsenalgraft.insufficient_graft_tier": "需要 %2$s 个 %1$s"
+  "message.arsenalgraft.insufficient_graft_tier": "需要 %2$s 个 %1$s",
+  "modification.arsenalgraft.condensate_return": "冷凝回流器",
+  "modification.arsenalgraft.condensate_return.desc": "把蒸汽与废热一起冷凝成液压并放出冷却;与锅炉构成自增强回路,废热从惩罚变成原料"
 }

@@ -1610,6 +1610,21 @@ def draw_arc_capacitor_bank(g):
     px(g, 2, 12, T), px(g, 4, 12, T), px(g, 11, 12, T), px(g, 13, 12, T)
 
 
+# ---- 机械动力链:condensate_return 冷凝回流器(converter:冷凝盘管 + 回流滴) ----
+def draw_condensate_return(g):
+    # 蛇���盘管 + 底部集液槽:与锅炉(罐+火)、压缩机(活塞)、电容组(极板)剪影都不撞。
+    for i, y in enumerate((3, 6, 9)):
+        fill_rect(g, 3, y, 10, 1, MECH_LIT if i % 2 == 0 else MECH["body"])
+        if i < 2:
+            px(g, 12 if i % 2 == 0 else 3, y + 1, MECH["body"])
+            px(g, 12 if i % 2 == 0 else 3, y + 2, MECH["body"])
+    # 冷凝滴落:蒸汽(白)进、液压(蓝)出,把"相变"画出来。
+    px(g, 5, 2, WHITE), px(g, 8, 1, WHITE), px(g, 11, 2, WHITE)
+    fill_rect(g, 4, 12, 8, 2, MAGIC["accent"])
+    fill_rect(g, 4, 12, 8, 1, MAGIC["energy"])
+    px(g, 6, 11, MAGIC["accent"]), px(g, 9, 11, MAGIC["accent"])
+
+
 DRAWS = {
     "amplifier_chamber": draw_amplifier_chamber,
     "arcane_amplifier": draw_arcane_amplifier,
@@ -1703,6 +1718,7 @@ DRAWS = {
     "arcane_attack_bridge": draw_arcane_attack_bridge,
     "arcane_wings": draw_arcane_wings,
     "copper_whisker_array": draw_copper_whisker_array,
+    "condensate_return": draw_condensate_return,
     "thermal_boiler_core": draw_thermal_boiler_core,
     "hydraulic_compressor": draw_hydraulic_compressor,
     "arc_capacitor_bank": draw_arc_capacitor_bank,

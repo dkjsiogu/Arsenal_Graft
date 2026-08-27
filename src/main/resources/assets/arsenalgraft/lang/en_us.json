@@ -762,5 +762,7 @@
   "modification.arsenalgraft.arc_capacitor_bank.desc": "Charges aether power into capacitors for sensory and precision grafts",
   "item.arsenalgraft.graft_resonant": "Resonant Graft Chip",
   "item.arsenalgraft.graft_axiom": "Axiom Graft Chip",
-  "message.arsenalgraft.insufficient_graft_tier": "Requires %2$s × %1$s"
+  "message.arsenalgraft.insufficient_graft_tier": "Requires %2$s × %1$s",
+  "modification.arsenalgraft.condensate_return": "Condensate Return",
+  "modification.arsenalgraft.condensate_return.desc": "Condenses steam and waste heat into hydraulic pressure, venting cooling"
 }
