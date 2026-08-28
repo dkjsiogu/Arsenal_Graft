@@ -670,4 +670,62 @@ class TemplateAuditTest {
         assertTrue(offenders.isEmpty(),
                 "这些改造抽取以太相功率却不产出任何中间形态,等于凭空削弱引擎: " + offenders);
     }
+
+    /**
+     * 机制换皮检测:抹掉**常数与信号名**之后,任何两个模板的规则骨架都不能相同。
+     *
+     * <p>这条补的是 {@link #noPerceptualOatmeal()} 的盲区。那条按 listens/outputs 的
+     * <b>信号名</b>区分机制——于是"同一台机器换个信号名"能完美绕过它。2026-08-24 的
+     * 机械动力链就是这么溜过去的:三支转化器全是
+     * {@code if 功率够 && 储备没满 && 没过热 → 抽功率、加储备、加热},三个终端全是
+     * {@code if 储备够 → 消耗、给个效果},只有常数与信号名不同,而测试全绿。</p>
+     *
+     * <p>立这条的时候实测:72 个带规则的模板 → 72 种骨架,零重复。也就是说
+     * "每个模板有自己的机制形状"本来就是这个仓库的既有标准,这里只是把它变成机器闸���。</p>
+     *
+     * <p>真撞上这条时,正确的反应是<b>给新模板一个不同的机制</b>(不同的触发条件、
+     * 不同的消耗形态、不同的输入种类),而不是调几个数字绕过去——那正是它要拦的东西。</p>
+     */
+    @Test
+    void noMechanicalReskin() {
+        Map<String, List<String>> bySkeleton = new HashMap<>();
+        for (ModificationTemplate t : TemplateTestSupport.loadAllTemplates()) {
+            if (t.getRules().isEmpty()) {
+                continue;
+            }
+            String name = t.getId().getPath();
+            bySkeleton.computeIfAbsent(ruleSkeleton(name), k -> new ArrayList<>()).add(name);
+        }
+        List<String> duplicates = new ArrayList<>();
+        for (Map.Entry<String, List<String>> e : bySkeleton.entrySet()) {
+            if (e.getValue().size() > 1) {
+                duplicates.add(e.getValue() + "\n      骨架: " + abbreviate(e.getKey()));
+            }
+        }
+        assertTrue(duplicates.isEmpty(),
+                "机制换皮(抹掉常数与信号名后规则骨架相同 = 同一台机器换了个涂装):\n"
+                        + String.join("\n", duplicates)
+                        + "\n给它一个不同的**机制**(触发条件/消耗形态/输入种类),不要靠改数字绕过。");
+    }
+
+    /** 规则 JSON 抹掉全部数字、信号名与 source 后的结构骨架。 */
+    private static String ruleSkeleton(String templateName) {
+        JsonObject template = TemplateTestSupport.templateJson(templateName);
+        if (!template.has("rules")) {
+            return "";
+        }
+        String raw = stripComments(template.getAsJsonArray("rules").toString());
+        return raw.replaceAll("-?\\d+\\.?\\d*", "N")
+                .replaceAll("\"signal\":\"[a-z_]+\"", "\"signal\":\"S\"")
+                .replaceAll("\"source\":\"[^\"]*\"", "\"source\":\"X\"");
+    }
+
+    /** 去掉 _comment 字段:注释是给人看的,不该参与机制比对。 */
+    private static String stripComments(String rulesJson) {
+        return rulesJson.replaceAll("\"_comment\":\"(\\\\.|[^\"\\\\])*\",?", "");
+    }
+
+    private static String abbreviate(String s) {
+        return s.length() <= 160 ? s : s.substring(0, 160) + "…";
+    }
 }

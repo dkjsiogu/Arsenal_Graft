@@ -1,5 +1,7 @@
 # Gradle
 .gradle/
+# 项目内的 Gradle 用户目录(构建缓存,几 GB)
+.gradle-home/
 build/
 !gradle/wrapper/gradle-wrapper.jar
 
