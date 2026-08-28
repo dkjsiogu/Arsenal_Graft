@@ -62,13 +62,21 @@
   ],
   "rules": [
     {
-      "_comment": "电容驱动:有电荷时烧掉强化目标锁定——机械动力链的感知分支终端,与时间场共用电容池。",
+      "_comment": "电容终端=**待机不耗**:只有在已锁定目标时才放电,没敌人时一点不掉。与另两个终端的分野在触发条件本身——它依赖第二路信号(target_lock),所以它的价值取决于你有没有装感知器官,是构筑层面的耦合而非数值层面的。",
       "when": {
         "tick": "sense"
       },
       "if": {
-        "signal": "capacitor_charge",
-        ">=": 1.5
+        "all": [
+          {
+            "signal": "capacitor_charge",
+            ">=": 1.5
+          },
+          {
+            "signal": "target_lock",
+            ">=": 1.0
+          }
+        ]
       },
       "then": [
         {
@@ -80,7 +88,20 @@
         {
           "add_signal": {
             "signal": "threat_score",
-            "amount": 1.0,
+            "amount": {
+              "clamp": {
+                "value": {
+                  "div": [
+                    {
+                      "signal": "capacitor_charge"
+                    },
+                    4.0
+                  ]
+                },
+                "min": 0.5,
+                "max": 3.0
+              }
+            },
             "source": "combat_intelligence"
           }
         }

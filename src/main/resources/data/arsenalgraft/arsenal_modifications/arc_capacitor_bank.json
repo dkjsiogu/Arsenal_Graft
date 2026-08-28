@@ -1,5 +1,5 @@
 {
-  "_comment": "电弧电容组:把以太相功率充进电容,驱动感知与精密类改造。单位废热最低,但储量衰减最快——电存不住。",
+  "_comment": "电弧电容组:把以太相功率充进电容。性格是**战斗充能**——除了慢速的功率转化,它还能直接把挨打积下的 stored_impact 转成电荷,而且转化率高得多。所以它挂机时是三支里最弱的,打起来是最强的。代价是要和既有的十几个stored_impact 消费者抢同一份动能——这是构筑张力,不是数值。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "chipCost": 4,
@@ -23,7 +23,8 @@
       "neural_capacity": 2
     },
     "listens": [
-      "aether_power"
+      "aether_power",
+      "stored_impact"
     ],
     "outputs": [
       "capacitor_charge",
@@ -39,7 +40,7 @@
   ],
   "rules": [
     {
-      "_comment": "取电优先级 -30:废热最低(0.6),优先取电。缺省会退化成按模板 id 的字母序取电,那是意外不是设计——供电不足时谁先取、谁挨饿必须可解释。 容量上限见 if 条件:储备满了就停机——衰减是每 tick 减定值,对连续产出拦不住发散。 过热 80.0 停机:阈值要留出能同时容纳多台转化器的余量,太紧会退化成'最低热的那台独吞热预算、其余饿死'(实测 30 时锅炉恒为 0)。 产热 0.2/tick,与 heat 的全局衰减 0.25/tick 一起决定无散热时的稳态占空比。",
+      "_comment": "常规功率转化:量小,是挂机时的底盘。",
       "priority": -30,
       "when": {
         "tick": "hub"
@@ -78,6 +79,40 @@
           "add_signal": {
             "signal": "heat",
             "amount": 0.2,
+            "source": "arc_capacitor_bank"
+          }
+        }
+      ]
+    },
+    {
+      "_comment": "动能充能:这条是电容组与另两支的根本分野——它有一个**非功率**输入。不产热(动能转电不经过燃烧),所以战斗中它不受过热停机影响。",
+      "priority": -29,
+      "when": {
+        "tick": "hub"
+      },
+      "if": {
+        "all": [
+          {
+            "signal": "stored_impact",
+            ">=": 2.0
+          },
+          {
+            "signal": "capacitor_charge",
+            "<": 20.0
+          }
+        ]
+      },
+      "then": [
+        {
+          "consume_signal": {
+            "signal": "stored_impact",
+            "amount": 2.0
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "capacitor_charge",
+            "amount": 3.0,
             "source": "arc_capacitor_bank"
           }
         }

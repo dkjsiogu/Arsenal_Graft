@@ -26,6 +26,8 @@ public final class AetherPhaseAutoShot {
             // 液压支线:此前三轮验收都没装它,整条 hydraulic_pressure → ironhide_plating
             // 只有单测覆盖。三支全开还能顺带验证 Lv4 引擎带得动全部转化器。
             "arsenalgraft:hydraulic_compressor",
+            // 第二跳:验证它确实吃蒸汽+废热而不是吃功率。
+            "arsenalgraft:condensate_return",
     };
     private static final String[] TERMINALS = {
             "arsenalgraft:ironhide_plating",

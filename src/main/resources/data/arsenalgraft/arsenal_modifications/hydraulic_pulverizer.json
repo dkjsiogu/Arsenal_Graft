@@ -41,24 +41,44 @@
   ],
   "rules": [
     {
-      "_comment": "蒸汽驱动:有蒸汽时烧掉换攻击乘区——机械动力链的力量分支终端。",
+      "_comment": "蒸汽终端=**蓄力一击**:倍率随当前蒸汽量增长,然后一次烧光。效果顺序关键——先读倍率再清空,反过来就永远是 1 倍。与另两个终端的分野在于它是'攒'的:攒满 40 蒸汽约 2.3 倍,但打完归零。",
       "when": {
         "bus": "attack",
         "role": "amplifier"
       },
       "if": {
         "signal": "steam_charge",
-        ">=": 3.0
+        ">=": 8.0
       },
       "then": [
         {
-          "consume_signal": {
-            "signal": "steam_charge",
-            "amount": 3.0
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "add": [
+                  1.0,
+                  {
+                    "div": [
+                      {
+                        "signal": "steam_charge"
+                      },
+                      30.0
+                    ]
+                  }
+                ]
+              },
+              "min": 1.0,
+              "max": 2.4
+            }
           }
         },
         {
-          "multiply_event": 1.35
+          "consume_signal": {
+            "signal": "steam_charge",
+            "amount": {
+              "signal": "steam_charge"
+            }
+          }
         }
       ]
     }

@@ -72,7 +72,7 @@
       ]
     },
     {
-      "_comment": "液压驱动:有液压储备时烧掉抵消一部分承伤——机械动力链的防护分支终端。",
+      "_comment": "液压终端=**按需消耗**:减伤幅度随当前压力(压力足时最多减 30%),而消耗随**这一击的伤害量**——扛大招掉压快、挨小刀几乎不掉。与蓄力一击相反:它是'流'的,不清零、按需扣,所以要的是持续保压而非攒满。",
       "when": {
         "damage": "taken"
       },
@@ -82,13 +82,44 @@
       },
       "then": [
         {
-          "consume_signal": {
-            "signal": "hydraulic_pressure",
-            "amount": 2.0
+          "multiply_event": {
+            "clamp": {
+              "value": {
+                "sub": [
+                  1.0,
+                  {
+                    "div": [
+                      {
+                        "signal": "hydraulic_pressure"
+                      },
+                      160.0
+                    ]
+                  }
+                ]
+              },
+              "min": 0.7,
+              "max": 1.0
+            }
           }
         },
         {
-          "multiply_event": 0.78
+          "consume_signal": {
+            "signal": "hydraulic_pressure",
+            "amount": {
+              "clamp": {
+                "value": {
+                  "mul": [
+                    {
+                      "event": "magnitude"
+                    },
+                    0.5
+                  ]
+                },
+                "min": 1.0,
+                "max": 12.0
+              }
+            }
+          }
         }
       ]
     }
