@@ -205,20 +205,28 @@ public final class AetherPhaseTimeFieldRuntime {
         return false; // 占位:后续由客户端同步状态实现;服务端不用这个。
     }
 
+    /**
+     * 取在该点<b>实际减速最强</b>的领域,而不是中心最近的领域。
+     *
+     * <p>原实现按中心距离挑,那隐含一个假设:所有领域的半径与强度相同,于是"近"等价于
+     * "强"。这个假设在动力链落地后失效了——领域的半径与强度现在按引擎等级和功率满足度
+     * 变化(见 {@code FieldState#applyPower}),一个<b>近但小而弱</b>的场完全可能比一个
+     * <b>远但大而强</b>的场减速更弱,而按距离挑会选中前者,给出比真实情况更弱的效果。</p>
+     *
+     * <p>判据必须是 {@code scaleAt} 本身:它才是这个点最终感受到的时间倍率。</p>
+     */
     private static FieldState nearestField(Level level, double x, double y, double z) {
         String dimension = level.dimension().location().toString();
         FieldState best = null;
-        double bestDistSq = Double.MAX_VALUE;
+        double strongestScale = 1.0;
         for (FieldState state : FIELD_STATES.values()) {
             if (!dimension.equals(state.dimensionKey)) {
                 continue;
             }
-            double dx = state.center.x - x;
-            double dy = state.center.y - y;
-            double dz = state.center.z - z;
-            double distSq = dx * dx + dy * dy + dz * dz;
-            if (distSq < bestDistSq) {
-                bestDistSq = distSq;
+            double scale = state.field.scaleAt(state.center.x, state.center.y, state.center.z, x, y, z);
+            // scale 越小 = 减速越强。等值时保持先到先得,避免同强度领域来回抖动。
+            if (scale < strongestScale) {
+                strongestScale = scale;
                 best = state;
             }
         }
