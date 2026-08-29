@@ -102,14 +102,18 @@ public final class AetherPhaseFieldRenderer {
         poseStack.translate(-cameraPos.x, -cameraPos.y, -cameraPos.z);
         Matrix4f matrix = poseStack.last().pose();
         for (AetherPhaseClientField.FieldEntry field : AetherPhaseClientField.fields()) {
+            // 领域中心取**领域主人实体的实时插值位置**,而不是同步包里的坐标。
+            // 包每 10 tick 才广播一次,直接用包里的坐标会让整个穹顶滞后最多半秒——
+            // 实机表现就是"特效不在玩家脚下"。客户端本来就有这个实体,直接问它即可。
+            Vec3 live = liveCenter(mc, field, partial);
             if (DIAG && mc.player.tickCount % 40 == 0) {
                 com.arsenalgraft.ArsenalGraft.LOGGER.info(
                         "[aetherDiag] frame={} center={} r={} playerPos={} eyeY={}",
                         local.frame(), field.center(), field.radius(),
                         mc.player.position(), mc.player.getEyeY());
             }
-            renderDome(matrix, consumer, field.center(), (float) field.radius(), ticks, local);
-            renderClockFace(matrix, consumer, field.center(), (float) field.radius(), ticks, local);
+            renderDome(matrix, consumer, live, (float) field.radius(), ticks, local);
+            renderClockFace(matrix, consumer, live, (float) field.radius(), ticks, local);
         }
         renderEntityGhosts(matrix, consumer, mc.level, partial, local);
         poseStack.popPose();
@@ -359,4 +363,22 @@ public final class AetherPhaseFieldRenderer {
             case NONE -> 1.0;
         };
     }
+
+    /**
+     * 领域中心的实时位置:优先用主人实体的插值坐标,拿不到实体时回退到同步包坐标。
+     *
+     * <p>同步包按 10 tick 节流,只用它的坐标会让穹顶滞后最多 0.5 秒。而主人实体本来就在
+     * 客户端世界里、且有插值,直接读它就能做到逐帧跟随。包里的坐标仍然有用——
+     * 主人跑出视野被移除实体时,它是唯一的回退。</p>
+     */
+    private static Vec3 liveCenter(Minecraft mc, AetherPhaseClientField.FieldEntry field, float partial) {
+        if (mc.level != null) {
+            Entity owner = mc.level.getEntity(field.playerId());
+            if (owner != null) {
+                return owner.getPosition(partial);
+            }
+        }
+        return field.center();
+    }
+
 }

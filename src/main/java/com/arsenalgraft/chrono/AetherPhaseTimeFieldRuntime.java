@@ -83,6 +83,7 @@ public final class AetherPhaseTimeFieldRuntime {
                 state.dimensionKey = level.dimension().location().toString();
                 state.ownerUuid = player.getUUID();
                 state.applyPower(satisfaction);
+                hintStarvedChain(player, satisfaction);
                 // 每 tick 广播领域状态(10 tick 一次足够,这里用 tick 号节流)。
                 if (player.tickCount % 10 == 0) {
                     com.arsenalgraft.network.SyncAetherPhaseFieldPacket.broadcast(player);
@@ -252,6 +253,33 @@ public final class AetherPhaseTimeFieldRuntime {
      * 在玩法上的表现。抽走的电荷真实从黑板扣除,所以时间场会和其他吃电容的终端改造
      * 互相挤占,不存在谁优先。</p>
      */
+    /** 上一次给某玩家发过"链条断了"提示的游戏时刻,用于节流(否则每 tick 刷屏)。 */
+    private static final ConcurrentMap<UUID, Long> LAST_STARVED_HINT = new ConcurrentHashMap<>();
+    /** 提示节流间隔:10 秒。 */
+    private static final long STARVED_HINT_INTERVAL = 200L;
+
+    /**
+     * 装了领域却完全没效果时,告诉玩家为什么。
+     *
+     * <p>时间场挂在动力链末端吃电容电荷。没装电容转化器时满足度恒为 0 →
+     * 强度 1.0 = 完全不减速。功能上"符合设计",但玩家看到的是:装了一个终局改造,
+     * 什么都没发生,没有任何解释。沉默失败比效果弱得多更伤——它让人以为 mod 坏了。</p>
+     */
+    private static void hintStarvedChain(ServerPlayer player, double satisfaction) {
+        if (satisfaction > 0.001) {
+            LAST_STARVED_HINT.remove(player.getUUID());
+            return;
+        }
+        long now = player.level().getGameTime();
+        Long last = LAST_STARVED_HINT.get(player.getUUID());
+        if (last != null && now - last < STARVED_HINT_INTERVAL) {
+            return;
+        }
+        LAST_STARVED_HINT.put(player.getUUID(), now);
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                "message.arsenalgraft.time_field_starved"), true);
+    }
+
     private static double drawCapacitorCharge(ServerPlayer player) {
         BodySignalNetwork network = PlayerBodySignalRuntime.network(player);
         if (network == null) {

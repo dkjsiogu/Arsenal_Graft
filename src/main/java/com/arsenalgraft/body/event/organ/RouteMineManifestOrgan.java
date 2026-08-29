@@ -69,9 +69,22 @@ public abstract class RouteMineManifestOrgan implements BodyEventOrgan {
         return BodyEventRole.SOURCE;
     }
 
+    /**
+     * 门槛:装了对应器官 <b>且玩家明确表达了意图</b>(潜行)。
+     *
+     * <p>原实现只检查 {@code hasActiveSignalOutput}——那是<b>契约声明</b>
+     * ("你身上有没有器官宣称产出这个信号"),不是运行时意图。后果是:只要装了
+     * arcane_extractor 之类的器官,<b>每一次左键破坏方块</b>都会引爆一个球形拆除并铸出
+     * 压缩体,零代价零冷却。实机上表现为"挖什么都掉相位压缩体",基础挖矿彻底不能玩。</p>
+     *
+     * <p>潜行是 Minecraft 里表达"我是故意的"的标准修饰键,也让能力保持可发现:
+     * 普通挖矿完全不受影响,想用显现时按住潜行即可。</p>
+     */
     @Override
     public boolean matches(@Nonnull BodyContext context, @Nonnull BodyEvent event) {
-        return context.player() != null && event.origin() != null
+        ServerPlayer player = context.player();
+        return player != null && event.origin() != null
+                && player.isShiftKeyDown()
                 && PlayerBodySignalRuntime.hasActiveSignalOutput(context.profiles(), currencySignal());
     }
 
@@ -86,6 +99,13 @@ public abstract class RouteMineManifestOrgan implements BodyEventOrgan {
                 .map(BodySignalValue::strength).orElse(0.0);
         int radius = baseRadius() + Math.min(maxRadius() - baseRadius(),
                 (int) (currency / MineTuning.currencyPerRadius()));
+        // 货币要真的被扣:原实现只拿它缩放半径,从不消耗,所以"货币"名不副实——
+        // 半径能一路涨到上限而代价恒为零。按半径超出基础的部分收费,想炸大就得先攒。
+        double cost = (radius - baseRadius()) * MineTuning.currencyPerRadius();
+        if (cost > 0) {
+            context.network().addDecayingState(currencySignal(), -Math.min(cost, currency),
+                    "route_mine_manifest", null);
+        }
         TerrainDemolisher.demolishSphere(player.serverLevel(), player, origin, radius, demolitionMode(),
                 (finisher, blocks) -> {
                     if (blocks > 0) {
