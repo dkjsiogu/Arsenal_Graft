@@ -107,6 +107,8 @@ neoForge {
                     System.getProperty('arsenalgraft.configAutoShot', 'false')
             systemProperty 'arsenalgraft.arcaneAutoShot',
                     System.getProperty('arsenalgraft.arcaneAutoShot', 'false')
+            systemProperty 'arsenalgraft.workshopGuiShot',
+                    System.getProperty('arsenalgraft.workshopGuiShot', 'false')
             systemProperty 'arsenalgraft.aetherPhaseAutoShot',
                     System.getProperty('arsenalgraft.aetherPhaseAutoShot', 'false')
             // 参考系强制覆盖(subject|observer):SUBJECT 视角需要"别人的领域",

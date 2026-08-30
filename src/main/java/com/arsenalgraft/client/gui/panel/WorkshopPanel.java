@@ -40,7 +40,8 @@ import com.arsenalgraft.client.gui.ModificationIcons;
 
 public class WorkshopPanel extends ArsenalPanel {
 
-    private static final int LEFT_W = 150;
+    /** 躯体图宽度。够放下人形与最宽的一排槽位点(INTERNAL 10 个)。 */
+    private static final int BODY_W = 132;
     private static final int GAP = 6;
     /** 列表行高;验收脚本有最坏情况点击坐标,保持包内/外部可见的单一布局常量。 */
     public static final int ENTRY_H = 13;
@@ -56,6 +57,8 @@ public class WorkshopPanel extends ArsenalPanel {
     private int cachedListHeight = -1;
     private long materialCountTick = Long.MIN_VALUE;
     private int cachedGrafts = 0;
+    private final ModificationLibrary library = new ModificationLibrary();
+    private java.util.Map<SlotType, int[]> slotBoxes = java.util.Map.of();
 
     private Button installBtn;
     private Button toggleBtn;
@@ -67,8 +70,8 @@ public class WorkshopPanel extends ArsenalPanel {
 
     @Override
     public void init() {
-        int rightX = x + LEFT_W + GAP;
-        int rightW = w - LEFT_W - GAP;
+        int rightX = x + BODY_W + GAP;
+        int rightW = w - BODY_W - GAP;
         int btnW = (rightW - 8) / 3;
         int btnY = y + h - ArsenalScreenStyle.BUTTON_H;
         installBtn = screen.addWidget(ArsenalButton.of(rightX, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
@@ -104,65 +107,33 @@ public class WorkshopPanel extends ArsenalPanel {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         refresh();
-        renderList(g, mouseX, mouseY);
 
-        int rightX = x + LEFT_W + GAP;
-        int rightW = w - LEFT_W - GAP;
-        renderDetail(g, rightX, y, rightW);
+        // 左:玩家躯体(空间信息用空间表达)。右:改造库(搜索/筛选/网格)。
+        // 取代原来的"列表左 + 详情右"——130 个改造用列表浏览要不停滚动逐行读名字,
+        // 这正是"器官配置效率太低"的来源。
+        int bodyW = BODY_W;
+        int libX = x + bodyW + GAP;
+        int libW = w - bodyW - GAP;
+
+        ArsenalScreenStyle.drawInset(g, x, y + 12, bodyW, h - 12);
+        g.drawString(font, Component.translatable("gui.arsenalgraft.body_map"),
+                x + 4, y + 2, ArsenalScreenStyle.ACCENT, false);
+        var mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            PlayerModificationData data =
+                    mc.player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+            slotBoxes = BodySilhouette.render(g, x + 4, y + 16, bodyW - 8, h - 44,
+                    data, library.slotFilter());
+        }
+
+        // 详情压在库区下方一条:选中才显示,不占常驻空间。
+        int detailH = 46;
+        int libH = h - detailH - 4;
+        library.render(g, libX, y, libW, libH, selectedTemplateId);
+        renderDetail(g, libX, y + libH + 4, libW);
         updateButtons();
     }
 
-    private void renderList(GuiGraphics g, int mouseX, int mouseY) {
-        int listX = x, listY = y + 16, listW = LEFT_W, listH = h - 16;
-        ArsenalScreenStyle.drawInset(g, listX, listY, listW, listH);
-        g.drawString(font, Component.translatable("gui.arsenalgraft.workshop_list"),
-                listX + 4, y + 4, ArsenalScreenStyle.ACCENT, false);
-
-        if (rows.isEmpty()) {
-            g.drawCenteredString(font, Component.translatable("gui.arsenalgraft.catalog_empty"),
-                    listX + listW / 2, listY + listH / 2 - 4, ArsenalScreenStyle.TEXT_FAINT);
-            return;
-        }
-
-        g.enableScissor(listX + 1, listY + 1, listX + listW - 1, listY + listH - 1);
-        int ry = listY + 2 - scroll;
-        for (CatalogRouteLayout.Row row : rows) {
-            if (ry + ENTRY_H >= listY && ry < listY + listH) {
-                if (row.route() != null) {
-                    g.drawString(font, Component.translatable(row.route().translationKey()).getString().toUpperCase(),
-                            listX + 4, ry + 3, ArsenalScreenStyle.ACCENT, false);
-                } else if (row.stage() != null) {
-                    g.drawString(font, Component.translatable(row.stage().translationKey()).getString().toUpperCase(),
-                            listX + 10, ry + 3, ArsenalScreenStyle.ACCENT_DIM, false);
-                } else {
-                    TemplateSummary s = row.summary();
-                    InstalledModification installed = installedFor(s.id());
-                    boolean isSel = s.id().equals(selectedTemplateId)
-                            || (installed != null && installed.getId().equals(selectedInstalledId));
-                    boolean hov = mouseX >= listX && mouseX < listX + listW && mouseY >= ry && mouseY < ry + ENTRY_H;
-                    int statusColor = installed != null
-                            ? installed.isActive() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.INACTIVE
-                            : s.requiresAxiomCore() ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.TEXT_DIM;
-                    ArsenalScreenStyle.drawListRow(g, listX + 1, ry, listW - 2, ENTRY_H - 1, isSel, hov, statusColor);
-                    boolean hasIcon = com.arsenalgraft.client.gui.ModificationIcons.draw(
-                            g, s.id(), listX + 2, ry + (ENTRY_H - ModificationIcons.COMPACT) / 2,
-                            ModificationIcons.COMPACT);
-                    int textX = hasIcon ? listX + 12 : listX + 6;
-                    String prefix = installed != null ? "* " : "";
-                    g.drawString(font, prefix + ClientTextUtil.trimToWidth(font, s.name(), listW - (textX - listX) - 6),
-                            textX, ry + 2, ArsenalScreenStyle.TEXT, false);
-                }
-            }
-            ry += ENTRY_H;
-        }
-        g.disableScissor();
-
-        if (maxScroll > 0) {
-            int barH = (int) ((float) listH / (listH + maxScroll) * listH);
-            int barY = listY + (int) ((float) scroll / maxScroll * (listH - barH));
-            g.fill(listX + listW - 3, barY, listX + listW - 1, barY + barH, ArsenalScreenStyle.ACCENT_DIM);
-        }
-    }
 
     private void renderDetail(GuiGraphics g, int dx, int dy, int dw) {
         int detailH = h - ArsenalScreenStyle.BUTTON_H - 4;
@@ -445,47 +416,39 @@ public class WorkshopPanel extends ArsenalPanel {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button != 0) {
-            return false;
-        }
-        int listX = x, listY = y + 16, listW = LEFT_W, listH = h - 16;
-        if (mouseX >= listX && mouseX < listX + listW && mouseY >= listY && mouseY < listY + listH) {
-            int idx = (int) ((mouseY - listY - 2 + scroll) / ENTRY_H);
-            if (idx >= 0 && idx < rows.size()) {
-                CatalogRouteLayout.Row row = rows.get(idx);
-                if (row.summary() != null) {
-                    TemplateSummary s = row.summary();
-                    InstalledModification installed = installedFor(s.id());
-                    if (installed != null) {
-                        selectedInstalledId = installed.getId();
-                        selectedTemplateId = null;
-                    } else {
-                        selectedTemplateId = s.id();
-                        selectedInstalledId = null;
-                    }
-                }
+        // 点身体部位 = 把库筛到只剩装得进那儿的改造。这是"左边选位置、右边选东西"的联动。
+        for (var e : slotBoxes.entrySet()) {
+            if (BodySilhouette.hit(e.getValue(), mouseX, mouseY)) {
+                library.setSlotFilter(e.getKey());
                 return true;
             }
+        }
+        int libX = x + BODY_W + GAP;
+        var picked = library.mouseClicked(mouseX, mouseY, libX, w - BODY_W - GAP);
+        if (picked != null) {
+            selectedTemplateId = picked.id();
+            selectedInstalledId = null;
+            detailScroll = 0;
+            return true;
         }
         return false;
     }
 
     @Override
+    public boolean charTyped(char ch, int modifiers) {
+        return library.charTyped(ch);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        // 退格删搜索词。只在搜索框聚焦时消费,否则会吃掉 ESC/E 之类的关界面按键。
+        return keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_BACKSPACE && library.backspace();
+    }
+
+    @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int listX = x, listY = y + 16, listW = LEFT_W, listH = h - 16;
-        if (mouseX >= listX && mouseX < listX + listW && mouseY >= listY && mouseY < listY + listH) {
-            scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (scrollY * 12)));
-            return true;
-        }
-        int detailX = x + LEFT_W + GAP;
-        int detailW = w - LEFT_W - GAP;
-        int detailH = h - ArsenalScreenStyle.BUTTON_H - 4;
-        if (mouseX >= detailX && mouseX < detailX + detailW && mouseY >= y && mouseY < y + detailH) {
-            detailScroll = Math.max(0, Math.min(detailMaxScroll,
-                    detailScroll - (int) (scrollY * 12)));
-            return true;
-        }
-        return false;
+        library.scroll(scrollY);
+        return true;
     }
 
     private InstalledModification installedFor(ResourceLocation templateId) {

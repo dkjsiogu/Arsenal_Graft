@@ -41,6 +41,16 @@ public abstract class ArsenalPanel {
         return false;
     }
 
+    /** 键盘字符输入。面板里有文本框(如改造库的搜索)时覆盖它。 */
+    public boolean charTyped(char ch, int modifiers) {
+        return false;
+    }
+
+    /** 按键。默认不处理;返回 true 表示已消费,屏幕不再继续分发(例如退格删字)。 */
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        return false;
+    }
+
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         return false;
     }

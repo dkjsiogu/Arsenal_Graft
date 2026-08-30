@@ -31,24 +31,49 @@ public final class GuidanceSidebar {
     private GuidanceSidebar() {
     }
 
-    /** 侧栏左边界；主窗口右缘之外。 */
-    public static int x(int terminalRightEdge) {
-        return terminalRightEdge + GAP;
+    /**
+     * 侧栏左边界。优先放主窗口右外侧；右边塞不下就放左外侧；两边都塞不下返回
+     * {@link #NO_ROOM}，此时整块不画。
+     *
+     * <p>必须做这个回退：GUI 缩放 3 下 1280×720 的有效界面宽度只有 427，而终端就占 360，
+     * 两侧各只剩 33——放不下 92 宽的侧栏。硬画的结果就是压在面板上，
+     * 正是这个类本来要消掉的那个重叠。</p>
+     */
+    public static int x(int terminalLeft, int terminalRightEdge, int screenWidth) {
+        int right = terminalRightEdge + GAP;
+        if (right + WIDTH <= screenWidth) {
+            return right;
+        }
+        int left = terminalLeft - GAP - WIDTH;
+        if (left >= 0) {
+            return left;
+        }
+        return NO_ROOM;
     }
+
+    /** 两侧都放不下的哨兵值。 */
+    public static final int NO_ROOM = Integer.MIN_VALUE;
 
     /**
      * 画侧栏。没有引导内容时整块不画——空面板比没有面板更碍眼。
      *
-     * @param rightEdge 主窗口右缘
-     * @param top       与主窗口顶部对齐
+     * @param terminalLeft 主窗口左缘
+     * @param rightEdge    主窗口右缘
+     * @param top          与主窗口顶部对齐
+     * @param screenWidth  当前界面宽度(GUI 缩放后的逻辑宽度)
      */
-    public static void render(GuiGraphics g, int rightEdge, int top, int maxHeight) {
+    public static void render(GuiGraphics g, int terminalLeft, int rightEdge, int top,
+                              int maxHeight, int screenWidth) {
         List<Component> steps = GuidedObjectives.currentSteps();
         if (steps.isEmpty()) {
             return;
         }
+        int px = x(terminalLeft, rightEdge, screenWidth);
+        if (px == NO_ROOM) {
+            // 宁可不显示,也不要重叠——重叠正是这个类要解决的问题。
+            return;
+        }
         Font font = Minecraft.getInstance().font;
-        int px = x(rightEdge);
         int innerW = WIDTH - PADDING * 2;
 
         // 先量高度再画底板：底板高度必须跟内容走，否则要么截断要么留一大片空白。

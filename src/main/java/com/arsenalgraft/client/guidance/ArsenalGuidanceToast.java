@@ -21,8 +21,24 @@ public class ArsenalGuidanceToast implements Toast {
         this.body = body;
     }
 
+    /**
+     * 终端开着时立刻收起自己。
+     *
+     * <p>原版 toast 固定渲染在屏幕右上角、且盖在所有界面之上,压住终端面板的文字——
+     * 实机反馈的"很多文字重叠"就是它。</p>
+     *
+     * <p>抑制点必须在<b>渲染时</b>而不是创建时:toast 一旦入队会持续显示数秒,
+     * 玩家完全可能在它还在屏幕上时按 J 打开终端。只在创建时判断会漏掉这种情况——
+     * 而这恰恰是最常见的一种(刚达成目标、正想去界面里操作)。</p>
+     *
+     * <p>只收起<b>本模组自己的</b>toast,原版成就 toast 不受影响。</p>
+     */
     @Override
     public Visibility render(GuiGraphics graphics, ToastComponent toastComponent, long timeSinceLastVisible) {
+        if (toastComponent.getMinecraft().screen
+                instanceof com.arsenalgraft.client.gui.ArsenalTerminalScreen) {
+            return Visibility.HIDE;
+        }
         Font font = toastComponent.getMinecraft().font;
 
         ArsenalScreenStyle.drawPanel(graphics, 0, 0, width(), height());

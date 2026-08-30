@@ -148,7 +148,7 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
                 RiftPanelLayout.TERMINAL_W, RiftPanelLayout.TERMINAL_H);
         // 引导侧栏:贴在主窗口右外侧、与终端同层。原本走原版 toast(右上角、盖在界面之上),
         // 会压住面板文字;各占各的矩形之后结构上不可能重叠。
-        GuidanceSidebar.render(g, rightEdge(), topPos, RiftPanelLayout.TERMINAL_H);
+        GuidanceSidebar.render(g, leftPos, rightEdge(), topPos, RiftPanelLayout.TERMINAL_H, width);
         g.drawString(font, screenTitle, leftPos + 12, topPos + 6,
                 ArsenalScreenStyle.TEXT, false);
 
@@ -218,4 +218,22 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
     public static void open(Tab tab) {
         Minecraft.getInstance().setScreen(new ArsenalTerminalScreen(tab));
     }
+
+    @Override
+    public boolean charTyped(char ch, int modifiers) {
+        // 先给面板:改造库的搜索框需要吃字符。面板不要才交回原版(快捷键等)。
+        if (activePanel != null && activePanel.charTyped(ch, modifiers)) {
+            return true;
+        }
+        return super.charTyped(ch, modifiers);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (activePanel != null && activePanel.keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
 }
