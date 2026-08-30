@@ -146,6 +146,9 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         };
         ArsenalScreenStyle.drawPanel(g, leftPos, topPos,
                 RiftPanelLayout.TERMINAL_W, RiftPanelLayout.TERMINAL_H);
+        // 引导侧栏:贴在主窗口右外侧、与终端同层。原本走原版 toast(右上角、盖在界面之上),
+        // 会压住面板文字;各占各的矩形之后结构上不可能重叠。
+        GuidanceSidebar.render(g, rightEdge(), topPos, RiftPanelLayout.TERMINAL_H);
         g.drawString(font, screenTitle, leftPos + 12, topPos + 6,
                 ArsenalScreenStyle.TEXT, false);
 

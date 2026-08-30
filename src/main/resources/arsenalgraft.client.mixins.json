@@ -1,0 +1,16 @@
+{
+  "_comment": "仅客户端的 mixin 单独一份配置。放在 com.arsenalgraft.client.mixin 而不是公共的 com.arsenalgraft.mixin，是因为它必须引用 net.minecraft.client 与本模组的客户端类——公共包引用客户端类在专用服上会 ClassNotFound，TestGrowthPolicyTest.commonPackagesMustNotReferenceClientClasses 会拦。分成两份配置也让『仅客户端』这件事在构建层面显式可见。",
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.arsenalgraft.client.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "arsenalgraft.refmap.json",
+  "mixins": [
+  ],
+  "client": [
+    "LivingEntityRenderTimeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

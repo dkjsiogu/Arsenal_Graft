@@ -49,7 +49,7 @@ public final class AetherPhaseViewEffects {
     private AetherPhaseViewEffects() {
     }
 
-    /** 供屏幕层复用同一份平滑值,保证镜头与屏幕效果同步进出。 */
+    /** 平滑后的带符号强度:正=SUBJECT,负=OBSERVER。 */
     public static float smoothedSigned() {
         return smoothed;
     }

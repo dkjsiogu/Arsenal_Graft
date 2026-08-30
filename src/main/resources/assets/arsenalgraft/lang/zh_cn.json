@@ -765,5 +765,6 @@
   "message.arsenalgraft.insufficient_graft_tier": "需要 %2$s 个 %1$s",
   "modification.arsenalgraft.condensate_return": "冷凝回流器",
   "modification.arsenalgraft.condensate_return.desc": "把蒸汽与废热一起冷凝成液压并放出冷却;与锅炉构成自增强回路,废热从惩罚变成原料",
-  "message.arsenalgraft.time_field_starved": "时间缓滞领域无电可用：需要电弧电容组之类的转化器把以太相功率充成电容电荷"
+  "message.arsenalgraft.time_field_starved": "时间缓滞领域无电可用：需要电弧电容组之类的转化器把以太相功率充成电容电荷",
+  "gui.arsenalgraft.guidance": "引导"
 }

@@ -765,5 +765,6 @@
   "message.arsenalgraft.insufficient_graft_tier": "Requires %2$s × %1$s",
   "modification.arsenalgraft.condensate_return": "Condensate Return",
   "modification.arsenalgraft.condensate_return.desc": "Condenses steam and waste heat into hydraulic pressure, venting cooling",
-  "message.arsenalgraft.time_field_starved": "Time field has no charge: install a converter (e.g. Arc Capacitor Bank) to turn aether power into capacitor charge"
+  "message.arsenalgraft.time_field_starved": "Time field has no charge: install a converter (e.g. Arc Capacitor Bank) to turn aether power into capacitor charge",
+  "gui.arsenalgraft.guidance": "Guidance"
 }

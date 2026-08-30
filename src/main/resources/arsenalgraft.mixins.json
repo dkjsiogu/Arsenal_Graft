@@ -8,8 +8,7 @@
     "LivingEntityAccessor",
     "LevelChunkTickerMixin"
   ],
-  "client": [
-  ],
+  "client": [],
   "injectors": {
     "defaultRequire": 1
   }

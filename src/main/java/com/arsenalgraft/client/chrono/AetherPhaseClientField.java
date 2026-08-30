@@ -4,8 +4,6 @@ import com.arsenalgraft.chrono.AetherPhaseSubjectiveTime;
 import com.arsenalgraft.chrono.AetherPhaseTimeField;
 import com.arsenalgraft.network.SyncAetherPhaseFieldPacket;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -20,10 +18,13 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * 以太相时间缓滞领域——客户端状态层。
  *
- * <p>只负责三件事:接收服务端广播的领域状态、撒环境粒子、以及回答
- * 「本地玩家现在处在哪个时间参考系」。世界内的视觉由
- * {@link AetherPhaseFieldRenderer} 画,镜头与屏幕效果由
- * {@link AetherPhaseViewEffects} / {@link AetherPhaseScreenOverlay} 负责。</p>
+ * <p>只负责两件事:接收服务端广播的领域状态,以及回答「本地玩家现在处在哪个时间参考系」。</p>
+ *
+ * <p><b>本效果不画任何东西。</b>时间膨胀的表现方式是让实体的渲染时钟真的变慢/变快
+ * (见 {@link AetherPhaseRenderClock} 与 {@code LivingEntityRenderTimeMixin}),
+ * 而不是在场地上画穹顶、钟盘、残影框或屏幕条纹——那些是在<b>宣告</b>有魔法发生,
+ * 不是让人<b>看见</b>时间变了。镜头层(FOV/雾)由 {@link AetherPhaseViewEffects} 负责,
+ * 它同样是感知性的而非绘制性的。</p>
  *
  * <p>关键在于参考系:同一个领域,主人看到的是世界变慢,被罩住的人看到的是世界加速。
  * 换算见 {@link AetherPhaseSubjectiveTime}。</p>
@@ -200,37 +201,10 @@ public final class AetherPhaseClientField {
         for (FieldEntry field : FIELDS.values()) {
             if (gameTime - field.lastSeen > STALE_TICKS) {
                 FIELDS.remove(field.playerId, field);
-                continue;
             }
-            spawnDust(mc.level, field.center, field.radius);
         }
     }
 
-    /**
-     * 环境粒子:向心飘落的时间尘埃。
-     *
-     * <p>速度按参考系反转——主人看到尘埃几乎静止(时间凝滞),被罩住的人看到尘埃
-     * 飞速掠过(世界在加速)。同一批粒子,两种读法。</p>
-     */
-    private static void spawnDust(ClientLevel level, Vec3 center, double radius) {
-        LocalFrame local = localFrame();
-        double speedFactor = switch (local.frame()) {
-            case SUBJECT -> AetherPhaseSubjectiveTime.apparentWorldSpeed(local.timeScale());
-            case OBSERVER -> 0.25;
-            case NONE -> 1.0;
-        };
-        var random = level.random;
-        for (int i = 0; i < 3; i++) {
-            double angle = random.nextDouble() * Math.PI * 2.0;
-            double dist = Math.sqrt(random.nextDouble()) * radius;
-            double x = center.x + Math.cos(angle) * dist;
-            double z = center.z + Math.sin(angle) * dist;
-            double y = center.y + (random.nextDouble() - 0.5) * 2.0;
-            double speed = (0.01 + (1.0 - dist / radius) * 0.03) * speedFactor;
-            level.addParticle(ParticleTypes.END_ROD, x, y, z,
-                    -Math.cos(angle) * speed, 0.0, -Math.sin(angle) * speed);
-        }
-    }
 
     /** 一个已同步到客户端的领域。 */
     public static final class FieldEntry {
