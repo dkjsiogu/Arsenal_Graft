@@ -27,6 +27,16 @@ public enum BodyRoute {
         return "body_route.arsenalgraft." + id;
     }
 
+    /**
+     * 短名,给横排页签一类宽度吃紧的地方用。
+     *
+     * <p>全名是"机械武装流"这种五字名,八个页签横排要 260px 以上,而改造库只有 206px。
+     * 缩到两字("机械")才排得下——七条路线的头两个字本来就互不相同,信息没丢。</p>
+     */
+    public String shortTranslationKey() {
+        return translationKey() + ".short";
+    }
+
     public static BodyRoute fromId(String id) {
         String normalized = id == null ? "" : id.trim().toLowerCase(Locale.ROOT);
         for (BodyRoute route : values()) {

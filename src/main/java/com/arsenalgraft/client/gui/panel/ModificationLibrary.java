@@ -3,7 +3,6 @@ package com.arsenalgraft.client.gui.panel;
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.api.TemplateSummary;
 import com.arsenalgraft.body.BodyRoute;
-import com.arsenalgraft.client.ClientModificationCatalog;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ModificationIcons;
 import net.minecraft.client.Minecraft;
@@ -16,6 +15,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 
 /**
  * 改造库:搜索 + 路线筛选 + 图标网格。
@@ -33,6 +33,9 @@ public final class ModificationLibrary {
     public static final int CELL = 20;
     private static final int SEARCH_H = 12;
     private static final int FILTER_H = 12;
+    private static final int TAB_GAP_X = 2;
+    private static final int TAB_GAP_Y = 2;
+    private static final int SECTION_GAP = 3;
 
     private String query = "";
     @Nullable
@@ -45,11 +48,11 @@ public final class ModificationLibrary {
     private final List<int[]> cellBoxes = new ArrayList<>();
     private final List<int[]> routeTabBoxes = new ArrayList<>();
     private int searchBoxY;
+    private int searchBoxX;
+    private int searchBoxW;
     private boolean searchFocused;
-
-    public String query() {
-        return query;
-    }
+    @Nullable
+    private TemplateSummary hovered;
 
     public void setSlotFilter(@Nullable SlotType slot) {
         // 再点一次同一个部位 = 取消筛选,避免用户被困在某个部位里出不来。
@@ -60,6 +63,17 @@ public final class ModificationLibrary {
     @Nullable
     public SlotType slotFilter() {
         return slotFilter;
+    }
+
+    /** 上一帧鼠标悬停在哪个格子上;长文详情走 tooltip,不占版面。 */
+    @Nullable
+    public TemplateSummary hovered() {
+        return hovered;
+    }
+
+    /** 当前筛选后剩几件(验收脚本据此判断点击是否真的改了筛选)。 */
+    public int visibleCount() {
+        return visible.size();
     }
 
     public boolean searchFocused() {
@@ -88,17 +102,25 @@ public final class ModificationLibrary {
     /**
      * 画整个库区。
      *
+     * @param source     条目来源,已按"路线 → 阶段"排好序(见 {@link CatalogRouteLayout#ordered})。
+     *                   由调用方按目录版本缓存,库这边只负责筛与画。
      * @param selectedId 当前选中的改造,用于高亮
+     * @param installed  该改造是否已装在身上;已装的格子打角标,否则玩家分不清"有没有装过"
      * @return 本次渲染出的可见条目(供点击命中时索引)
      */
     public List<TemplateSummary> render(GuiGraphics g, int x, int y, int w, int h,
-                                        @Nullable ResourceLocation selectedId) {
+                                        List<TemplateSummary> source,
+                                        @Nullable ResourceLocation selectedId,
+                                        Predicate<ResourceLocation> installed,
+                                        int mouseX, int mouseY) {
         Font font = Minecraft.getInstance().font;
         cellBoxes.clear();
-        routeTabBoxes.clear();
+        hovered = null;
 
         // ── 搜索框 ──
         searchBoxY = y;
+        searchBoxX = x;
+        searchBoxW = w;
         g.fill(x, y, x + w, y + SEARCH_H, ArsenalScreenStyle.ROW_BG);
         String shown = query.isEmpty()
                 ? Component.translatable("gui.arsenalgraft.library_search").getString()
@@ -107,22 +129,14 @@ public final class ModificationLibrary {
                 query.isEmpty() ? ArsenalScreenStyle.TEXT_DIM : ArsenalScreenStyle.TEXT, false);
 
         // ── 路线筛选 ──
-        int fy = y + SEARCH_H + 3;
-        int tabX = x;
-        tabX = drawRouteTab(g, tabX, fy, null, Component.translatable("gui.arsenalgraft.route_all"));
-        for (BodyRoute route : BodyRoute.values()) {
-            tabX = drawRouteTab(g, tabX, fy, route,
-                    Component.translatable("body_route.arsenalgraft." + route.id()));
-            if (tabX > x + w - 24) {
-                break;
-            }
-        }
+        int fy = y + SEARCH_H + SECTION_GAP;
+        int tabsH = drawRouteTabs(g, font, x, fy, w);
 
         // ── 网格 ──
-        int gridY = fy + FILTER_H + 3;
+        int gridY = fy + tabsH + SECTION_GAP;
         int gridH = h - (gridY - y);
         int cols = Math.max(1, w / CELL);
-        rebuildVisible();
+        rebuildVisible(source);
         int rows = (visible.size() + cols - 1) / cols;
         int maxScroll = Math.max(0, rows * CELL - gridH);
         scroll = Math.max(0, Math.min(scroll, maxScroll));
@@ -146,6 +160,19 @@ public final class ModificationLibrary {
                 g.drawString(font, s.name().substring(0, Math.min(1, s.name().length())),
                         cxp + 6, cyp + 5, ArsenalScreenStyle.TEXT, false);
             }
+            if (installed.test(s.id())) {
+                // 右上角一点绿:告诉玩家这件已经在身上了,点它能停用/卸载。
+                g.fill(cxp + CELL - 5, cyp + 1, cxp + CELL - 2, cyp + 4, ArsenalScreenStyle.OK);
+            }
+            if (sel) {
+                ArsenalScreenStyle.hLine(g, cxp, cyp + CELL - 3, CELL - 2, ArsenalScreenStyle.ACCENT);
+            }
+            boolean hover = mouseX >= cxp && mouseX < cxp + CELL - 2
+                    && mouseY >= cyp && mouseY < cyp + CELL - 2
+                    && mouseY >= gridY && mouseY < gridY + gridH;
+            if (hover) {
+                hovered = s;
+            }
             cellBoxes.add(new int[]{cxp, cyp, CELL - 2, CELL - 2});
         }
         g.disableScissor();
@@ -157,34 +184,68 @@ public final class ModificationLibrary {
         return visible;
     }
 
-    private int drawRouteTab(GuiGraphics g, int x, int y, @Nullable BodyRoute route, Component label) {
-        Font font = Minecraft.getInstance().font;
-        int w = font.width(label) + 6;
-        boolean active = route == routeFilter;
-        g.fill(x, y, x + w, y + FILTER_H, active ? ArsenalScreenStyle.SURFACE : ArsenalScreenStyle.ROW_BG);
-        g.drawString(font, label, x + 3, y + 2,
-                active ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM, false);
-        routeTabBoxes.add(new int[]{x, y, w, FILTER_H, route == null ? -1 : route.ordinal()});
-        return x + w + 2;
+    /**
+     * 路线页签:排不下就换行,返回页签块的实际高度。
+     *
+     * <p>第一版是排满就 {@code break},结果后面几条路线根本画不出来——玩家既看不到
+     * 也点不到。八个页签用全名要 260px 以上,库区只有 206px,所以这里既换了短名
+     * 也上了换行:短名让中文一行放得下,换行兜住英文这种更长的名字。</p>
+     */
+    private int drawRouteTabs(GuiGraphics g, Font font, int x, int y, int w) {
+        routeTabBoxes.clear();
+        BodyRoute[] routes = BodyRoute.values();
+        Component[] labels = new Component[routes.length + 1];
+        labels[0] = Component.translatable("gui.arsenalgraft.route_all");
+        for (int i = 0; i < routes.length; i++) {
+            labels[i + 1] = Component.translatable(routes[i].shortTranslationKey());
+        }
+        int[] widths = new int[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            widths[i] = font.width(labels[i]) + 6;
+        }
+
+        RouteTabStrip.Layout layout =
+                RouteTabStrip.layout(widths, w, FILTER_H, TAB_GAP_X, TAB_GAP_Y);
+        for (RouteTabStrip.Box box : layout.boxes()) {
+            int bx = x + box.x();
+            int by = y + box.y();
+            BodyRoute route = box.index() == 0 ? null : routes[box.index() - 1];
+            boolean active = route == routeFilter;
+            g.fill(bx, by, bx + box.w(), by + FILTER_H,
+                    active ? ArsenalScreenStyle.SURFACE : ArsenalScreenStyle.ROW_BG);
+            g.drawString(font, labels[box.index()], bx + 3, by + 2,
+                    active ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM, false);
+            routeTabBoxes.add(new int[]{bx, by, box.w(), FILTER_H, route == null ? -1 : route.ordinal()});
+        }
+        return layout.height();
     }
 
-    /** 三个筛选条件叠加:搜索词 ∧ 路线 ∧ 槽位。 */
-    private void rebuildVisible() {
+    /**
+     * 三个筛选条件叠加:搜索词 ∧ 路线 ∧ 槽位。
+     *
+     * <p>纯函数,不碰渲染:躯体图点击 → 槽位筛选这条联动没法靠截图验证(静态图看不出点击),
+     * 只能在这里用测试钉住。</p>
+     */
+    public static boolean matches(TemplateSummary s, String query,
+                                  @Nullable BodyRoute route, @Nullable SlotType slot) {
+        if (slot != null && s.slot() != slot) {
+            return false;
+        }
+        if (route != null && s.bodyProfile().route() != route) {
+            return false;
+        }
+        String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        return q.isEmpty()
+                || s.name().toLowerCase(Locale.ROOT).contains(q)
+                || s.id().getPath().contains(q);
+    }
+
+    private void rebuildVisible(List<TemplateSummary> source) {
         visible.clear();
-        String q = query.trim().toLowerCase(Locale.ROOT);
-        for (TemplateSummary s : ClientModificationCatalog.all()) {
-            if (slotFilter != null && s.slot() != slotFilter) {
-                continue;
+        for (TemplateSummary s : source) {
+            if (matches(s, query, routeFilter, slotFilter)) {
+                visible.add(s);
             }
-            if (routeFilter != null && s.bodyProfile().route() != routeFilter) {
-                continue;
-            }
-            if (!q.isEmpty()
-                    && !s.name().toLowerCase(Locale.ROOT).contains(q)
-                    && !s.id().getPath().contains(q)) {
-                continue;
-            }
-            visible.add(s);
         }
     }
 
@@ -211,5 +272,27 @@ public final class ModificationLibrary {
 
     public void scroll(double delta) {
         scroll = Math.max(0, scroll - (int) (delta * CELL));
+    }
+
+    /**
+     * 上一帧真正画出来的、第一个满足条件的格子中心 {x, y};没有返回 null。
+     *
+     * <p>给实机验收点击用。坐标取自渲染产物而不是脚本重算——重算只能验证
+     * "我算得和我算得一样",验不了画出来的格子点不点得到。</p>
+     */
+    @Nullable
+    public int[] cellCenter(Predicate<ResourceLocation> which) {
+        for (int i = 0; i < cellBoxes.size() && i < visible.size(); i++) {
+            int[] b = cellBoxes.get(i);
+            if (b != null && which.test(visible.get(i).id())) {
+                return new int[]{b[0] + b[2] / 2, b[1] + b[3] / 2};
+            }
+        }
+        return null;
+    }
+
+    /** 搜索框中心 {x, y},同样取自上一帧的渲染位置。 */
+    public int[] searchBoxCenter() {
+        return new int[]{searchBoxX + searchBoxW / 2, searchBoxY + SEARCH_H / 2};
     }
 }

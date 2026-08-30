@@ -1,22 +1,15 @@
 package com.arsenalgraft.client.gui.panel;
 
-import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.GraftTier;
 import com.arsenalgraft.api.InstalledModification;
-import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.api.TemplateRequirement;
-import com.arsenalgraft.api.GraftTier;
 import com.arsenalgraft.api.TemplateSummary;
-import com.arsenalgraft.body.BodyHostProfile;
-import com.arsenalgraft.body.BodyLoadSnapshot;
-import com.arsenalgraft.body.BodySignal;
-import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.ClientModificationCatalog;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
-import com.arsenalgraft.client.gui.ClientTextUtil;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import com.arsenalgraft.menu.ModificationComponentMenu;
 import com.arsenalgraft.network.ModificationActionPacket;
@@ -33,32 +26,23 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
 
-/** 工坊:改造的单一浏览与安装入口,按路线分组。 */
-import com.arsenalgraft.client.gui.ModificationIcons;
-
+/**
+ * 工坊:躯体图(左) + 改造库(右) + 详情卡片,改造的单一浏览与安装入口。
+ *
+ * <p>分区几何全部走 {@link WorkshopLayout} —— 第一版渲染和详情各算各的高度,
+ * 差了 100px,底板一路画到终端窗口外面。</p>
+ */
 public class WorkshopPanel extends ArsenalPanel {
 
-    /** 躯体图宽度。够放下人形与最宽的一排槽位点(INTERNAL 10 个)。 */
-    private static final int BODY_W = 132;
-    private static final int GAP = 6;
-    /** 列表行高;验收脚本有最坏情况点击坐标,保持包内/外部可见的单一布局常量。 */
-    public static final int ENTRY_H = 13;
-
-    private final List<CatalogRouteLayout.Row> rows = new ArrayList<>();
     private String selectedInstalledId;
     private ResourceLocation selectedTemplateId;
-    private int scroll = 0;
-    private int maxScroll = 0;
-    private int detailScroll = 0;
-    private int detailMaxScroll = 0;
     private long catalogRevision = Long.MIN_VALUE;
-    private int cachedListHeight = -1;
-    private long materialCountTick = Long.MIN_VALUE;
-    private int cachedGrafts = 0;
+    private final List<TemplateSummary> ordered = new ArrayList<>();
     private final ModificationLibrary library = new ModificationLibrary();
-    private java.util.Map<SlotType, int[]> slotBoxes = java.util.Map.of();
+    private Map<SlotType, int[]> slotBoxes = Map.of();
 
     private Button installBtn;
     private Button toggleBtn;
@@ -70,10 +54,10 @@ public class WorkshopPanel extends ArsenalPanel {
 
     @Override
     public void init() {
-        int rightX = x + BODY_W + GAP;
-        int rightW = w - BODY_W - GAP;
+        int rightX = WorkshopLayout.libX(x);
+        int rightW = WorkshopLayout.libW(w);
         int btnW = (rightW - 8) / 3;
-        int btnY = y + h - ArsenalScreenStyle.BUTTON_H;
+        int btnY = WorkshopLayout.actionRowY(y, h);
         installBtn = screen.addWidget(ArsenalButton.of(rightX, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.install"), b -> primaryAction(),
                 ArsenalScreenStyle.OK));
@@ -87,15 +71,12 @@ public class WorkshopPanel extends ArsenalPanel {
 
     private void refresh() {
         long revision = ClientModificationCatalog.revision();
-        if (revision == catalogRevision && cachedListHeight == h) {
+        if (revision == catalogRevision) {
             return;
         }
-        rows.clear();
-        rows.addAll(CatalogRouteLayout.buildRows(ClientModificationCatalog.all()));
-        maxScroll = Math.max(0, rows.size() * ENTRY_H - (h - 16));
-        scroll = Math.max(0, Math.min(scroll, maxScroll));
+        ordered.clear();
+        ordered.addAll(CatalogRouteLayout.ordered(ClientModificationCatalog.all()));
         catalogRevision = revision;
-        cachedListHeight = h;
         if (selectedTemplateId != null && ClientModificationCatalog.get(selectedTemplateId) == null) {
             selectedTemplateId = null;
         }
@@ -107,254 +88,36 @@ public class WorkshopPanel extends ArsenalPanel {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         refresh();
+        Minecraft mc = Minecraft.getInstance();
+        PlayerModificationData data = mc.player == null
+                ? null : mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        boolean creative = mc.player != null && mc.player.isCreative();
 
         // 左:玩家躯体(空间信息用空间表达)。右:改造库(搜索/筛选/网格)。
         // 取代原来的"列表左 + 详情右"——130 个改造用列表浏览要不停滚动逐行读名字,
         // 这正是"器官配置效率太低"的来源。
-        int bodyW = BODY_W;
-        int libX = x + bodyW + GAP;
-        int libW = w - bodyW - GAP;
-
-        ArsenalScreenStyle.drawInset(g, x, y + 12, bodyW, h - 12);
+        ArsenalScreenStyle.drawInset(g, x, y + 12, WorkshopLayout.BODY_W, h - 12);
         g.drawString(font, Component.translatable("gui.arsenalgraft.body_map"),
                 x + 4, y + 2, ArsenalScreenStyle.ACCENT, false);
-        var mc = Minecraft.getInstance();
-        if (mc.player != null) {
-            PlayerModificationData data =
-                    mc.player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-            slotBoxes = BodySilhouette.render(g, x + 4, y + 16, bodyW - 8, h - 44,
-                    data, library.slotFilter());
+        if (data != null) {
+            slotBoxes = BodySilhouette.render(g, x + 4, y + 16, WorkshopLayout.BODY_W - 8,
+                    WorkshopLayout.bodyH(h), data, library.slotFilter());
         }
 
-        // 详情压在库区下方一条:选中才显示,不占常驻空间。
-        int detailH = 46;
-        int libH = h - detailH - 4;
-        library.render(g, libX, y, libW, libH, selectedTemplateId);
-        renderDetail(g, libX, y + libH + 4, libW);
+        int libX = WorkshopLayout.libX(x);
+        int libW = WorkshopLayout.libW(w);
+        library.render(g, libX, y, libW, WorkshopLayout.libraryH(y, h),
+                ordered, selectedTemplateId, this::isInstalled, mouseX, mouseY);
+        ModificationDetailCard.render(g, font, libX, WorkshopLayout.detailY(y, h), libW, WorkshopLayout.DETAIL_H,
+                selectedTemplate(), selectedInstalled(), data, creative,
+                this::usableChips, this::count);
         updateButtons();
-    }
 
-
-    private void renderDetail(GuiGraphics g, int dx, int dy, int dw) {
-        int detailH = h - ArsenalScreenStyle.BUTTON_H - 4;
-        ArsenalScreenStyle.drawInset(g, dx, dy, dw, detailH);
-        InstalledModification installed = selectedInstalled();
-        TemplateSummary template = selectedTemplate();
-        if (installed == null && template == null) {
-            g.drawString(font, Component.translatable("gui.arsenalgraft.select_to_install"),
-                    dx + 6, dy + 6, ArsenalScreenStyle.TEXT_FAINT, false);
-            return;
+        // tooltip 最后画:它要压在网格之上,而不是被下一个格子盖掉。
+        TemplateSummary hovered = library.hovered();
+        if (hovered != null) {
+            g.renderTooltip(font, ModificationDetailCard.tooltip(hovered), Optional.empty(), mouseX, mouseY);
         }
-        int contentY = dy - detailScroll;
-        g.enableScissor(dx + 1, dy + 1, dx + dw - 1, dy + detailH - 1);
-        int contentEnd;
-        if (installed != null) {
-            contentEnd = renderInstalledDetail(g, installed, dx + 6, contentY + 6, dw - 12);
-        } else {
-            contentEnd = renderTemplateDetail(g, template, dx + 6, contentY + 6, dw - 12);
-        }
-        g.disableScissor();
-        // 视口下边界:预留滚动条宽度。
-        int viewBottom = contentY + detailH;
-        detailMaxScroll = Math.max(0, contentEnd - viewBottom);
-        detailScroll = Math.max(0, Math.min(detailScroll, detailMaxScroll));
-        if (detailMaxScroll > 0) {
-            int barH = Math.max(8, detailH * 4 / 10);
-            int barY = dy + (int) ((float) detailScroll / detailMaxScroll * (detailH - barH));
-            g.fill(dx + dw - 3, barY, dx + dw - 1, barY + barH, ArsenalScreenStyle.ACCENT_DIM);
-        }
-    }
-
-    private int renderInstalledDetail(GuiGraphics g, InstalledModification mod, int dx, int dy, int dw) {
-        int cy = dy;
-        g.drawString(font, ClientTextUtil.trimToWidth(font, displayName(mod), dw), dx, cy, ArsenalScreenStyle.TEXT, false);
-        cy += 12;
-        g.drawString(font, Component.translatable("gui.arsenalgraft.slot_type",
-                        Component.translatable(mod.getSlotType().getTranslationKey())),
-                dx, cy, ArsenalScreenStyle.TEXT_DIM, false);
-        cy += 12;
-        Component statusVal = Component.translatable(mod.isActive()
-                ? "gui.arsenalgraft.status_active" : "gui.arsenalgraft.status_inactive");
-        g.drawString(font, Component.translatable("gui.arsenalgraft.status", statusVal),
-                dx, cy, mod.isActive() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.INACTIVE, false);
-        cy += 14;
-        TemplateSummary summary = summaryFor(mod);
-        if (summary != null) {
-            int chainEnd = com.arsenalgraft.client.gui.SignalChainCard.render(g, font, summary, dx, cy, dw);
-            if (chainEnd > cy) {
-                cy = chainEnd + 6;
-            }
-        }
-        cy = renderPlayerLoad(g, dx, cy, dw);
-        return cy;
-    }
-
-    @Nullable
-    private TemplateSummary summaryFor(InstalledModification mod) {
-        TemplateSummary summary = ClientModificationCatalog.get(mod.getTemplateId());
-        if (summary != null) {
-            return summary;
-        }
-        ModificationTemplate template = mod.getTemplate();
-        return template == null ? null : TemplateSummary.from(template);
-    }
-
-    /**
-     * 模板详情:分区卡片布局。头部(名称+槽位) → 契约链 → 效果 → 路线目标 → 材料。
-     * 每个区块用强调色小节标题 + 区块间距,不再挤成一坨灰字。
-     */
-    private int renderTemplateDetail(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
-        int cy = dy;
-
-        // 头部:名称 + 槽位,单独一块,与下方内容分隔。
-        g.drawString(font, ClientTextUtil.trimToWidth(font, summary.name(), dw), dx, cy, ArsenalScreenStyle.TEXT, false);
-        cy += 12;
-        g.drawString(font, Component.translatable("gui.arsenalgraft.slot_type",
-                        Component.translatable(summary.slot().getTranslationKey())),
-                dx, cy, ArsenalScreenStyle.TEXT_DIM, false);
-        cy += 10;
-        cy = renderSlotOccupancy(g, summary, dx, cy, dw);
-        cy = renderSynergyPreview(g, summary, dx, cy, dw);
-        cy += 4;
-
-        // 信号契约(条件→结果→代价)。
-        int chainEnd = com.arsenalgraft.client.gui.SignalChainCard.render(g, font, summary, dx, cy, dw);
-        if (chainEnd > cy) {
-            cy = chainEnd + 6;
-        }
-
-        // 效果描述。
-        if (!summary.description().isEmpty()) {
-            cy = renderSectionTitle(g, dx, cy, dw, "gui.arsenalgraft.detail_description");
-            for (String line : summary.description()) {
-                for (var split : font.split(Component.literal(line), dw)) {
-                    g.drawString(font, split, dx, cy, ArsenalScreenStyle.TEXT_DIM, false);
-                    cy += 10;
-                }
-            }
-            cy += 6;
-        }
-
-        cy = renderRouteGoals(g, summary, dx, cy, dw);
-        cy = renderMaterials(g, summary, dx, cy, dw);
-        cy = renderPlayerLoad(g, dx, cy, dw);
-        return cy;
-    }
-
-    /**
-     * 身体负载区:显示当前已装改造的负载/压力(滚动到详情末尾才可见)。
-     * 修复:滚动视口重构时 renderLoad 被整体删除,工坊里看不到身体负载。
-     */
-    private int renderPlayerLoad(GuiGraphics g, int dx, int dy, int dw) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return dy;
-        }
-        PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        BodyHostProfile host = BodyProfilePanelSupport.selectedHostProfile();
-        BodyLoadSnapshot snapshot = BodyProfilePanelSupport.loadSnapshot(data.getAllModifications(), host);
-        dy = renderSectionTitle(g, dx, dy, dw, "gui.arsenalgraft.body_load");
-        return BodyProfilePanelSupport.renderLoad(g, font, dx, dy, dw, snapshot, host);
-    }
-
-    /** 槽位占用:当前该槽位已装 x / 有效容量。满了显示危险色。 */
-    private int renderSlotOccupancy(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return dy;
-        }
-        PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        SlotType slot = summary.slot();
-        int usage = data.slotUsage(slot);
-        int capacity = data.effectiveSlotCapacity(slot);
-        boolean full = usage >= capacity;
-        String line = Component.translatable("gui.arsenalgraft.slot_occupancy",
-                Component.translatable(slot.getTranslationKey()), usage, capacity).getString();
-        g.drawString(font, ClientTextUtil.trimToWidth(font, line, dw),
-                dx, dy, full ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.TEXT_DIM, false);
-        return dy + 10;
-    }
-
-    /** 协同预览:该模板标签命中的协同规则(装了能激活哪些)。 */
-    private int renderSynergyPreview(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
-        if (summary.tags().isEmpty()) {
-            return dy;
-        }
-        List<com.arsenalgraft.synergy.SynergyRule> matched = com.arsenalgraft.synergy.SynergyResolver.resolve(
-                new java.util.HashSet<>(summary.tags()));
-        if (matched.isEmpty()) {
-            return dy;
-        }
-        int cy = dy;
-        g.drawString(font, Component.translatable("gui.arsenalgraft.synergy_tags",
-                        String.join(", ", summary.tags())),
-                dx, cy, ArsenalScreenStyle.ACCENT, false);
-        cy += 10;
-        for (com.arsenalgraft.synergy.SynergyRule rule : matched) {
-            g.drawString(font, ClientTextUtil.trimToWidth(font,
-                            Component.translatable(rule.descriptionKey()).getString(), dw),
-                    dx + 4, cy, ArsenalScreenStyle.TEXT_DIM, false);
-            cy += 10;
-        }
-        return cy;
-    }
-
-    /** 区块小节标题:强调色小字 + 1px 下划线,把内容块从上一块分隔开。 */
-    private int renderSectionTitle(GuiGraphics g, int dx, int dy, int dw, String key) {
-        g.drawString(font, Component.translatable(key), dx, dy, ArsenalScreenStyle.ACCENT, false);
-        ArsenalScreenStyle.hLine(g, dx, dy + 11, Math.min(dw, 64), ArsenalScreenStyle.LINE);
-        return dy + 16;
-    }
-
-    private int renderRouteGoals(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
-        if (!BodyRouteGuide.hasGoals(summary.bodyProfile().route())) {
-            return dy;
-        }
-        dy = renderSectionTitle(g, dx, dy, dw, "gui.arsenalgraft.route_goals");
-        int ly = dy;
-        for (BodyStage stage : BodyRouteGuide.GOAL_STAGES) {
-            Component line = Component.translatable("gui.arsenalgraft.route_goal_line",
-                    Component.translatable(stage.translationKey()),
-                    Component.translatable(BodyRouteGuide.goalKey(summary.bodyProfile().route(), stage)));
-            g.drawString(font, ClientTextUtil.trimToWidth(font, line.getString(), dw),
-                    dx + 4, ly, ArsenalScreenStyle.TEXT_DIM, false);
-            ly += 10;
-        }
-        Component acquisition = Component.translatable("gui.arsenalgraft.acquisition",
-                Component.translatable(BodyRouteGuide.acquisitionKey(
-                        summary.bodyProfile().route(), summary.bodyProfile().stage())));
-        g.drawString(font, ClientTextUtil.trimToWidth(font, acquisition.getString(), dw),
-                dx, ly, ArsenalScreenStyle.TEXT_DIM, false);
-        return ly + 12;
-    }
-
-
-    private int renderMaterials(GuiGraphics g, TemplateSummary summary, int dx, int dy, int dw) {
-        Minecraft mc = Minecraft.getInstance();
-        boolean creative = mc.player != null && mc.player.isCreative();
-        // 按**该阶段要求的品级**统计,而不是一律数基础芯片。数错的后果不只是显示不准:
-        // 手里只有共鸣芯片时会判定不可装并禁用按钮,而服务端其实允许——把玩家锁在外面。
-        GraftTier required = GraftTier.requiredFor(summary.bodyProfile().stage());
-        int grafts = usableChips(required);
-        boolean modsOk = summary.hasRequiredMods();
-        dy = renderSectionTitle(g, dx, dy, dw, "gui.arsenalgraft.materials");
-        int costY = dy;
-        boolean chipOk = creative || grafts >= summary.chipCost();
-        g.drawString(font, materialLine(required.translationKey(), summary.chipCost(), grafts),
-                dx + 4, costY, chipOk ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
-        for (TemplateRequirement requirement : summary.requirements()) {
-            int have = count(requirement.itemId());
-            boolean ok = creative || have >= requirement.count();
-            costY += 10;
-            g.drawString(font, materialLine(requirement.itemId(), requirement.count(), have),
-                    dx + 4, costY, ok ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
-        }
-        if (!modsOk) {
-            costY += 10;
-            g.drawString(font, Component.translatable("tooltip.arsenalgraft.requires_mods", summary.missingRequiredMods()),
-                    dx + 4, costY, ArsenalScreenStyle.DANGER, false);
-        }
-        return costY;
     }
 
     private void updateButtons() {
@@ -423,15 +186,25 @@ public class WorkshopPanel extends ArsenalPanel {
                 return true;
             }
         }
-        int libX = x + BODY_W + GAP;
-        var picked = library.mouseClicked(mouseX, mouseY, libX, w - BODY_W - GAP);
+        var picked = library.mouseClicked(mouseX, mouseY, WorkshopLayout.libX(x), WorkshopLayout.libW(w));
         if (picked != null) {
-            selectedTemplateId = picked.id();
-            selectedInstalledId = null;
-            detailScroll = 0;
+            select(picked.id());
             return true;
         }
         return false;
+    }
+
+    /**
+     * 选中一件改造。
+     *
+     * <p>关键在第二行:如果这件<b>已经装在身上</b>,必须把实例也选中。第一版只设模板 id,
+     * 于是 {@code selectedInstalled()} 永远是 null,"停用"和"卸载"两个按钮在工坊里
+     * 从来点不亮——重写把整条卸载路径给弄丢了,而按钮还大喇喇地摆在那儿。</p>
+     */
+    private void select(ResourceLocation templateId) {
+        selectedTemplateId = templateId;
+        InstalledModification installed = installedFor(templateId);
+        selectedInstalledId = installed == null ? null : installed.getId();
     }
 
     @Override
@@ -451,6 +224,11 @@ public class WorkshopPanel extends ArsenalPanel {
         return true;
     }
 
+    private boolean isInstalled(ResourceLocation templateId) {
+        return installedFor(templateId) != null;
+    }
+
+    @Nullable
     private InstalledModification installedFor(ResourceLocation templateId) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
@@ -488,49 +266,66 @@ public class WorkshopPanel extends ArsenalPanel {
         return selectedTemplateId == null ? null : ClientModificationCatalog.get(selectedTemplateId);
     }
 
-    /** 供实机验收脚本选中工坊列表第一个模板行,避免坐标在 UI 缩放下漂移。 */
+    // =====================================================================
+    // 实机验收钩子:坐标取自上一帧真正画出来的命中框,而不是脚本自己再算一遍。
+    // 脚本重算坐标只能验证"我算得和我算得一样",验证不了渲染与点击是否对得上。
+    // =====================================================================
+
+    /** 选中网格里的第一件改造(与库区第一个格子一致)。 */
     public void selectFirstTemplateForValidation() {
         refresh();
-        for (CatalogRouteLayout.Row row : rows) {
-            if (row.summary() != null) {
-                TemplateSummary s = row.summary();
-                InstalledModification installed = installedFor(s.id());
-                if (installed != null) {
-                    selectedInstalledId = installed.getId();
-                    selectedTemplateId = null;
-                } else {
-                    selectedTemplateId = s.id();
-                    selectedInstalledId = null;
-                }
-                return;
-            }
+        if (!ordered.isEmpty()) {
+            select(ordered.get(0).id());
         }
     }
 
-
-    private String displayName(InstalledModification mod) {
-        ModificationTemplate template = mod.getTemplate();
-        return template != null ? template.getDisplayName().getString()
-                : ClientModificationCatalog.displayName(mod.getTemplateId());
+    /** 躯体图上某部位槽位点的中心坐标 {x, y};该部位没画出来时返回 null。 */
+    @Nullable
+    public int[] slotDotCenterForValidation(SlotType slot) {
+        int[] box = slotBoxes.get(slot);
+        return box == null ? null : new int[]{box[0] + box[2] / 2, box[1] + box[3] / 2};
     }
 
-    private String materialLine(String itemKey, int need, int have) {
-        return trim(Component.translatable(itemKey).getString() + "  " + have + " / " + need, 176);
+    @Nullable
+    public SlotType librarySlotFilterForValidation() {
+        return library.slotFilter();
     }
 
-    private String materialLine(ResourceLocation itemId, int need, int have) {
-        return trim(itemName(itemId) + "  " + have + " / " + need, 176);
+    public int libraryVisibleCountForValidation() {
+        return library.visibleCount();
     }
 
-    private String trim(String text, int maxW) {
-        return com.arsenalgraft.client.gui.ClientTextUtil.trimToWidth(font, text, Math.max(8, maxW));
+    /** 网格里第一个"已装"格子的中心;用来验证选中已装改造后卸载路径是否接着。 */
+    @Nullable
+    public int[] installedCellCenterForValidation() {
+        return library.cellCenter(this::isInstalled);
     }
 
-    private String itemName(ResourceLocation itemId) {
-        if (!BuiltInRegistries.ITEM.containsKey(itemId)) {
-            return itemId.toString();
-        }
-        return BuiltInRegistries.ITEM.get(itemId).getDescription().getString();
+    /** 网格里第一个格子的中心。 */
+    @Nullable
+    public int[] firstCellCenterForValidation() {
+        return library.cellCenter(id -> true);
+    }
+
+    /** 搜索框中心。 */
+    public int[] searchBoxCenterForValidation() {
+        return library.searchBoxCenter();
+    }
+
+    /** 搜索框当前是否聚焦(聚焦才吃字符)。 */
+    public boolean searchFocusedForValidation() {
+        return library.searchFocused();
+    }
+
+    /** 卸载按钮当前是否真的可点(重写一度把这条路径整个弄丢了)。 */
+    public boolean uninstallEnabledForValidation() {
+        return uninstallBtn != null && uninstallBtn.visible && uninstallBtn.active;
+    }
+
+    /** 详情卡片当前显示的改造名;空选时为空串。 */
+    public String selectedNameForValidation() {
+        TemplateSummary summary = selectedTemplate();
+        return summary == null ? "" : summary.name();
     }
 
     private boolean hasItemRequirements(TemplateSummary summary) {
@@ -540,17 +335,6 @@ public class WorkshopPanel extends ArsenalPanel {
             }
         }
         return true;
-    }
-
-    private int cachedCount(Item item) {
-        Minecraft mc = Minecraft.getInstance();
-        long tick = mc.level != null ? mc.level.getGameTime() : 0;
-        if (tick == materialCountTick) {
-            return cachedGrafts;
-        }
-        cachedGrafts = count(item);
-        materialCountTick = tick;
-        return cachedGrafts;
     }
 
     private int count(Item item) {
@@ -583,15 +367,21 @@ public class WorkshopPanel extends ArsenalPanel {
         return count;
     }
 
-    /** 手里能用于该门槛的芯片总数(高品级顶替低品级),语义与服务端 GraftTier.countUsable 一致。 */
+    /**
+     * 手里能用于该门槛的芯片总数(高品级顶替低品级),语义与服务端 GraftTier.countUsable 一致。
+     *
+     * <p>原先这里走一个"按 tick 缓存"的 {@code cachedCount},但缓存只按 tick 判有效、
+     * <b>不按物品</b>——同一 tick 里连问三个品级会拿到第一次算出的那个数,
+     * 于是三级芯片一律显示成基础芯片的数量,按钮的可用性也跟着错。
+     * 一次全背包扫描 36 格 ×3 而已,不值得为它引一层会算错的缓存。</p>
+     */
     private int usableChips(GraftTier required) {
         int total = 0;
         for (GraftTier tier : GraftTier.values()) {
             if (tier.satisfies(required)) {
-                total += cachedCount(tier.item());
+                total += count(tier.item());
             }
         }
         return total;
     }
-
 }

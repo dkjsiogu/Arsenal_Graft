@@ -369,6 +369,13 @@
   "body_route.arsenalgraft.hybrid": "混合战甲流",
   "body_route.arsenalgraft.general": "通用",
   "body_route.arsenalgraft.flesh": "血肉飞升流",
+  "body_route.arsenalgraft.mechanical.short": "机械",
+  "body_route.arsenalgraft.magic.short": "法术",
+  "body_route.arsenalgraft.heterograft.short": "异质",
+  "body_route.arsenalgraft.survival.short": "生存",
+  "body_route.arsenalgraft.hybrid.short": "混合",
+  "body_route.arsenalgraft.general.short": "通用",
+  "body_route.arsenalgraft.flesh.short": "血肉",
   "body_stage.arsenalgraft.early": "早期",
   "body_stage.arsenalgraft.mid": "中期",
   "body_stage.arsenalgraft.late": "后期",
@@ -771,5 +778,8 @@
   "gui.arsenalgraft.library_search": "搜索改造…",
   "gui.arsenalgraft.library_empty": "无匹配结果",
   "gui.arsenalgraft.route_all": "全部",
+  "gui.arsenalgraft.detail_installable": "可安装",
+  "gui.arsenalgraft.detail_slot_full": "槽位已满",
+  "gui.arsenalgraft.detail_missing_material": "材料不足",
   "gui.arsenalgraft.slot_internal": "内置"
 }

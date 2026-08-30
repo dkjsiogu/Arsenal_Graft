@@ -1,5 +1,6 @@
 package com.arsenalgraft.client.gui.panel;
 
+import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.RiftRitualState;
@@ -106,10 +107,10 @@ class RiftLayoutAuditTest {
 
     /** 终端尺寸与列宽全部读自生产布局类 RiftPanelLayout,生产布局一改这里自动跟随。 */
     private static final int TERMINAL_H = RiftPanelLayout.TERMINAL_H;
-    /** 工坊左列表宽:RiftPanelLayout.STATUS_COLUMN_W 与 WorkshopPanel.LEFT_W 同值。 */
-    private static final int WORKSHOP_LEFT_W = RiftPanelLayout.STATUS_COLUMN_W;
-    /** 工坊左列与右侧详情间距:镜像 WorkshopPanel.GAP。 */
-    private static final int WORKSHOP_GAP = 6;
+    /** 工坊左列(躯体图)宽:直接读生产常量,不再镜像一个会漂移的数。 */
+    private static final int WORKSHOP_LEFT_W = WorkshopLayout.BODY_W;
+    /** 工坊左列与右侧库区间距。 */
+    private static final int WORKSHOP_GAP = WorkshopLayout.GAP;
     /** 概览左列表宽:镜像 OverviewPanel.LEFT_W。 */
     private static final int OVERVIEW_LEFT_W = 140;
     /** 概览左列与右侧间距:镜像 OverviewPanel.GAP。 */
@@ -241,5 +242,89 @@ class RiftLayoutAuditTest {
         assertFalse(feedback.overlaps(hotbar), "浮字与快捷栏重叠");
         assertFalse(feedback.overlaps(leftVitals), "浮字与左侧生命/饥饿重叠");
         assertTrue(feedback.y > screenH / 2 - 60, "浮字位置过高,可能压到准星");
+    }
+
+    // =====================================================================
+    // 工坊改造库(躯体左 / 库右 / 详情卡片)
+    // =====================================================================
+
+    /** 工坊面板拿到的内容区高度,与 ArsenalTerminalScreen.rebuild 算法一致。 */
+    private static int workshopContentH() {
+        return RiftPanelLayout.contentH(RiftPanelLayout.footerY(0), RiftPanelLayout.contentY(0));
+    }
+
+    /**
+     * 库区 / 详情卡片 / 按钮行三块各占各的,且都在内容区里。
+     *
+     * <p>钉的是一次真事故:渲染按"详情高 46"切位置,而 renderDetail 内部又按
+     * {@code h - BUTTON_H - 4}(=146)画底板,详情一路画到内容区外 100px、盖住页脚。
+     * 两处独立算同一个矩形就会这样,所以现在只有 WorkshopLayout 一份算式,这里验它。</p>
+     *
+     * <p>顺带钉住路线页签:八个页签(全部 + 七条路线)排不下时必须<b>换行</b>,
+     * 不能像第一版那样排满就 break——被丢掉的路线玩家既看不到也点不到。</p>
+     */
+    @Test
+    void workshopLibraryGeometryFitsTheContentBox() {
+        int h = workshopContentH();
+        int libW = WorkshopLayout.libW(RiftPanelLayout.contentW());
+
+        assertTrue(WorkshopLayout.detailBottom(0, h) <= WorkshopLayout.actionRowY(0, h),
+                "详情卡片(" + WorkshopLayout.detailBottom(0, h) + ") 压到动作按钮行("
+                        + WorkshopLayout.actionRowY(0, h) + ")");
+        assertTrue(WorkshopLayout.detailBottom(0, h) <= h,
+                "详情卡片画到内容区外面: " + WorkshopLayout.detailBottom(0, h) + " > " + h);
+        assertTrue(WorkshopLayout.libraryH(0, h) > 0, "库区高度被挤没了");
+        assertTrue(WorkshopLayout.libraryH(0, h) <= WorkshopLayout.detailY(0, h),
+                "库区与详情卡片重叠");
+        assertTrue(libW > WorkshopLayout.BODY_W / 2, "库区比躯体图还窄,网格放不下几列");
+
+        // 八个页签、每个 42 宽:一行 206 放不下,必须换行且一个都不能少。
+        int[] wide = new int[8];
+        java.util.Arrays.fill(wide, 42);
+        RouteTabStrip.Layout wrapped = RouteTabStrip.layout(wide, libW, 12, 2, 2);
+        assertEquals(8, wrapped.boxes().size(), "有路线页签被丢掉——玩家看不到也点不到");
+        assertTrue(wrapped.rows() > 1, "放不下却没换行");
+        assertEquals(wrapped.rows() * 12 + (wrapped.rows() - 1) * 2, wrapped.height(),
+                "页签块高度与实际行数对不上,网格会压到页签上");
+        for (RouteTabStrip.Box box : wrapped.boxes()) {
+            assertTrue(box.x() + box.w() <= libW, "页签探出库区: " + box);
+        }
+
+        // 短标签放得下时不该白占两行——那会吃掉网格整整一行图标。
+        int[] narrow = new int[8];
+        java.util.Arrays.fill(narrow, 20);
+        assertEquals(1, RouteTabStrip.layout(narrow, libW, 12, 2, 2).rows(), "窄页签被无谓换行");
+    }
+
+    /**
+     * 躯体图的槽位点:画在哪儿就得点在哪儿。
+     *
+     * <p>"点身体部位 → 右边只剩装得进那儿的改造"是这次重写的核心联动,而截图验不了它
+     * (静态图看不出点击)。测试用的是<b>渲染同一份算式</b>({@code anchor}/{@code dotsBox}),
+     * 而不是自己再算一遍坐标——后者只能验证"我算得和我算得一样"。</p>
+     */
+    @Test
+    void bodySilhouetteSlotDotsAreClickableWhereTheyAreDrawn() {
+        int bodyW = WorkshopLayout.BODY_W - 8;
+        int bodyH = WorkshopLayout.bodyH(workshopContentH());
+
+        for (SlotType slot : BodySilhouette.renderedSlots()) {
+            int[] at = BodySilhouette.anchor(slot, 0, 0, bodyW, bodyH);
+            int[] box = BodySilhouette.dotsBox(at[0], at[1], 2, 4);
+            assertTrue(BodySilhouette.hit(box, box[0] + box[2] / 2.0, box[1] + box[3] / 2.0),
+                    slot + " 的槽位点中心点不中");
+            assertFalse(BodySilhouette.hit(box, box[0] - 20.0, box[1]),
+                    slot + " 的命中框漏到点外面去了");
+            assertTrue(box[0] >= 0 && box[0] + box[2] <= bodyW,
+                    slot + " 的槽位点超出躯体列: " + box[0] + ".." + (box[0] + box[2]) + " / " + bodyW);
+            assertTrue(box[1] >= 0 && box[1] + box[3] <= bodyH,
+                    slot + " 的槽位点超出躯体列高度");
+        }
+
+        // INTERNAL 容量 10,是最宽的一排;它放不下就得改布局,而不是让它探出去。
+        int[] internal = BodySilhouette.anchor(SlotType.INTERNAL, 0, 0, bodyW, bodyH);
+        int[] widest = BodySilhouette.dotsBox(internal[0], internal[1], 6, 10);
+        assertTrue(widest[0] >= 0 && widest[0] + widest[2] <= bodyW,
+                "INTERNAL 十个点排不进躯体列: 宽 " + widest[2] + " / " + bodyW);
     }
 }

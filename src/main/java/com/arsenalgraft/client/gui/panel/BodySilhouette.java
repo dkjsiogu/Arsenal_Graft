@@ -10,7 +10,9 @@ import net.minecraft.network.chat.Component;
 
 import javax.annotation.Nullable;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 玩家躯体图:像素人形剪影 + 各部位的槽位点。
@@ -49,6 +51,18 @@ public final class BodySilhouette {
     }
 
     /**
+     * 躯体图上画得出槽位点的部位。
+     *
+     * <p>{@code UNIVERSAL} 不在其中:它不对应身体的任何具体位置,画到哪儿都是错的。
+     * 点击筛选自然也筛不到它——通用槽的改造要靠搜索或路线页签找。</p>
+     */
+    public static Set<SlotType> renderedSlots() {
+        EnumSet<SlotType> slots = EnumSet.copyOf(ANCHORS.keySet());
+        slots.add(SlotType.INTERNAL);
+        return slots;
+    }
+
+    /**
      * 画躯体图。
      *
      * @param selectedSlot 当前库里选中的改造所属槽位;高亮对应部位,让"这件装在哪"一目了然
@@ -60,26 +74,49 @@ public final class BodySilhouette {
         Map<SlotType, int[]> hitboxes = new EnumMap<>(SlotType.class);
         drawFigure(g, x, y, w, h);
 
-        for (Map.Entry<SlotType, Anchor> e : ANCHORS.entrySet()) {
-            SlotType slot = e.getKey();
-            Anchor a = e.getValue();
+        for (SlotType slot : ANCHORS.keySet()) {
+            int[] at = anchor(slot, x, y, w, h);
             int used = data.slotUsage(slot);
             int cap = data.effectiveSlotCapacity(slot);
-            int cx = x + (int) (w * a.fx());
-            int cy = y + (int) (h * a.fy());
-            hitboxes.put(slot, drawSlotDots(g, cx, cy, used, cap, slot == selectedSlot));
+            drawSlotDots(g, at[0], at[1], used, cap, slot == selectedSlot);
+            hitboxes.put(slot, dotsBox(at[0], at[1], used, cap));
         }
 
         // INTERNAL 单独一条:容量 10,挤进人形只会糊成一团。
-        int stripY = y + h - DOT - 2;
+        int[] at = anchor(SlotType.INTERNAL, x, y, w, h);
         int used = data.slotUsage(SlotType.INTERNAL);
         int cap = data.effectiveSlotCapacity(SlotType.INTERNAL);
-        hitboxes.put(SlotType.INTERNAL,
-                drawSlotDots(g, x + w / 2, stripY, used, cap, SlotType.INTERNAL == selectedSlot));
+        drawSlotDots(g, at[0], at[1], used, cap, SlotType.INTERNAL == selectedSlot);
+        hitboxes.put(SlotType.INTERNAL, dotsBox(at[0], at[1], used, cap));
         g.drawString(Minecraft.getInstance().font,
                 Component.translatable("gui.arsenalgraft.slot_internal"),
-                x + 2, stripY - 10, ArsenalScreenStyle.TEXT_DIM, false);
+                x + 2, at[1] - 10, ArsenalScreenStyle.TEXT_DIM, false);
         return hitboxes;
+    }
+
+    /**
+     * 某部位槽位点组的中心锚点 {cx, cy}。
+     *
+     * <p>纯几何,和渲染<b>共用同一份算式</b>:点击筛选那条联动没法靠截图验证
+     * (静态图看不出点了会怎样),只能靠测试把"渲染出来的框"和"点得到的框"钉成同一个。
+     * 如果测试自己再算一遍坐标,那验证的只是"我算得和我算得一样"。</p>
+     */
+    public static int[] anchor(SlotType slot, int x, int y, int w, int h) {
+        if (slot == SlotType.INTERNAL) {
+            return new int[]{x + w / 2, y + h - DOT - 2};
+        }
+        Anchor a = ANCHORS.get(slot);
+        if (a == null) {
+            return new int[]{x + w / 2, y + h / 2};
+        }
+        return new int[]{x + (int) (w * a.fx()), y + (int) (h * a.fy())};
+    }
+
+    /** 一组槽位点的命中框 {x, y, w, h}。 */
+    public static int[] dotsBox(int cx, int cy, int used, int cap) {
+        int shown = Math.max(cap, used);
+        int totalW = shown * DOT + Math.max(0, shown - 1) * DOT_GAP;
+        return new int[]{cx - totalW / 2, cy, totalW, DOT};
     }
 
     /**
@@ -110,13 +147,12 @@ public final class BodySilhouette {
 
     /**
      * 画一个部位的槽位点:已占用实心、空位空心。
-     *
-     * @return 该组点的整体命中矩形 {x, y, w, h}
      */
-    private static int[] drawSlotDots(GuiGraphics g, int cx, int cy, int used, int cap, boolean highlight) {
+    private static void drawSlotDots(GuiGraphics g, int cx, int cy, int used, int cap, boolean highlight) {
         int shown = Math.max(cap, used);
-        int totalW = shown * DOT + Math.max(0, shown - 1) * DOT_GAP;
-        int sx = cx - totalW / 2;
+        int[] box = dotsBox(cx, cy, used, cap);
+        int sx = box[0];
+        int totalW = box[2];
         for (int i = 0; i < shown; i++) {
             int dx = sx + i * (DOT + DOT_GAP);
             int color = i < used ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.LINE_SOFT;
@@ -134,7 +170,6 @@ public final class BodySilhouette {
             g.fill(sx - 2, cy - 2, sx + totalW + 2, cy - 1, ArsenalScreenStyle.OK);
             g.fill(sx - 2, cy + DOT + 1, sx + totalW + 2, cy + DOT + 2, ArsenalScreenStyle.OK);
         }
-        return new int[]{sx, cy, totalW, DOT};
     }
 
     /** 某槽位在躯体图上是否被点中。 */

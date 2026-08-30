@@ -77,6 +77,20 @@ class LanguageCoverageTest {
         }
     }
 
+    @Test
+    void routeLabelsHaveBothFullAndShortFormsInBothLanguages() throws IOException {
+        // 短名不是可选装饰:改造库的路线页签横排只有 206px,全名("机械武装流")八个页签
+        // 排不下,缺了 .short 就会退化成缺键占位符。
+        Set<String> zh = languageKeys("zh_cn");
+        Set<String> en = languageKeys("en_us");
+        for (BodyRoute route : BodyRoute.values()) {
+            for (String key : Set.of(route.translationKey(), route.shortTranslationKey())) {
+                assertTrue(zh.contains(key), () -> "zh_cn missing " + key);
+                assertTrue(en.contains(key), () -> "en_us missing " + key);
+            }
+        }
+    }
+
     private static Set<String> languageKeys(String language) throws IOException {
         Path file = ROOT.resolve("src/main/resources/assets/arsenalgraft/lang/" + language + ".json");
         try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {

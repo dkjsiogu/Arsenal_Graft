@@ -369,6 +369,13 @@
   "body_route.arsenalgraft.hybrid": "Hybrid Warframe",
   "body_route.arsenalgraft.general": "General",
   "body_route.arsenalgraft.flesh": "Flesh Ascension",
+  "body_route.arsenalgraft.mechanical.short": "Mech",
+  "body_route.arsenalgraft.magic.short": "Magic",
+  "body_route.arsenalgraft.heterograft.short": "Hetero",
+  "body_route.arsenalgraft.survival.short": "Surv",
+  "body_route.arsenalgraft.hybrid.short": "Hybrid",
+  "body_route.arsenalgraft.general.short": "Gen",
+  "body_route.arsenalgraft.flesh.short": "Flesh",
   "body_stage.arsenalgraft.early": "Early",
   "body_stage.arsenalgraft.mid": "Mid",
   "body_stage.arsenalgraft.late": "Late",
@@ -771,5 +778,8 @@
   "gui.arsenalgraft.library_search": "Search grafts…",
   "gui.arsenalgraft.library_empty": "No matches",
   "gui.arsenalgraft.route_all": "All",
+  "gui.arsenalgraft.detail_installable": "Installable",
+  "gui.arsenalgraft.detail_slot_full": "Slot full",
+  "gui.arsenalgraft.detail_missing_material": "Missing materials",
   "gui.arsenalgraft.slot_internal": "Internal"
 }

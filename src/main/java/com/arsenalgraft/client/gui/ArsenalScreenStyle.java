@@ -17,8 +17,14 @@ public final class ArsenalScreenStyle {
     private ArsenalScreenStyle() {}
 
     // ── 背景 / 面 ────────────────────────────────────────────────────────────
-    /** 主面板底色（深石板，近黑带冷调） */
-    public static final int BG_PANEL    = 0xF00E1316;
+    /**
+     * 主面板底色（深石板，近黑带冷调）。
+     *
+     * <p>必须<b>完全不透明</b>。原先是 0xF0(94%)，剩下那 6% 足够让身后的聊天栏和准星
+     * 透出来——实机截图里"安装改造失败…"五行红字就这么印在工坊面板上，
+     * 正是玩家反馈的"很多文字的重叠"。面板是要挡住身后东西的，不是要跟它们混色的。</p>
+     */
+    public static final int BG_PANEL    = 0xFF0E1316;
     /** 内容区底色（略浅） */
     public static final int BG_CONTENT  = 0xE0121A1F;
     /** 卡片 / 详情面底色 */
