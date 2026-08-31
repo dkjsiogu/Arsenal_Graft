@@ -345,12 +345,13 @@ public class OverviewPanel extends ArsenalPanel {
 
     private void drawRegionBox(GuiGraphics g, int rx, int ry, int rw, int rh, BodyRegion region, BodyRegion selRegion) {
         int state = regionState(region);
-        int fill = state == 2 ? 0x408FB98C : state == 1 ? 0x306A6F72 : 0x18FFFFFF;
+        // 不透明分层:无改造=暗面,仅停用=暗灰绿,激活=鼠尾草绿;边框亮度对应。
+        int fill = state == 2 ? 0xFF2C4538 : state == 1 ? 0xFF20282C : 0xFF1A242B;
         g.fill(rx, ry, rx + rw, ry + rh, fill);
         int border = region == selRegion ? ArsenalScreenStyle.ACCENT
                 : state == 2 ? ArsenalScreenStyle.OK
                 : state == 1 ? ArsenalScreenStyle.INACTIVE
-                             : ArsenalScreenStyle.LINE;
+                             : ArsenalScreenStyle.LINE_SOFT;
         ArsenalScreenStyle.border1px(g, rx, ry, rw, rh, border);
     }
 

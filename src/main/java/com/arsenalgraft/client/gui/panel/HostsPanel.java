@@ -140,8 +140,9 @@ public class HostsPanel extends ArsenalPanel {
         int dh = h - (dy - y);
         ArsenalScreenStyle.drawInset(g, x + 8, dy, LEFT_W, dh);
         if (hosts.isEmpty()) {
-            g.drawCenteredString(font, Component.translatable("gui.arsenalgraft.host_config_none"),
-                    x + 8 + LEFT_W / 2, dy + dh / 2, ArsenalScreenStyle.TEXT_FAINT);
+            ArsenalScreenStyle.drawEmptyState(g, font, x + 8, dy, LEFT_W, dh,
+                    Component.translatable("gui.arsenalgraft.host_config_none").getString(),
+                    Component.translatable("gui.arsenalgraft.host_config_none_hint").getString());
         } else {
             g.enableScissor(x + 9, dy + 1, x + 8 + LEFT_W - 1, dy + dh - 1);
             int ry = dy + 2 - leftScroll * ROW_H;
@@ -173,8 +174,9 @@ public class HostsPanel extends ArsenalPanel {
         ArsenalScreenStyle.drawInset(g, rx, dy, rw, dh);
         SyncHostConfigPacket.HostRow host = findHost(selectedHostId);
         if (host == null) {
-            g.drawCenteredString(font, Component.translatable("gui.arsenalgraft.host_config_select"),
-                    rx + rw / 2, dy + dh / 2, ArsenalScreenStyle.TEXT_FAINT);
+            ArsenalScreenStyle.drawEmptyState(g, font, rx, dy, rw, dh,
+                    Component.translatable("gui.arsenalgraft.host_config_select").getString(),
+                    Component.translatable("gui.arsenalgraft.host_config_select_hint").getString());
             return;
         }
         int grafts = countGrafts();

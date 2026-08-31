@@ -783,5 +783,8 @@
   "gui.arsenalgraft.detail_missing_material": "Missing materials",
   "gui.arsenalgraft.slot_internal": "Internal",
   "gui.arsenalgraft.library_empty_hint": "Try clearing filters or another keyword",
-  "gui.arsenalgraft.select_to_install_hint": "Pick a modification from the grid"
+  "gui.arsenalgraft.select_to_install_hint": "Pick a modification from the grid",
+  "gui.arsenalgraft.host_config_none_hint": "Right-click a deployment node with a host adapter",
+  "gui.arsenalgraft.host_config_select_hint": "Pick a host from the left list",
+  "gui.arsenalgraft.no_skills_hint": "Install a modification with skills to see them here"
 }

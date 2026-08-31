@@ -783,5 +783,8 @@
   "gui.arsenalgraft.detail_missing_material": "材料不足",
   "gui.arsenalgraft.slot_internal": "内置",
   "gui.arsenalgraft.library_empty_hint": "试试清除筛选，或换个关键词",
-  "gui.arsenalgraft.select_to_install_hint": "在右侧网格中选中一件改造"
+  "gui.arsenalgraft.select_to_install_hint": "在右侧网格中选中一件改造",
+  "gui.arsenalgraft.host_config_none_hint": "先用宿主适配器右键部署点生成宿主",
+  "gui.arsenalgraft.host_config_select_hint": "在左侧列表选中一个宿主",
+  "gui.arsenalgraft.no_skills_hint": "安装带技能的改造后，这里会出现可绑定技能"
 }

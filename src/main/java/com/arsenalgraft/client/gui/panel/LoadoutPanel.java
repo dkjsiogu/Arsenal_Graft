@@ -115,8 +115,9 @@ public class LoadoutPanel extends ArsenalPanel {
         ArsenalScreenStyle.drawInset(g, listX, listY, listW, listH);
 
         if (skills.isEmpty()) {
-            g.drawCenteredString(font, Component.translatable("gui.arsenalgraft.no_skills"),
-                    listX + listW / 2, listY + listH / 2 - 4, ArsenalScreenStyle.TEXT_FAINT);
+            ArsenalScreenStyle.drawEmptyState(g, font, listX, listY, listW, listH,
+                    Component.translatable("gui.arsenalgraft.no_skills").getString(),
+                    Component.translatable("gui.arsenalgraft.no_skills_hint").getString());
             return;
         }
 
