@@ -781,5 +781,7 @@
   "gui.arsenalgraft.detail_installable": "Installable",
   "gui.arsenalgraft.detail_slot_full": "Slot full",
   "gui.arsenalgraft.detail_missing_material": "Missing materials",
-  "gui.arsenalgraft.slot_internal": "Internal"
+  "gui.arsenalgraft.slot_internal": "Internal",
+  "gui.arsenalgraft.library_empty_hint": "Try clearing filters or another keyword",
+  "gui.arsenalgraft.select_to_install_hint": "Pick a modification from the grid"
 }

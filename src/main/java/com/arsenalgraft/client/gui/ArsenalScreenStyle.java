@@ -25,12 +25,12 @@ public final class ArsenalScreenStyle {
      * 正是玩家反馈的"很多文字的重叠"。面板是要挡住身后东西的，不是要跟它们混色的。</p>
      */
     public static final int BG_PANEL    = 0xFF0E1316;
-    /** 内容区底色（略浅） */
-    public static final int BG_CONTENT  = 0xE0121A1F;
-    /** 卡片 / 详情面底色 */
-    public static final int SURFACE     = 0xE01A242B;
-    /** 列表行默认底色 */
-    public static final int ROW_BG      = 0x40101A1F;
+    /** 内容区底色（略浅，不透明）。 */
+    public static final int BG_CONTENT  = 0xFF121A1F;
+    /** 卡片 / 详情面底色（不透明，比内容区再亮一层）。 */
+    public static final int SURFACE     = 0xFF1A242B;
+    /** 列表行默认底色（不透明，比内容区略深）。 */
+    public static final int ROW_BG      = 0xFF10181D;
 
     // ── 强调色（单一淡青，临床感）──────────────────────────────────────────────
     public static final int ACCENT      = 0xFF7FB3BE;
@@ -135,6 +135,21 @@ public final class ArsenalScreenStyle {
         border1px(g, x, y, w, h, selected ? ACCENT : LINE);
         if (selected) {
             g.fill(x, y, x + 2, y + h, ACCENT);
+        }
+    }
+
+    /** 空态提示：居中淡青符号 + 骨白标题 + 灰色说明，比单行灰字更有引导力。 */
+    public static void drawEmptyState(GuiGraphics g, net.minecraft.client.gui.Font font,
+                                      int x, int y, int w, int h,
+                                      String title, String hint) {
+        int cy = y + h / 2 - 14;
+        g.drawCenteredString(font, net.minecraft.network.chat.Component.literal("◇"),
+                x + w / 2, cy - 4, ACCENT);
+        g.drawCenteredString(font, net.minecraft.network.chat.Component.literal(title),
+                x + w / 2, cy + 8, TEXT);
+        if (hint != null && !hint.isEmpty()) {
+            g.drawCenteredString(font, net.minecraft.network.chat.Component.literal(hint),
+                    x + w / 2, cy + 20, TEXT_FAINT);
         }
     }
 

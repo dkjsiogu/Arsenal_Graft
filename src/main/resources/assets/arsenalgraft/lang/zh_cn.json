@@ -781,5 +781,7 @@
   "gui.arsenalgraft.detail_installable": "可安装",
   "gui.arsenalgraft.detail_slot_full": "槽位已满",
   "gui.arsenalgraft.detail_missing_material": "材料不足",
-  "gui.arsenalgraft.slot_internal": "内置"
+  "gui.arsenalgraft.slot_internal": "内置",
+  "gui.arsenalgraft.library_empty_hint": "试试清除筛选，或换个关键词",
+  "gui.arsenalgraft.select_to_install_hint": "在右侧网格中选中一件改造"
 }

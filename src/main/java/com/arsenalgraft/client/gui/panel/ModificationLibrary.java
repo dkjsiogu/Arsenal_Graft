@@ -153,8 +153,21 @@ public final class ModificationLibrary {
             }
             TemplateSummary s = visible.get(i);
             boolean sel = s.id().equals(selectedId);
-            g.fill(cxp, cyp, cxp + CELL - 2, cyp + CELL - 2,
+            int cellW = CELL - 2;
+            int cellH = CELL - 2;
+            g.fill(cxp, cyp, cxp + cellW, cyp + cellH,
                     sel ? ArsenalScreenStyle.SURFACE : ArsenalScreenStyle.ROW_BG);
+            // 格子统一 1px 细边,选中时转淡青并加左侧 2px 竖条,悬停时提亮底色。
+            boolean hoverCell = mouseX >= cxp && mouseX < cxp + cellW
+                    && mouseY >= cyp && mouseY < cyp + cellH;
+            if (hoverCell) {
+                g.fill(cxp, cyp, cxp + cellW, cyp + cellH, 0x501B2A31);
+            }
+            ArsenalScreenStyle.border1px(g, cxp, cyp, cellW, cellH,
+                    sel ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.LINE_SOFT);
+            if (sel) {
+                g.fill(cxp, cyp, cxp + 2, cyp + cellH, ArsenalScreenStyle.ACCENT);
+            }
             if (!ModificationIcons.draw(g, s.id(), cxp + 2, cyp + 2, ModificationIcons.SIZE)) {
                 // 没图标时退回名字首字,总比空格子强。
                 g.drawString(font, s.name().substring(0, Math.min(1, s.name().length())),
@@ -162,24 +175,19 @@ public final class ModificationLibrary {
             }
             if (installed.test(s.id())) {
                 // 右上角一点绿:告诉玩家这件已经在身上了,点它能停用/卸载。
-                g.fill(cxp + CELL - 5, cyp + 1, cxp + CELL - 2, cyp + 4, ArsenalScreenStyle.OK);
+                g.fill(cxp + cellW - 5, cyp + 1, cxp + cellW - 2, cyp + 4, ArsenalScreenStyle.OK);
             }
-            if (sel) {
-                ArsenalScreenStyle.hLine(g, cxp, cyp + CELL - 3, CELL - 2, ArsenalScreenStyle.ACCENT);
-            }
-            boolean hover = mouseX >= cxp && mouseX < cxp + CELL - 2
-                    && mouseY >= cyp && mouseY < cyp + CELL - 2
-                    && mouseY >= gridY && mouseY < gridY + gridH;
-            if (hover) {
+            if (hoverCell) {
                 hovered = s;
             }
-            cellBoxes.add(new int[]{cxp, cyp, CELL - 2, CELL - 2});
+            cellBoxes.add(new int[]{cxp, cyp, cellW, cellH});
         }
         g.disableScissor();
 
         if (visible.isEmpty()) {
-            g.drawString(font, Component.translatable("gui.arsenalgraft.library_empty"),
-                    x + 4, gridY + 4, ArsenalScreenStyle.TEXT_DIM, false);
+            ArsenalScreenStyle.drawEmptyState(g, font, x, gridY, w, gridH,
+                    Component.translatable("gui.arsenalgraft.library_empty").getString(),
+                    Component.translatable("gui.arsenalgraft.library_empty_hint").getString());
         }
         return visible;
     }

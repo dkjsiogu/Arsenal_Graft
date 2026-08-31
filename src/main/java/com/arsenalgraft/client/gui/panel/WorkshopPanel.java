@@ -116,7 +116,8 @@ public class WorkshopPanel extends ArsenalPanel {
         // tooltip 最后画:它要压在网格之上,而不是被下一个格子盖掉。
         TemplateSummary hovered = library.hovered();
         if (hovered != null) {
-            g.renderTooltip(font, ModificationDetailCard.tooltip(hovered), Optional.empty(), mouseX, mouseY);
+            com.arsenalgraft.client.gui.ArsenalTooltip.render(g, font,
+                    ModificationDetailCard.tooltip(hovered), mouseX, mouseY);
         }
     }
 

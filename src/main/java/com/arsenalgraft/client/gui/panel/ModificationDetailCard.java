@@ -64,8 +64,9 @@ public final class ModificationDetailCard {
                               ToIntFunction<ResourceLocation> itemCount) {
         ArsenalScreenStyle.drawInset(g, x, y, w, h);
         if (summary == null) {
-            g.drawString(font, Component.translatable("gui.arsenalgraft.select_to_install"),
-                    x + PAD + 2, y + PAD + 2, ArsenalScreenStyle.TEXT_FAINT, false);
+            ArsenalScreenStyle.drawEmptyState(g, font, x, y, w, h,
+                    Component.translatable("gui.arsenalgraft.select_to_install").getString(),
+                    Component.translatable("gui.arsenalgraft.select_to_install_hint").getString());
             return;
         }
 
@@ -230,11 +231,10 @@ public final class ModificationDetailCard {
     }
 
     /**
-     * 悬停 tooltip:卡片放不下的"读物"。
+     * 悬停 tooltip:精简决策板,只回答"这件是干嘛的、装在哪、什么路线"。
      *
-     * <p>效果描述、契约链、协同、路线目标都在这里。它们是<b>了解</b>用的,不是<b>决策</b>用的——
-     * 玩家不会每选一件就把六个分区读一遍,但会在某件看不懂时想问一句"这到底干嘛的"。
-     * tooltip 正好是这种按需信息的位置,而且不占版面。</p>
+     * <p>长描述/获得来源/协同等"读物"挪到详情卡或未来手册,不放 tooltip——
+     * tooltip 一长就会横跨面板、遮住界面,这是上轮实机反馈的核心问题。</p>
      */
     public static List<Component> tooltip(TemplateSummary summary) {
         List<Component> lines = new ArrayList<>();
@@ -242,30 +242,22 @@ public final class ModificationDetailCard {
         lines.add(Component.translatable("gui.arsenalgraft.slot_type",
                 Component.translatable(summary.slot().getTranslationKey())).withStyle(ChatFormatting.GRAY));
 
-        for (String line : summary.description()) {
-            lines.add(Component.literal(line).withStyle(ChatFormatting.GRAY));
+        // 只取第一条描述,并截断到 34 字(足以说清但不会霸屏)。
+        String desc = summary.description().isEmpty() ? "" : summary.description().get(0);
+        if (desc.length() > 34) {
+            desc = desc.substring(0, 34) + "…";
+        }
+        if (!desc.isEmpty()) {
+            lines.add(Component.literal(desc).withStyle(ChatFormatting.GRAY));
         }
 
         ModificationBodyProfile profile = summary.bodyProfile();
         appendSignals(lines, "gui.arsenalgraft.chain_condition", profile.listens());
         appendSignals(lines, "gui.arsenalgraft.chain_result", profile.outputs());
 
-        if (!summary.tags().isEmpty()) {
-            List<SynergyRule> matched = SynergyResolver.resolve(new HashSet<>(summary.tags()));
-            for (SynergyRule rule : matched) {
-                lines.add(Component.translatable(rule.descriptionKey()).withStyle(ChatFormatting.DARK_AQUA));
-            }
-        }
-
-        if (BodyRouteGuide.hasGoals(profile.route())) {
-            lines.add(Component.translatable("gui.arsenalgraft.route_goal_line",
-                            Component.translatable(profile.stage().translationKey()),
-                            Component.translatable(BodyRouteGuide.goalKey(profile.route(), profile.stage())))
-                    .withStyle(ChatFormatting.DARK_GRAY));
-            lines.add(Component.translatable("gui.arsenalgraft.acquisition",
-                            Component.translatable(BodyRouteGuide.acquisitionKey(profile.route(), profile.stage())))
-                    .withStyle(ChatFormatting.DARK_GRAY));
-        }
+        String route = Component.translatable(profile.route().shortTranslationKey()).getString();
+        String stage = Component.translatable(profile.stage().translationKey()).getString();
+        lines.add(Component.literal(route + " · " + stage).withStyle(ChatFormatting.DARK_GRAY));
         return lines;
     }
 

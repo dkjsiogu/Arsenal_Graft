@@ -28,7 +28,7 @@ public final class BodySilhouette {
     /** 槽位点的边长。 */
     private static final int DOT = 5;
     /** 槽位点之间的间距。 */
-    private static final int DOT_GAP = 2;
+    private static final int DOT_GAP = 3;
 
     /** 人形各部位的锚点(相对于绘制区左上角的比例),以及槽位点的排布方向。 */
     private record Anchor(float fx, float fy, boolean horizontal) {
@@ -128,7 +128,8 @@ public final class BodySilhouette {
      */
     private static void drawFigure(GuiGraphics g, int x, int y, int w, int h) {
         int cx = x + w / 2;
-        int line = ArsenalScreenStyle.SURFACE;
+        // 人形用内容面底色 + 1px 淡青描边,比槽位点稍暗,保证"剪影是背景、点是前景"。
+        int line = 0xFF233340;
         int headR = Math.max(4, w / 10);
         // 头
         g.fill(cx - headR, y + (int) (h * 0.02F), cx + headR, y + (int) (h * 0.02F) + headR * 2, line);
