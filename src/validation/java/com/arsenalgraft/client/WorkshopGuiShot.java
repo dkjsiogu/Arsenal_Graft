@@ -59,8 +59,13 @@ public final class WorkshopGuiShot {
             return;
         }
         ticks++;
-        if (ticks == GRANT_START - 5) {
+        if (ticks == GRANT_START - 8) {
+            // 先关掉命令反馈,避免聊天栏刷屏污染 GUI 截图;再清空旧改造,防止 maxInstallCount 拒绝。
             mc.player.connection.sendCommand("gamerule sendCommandFeedback false");
+            mc.player.connection.sendCommand("gamerule commandBlockOutput false");
+            mc.player.connection.sendCommand("arsenal clear "
+                    + mc.player.getGameProfile().getName());
+            ArsenalGraft.LOGGER.info("[workshopGuiShot] cleared old grafts + muted feedback");
         }
         // 一 tick 一条:多条挤在同一 tick 里只有第一条会到服务端,后面几件悄悄没装上。
         int slot = (ticks - GRANT_START) / GRANT_STEP;
