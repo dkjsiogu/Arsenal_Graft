@@ -323,6 +323,13 @@ public class WorkshopPanel extends ArsenalPanel {
         return uninstallBtn != null && uninstallBtn.visible && uninstallBtn.active;
     }
 
+    public String selectedInstalledIdForValidation() { return selectedInstalledId; }
+
+    public int[] uninstallCenterForValidation() {
+        return new int[]{uninstallBtn.getX() + uninstallBtn.getWidth() / 2,
+                uninstallBtn.getY() + uninstallBtn.getHeight() / 2};
+    }
+
     /** 详情卡片当前显示的改造名;空选时为空串。 */
     public String selectedNameForValidation() {
         TemplateSummary summary = selectedTemplate();

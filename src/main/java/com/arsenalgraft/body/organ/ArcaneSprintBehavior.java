@@ -1,85 +1,64 @@
 package com.arsenalgraft.body.organ;
 
-import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.capability.ArsenalCapabilities;
-import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.energy.ArcaneEnergy;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nonnull;
 
-/**
- * 魔能疾走:消耗魔能提升移动速度。每 tick 消耗 0.2 魔能,速度提升 40%。
- * 只有安装了 arcane_sprint 模板的玩家才有加速能力。
- */
+/** 魔能疾走的具名临时加速；停止、停用、卸载和耗尽均不改变基础速度。 */
 public final class ArcaneSprintBehavior implements OrganBehavior {
-
     private static final double ENERGY_PER_TICK = 0.2;
-    private static final double SPEED_BOOST = 0.4;
-    private static final ResourceLocation SPRINT_ID =
-            ResourceLocation.fromNamespaceAndPath("arsenalgraft", "arcane_sprint");
+    private static final ResourceLocation SPRINT_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "arcane_sprint");
+    static final ResourceLocation SPEED_SOURCE = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "arcane_sprint_speed");
 
     @Nonnull
     @Override
-    public BodyTickPhase phase() {
-        return BodyTickPhase.SENSE;
-    }
+    public BodyTickPhase phase() { return BodyTickPhase.SENSE; }
 
     @Override
-    public int priority() {
-        return 40;
-    }
+    public int priority() { return 40; }
 
     @Override
-    public boolean matches(@Nonnull BodyContext context) {
-        ServerPlayer player = context.player();
-        return player != null && hasSprint(player);
-    }
-
-    private static boolean hasSprint(ServerPlayer player) {
-        if (player == null) return false;
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        for (InstalledModification mod : data.getAllModifications()) {
-            if (mod.getTemplate() != null && mod.getTemplate().getId().equals(SPRINT_ID)) {
-                return true;
-            }
-        }
-        return false;
-    }
+    public boolean matches(@Nonnull BodyContext context) { return context.player() != null; }
 
     @Override
     public void tick(@Nonnull BodyContext context) {
         Player player = context.player();
         if (player == null || player.level().isClientSide) return;
+        refreshSpeed(player);
+        var speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null && speed.hasModifier(SPEED_SOURCE)) ArcaneEnergy.consume(player, ENERGY_PER_TICK);
+    }
 
-        boolean sprinting = player.isSprinting();
-        if (!sprinting) return;
+    /** 根据当前身体和输入刷新速度，供 tick 和安装状态同步共用。 */
+    public static void refreshSpeed(Player player) {
+        if (player.level().isClientSide) return;
+        boolean active = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications().stream()
+                .anyMatch(mod -> mod.isActive() && SPRINT_ID.equals(mod.getTemplateId()));
+        updateBoost(player.getAttribute(Attributes.MOVEMENT_SPEED),
+                canSprint(active, player.isAlive(), player.isSprinting(), ArcaneEnergy.current(player)));
+    }
 
-        double currentEnergy = ArcaneEnergy.current(player);
-        if (currentEnergy >= ENERGY_PER_TICK) {
-            ArcaneEnergy.consume(player, ENERGY_PER_TICK);
-            AttributeInstance moveAttr = player.getAttribute(Attributes.MOVEMENT_SPEED);
-            if (moveAttr != null) {
-                double base = moveAttr.getBaseValue();
-                double target = base * (1.0 + SPEED_BOOST);
-                double current = moveAttr.getValue();
-                if (current < target) {
-                    moveAttr.setBaseValue(Math.min(target, current + 0.005));
-                }
-            }
-        } else {
-            AttributeInstance moveAttr = player.getAttribute(Attributes.MOVEMENT_SPEED);
-            if (moveAttr != null) {
-                double base = moveAttr.getBaseValue();
-                double current = moveAttr.getValue();
-                if (current > base) {
-                    moveAttr.setBaseValue(Math.max(base, current - 0.01));
-                }
-            }
+    /** 登出只清理本模组授予的临时速度。 */
+    public static void releaseSpeed(Player player) {
+        updateBoost(player.getAttribute(Attributes.MOVEMENT_SPEED), false);
+    }
+
+    static boolean canSprint(boolean active, boolean alive, boolean sprinting, double energy) {
+        return active && alive && sprinting && energy >= ENERGY_PER_TICK;
+    }
+
+    static void updateBoost(AttributeInstance speed, boolean enabled) {
+        if (speed == null) return;
+        if (enabled && !speed.hasModifier(SPEED_SOURCE)) {
+            speed.addTransientModifier(new AttributeModifier(SPEED_SOURCE, 0.4, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        } else if (!enabled) {
+            speed.removeModifier(SPEED_SOURCE);
         }
     }
 }

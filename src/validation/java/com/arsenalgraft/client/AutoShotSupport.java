@@ -30,7 +30,17 @@ import java.util.function.Function;
  * 每个脚本通过前缀区分日志,避免再各自复制。
  */
 public final class AutoShotSupport {
+    private static final java.util.Map<String, java.util.List<java.util.Map<String, Object>>> CHECKS = new java.util.LinkedHashMap<>();
     private AutoShotSupport() {
+    }
+
+    /** 在隔离运行中选择 GUI 缩放；未指定时保留游戏默认值。 */
+    public static void configureGuiScale(Minecraft mc) {
+        Integer scale = Integer.getInteger("arsenalgraft.validationGuiScale");
+        if (scale != null) {
+            mc.options.guiScale().set(scale);
+            mc.resizeDisplay();
+        }
     }
 
     /** 发送一条客户端命令(玩家连接可用时)。 */
@@ -51,7 +61,43 @@ public final class AutoShotSupport {
     /** 验收失败:记录错误并通过 onFail 收尾(各脚本用它 set done + stop)。 */
     public static void fail(Minecraft mc, String prefix, String reason, Runnable onFail) {
         ArsenalGraft.LOGGER.error("[{}] FAILED: {}", prefix, reason);
+        check(prefix, "failure", false, reason);
+        writeResult(mc, prefix, false, reason);
         onFail.run();
+    }
+
+    /** 记录实际断言，失败会锁存到最终结果，不允许随后被正常退出覆盖。 */
+    public static synchronized void check(String prefix, String name, boolean passed, String detail) {
+        CHECKS.computeIfAbsent(prefix, ignored -> new java.util.ArrayList<>())
+                .add(java.util.Map.of("name", name, "passed", passed, "detail", detail));
+        ArsenalGraft.LOGGER.info("[{}] {} {}: {}", prefix, passed ? "PASS" : "FAIL", name, detail);
+    }
+
+    /** 仅在场景真正走到末阶段时调用；构建任务会检查这份完成标志。 */
+    public static void complete(Minecraft mc, String prefix, String scope) {
+        if (Boolean.getBoolean("arsenalgraft.validationForceFailure")) {
+            check(prefix, "intentional_failure_probe", false, "显式故障注入：验证 Gradle 不接受失败结果");
+        }
+        writeResult(mc, prefix, true, scope);
+    }
+
+    private static synchronized void writeResult(Minecraft mc, String prefix, boolean completed, String scope) {
+        var checks = CHECKS.getOrDefault(prefix, java.util.List.of());
+        boolean passed = completed && checks.stream().allMatch(check -> Boolean.TRUE.equals(check.get("passed")));
+        var result = java.util.Map.of("scenario", prefix, "status", passed ? "PASS" : "FAIL",
+                "completion", completed, "scope", scope, "checks", checks,
+                "timestamp", java.time.Instant.now().toString());
+        try {
+            java.nio.file.Path directory = mc.gameDirectory.toPath().resolve("validation");
+            java.nio.file.Files.createDirectories(directory);
+            java.nio.file.Files.writeString(directory.resolve(prefix + ".json"),
+                    new com.google.gson.GsonBuilder().setPrettyPrinting().create().toJson(result),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException exception) {
+            throw new java.io.UncheckedIOException("无法写入实机验收结果", exception);
+        }
+        ArsenalGraft.LOGGER.info("[{}] RESULT={} completion={} scope={}", prefix,
+                passed ? "PASS" : "FAIL", completed, scope);
     }
 
     /** 把一段服务端断言丢到集成服务器线程串行执行;返回 null 表示通过,字符串为失败原因。 */

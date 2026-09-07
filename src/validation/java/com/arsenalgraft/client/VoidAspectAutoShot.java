@@ -444,7 +444,7 @@ public final class VoidAspectAutoShot {
             }
             if (ticks > 680) {
                 ArsenalGraft.LOGGER.warn("[voidAspectAutoShot] timed out");
-                finish(mc);
+                abort(mc, "完整虚相流程超时");
             }
         } catch (RuntimeException e) {
             abort(mc, e.getMessage());
@@ -1846,6 +1846,7 @@ public final class VoidAspectAutoShot {
 
     private static void finish(Minecraft mc) {
         done = true;
+        AutoShotSupport.complete(mc, "voidAspectAutoShot", "真实三通道施法、配置与身体组合链；视觉另审");
         if (optionSnapshot != null) {
             mc.options.hideGui = optionSnapshot.hideGui();
             mc.options.gamma().set(optionSnapshot.gamma());
@@ -2186,6 +2187,7 @@ public final class VoidAspectAutoShot {
 
     private static void abort(Minecraft mc, String reason) {
         ArsenalGraft.LOGGER.warn("[voidAspectAutoShot] aborting validation: {}", reason);
+        AutoShotSupport.check("voidAspectAutoShot", "failure", false, reason);
         finish(mc);
     }
 

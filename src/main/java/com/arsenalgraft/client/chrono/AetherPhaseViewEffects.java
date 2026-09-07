@@ -155,6 +155,7 @@ public final class AetherPhaseViewEffects {
         } else {
             event.scaleFarPlaneDistance(1.0F + 0.25F * (-smoothed));
         }
+        event.setCanceled(true);
     }
 
     /** 雾色:两个参考系都往以太相青色偏,强度不同。 */

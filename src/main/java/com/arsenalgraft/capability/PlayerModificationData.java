@@ -113,13 +113,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
      */
     public boolean uninstallModification(@Nonnull UUID slotId) {
         InstalledModification removed = installedModifications.get(slotId);
-        if (removed == null) {
-            return false;
-        }
-        ModificationTemplate template = removed.getTemplate();
-        if (template != null && !template.getExpandsSlots().isEmpty()
-                && !canUninstallWithoutOverflow(slotId)) {
-            LOGGER.warn("拒绝卸载容量授予者 {}:卸载后会留下超容槽位", removed.getTemplateId());
+        if (!canUninstallModification(slotId)) {
             return false;
         }
 
@@ -128,29 +122,31 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         return true;
     }
 
+    public boolean canUninstallModification(@Nonnull UUID slotId) {
+        InstalledModification mod = installedModifications.get(slotId);
+        if (mod == null) {
+            return false;
+        }
+        ModificationTemplate template = mod.getTemplate();
+        return template == null || template.getExpandsSlots().isEmpty() || canUninstallWithoutOverflow(slotId);
+    }
+
     /** 卸载给定改造后,是否所有槽位都不超容(容量 = 基础 + 剩余改造授予)。 */
     private boolean canUninstallWithoutOverflow(@Nonnull UUID excludedSlotId) {
         Map<SlotType, Integer> usage = new java.util.EnumMap<>(SlotType.class);
+        List<ModificationTemplate> remainingTemplates = new ArrayList<>();
         for (InstalledModification mod : installedModifications.values()) {
-            if (mod.getId().equals(excludedSlotId)) {
+            if (mod.getSlotId().equals(excludedSlotId)) {
                 continue;
             }
             usage.merge(mod.getSlotType(), 1, Integer::sum);
-        }
-        for (InstalledModification mod : installedModifications.values()) {
-            if (mod.getId().equals(excludedSlotId)) {
-                continue;
-            }
             ModificationTemplate template = mod.getTemplate();
-            if (template == null) {
-                continue;
-            }
-            for (var entry : template.getExpandsSlots().entrySet()) {
-                usage.merge(entry.getKey(), entry.getValue(), Integer::sum);
+            if (template != null) {
+                remainingTemplates.add(template);
             }
         }
         for (var entry : usage.entrySet()) {
-            if (entry.getValue() > SlotCapacity.baseCapacity(entry.getKey())) {
+            if (entry.getValue() > SlotCapacity.effectiveCapacity(entry.getKey(), remainingTemplates)) {
                 return false;
             }
         }
@@ -350,6 +346,12 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
      */
     public boolean hasModification(@Nonnull ResourceLocation templateId) {
         return getInstallCountByTemplate(templateId) > 0;
+    }
+
+    /** 是否至少有一个仍启用、模板可用的指定改造实例。 */
+    public boolean hasActiveModification(@Nonnull ResourceLocation templateId) {
+        return getAllModifications().stream().anyMatch(mod -> mod.isActive()
+                && templateId.equals(mod.getTemplateId()) && mod.getTemplate() != null);
     }
 
     /**

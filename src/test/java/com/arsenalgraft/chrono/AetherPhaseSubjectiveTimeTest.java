@@ -81,4 +81,28 @@ class AetherPhaseSubjectiveTimeTest {
         assertTrue(AetherPhaseSubjectiveTime.stutterPeriodTicks(0.0)
                 <= AetherPhaseSubjectiveTime.MAX_APPARENT_SPEED);
     }
+
+    @Test
+    void renderClockAccumulatesAcrossTickBoundariesAtTheActualRate() {
+        var clock = new com.arsenalgraft.client.chrono.AetherPhaseRenderClock.AnimationClock(20, 100);
+        assertEquals(20.125F, clock.advance(100.5, 0.25), 1e-5);
+        assertEquals(20.25F, clock.advance(101, 0.25), 1e-5);
+        for (int tick = 102; tick <= 140; tick++) clock.advance(tick, 0.25);
+        assertEquals(30, clock.advance(140, 0.25), 1e-5);
+    }
+
+    @Test
+    void renderClockChangesReferenceFrameWithoutResettingItsPhase() {
+        var clock = new com.arsenalgraft.client.chrono.AetherPhaseRenderClock.AnimationClock(20, 100);
+        assertEquals(20.5F, clock.advance(101, 0.5));
+        assertEquals(24.5F, clock.advance(102, 4));
+        assertEquals(25.5F, clock.advance(103, 1));
+    }
+
+    @Test
+    void renderClockDoesNotJumpBackwardsWhenWorldTimeResets() {
+        var clock = new com.arsenalgraft.client.chrono.AetherPhaseRenderClock.AnimationClock(20, 100);
+        assertEquals(20, clock.advance(0, 0.25));
+        assertEquals(20.25F, clock.advance(1, 0.25));
+    }
 }

@@ -11,6 +11,8 @@ import com.arsenalgraft.body.event.BodyEventType;
 import com.arsenalgraft.body.organ.BodyContext;
 import com.arsenalgraft.energy.ArcaneEnergy;
 import com.arsenalgraft.energy.MountainScanner;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -27,8 +29,7 @@ import javax.annotation.Nonnull;
 public final class MountainDeployOrgan implements BodyEventOrgan {
 
     private static final double ENERGY_COST = 10.0;
-    private static final net.minecraft.resources.ResourceLocation COMPRESSED_STRUCTURE_ID =
-            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("arsenalgraft", "compressed_structure");
+    private static final ResourceLocation TEMPLATE = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "mountain_deploy");
 
     @Nonnull
     @Override
@@ -48,7 +49,10 @@ public final class MountainDeployOrgan implements BodyEventOrgan {
         if (player == null || event.origin() == null) return false;
         ItemStack held = player.getMainHandItem();
         if (held.isEmpty() || !held.is(ArsenalGraft.COMPRESSED_STRUCTURE.get())) return false;
-        return ArcaneEnergy.current(player) >= ENERGY_COST;
+        CustomData data = held.get(DataComponents.CUSTOM_DATA);
+        return data != null && data.copyTag().contains("mountain_data", net.minecraft.nbt.Tag.TAG_BYTE_ARRAY)
+                && player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).hasActiveModification(TEMPLATE)
+                && ArcaneEnergy.current(player) >= ENERGY_COST;
     }
 
     @Override
@@ -69,15 +73,11 @@ public final class MountainDeployOrgan implements BodyEventOrgan {
         byte[] compressed = tag.getByteArray("mountain_data");
         if (compressed.length == 0) return;
 
-        // 消耗魔能
-        double spent = ArcaneEnergy.consume(player, ENERGY_COST);
-        if (spent < ENERGY_COST) return;
-
-        // 消耗物品
-        held.shrink(1);
-
-        // 还原地形
+        // 完整预检／还原成功后才消耗，阻挡或损坏数据不吞物品。
         int placed = MountainScanner.decompress(player.serverLevel(), origin.above(1), compressed);
+        if (placed <= 0) return;
+        ArcaneEnergy.consume(player, ENERGY_COST);
+        held.shrink(1);
 
         // 写入信号
         BodySignalNetwork network = PlayerBodySignalRuntime.network(player);

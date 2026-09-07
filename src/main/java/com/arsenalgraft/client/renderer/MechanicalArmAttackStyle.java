@@ -16,7 +16,7 @@ enum MechanicalArmAttackStyle {
     SLASH(1,
             new Keyframes(1.02f, -0.18f, -0.589f),
             new Keyframes(0.28f, -0.06f, 0.138f),
-            new Keyframes(-0.52f, 0.58f, 0.100f),
+            new Keyframes(-0.80f, 0.58f, 0.100f),
             new Keyframes(0.34f, -0.16f, -0.328f),
             true,
             GripRollMode.JAW_DERIVED_CUTTING_PLANE,

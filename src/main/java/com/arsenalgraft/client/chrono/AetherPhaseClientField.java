@@ -90,6 +90,7 @@ public final class AetherPhaseClientField {
 
     public static void clear() {
         FIELDS.clear();
+        AetherPhaseRenderClock.clear();
     }
 
     public static boolean isEmpty() {
@@ -103,44 +104,41 @@ public final class AetherPhaseClientField {
     /**
      * 解析本地玩家当前的时间参考系。
      *
-     * <p>取距离最近的领域。若本地玩家就是该领域的主人 → OBSERVER(自己不受减速,
-     * 强度按场心最慢倍率算,表示"我让世界慢了多少");否则按本地玩家所在位置算出
-     * 自己的时间倍率 → SUBJECT。</p>
+     * <p>与服务端按脚底位置选择实际减速最强的外部领域；自己的领域只提供观察者参考系，
+     * 不抵消其他玩家的领域。无外部减速时才回到自己的观察者参考系。</p>
      */
     public static LocalFrame localFrame() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || FIELDS.isEmpty()) {
             return LocalFrame.NONE;
         }
-        Vec3 eye = mc.player.getEyePosition();
-        FieldEntry nearest = null;
-        double bestSq = Double.MAX_VALUE;
+        Vec3 position = mc.player.position();
+        FieldEntry strongest = null;
+        FieldEntry own = null;
+        double ownScale = 1.0;
         for (FieldEntry f : FIELDS.values()) {
-            double d = f.center.distanceToSqr(eye);
-            if (d < bestSq) {
-                bestSq = d;
-                nearest = f;
+            if (f.playerId == mc.player.getId()) {
+                own = f;
+                continue;
+            }
+            double scale = f.field().scaleAt(f.center.x, f.center.y, f.center.z,
+                    position.x, position.y, position.z);
+            if (scale < ownScale) {
+                ownScale = scale;
+                strongest = f;
             }
         }
-        if (nearest == null) {
-            return LocalFrame.NONE;
-        }
-        double ownScale = nearest.field().scaleAt(
-                nearest.center.x, nearest.center.y, nearest.center.z, eye.x, eye.y, eye.z);
+        FieldEntry selected = strongest != null ? strongest : own;
+        if (selected == null) return LocalFrame.NONE;
         if (!FORCE_FRAME.isEmpty()) {
-            return forcedFrame(nearest, ownScale);
+            return forcedFrame(selected, ownScale);
         }
-        if (nearest.playerId == mc.player.getId()) {
-            // 主人自己不受减速(服务端 timeScaleFor 对 owner 返回 1.0),
-            // 强度取场心最慢倍率——表示"我把世界压到了多慢"。
-            double intensity = AetherPhaseSubjectiveTime.observerIntensity(nearest.strength);
-            return new LocalFrame(Frame.OBSERVER, 1.0, intensity, nearest.center, nearest.radius);
-        }
-        if (ownScale >= 1.0) {
-            return LocalFrame.NONE;
+        if (strongest == null) {
+            double intensity = AetherPhaseSubjectiveTime.observerIntensity(own.strength);
+            return new LocalFrame(Frame.OBSERVER, 1.0, intensity, own.center, own.radius);
         }
         double intensity = AetherPhaseSubjectiveTime.subjectIntensity(ownScale);
-        return new LocalFrame(Frame.SUBJECT, ownScale, intensity, nearest.center, nearest.radius);
+        return new LocalFrame(Frame.SUBJECT, ownScale, intensity, strongest.center, strongest.radius);
     }
 
     /**

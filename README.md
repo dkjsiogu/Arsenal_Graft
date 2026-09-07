@@ -51,7 +51,8 @@ node tools/mechanical-arm-auto-tune.cjs iterations=900
 
 仓库内置真实对战平台(不是模拟器):在真实 NeoForge 服务器内创建真实虚拟玩家(ServerPlayer),
 在 256 个虚空竞技场里高并发隔离 1v1,完整日志总线按场记录伤害/施法/信号。
-实测 400 个虚拟玩家(200 场)并发满 TPS。详见 [docs/duel-test-platform.md](docs/duel-test-platform.md)。
+历史报告记录了 400 个虚拟玩家(200 场)并发满 TPS；该结果取决于当时的构建和环境，
+不代表当前改动已完成多人压力回归。详见 [docs/duel-test-platform.md](docs/duel-test-platform.md)。
 实时 3D 观战页:服务器 `http://127.0.0.1:8123/`(公网需放行 8123,或用 SSH 隧道)。
 
 ```bash
@@ -87,7 +88,7 @@ printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/
 
 ## 改造目录网页
 
-全部 104 件改造的贴图与效果展示页,本机 `http://127.0.0.1:8099/`;
+当前 131 件改造的贴图与效果展示页,本机 `http://127.0.0.1:8099/`;
 GitHub Pages 自动发布 `https://dkjsiogu.github.io/Arsenal_Graft/`(`.github/workflows/pages.yml`
 监听模板/贴图/语言文件变更自动重建)。
 见 [docs/mod-catalog-web.md](docs/mod-catalog-web.md)。
@@ -118,6 +119,13 @@ GitHub Pages 自动发布 `https://dkjsiogu.github.io/Arsenal_Graft/`(`.github/w
 ```
 
 构建产物位于 `build/libs/`。
+
+完整调试流程见 [验收标准](docs/validation-standards.md)：先构建及运行回归，再在复制存档中执行
+AutoShot，检查本轮结构化结果，最后实看截图和动作序列。`build` 会编译验收源集，普通发行 jar
+不包含验收驱动。AxiomCore 可选兼容范围为 `[0.5.0,0.6.0)`；本地 jar 可通过
+`-Paxiomcore_jar=/绝对路径/axiomcore-0.5.0.jar` 指定，编译和运行使用同一文件。
+
+2026-09 这一轮问题修复、最终验证和覆盖边界见 [整改收尾报告](helloagents/archive/2026-09/202609052025_review-remediation/validation.md)。
 
 ## 命令
 
@@ -176,7 +184,7 @@ data/arsenalgraft/arsenal_modifications/
 
 推送到 `main` 会运行 `.github/workflows/release.yml`，但**只做构建验证**，不会发版。
 
-正式发版需要手动触发该 workflow（`workflow_dispatch`）。手动触发时流程会：
+正式发版需要手动触发该 workflow（`workflow_dispatch`），并将 `publish` 设为 `true`；默认值为 `false`，只执行构建。启用发布时流程会：
 
 - 将 `mod_version` 自动提升 `0.0.1`；
 - 运行 `./gradlew build`；
@@ -184,7 +192,7 @@ data/arsenalgraft/arsenal_modifications/
 - 创建 `vX.Y.Z` 标签；
 - 发布 GitHub Release，并上传构建出的 mod jar。
 
-纯文档、图片、许可证和 workflow 改动不会触发这个 workflow。提交信息里包含 `[skip release]` 或 `[skip ci]` 也会跳过。
+仅涉及 Markdown、`docs/`、许可证或 `.github/` 的改动不会触发这个 workflow；运行资源中的贴图改动会触发构建。提交信息里包含 `[skip release]` 或 `[skip ci]` 也会跳过。
 
 ## 许可证
 

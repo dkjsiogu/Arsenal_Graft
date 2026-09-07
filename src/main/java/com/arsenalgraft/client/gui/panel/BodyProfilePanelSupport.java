@@ -113,19 +113,20 @@ public final class BodyProfilePanelSupport {
     private static int renderCompactLoad(GuiGraphics g, Font font, int x, int y, int w,
                                          BodyLoadSnapshot snapshot, BodyHostProfile host, int accent) {
         drawLoadHeader(g, font, x, y, w, host, accent);
-        int colW = Math.max(70, (w - 6) / 2);
+        int columns = w < 170 ? 1 : 2;
+        int colW = (w - (columns - 1) * 6) / columns;
         BodyResource[] resources = BodyResource.values();
         for (int i = 0; i < resources.length; i++) {
             BodyResource resource = resources[i];
-            int col = i % 2;
-            int row = i / 2;
+            int col = i % columns;
+            int row = i / columns;
             int rx = x + col * (colW + 6);
             int ry = y + 12 + row * 11;
             int used = snapshot.used(resource);
             int cap = snapshot.capacity(resource);
             String value = used + "/" + cap;
             int valueW = font.width(value);
-            int labelW = Math.max(30, Math.min(44, colW - valueW - 22));
+            int labelW = Math.max(12, Math.min(columns == 1 ? 64 : 44, colW - valueW - 22));
             String label = ClientTextUtil.trimToWidth(font,
                     Component.translatable(resource.translationKey()).getString(), labelW);
             int textColor = snapshot.overloaded(resource) ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.TEXT_DIM;
@@ -137,7 +138,7 @@ public final class BodyProfilePanelSupport {
             ArsenalScreenStyle.drawProgressBar(g, barX, ry, barW, 8, pct, barColor);
             g.drawString(font, value, barX + barW + 2, ry + 1, ArsenalScreenStyle.TEXT_DIM, false);
         }
-        return y + 36;
+        return y + 14 + ((resources.length + columns - 1) / columns) * 11;
     }
 
     static int renderProfile(GuiGraphics g, Font font, ModificationBodyProfile profile,

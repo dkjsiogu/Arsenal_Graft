@@ -1,5 +1,5 @@
 {
-  "parent": "minecraft:item/generated",
+  "parent": "arsenalgraft:item/graft_base",
   "textures": {
     "layer0": "arsenalgraft:item/graft_axiom",
     "layer1": "arsenalgraft:item/graft_axiom_emissive"

@@ -26,11 +26,11 @@
 
     // ==================== 可调参数(MechanicalArmRenderConfig 默认值快照) ====================
     const CONFIG = {
-        ANCHOR_X: 0.305, ANCHOR_Y: 0.200, ANCHOR_Z: 0.145,
-        SIDE_SPACING: 0.104, VERTICAL_SPACING: 0.119, DEPTH_SPACING: 0.033,
-        YAW_SPREAD: 44.0, OUTER_YAW_STEP: 12.0,
+        ANCHOR_X: 0.305, ANCHOR_Y: 0.100, ANCHOR_Z: 0.145,
+        SIDE_SPACING: 0.100, VERTICAL_SPACING: -0.025, DEPTH_SPACING: 0.075,
+        YAW_SPREAD: 50.0, OUTER_YAW_STEP: 12.0,
         ROLL: 0.0, OUTER_ROLL_STEP: 0.0,
-        ARM_SCALE: 1.08,
+        ARM_SCALE: 0.90,
         UPPER_LENGTH: 1.150, FOREARM_LENGTH: 1.050, WRIST_LENGTH: 0.250,
         TARGET_REACH: 2.200, TARGET_SIDE_LIMIT: 1.050, BODY_CLEARANCE: 0.360,
         STRIKE_SIDE_OFFSET: 0.258, STRIKE_SIDE_LANE: 0.070,
@@ -51,7 +51,7 @@
     // attackAngles 的设计旋钮:在瞄准角上叠加的角度增量(弧度)。
     const KEYFRAMES = {
         chop:   { shoulder: [1.20, -0.34, -0.413], elbow: [-0.72, 0.72, -0.178], wrist: [0.58, -0.38, -0.172], yaw: [0, 0, 0] },
-        slash:  { yaw: [1.02, -0.18, -0.589], shoulder: [0.28, -0.06, 0.138], elbow: [-0.52, 0.58, 0.100], wrist: [0.34, -0.16, -0.328] },
+        slash:  { yaw: [1.02, -0.18, -0.589], shoulder: [0.28, -0.06, 0.138], elbow: [-0.80, 0.58, 0.100], wrist: [0.34, -0.16, -0.328] },
         thrust: { elbow: [-1.05, 0.94, -0.28], shoulder: [0.52, -0.20, 0.08], wrist: [0.24, -0.18, -0.10], yaw: [0, 0, 0] },
     };
     const ATTACK_STYLES = [
@@ -60,7 +60,7 @@
         { id: 2, key: 'thrust', yawMirrorsBySide: false, rollMode: 'none', allowOppositeGripAxis: true },
     ];
     // 待机姿态:[基值, 随 sideIndex 递增]。
-    const IDLE = { baseYaw: [0.0, 0.0], shoulder: [2.12, 0.06], elbow: [-1.95, -0.03], wrist: 0.50 };
+    const IDLE = { baseYaw: [0.0, 0.0], shoulder: [2.75, 0.04], elbow: [-2.45, -0.03], wrist: 0.50 };
 
     // 挥击节奏分段(与 Java swingKnots 一致)。
     const PHASE = { windup: 0.40, contact: 0.50, follow: 0.72 };
@@ -281,7 +281,7 @@
     // ==================== 自由挥击 / 待机 / 展开混合 ====================
     function freeSwingAngles(rs, progress) {
         const d = dims();
-        const nominal = add(rs.root, v(rs.side * (0.45 + rs.sideIndex * 0.06), 0.15, -d.reach * 0.55));
+        const nominal = add(rs.root, v(rs.side * (0.45 + rs.sideIndex * 0.06), 0.15, -d.reach * 0.78));
         return attackAngles(rs, aimAngles(rs.root, rs.side, nominal), attackStyle(rs), progress);
     }
 

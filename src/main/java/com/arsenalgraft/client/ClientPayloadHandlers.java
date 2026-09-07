@@ -115,6 +115,11 @@ public final class ClientPayloadHandlers {
         }
     }
 
+    /** 权威采掘结算 → 三路线短时过程反馈。 */
+    public static void handleMiningManifest(com.arsenalgraft.network.MiningManifestPacket packet) {
+        MiningManifestEffects.accept(packet);
+    }
+
     /** 魔能当前值 → HUD 缓存。 */
     public static void handleSyncArcaneEnergy(com.arsenalgraft.network.SyncArcaneEnergyPacket packet) {
         com.arsenalgraft.client.ArsenalHudRenderer.acceptArcaneEnergy(packet.current(), packet.max());

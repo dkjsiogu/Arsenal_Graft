@@ -70,7 +70,7 @@ public final class RiftVfxRenderTypes extends RenderType {
             true,
             CompositeState.builder()
                     .setShaderState(POSITION_COLOR_SHADER)
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
                     .setDepthTestState(LEQUAL_DEPTH_TEST)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
@@ -85,7 +85,7 @@ public final class RiftVfxRenderTypes extends RenderType {
             true,
             CompositeState.builder()
                     .setShaderState(POSITION_COLOR_SHADER)
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
                     .setDepthTestState(LEQUAL_DEPTH_TEST)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
@@ -100,7 +100,7 @@ public final class RiftVfxRenderTypes extends RenderType {
             true,
             CompositeState.builder()
                     .setShaderState(POSITION_COLOR_SHADER)
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
                     .setDepthTestState(NO_DEPTH_TEST)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
@@ -130,7 +130,7 @@ public final class RiftVfxRenderTypes extends RenderType {
             true,
             CompositeState.builder()
                     .setShaderState(POSITION_COLOR_SHADER)
-                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
                     .setDepthTestState(LEQUAL_DEPTH_TEST)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)

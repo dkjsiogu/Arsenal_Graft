@@ -177,8 +177,8 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
     private static void applyFirstPersonArmTransform(PoseStack poseStack,
                                                      MechanicalArmKinematics.ArmSolution solution) {
         float lane = solution.sideIndex();
-        poseStack.translate(solution.side() * 0.16f, 0.30f + lane * 0.04f, -0.24f - lane * 0.03f);
-        poseStack.scale(0.34f, 0.34f, 0.34f);
+        poseStack.translate(solution.side() * 0.10f, -0.44f - lane * 0.04f, -0.64f - lane * 0.03f);
+        poseStack.scale(0.30f, 0.30f, 0.30f);
     }
 
     private void renderMechanicalArm(PoseStack poseStack, MultiBufferSource buffer, int packedLight,

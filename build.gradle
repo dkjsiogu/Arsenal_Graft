@@ -105,6 +105,15 @@ neoForge {
                     System.getProperty('arsenalgraft.miningAutoShot', 'false')
             systemProperty 'arsenalgraft.configAutoShot',
                     System.getProperty('arsenalgraft.configAutoShot', 'false')
+            systemProperty 'arsenalgraft.remediationShot',
+                    System.getProperty('arsenalgraft.remediationShot', 'false')
+            systemProperty 'arsenalgraft.modelSoakShot',
+                    System.getProperty('arsenalgraft.modelSoakShot', 'false')
+            systemProperty 'arsenalgraft.validationForceFailure',
+                    System.getProperty('arsenalgraft.validationForceFailure', 'false')
+            if (System.getProperty('arsenalgraft.validationGuiScale') != null) {
+                systemProperty 'arsenalgraft.validationGuiScale', System.getProperty('arsenalgraft.validationGuiScale')
+            }
             systemProperty 'arsenalgraft.arcaneAutoShot',
                     System.getProperty('arsenalgraft.arcaneAutoShot', 'false')
             systemProperty 'arsenalgraft.workshopGuiShot',
@@ -234,15 +243,13 @@ dependencies {
     // AxiomCore - 可选依赖
     // 编译时依赖（本地开发）
     // 优先 ../AxiomCore 的标准本地项目路径;本机只读挂载时退到根目录 tmp 的镜像 jar。
-    def axiomCoreCompileJar = file('../AxiomCore/build/libs/axiomcore-0.3.2.jar')
+    def axiomCoreCompileJar = file(providers.gradleProperty('axiomcore_jar')
+            .getOrElse("../AxiomCore/build/libs/axiomcore-${axiomcore_version}.jar"))
     if (!axiomCoreCompileJar.exists()) {
-        axiomCoreCompileJar = file("$rootDir/tmp/axiomcore-0.3.2.jar")
+        axiomCoreCompileJar = file("$rootDir/tmp/axiomcore-${axiomcore_version}.jar")
     }
     compileOnly files(axiomCoreCompileJar)
     
-    // 运行时可选（本地开发测试）
-    // localRuntime files('../AxiomCore/build/libs/axiomcore-0.3.2.jar')
-
     // Curios - 编译依赖（决斗平台需要它编译；运行时由 localRuntime 提供）
     compileOnly "maven.modrinth:curios:${curios_version}"
 
@@ -253,7 +260,7 @@ dependencies {
     localRuntime "maven.modrinth:playeranimator:${playeranimator_version}"
     localRuntime "maven.modrinth:curios:${curios_version}"
     // 与战斗服务器对齐的本地 mod：AxiomCore 与 duel 平台（无头观战客户端需要同款 mod 列表）。
-    localRuntime files('../AxiomCore/build/libs/axiomcore-0.5.0.jar')
+    localRuntime files(axiomCoreCompileJar)
     localRuntime files('.duel-platform/arsenalgraft-duel/build/libs/arsenalgraft-duel-2.0.0.jar')
 }
 
@@ -412,12 +419,15 @@ tasks.register('cleanRunModsProjectJars', Delete) {
     description = 'Removes stale Arsenal Graft jars from run/mods before validation runs.'
     delete fileTree(layout.projectDirectory.dir('run/mods')) {
         include "${mod_id}-*.jar"
+        // duel 等伴生模组共享前缀，不能按前缀误删；只匹配本体的数字版本名。
+        exclude { entry -> !(entry.file.name ==~ /${mod_id}-\d.*\.jar/) }
     }
 }
 
 tasks.register('syncRunModsDependencies', Copy) {
     group = 'verification'
     description = 'Copies real runtime dependency mod jars into run/mods for launcher-style validation.'
+    dependsOn tasks.named('cleanRunModsProjectJars')
     from configurations.localRuntime
     into layout.projectDirectory.dir('run/mods')
 }
@@ -433,6 +443,38 @@ tasks.register('syncRunMods', Copy) {
 }
 
 tasks.named('runClient').configure {
+    def validationStartedAt = 0L
+    doFirst { validationStartedAt = System.currentTimeMillis() }
+    doLast {
+        def scenarios = [
+                autoShot: 'autoShot', remoteArmShot: 'remoteArmShot', miningAutoShot: 'miningAutoShot',
+                configAutoShot: 'configAutoShot', arcaneAutoShot: 'arcaneAutoShot',
+                workshopGuiShot: 'workshopGuiShot', aetherPhaseAutoShot: 'aetherPhaseAutoShot',
+                voidAspectAutoShot: 'voidAspectAutoShot', riftAutoShot: 'riftAutoShot',
+                riftSurvivalShot: 'riftSurvivalShot', riftLifecycleShot: 'riftLifecycleShot',
+                terminalShot: 'terminalShot', mechanicalCoreVisualShot: 'mechanicalCoreVisualShot',
+                magicCoreVisualShot: 'magicCoreVisualShot', remediationShot: 'remediationShot',
+                modelSoakShot: 'modelSoakShot', modularResourcePreview: 'modularResourcePreview']
+        scenarios.each { flag, scenario ->
+            def enabled = [mechanicalCoreVisualShot: mechanicalCoreVisualValidation,
+                    magicCoreVisualShot: magicCoreVisualValidation, terminalShot: terminalGuiValidation,
+                    riftLifecycleShot: riftLifecycleValidation,
+                    modularResourcePreview: modularResourcePreviewValidation].getOrDefault(flag,
+                    Boolean.parseBoolean(System.getProperty("arsenalgraft.${flag}", 'false')))
+            if (enabled) {
+                def resultFile = file("run/validation/${scenario}.json")
+                if (!resultFile.isFile() || resultFile.lastModified() < validationStartedAt) {
+                    throw new GradleException("实机验收未完成或没有本轮结果: ${scenario}")
+                }
+                def result = new groovy.json.JsonSlurper().parse(resultFile)
+                if (result.scenario != scenario || result.status != 'PASS' || result.completion != true
+                        || !(result.checks instanceof List) || !result.checks.every { it.passed == true }
+                        || java.time.Instant.parse(result.timestamp as String).toEpochMilli() < validationStartedAt) {
+                    throw new GradleException("实机验收失败: ${scenario}: ${result.scope}")
+                }
+            }
+        }
+    }
     dependsOn tasks.named('disableRunClientConfigWatcher')
     if (useRunModsValidation) {
         dependsOn tasks.named('syncRunMods')
@@ -471,4 +513,3 @@ tasks.named('jar').configure {
         from sourceSets.validation.output
     }
 }
-

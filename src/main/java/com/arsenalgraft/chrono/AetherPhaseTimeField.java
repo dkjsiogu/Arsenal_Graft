@@ -92,14 +92,13 @@ public final class AetherPhaseTimeField {
         return distSq < radius * radius;
     }
 
-    /** 当前 tick 是否应该被"跳过"的概率判定:返回 true 表示本 tick 不推进实体。 */
-    public boolean shouldSuppressTick(double scale) {
-        if (scale >= 1.0) {
-            return false;
-        }
-        // 用小数部分做确定性采样:scale=0.25 → 3/4 tick 被跳过。
-        double r = Math.floorMod(Math.round(scale * 1_000_003.0), 10_000L) / 10_000.0;
-        return r > scale;
+    /** 按低差异序列分散 tick，避免线性取模把数千次冻结聚成连续区间。 */
+    public static boolean shouldSuppressTick(long identity, long gameTick, double scale) {
+        if (scale >= 1.0) return false;
+        long phase = Math.floorMod(identity, 10_000L);
+        long tick = Math.floorMod(gameTick, 10_000L);
+        double sample = Math.floorMod(phase + tick * 6181L, 10_000L) / 10_000.0;
+        return sample >= scale;
     }
 
     /** 供测试/调试直接算跳过的确定性值(不依赖随机)。 */

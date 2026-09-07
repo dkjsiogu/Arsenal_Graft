@@ -3,6 +3,10 @@ package com.arsenalgraft.integration;
 import com.arsenalgraft.ArsenalGraft;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * AxiomCore 钩子 - 实际调用 AxiomCore API 的类
@@ -26,8 +30,8 @@ public class AxiomCoreHooks {
     private static java.lang.reflect.Method getCoreEnergyMethod;
     private static java.lang.reflect.Method getEnergyMethod;
     private static java.lang.reflect.Method extractEnergyMethod;
-    private static java.lang.reflect.Method fromPlayerPacketMethod;
-    private static java.lang.reflect.Method sendToPlayerMethod;
+    private static java.lang.reflect.Method serializeDataMethod;
+    private static java.lang.reflect.Constructor<?> syncPacketConstructor;
 
     /**
      * 验证 AxiomCore API 是否可用
@@ -48,11 +52,8 @@ public class AxiomCoreHooks {
                 return false;
             }
 
-            // 检查 AttachmentType 类
-            Class<?> attachmentTypeClass = Class.forName("net.neoforged.neoforge.attachment.AttachmentType");
-
-            // 缓存 getData 方法
-            getDataMethod = Player.class.getMethod("getData", attachmentTypeClass);
+            // 0.5 的公开字段是 Supplier<AttachmentType<...>>，不能当 AttachmentType 传入。
+            getDataMethod = Player.class.getMethod("getData", java.util.function.Supplier.class);
 
             // 检查 PlayerAxiomData 类是否存在
             playerAxiomDataClass = Class.forName("com.axiomcore.capability.PlayerAxiomData");
@@ -60,8 +61,8 @@ public class AxiomCoreHooks {
             getCoreEnergyMethod = playerAxiomDataClass.getMethod("getCoreEnergy");
 
             Class<?> coreEnergyClass = getCoreEnergyMethod.getReturnType();
-            getEnergyMethod = coreEnergyClass.getMethod("getEnergy");
-            extractEnergyMethod = coreEnergyClass.getMethod("extractEnergy", long.class, boolean.class);
+            getEnergyMethod = coreEnergyClass.getMethod("getStoredEnergy");
+            extractEnergyMethod = coreEnergyClass.getMethod("extractEnergyLong", long.class, boolean.class);
             cacheSyncMethods();
 
             ArsenalGraft.LOGGER.info("AxiomCore API 验证成功");
@@ -140,6 +141,8 @@ public class AxiomCoreHooks {
      * 消耗仙窍能量
      */
     public static boolean consumeCoreEnergy(Player player, long amount) {
+        if (amount < 0) return false;
+        if (amount == 0) return true;
         try {
             var playerData = getPlayerData(player);
 
@@ -150,7 +153,9 @@ public class AxiomCoreHooks {
                 return false;
             }
 
-            // 尝试消耗能量
+            // 不足额时不能先扣光再返回失败；同一服务端线程先模拟再提交。
+            Object available = extractEnergyMethod.invoke(coreEnergy, amount, true);
+            if (!(available instanceof Number preview) || preview.longValue() < amount) return false;
             Object value = extractEnergyMethod.invoke(coreEnergy, amount, false);
             long extracted = value instanceof Number number ? number.longValue() : 0L;
 
@@ -167,33 +172,20 @@ public class AxiomCoreHooks {
      */
     public static void syncPlayerData(ServerPlayer player) {
         try {
-            // 使用 PacketDistributor 发送同步包
-            var packet = fromPlayerPacketMethod().invoke(null, player);
-            sendToPlayerMethod.invoke(null, player, packet);
+            CompoundTag data = (CompoundTag) serializeDataMethod.invoke(getPlayerData(player), player.registryAccess());
+            PacketDistributor.sendToPlayer(player, (CustomPacketPayload) syncPacketConstructor.newInstance(data));
 
         } catch (Exception e) {
             ArsenalGraft.LOGGER.debug("同步玩家数据失败: {}", e.getMessage());
         }
     }
 
-    private static java.lang.reflect.Method fromPlayerPacketMethod() throws ReflectiveOperationException {
-        cacheSyncMethods();
-        return fromPlayerPacketMethod;
-    }
-
     private static void cacheSyncMethods() throws ReflectiveOperationException {
-        if (fromPlayerPacketMethod == null) {
-            var packetClass = Class.forName("com.axiomcore.network.SyncPlayerAxiomDataPacket");
-            fromPlayerPacketMethod = packetClass.getMethod("fromPlayer", ServerPlayer.class);
-            var payloadClass = Class.forName("net.minecraft.network.protocol.common.custom.CustomPacketPayload");
-            if (!payloadClass.isAssignableFrom(fromPlayerPacketMethod.getReturnType())) {
-                throw new NoSuchMethodException("SyncPlayerAxiomDataPacket.fromPlayer must return CustomPacketPayload");
-            }
+        serializeDataMethod = playerAxiomDataClass.getMethod("serializeNBT", HolderLookup.Provider.class);
+        var packetClass = Class.forName("com.axiomcore.network.SyncPlayerAxiomDataPacket");
+        if (!CustomPacketPayload.class.isAssignableFrom(packetClass)) {
+            throw new NoSuchMethodException("SyncPlayerAxiomDataPacket must implement CustomPacketPayload");
         }
-        if (sendToPlayerMethod == null) {
-            var distributorClass = Class.forName("net.neoforged.neoforge.network.PacketDistributor");
-            var payloadClass = Class.forName("net.minecraft.network.protocol.common.custom.CustomPacketPayload");
-            sendToPlayerMethod = distributorClass.getMethod("sendToPlayer", ServerPlayer.class, payloadClass);
-        }
+        syncPacketConstructor = packetClass.getConstructor(CompoundTag.class);
     }
 }

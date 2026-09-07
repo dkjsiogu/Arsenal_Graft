@@ -64,6 +64,8 @@ public class OverviewPanel extends ArsenalPanel {
     private String selectedId = null;
     private int scroll = 0;
     private int maxScroll = 0;
+    private int detailScroll;
+    private int maxDetailScroll;
     private long dataSignature = Long.MIN_VALUE;
 
     // 列表行：header 与 mod 二选一
@@ -200,14 +202,22 @@ public class OverviewPanel extends ArsenalPanel {
         BodyLoadSnapshot snapshot = BodyProfilePanelSupport.loadSnapshot(mods, host);
         int bodyW = Math.min(58, Math.max(48, rightW / 3));
         int loadW = Math.max(108, rightW - bodyW - GAP);
-        int topY = y + 14;
+        int viewportTop = y + 14;
+        int viewportH = h - 34;
+        int topY = viewportTop - detailScroll;
+        g.enableScissor(rightX, viewportTop, x + w - 4, viewportTop + viewportH);
         int loadBottom = BodyProfilePanelSupport.renderLoad(g, font, rightX, topY, loadW, snapshot, host);
         renderBody(g, rightX + loadW + GAP, topY + 2, bodyW, mouseX, mouseY);
         int flowBottom = renderSignalFlow(g, rightX, loadBottom + 2, rightW);
         int diagnosticsY = Math.max(flowBottom + 4, topY + 78);
         int detailY = renderSignalDiagnostics(g, rightX, diagnosticsY, rightW) + 4;
-        renderDetail(g, rightX, detailY, rightW);
-        renderNextObjective(g, rightX, y + h - 34, rightW);
+        int detailBottom = renderDetail(g, rightX, detailY, rightW - 4);
+        g.disableScissor();
+        int contentH = detailBottom - topY + 4;
+        maxDetailScroll = Math.max(0, contentH - viewportH);
+        detailScroll = Math.min(detailScroll, maxDetailScroll);
+        ArsenalScreenStyle.drawScrollbar(g, x + w - 3, viewportTop, viewportH, detailScroll, contentH);
+        renderNextObjective(g, x, screen.footerY(), w - 60);
     }
 
     private int renderSignalFlow(GuiGraphics g, int dx, int dy, int dw) {
@@ -264,7 +274,7 @@ public class OverviewPanel extends ArsenalPanel {
     }
 
     private void renderNextObjective(GuiGraphics g, int dx, int dy, int dw) {
-        int boxH = 18;
+        int boxH = ArsenalScreenStyle.BUTTON_H;
         ArsenalScreenStyle.drawInset(g, dx, dy, dw, boxH);
         // "下一步:" + 标题 单行,标题限宽不超出框。
         String prefix = Component.translatable("gui.arsenalgraft.next_objective").getString() + " ";
@@ -367,14 +377,7 @@ public class OverviewPanel extends ArsenalPanel {
         return active ? 2 : any ? 1 : 0;
     }
 
-    private void renderDetail(GuiGraphics g, int dx, int dy, int dw) {
-        int maxY = y + h - 34 - 4;
-        if (dy + 10 > maxY) {
-            configureBtn.visible = false;
-            toggleBtn.visible = false;
-            uninstallBtn.visible = false;
-            return;
-        }
+    private int renderDetail(GuiGraphics g, int dx, int dy, int dw) {
         InstalledModification sel = selected();
         if (sel == null) {
             configureBtn.visible = false;
@@ -382,7 +385,7 @@ public class OverviewPanel extends ArsenalPanel {
             uninstallBtn.visible = false;
             g.drawString(font, Component.translatable("gui.arsenalgraft.select_modification"),
                     dx, dy, ArsenalScreenStyle.TEXT_FAINT, false);
-            return;
+            return dy + 10;
         }
         boolean configurable = ModificationComponentMenu.hasConfigurableComponent(sel);
         configureBtn.visible = configurable;
@@ -412,7 +415,7 @@ public class OverviewPanel extends ArsenalPanel {
             cy += 10;
         }
         cy = renderActiveSynergies(g, dx, cy, dw);
-        BodyProfilePanelSupport.renderProfile(g, font, BodyProfilePanelSupport.profileFor(sel),
+        return BodyProfilePanelSupport.renderProfile(g, font, BodyProfilePanelSupport.profileFor(sel),
                 dx, cy + 2, dw, ArsenalScreenStyle.ACCENT);
     }
 
@@ -442,17 +445,13 @@ public class OverviewPanel extends ArsenalPanel {
     }
 
     private int renderSignalDiagnostics(GuiGraphics g, int dx, int dy, int dw) {
-        int maxY = y + h - 34 - 4;
-        if (dy + 22 > maxY) {
-            return dy;
-        }
         BodySignalDiagnostics.Summary summary = BodySignalDiagnostics.summarize(mods);
         // 诊断是"变量神经栈"器官的解锁功能:装了才显示;没装时不再渲染"未解锁"占位框,
         // 空间归还给下方详情(占位框对未接触该器官的玩家只是噪音)。
         if (!summary.enabled()) {
             return dy;
         }
-        int boxH = Math.min(54, maxY - dy);
+        int boxH = 46;
         ArsenalScreenStyle.drawInset(g, dx, dy, dw, boxH);
         g.drawString(font, Component.translatable("gui.arsenalgraft.signal_diagnostics"),
                 dx + 4, dy + 4, ArsenalScreenStyle.ACCENT, false);
@@ -501,6 +500,10 @@ public class OverviewPanel extends ArsenalPanel {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (mouseX >= x + LEFT_W + GAP && mouseX < x + w && mouseY >= y + 14 && mouseY < y + h - 20) {
+            detailScroll = Math.max(0, Math.min(maxDetailScroll, detailScroll - (int) (scrollY * 18)));
+            return true;
+        }
         int listX = x, listY = y + 16, listW = LEFT_W, listH = h - 16;
         if (mouseX >= listX && mouseX < listX + listW && mouseY >= listY && mouseY < listY + listH) {
             scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (scrollY * 12)));

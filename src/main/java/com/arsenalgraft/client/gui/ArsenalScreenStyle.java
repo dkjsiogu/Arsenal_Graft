@@ -142,15 +142,31 @@ public final class ArsenalScreenStyle {
     public static void drawEmptyState(GuiGraphics g, net.minecraft.client.gui.Font font,
                                       int x, int y, int w, int h,
                                       String title, String hint) {
-        int cy = y + h / 2 - 14;
-        g.drawCenteredString(font, net.minecraft.network.chat.Component.literal("◇"),
-                x + w / 2, cy - 4, ACCENT);
-        g.drawCenteredString(font, net.minecraft.network.chat.Component.literal(title),
-                x + w / 2, cy + 8, TEXT);
-        if (hint != null && !hint.isEmpty()) {
-            g.drawCenteredString(font, net.minecraft.network.chat.Component.literal(hint),
-                    x + w / 2, cy + 20, TEXT_FAINT);
+        int lineBudget = Math.max(0, (h - 22) / 10);
+        var titleLines = font.split(net.minecraft.network.chat.Component.literal(title), Math.max(1, w - 12));
+        var hintLines = font.split(net.minecraft.network.chat.Component.literal(hint == null ? "" : hint), Math.max(1, w - 12));
+        int titles = Math.min(titleLines.size(), lineBudget);
+        int hints = Math.min(hintLines.size(), lineBudget - titles);
+        int cy = y + Math.max(4, (h - 14 - (titles + hints) * 10) / 2);
+        g.drawCenteredString(font, net.minecraft.network.chat.Component.literal("◇"), x + w / 2, cy, ACCENT);
+        cy += 14;
+        for (int i = 0; i < titles; i++, cy += 10) {
+            var line = titleLines.get(i);
+            g.drawString(font, line, x + (w - font.width(line)) / 2, cy, TEXT, false);
         }
+        for (int i = 0; i < hints; i++, cy += 10) {
+            var line = hintLines.get(i);
+            g.drawString(font, line, x + (w - font.width(line)) / 2, cy, TEXT_FAINT, false);
+        }
+    }
+
+    /** 固定可见区旁的滚动位置指示，不参与内容坐标变换。 */
+    public static void drawScrollbar(GuiGraphics g, int x, int y, int height, int scroll, int contentHeight) {
+        if (height <= 0 || contentHeight <= height) return;
+        g.fill(x, y, x + 2, y + height, LINE);
+        int thumbH = Math.max(10, height * height / contentHeight);
+        int thumbY = y + (height - thumbH) * scroll / Math.max(1, contentHeight - height);
+        g.fill(x, thumbY, x + 2, thumbY + thumbH, ACCENT_DIM);
     }
 
     // ── 列表行 ──────────────────────────────────────────────────────────────

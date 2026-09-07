@@ -28,6 +28,9 @@ Thumbs.db
 # Local
 local.properties
 archive/
+# 知识库归档随代码保留，避免收尾报告与验证证据被通用 archive 规则排除。
+!/helloagents/archive/
+!/helloagents/archive/**
 .reasonix/
 docs/concepts/imagegen-local.md
 

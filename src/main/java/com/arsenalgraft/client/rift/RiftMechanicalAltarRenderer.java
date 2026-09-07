@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -39,6 +40,11 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         boolean danger = visual.dangerIntensity() > 0.50F;
         int glow = danger ? RiftCuboidRenderer.DANGER : RiftCuboidRenderer.HEAT;
         int flow = danger ? RiftCuboidRenderer.DANGER : RiftCuboidRenderer.GOLD;
+
+        // 大核心位于祭坛上方的空气中；实心祭坛内部的光照会把整座结构染黑。
+        if (altar.getLevel() != null) {
+            packedLight = LevelRenderer.getLightColor(altar.getLevel(), altar.getBlockPos().above());
+        }
 
         poseStack.pushPose();
         poseStack.translate(0.5F, 0.0F, 0.5F);
@@ -72,7 +78,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
 
         int features = switch (side) {
             case MECHANICAL -> {
-                renderMechanicalCoreDynamics(poseStack, cube, time, extraction, visual.phase(), danger, flow);
+                RiftMechanicalCoreEffects.render(poseStack, buffer, cube, localCameraPos, time, visual);
                 yield featureCount(coreMetrics, visual.phase() == RiftRitualPhase.INACTIVE ? 14 : 17);
             }
             case MAGIC -> {
@@ -145,49 +151,6 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                 metrics.groupCount(), metrics.materialCount(), metrics.textureCount(),
                 metrics.fineDetailRatio(), metrics.rotatedDetailRatio(), metrics.fullBrightRatio(),
                 metrics.dominantTextureRatio(), gameTime);
-    }
-
-    private static void renderMechanicalCoreDynamics(PoseStack poseStack, RiftCuboidRenderer cube,
-                                                     float time, float extraction,
-                                                     RiftRitualPhase phase, boolean danger,
-                                                     int flowColor) {
-        float pulse = 0.5F + 0.5F * (float) Math.sin(time * (0.16F + extraction * 0.18F));
-        int riftColor = danger ? RiftCuboidRenderer.DANGER : flowColor;
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, riftColor,
-                0.0F, 4.08F, -0.48F, 6.20F, 0.18F + pulse * 0.10F, 0.18F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftCuboidRenderer.GOLD,
-                0.0F, 4.42F + pulse * 0.05F, -0.58F, 5.85F, 0.12F, 0.14F);
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftCuboidRenderer.GOLD,
-                0.0F, 3.74F - pulse * 0.05F, -0.58F, 5.85F, 0.12F, 0.14F);
-        for (int i = 0; i < 11; i++) {
-            float x = -2.75F + i * 0.55F;
-            float stagger = (i % 2 == 0 ? 1.0F : -1.0F) * (0.10F + pulse * 0.04F);
-            cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, i % 3 == 0 ? RiftCuboidRenderer.DANGER : riftColor,
-                    x, 4.20F + stagger, -0.68F, 0.0F, 0.0F, i % 2 == 0 ? 24.0F : -24.0F,
-                    0.40F, 0.10F, 0.12F);
-            cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, RiftCuboidRenderer.GOLD,
-                    x, 3.96F - stagger, -0.68F, 0.0F, 0.0F, i % 2 == 0 ? -24.0F : 24.0F,
-                    0.40F, 0.10F, 0.12F);
-        }
-        for (int side = -1; side <= 1; side += 2) {
-            cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, RiftCuboidRenderer.GOLD,
-                    side * 3.05F, 4.08F, -0.62F, 0.12F, 1.22F, 0.12F);
-            cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, riftColor,
-                    side * 3.62F, 4.68F, -0.54F, 0.0F, 0.0F, side * 24.0F,
-                    1.22F, 0.08F, 0.10F);
-            cube.boxAtRotated(RiftCuboidRenderer.FULL_BRIGHT, riftColor,
-                    side * 3.62F, 3.48F, -0.54F, 0.0F, 0.0F, side * -24.0F,
-                    1.22F, 0.08F, 0.10F);
-        }
-        cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? RiftCuboidRenderer.DANGER : RiftCuboidRenderer.GOLD,
-                0.0F, 6.05F, -1.56F, 2.16F, 0.08F, 0.08F);
-        if (phase != RiftRitualPhase.INACTIVE) {
-            for (int i = 0; i < 14; i++) {
-                float offset = ((time * (0.018F + extraction * 0.055F)) + i * 0.071F) % 1.0F;
-                cube.boxAt(RiftCuboidRenderer.FULL_BRIGHT, danger ? RiftCuboidRenderer.DANGER : flowColor,
-                        -4.18F + offset * 8.36F, 0.66F, -4.36F, 0.16F, 0.10F, 0.16F);
-            }
-        }
     }
 
     private static void renderMagicCoreDynamics(PoseStack poseStack, RiftCuboidRenderer cube,

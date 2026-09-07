@@ -17,6 +17,7 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -84,6 +85,10 @@ public final class RiftRitualRuntime {
      * 反击猛,但不阻止启动。方法名保留 demo 字样以兼容既有调用方与验收流程。
      */
     public static RiftRitualState startDemo(ServerPlayer player, RiftRitualRoute route) {
+        RuntimeEntry previous = ENTRIES.get(player.getUUID());
+        if (previous != null && !previous.inAltarDimension(player)) {
+            return wrongDimension(player, previous);
+        }
         BlockPos altar = findAltar(player.serverLevel(), player.blockPosition());
         if (altar == null) {
             player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_no_altar")
@@ -92,10 +97,23 @@ public final class RiftRitualRuntime {
             sync(player, state);
             return state;
         }
-        RuntimeEntry previous = ENTRIES.get(player.getUUID());
+        if (previous != null && (previous.phase == RiftRitualPhase.RETURNING
+                || !sameAltar(previous.dimensionKey, previous.altarPos(),
+                        player.level().dimension().location(), altar))) {
+            player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_return_before_restart")
+                    .withStyle(ChatFormatting.YELLOW), true);
+            sync(player, previous.state);
+            return previous.state;
+        }
+        if (previous != null && previous.altarDamage >= BACKLASH_INTERRUPT_DAMAGE) {
+            player.displayClientMessage(Component.translatable("message.arsenalgraft.rift_repair_before_restart")
+                    .withStyle(ChatFormatting.YELLOW), true);
+            sync(player, previous.recompute());
+            return previous.state;
+        }
         RuntimeEntry entry = new RuntimeEntry(route, RiftRitualPhase.PRIMING,
                 player.level().dimension().location(), altar);
-        if (previous != null && sameAltar(previous.altarPos(), entry.altarPos())) {
+        if (previous != null) {
             entry.extractionNodes.putAll(previous.extractionNodes);
             // 同一祭坛重开不清账:已收取量和祭坛损伤都继承。否则「开→等→领→重开」
             // 可以绕开反击威胁和维护台无限刷取,重启本身成了最优解。
@@ -106,6 +124,7 @@ public final class RiftRitualRuntime {
         ENTRIES.put(player.getUUID(), entry);
         entry.refreshDeployedHosts(player.serverLevel());
         sync(player, entry.recompute());
+        persist(player);
         return entry.state;
     }
 
@@ -274,6 +293,10 @@ public final class RiftRitualRuntime {
             sync(player, RiftRitualState.inactive(player.level().dimension().location()));
             return;
         }
+        if (!entry.inAltarDimension(player)) {
+            wrongDimension(player, entry);
+            return;
+        }
         entry.phase = RiftRitualPhase.RETURNING;
         entry.ticks = 0;
         entry.maintenanceTicks = 0;
@@ -287,6 +310,9 @@ public final class RiftRitualRuntime {
             RiftRitualState state = current(player);
             sync(player, state);
             return state;
+        }
+        if (!entry.inAltarDimension(player)) {
+            return wrongDimension(player, entry);
         }
         int pressure = Math.max(1, attackers);
         entry.lastBacklashAttackers = pressure;
@@ -372,6 +398,17 @@ public final class RiftRitualRuntime {
     }
 
     public static void stop(ServerPlayer player) {
+        RuntimeEntry entry = ENTRIES.get(player.getUUID());
+        if (entry != null && !entry.inAltarDimension(player)) {
+            wrongDimension(player, entry);
+            return;
+        }
+        if (entry != null && !RiftRitualBlockExtraction.restoreAll(
+                player.serverLevel(), player, entry.extractionNodes)) {
+            requestReturn(player);
+            persist(player);
+            return;
+        }
         ENTRIES.remove(player.getUUID());
         forget(player);
         sync(player, RiftRitualState.inactive(player.level().dimension().location()));
@@ -480,6 +517,9 @@ public final class RiftRitualRuntime {
             sync(player, inactive);
             return inactive;
         }
+        if (!entry.inAltarDimension(player)) {
+            return wrongDimension(player, entry);
+        }
         entry.refreshAltar(player.serverLevel(), player.blockPosition());
         entry.refreshDeployedHosts(player.serverLevel());
         RiftRitualState state = entry.recompute();
@@ -532,7 +572,16 @@ public final class RiftRitualRuntime {
                 continue;
             }
             // 锚点刷新放在最前:反击判定、方块抽取和结构扫描都依赖它,一 tick 只做一次。
-            entry.refreshAltar(player.serverLevel(), player.blockPosition());
+            ServerLevel altarLevel = server.getLevel(ResourceKey.create(Registries.DIMENSION, entry.dimensionKey));
+            if (altarLevel == null || entry.altarPos() != null && !altarLevel.hasChunkAt(entry.altarPos())) {
+                continue;
+            }
+            entry.refreshAltar(altarLevel, player.blockPosition());
+            if (entry.phase != RiftRitualPhase.RETURNING
+                    && (entry.altarPos() == null || !isAltar(altarLevel, entry.altarPos()))) {
+                entry.phase = RiftRitualPhase.INTERRUPTED;
+                entry.ticks = 0;
+            }
             entry.ticks++;
             if (entry.vesselExposureTicks > 0) {
                 entry.vesselExposureTicks--;
@@ -548,7 +597,7 @@ public final class RiftRitualRuntime {
                 entry.ticks = 0;
             }
             boolean attacked = processBacklashPressure(player, entry);
-            RiftRitualBlockExtraction.tick(player, entry.altarPos(), entry.phase, entry.ticks,
+            RiftRitualBlockExtraction.tick(altarLevel, player, entry.altarPos(), entry.phase, entry.ticks,
                     entry.extractionNodes);
             entry.refreshDeployedHosts(player.serverLevel());
             if (returnCycleComplete(entry.phase, !entry.extractionNodes.isEmpty(), entry.ticks)) {
@@ -612,7 +661,6 @@ public final class RiftRitualRuntime {
 
         entry.hitCooldown = BACKLASH_HIT_COOLDOWN_TICKS;
         entry.recentHitTicks = RECENT_HIT_TICKS;
-        float previousDamage = entry.altarDamage;
         entry.altarDamage = applyBacklashDamage(entry.altarDamage, entry.phase, attackers.size());
         for (Mob attacker : attackers) {
             attacker.swing(InteractionHand.MAIN_HAND, true);
@@ -626,8 +674,7 @@ public final class RiftRitualRuntime {
                 String.format("%.2f", entry.altarDamage),
                 String.format("%.2f", Math.max(0.0F, 1.0F - entry.altarDamage)));
 
-        if (previousDamage < BACKLASH_INTERRUPT_DAMAGE
-                && shouldInterruptFromBacklash(entry.phase, entry.altarDamage)) {
+        if (shouldInterruptFromBacklash(entry.phase, entry.altarDamage)) {
             entry.phase = RiftRitualPhase.INTERRUPTED;
             entry.ticks = 0;
             ArsenalGraft.LOGGER.info("[riftBacklash] altar interrupted by mob pressure player={} pos={} attackers={} damage={}",
@@ -752,8 +799,10 @@ public final class RiftRitualRuntime {
         return level.getBlockState(pos).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get());
     }
 
-    private static boolean sameAltar(BlockPos left, BlockPos right) {
-        return left != null && right != null && left.equals(right);
+    static boolean sameAltar(ResourceLocation leftDimension, BlockPos left,
+                             ResourceLocation rightDimension, BlockPos right) {
+        return leftDimension != null && leftDimension.equals(rightDimension)
+                && left != null && left.equals(right);
     }
 
     private static boolean linkedVessel(BlockPos altarPos, BlockPos vesselPos) {
@@ -959,6 +1008,9 @@ public final class RiftRitualRuntime {
          */
         private BlockPos refreshAltar(ServerLevel level, BlockPos playerPos) {
             BlockPos current = anchor.pos();
+            if (current != null && (phase != RiftRitualPhase.INACTIVE || !extractionNodes.isEmpty())) {
+                return current;
+            }
             boolean chunkLoaded = current == null || level.hasChunkAt(current);
             boolean anchorIsAltar = current != null && chunkLoaded && isAltar(level, current);
             return switch (anchor.decide(chunkLoaded, anchorIsAltar)) {
@@ -968,6 +1020,11 @@ public final class RiftRitualRuntime {
         }
 
         private RiftRitualState recompute() {
+            if (shouldInterruptFromBacklash(phase, altarDamage)) {
+                phase = RiftRitualPhase.INTERRUPTED;
+                ticks = 0;
+                recentHitTicks = RECENT_HIT_TICKS;
+            }
             float wave = (float) ((Math.sin(ticks / 12.0) + 1.0) * 0.5);
             float extraction;
             float depletion;

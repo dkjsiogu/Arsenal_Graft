@@ -29,6 +29,47 @@ class BodyTickPipelineTest {
 
     private List<OrganBehavior> registrySnapshot;
 
+    @Test
+    void failingTickDoesNotSkipLaterOrgansOrDecay() {
+        assertIsolatedFailure(false);
+    }
+
+    @Test
+    void failingMatchDoesNotSkipLaterOrgansOrDecay() {
+        assertIsolatedFailure(true);
+    }
+
+    private void assertIsolatedFailure(boolean inMatch) {
+        BodySignalNetwork network = new BodySignalNetwork();
+        network.pulse(BodySignal.CAST_REQUEST, 1, "test", null);
+        List<String> order = new ArrayList<>();
+        BodyOrganRegistry.register(new OrganBehavior() {
+            @Override public BodyTickPhase phase() { return BodyTickPhase.SENSE; }
+            @Override public boolean matches(BodyContext context) {
+                if (inMatch) throw new IllegalStateException("match failure");
+                return true;
+            }
+            @Override public void tick(BodyContext context) { throw new IllegalStateException("tick failure"); }
+        });
+        BodyOrganRegistry.register(recording(BodyTickPhase.SENSE, 10, order, "later"));
+        BodyTickPipeline.tickBody(BodyContext.detached(network, List.of()));
+        assertEquals(List.of("later"), order);
+        assertTrue(network.pulses(BodySignal.CAST_REQUEST).isEmpty());
+    }
+
+    @Test
+    void fatalErrorIsNotSwallowedButDecayStillRuns() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        network.pulse(BodySignal.CAST_REQUEST, 1, "test", null);
+        BodyOrganRegistry.register(new OrganBehavior() {
+            @Override public BodyTickPhase phase() { return BodyTickPhase.SENSE; }
+            @Override public boolean matches(BodyContext context) { return true; }
+            @Override public void tick(BodyContext context) { throw new AssertionError("fatal"); }
+        });
+        assertThrows(AssertionError.class, () -> BodyTickPipeline.tickBody(BodyContext.detached(network, List.of())));
+        assertTrue(network.pulses(BodySignal.CAST_REQUEST).isEmpty());
+    }
+
     @BeforeEach
     void isolateRegistry() {
         registrySnapshot = BodyOrganRegistry.snapshotForTest();

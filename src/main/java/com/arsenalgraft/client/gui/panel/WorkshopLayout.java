@@ -24,7 +24,7 @@ public final class WorkshopLayout {
     /** 左右两列之间的缝隙。 */
     public static final int GAP = 6;
     /** 详情卡片高度:图标行 + 槽位行 + 负载行 + 材料行。 */
-    public static final int DETAIL_H = 52;
+    public static final int DETAIL_H = 74;
     /** 分区之间的缝隙。 */
     public static final int SECTION_GAP = 4;
 

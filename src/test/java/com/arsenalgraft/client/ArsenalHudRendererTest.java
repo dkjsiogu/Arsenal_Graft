@@ -36,4 +36,14 @@ class ArsenalHudRendererTest {
         assertEquals(62, ArsenalHudRenderer.hudTextWidth(true));
         assertTrue(ArsenalHudRenderer.hudTextWidth(true) > 0);
     }
+
+    @Test
+    void energiesHaveSeparateRowsAndLargeValuesStayCompact() {
+        assertTrue(ArsenalHudRenderer.ARCANE_ROW_Y + 9 < ArsenalHudRenderer.AETHER_ROW_Y);
+        assertTrue(ArsenalHudRenderer.AETHER_ROW_Y + 9 < ArsenalHudRenderer.SPELL_ROW_Y);
+        assertTrue(ArsenalHudRenderer.SKILL_ROW_Y + 9 < ArsenalHudRenderer.HUD_H);
+        assertEquals("100", ArsenalHudRenderer.compactEnergy(100));
+        assertEquals("1.0k", ArsenalHudRenderer.compactEnergy(1000));
+        assertEquals("1.0m", ArsenalHudRenderer.compactEnergy(1_000_000));
+    }
 }

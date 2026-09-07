@@ -52,7 +52,10 @@ public final class ModificationIcons {
             return false;
         }
         RenderSystem.enableBlend();
-        g.blit(texture, x, y, 0.0F, 0.0F, size, size, SIZE, SIZE);
+        g.fill(x - 1, y - 1, x + size + 1, y + size + 1, 0xFF3F505A);
+        ArsenalScreenStyle.border1px(g, x - 1, y - 1, size + 2, size + 2, 0xFF70818A);
+        // 目标尺寸与采样区域分开；8px 档仍采样完整 16×16 图，不能裁掉右下半幅。
+        g.blit(texture, x, y, size, size, 0.0F, 0.0F, SIZE, SIZE, SIZE, SIZE);
         return true;
     }
 

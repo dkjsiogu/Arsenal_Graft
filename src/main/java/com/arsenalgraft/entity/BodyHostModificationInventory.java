@@ -54,7 +54,7 @@ public final class BodyHostModificationInventory implements INBTSerializable<Com
      */
     public boolean uninstallModification(@Nonnull java.util.UUID slotId, @Nullable net.minecraft.world.entity.LivingEntity host) {
         InstalledModification mod = data.getModification(slotId);
-        if (mod == null) {
+        if (mod == null || !data.uninstallModification(slotId)) {
             return false;
         }
         try {
@@ -66,7 +66,7 @@ public final class BodyHostModificationInventory implements INBTSerializable<Com
             com.arsenalgraft.ArsenalGraft.LOGGER.warn("宿主卸载改造 {} 时组件副作用失败: {}",
                     mod.getTemplateId(), e.toString());
         }
-        return data.uninstallModification(slotId);
+        return true;
     }
 
     /** 兼容无宿主实体的调用(仅数据层移除,不触发组件副作用)。 */

@@ -1,6 +1,5 @@
 package com.arsenalgraft.body.organ;
 
-import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
@@ -8,18 +7,23 @@ import com.arsenalgraft.energy.ArcaneEnergy;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.neoforged.neoforge.common.NeoForgeMod;
 
 import javax.annotation.Nonnull;
 
 /**
  * 魔能之翼:消耗魔能获取飞行能力。每 tick 消耗 0.5 魔能,魔能耗尽时自动降落。
- * 只有安装了 void_wings 模板的玩家才有飞行能力。
+ * 通过具名临时属性授予能力，不改写原版或其他模组的 mayfly。
  */
 public final class ArcaneWingsBehavior implements OrganBehavior {
 
     private static final double ENERGY_PER_TICK = 0.5;
     private static final ResourceLocation VOID_WINGS_ID =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "void_wings");
+    static final ResourceLocation FLIGHT_SOURCE =
+            ResourceLocation.fromNamespaceAndPath("arsenalgraft", "void_wings_flight");
 
     @Nonnull
     @Override
@@ -34,15 +38,14 @@ public final class ArcaneWingsBehavior implements OrganBehavior {
 
     @Override
     public boolean matches(@Nonnull BodyContext context) {
-        ServerPlayer player = context.player();
-        return player != null && hasVoidWings(player);
+        // 卸载后仍需进入此行为，回收上一个 tick 授予的属性。
+        return context.player() != null;
     }
 
-    private static boolean hasVoidWings(ServerPlayer player) {
-        if (player == null) return false;
+    private static boolean hasVoidWings(Player player) {
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         for (InstalledModification mod : data.getAllModifications()) {
-            if (mod.getTemplate() != null && mod.getTemplate().getId().equals(VOID_WINGS_ID)) {
+            if (mod.isActive() && VOID_WINGS_ID.equals(mod.getTemplateId())) {
                 return true;
             }
         }
@@ -54,25 +57,59 @@ public final class ArcaneWingsBehavior implements OrganBehavior {
         Player player = context.player();
         if (player == null || player.level().isClientSide) return;
 
-        if (!player.getAbilities().mayfly) {
-            // 还未激活飞行:检查魔能是否足够启动
-            if (ArcaneEnergy.current(player) >= 10) {
-                player.getAbilities().mayfly = true;
-                player.getAbilities().flying = false;
-                player.onUpdateAbilities();
-            }
-            return;
-        }
-
-        // 飞行中:每 tick 消耗魔能
-        if (player.getAbilities().flying) {
+        refreshFlight(player);
+        AttributeInstance flight = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
+        if (flight != null && flight.hasModifier(FLIGHT_SOURCE) && player.getAbilities().flying) {
             double spent = ArcaneEnergy.consume(player, ENERGY_PER_TICK);
             if (spent < ENERGY_PER_TICK) {
-                // 魔能耗尽,停止飞行
-                player.getAbilities().mayfly = false;
-                player.getAbilities().flying = false;
-                player.onUpdateAbilities();
+                releaseFlight(player);
             }
+        }
+    }
+
+    /** 依据当前安装状态刷新权限；数据同步路径也调用它，使停用／卸载立即生效。 */
+    public static void refreshFlight(Player player) {
+        if (player.level().isClientSide) return;
+        AttributeInstance flight = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
+        if (flight == null) return;
+        boolean externalFlight = player.getAbilities().mayfly || hasOtherGrant(flight);
+        boolean grant = !externalFlight && canGrant(hasVoidWings(player), player.isAlive(),
+                ArcaneEnergy.current(player), flight.hasModifier(FLIGHT_SOURCE));
+        updateGrant(flight, grant);
+        stopUnsupportedFlight(player);
+    }
+
+    /** 登出／死亡时仅回收自己的临时权限，不把飞行权限写进玩家存档。 */
+    public static void releaseFlight(Player player) {
+        AttributeInstance flight = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
+        if (flight != null) updateGrant(flight, false);
+        stopUnsupportedFlight(player);
+    }
+
+    static boolean canGrant(boolean active, boolean alive, double energy, boolean alreadyGranted) {
+        return active && alive && energy >= (alreadyGranted ? ENERGY_PER_TICK : 10.0);
+    }
+
+    static void updateGrant(AttributeInstance flight, boolean grant) {
+        if (grant && !flight.hasModifier(FLIGHT_SOURCE)) {
+            flight.addTransientModifier(new AttributeModifier(FLIGHT_SOURCE, 1.0,
+                    AttributeModifier.Operation.ADD_VALUE));
+        } else if (!grant) {
+            flight.removeModifier(FLIGHT_SOURCE);
+        }
+    }
+
+    private static boolean hasOtherGrant(AttributeInstance flight) {
+        return flight.getBaseValue() > 0 || flight.getModifiers().stream().anyMatch(modifier ->
+                !modifier.id().equals(FLIGHT_SOURCE)
+                        && modifier.operation() == AttributeModifier.Operation.ADD_VALUE
+                        && modifier.amount() > 0);
+    }
+
+    private static void stopUnsupportedFlight(Player player) {
+        if (!player.mayFly() && player.getAbilities().flying) {
+            player.getAbilities().flying = false;
+            player.onUpdateAbilities();
         }
     }
 }

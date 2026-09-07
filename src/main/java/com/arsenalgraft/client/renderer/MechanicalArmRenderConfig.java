@@ -5,16 +5,16 @@ import net.minecraft.util.Mth;
 public final class MechanicalArmRenderConfig {
 
     public static final float DEFAULT_ANCHOR_X = 0.305f;
-    public static final float DEFAULT_ANCHOR_Y = 0.200f;
+    public static final float DEFAULT_ANCHOR_Y = 0.100f;
     public static final float DEFAULT_ANCHOR_Z = 0.145f;
-    public static final float DEFAULT_SIDE_SPACING = 0.104f;
-    public static final float DEFAULT_VERTICAL_SPACING = 0.119f;
-    public static final float DEFAULT_DEPTH_SPACING = 0.033f;
-    public static final float DEFAULT_YAW_SPREAD = 44.0f;
+    public static final float DEFAULT_SIDE_SPACING = 0.100f;
+    public static final float DEFAULT_VERTICAL_SPACING = -0.025f;
+    public static final float DEFAULT_DEPTH_SPACING = 0.075f;
+    public static final float DEFAULT_YAW_SPREAD = 50.0f;
     public static final float DEFAULT_OUTER_YAW_STEP = 12.0f;
     public static final float DEFAULT_ROLL = 0.0f;
     public static final float DEFAULT_OUTER_ROLL_STEP = 0.0f;
-    public static final float DEFAULT_ARM_SCALE = 1.08f;
+    public static final float DEFAULT_ARM_SCALE = 0.90f;
     public static final float DEFAULT_UPPER_LENGTH = 1.150f;
     public static final float DEFAULT_FOREARM_LENGTH = 1.050f;
     public static final float DEFAULT_WRIST_LENGTH = 0.250f;

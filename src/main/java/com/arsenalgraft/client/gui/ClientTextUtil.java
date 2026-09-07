@@ -10,12 +10,12 @@ public final class ClientTextUtil {
     }
 
     public static String trimToWidth(Font font, String text, int maxWidth) {
+        if (maxWidth <= 0) return "";
         if (font.width(text) <= maxWidth) {
             return text;
         }
-        while (text.length() > 1 && font.width(text + ELLIPSIS) > maxWidth) {
-            text = text.substring(0, text.length() - 1);
-        }
-        return text + ELLIPSIS;
+        int suffixWidth = font.width(ELLIPSIS);
+        if (suffixWidth >= maxWidth) return font.plainSubstrByWidth(ELLIPSIS, maxWidth);
+        return font.plainSubstrByWidth(text, maxWidth - suffixWidth) + ELLIPSIS;
     }
 }

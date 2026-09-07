@@ -40,17 +40,17 @@ final class RiftMagicCoreVesselRenderer {
         RiftMagicCorePrimitiveRenderer.drawVerticalRing(consumer, matrix,
                 0.0F, CENTER_Y, -0.16F, 0.0F,
                 2.76F, 2.78F, 3.02F, 3.08F, 112,
-                186, 72, 255, (int) (58 + pulse * 18));
+                172, 138, 255, (int) (30 + pulse * 10));
         RiftMagicCorePrimitiveRenderer.drawVerticalRing(consumer, matrix,
                 -0.16F, CENTER_Y, 0.0F, 90.0F,
                 2.76F, 2.78F, 3.02F, 3.08F, 112,
-                112, 176, 255, (int) (44 + pulse * 14));
+                112, 176, 255, (int) (24 + pulse * 8));
         RiftMagicCorePrimitiveRenderer.drawVerticalArcRunes(consumer, matrix,
                 0.0F, CENTER_Y, -0.18F, 0.0F, 3.06F,
-                time * 0.008F, 24, 230, 118, 255, 118);
+                time * 0.008F, 12, 204, 160, 255, 76);
         RiftMagicCorePrimitiveRenderer.drawVerticalArcRunes(consumer, matrix,
                 -0.18F, CENTER_Y, 0.0F, 90.0F, 3.06F,
-                -time * 0.007F, 24, 132, 208, 255, 92);
+                -time * 0.007F, 12, 132, 208, 255, 60);
         drawApertureLocks(consumer, matrix, time, false, localCameraPos);
     }
 

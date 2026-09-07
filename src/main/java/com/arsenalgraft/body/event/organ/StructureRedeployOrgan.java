@@ -56,7 +56,16 @@ public final class StructureRedeployOrgan implements BodyEventOrgan {
         ServerPlayer player = context.player();
         return player != null && event.origin() != null
                 && consumesCompressedStructure(context)
-                && player.getMainHandItem().is(itemFor());
+                && player.getMainHandItem().is(itemFor())
+                && isVolumeData(player.getMainHandItem());
+    }
+
+    static boolean isVolumeData(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) return false;
+        var tag = data.copyTag();
+        // 精确山体快照由 MountainDeployOrgan 处理，不能被体积球还原器抢先吃掉。
+        return !tag.contains("mountain_data") && tag.getInt("blocks") > 0;
     }
 
     @Override

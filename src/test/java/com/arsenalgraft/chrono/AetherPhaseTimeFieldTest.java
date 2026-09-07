@@ -46,4 +46,35 @@ class AetherPhaseTimeFieldTest {
         assertEquals(0.5, field.suppressionChance(0.5), 1e-9);
         assertEquals(0.95, field.suppressionChance(0.05), 1e-9);
     }
+
+    @Test
+    void shortWindowsAdvanceAtTheRequestedRateInsteadOfFreezingForMinutes() {
+        for (long identity : new long[]{0, 1009, 941357, Long.MIN_VALUE}) {
+            for (double scale : new double[]{0.05, 0.25, 0.5, 0.9}) {
+                int advanced = 0;
+                for (int tick = 1234; tick < 1434; tick++) {
+                    if (!AetherPhaseTimeField.shouldSuppressTick(identity, tick, scale)) advanced++;
+                }
+                assertEquals(200 * scale, advanced, 3, "identity=" + identity + ", scale=" + scale);
+            }
+        }
+    }
+
+    @Test
+    void fullSpeedAndZeroSpeedAreExactAtEveryPhase() {
+        for (long tick : new long[]{0, -1, 9999, 10000, Long.MAX_VALUE}) {
+            assertFalse(AetherPhaseTimeField.shouldSuppressTick(37, tick, 1));
+            assertTrue(AetherPhaseTimeField.shouldSuppressTick(37, tick, 0));
+        }
+    }
+
+    @Test
+    void slowestFieldStillMakesProgressInEveryShortWindow() {
+        int gap = 0;
+        for (int tick = 0; tick < 10000; tick++) {
+            if (AetherPhaseTimeField.shouldSuppressTick(617, tick, 0.05)) gap++;
+            else gap = 0;
+            assertTrue(gap < 40, "不能连续冻结两秒以上");
+        }
+    }
 }

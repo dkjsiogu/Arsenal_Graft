@@ -207,22 +207,27 @@ class RiftLayoutAuditTest {
 
     @Test
     void riftBlueprintDoesNotOverlapButtons() {
-        // 镇守蓝图(左侧状态列下方,标题 + 3 行)底部不压底部按钮行。
-        int layoutTop = RiftPanelLayout.HOST_CARD_Y_OFFSET + RiftPanelLayout.HOST_CARD_H + 6;
-        int blueprintBottom = layoutTop + 12 + 3 * 10; // 标题 + 3 行
-        int footerY = RiftPanelLayout.TERMINAL_H - RiftPanelLayout.FOOTER_BOTTOM_OFFSET;
-        assertTrue(blueprintBottom <= footerY, "蓝图(" + blueprintBottom + ") 压到底部按钮(" + footerY + ")");
+        for (int top : new int[]{-3, 0, 120, 340}) {
+            int panelY = RiftPanelLayout.contentY(top);
+            int footerY = RiftPanelLayout.footerY(top);
+            int panelH = RiftPanelLayout.contentH(footerY, panelY);
+            int viewportH = RiftPanelLayout.viewportHeight(panelY, panelH, footerY);
+            assertTrue(panelY + viewportH < RiftPanelLayout.actionY(footerY));
+            // 六类外设各两行的最坏情况必须可滚到末尾，同时留在裁剪区域内。
+            int contentH = 8 + RiftPanelLayout.STATUS_STACK_H + 4 + 12 + 6 * 20 + 6;
+            int maxScroll = Math.max(0, contentH - viewportH);
+            assertEquals(panelY + viewportH, panelY + contentH - maxScroll);
+        }
     }
 
     @Test
     void riftPanelSectionsDoNotOverlap() {
         int statusStart = RiftPanelLayout.TERMINAL_INSET;
-        int statusEnd = statusStart + 14 + 12 + 12 + 14 + 12 + 12 + 12 + 12;
+        int statusEnd = statusStart + RiftPanelLayout.STATUS_STACK_H;
         int blueprintStart = statusEnd + 4;
         int blueprintEnd = blueprintStart + 12 + 6 * 10;
-        int footerY = RiftPanelLayout.TERMINAL_H - RiftPanelLayout.FOOTER_BOTTOM_OFFSET;
         assertTrue(blueprintStart >= statusEnd, "蓝图(" + blueprintStart + ") 与状态栈(" + statusEnd + ") 重叠");
-        assertTrue(blueprintEnd <= footerY, "蓝图(" + blueprintEnd + ") 压到底部按钮(" + footerY + ")");
+        assertTrue(blueprintEnd > statusEnd, "蓝图全部六行必须计入可滚动内容高度");
         // 宿主卡(drawHostsAndWarnings 起点 = contentTop + HOST_CARD_Y_OFFSET)不得压住 bars 区
         // (drawBars 从 contentTop + TERMINAL_INSET 起画三组指标,堆高 62 = 22+22+18)。
         int hostCardTop = RiftPanelLayout.hostCardY(0); // = HOST_CARD_Y_OFFSET

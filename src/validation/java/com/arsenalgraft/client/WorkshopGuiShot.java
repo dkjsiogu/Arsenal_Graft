@@ -43,6 +43,8 @@ public final class WorkshopGuiShot {
     private static boolean done = false;
     private static int countBeforeClick = -1;
     private static boolean clickedInstalled = false;
+    private static java.util.UUID removedId;
+    private static java.util.concurrent.CompletableFuture<String> uninstallCheck;
 
     /** 匹配不到任何改造的搜索词,用来清空网格。 */
     private static final String NO_MATCH_QUERY = "zzqx";
@@ -59,6 +61,7 @@ public final class WorkshopGuiShot {
             return;
         }
         ticks++;
+        if (ticks == 0) AutoShotSupport.configureGuiScale(mc);
         if (ticks == GRANT_START - 8) {
             // 先关掉命令反馈,避免聊天栏刷屏污染 GUI 截图;再清空旧改造,防止 maxInstallCount 拒绝。
             mc.player.connection.sendCommand("gamerule sendCommandFeedback false");
@@ -102,13 +105,34 @@ public final class WorkshopGuiShot {
         if (ticks == OPEN_TICK + 80) {
             reportDetail(mc);
             grab(mc, "workshop_gui_detail");
-            done = true;
-            mc.execute(mc::stop);
+        }
+        if (ticks == OPEN_TICK + 85) {
+            WorkshopPanel panel = workshopPanel(mc);
+            if (panel == null) return;
+            removedId = java.util.UUID.fromString(panel.selectedInstalledIdForValidation());
+            int[] at = panel.uninstallCenterForValidation();
+            AutoShotSupport.check("workshopGuiShot", "uninstall_click", mc.screen.mouseClicked(at[0], at[1], 0),
+                    "点击实际渲染的卸载按钮");
+        }
+        if (ticks == OPEN_TICK + 100) {
+            uninstallCheck = AutoShotSupport.runOnServer(mc, player -> {
+                boolean removed = player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                        .getModification(removedId) == null;
+                AutoShotSupport.check("workshopGuiShot", "server_uninstall", removed, "服务端实例已消失");
+                return removed ? null : "点击卸载后服务端仍有实例";
+            });
+        }
+        if (uninstallCheck != null && uninstallCheck.isDone()) {
+            String error = uninstallCheck.join(); uninstallCheck = null;
+            if (error != null) { fail(mc, error); return; }
+            boolean removed = mc.player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                    .getModification(removedId) == null;
+            AutoShotSupport.check("workshopGuiShot", "client_uninstall", removed, "客户端同步实例已消失");
+            AutoShotSupport.complete(mc, "workshopGuiShot", "真实筛选、取消筛选、搜索、详情保留与按钮卸载的服务端／客户端闭环");
+            done = true; mc.execute(mc::stop);
         }
         if (ticks > 400) {
-            ArsenalGraft.LOGGER.error("[workshopGuiShot] FAIL timed out at tick {}", ticks);
-            done = true;
-            mc.execute(mc::stop);
+            fail(mc, "timed out at tick " + ticks);
         }
     }
 
@@ -125,12 +149,12 @@ public final class WorkshopGuiShot {
         }
         int[] at = panel.slotDotCenterForValidation(PROBE_SLOT);
         if (at == null || mc.screen == null) {
+            fail(mc, "取消筛选缺少真实命中框");
             return;
         }
         mc.screen.mouseClicked(at[0], at[1], 0);
         SlotType filter = panel.librarySlotFilterForValidation();
-        ArsenalGraft.LOGGER.info("[workshopGuiShot] {} re-click cleared filter -> {}",
-                filter == null ? "PASS" : "FAIL", filter);
+        AutoShotSupport.check("workshopGuiShot", "clear_filter", filter == null, "re-click -> " + filter);
     }
 
     /**
@@ -151,10 +175,11 @@ public final class WorkshopGuiShot {
             at = panel.firstCellCenterForValidation();
         }
         if (at == null) {
-            ArsenalGraft.LOGGER.error("[workshopGuiShot] FAIL grid has no cell to click");
+            fail(mc, "grid has no installed cell to click");
             return;
         }
         boolean consumed = mc.screen != null && mc.screen.mouseClicked(at[0], at[1], 0);
+        AutoShotSupport.check("workshopGuiShot", "installed_cell", clickedInstalled && consumed, "真实选中已安装条目");
         ArsenalGraft.LOGGER.info("[workshopGuiShot] clicked grid cell at {},{} installed={} consumed={}",
                 at[0], at[1], clickedInstalled, consumed);
     }
@@ -177,9 +202,7 @@ public final class WorkshopGuiShot {
         }
         int[] at = panel.searchBoxCenterForValidation();
         mc.screen.mouseClicked(at[0], at[1], 0);
-        ArsenalGraft.LOGGER.info("[workshopGuiShot] {} search box focused={} at {},{}",
-                panel.searchFocusedForValidation() ? "PASS" : "FAIL",
-                panel.searchFocusedForValidation(), at[0], at[1]);
+        AutoShotSupport.check("workshopGuiShot", "search_focus", panel.searchFocusedForValidation(), "点击真实搜索框");
     }
 
     private static void typeSearchChar(Minecraft mc, int index) {
@@ -199,6 +222,7 @@ public final class WorkshopGuiShot {
         // 点的是已装件时,卸载按钮必须亮;点的是没装的,它本来就该灰着。
         // 选中项不该被搜索清空——它存的是模板 id,不是可见列表里的下标。
         boolean ok = !name.isEmpty() && visible == 0 && (!clickedInstalled || uninstall);
+        AutoShotSupport.check("workshopGuiShot", "detail_retained", ok, "selected=" + name + " visible=" + visible + " uninstall=" + uninstall);
         ArsenalGraft.LOGGER.info(
                 "[workshopGuiShot] {} detail selected='{}' installedClick={} uninstallEnabled={} visibleAfterSearch={}",
                 ok ? "PASS" : "FAIL", name, clickedInstalled, uninstall, visible);
@@ -207,13 +231,13 @@ public final class WorkshopGuiShot {
     private static void clickBodySlot(Minecraft mc) {
         WorkshopPanel panel = workshopPanel(mc);
         if (panel == null) {
-            ArsenalGraft.LOGGER.error("[workshopGuiShot] FAIL no workshop panel to click");
+            fail(mc, "no workshop panel to click");
             return;
         }
         countBeforeClick = panel.libraryVisibleCountForValidation();
         int[] at = panel.slotDotCenterForValidation(PROBE_SLOT);
         if (at == null) {
-            ArsenalGraft.LOGGER.error("[workshopGuiShot] FAIL {} has no rendered slot dots", PROBE_SLOT);
+            fail(mc, PROBE_SLOT + " has no rendered slot dots");
             return;
         }
         boolean consumed = mc.screen != null && mc.screen.mouseClicked(at[0], at[1], 0);
@@ -229,6 +253,7 @@ public final class WorkshopGuiShot {
         SlotType filter = panel.librarySlotFilterForValidation();
         int after = panel.libraryVisibleCountForValidation();
         boolean ok = filter == PROBE_SLOT && after > 0 && after < countBeforeClick;
+        AutoShotSupport.check("workshopGuiShot", "slot_filter", ok, "entries " + countBeforeClick + " -> " + after);
         ArsenalGraft.LOGGER.info("[workshopGuiShot] {} slot filter={} entries {} -> {}",
                 ok ? "PASS" : "FAIL", filter, countBeforeClick, after);
     }
@@ -238,7 +263,13 @@ public final class WorkshopGuiShot {
                 && terminal.activePanel() instanceof WorkshopPanel panel) {
             return panel;
         }
+        fail(mc, "未显示工坊面板");
         return null;
+    }
+
+    private static void fail(Minecraft mc, String reason) {
+        done = true;
+        AutoShotSupport.fail(mc, "workshopGuiShot", reason, () -> mc.execute(mc::stop));
     }
 
     private static void grab(Minecraft mc, String name) {

@@ -38,7 +38,7 @@ public final class AetherPhaseTimeFieldRuntime {
     public static final ResourceLocation TIME_FIELD_TEMPLATE =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "aether_phase_time_field");
 
-    /** 能量来源:以太相引擎。当前引擎无限供能,所以时间场不扣能量。 */
+    /** 动力源资格；维持领域仍需从电容链真实扣除电荷。 */
     public static final ResourceLocation AETHER_ENGINE_TEMPLATE =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "aether_phase_engine");
 
@@ -128,11 +128,8 @@ public final class AetherPhaseTimeFieldRuntime {
         if (entity == null || entity.level() == null || entity.level().isClientSide) {
             return 1.0;
         }
-        FieldState best = nearestField(entity.level(), entity.getX(), entity.getY(), entity.getZ());
+        FieldState best = strongestField(entity.level(), entity.getX(), entity.getY(), entity.getZ(), entity.getUUID());
         if (best == null) {
-            return 1.0;
-        }
-        if (entity instanceof Player && entity.getUUID().equals(best.ownerUuid)) {
             return 1.0;
         }
         return best.field.scaleAt(best.center.x, best.center.y, best.center.z,
@@ -169,8 +166,8 @@ public final class AetherPhaseTimeFieldRuntime {
         if (scale >= 1.0) {
             return false;
         }
-        long seed = entity.getId() * 1009L + entity.level().getGameTime();
-        return deterministicSample(seed, 10_000L) > scale;
+        return AetherPhaseTimeField.shouldSuppressTick(entity.getId() * 1009L,
+                entity.level().getGameTime(), scale);
     }
 
     /** Mixin 用:当前方块实体本 tick 是否应被跳过。 */
@@ -179,9 +176,8 @@ public final class AetherPhaseTimeFieldRuntime {
         if (scale >= 1.0) {
             return false;
         }
-        long seed = blockEntity.getBlockPos().asLong() * 31L
-                + (blockEntity.getLevel() != null ? blockEntity.getLevel().getGameTime() : 0);
-        return deterministicSample(seed, 10_000L) > scale;
+        return AetherPhaseTimeField.shouldSuppressTick(blockEntity.getBlockPos().asLong(),
+                blockEntity.getLevel().getGameTime(), scale);
     }
 
     /** Mixin 用:实体移动/攻击等速率缩放。 */
@@ -217,11 +213,15 @@ public final class AetherPhaseTimeFieldRuntime {
      * <p>判据必须是 {@code scaleAt} 本身:它才是这个点最终感受到的时间倍率。</p>
      */
     private static FieldState nearestField(Level level, double x, double y, double z) {
+        return strongestField(level, x, y, z, null);
+    }
+
+    private static FieldState strongestField(Level level, double x, double y, double z, UUID excludedOwner) {
         String dimension = level.dimension().location().toString();
         FieldState best = null;
         double strongestScale = 1.0;
         for (FieldState state : FIELD_STATES.values()) {
-            if (!dimension.equals(state.dimensionKey)) {
+            if (!dimension.equals(state.dimensionKey) || state.ownerUuid.equals(excludedOwner)) {
                 continue;
             }
             double scale = state.field.scaleAt(state.center.x, state.center.y, state.center.z, x, y, z);
@@ -232,10 +232,6 @@ public final class AetherPhaseTimeFieldRuntime {
             }
         }
         return best;
-    }
-
-    private static double deterministicSample(long seed, long modulus) {
-        return Math.floorMod(seed, modulus) / (double) modulus;
     }
 
     /** 诊断开关:-Darsenalgraft.aetherPhaseDiag=true 时打印整条动力链的实时数值。 */

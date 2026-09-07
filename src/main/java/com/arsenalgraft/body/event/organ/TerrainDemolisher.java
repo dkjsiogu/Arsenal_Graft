@@ -76,20 +76,22 @@ public final class TerrainDemolisher {
             BlockPos pos = job.positions.get(job.index++);
             processed++;
             BlockState state = job.level.getBlockState(pos);
-            if (state.isAir() || !state.getFluidState().isEmpty() || state.getDestroySpeed(job.level, pos) < 0.0F) {
+            if (state.isAir() || state.hasBlockEntity() || !state.getFluidState().isEmpty()
+                    || state.getDestroySpeed(job.level, pos) < 0.0F) {
                 continue;
             }
+            List<ItemStack> drops = List.of();
             if (job.mode != Mode.CONSUME) {
                 ServerPlayer player = job.player(event.getServer());
-                for (ItemStack drop : Block.getDrops(state, job.level, pos, job.level.getBlockEntity(pos),
-                        player, player != null ? player.getMainHandItem() : ItemStack.EMPTY)) {
-                    if (!drop.isEmpty()) {
-                        job.collected.merge(drop.getItem(), drop.getCount(), Integer::sum);
-                    }
-                }
+                drops = Block.getDrops(state, job.level, pos, null,
+                        player, player != null ? player.getMainHandItem() : ItemStack.EMPTY);
             }
-            job.level.setBlock(pos, Blocks.AIR.defaultBlockState(), SET_BLOCK_FLAGS);
-            job.broken++;
+            if (job.level.setBlock(pos, Blocks.AIR.defaultBlockState(), SET_BLOCK_FLAGS)) {
+                for (ItemStack drop : drops) {
+                    if (!drop.isEmpty()) job.collected.merge(drop.getItem(), drop.getCount(), Integer::sum);
+                }
+                job.broken++;
+            }
         }
         if (job.index >= job.positions.size()) {
             JOBS.poll();

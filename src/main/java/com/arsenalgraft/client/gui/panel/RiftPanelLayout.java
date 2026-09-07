@@ -26,6 +26,12 @@ public final class RiftPanelLayout {
     public static final int HOST_CARD_Y_OFFSET = 74;
     public static final int HOST_CARD_H = 76;
     public static final int HOST_ROWS_VISIBLE = 3;
+    public static final int STATUS_STACK_H = 112;
+
+    /** 操作行上方的真实裁剪区域；长蓝图在此区域内滚动。 */
+    public static int viewportHeight(int panelY, int panelH, int footerY) {
+        return Math.max(0, Math.min(panelH, actionY(footerY) - CONTENT_FOOTER_GAP - panelY));
+    }
 
     private RiftPanelLayout() {
     }

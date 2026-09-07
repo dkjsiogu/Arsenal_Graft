@@ -309,7 +309,7 @@ public final class MechanicalArmKinematics {
         Vector3f nominal = AIM_TARGET_SCRATCH.set(rs.root()).add(
                 rs.side() * (0.45f + rs.sideIndex() * 0.06f),
                 0.15f,
-                -MechanicalArmRenderConfig.targetReach() * 0.55f);
+                -MechanicalArmRenderConfig.targetReach() * 0.78f);
         return attackAngles(rs, aimAngles(rs.root(), rs.side(), nominal), attackStyle(rs), progress);
     }
 
@@ -328,8 +328,8 @@ public final class MechanicalArmKinematics {
         float tremble = Mth.sin(ageInTicks * 0.05f + armIndex * 1.7f);
         return new ArmAngles(
                 configuredYawSpread(rs) + tremble * 0.015f,
-                2.12f + lane * 0.06f + tremble * 0.020f,
-                -1.95f - lane * 0.03f,
+                2.75f + lane * 0.04f + tremble * 0.020f,
+                -2.45f - lane * 0.03f,
                 0.50f,
                 configuredGripRoll(rs));
     }

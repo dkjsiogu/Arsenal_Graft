@@ -174,7 +174,7 @@ final class RiftCorePartTemplate {
         float pitch = rot == null ? 0.0F : rot.get(0).getAsFloat();
         float yaw = (rot == null ? 0.0F : rot.get(1).getAsFloat()) + transform.yaw();
         float roll = rot == null ? 0.0F : rot.get(2).getAsFloat();
-        return new Part(defaults.group(), defaults.material(), color(defaults.material()), defaults.fullBright(),
+        return new Part(defaults.group(), defaults.material(), color(defaults.material(), modularResource), defaults.fullBright(),
                 texture,
                 rotated[0], y, rotated[1],
                 size.get(0).getAsFloat(), size.get(1).getAsFloat(), size.get(2).getAsFloat(),
@@ -204,7 +204,9 @@ final class RiftCorePartTemplate {
         };
     }
 
-    private static int color(String name) {
+    private static int color(String name, boolean modularResource) {
+        if (modularResource && name.equals("arcane_dark")) return 0xFF796D8D;
+        if (modularResource && name.equals("iron_dark")) return 0xFF5C6068;
         if (name.startsWith("#")) {
             String hex = name.substring(1);
             long parsed = Long.parseLong(hex, 16);
@@ -252,6 +254,9 @@ final class RiftCorePartTemplate {
     }
 
     private static ResourceLocation texture(String material, boolean modularResource) {
+        if (modularResource && (material.equals("arcane_dark") || material.equals("iron_dark"))) {
+            return texturePath("polished_andesite");
+        }
         if (modularResource && usesNeutralModularTexture(material)) {
             return texturePath("white_concrete");
         }

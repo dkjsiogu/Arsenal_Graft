@@ -54,7 +54,10 @@ class TestGrowthPolicyTest {
      * (旧预算 710 在闸门失效期间已被悄悄突破)。按"基线+5%"重定预算 765;
      * 抬价理由:超出的方法是闸门失效期间正常合入的回归测试,回删损失大于保留。</p>
      */
-    static final int TEST_METHOD_BUDGET = 765;
+    // 2026-09-05：实机审查发现旧 762 项未覆盖的账本维度、卸载副作用、权限来源、
+    // 缓存内存预算与山体往返边界。新增的是可失败的行为回归，不是模板重复校验；
+    // 布局／AutoShot 仍复用共享测试。为本轮整改保留最多 48 个方法，类预算不提高。
+    static final int TEST_METHOD_BUDGET = 810;
 
     // =====================================================================
     // 共享框架:新测试的默认归属(新增共享框架也要登记到这里)
@@ -65,7 +68,8 @@ class TestGrowthPolicyTest {
             "TemplateRuleScenarioTest",
             "RiftAutoShotValidationTest",
             "RiftLayoutAuditTest",
-            "BodyPrimitiveScenarioTest"
+            "BodyPrimitiveScenarioTest",
+            "BodyMovementPrimitiveTest"
     );
 
     // =====================================================================
@@ -74,6 +78,16 @@ class TestGrowthPolicyTest {
     // =====================================================================
 
     static final Set<String> REGISTERED_CLASSES = Set.of(
+            // 飞行与疾走共用的属性来源／生命周期回归，避免每器官一个测试类。
+            "BodyMovementPrimitiveTest",
+            // 采矿三路线共享的时序和空间运动原语；不按单路线拆类。
+            "MiningManifestEffectsTest",
+            // 共享动画缓存的可达几何预算，不依赖图像存在或源代码字符串。
+            "GraftFrameCacheTest",
+            // 两种结构数据消费者的互斥路由及真实安装／停用状态门槛。
+            "MountainContractTest",
+            // 压缩数据编解码与相对坐标原语，独立于任何单模板规则。
+            "MountainScannerTest",
             // 独立类理由:以太相「主观时间」换算是一条新的纯数学原语(同一时间倍率在
             // 两个参考系里互为倒数),被镜头/屏幕/世界三层渲染共用。它不属于任何模板或
             // 器官,塞不进 TemplateAuditTest 之类的共享框架;倒数关系与钳位若回归,

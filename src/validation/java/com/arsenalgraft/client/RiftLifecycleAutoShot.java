@@ -251,6 +251,7 @@ public final class RiftLifecycleAutoShot {
                             + " ticks=" + state.phaseTicks();
                 }
                 // 收尾必须清账:重开是一轮全新的产线。
+                player.teleportTo(player.serverLevel(), AX + 0.5, AY + 1, AZ - 4.5, 0, 30);
                 RiftRitualRuntime.startDemo(player, RiftRitualRoute.MECHANICAL);
                 RiftRitualState restarted = RiftRitualRuntime.current(player);
                 if (restarted.phase() != RiftRitualPhase.PRIMING) {
@@ -267,6 +268,7 @@ public final class RiftLifecycleAutoShot {
         if (ticks == 930) {
             grab(mc, "rift_lifecycle_restarted");
             ArsenalGraft.LOGGER.info("[riftLifecycleShot] all lifecycle checks passed");
+            AutoShotSupport.complete(mc, "riftLifecycleShot", "持久化往返、跨维度挂起、真实方块归还与合法站位重启");
             done = true;
             mc.execute(mc::stop);
         }

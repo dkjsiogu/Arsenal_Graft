@@ -110,6 +110,20 @@ public abstract class RouteMineManifestOrgan implements BodyEventOrgan {
                 (finisher, blocks) -> {
                     if (blocks > 0) {
                         onManifested(finisher, blocks, radius, PlayerBodySignalRuntime.network(finisher));
+                        var route = switch (currencySignal()) {
+                            case KINETIC_OUTPUT -> com.arsenalgraft.network.MiningManifestPacket.Route.MECHANICAL;
+                            case BIOMASS -> com.arsenalgraft.network.MiningManifestPacket.Route.FLESH;
+                            case PHASE_CHARGE -> com.arsenalgraft.network.MiningManifestPacket.Route.MAGIC;
+                            default -> null;
+                        };
+                        if (route != null) {
+                            var packet = new com.arsenalgraft.network.MiningManifestPacket(origin, radius, route, finisher.getId());
+                            for (ServerPlayer viewer : finisher.serverLevel().players()) {
+                                if (viewer.distanceToSqr(origin.getX(), origin.getY(), origin.getZ()) < 96 * 96) {
+                                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(viewer, packet);
+                                }
+                            }
+                        }
                     }
                 });
     }

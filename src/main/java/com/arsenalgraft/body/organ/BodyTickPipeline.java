@@ -1,5 +1,6 @@
 package com.arsenalgraft.body.organ;
 
+import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.body.BodyHostProfile;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
@@ -15,10 +16,15 @@ import net.minecraft.world.entity.LivingEntity;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.Collection;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.function.ToDoubleFunction;
 
 /** Runs one body's signal tick: behavior phases in fixed order, then the decay tail. */
 public final class BodyTickPipeline {
+    private static final Map<Class<?>, Long> LAST_FAILURE_LOG = new ConcurrentHashMap<>();
+    private static final long FAILURE_LOG_INTERVAL = TimeUnit.SECONDS.toNanos(30);
 
     private BodyTickPipeline() {}
 
@@ -39,13 +45,16 @@ public final class BodyTickPipeline {
      * @param context Inputs of this body tick.
      */
     public static void tickBody(@Nonnull BodyContext context) {
-        for (BodyTickPhase phase : BodyTickPhase.values()) {
-            if (phase == BodyTickPhase.DECAY) {
-                break;
+        try {
+            for (BodyTickPhase phase : BodyTickPhase.values()) {
+                if (phase == BodyTickPhase.DECAY) {
+                    break;
+                }
+                tickPhase(context, phase);
             }
-            tickPhase(context, phase);
+        } finally {
+            decayBody(context);
         }
-        decayBody(context);
     }
 
     public static int tickPhases(@Nonnull BodyContext context, @Nonnull BodyTickPhase... phases) {
@@ -62,9 +71,19 @@ public final class BodyTickPipeline {
         }
         int ran = 0;
         for (OrganBehavior behavior : BodyOrganRegistry.forPhase(phase)) {
-            if (behavior.matches(context)) {
-                behavior.tick(context);
-                ran++;
+            try {
+                if (behavior.matches(context)) {
+                    behavior.tick(context);
+                    ran++;
+                }
+            } catch (RuntimeException failure) {
+                long now = System.nanoTime();
+                Long previous = LAST_FAILURE_LOG.get(behavior.getClass());
+                if (previous == null || now - previous >= FAILURE_LOG_INTERVAL) {
+                    LAST_FAILURE_LOG.put(behavior.getClass(), now);
+                    ArsenalGraft.LOGGER.error("身体器官 {} 在 {} 阶段失败，继续其他器官（同类日志限流 30 秒）",
+                            behavior.getClass().getName(), phase, failure);
+                }
             }
         }
         return ran;

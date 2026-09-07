@@ -34,6 +34,26 @@ class RiftRitualRuntimeContractTest {
     }
 
     @Test
+    void altarIdentityIncludesDimensionAndExactPosition() {
+        BlockPos altar = new BlockPos(40, 128, 40);
+        assertTrue(RiftRitualRuntime.sameAltar(dim("overworld"), altar, dim("overworld"), altar));
+        assertFalse(RiftRitualRuntime.sameAltar(dim("overworld"), altar, dim("the_nether"), altar));
+        assertFalse(RiftRitualRuntime.sameAltar(dim("overworld"), altar, dim("overworld"), altar.east()));
+        assertFalse(RiftRitualRuntime.sameAltar(dim("overworld"), null, dim("overworld"), null));
+    }
+
+    @Test
+    void existingOverThresholdDamageStillRequiresInterruption() {
+        for (RiftRitualPhase phase : new RiftRitualPhase[]{RiftRitualPhase.PRIMING,
+                RiftRitualPhase.RUNNING, RiftRitualPhase.STRAINED, RiftRitualPhase.CRITICAL}) {
+            assertFalse(RiftRitualRuntime.shouldInterruptFromBacklash(phase, 0.619F));
+            assertTrue(RiftRitualRuntime.shouldInterruptFromBacklash(phase, 0.62F));
+            assertTrue(RiftRitualRuntime.shouldInterruptFromBacklash(phase, 1.0F));
+        }
+        assertFalse(RiftRitualRuntime.shouldInterruptFromBacklash(RiftRitualPhase.RETURNING, 1.0F));
+    }
+
+    @Test
     void dimensionYieldFollowsDanger() {
         assertEquals(1.0F, RiftRitualRuntime.dimensionYieldMultiplier(dim("overworld")), 1e-6F);
         assertEquals(1.25F, RiftRitualRuntime.dimensionYieldMultiplier(dim("the_nether")), 1e-6F);

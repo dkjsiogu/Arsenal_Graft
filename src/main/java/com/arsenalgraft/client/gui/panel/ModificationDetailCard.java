@@ -85,6 +85,13 @@ public final class ModificationDetailCard {
                 nameX, cy + 4, ArsenalScreenStyle.TEXT, false);
         cy += ICON_ROW_H + 2;
 
+        // 触发方式与作用常驻显示；完整说明仍在悬停卡片中。
+        var description = font.split(Component.literal(String.join(" ", summary.description())), innerW);
+        for (int i = 0; i < Math.min(2, description.size()); i++) {
+            g.drawString(font, description.get(i), cx, cy + i * LINE_H, ArsenalScreenStyle.TEXT_DIM, false);
+        }
+        cy += LINE_H * 2;
+
         // ── 行 2:槽位余量 · 路线 ──
         drawSlotLine(g, font, cx, cy, innerW, summary, data);
         cy += LINE_H;

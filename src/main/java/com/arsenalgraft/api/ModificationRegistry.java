@@ -232,8 +232,7 @@ public class ModificationRegistry {
 
         int removed = 0;
         for (InstalledModification mod : toRemove) {
-            uninstallSafely(player, mod);
-            if (data.uninstallModification(mod.getSlotId())) {
+            if (removeInstalledModification(player, data, mod)) {
                 removed++;
             }
         }
@@ -259,8 +258,7 @@ public class ModificationRegistry {
 
             InstalledModification mod = data.getModification(slotId);
             if (mod != null) {
-                uninstallSafely(player, mod);
-                boolean removed = data.uninstallModification(slotId);
+                boolean removed = removeInstalledModification(player, data, mod);
                 if (removed) {
                     ArsenalGraft.LOGGER.info("玩家 {} 移除改造实例: {}", player.getName().getString(), modificationId);
                     syncAfterMutation(player, "Registry 移除实例 " + modificationId);
@@ -274,14 +272,25 @@ public class ModificationRegistry {
         }
     }
 
-    private static void uninstallSafely(@Nullable Player player, @Nonnull InstalledModification mod) {
+    static boolean removeInstalledModification(@Nullable Player player, PlayerModificationData data,
+                                                @Nonnull InstalledModification mod) {
+        if (!data.canUninstallModification(mod.getSlotId())) {
+            return false;
+        }
         try {
-            // 先跑 uninstall 规则再摘副作用：规则此时还能读到这个改造仍在场的身体状态。
             com.arsenalgraft.rule.RuleLifecycle.onUninstall(player, mod);
+        } catch (RuntimeException e) {
+            LOGGER.error("Failed uninstall rules for {}", mod.getTemplateId(), e);
+        }
+        if (!data.uninstallModification(mod.getSlotId())) {
+            return false;
+        }
+        try {
             mod.onUninstall(player);
         } catch (Exception e) {
             LOGGER.error("Failed to uninstall modification {}", mod.getTemplateId(), e);
         }
+        return true;
     }
 
     /**

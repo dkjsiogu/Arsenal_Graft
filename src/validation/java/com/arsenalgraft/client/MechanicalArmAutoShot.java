@@ -105,6 +105,7 @@ public final class MechanicalArmAutoShot {
 
     private static void finish(Minecraft mc) {
         done = true;
+        AutoShotSupport.complete(mc, "autoShot", "固定调试姿态视觉样本；真实攻击由整改行为场景单独验证");
         MechanicalArmDebug.setDeploy(0.0f);
         MechanicalArmDebug.setSwing(0.0f);
         MechanicalArmDebug.setEnabled(false);
@@ -123,6 +124,7 @@ public final class MechanicalArmAutoShot {
 
     private static void abort(Minecraft mc, String reason) {
         ArsenalGraft.LOGGER.warn("[autoShot] aborting validation: {}", reason);
+        AutoShotSupport.check("autoShot", "failure", false, reason);
         finish(mc);
     }
 

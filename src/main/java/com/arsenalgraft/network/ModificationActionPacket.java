@@ -322,9 +322,7 @@ public record ModificationActionPacket(
 
         // 容量授予守卫:卸载"容量授予者"(如三头六臂)会收回它给的槽位,可能让其他区域超容。
         PlayerModificationData uninstallData = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        var uninstallMod = uninstallData.getModification(java.util.UUID.fromString(modificationId));
-        if (uninstallMod != null && !uninstallMod.getTemplate().getExpandsSlots().isEmpty()
-                && !canUninstallWithoutOverflow(player, uninstallMod)) {
+        if (!uninstallData.canUninstallModification(java.util.UUID.fromString(modificationId))) {
             player.sendSystemMessage(Component.translatable(
                     "message.arsenalgraft.uninstall_blocked_by_capacity"));
             return;
@@ -340,21 +338,6 @@ public record ModificationActionPacket(
         }
     }
 
-    /** 卸载"容量授予者"后,是否仍无槽位超容(否则拒绝卸载,避免非法态)。 */
-    private static boolean canUninstallWithoutOverflow(ServerPlayer player,
-                                                       InstalledModification mod) {
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        Map<SlotType, Integer> grants = mod.getTemplate().getExpandsSlots();
-        for (var entry : grants.entrySet()) {
-            SlotType slot = entry.getKey();
-            int usage = data.slotUsage(slot);
-            int capacity = SlotCapacity.effectiveCapacity(slot, data.installedTemplatesExcluding(mod));
-            if (usage > capacity) {
-                return false;
-            }
-        }
-        return true;
-    }
 
     /**
      * 创建安装请求

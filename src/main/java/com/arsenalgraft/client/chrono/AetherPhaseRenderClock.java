@@ -4,8 +4,11 @@ import com.arsenalgraft.chrono.AetherPhaseSubjectiveTime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 /**
- * 以太相时间场的渲染时钟——把"时间倍率"翻译成"渲染插值倍率"。
+ * 以太相时间场的动画时钟——按世界时间增量累积 ageInTicks，不改变位置插值。
  *
  * <p>这是整个效果的唯一出口。它<b>不画任何东西</b>:没有穹顶、没有钟盘、没有残影框、
  * 没有屏幕条纹。时间膨胀的表现方式就是<b>东西真的看起来变慢/变快了</b>,而不是在旁边
@@ -33,23 +36,41 @@ public final class AetherPhaseRenderClock {
 
     /** 渲染倍率的上限,与表观速率上限一致,避免加速侧糊成一片。 */
     private static final float MAX_SCALE = (float) AetherPhaseSubjectiveTime.MAX_APPARENT_SPEED;
+    private static final Map<Entity, AnimationClock> CLOCKS = new WeakHashMap<>();
 
     private AetherPhaseRenderClock() {
     }
 
-    /**
-     * 按观察者的参考系缩放某个实体的渲染插值。
-     *
-     * @param entity      正在渲染的实体
-     * @param partialTick 原始插值系数
-     * @return 缩放后的插值系数
-     */
-    public static float scalePartialTick(Entity entity, float partialTick) {
+    /** 累积动画时间；不缩放位置插值的 0..1 参数，避免每 tick 回跳或越界外推。 */
+    public static float animationTime(Entity entity, float partialTick) {
         float scale = renderScaleFor(entity);
-        if (scale == 1.0F) {
-            return partialTick;
+        if (scale == 1.0F && !CLOCKS.containsKey(entity)) return entity.tickCount + partialTick;
+        double now = entity.level().getGameTime() + (double) partialTick;
+        AnimationClock clock = CLOCKS.computeIfAbsent(entity,
+                ignored -> new AnimationClock(entity.tickCount + partialTick, now));
+        return clock.advance(now, scale);
+    }
+
+    public static void clear() {
+        CLOCKS.clear();
+    }
+
+    /** 连续时间积分原语，与实体位置插值及实体 tickCount 独立。 */
+    public static final class AnimationClock {
+        private double time;
+        private double lastWorldTime;
+
+        public AnimationClock(double initialTime, double worldTime) {
+            time = initialTime;
+            lastWorldTime = worldTime;
         }
-        return partialTick * scale;
+
+        public float advance(double worldTime, double scale) {
+            double delta = Math.max(0, Math.min(5, worldTime - lastWorldTime));
+            time += delta * scale;
+            lastWorldTime = worldTime;
+            return (float) time;
+        }
     }
 
     /**

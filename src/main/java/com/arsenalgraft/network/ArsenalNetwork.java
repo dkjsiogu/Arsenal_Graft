@@ -189,6 +189,8 @@ public class ArsenalNetwork {
                 BodySignalEventPacket.STREAM_CODEC,
                 BodySignalEventPacket::handle
         );
+        registrar.playToClient(MiningManifestPacket.TYPE, MiningManifestPacket.STREAM_CODEC,
+                MiningManifestPacket::handle);
 
         // 身体压力信号快照(服务端 → 客户端):周期下发过热/排异/奥压/神经过载,驱动身体特效。
         registrar.playToClient(

@@ -17,7 +17,7 @@ final class RiftMagicCorePrimitiveRenderer {
     static final float PAGE_ORBIT_NEAR_RADIUS = 5.20F;
     static final float PAGE_ORBIT_MIDDLE_RADIUS = 5.92F;
     static final float PAGE_ORBIT_FAR_RADIUS = 6.64F;
-    static final float CREATION_STAR_BASE_RADIUS = 1.04F;
+    static final float CREATION_STAR_BASE_RADIUS = 0.84F;
     static final int UPPER_CROWN_TIER_COUNT = 3;
 
     private RiftMagicCorePrimitiveRenderer() {
@@ -38,10 +38,6 @@ final class RiftMagicCorePrimitiveRenderer {
         drawCentralHollowVesselShadow(occlusion, matrix);
         RiftMagicCoreVesselRenderer.renderOcclusion(occlusion, matrix, time, localCameraPos);
         drawUpperCrownShadowMass(occlusion, matrix, time);
-        drawUpperCrownTierPlates(occlusion, matrix, time);
-        drawUpperCrownOuterSpireMass(occlusion, matrix, time);
-        RiftMagicCoreCrownRenderer.renderCantileverOcclusion(occlusion, matrix, time, localCameraPos);
-        RiftMagicCoreCrownRenderer.renderApexLanternOcclusion(occlusion, matrix, time, localCameraPos);
 
         VertexConsumer glow = buffer.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW);
         drawContinuousRitualDiscs(glow, matrix, time);
@@ -51,15 +47,12 @@ final class RiftMagicCorePrimitiveRenderer {
         drawVesselEnergyLattice(glow, matrix, time);
         drawParticleBloom(glow, matrix, time);
         RiftMagicCorePylonGlowRenderer.render(glow, matrix, time, localCameraPos);
+        drawUpperSigilCrown(glow, matrix, time, localCameraPos);
+        drawUpperCrownApex(glow, matrix, time, localCameraPos);
+        drawUpperCrownHangingVeil(glow, matrix, time);
 
         VertexConsumer translucent = buffer.getBuffer(RiftVfxRenderTypes.VORTEX_TRANSLUCENT);
         RiftMagicCoreVesselRenderer.renderTranslucent(translucent, matrix, time, localCameraPos);
-        drawUpperSigilCrown(translucent, matrix, time, localCameraPos);
-        drawUpperCrownApex(translucent, matrix, time, localCameraPos);
-        drawUpperCrownOuterSpireGlow(translucent, matrix, time, localCameraPos);
-        drawUpperCrownHangingVeil(translucent, matrix, time);
-        RiftMagicCoreCrownRenderer.renderCantileverGlow(translucent, matrix, time, localCameraPos);
-        RiftMagicCoreCrownRenderer.renderApexLanternGlow(translucent, matrix, time, localCameraPos);
         drawFloatingPageHalo(translucent, matrix, time);
         RiftMagicCoreCrownRenderer.renderMidCrownPages(translucent, matrix, time);
     }
@@ -69,7 +62,7 @@ final class RiftMagicCorePrimitiveRenderer {
         Matrix4f matrix = poseStack.last().pose();
         VertexConsumer star = buffer.getBuffer(RiftVfxRenderTypes.VORTEX_STAR_GLOW);
         drawCreationStar(star, matrix, time);
-        VertexConsumer halo = buffer.getBuffer(RiftVfxRenderTypes.VORTEX_OVERLAY_GLOW);
+        VertexConsumer halo = buffer.getBuffer(RiftVfxRenderTypes.VORTEX_STAR_GLOW);
         drawCreationStarHalo(halo, matrix, time);
     }
 
@@ -170,101 +163,15 @@ final class RiftMagicCorePrimitiveRenderer {
     }
 
     private static void drawUpperCrownShadowMass(VertexConsumer dark, Matrix4f matrix, float time) {
-        drawHorizontalRing(dark, matrix, 6.24F, 4.78F, 5.34F, 112,
-                5, 0, 18, 174);
-        drawHorizontalRing(dark, matrix, 7.12F, 4.20F, 4.90F, 112,
-                6, 0, 22, 164);
-        drawHorizontalRing(dark, matrix, 8.02F, 3.56F, 4.36F, 104,
-                7, 0, 24, 156);
-        drawHorizontalRing(dark, matrix, 8.92F, 3.36F, 3.80F, 96,
-                4, 0, 16, 104);
-        drawHorizontalShardBand(dark, matrix, 6.42F, 5.02F, 56, time * 0.004F,
-                0.36F, 0.30F, 0.54F, 8, 0, 28, 138);
-        drawHorizontalShardBand(dark, matrix, 7.38F, 4.18F, 44, -time * 0.005F,
-                0.30F, 0.24F, 0.46F, 12, 0, 38, 118);
-        drawHorizontalShardBand(dark, matrix, 8.42F, 4.44F, 52, time * 0.003F,
-                0.34F, 0.22F, 0.38F, 5, 0, 18, 106);
-    }
-
-    private static void drawUpperCrownTierPlates(VertexConsumer dark, Matrix4f matrix, float time) {
         for (int tier = 0; tier < UPPER_CROWN_TIER_COUNT; tier++) {
-            int count = 12 - tier * 2;
-            float radius = 5.18F - tier * 0.48F;
-            float y = 6.34F + tier * 0.86F;
-            float rotation = tier * 0.17F + time * (tier % 2 == 0 ? 0.0015F : -0.0015F);
-            for (int i = 0; i < count; i++) {
-                float angle = TWO_PI * i / count + rotation;
-                float stagger = (i % 2 == 0 ? -0.08F : 0.08F);
-                drawHorizontalPlate(matrix, dark, angle, radius + stagger, y,
-                        0.38F - tier * 0.025F, 0.22F,
-                        7 + tier * 2, 2, 22 + tier * 5, 188 - tier * 14);
-            }
+            drawHorizontalShardBand(dark, matrix, 6.34F + tier * 0.86F,
+                    5.08F - tier * 0.60F, 12 - tier * 2,
+                    time * (tier % 2 == 0 ? 0.003F : -0.003F),
+                    0.30F, 0.16F, 0.26F, 34, 28, 50, 200);
         }
     }
 
-    private static void drawUpperCrownOuterSpireMass(VertexConsumer dark, Matrix4f matrix, float time) {
-        for (int i = 0; i < 8; i++) {
-            float angle = TWO_PI * i / 8.0F;
-            float radius = 4.42F + (i % 2) * 0.42F;
-            float x = (float) Math.cos(angle) * radius;
-            float z = (float) Math.sin(angle) * radius;
-            float wobble = (float) Math.sin(time * 0.018F + i) * 0.04F;
-            drawVerticalTangentPlate(matrix, dark, angle, x, 7.14F + wobble, z,
-                    0.22F, 0.34F, 4, 0, 18, 166);
-            drawVerticalTangentPlate(matrix, dark, angle, x, 8.32F + wobble, z,
-                    0.20F, 0.36F, 4, 0, 18, 158);
-            drawHorizontalPlate(matrix, dark, angle, radius, 8.94F + wobble,
-                    0.42F, 0.24F, 4, 0, 18, 160);
-            drawHorizontalPlate(matrix, dark, angle, radius, 8.04F + wobble,
-                    0.56F, 0.20F, 4, 0, 18, 128);
-            drawHorizontalPlate(matrix, dark, angle, radius, 7.10F + wobble,
-                    0.54F, 0.30F, 5, 0, 20, 150);
-        }
-        for (int i = 0; i < 8; i++) {
-            float angle0 = TWO_PI * i / 8.0F;
-            float angle1 = TWO_PI * (i + 1) / 8.0F;
-            float r0 = 4.42F + (i % 2) * 0.42F;
-            float r1 = 4.42F + ((i + 1) % 2) * 0.42F;
-            drawSegmentTrianglePair(matrix, dark,
-                    (float) Math.cos(angle0) * r0, 8.96F, (float) Math.sin(angle0) * r0,
-                    (float) Math.cos(angle1) * r1, 8.96F, (float) Math.sin(angle1) * r1,
-                    0.18F, 4, 0, 18, 144);
-            drawSegmentTrianglePair(matrix, dark,
-                    (float) Math.cos(angle0) * (r0 - 0.10F), 8.04F, (float) Math.sin(angle0) * (r0 - 0.10F),
-                    (float) Math.cos(angle1) * (r1 - 0.10F), 8.04F, (float) Math.sin(angle1) * (r1 - 0.10F),
-                    0.14F, 4, 0, 18, 124);
-            drawSegmentTrianglePair(matrix, dark,
-                    (float) Math.cos(angle0) * (r0 - 0.20F), 7.12F, (float) Math.sin(angle0) * (r0 - 0.20F),
-                    (float) Math.cos(angle1) * (r1 - 0.20F), 7.12F, (float) Math.sin(angle1) * (r1 - 0.20F),
-                    0.15F, 5, 0, 20, 124);
-        }
-        for (int i = 0; i < 24; i++) {
-            float angle = TWO_PI * i / 24.0F;
-            float radius = 4.72F + (i % 3) * 0.12F;
-            float x = (float) Math.cos(angle) * radius;
-            float z = (float) Math.sin(angle) * radius;
-            float railY = i % 2 == 0 ? 7.42F : 8.52F;
-            drawVerticalTangentPlate(matrix, dark, angle, x, railY, z,
-                    0.28F, 0.18F, 4, 0, 18, 122);
-            if (i % 2 == 0) {
-                drawVerticalTangentPlate(matrix, dark, angle, x * 0.94F, 6.42F, z * 0.94F,
-                        0.10F, 0.54F, 4, 0, 18, 104);
-            }
-        }
-        for (int i = 0; i < 32; i++) {
-            float angle = TWO_PI * i / 32.0F;
-            float radius = 5.18F + (i % 4) * 0.16F;
-            float y = i % 2 == 0 ? 8.62F : 7.54F;
-            drawHorizontalPlate(matrix, dark, angle, radius, y,
-                    0.34F, 0.20F, 4, 0, 18, 112);
-            if (i % 4 == 0) {
-                float x = (float) Math.cos(angle) * (radius + 0.10F);
-                float z = (float) Math.sin(angle) * (radius + 0.10F);
-                drawVerticalTangentPlate(matrix, dark, angle, x, 8.06F, z,
-                        0.16F, 0.32F, 4, 0, 18, 108);
-            }
-        }
-    }
+
 
     private static void drawBrokenRuneGlow(VertexConsumer consumer, Matrix4f matrix, float time) {
         drawRuneShardBand(consumer, matrix, 0.82F, 8.04F, 60, time * 0.010F,
@@ -280,50 +187,38 @@ final class RiftMagicCorePrimitiveRenderer {
     private static void drawCentralHollowVesselGlow(VertexConsumer glow, Matrix4f matrix, float time) {
         float pulse = pulse(time, 0.093F, 1.4F);
         drawVerticalRing(glow, matrix, 0.0F, 3.54F, 0.0F, 0.0F,
-                1.52F, 1.74F, 2.10F, 2.34F, 96,
-                226, 92, 255, (int) (108 + pulse * 38));
+                1.94F, 2.16F, 2.10F, 2.34F, 96,
+                174, 146, 255, (int) (52 + pulse * 14));
         drawVerticalRing(glow, matrix, 0.0F, 3.54F, 0.0F, 90.0F,
-                1.52F, 1.74F, 2.10F, 2.34F, 96,
-                128, 190, 255, (int) (76 + pulse * 28));
-        drawVerticalRing(glow, matrix, 0.0F, 3.54F, 0.0F, 45.0F,
-                1.40F, 1.58F, 1.92F, 2.12F, 80,
-                166, 82, 255, (int) (50 + pulse * 18));
-        drawVerticalRing(glow, matrix, 0.0F, 3.54F, 0.0F, -45.0F,
-                1.40F, 1.58F, 1.92F, 2.12F, 80,
-                166, 82, 255, (int) (50 + pulse * 18));
+                1.94F, 2.16F, 2.10F, 2.34F, 96,
+                128, 190, 255, (int) (38 + pulse * 12));
         drawVerticalArcRunes(glow, matrix, 0.0F, 3.54F, 0.0F, 0.0F, 2.36F,
-                time * 0.016F, 18, 250, 150, 255, 150);
+                time * 0.016F, 12, 210, 166, 255, 90);
         drawVerticalArcRunes(glow, matrix, 0.0F, 3.54F, 0.0F, 90.0F, 2.36F,
-                -time * 0.014F, 18, 146, 214, 255, 118);
-        drawHorizontalRing(glow, matrix, 3.62F, 1.16F, 2.20F, 96,
-                220, 70, 255, (int) (58 + pulse * 24));
-        drawSegmentedRuneRail(glow, matrix, 3.66F, 2.08F, 24, time * 0.024F,
-                250, 132, 255, 110);
+                -time * 0.014F, 12, 146, 214, 255, 72);
+        drawHorizontalRing(glow, matrix, 3.62F, 1.96F, 2.08F, 96,
+                174, 146, 255, (int) (22 + pulse * 8));
+        drawSegmentedRuneRail(glow, matrix, 3.66F, 2.08F, 12, time * 0.024F,
+                208, 170, 255, 64);
     }
 
     private static void drawCentralHollowVesselOuterCage(VertexConsumer glow, Matrix4f matrix, float time) {
         float pulse = pulse(time, 0.067F, 0.9F);
-        drawVerticalRing(glow, matrix, 0.0F, 3.54F, 0.0F, 22.5F,
-                2.18F, 2.38F, 2.48F, 2.70F, 88,
-                156, 92, 255, (int) (38 + pulse * 14));
-        drawVerticalRing(glow, matrix, 0.0F, 3.54F, 0.0F, 67.5F,
-                2.18F, 2.38F, 2.48F, 2.70F, 88,
-                118, 188, 255, (int) (30 + pulse * 10));
         drawVerticalArcRunes(glow, matrix, 0.0F, 3.54F, 0.0F, 22.5F, 2.64F,
-                time * 0.011F, 16, 226, 116, 255, 92);
+                time * 0.011F, 8, 196, 156, 255, (int) (40 + pulse * 8));
         drawVerticalArcRunes(glow, matrix, 0.0F, 3.54F, 0.0F, 67.5F, 2.64F,
-                -time * 0.010F, 16, 132, 206, 255, 72);
+                -time * 0.010F, 8, 132, 206, 255, (int) (32 + pulse * 6));
     }
 
     private static void drawVesselEnergyLattice(VertexConsumer consumer, Matrix4f matrix, float time) {
-        for (int i = 0; i < 12; i++) {
-            float angle = TWO_PI * i / 12.0F + time * 0.006F;
+        for (int i = 0; i < 6; i++) {
+            float angle = TWO_PI * i / 6.0F + time * 0.006F;
             float x0 = (float) Math.cos(angle) * 1.78F;
             float z0 = (float) Math.sin(angle) * 1.78F;
             float x1 = (float) Math.cos(angle + 0.12F) * 1.38F;
             float z1 = (float) Math.sin(angle + 0.12F) * 1.38F;
             drawSegmentTrianglePair(matrix, consumer, x0, 2.16F, z0, x1, 4.92F, z1,
-                    0.034F, 188, 72, 255, 92);
+                    0.028F, 174, 136, 255, 42);
         }
     }
 
@@ -340,11 +235,11 @@ final class RiftMagicCorePrimitiveRenderer {
         drawFacetedCreationStar(consumer, matrix, 0.0F, 3.54F, 0.0F, radius, focus);
         drawCameraFacingCreationStar(consumer, matrix, radius * 0.50F, focus);
         drawStarPlane(consumer, matrix, 0.0F, 3.54F, -0.10F, radius * 1.04F,
-                212, 74, 255, (int) (138 + focus * 24));
+                212, 74, 255, (int) (42 + focus * 12));
         drawStarPlaneYZ(consumer, matrix, -0.10F, 3.54F, 0.0F, radius * 0.96F,
-                126, 166, 255, (int) (104 + focus * 20));
+                126, 166, 255, (int) (36 + focus * 10));
         drawStarPlaneXZ(consumer, matrix, 0.0F, 3.56F, 0.0F, radius * 0.94F,
-                158, 104, 255, (int) (92 + focus * 18));
+                158, 104, 255, (int) (32 + focus * 10));
     }
 
     private static void drawCreationStarHalo(VertexConsumer consumer, Matrix4f matrix, float time) {
@@ -387,141 +282,33 @@ final class RiftMagicCorePrimitiveRenderer {
     private static void drawUpperCrownApex(VertexConsumer consumer, Matrix4f matrix, float time,
                                            Vec3 localCameraPos) {
         float pulse = pulse(time, 0.054F, 1.7F);
-        drawHorizontalRing(consumer, matrix, 8.96F, 3.30F, 3.92F, 96,
-                156, 92, 255, (int) (24 + pulse * 10));
-        drawSegmentedRuneRail(consumer, matrix, 8.98F, 3.70F, 24, -time * 0.008F,
-                210, 126, 255, 58);
-        drawHorizontalRing(consumer, matrix, 8.28F, 2.16F, 2.46F, 80,
-                164, 82, 255, (int) (34 + pulse * 12));
-        drawHorizontalRing(consumer, matrix, 8.72F, 1.08F, 1.34F, 64,
-                142, 214, 255, (int) (46 + pulse * 16));
-        drawHorizontalRing(consumer, matrix, 9.12F, 0.58F, 0.76F, 48,
-                212, 164, 255, (int) (34 + pulse * 14));
-        drawHorizontalRing(consumer, matrix, 9.56F, 1.72F, 2.02F, 72,
-                118, 176, 255, (int) (28 + pulse * 10));
-        drawSegmentedRuneRail(consumer, matrix, 8.42F, 2.34F, 24, time * 0.014F,
-                238, 132, 255, 78);
-        drawSegmentedRuneRail(consumer, matrix, 8.86F, 1.42F, 18, -time * 0.012F,
-                126, 216, 255, 72);
-        drawSegmentedRuneRail(consumer, matrix, 9.66F, 2.00F, 24, time * 0.010F,
-                196, 118, 255, 64);
-        for (int i = 0; i < 8; i++) {
-            float angle = TWO_PI * i / 8.0F + 0.20F;
-            float outerRadius = 3.08F;
-            float innerRadius = 1.28F;
-            float x0 = (float) Math.cos(angle) * outerRadius;
-            float z0 = (float) Math.sin(angle) * outerRadius;
-            float x1 = (float) Math.cos(angle) * innerRadius;
-            float z1 = (float) Math.sin(angle) * innerRadius;
-            drawSegmentTrianglePair(matrix, consumer, x0, 7.64F, z0, x1, 8.72F, z1,
-                    0.026F, 150, 82, 255, 70);
-        }
-        for (int i = 0; i < 8; i++) {
-            float angle = TWO_PI * i / 8.0F + 0.38F;
-            float radius = 1.76F + (i % 2) * 0.28F;
-            float x = (float) Math.cos(angle) * radius;
-            float z = (float) Math.sin(angle) * radius;
+        drawHorizontalRing(consumer, matrix, 8.28F, 2.30F, 2.46F, 80,
+                164, 130, 255, (int) (22 + pulse * 8));
+        drawHorizontalRing(consumer, matrix, 8.72F, 1.18F, 1.34F, 64,
+                142, 214, 255, (int) (28 + pulse * 10));
+        drawSegmentedRuneRail(consumer, matrix, 8.42F, 2.34F, 12, time * 0.014F,
+                208, 164, 255, 44);
+        for (int i = 0; i < 4; i++) {
+            float angle = TWO_PI * i / 4.0F + 0.38F;
+            float x = (float) Math.cos(angle) * 1.76F;
+            float z = (float) Math.sin(angle) * 1.76F;
             EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
                     x, 8.20F, z, x * 0.82F, 9.22F, z * 0.82F,
-                    0.034F, 126, 196, 255, (int) (58 + pulse * 20));
-            drawSparkTriangle(matrix, consumer, x * 0.82F, 9.24F, z * 0.82F, 0.070F,
-                    214, 232, 255, (int) (82 + pulse * 28));
+                    0.030F, 126, 196, 255, (int) (34 + pulse * 12));
         }
-        for (int i = 0; i < 8; i++) {
-            float angle = TWO_PI * i / 8.0F;
-            float radius = 2.58F + (i % 2) * 0.34F;
-            float x = (float) Math.cos(angle) * radius;
-            float z = (float) Math.sin(angle) * radius;
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
-                    x, 8.12F, z, x * 0.94F, 9.54F, z * 0.94F,
-                    0.040F, 132, 112, 255, (int) (70 + pulse * 22));
-            drawSparkTriangle(matrix, consumer, x * 0.94F, 9.56F, z * 0.94F, 0.084F,
-                    154, 216, 255, (int) (96 + pulse * 30));
-        }
-        EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
-                0.0F, 8.48F, 0.0F, 0.0F, 9.70F, 0.0F,
-                0.052F, 150, 216, 255, (int) (92 + pulse * 32));
-        drawSparkTriangle(matrix, consumer, 0.0F, 9.72F, 0.0F, 0.13F,
-                226, 236, 255, (int) (118 + pulse * 38));
     }
 
-    private static void drawUpperCrownOuterSpireGlow(VertexConsumer consumer, Matrix4f matrix, float time,
-                                                     Vec3 localCameraPos) {
-        float pulse = pulse(time, 0.049F, 0.4F);
-        for (int i = 0; i < 8; i++) {
-            float angle = TWO_PI * i / 8.0F;
-            float radius = 4.42F + (i % 2) * 0.42F;
-            float x = (float) Math.cos(angle) * radius;
-            float z = (float) Math.sin(angle) * radius;
-            float innerX = x * 0.92F;
-            float innerZ = z * 0.92F;
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
-                    x, 7.18F, z, innerX, 8.94F, innerZ,
-                    0.038F, 126, 66, 244, (int) (60 + pulse * 20));
-            drawSparkTriangle(matrix, consumer, innerX, 9.02F, innerZ, 0.094F,
-                    142, 112, 255, (int) (84 + pulse * 24));
-        }
-        for (int i = 0; i < 8; i++) {
-            float angle0 = TWO_PI * i / 8.0F;
-            float angle1 = TWO_PI * (i + 1) / 8.0F;
-            float r0 = 4.42F + (i % 2) * 0.42F;
-            float r1 = 4.42F + ((i + 1) % 2) * 0.42F;
-            drawSegmentTrianglePair(matrix, consumer,
-                    (float) Math.cos(angle0) * (r0 - 0.08F), 9.02F, (float) Math.sin(angle0) * (r0 - 0.08F),
-                    (float) Math.cos(angle1) * (r1 - 0.08F), 9.02F, (float) Math.sin(angle1) * (r1 - 0.08F),
-                    0.030F, 158, 92, 255, (int) (54 + pulse * 18));
-            drawSegmentTrianglePair(matrix, consumer,
-                    (float) Math.cos(angle0) * (r0 - 0.14F), 8.10F, (float) Math.sin(angle0) * (r0 - 0.14F),
-                    (float) Math.cos(angle1) * (r1 - 0.14F), 8.10F, (float) Math.sin(angle1) * (r1 - 0.14F),
-                    0.026F, 132, 108, 255, (int) (42 + pulse * 14));
-            drawSegmentTrianglePair(matrix, consumer,
-                    (float) Math.cos(angle0) * (r0 - 0.32F), 7.18F, (float) Math.sin(angle0) * (r0 - 0.32F),
-                    (float) Math.cos(angle1) * (r1 - 0.32F), 7.18F, (float) Math.sin(angle1) * (r1 - 0.32F),
-                    0.026F, 104, 196, 255, (int) (42 + pulse * 14));
-        }
-        drawSegmentedRuneRail(consumer, matrix, 9.00F, 4.56F, 32, time * 0.009F,
-                142, 78, 244, 44);
-        drawSegmentedRuneRail(consumer, matrix, 8.10F, 4.80F, 32, -time * 0.007F,
-                104, 128, 244, 34);
-        drawSegmentedRuneRail(consumer, matrix, 8.56F, 5.38F, 40, time * 0.006F,
-                146, 70, 244, 30);
-        drawSegmentedRuneRail(consumer, matrix, 7.42F, 5.62F, 40, -time * 0.005F,
-                102, 122, 238, 24);
-        for (int i = 0; i < 24; i++) {
-            if (i % 3 != 0) {
-                continue;
-            }
-            float angle = TWO_PI * i / 24.0F + time * 0.004F;
-            float radius = 4.82F;
-            float x = (float) Math.cos(angle) * radius;
-            float z = (float) Math.sin(angle) * radius;
-            drawVerticalTangentPlate(matrix, consumer, angle, x, 8.12F, z,
-                    0.030F, 0.18F, 142, 66, 244, (int) (32 + pulse * 9));
-        }
-        for (int i = 0; i < 16; i++) {
-            if (i % 2 != 0) {
-                continue;
-            }
-            float angle = TWO_PI * i / 16.0F + 0.10F;
-            float radius = 5.56F + (i % 2) * 0.22F;
-            float x = (float) Math.cos(angle) * radius;
-            float z = (float) Math.sin(angle) * radius;
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, localCameraPos,
-                    x, 7.54F, z, x * 0.98F, 8.70F, z * 0.98F,
-                    0.022F, 124, 82, 244, (int) (28 + pulse * 8));
-        }
-    }
 
     private static void drawUpperCrownHangingVeil(VertexConsumer consumer, Matrix4f matrix, float time) {
-        for (int i = 0; i < 20; i++) {
-            float angle = TWO_PI * i / 20.0F + time * 0.004F;
+        for (int i = 0; i < 8; i++) {
+            float angle = TWO_PI * i / 8.0F + time * 0.004F;
             float radius = 3.48F + (i % 5) * 0.34F;
             float yTop = 6.44F - (i % 3) * 0.10F;
             float yBottom = 4.72F - (i % 5) * 0.18F;
             float x = (float) Math.cos(angle) * radius;
             float z = (float) Math.sin(angle) * radius;
             drawVerticalTangentPlate(matrix, consumer, angle, x, (yTop + yBottom) * 0.5F, z,
-                    0.026F, (yTop - yBottom) * 0.5F, 136, 54, 238, 52);
+                    0.026F, (yTop - yBottom) * 0.5F, 136, 104, 238, 30);
             if (i % 4 == 0) {
                 drawSparkTriangle(matrix, consumer, x, yBottom - 0.08F, z, 0.060F,
                         204, 94, 255, 86);
@@ -826,7 +613,7 @@ final class RiftMagicCorePrimitiveRenderer {
         float inner = radius * 0.34F;
         float topY = cy + radius * 0.92F;
         float bottomY = cy - radius * 0.92F;
-        int baseAlpha = (int) (164 + focus * 30);
+        int baseAlpha = (int) (72 + focus * 12);
         for (int i = 0; i < 8; i++) {
             float angle0 = TWO_PI * i / 8.0F;
             float angle1 = TWO_PI * (i + 1) / 8.0F;
@@ -839,8 +626,8 @@ final class RiftMagicCorePrimitiveRenderer {
             float innerZ1 = cz + (float) Math.sin(angle1) * inner;
             float tipX = cx + (float) Math.cos(middle) * tipRadius;
             float tipZ = cz + (float) Math.sin(middle) * tipRadius;
-            int red = i % 2 == 0 ? 214 : 118;
-            int green = i % 2 == 0 ? 74 : 142;
+            int red = i % 2 == 0 ? 234 : 180;
+            int green = i % 2 == 0 ? 212 : 196;
             int blue = 255;
 
             drawFacet(matrix, consumer,
@@ -865,7 +652,7 @@ final class RiftMagicCorePrimitiveRenderer {
                     Math.max(64, red - 52), Math.min(255, green + 18), blue, baseAlpha - 34);
         }
         drawSparkTriangle(matrix, consumer, cx, cy, cz - 0.12F, radius * 0.20F,
-                232, 176, 255, (int) (92 + focus * 22));
+                244, 238, 255, (int) (150 + focus * 22));
     }
 
     private static void drawCameraFacingCreationStar(VertexConsumer consumer, Matrix4f matrix,
@@ -874,11 +661,11 @@ final class RiftMagicCorePrimitiveRenderer {
         Vector3f left = new Vector3f(camera.getLeftVector());
         Vector3f up = new Vector3f(camera.getUpVector());
         Vector3f look = new Vector3f(camera.getLookVector());
-        float depthBias = Math.abs(look.y) > 0.72F ? 0.36F : 5.60F;
+        float depthBias = 0.20F;
         float cx = -look.x * depthBias;
         float cy = 3.79F - look.y * depthBias;
         float cz = -look.z * depthBias;
-        int centerAlpha = (int) (138 + focus * 24);
+        int centerAlpha = (int) (126 + focus * 20);
         for (int i = 0; i < 16; i++) {
             float angle0 = TWO_PI * i / 16.0F - (float) Math.PI * 0.5F;
             float angle1 = TWO_PI * (i + 1) / 16.0F - (float) Math.PI * 0.5F;
@@ -896,8 +683,8 @@ final class RiftMagicCorePrimitiveRenderer {
                     + up.y * (float) Math.sin(angle1) * radius1;
             float bz = cz + left.z * (float) Math.cos(angle1) * radius1
                     + up.z * (float) Math.sin(angle1) * radius1;
-            int red = i % 4 < 2 ? 220 : 142;
-            int green = i % 4 < 2 ? 50 : 96;
+            int red = i % 4 < 2 ? 248 : 212;
+            int green = i % 4 < 2 ? 240 : 224;
             drawFacet(matrix, consumer,
                     cx, cy, cz,
                     ax, ay, az,

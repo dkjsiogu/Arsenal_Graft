@@ -4,11 +4,53 @@ import com.arsenalgraft.rift.RiftRitualPhase;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RiftEnvironmentVisualsTest {
+    @Test
+    void seamTapersAtBothEndsAndPreservesBlackInterior() {
+        assertEquals(0.10F, RiftMechanicalCoreEffects.seamHeight(0));
+        assertEquals(0.10F, RiftMechanicalCoreEffects.seamHeight(16));
+        for (int i = 2; i < 15; i++) {
+            assertTrue(RiftMechanicalCoreEffects.seamHeight(i) >= 0.59F);
+            assertTrue(RiftMechanicalCoreEffects.seamHeight(i) < 0.90F);
+            assertEquals(RiftMechanicalCoreEffects.seamHeight(i),
+                    RiftMechanicalCoreEffects.seamHeight(16 - i));
+        }
+    }
+
+    @Test
+    void primingBuildsUpAndReturningRemainsSlowerThanRunning() {
+        assertEquals(0, RiftMechanicalCoreEffects.activity(RiftRitualPhase.PRIMING, 0));
+        assertEquals(1, RiftMechanicalCoreEffects.activity(RiftRitualPhase.PRIMING, 120));
+        assertTrue(RiftMechanicalCoreEffects.activity(RiftRitualPhase.RETURNING, 100)
+                < RiftMechanicalCoreEffects.activity(RiftRitualPhase.RUNNING, 100));
+    }
+
+    @Test
+    void interruptedPowerDecaysAndCannotWrapBackToRunning() {
+        assertEquals(0, RiftMechanicalCoreEffects.activity(RiftRitualPhase.INTERRUPTED, 80));
+        assertEquals(0, RiftMechanicalCoreEffects.activity(RiftRitualPhase.INACTIVE, 24000));
+    }
+
+    @Test
+    void additiveGlowUsesSourceAlphaInsteadOfUnweightedOnePlusOne() {
+        for (var type : List.of(RiftVfxRenderTypes.VORTEX_GLOW, RiftVfxRenderTypes.VORTEX_LENS_GLOW,
+                RiftVfxRenderTypes.VORTEX_STAR_GLOW)) {
+            assertTrue(type.toString().contains("lightning_transparency"), type::toString);
+        }
+    }
+
+    @Test
+    void creationStarStillTestsWorldDepth() {
+        assertTrue(RiftVfxRenderTypes.VORTEX_STAR_GLOW.toString().contains("<=")
+                || RiftVfxRenderTypes.VORTEX_STAR_GLOW.toString().contains("lequal"));
+    }
+
     @Test
     void highDepletionFrameShowsDesaturatedEnvironmentAndFarGlints() {
         RiftRitualVisualState state = state(RiftRitualPhase.CRITICAL, 0.92F);

@@ -2,11 +2,16 @@ package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.google.gson.JsonParser;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -15,6 +20,37 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RiftCoreModelValidationTest {
+    @Test
+    void magicCreationStarHasOpenFrontAndSideSightlines() throws Exception {
+        try (var reader = new InputStreamReader(getClass().getClassLoader().getResourceAsStream(
+                "assets/arsenalgraft/rift_core/cores/default.json"), StandardCharsets.UTF_8)) {
+            var core = RiftCorePartTemplate.parseModularResources(JsonParser.parseReader(reader).getAsJsonObject())
+                    .get("magic_core_modular_skeleton");
+            for (Vec3 eye : List.of(new Vec3(8.42, 8.10, -20.33), new Vec3(-20.33, 8.10, -8.42))) {
+                for (double dy : new double[]{-0.25, 0.0, 0.25}) {
+                    Vec3 target = new Vec3(0, 3.54 + dy, 0);
+                    var blocked = core.parts().stream()
+                            .filter(part -> (part.color() >>> 24) == 255)
+                            .filter(part -> intersects(part, eye, target))
+                            .map(RiftCorePartTemplate.Part::group).distinct().toList();
+                    assertTrue(blocked.isEmpty(), "eye=" + eye + " target=" + target + " blocked=" + blocked);
+                }
+            }
+        }
+    }
+
+    private static boolean intersects(RiftCorePartTemplate.Part part, Vec3 eye, Vec3 target) {
+        float radians = (float) (Math.PI / 180.0);
+        Matrix4f inverse = new Matrix4f().translation(part.x(), part.y(), part.z())
+                .rotateY(part.yaw() * radians).rotateX(part.pitch() * radians).rotateZ(part.roll() * radians).invert();
+        Vector3f from = inverse.transformPosition(new Vector3f((float) eye.x, (float) eye.y, (float) eye.z));
+        Vector3f to = inverse.transformPosition(new Vector3f((float) target.x, (float) target.y, (float) target.z));
+        AABB box = new AABB(-part.sx() / 2, -part.sy() / 2, -part.sz() / 2,
+                part.sx() / 2, part.sy() / 2, part.sz() / 2);
+        return box.contains(to.x, to.y, to.z)
+                || box.clip(new Vec3(from.x, from.y, from.z), new Vec3(to.x, to.y, to.z)).isPresent();
+    }
+
     @Test
     void defaultCoreAssetsMeetStrongholdAcceptanceMetrics() {
         Map<RiftRitualRoute.VisualSide, RiftCorePartTemplate.Core> cores = loadDefaultCores();

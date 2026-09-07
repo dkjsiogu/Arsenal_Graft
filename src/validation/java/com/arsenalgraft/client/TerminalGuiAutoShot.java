@@ -54,6 +54,7 @@ public final class TerminalGuiAutoShot {
         }
         ticks++;
         if (!optionsCaptured) {
+            AutoShotSupport.configureGuiScale(mc);
             originalTutorialStep = mc.options.tutorialStep;
             mc.options.tutorialStep = TutorialSteps.NONE;
             mc.getTutorial().setStep(TutorialSteps.NONE);
@@ -133,12 +134,45 @@ public final class TerminalGuiAutoShot {
             case 3 -> captureTab(mc, 230, "terminal_hosts", ArsenalTerminalScreen.Tab.SKILLS);
             case 4 -> captureTab(mc, 270, "terminal_skills", ArsenalTerminalScreen.Tab.RIFT);
             case 5 -> {
-                if (ticks < 200) {
+                if (ticks < 300) {
                     return;
                 }
                 requireTerminal(mc, "terminal_rift");
                 clearTransientUi(mc);
                 grab(mc, "terminal_rift");
+                step = 6;
+            }
+            case 6 -> {
+                if (ticks < 310) return;
+                ArsenalTerminalScreen terminal = (ArsenalTerminalScreen) mc.screen;
+                AutoShotSupport.check("terminalShot", "rift_panel", terminal.activePanel()
+                        instanceof com.arsenalgraft.client.gui.panel.RiftPanel, "截图前确认当前页确实为镇守");
+                terminal.mouseScrolled(terminal.leftPos() + 40, terminal.footerY() - 60, 0, -20);
+                step = 7;
+            }
+            case 7 -> {
+                if (ticks < 330) return;
+                grab(mc, "terminal_rift_blueprint_scrolled");
+                ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.OVERVIEW);
+                step = 8;
+            }
+            case 8 -> {
+                if (ticks < 340) return;
+                if (!selectFirstOverviewRow(mc)) { fail(mc, "概览滚动前无法选择条目"); return; }
+                step = 9;
+            }
+            case 9 -> {
+                if (ticks < 355) return;
+                ArsenalTerminalScreen terminal = (ArsenalTerminalScreen) mc.screen;
+                AutoShotSupport.check("terminalShot", "overview_scroll_input",
+                        terminal.mouseScrolled(terminal.leftPos() + 310, terminal.footerY() - 65, 0, -30),
+                        "选择后等待实际详情布局完成，再发送真实滚轮输入");
+                step = 10;
+            }
+            case 10 -> {
+                if (ticks < 365) return;
+                grab(mc, "terminal_overview_detail_scrolled");
+                AutoShotSupport.complete(mc, "terminalShot", "终端五页、HUD、镇守与概览真实滚动；美术质量另行检查截图");
                 done = true;
                 restoreOptions(mc);
                 mc.execute(mc::stop);
@@ -239,6 +273,8 @@ public final class TerminalGuiAutoShot {
 
     private static void fail(Minecraft mc, String reason) {
         ArsenalGraft.LOGGER.warn("[terminalShot] aborting validation: {}", reason);
+        AutoShotSupport.check("terminalShot", "failure", false, reason);
+        AutoShotSupport.complete(mc, "terminalShot", reason);
         done = true;
         restoreOptions(mc);
         mc.execute(mc::stop);

@@ -17,7 +17,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,20 +38,20 @@ public class GraftItemModel implements BakedModel {
     private final BakedModel original;
     private final long stackSeed;
     private final ItemOverrides overrides;
-    private final Map<List<BakedQuad>, List<BakedQuad>[]> frameCache = new IdentityHashMap<>();
+    private final GraftFrameCache frameCache;
 
     public GraftItemModel(BakedModel original) {
-        this(original, 0L, new GraftStackOverrides(original));
+        this.original = original;
+        this.stackSeed = 0L;
+        this.frameCache = new GraftFrameCache();
+        this.overrides = new GraftStackOverrides(original, frameCache);
     }
 
-    private GraftItemModel(BakedModel original, long stackSeed) {
-        this(original, stackSeed, ItemOverrides.EMPTY);
-    }
-
-    private GraftItemModel(BakedModel original, long stackSeed, ItemOverrides overrides) {
+    private GraftItemModel(BakedModel original, long stackSeed, GraftFrameCache frameCache) {
         this.original = original;
         this.stackSeed = stackSeed;
-        this.overrides = overrides;
+        this.overrides = ItemOverrides.EMPTY;
+        this.frameCache = frameCache;
     }
 
     @Override
@@ -100,21 +99,18 @@ public class GraftItemModel implements BakedModel {
         return z ^ (z >>> 31);
     }
 
-    @SuppressWarnings("unchecked")
     private List<BakedQuad> remapQuads(List<BakedQuad> originalQuads) {
         if (originalQuads.isEmpty()) return originalQuads;
 
         int frame = currentFrame();
-        List<BakedQuad>[] cached = frameCache.computeIfAbsent(originalQuads, ignored -> new List[TOTAL_FRAMES]);
-        if (cached[frame] != null) return cached[frame];
-
-        float frameHeight = 1.0f / TOTAL_FRAMES;
-        List<BakedQuad> remapped = new ArrayList<>();
-        for (BakedQuad quad : originalQuads) {
-            remapped.add(remapQuadUV(quad, frame, frameHeight));
-        }
-        cached[frame] = List.copyOf(remapped);
-        return cached[frame];
+        // 种子只选帧，几何不随种子变化。所有物品栈共享同一份有预算的帧缓存。
+        return frameCache.get(originalQuads, frame, () -> {
+            List<BakedQuad> remapped = new ArrayList<>(originalQuads.size());
+            for (BakedQuad quad : originalQuads) {
+                remapped.add(remapQuadUV(quad, frame, 1.0f / TOTAL_FRAMES));
+            }
+            return List.copyOf(remapped);
+        });
     }
 
     private BakedQuad remapQuadUV(BakedQuad quad, int frame, float frameHeight) {
@@ -142,7 +138,7 @@ public class GraftItemModel implements BakedModel {
     }
 
     @Override public boolean useAmbientOcclusion() { return original.useAmbientOcclusion(); }
-    @Override public boolean isGui3d() { return original.isGui3d(); }
+    @Override public boolean isGui3d() { return false; }
     @Override public boolean usesBlockLight() { return original.usesBlockLight(); }
     @Override public boolean isCustomRenderer() { return false; }
     @Override public TextureAtlasSprite getParticleIcon() { return original.getParticleIcon(); }
@@ -150,9 +146,10 @@ public class GraftItemModel implements BakedModel {
     @Override public ItemTransforms getTransforms() { return original.getTransforms(); }
 
     private static final class GraftStackOverrides extends ItemOverrides {
-        private static final int MODEL_CACHE_LIMIT = 256;
+        private static final int MODEL_CACHE_LIMIT = 64;
 
         private final BakedModel original;
+        private final GraftFrameCache frameCache;
         private final Map<ItemStack, Long> stackSeeds = Collections.synchronizedMap(new WeakHashMap<>());
         private final Map<Long, GraftItemModel> seedModels = new LinkedHashMap<>(32, 0.75f, true) {
             @Override
@@ -161,8 +158,9 @@ public class GraftItemModel implements BakedModel {
             }
         };
 
-        private GraftStackOverrides(BakedModel original) {
+        private GraftStackOverrides(BakedModel original, GraftFrameCache frameCache) {
             this.original = original;
+            this.frameCache = frameCache;
         }
 
         @Override
@@ -174,7 +172,7 @@ public class GraftItemModel implements BakedModel {
 
             long seed = seedFor(stack, renderSeed);
             synchronized (seedModels) {
-                return seedModels.computeIfAbsent(seed, value -> new GraftItemModel(original, value));
+                return seedModels.computeIfAbsent(seed, value -> new GraftItemModel(original, value, frameCache));
             }
         }
 

@@ -24,7 +24,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MechanicalArmWeaponCache {
 
     // 玩家UUID -> 缓存条目
-    private static final Map<UUID, CacheEntry> playerCaches = new ConcurrentHashMap<>();
+    private static final Map<CacheKey, CacheEntry> playerCaches = new ConcurrentHashMap<>();
 
     // 缓存有效期（tick）
     private static final int CACHE_TTL_TICKS = 10;
@@ -34,9 +34,10 @@ public class MechanicalArmWeaponCache {
      */
     public static List<WeaponSlotInfo> getWeapons(Player player) {
         UUID playerId = player.getUUID();
+        CacheKey key = new CacheKey(playerId, player.level().isClientSide);
         long currentTick = player.level().getGameTime();
 
-        CacheEntry cache = playerCaches.get(playerId);
+        CacheEntry cache = playerCaches.get(key);
 
         // 检查缓存是否有效
         if (cache != null && cache.isValid(currentTick)) {
@@ -47,7 +48,7 @@ public class MechanicalArmWeaponCache {
         List<WeaponSlotInfo> weapons = fetchWeaponsFromModifications(player);
 
         // 更新缓存
-        playerCaches.put(playerId, new CacheEntry(weapons, currentTick));
+        playerCaches.put(key, new CacheEntry(weapons, currentTick));
 
         return weapons;
     }
@@ -56,7 +57,8 @@ public class MechanicalArmWeaponCache {
      * 使缓存失效
      */
     public static void invalidate(UUID playerId) {
-        playerCaches.remove(playerId);
+        playerCaches.remove(new CacheKey(playerId, false));
+        playerCaches.remove(new CacheKey(playerId, true));
     }
 
     /**
@@ -178,7 +180,11 @@ public class MechanicalArmWeaponCache {
         }
 
         boolean isValid(long currentTick) {
-            return currentTick - createdTick < CACHE_TTL_TICKS;
+            long age = currentTick - createdTick;
+            return age >= 0 && age < CACHE_TTL_TICKS;
         }
+    }
+
+    private record CacheKey(UUID playerId, boolean clientSide) {
     }
 }

@@ -23,12 +23,11 @@ import java.util.zip.Inflater;
 
 /**
  * 搬山扫描器——把一座真实的山脉扫描成一个压缩的 NBT 数据包,
- * 包含所有方块的位置、状态和生物群系信息。
+ * 包含可破坏、无方块实体的方块位置与状态；扫描本身不删除源地形。
  *
  * <p>扫描策略:以玩家准星指向的方块为中心,沿视线方向找到第一个非空气方块作为锚点,
  * 然后以锚点为中心扫描一个球形区域(半径可配置,默认 24 格)。
- * 只扫描与原版石头/泥土/草方块不同的方块(即"有意义"的建筑块),
- * 但保留所有非空气方块的结构信息。</p>
+ * 不扫描容器等方块实体和不可破坏方块，避免产出不能忠实还原的结构。</p>
  *
  * <p>压缩:使用 Deflater 对 NBT 数据进行压缩,典型的一座小山(半径 24)约 50-200KB。</p>
  */
@@ -61,7 +60,7 @@ public final class MountainScanner {
                     BlockPos pos = anchor.offset(dx, dy, dz);
                     if (!level.isLoaded(pos)) continue;
                     BlockState state = level.getBlockState(pos);
-                    if (state.isAir()) continue;
+                    if (state.isAir() || state.hasBlockEntity() || state.getDestroySpeed(level, pos) < 0) continue;
                     solidPositions.add(pos);
                     paletteBuilder.merge(state, 1, Integer::sum);
                 }
@@ -129,11 +128,6 @@ public final class MountainScanner {
         CompoundTag tag = decompress(data);
         if (tag == null) return 0;
 
-        int radius = tag.getInt("radius");
-        int anchorX = tag.getInt("anchorX");
-        int anchorY = tag.getInt("anchorY");
-        int anchorZ = tag.getInt("anchorZ");
-
         // 读取调色板
         CompoundTag paletteTag = tag.getCompound("palette");
         List<BlockState> palette = new ArrayList<>();
@@ -149,31 +143,45 @@ public final class MountainScanner {
         int[] indices = tag.getIntArray("indices");
         int count = tag.getInt("count");
 
-        int placed = 0;
-        int offsetX = origin.getX() - anchorX;
-        int offsetY = origin.getY() - anchorY;
-        int offsetZ = origin.getZ() - anchorZ;
-
-        for (int i = 0; i < count && i < indices.length; i++) {
+        if (count <= 0 || count > MAX_BLOCKS || posX.length != count || posY.length != count
+                || posZ.length != count || indices.length != count) return 0;
+        Map<BlockPos, BlockState> targets = new LinkedHashMap<>();
+        Map<BlockPos, BlockState> originals = new LinkedHashMap<>();
+        for (int i = 0; i < count; i++) {
             int idx = indices[i];
-            if (idx < 0 || idx >= palette.size()) continue;
+            if (idx < 0 || idx >= palette.size()) return 0;
             BlockState state = palette.get(idx);
-            if (state.isAir()) continue;
-
-            int wx = posX[i] + offsetX;
-            int wy = posY[i] + offsetY;
-            int wz = posZ[i] + offsetZ;
-            BlockPos target = new BlockPos(wx, wy, wz);
-
-            if (!level.isLoaded(target)) continue;
+            if (state.isAir() || state.hasBlockEntity()) return 0;
+            // 存储的是相对旧锚点的偏移，直接加新锚点，不能再次减去旧锚点。
+            BlockPos target = relativeTarget(origin, posX[i], posY[i], posZ[i]);
+            if (!level.isLoaded(target) || level.isOutsideBuildHeight(target)
+                    || !level.getWorldBorder().isWithinBounds(target)) return 0;
             BlockState current = level.getBlockState(target);
-            // 只替换空气/可替换方块
-            if (!current.isAir() && !current.canBeReplaced()) continue;
-
-            level.setBlock(target, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-            placed++;
+            if (current.equals(state)) continue;
+            if (!current.isAir() && !current.canBeReplaced()) return 0;
+            if (state.getDestroySpeed(level, target) < 0) return 0;
+            targets.put(target, state);
+            originals.put(target, current);
         }
-        return placed;
+        List<BlockPos> placed = new ArrayList<>();
+        for (var entry : targets.entrySet()) {
+            if (!level.setBlock(entry.getKey(), entry.getValue(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE)) {
+                for (BlockPos pos : placed) level.setBlock(pos, originals.get(pos), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                return 0;
+            }
+            placed.add(entry.getKey());
+        }
+        return placed.size();
+    }
+
+    static BlockPos relativeTarget(BlockPos origin, int x, int y, int z) {
+        return origin.offset(x, y, z);
+    }
+
+    /** 返回压缩快照的真实方块数，而不是压缩后的字节长度。 */
+    public static int blockCount(byte[] data) {
+        CompoundTag tag = decompress(data);
+        return tag == null ? 0 : tag.getInt("count");
     }
 
     /** 从玩家视线方向找到第一个非空气方块作为锚点。 */
@@ -194,7 +202,7 @@ public final class MountainScanner {
         return null;
     }
 
-    private static byte[] compress(CompoundTag tag) {
+    static byte[] compress(CompoundTag tag) {
         try {
             ByteArrayOutputStream tmp = new ByteArrayOutputStream();
             NbtIo.writeCompressed(tag, tmp);
@@ -217,22 +225,24 @@ public final class MountainScanner {
     }
 
     @Nullable
-    private static CompoundTag decompress(byte[] data) {
+    static CompoundTag decompress(byte[] data) {
+        if (data.length == 0 || data.length > 4 * 1024 * 1024) return null;
+        Inflater inflater = new Inflater();
         try {
-            Inflater inflater = new Inflater();
             inflater.setInput(data);
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             while (!inflater.finished()) {
                 int len = inflater.inflate(buf);
-                if (len == 0) break;
+                if (len == 0 || baos.size() + len > 16 * 1024 * 1024) return null;
                 baos.write(buf, 0, len);
             }
-            inflater.end();
-            return NbtIo.readCompressed(new ByteArrayInputStream(baos.toByteArray()), NbtAccounter.unlimitedHeap());
+            return NbtIo.readCompressed(new ByteArrayInputStream(baos.toByteArray()), NbtAccounter.create(16 * 1024 * 1024));
         } catch (Exception e) {
             ArsenalGraft.LOGGER.error("Mountain decompress failed", e);
             return null;
+        } finally {
+            inflater.end();
         }
     }
 }

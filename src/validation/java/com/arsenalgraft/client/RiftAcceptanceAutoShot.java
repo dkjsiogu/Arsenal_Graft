@@ -202,6 +202,7 @@ public final class RiftAcceptanceAutoShot {
     private static int waitingForWorldTicks = 0;
     private static boolean requestedWorldOpen = false;
     private static BlockPos cachedAltar = null;
+    private static String lastCapturedScene = "none";
     private static final String WORLD_NAME = System.getProperty(
             "arsenalgraft.quickPlaySingleplayer", "devworld").isBlank()
             ? "devworld"
@@ -819,7 +820,10 @@ public final class RiftAcceptanceAutoShot {
             grab(mc, "rift_returning_ritual");
             returningGrabbed = true;
         }
-        if (!mechanicalRestarted && returningGrabbed && ticks > 570) {
+        if (!mechanicalRestarted && returningGrabbed && ticks > 570
+                && ClientRiftRitualState.current().phase() == RiftRitualPhase.INACTIVE) {
+            AutoShotSupport.check("riftAutoShot", "return_completed_before_restart", true,
+                    "服务端归还账本已清空并同步 INACTIVE 后才重开");
             PacketDistributor.sendToServer(new RiftRitualActionPacket(
                     RiftRitualActionPacket.Action.START_MECHANICAL));
             ArsenalGraft.LOGGER.info("[riftAutoShot] restored mechanical rift ritual for backlash validation");
@@ -1259,8 +1263,9 @@ public final class RiftAcceptanceAutoShot {
             finish(mc);
         }
         if (ticks > 2600) {
-            ArsenalGraft.LOGGER.warn("[riftAutoShot] timed out waiting for rift validation screens");
-            finish(mc);
+            AutoShotSupport.fail(mc, "riftAutoShot", "完整裂隙流程超时，last=" + lastCapturedScene
+                    + ", route=" + ClientRiftRitualState.current().route()
+                    + ", phase=" + ClientRiftRitualState.current().phase(), () -> close(mc));
         }
     }
 
@@ -1283,11 +1288,12 @@ public final class RiftAcceptanceAutoShot {
             ArsenalGraft.LOGGER.info("[mechanicalCoreVisualShot] requested mechanical rift ritual");
             started = true;
         }
-        if (!started || ClientRiftRitualState.current().phase() != RiftRitualPhase.PRIMING) {
+        if (!started || ClientRiftRitualState.current().phase() != RiftRitualPhase.RUNNING
+                || ClientRiftRitualState.visual(mc.level.getGameTime(), 0.0F).phaseTicks() < 45) {
             return;
         }
         if (!awaitVisualCoverage(mc, RiftVisualCoverageValidation.Layer.ALTAR,
-                RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.PRIMING, 14, 140)) {
+                RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.RUNNING, 14, 140)) {
             return;
         }
         if (mechanicalVisualReadyTick < 0) {
@@ -1305,6 +1311,34 @@ public final class RiftAcceptanceAutoShot {
                     "rift_mechanical_core_side");
             case 2 -> grabMechanicalCoreView(mc, MechanicalCoreView.TOP,
                     "rift_mechanical_core_top");
+            case 3 -> {
+                aimAtMechanicalCoreView(mc, MechanicalCoreView.FRONT);
+                if (ticks > mechanicalVisualReadyTick + 160) {
+                    grabMechanicalCoreView(mc, MechanicalCoreView.FRONT, "rift_mechanical_core_running_late");
+                }
+            }
+            case 4 -> {
+                mc.getSingleplayerServer().execute(() -> mc.getSingleplayerServer().overworld().setDayTime(18000));
+                mechanicalVisualStage++; mechanicalVisualReadyTick = ticks;
+            }
+            case 5 -> {
+                aimAtMechanicalCoreView(mc, MechanicalCoreView.FRONT);
+                if (ticks > mechanicalVisualReadyTick + 30 && mc.level.getDayTime() % 24000 >= 13000) {
+                    grabMechanicalCoreView(mc, MechanicalCoreView.FRONT, "rift_mechanical_core_front_night");
+                }
+            }
+            case 6 -> grabMechanicalCoreView(mc, MechanicalCoreView.SIDE, "rift_mechanical_core_side_night");
+            case 7 -> {
+                mc.getSingleplayerServer().execute(() -> mc.getSingleplayerServer().overworld().setDayTime(6000));
+                mechanicalVisualStage++; mechanicalVisualReadyTick = ticks;
+            }
+            case 8 -> {
+                aimAtMechanicalCoreView(mc, MechanicalCoreView.FAR);
+                if (ticks > mechanicalVisualReadyTick + 30 && mc.level.getDayTime() % 24000 < 12000) {
+                    grabMechanicalCoreView(mc, MechanicalCoreView.FAR, "rift_mechanical_core_far_48");
+                }
+            }
+            case 9 -> grabMechanicalCoreView(mc, MechanicalCoreView.NEAR, "rift_mechanical_core_near_8");
             default -> {
                 if (!createMechanicalCoreThreeViewSheet(mc)) {
                     if (ticks <= mechanicalVisualReadyTick + 80) {
@@ -1363,6 +1397,21 @@ public final class RiftAcceptanceAutoShot {
                     "rift_magic_core_pylon_base_close");
             case 5 -> grabMagicCoreFocusView(mc, MagicCoreFocusView.CENTER_CLOSE,
                     "rift_magic_core_center_close");
+            case 6 -> {
+                aimAtMagicCoreView(mc, MagicCoreView.FRONT);
+                if (ticks > magicVisualReadyTick + 100) {
+                    grabMagicCoreView(mc, MagicCoreView.FRONT, "rift_magic_core_running_late");
+                }
+            }
+            case 7 -> {
+                sendRiftCommand(mc, "time set midnight");
+                magicVisualStage++; magicVisualReadyTick = ticks;
+            }
+            case 8 -> {
+                if (ticks > magicVisualReadyTick + 20) {
+                    grabMagicCoreView(mc, MagicCoreView.FRONT, "rift_magic_core_front_night");
+                }
+            }
             default -> {
                 if (!createMagicCoreThreeViewSheet(mc)) {
                     if (ticks <= magicVisualReadyTick + 80) {
@@ -1581,6 +1630,9 @@ public final class RiftAcceptanceAutoShot {
         if (ticks <= mechanicalVisualReadyTick + 4) {
             return;
         }
+        if (mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(mc.player.getEyePosition()) > 0.25) {
+            return;
+        }
         if (!prepareWorldScreenshot(mc, "mechanicalCoreVisualShot", name)) {
             mechanicalVisualReadyTick = ticks;
             return;
@@ -1588,6 +1640,8 @@ public final class RiftAcceptanceAutoShot {
         ArsenalGraft.LOGGER.info("[mechanicalCoreVisualShot] screenshot view={} fov={} targetY={}",
                 view.name().toLowerCase(java.util.Locale.ROOT), view.fov,
                 String.format("%.2f", view.targetY));
+        AutoShotSupport.check("mechanicalCoreVisualShot", name + "_frame", true,
+                "相机=" + mc.gameRenderer.getMainCamera().getPosition() + " dayTime=" + mc.level.getDayTime());
         grabWorld(mc, name);
         mechanicalVisualStage++;
         mechanicalVisualReadyTick = ticks;
@@ -1729,9 +1783,11 @@ public final class RiftAcceptanceAutoShot {
         Vec3 center = Vec3.atCenterOf(altar);
         Vec3 target = center.add(0.0D, view.targetY, 0.0D);
         Vec3 eye = switch (view) {
-            case FRONT -> center.add(0.0D, 4.20D, -14.0D);
-            case SIDE -> center.add(-14.0D, 4.20D, 0.0D);
-            case TOP -> center.add(0.0D, 13.0D, -0.05D);
+            case FRONT -> center.add(0.0D, 4.20D, -22.0D);
+            case SIDE -> center.add(-22.0D, 4.20D, 0.0D);
+            case TOP -> center.add(0.0D, 23.0D, -0.05D);
+            case FAR -> center.add(0.0D, 5.0D, -48.0D);
+            case NEAR -> center.add(0.0D, 3.0D, -8.0D);
         };
         Vec3 feet = eye.subtract(0.0D, mc.player.getEyeHeight(), 0.0D);
         Vec3 delta = target.subtract(eye);
@@ -2662,6 +2718,7 @@ public final class RiftAcceptanceAutoShot {
     }
 
     private static void grab(Minecraft mc, String name, String... aliases) {
+        lastCapturedScene = name;
         RenderTarget target = mc.getMainRenderTarget();
         Screenshot.grab(mc.gameDirectory, name + ".png", target,
                 msg -> ArsenalGraft.LOGGER.info("[riftAutoShot] {}", msg.getString()));
@@ -3422,6 +3479,14 @@ public final class RiftAcceptanceAutoShot {
     }
 
     private static void finish(Minecraft mc) {
+        String prefix = MECHANICAL_CORE_VISUAL_ENABLED ? "mechanicalCoreVisualShot"
+                : MAGIC_CORE_VISUAL_ENABLED ? "magicCoreVisualShot"
+                : MODULAR_PREVIEW_ENABLED ? "modularResourcePreview" : "riftAutoShot";
+        AutoShotSupport.complete(mc, prefix, "脚本阶段完成；绘制调用覆盖不代表美术质量通过");
+        close(mc);
+    }
+
+    private static void close(Minecraft mc) {
         done = true;
         if (optionSnapshot != null) {
             mc.options.hideGui = optionSnapshot.hideGui();
@@ -3524,9 +3589,11 @@ public final class RiftAcceptanceAutoShot {
     }
 
     private enum MechanicalCoreView {
-        FRONT(38, 3.50D, -5.0F),
-        SIDE(38, 3.50D, -5.0F),
-        TOP(38, 3.75D, 86.0F);
+        FRONT(50, 3.50D, -5.0F),
+        SIDE(50, 3.50D, -5.0F),
+        TOP(50, 3.75D, 86.0F),
+        FAR(60, 3.50D, -2.0F),
+        NEAR(75, 3.00D, 0.0F);
 
         private final int fov;
         private final double targetY;

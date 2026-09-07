@@ -56,6 +56,10 @@ public final class ClientPacketBridge {
         invoke("handleBodySignalEvent", BodySignalEventPacket.class, packet);
     }
 
+    public static void handleMiningManifest(MiningManifestPacket packet) {
+        invoke("handleMiningManifest", MiningManifestPacket.class, packet);
+    }
+
     public static void handleSyncBodyPressure(SyncBodyPressurePacket packet) {
         invoke("handleSyncBodyPressure", SyncBodyPressurePacket.class, packet);
     }

@@ -214,7 +214,10 @@ class MechanicalArmKinematicsTest {
     void targetWorkPointExtendsForward() {
         Vector3f wp = MechanicalArmKinematics.targetWorkPoint(0.24f, 3.0f, 0);
         assertEquals(0.24f, wp.x, EPSILON);
-        assertTrue(wp.z < -2.0f, "front target should go far forward");
+        float physicalReach = MechanicalArmRenderConfig.upperLength()
+                + MechanicalArmRenderConfig.forearmLength() + MechanicalArmRenderConfig.wristLength();
+        assertTrue(-wp.z > physicalReach * 0.80f, "front target should use most of the scaled arm reach");
+        assertTrue(-wp.z <= physicalReach, "front target must remain inside the physical reach");
     }
 
     @Test
@@ -362,7 +365,8 @@ class MechanicalArmKinematicsTest {
             MechanicalArmKinematics.ArmSolution wide =
                     MechanicalArmKinematics.solve(0, 6, 0.0f, 0.0f, 0.0f);
 
-            assertTrue(distance(narrow.end(), wide.end()) > 0.25f,
+            // 收纳时夹爪接近偏航轴；偏航是否可见由上臂的肘端位移衡量。
+            assertTrue(distance(narrow.elbow(), wide.elbow()) > 0.25f,
                     "yaw spread slider should visibly move idle arms");
 
             MechanicalArmRenderConfig.setYawSpread(10.0f);
@@ -373,7 +377,7 @@ class MechanicalArmKinematicsTest {
             MechanicalArmKinematics.ArmSolution spreadOuter =
                     MechanicalArmKinematics.solve(4, 6, 0.0f, 0.0f, 0.0f);
 
-            assertTrue(distance(compactOuter.end(), spreadOuter.end()) > 0.25f,
+            assertTrue(distance(compactOuter.elbow(), spreadOuter.elbow()) > 0.25f,
                     "outer yaw step slider should visibly move outer arms");
 
             MechanicalArmRenderConfig.setRoll(-15.0f);

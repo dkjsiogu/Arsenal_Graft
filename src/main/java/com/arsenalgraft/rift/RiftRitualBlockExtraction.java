@@ -30,19 +30,15 @@ public final class RiftRitualBlockExtraction {
     private RiftRitualBlockExtraction() {
     }
 
-    public static void tick(ServerPlayer player, BlockPos altarPos, RiftRitualPhase phase, int phaseTicks,
+    public static void tick(ServerLevel level, ServerPlayer player, BlockPos altarPos, RiftRitualPhase phase, int phaseTicks,
                             Map<BlockPos, Node> nodes) {
-        if (altarPos == null) {
-            return;
-        }
         if (phase == RiftRitualPhase.RETURNING) {
-            restoreNext(player, phaseTicks, nodes);
+            restoreNext(level, player, phaseTicks, nodes);
             return;
         }
-        if (!extractsBlocks(phase)) {
+        if (altarPos == null || !extractsBlocks(phase)) {
             return;
         }
-        ServerLevel level = player.serverLevel();
         int targetCount = targetCount(phase);
         for (int i = 0; i < targetCount; i++) {
             if (phaseTicks < startTick(i)) {
@@ -100,19 +96,35 @@ public final class RiftRitualBlockExtraction {
         return ExtractionStage.MARKED;
     }
 
-    private static void restoreNext(ServerPlayer player, int phaseTicks, Map<BlockPos, Node> nodes) {
+    public static boolean restoreAll(ServerLevel level, ServerPlayer player, Map<BlockPos, Node> nodes) {
+        int previousSize;
+        do {
+            previousSize = nodes.size();
+            restoreNext(level, player, 1, nodes);
+        } while (nodes.size() < previousSize);
+        return nodes.isEmpty();
+    }
+
+    private static void restoreNext(ServerLevel level, ServerPlayer player, int phaseTicks, Map<BlockPos, Node> nodes) {
         if (nodes.isEmpty() || (phaseTicks != 1 && phaseTicks % RETURN_INTERVAL_TICKS != 0)) {
             return;
         }
-        ServerLevel level = player.serverLevel();
         Iterator<Map.Entry<BlockPos, Node>> iterator = nodes.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<BlockPos, Node> entry = iterator.next();
             BlockPos pos = entry.getKey();
             Node node = entry.getValue();
-            if (node.depleted && level.getBlockState(pos).isAir()) {
-                level.setBlockAndUpdate(pos, node.originalState);
-                log(player, "restored", pos, node.originalState);
+            if (!level.hasChunkAt(pos)) {
+                continue;
+            }
+            if (node.depleted) {
+                BlockState current = level.getBlockState(pos);
+                if (!current.equals(node.originalState)) {
+                    if (!current.isAir() || !level.setBlockAndUpdate(pos, node.originalState)) {
+                        continue;
+                    }
+                    log(player, "restored", pos, node.originalState);
+                }
             }
             iterator.remove();
             return;

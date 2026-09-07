@@ -4,6 +4,8 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.body.organ.BodyTickPipeline;
+import com.arsenalgraft.body.organ.ArcaneWingsBehavior;
+import com.arsenalgraft.body.organ.ArcaneSprintBehavior;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
@@ -54,6 +56,8 @@ public class PlayerDataSyncHandler {
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            ArcaneWingsBehavior.releaseFlight(player);
+            ArcaneSprintBehavior.releaseSpeed(player);
             // 清理武器冷却管理器缓存
             WeaponCooldownManager.removePlayer(player.getUUID());
             // 清理多武器攻击处理器缓存
@@ -175,6 +179,8 @@ public class PlayerDataSyncHandler {
      * 保证旁观者看到的机械臂武器、虚相书与本人一致。</p>
      */
     public static void syncModificationData(ServerPlayer player, String reason) {
+        ArcaneWingsBehavior.refreshFlight(player);
+        ArcaneSprintBehavior.refreshSpeed(player);
         PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
         PacketDistributor.sendToPlayersTrackingEntity(player, SyncTrackedModificationDataPacket.fromPlayer(player));
         ArsenalGraft.LOGGER.debug("同步玩家 {} 的改造数据到客户端（原因: {}）",

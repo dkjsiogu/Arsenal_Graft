@@ -7,7 +7,7 @@ import java.util.List;
 
 /** Pure layout checks for the rift terminal acceptance screenshots. */
 public final class RiftPanelLayoutValidation {
-    private static final int STATUS_STACK_H = 104;
+    private static final int STATUS_STACK_H = RiftPanelLayout.STATUS_STACK_H;
     private static final int BARS_H = 62;
     private static final int CARD_TEXT_INSET = 14;
 
@@ -68,6 +68,10 @@ public final class RiftPanelLayoutValidation {
 
         requireInside(routeButtons, terminal);
         requireInside(actionButtons, terminal);
+        Box viewport = new Box("viewport", contentX, contentY, contentW,
+                RiftPanelLayout.viewportHeight(contentY, contentH, footerY));
+        requireInside(List.of(viewport), content);
+        for (Box button : actionButtons) requireNoOverlap(List.of(viewport, button));
         requireNoOverlap(routeButtons);
         requireNoOverlap(actionButtons);
         for (Box action : actionButtons) {

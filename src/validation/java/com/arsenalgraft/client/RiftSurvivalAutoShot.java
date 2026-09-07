@@ -28,6 +28,7 @@ public final class RiftSurvivalAutoShot {
     private static boolean done = false;
     private static boolean bareChecked = false;
     private static boolean rejectionChecked = false;
+    private static int bareReadyTick = -1;
 
     private RiftSurvivalAutoShot() {}
 
@@ -41,6 +42,11 @@ public final class RiftSurvivalAutoShot {
             return;
         }
         ticks++;
+        if (ticks > 1800) {
+            fail(mc, "阶段超时：bareChecked=" + bareChecked
+                    + ", phase=" + ClientRiftRitualState.current().phase());
+            return;
+        }
 
         // —— 场景搭建:玩家站在祭坛 -Z 侧 16 格处(findAltar 半径内)——
         // devworld 跨运行持久化:先把锚区清成空气(清掉上一轮残留的祭坛/外设),再铺地板。
@@ -66,6 +72,7 @@ public final class RiftSurvivalAutoShot {
                 return;
             }
             rejectionChecked = true;
+            AutoShotSupport.check("riftSurvivalShot", "no_altar_rejected", true, "无祭坛保持 INACTIVE");
             ArsenalGraft.LOGGER.info("[riftSurvivalShot] verified no-altar start rejection");
         }
 
@@ -75,9 +82,10 @@ public final class RiftSurvivalAutoShot {
             PacketDistributor.sendToServer(new RiftRitualActionPacket(
                     RiftRitualActionPacket.Action.START_MECHANICAL));
         }
-        // PRIMING 60 tick → RUNNING;再留同步余量
-        if (ticks == 235 && !bareChecked) {
+        // 客户端 tick 不能作为服务端预热完成的时钟，等待实际同步的 RUNNING。
+        if (ticks >= 235 && !bareChecked) {
             RiftRitualState state = ClientRiftRitualState.current();
+            if (state.phase() == RiftRitualPhase.PRIMING || state.phase() == RiftRitualPhase.INACTIVE) return;
             if (state.phase() != RiftRitualPhase.RUNNING) {
                 fail(mc, "bare altar ritual not RUNNING, phase=" + state.phase());
                 return;
@@ -95,33 +103,39 @@ public final class RiftSurvivalAutoShot {
                 return;
             }
             bareChecked = true;
+            bareReadyTick = ticks;
+            AutoShotSupport.check("riftSurvivalShot", "bare_altar_tuning", true,
+                    "nodes=0, extraction=" + state.extractionRate() + ", threat=" + state.backlashThreat());
             grab(mc, "rift_survival_bare");
             ArsenalGraft.LOGGER.info("[riftSurvivalShot] verified bare-altar soft tuning extraction={} threat={}",
                     state.extractionRate(), state.backlashThreat());
         }
 
         // —— 阶段 3:补满外设(位点=RiftRitualStructureScanner OFFSETS),数值恢复现状 ——
-        if (ticks == 285) send(mc, sb(2, 0, "rift_vessel"));
-        if (ticks == 290) send(mc, sb(1, 0, "rift_pipeline_node"));
-        if (ticks == 295) send(mc, sb(-1, 0, "rift_pipeline_node"));
-        if (ticks == 300) send(mc, sb(0, 1, "rift_pipeline_node"));
-        if (ticks == 305) send(mc, sb(0, -1, "rift_pipeline_node"));
-        if (ticks == 270) send(mc, sb(2, 2, "rift_boundary_pylon"));
-        if (ticks == 275) send(mc, sb(2, -2, "rift_boundary_pylon"));
-        if (ticks == 280) send(mc, sb(-2, 2, "rift_boundary_pylon"));
-        if (ticks == 245) send(mc, sb(-2, -2, "rift_boundary_pylon"));
-        if (ticks == 250) send(mc, sb(0, 3, "rift_host_deployment_node"));
-        if (ticks == 255) send(mc, sb(0, -3, "rift_host_deployment_node"));
-        if (ticks == 260) send(mc, String.format("setblock %d %d %d arsenalgraft:rift_maintenance_table",
+        if (!bareChecked) return;
+        int fullTicks = ticks - bareReadyTick;
+        if (fullTicks == 50) send(mc, sb(2, 0, "rift_vessel"));
+        if (fullTicks == 55) send(mc, sb(1, 0, "rift_pipeline_node"));
+        if (fullTicks == 60) send(mc, sb(-1, 0, "rift_pipeline_node"));
+        if (fullTicks == 65) send(mc, sb(0, 1, "rift_pipeline_node"));
+        if (fullTicks == 70) send(mc, sb(0, -1, "rift_pipeline_node"));
+        if (fullTicks == 35) send(mc, sb(2, 2, "rift_boundary_pylon"));
+        if (fullTicks == 40) send(mc, sb(2, -2, "rift_boundary_pylon"));
+        if (fullTicks == 45) send(mc, sb(-2, 2, "rift_boundary_pylon"));
+        if (fullTicks == 10) send(mc, sb(-2, -2, "rift_boundary_pylon"));
+        if (fullTicks == 15) send(mc, sb(0, 3, "rift_host_deployment_node"));
+        if (fullTicks == 20) send(mc, sb(0, -3, "rift_host_deployment_node"));
+        if (fullTicks == 25) send(mc, String.format("setblock %d %d %d arsenalgraft:rift_maintenance_table",
                 AX - 3, AY, AZ + 1));
-        if (ticks == 265) send(mc, sb(4, 0, "rift_stabilizer_node"));
+        if (fullTicks == 30) send(mc, sb(4, 0, "rift_stabilizer_node"));
 
-        if (ticks == 360) {
+        if (fullTicks >= 125) {
             RiftRitualState state = ClientRiftRitualState.current();
             // 断言软数值合同(节点计数与系数),不断言 footprint——仪式的方块抽取会真实
             // 侵蚀祭坛地基("产出=维度所失"),completeStronghold 的地基要求在运行中会
             // 被玩法本身破坏,那是镇守维护玩法,不是本验证的对象。
             if (state.structure().connectedNodes() != 13) {
+                if (fullTicks < 300) return;
                 fail(mc, "expected 13 peripheral nodes, got " + state.structure().connectedNodes());
                 return;
             }
@@ -144,12 +158,11 @@ public final class RiftSurvivalAutoShot {
             ArsenalGraft.LOGGER.info("[riftSurvivalShot] verified full-structure restoration extraction={} threat={}",
                     state.extractionRate(), state.backlashThreat());
             ArsenalGraft.LOGGER.info("[riftSurvivalShot] all survival-tuning checks passed");
+            AutoShotSupport.check("riftSurvivalShot", "full_structure_tuning", true,
+                    "nodes=13, extraction=" + state.extractionRate() + ", threat=" + state.backlashThreat());
             done = true;
+            AutoShotSupport.complete(mc, "riftSurvivalShot", "命令搭建场地的生存结构门槛：无祭坛拒绝、裸祭坛衰减、13节点恢复");
             mc.execute(mc::stop);
-        }
-
-        if (ticks > 560) {
-            fail(mc, "timed out");
         }
     }
 

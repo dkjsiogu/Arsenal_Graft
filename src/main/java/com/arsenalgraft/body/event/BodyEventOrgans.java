@@ -32,13 +32,14 @@ public final class BodyEventOrgans {
         BodyEventRegistry.register(new MechanicalLimbAttackSource());
         BodyEventRegistry.register(new ImpactOverdriveAttackReactor());
         // MINE bus: same event, route-distinct manifestation.
+        // 快照必须早于其他路线提交地形拆除。
+        BodyEventRegistry.register(new MountainCompressOrgan());
         BodyEventRegistry.register(new MechanicalSmashMineOrgan());
         BodyEventRegistry.register(new FleshDevourMineOrgan());
         BodyEventRegistry.register(new MagicPhaseExtractMineOrgan());
         // PLACE bus: first consumer of the compressed_structure item.
         BodyEventRegistry.register(new StructureRedeployOrgan());
         // MINE bus: mountain compression (大威能搬山).
-        BodyEventRegistry.register(new MountainCompressOrgan());
         // PLACE bus: mountain deployment (大威能还原).
         BodyEventRegistry.register(new MountainDeployOrgan());
         // CAST bus: magic casting (Void Aspect / Hex Core), conduit source.

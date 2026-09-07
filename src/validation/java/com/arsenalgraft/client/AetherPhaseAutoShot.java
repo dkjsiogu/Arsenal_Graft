@@ -1,166 +1,349 @@
 package com.arsenalgraft.client;
 
 import com.arsenalgraft.ArsenalGraft;
-import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.ModificationRegistry;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.chrono.AetherPhaseTimeFieldRuntime;
+import com.arsenalgraft.client.chrono.AetherPhaseClientField;
+import com.arsenalgraft.client.chrono.AetherPhaseRenderClock;
+import com.arsenalgraft.client.chrono.AetherPhaseViewEffects;
+import com.arsenalgraft.events.PlayerDataSyncHandler;
+import com.arsenalgraft.network.ModificationActionPacket;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Rotations;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
-/**
- * 以太相时间缓滞实机截图验收：
- * 自动安装 aether_phase_engine + aether_phase_time_field，
- * 在玩家面前生成一只僵尸和一组掉落物，等待时间场生效后截图。
- * 启用：`-Darsenalgraft.aetherPhaseAutoShot=true`。
- */
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
+
+/** 真实品级安装、逐 tick 频率、动量保护及自然观察者／被影响者的镜头恢复验收。 */
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
 public final class AetherPhaseAutoShot {
     private static final boolean ENABLED = Boolean.getBoolean("arsenalgraft.aetherPhaseAutoShot");
-    private static final String ENGINE = "arsenalgraft:aether_phase_engine";
-    private static final String FIELD = "arsenalgraft:aether_phase_time_field";
-    private static final String[] CONVERTERS = {
-            "arsenalgraft:arc_capacitor_bank",
-            "arsenalgraft:thermal_boiler_core",
-            // 液压支线:此前三轮验收都没装它,整条 hydraulic_pressure → ironhide_plating
-            // 只有单测覆盖。三支全开还能顺带验证 Lv4 引擎带得动全部转化器。
-            "arsenalgraft:hydraulic_compressor",
-            // 第二跳:验证它确实吃蒸汽+废热而不是吃功率。
-            "arsenalgraft:condensate_return",
-    };
-    private static final String[] TERMINALS = {
-            "arsenalgraft:ironhide_plating",
-            "arsenalgraft:hydraulic_pulverizer",
-    };
-    private static int ticks = -1;
-    private static boolean granted = false;
-    private static boolean summoned = false;
-    private static boolean done = false;
+    private static final String PREFIX = "aetherPhaseAutoShot", WAIT = "wait";
+    private static final ResourceLocation ENGINE = id("aether_phase_engine"), FIELD = id("aether_phase_time_field");
+    private static final String[] CHIPS = {"graft", "graft_resonant", "graft_axiom"};
+    private static final CountingStand[] MARKERS = new CountingStand[3];
+    private static UUID localId, ownerId;
+    private static int ticks, step, age, nextStep, trial;
+    private static boolean done;
+    private static CompletableFuture<String> pending;
+    private static Map<String, Integer> beforeInventory;
+    private static Sampling sampling;
 
-    private AetherPhaseAutoShot() {}
+    private AetherPhaseAutoShot() {
+    }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
-        if (!ENABLED || done) {
-            return;
-        }
+    public static void tick(ClientTickEvent.Post event) {
+        if (!ENABLED || done) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) {
-            return;
+        if (++ticks > 2400) { fail(mc, "阶段超时 " + step); return; }
+        if (mc.player == null || mc.level == null || mc.gameMode == null) {
+            AutoShotSupport.confirmProceedButton(mc); return;
         }
-        ticks++;
-        if (!granted && ticks == 20) {
-            // 命令反馈会把聊天框刷满,盖掉半个画面——截图验收前先关掉。
-            mc.player.connection.sendCommand("gamerule sendCommandFeedback false");
-            // 先清空全部旧改造,避免重跑测试时因 maxInstallCount=1 达到安装上限。
-            mc.player.connection.sendCommand("arsenal clear "
-                    + mc.player.getGameProfile().getName());
-            mc.player.connection.sendCommand("arsenal grant "
-                    + mc.player.getGameProfile().getName() + " " + ENGINE);
-            mc.player.connection.sendCommand("arsenal grant "
-                    + mc.player.getGameProfile().getName() + " " + FIELD);
-            // 动力链验收:装上电容转化器,时间场才有电可吃(它现在挂在链末,不再直连引擎)。
-            for (String conv : CONVERTERS) {
-                mc.player.connection.sendCommand("arsenal grant "
-                        + mc.player.getGameProfile().getName() + " " + conv);
+        age++;
+        mc.getToasts().clear();
+        if (mc.screen != null) mc.setScreen(null);
+        try {
+            if (pending != null) {
+                if (!pending.isDone()) return;
+                String result = pending.join(); pending = null;
+                if (WAIT.equals(result)) return;
+                if (result != null) { fail(mc, result); return; }
+                move(nextStep); return;
             }
-            for (String t : TERMINALS) {
-                mc.player.connection.sendCommand("arsenal grant "
-                        + mc.player.getGameProfile().getName() + " " + t);
+            switch (step) {
+                case 0 -> {
+                    require("natural_reference_frame", System.getProperty("arsenalgraft.aetherPhaseForceFrame", "").isBlank(),
+                            "不强制参考系，不补穹顶、钟盘或残影");
+                    mc.options.hideGui = true;
+                    mc.options.setCameraType(CameraType.FIRST_PERSON);
+                    mc.options.fov().set(70);
+                    schedule(mc, AetherPhaseAutoShot::prepare, 1);
+                }
+                case 1 -> schedule(mc, player -> finishSampling(false, false), 2);
+                case 2 -> {
+                    if (trial == 0 && age == 1) AutoShotSupport.grab(mc, PREFIX, "aether_baseline");
+                    schedule(mc, AetherPhaseAutoShot::issueMaterials, 3);
+                }
+                case 3 -> {
+                    if (age < 10) return;
+                    PacketDistributor.sendToServer(ModificationActionPacket.install(ENGINE));
+                    move(4);
+                }
+                case 4 -> {
+                    if (age < 20) return;
+                    schedule(mc, AetherPhaseAutoShot::verifyInstallation, trial < 2 ? 2 : 5);
+                }
+                case 5 -> schedule(mc, player -> {
+                    activateChain(player, false);
+                    ownerId = player.getUUID();
+                    return null;
+                }, 6);
+                case 6 -> {
+                    if (age < 80 || AetherPhaseClientField.localFrame().frame() != AetherPhaseClientField.Frame.OBSERVER) return;
+                    require("observer_frame", AetherPhaseClientField.localFrame().active(), AetherPhaseClientField.localFrame().toString());
+                    AetherPhasePerceptionProbe.begin(MARKERS[0].getId());
+                    schedule(mc, player -> { sampling = new Sampling(); return null; }, 7);
+                }
+                case 7 -> schedule(mc, player -> finishSampling(true, false), 8);
+                case 8 -> {
+                    verifyPerception(false);
+                    AutoShotSupport.grab(mc, PREFIX, "aether_observer_active");
+                    var field = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications()
+                            .stream().filter(mod -> FIELD.equals(mod.getTemplateId())).findFirst().orElseThrow();
+                    PacketDistributor.sendToServer(ModificationActionPacket.toggle(field.getId()));
+                    move(9);
+                }
+                case 9 -> {
+                    if (age < 100) return;
+                    verifyRecovery(mc, "observer");
+                    AutoShotSupport.grab(mc, PREFIX, "aether_observer_recovered");
+                    schedule(mc, player -> {
+                        player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).clearAllModifications(player);
+                        ServerPlayer owner = ValidationDuelFixture.spawn(player, "ReviewTime", """
+                                {"id":"review_time", "templates":[], "mainHand":"minecraft:clock", "chipMode":"MANUAL"}
+                                """);
+                        owner.teleportTo(player.serverLevel(), 0, 240, 2, 180, 0);
+                        owner.setNoGravity(true);
+                        activateChain(owner, true);
+                        ownerId = owner.getUUID();
+                        return null;
+                    }, 10);
+                }
+                case 10 -> {
+                    if (age < 80 || AetherPhaseClientField.localFrame().frame() != AetherPhaseClientField.Frame.SUBJECT) return;
+                    require("subject_frame", AetherPhaseClientField.localFrame().active(), AetherPhaseClientField.localFrame().toString());
+                    AetherPhasePerceptionProbe.begin(MARKERS[2].getId());
+                    schedule(mc, player -> { sampling = new Sampling(); return null; }, 11);
+                }
+                case 11 -> schedule(mc, player -> finishSampling(true, true), 12);
+                case 12 -> {
+                    verifyPerception(true);
+                    AutoShotSupport.grab(mc, PREFIX, "aether_subject_active");
+                    schedule(mc, player -> {
+                        ServerPlayer owner = player.server.getPlayerList().getPlayer(ownerId);
+                        owner.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).clearAllModifications(owner);
+                        return null;
+                    }, 13);
+                }
+                case 13 -> {
+                    if (age < 100) return;
+                    verifyRecovery(mc, "subject");
+                    AutoShotSupport.grab(mc, PREFIX, "aether_subject_recovered");
+                    AutoShotSupport.complete(mc, PREFIX,
+                            "三品级真实 C2S 安装扣料；三次200服务端tick计数与动量保护；自然双参考系、实际动画时钟/FOV/雾距/停用恢复。单真实客户端+集成服bot，动力链Lv4为明确夹具，不代表真实双客户端或所有动画类型");
+                    done = true; mc.execute(mc::stop);
+                }
+                default -> throw new IllegalStateException("未知阶段 " + step);
             }
-            // 把引擎升到 Lv4:低等级供不满整条链,截图会拍到降效后的领域。
-            for (int i = 0; i < 3; i++) {
-                mc.player.connection.sendCommand("arsenal upgrade "
-                        + mc.player.getGameProfile().getName() + " " + ENGINE);
+        } catch (RuntimeException error) { fail(mc, error.toString()); }
+    }
+
+    private static String prepare(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        level.setDayTime(6000);
+        level.setWeatherParameters(0, 0, false, false);
+        level.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, player.server);
+        level.getGameRules().getRule(GameRules.RULE_NATURAL_REGENERATION).set(false, player.server);
+        for (BlockPos pos : BlockPos.betweenClosed(-10, 239, -5, 10, 239, 16)) {
+            level.setBlock(pos, Blocks.SMOOTH_STONE.defaultBlockState(), 2);
+        }
+        player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).clearAllModifications(player);
+        player.getInventory().clearContent();
+        player.removeAllEffects();
+        player.setGameMode(GameType.SURVIVAL);
+        player.setInvulnerable(true);
+        player.teleportTo(level, 0, 240, 0, 0, 0);
+        localId = ownerId = player.getUUID();
+        double[][] positions = {{1.5, 2}, {-1.5, 6}, {1.5, 11}};
+        for (int i = 0; i < 3; i++) {
+            CountingStand marker = new CountingStand(level);
+            marker.moveTo(positions[i][0], 240, positions[i][1], 180, 0);
+            marker.setCustomName(Component.literal(new String[]{"近场计时", "边缘计时", "场外计时"}[i]));
+            marker.setCustomNameVisible(true);
+            marker.setShowArms(true);
+            marker.setNoGravity(true);
+            marker.setInvulnerable(true);
+            marker.setItemSlot(EquipmentSlot.CHEST, new ItemStack(new net.minecraft.world.item.Item[]{
+                    Items.DIAMOND_CHESTPLATE, Items.GOLDEN_CHESTPLATE, Items.IRON_CHESTPLATE}[i]));
+            marker.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CLOCK));
+            marker.setDeltaMovement(0.12, 0.06, 0.03);
+            level.addFreshEntity(marker);
+            MARKERS[i] = marker;
+        }
+        sampling = new Sampling();
+        return null;
+    }
+
+    private static String issueMaterials(ServerPlayer player) {
+        var template = ModificationRegistry.getTemplate(ENGINE);
+        player.getInventory().clearContent();
+        player.getInventory().add(new ItemStack(BuiltInRegistries.ITEM.get(id(CHIPS[trial])), template.getChipCost() + 2));
+        for (var requirement : template.getRequirements()) {
+            player.getInventory().add(new ItemStack(BuiltInRegistries.ITEM.get(requirement.itemId()), requirement.count() + 1));
+        }
+        player.inventoryMenu.broadcastChanges();
+        beforeInventory = inventory(player);
+        return null;
+    }
+
+    private static String verifyInstallation(ServerPlayer player) {
+        boolean installed = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications()
+                .stream().anyMatch(mod -> ENGINE.equals(mod.getTemplateId()));
+        Map<String, Integer> after = inventory(player);
+        if (trial < 2) {
+            require(CHIPS[trial] + "_rejected_without_cost", !installed && beforeInventory.equals(after),
+                    "终局引擎拒绝低品级，材料不变 " + after);
+        } else {
+            Map<String, Integer> expected = new LinkedHashMap<>(beforeInventory);
+            var template = ModificationRegistry.getTemplate(ENGINE);
+            expected.compute(id(CHIPS[trial]).toString(), (key, count) -> count - template.getChipCost());
+            for (var requirement : template.getRequirements()) {
+                expected.compute(requirement.itemId().toString(), (key, count) -> count - requirement.count());
             }
-            granted = true;
-            ArsenalGraft.LOGGER.info("[aetherPhaseAutoShot] uninstall old + granted engine & field");
+            require("axiom_installed_exact_cost", installed && expected.equals(after), "实际余量 " + after);
         }
-        if (granted && !summoned && ticks == 60) {
-            // 先清出空旷平台,让时间场和测试实体不被树/地形遮挡。
-            // 平台要盖过整个领域直径(半径 8),否则赤道环大半埋在草地/树下被深度剔除。
-            sendFill(mc, "~-11 ~ ~-11 ~11 ~4 ~11 air");
-            sendFill(mc, "~-11 ~-1 ~-11 ~11 ~-1 ~11 stone");
-            // 残影是本效果的核心读点,而残影需要速度向量——所以这里必须有真正在动的实体。
-            // 带 AI 的僵尸会朝玩家走(持续位移),抛物飞行的掉落物给出明确的方向与速率,
-            // 另留一只 NoAI 僵尸用于对照"静止实体只画钉住标记、不画残影"这条分支。
-            mc.player.connection.sendCommand("summon minecraft:zombie ^2 ^ ^6 "
-                    + "{Invulnerable:1b,PersistenceRequired:1b}");
-            mc.player.connection.sendCommand("summon minecraft:zombie ^-2 ^ ^6 "
-                    + "{NoAI:1b,Invulnerable:1b}");
-            summoned = true;
-            ArsenalGraft.LOGGER.info("[aetherPhaseAutoShot] summoned moving + static test entities");
-        }
-        // 品级门槛验收:给基础芯片,然后尝试装一个 late 改造——应当被拒绝并提示需要共鸣芯片;
-        // 再给共鸣芯片重试,应当成功。这条只看日志,不截图。
-        if (granted && ticks == 100) {
-            String p = mc.player.getGameProfile().getName();
-            mc.player.connection.sendCommand("gamerule sendCommandFeedback true");
-            mc.player.connection.sendCommand("give " + p + " arsenalgraft:graft 16");
-            mc.player.connection.sendCommand("give " + p + " arsenalgraft:graft_resonant 8");
-            mc.player.connection.sendCommand("give " + p + " arsenalgraft:graft_axiom 4");
-            mc.player.connection.sendCommand("gamerule sendCommandFeedback false");
-            ArsenalGraft.LOGGER.info("[graftTier] gave all three chip tiers");
-        }
-        // 持续抛出掉落物,保证每次截图时场内都有正在飞行的实体可画残影。
-        if (summoned && !done && ticks % 15 == 0) {
-            mc.player.connection.sendCommand("summon minecraft:item ^ ^1 ^3 "
-                    + "{Motion:[0.35,0.32,0.0],Item:{id:\"minecraft:gold_ingot\",Count:8b}}");
-        }
-        // 转向与快门必须分开:Screenshot.grab 抓的是主渲染目标里<b>已经渲染好</b>的那一帧,
-        // 而它是在本 tick 的 setXRot/setYRot 生效之前渲染的。同 tick 转向+截图会导致
-        // 每张图都拍到上一个机位(第二轮验收里"俯视"那张实际拍的是侧视)。
-        // 这里统一提前 5 tick 转向,留足一帧以上的余量。
-        aim(mc, 155, 0, 0);
-        if (granted && ticks == 160) {
-            grab(mc, "aether_phase_" + frameTag() + "_front");
-        }
-        aim(mc, 215, 90, 0);
-        if (granted && ticks == 220) {
-            grab(mc, "aether_phase_" + frameTag() + "_side");
-        }
-        // 俯视:钟盘画在玩家脚下,只有低头才拍得到。MC 里 XRot 为正表示向下看。
-        aim(mc, 275, 0, 40);
-        if (granted && ticks == 280) {
-            grab(mc, "aether_phase_" + frameTag() + "_dial");
-        }
-        // 仰视:看穹顶顶部收口与经线弧。
-        aim(mc, 335, 0, -35);
-        if (granted && ticks == 340) {
-            grab(mc, "aether_phase_" + frameTag() + "_dome");
-            done = true;
-            mc.execute(mc::stop);
-        }
-        if (ticks > 600) {
-            ArsenalGraft.LOGGER.warn("[aetherPhaseAutoShot] timed out");
-            done = true;
-            mc.execute(mc::stop);
-        }
+        trial++;
+        return null;
     }
 
-    /** 截图名里带上参考系,避免 observer/subject 两轮验收互相覆盖。 */
-    private static String frameTag() {
-        String forced = System.getProperty("arsenalgraft.aetherPhaseForceFrame", "").trim();
-        return forced.isEmpty() ? "observer" : forced.toLowerCase();
+    private static void activateChain(ServerPlayer player, boolean grantEngine) {
+        if (grantEngine) ModificationRegistry.grantModification(player, ENGINE);
+        InstalledModification engine = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications()
+                .stream().filter(mod -> ENGINE.equals(mod.getTemplateId())).findFirst().orElseThrow();
+        engine.setLevel(4);
+        require("capacitor_fixture", ModificationRegistry.grantModification(player, id("arc_capacitor_bank")) != null,
+                "明示夹具：Lv4引擎、电容转化器；场强仍取真实功率输出");
+        require("field_fixture", ModificationRegistry.grantModification(player, FIELD) != null, "领域走正常安装生命周期");
+        PlayerDataSyncHandler.syncModificationData(player, "以太相隔离验收");
     }
 
-    /** 在指定 tick 摆好机位;截图统一在其后若干 tick 触发,见调用处的说明。 */
-    private static void aim(Minecraft mc, int atTick, float yaw, float pitch) {
-        if (granted && ticks == atTick) {
-            mc.player.setYRot(yaw);
-            mc.player.setXRot(pitch);
+    @SubscribeEvent
+    public static void serverPre(ServerTickEvent.Pre event) {
+        if (!ENABLED || done || sampling == null || sampling.ticks >= 200) return;
+        for (int i = 0; i < MARKERS.length; i++) sampling.expected[i] += AetherPhaseTimeFieldRuntime.timeScaleFor(MARKERS[i]);
+        ServerPlayer owner = event.getServer().getPlayerList().getPlayer(ownerId);
+        ServerPlayer local = event.getServer().getPlayerList().getPlayer(localId);
+        sampling.ownerScale += AetherPhaseTimeFieldRuntime.timeScaleFor(owner);
+        sampling.localScale += AetherPhaseTimeFieldRuntime.timeScaleFor(local);
+        sampling.ticks++;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void serverPost(ServerTickEvent.Post event) {
+        if (!ENABLED || sampling == null || sampling.finished || sampling.ticks < 200) return;
+        for (int i = 0; i < MARKERS.length; i++) sampling.actual[i] = MARKERS[i].steps - sampling.started[i];
+        sampling.finished = true;
+    }
+
+    private static String finishSampling(boolean active, boolean subject) {
+        if (sampling == null || !sampling.finished) return WAIT;
+        String stage = active ? subject ? "subject" : "observer" : "baseline";
+        for (int i = 0; i < MARKERS.length; i++) {
+            require(stage + "_ticks_" + i, Math.abs(sampling.actual[i] - sampling.expected[i]) <= 6,
+                    "200世界tick：actual=" + sampling.actual[i] + ", expected=" + sampling.expected[i]);
+            require(stage + "_momentum_" + i, MARKERS[i].getDeltaMovement().distanceTo(new Vec3(0.12, 0.06, 0.03)) < 1e-10,
+                    "跳tick不得再次缩放动量 " + MARKERS[i].getDeltaMovement());
         }
+        require(stage + "_owner_exempt", sampling.ownerScale == 200, "领域主人自己的推进倍率=1");
+        if (active) require(stage + "_spatial_gradient", sampling.actual[0] < sampling.actual[1]
+                        && sampling.actual[1] < sampling.actual[2] && sampling.actual[2] == 200,
+                "近场/边缘/外部真实推进=" + Arrays.toString(sampling.actual));
+        if (subject) require("subject_server_slowed", sampling.localScale < 160, "本地玩家真实服务端平均倍率=" + sampling.localScale / 200);
+        return null;
     }
 
-    private static void grab(Minecraft mc, String name) {
-        RenderTarget target = mc.getMainRenderTarget();
-        Screenshot.grab(mc.gameDirectory, name + ".png", target,
-                msg -> ArsenalGraft.LOGGER.info("[aetherPhaseAutoShot] {}", msg.getString()));
-        ArsenalGraft.LOGGER.info("[aetherPhaseAutoShot] grabbed {}", name);
+    private static void verifyPerception(boolean subject) {
+        String stage = subject ? "subject" : "observer";
+        require(stage + "_animation_clock", AetherPhasePerceptionProbe.clockMatches(subject), AetherPhasePerceptionProbe.describe());
+        require(stage + "_fov_fog", AetherPhasePerceptionProbe.fogCanceled
+                        && (subject ? AetherPhasePerceptionProbe.fovRatio > 1.02 && AetherPhasePerceptionProbe.fogRatio < 0.96
+                        : AetherPhasePerceptionProbe.fovRatio < 0.98 && AetherPhasePerceptionProbe.fogRatio > 1.05),
+                AetherPhasePerceptionProbe.describe());
     }
 
-    private static void sendFill(Minecraft mc, String relativeCoords) {
-        mc.player.connection.sendCommand("fill " + relativeCoords + " replace");
+    private static void verifyRecovery(Minecraft mc, String stage) {
+        require(stage + "_recovery", AetherPhaseClientField.localFrame().frame() == AetherPhaseClientField.Frame.NONE
+                        && Math.abs(AetherPhaseViewEffects.smoothedSigned()) < 0.002
+                        && Math.abs(AetherPhasePerceptionProbe.fovRatio - 1) < 0.002
+                        && Math.abs(AetherPhasePerceptionProbe.fogRatio - 1) < 0.002
+                        && AetherPhaseRenderClock.renderScaleFor(mc.level.getEntity(MARKERS[0].getId())) == 1,
+                "停用后场状态、动画倍率、FOV和雾距全部回到基线；" + AetherPhasePerceptionProbe.describe());
+    }
+
+    private static Map<String, Integer> inventory(ServerPlayer player) {
+        Map<String, Integer> result = new LinkedHashMap<>();
+        for (ItemStack stack : player.getInventory().items) if (!stack.isEmpty()) {
+            result.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), stack.getCount(), Integer::sum);
+        }
+        return result;
+    }
+
+    private static void schedule(Minecraft mc, Function<ServerPlayer, String> task, int after) {
+        nextStep = after;
+        pending = AutoShotSupport.runOnServer(mc, task);
+    }
+
+    private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, path); }
+    private static void move(int target) { step = target; age = 0; }
+    private static void require(String name, boolean passed, String detail) {
+        AutoShotSupport.check(PREFIX, name, passed, detail);
+        if (!passed) throw new IllegalStateException(name + ": " + detail);
+    }
+    private static void fail(Minecraft mc, String reason) {
+        done = true;
+        AutoShotSupport.fail(mc, PREFIX, reason, () -> mc.execute(mc::stop));
+    }
+
+    private static final class Sampling {
+        final long[] started = Arrays.stream(MARKERS).mapToLong(marker -> marker.steps).toArray();
+        final long[] actual = new long[3];
+        final double[] expected = new double[3];
+        double ownerScale, localScale;
+        int ticks;
+        boolean finished;
+    }
+
+    private static final class CountingStand extends ArmorStand {
+        long steps;
+
+        CountingStand(ServerLevel level) { super(EntityType.ARMOR_STAND, level); }
+
+        @Override
+        public void tick() {
+            steps++;
+            setYRot((steps * 4) % 360);
+            setYBodyRot(getYRot());
+            setRightArmPose(new Rotations((float) Math.sin(steps * 0.1) * 65, 0, 0));
+        }
     }
 }

@@ -2,6 +2,7 @@ package com.arsenalgraft.client.gui.panel;
 
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
+import com.arsenalgraft.client.gui.ClientTextUtil;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import com.arsenalgraft.client.rift.ClientRiftRitualState;
 import com.arsenalgraft.client.rift.RiftPalette;
@@ -24,6 +25,8 @@ import java.util.List;
 
 /** Terminal page for the rift warding ritual. */
 public class RiftPanel extends ArsenalPanel {
+    private int scroll;
+    private int contentHeight;
     public RiftPanel(ArsenalTerminalScreen screen) {
         super(screen);
     }
@@ -95,14 +98,27 @@ public class RiftPanel extends ArsenalPanel {
 
         int rightX = RiftPanelLayout.rightColumnX(x);
         int rightW = RiftPanelLayout.rightColumnW(w);
-        int statusEnd = drawStatusStack(g, state, x + 8, y + 8, RiftPanelLayout.STATUS_COLUMN_W);
-        drawBars(g, state, rightX, y + 8, rightW);
-        drawHostsAndWarnings(g, state, rightX, RiftPanelLayout.hostCardY(y), rightW);
-        drawBlueprint(g, state, x + 8, statusEnd + 4, RiftPanelLayout.STATUS_COLUMN_W);
+        int viewportH = RiftPanelLayout.viewportHeight(y, h, screen.footerY());
+        int top = y - scroll;
+        g.enableScissor(x + 1, y + 1, x + w - 5, y + viewportH);
+        int statusEnd = drawStatusStack(g, state, x + 8, top + 8, RiftPanelLayout.STATUS_COLUMN_W);
+        drawBars(g, state, rightX, top + 8, rightW);
+        drawHostsAndWarnings(g, state, rightX, RiftPanelLayout.hostCardY(top), rightW);
+        contentHeight = drawBlueprint(g, state, x + 8, statusEnd + 4, RiftPanelLayout.STATUS_COLUMN_W) - top + 6;
+        g.disableScissor();
+        ArsenalScreenStyle.drawScrollbar(g, x + w - 4, y + 2, viewportH - 4, scroll, contentHeight);
     }
 
-    /** 据点布置蓝图:单列 6 行(左侧列 150px),列出每类外设坐标与已放/缺,不压底部按钮。 */
-    private void drawBlueprint(GuiGraphics g, RiftRitualVisualState state, int bx, int by, int bw) {
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        int viewportH = RiftPanelLayout.viewportHeight(y, h, screen.footerY());
+        if (mouseX < x || mouseX >= x + w || mouseY < y || mouseY >= y + viewportH) return false;
+        scroll = net.minecraft.util.Mth.clamp(scroll - (int) (scrollY * 18), 0, Math.max(0, contentHeight - viewportH));
+        return true;
+    }
+
+    /** 六类外设坐标按实际字体换行；返回最终内容底边供滚动预算使用。 */
+    private int drawBlueprint(GuiGraphics g, RiftRitualVisualState state, int bx, int by, int bw) {
         RiftRitualStructure structure = state.structure();
         g.drawString(font, Component.translatable("gui.arsenalgraft.rift_blueprint"),
                 bx, by, ArsenalScreenStyle.ACCENT, false);
@@ -117,15 +133,18 @@ public class RiftPanel extends ArsenalPanel {
                 offsetsRel(RiftRitualStructureScanner.HOST_DEPLOYMENT_OFFSETS), structure.hostDeploymentNodes(), 2);
         cy = drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_maintenance",
                 pos(RiftRitualStructureScanner.MAINTENANCE_OFFSETS[0]), structure.maintenanceNodes(), 1);
-        drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_stabilizer",
+        return drawBlueprintLine(g, bx, cy, bw, "gui.arsenalgraft.rift_blueprint_stabilizer",
                 pos(RiftRitualStructureScanner.STABILIZER_OFFSETS[0]), structure.stabilizerNodes(), 1);
     }
 
     private int drawBlueprintLine(GuiGraphics g, int bx, int by, int bw, String key,
                                   String relPos, int have, int need) {
         int color = have >= need ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER;
-        g.drawString(font, blueprintLine(key, relPos, have, need), bx, by, color, false);
-        return by + 10;
+        for (var line : font.split(Component.literal(blueprintLine(key, relPos, have, need)), bw)) {
+            g.drawString(font, line, bx, by, color, false);
+            by += 10;
+        }
+        return by;
     }
 
     private String blueprintLine(String key, String relPos, int have, int need) {
@@ -262,7 +281,8 @@ public class RiftPanel extends ArsenalPanel {
     }
 
     private void line(GuiGraphics g, int x, int y, String key, Component value, int color) {
-        g.drawString(font, Component.translatable(key, value), x, y, color, false);
+        g.drawString(font, ClientTextUtil.trimToWidth(font, Component.translatable(key, value).getString(),
+                RiftPanelLayout.STATUS_COLUMN_W), x, y, color, false);
     }
 
     private int phaseColor(RiftRitualPhase phase, int fallback) {
