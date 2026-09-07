@@ -23,6 +23,12 @@ const T = 0x00000000; // 透明
 const MECH = { body: 0xff5f6362, energy: 0xffd36b2f, accent: 0xffd8b45a, deep: 0xff2a2d2e };
 const MAGIC = { body: 0xff8f6ee8, energy: 0xffd8dcff, accent: 0xff5d7dff, deep: 0xff241c3a };
 const BIO = { body: 0xff7b2633, energy: 0xffb86a70, accent: 0xff76b06a, deep: 0xff2b1218 };
+// 材质亮面只覆盖受光边缘，保留路线主色与深色腔体。
+const MECH_LIT = 0xff868b89;
+const STEEL = 0xffa9b5b0;
+const MAGIC_LIT = 0xffbba0f2;
+const BIO_LIT = 0xffd99a9a;
+const BONE = 0xffddd0b5;
 const GHOST_PINK = 0x96b86a70; // 幻握:低 α 肉粉
 const GHOST_DEEP = 0x962b1218;
 
@@ -75,75 +81,113 @@ function main() {
 
 // 强化手臂:单条 L 形拳臂,肩甲在左上,拳头在右下(actuator 斜肢)
 function drawReinforcedArm(g) {
-  fillRect(g, 2, 2, 5, 4, MECH.body);        // 肩甲
-  fillRect(g, 2, 2, 5, 1, MECH.accent);      // 肩甲金边
-  px(g, 3, 4, MECH.deep);                    // 铆钉
-  fillRect(g, 4, 5, 3, 3, MECH.body);        // 大臂
-  fillRect(g, 6, 7, 3, 3, MECH.body);        // 小臂
-  px(g, 7, 8, MECH.energy);                  // 肘部能量点
-  fillRect(g, 9, 9, 5, 5, MECH.body);        // 拳头
-  px(g, 10, 9, MECH.deep);                   // 指缝
-  px(g, 12, 9, MECH.deep);
-  fillRect(g, 9, 11, 2, 1, MECH.deep);       // 拇指缝
-  fillRect(g, 10, 13, 4, 1, MECH.deep);      // 底部阴影
-  px(g, 8, 8, MECH.accent);                  // 腕部金环
+  fillRect(g, 2, 2, 5, 4, MECH.body);
+  fillRect(g, 2, 2, 5, 1, MECH_LIT);
+  fillRect(g, 2, 3, 1, 2, STEEL);
+  fillRect(g, 3, 5, 4, 1, MECH.deep);
+  px(g, 5, 3, MECH.accent);
+  fillRect(g, 4, 6, 3, 3, MECH.body);
+  fillRect(g, 4, 6, 1, 2, MECH_LIT);
+  fillRect(g, 6, 7, 3, 3, MECH.deep);
+  px(g, 6, 7, MECH.accent);
+  px(g, 7, 8, MECH.energy);
+  fillRect(g, 8, 8, 3, 3, MECH.body);
+  fillRect(g, 8, 8, 3, 1, MECH_LIT);
+  fillRect(g, 9, 10, 5, 4, MECH.body);
+  fillRect(g, 10, 9, 4, 1, MECH_LIT);
+  fillRect(g, 9, 10, 1, 2, STEEL);
+  fillRect(g, 13, 10, 1, 4, MECH.deep);
+  fillRect(g, 10, 13, 3, 1, MECH.deep);
+  px(g, 11, 10, MECH.deep);
+  px(g, 12, 10, MECH_LIT);
+  fillRect(g, 10, 12, 2, 1, MECH.deep);
 }
 
 // 战斗臂:两道平行斜臂(双持),各带钩爪(actuator)
 function drawMechanicalArm(g) {
-  for (let i = 0; i < 4; i++) fillRect(g, 6 + i * 2, 1 + i * 2, 2, 2, MECH.body); // 上臂链
-  fillRect(g, 13, 9, 2, 1, MECH.body);       // 上爪
-  px(g, 14, 10, MECH.body);
-  px(g, 12, 10, MECH.body);                  // 爪齿(张开)
-  px(g, 13, 8, MECH.energy);                 // 上臂能量点
-  px(g, 6, 1, MECH.accent);                  // 肩关节金点
-  for (let i = 0; i < 4; i++) fillRect(g, 1 + i * 2, 4 + i * 2, 2, 2, MECH.body); // 下臂链
-  fillRect(g, 8, 12, 2, 1, MECH.body);       // 下爪
-  px(g, 9, 13, MECH.body);
-  px(g, 7, 13, MECH.body);                   // 爪齿(张开)
-  px(g, 8, 11, MECH.energy);                 // 下臂能量点
-  px(g, 1, 4, MECH.accent);                  // 肩关节金点
+  // 两条独立的关节链保留间隙；亮面沿左上缘连续，爪尖保持张开。
+  for (const [sx, sy] of [[6, 1], [1, 4]]) {
+    for (let i = 0; i < 4; i++) {
+      const x = sx + i * 2, y = sy + i * 2;
+      fillRect(g, x, y, 2, 2, MECH.body);
+      px(g, x, y, MECH_LIT);
+      px(g, x + 1, y + 1, MECH.deep);
+    }
+    px(g, sx, sy, STEEL);
+    px(g, sx + 2, sy + 2, MECH.accent);
+    px(g, sx + 5, sy + 5, MECH.energy);
+    fillRect(g, sx + 7, sy + 8, 2, 1, MECH_LIT);
+    px(g, sx + 8, sy + 9, MECH.body);
+    px(g, sx + 6, sy + 9, MECH_LIT);
+    px(g, sx + 7, sy + 7, MECH.body);
+  }
 }
 
 // 盾牌握持臂:右上斜臂 + 左下小盾(actuator)
 function drawShieldArm(g) {
-  fillRect(g, 11, 1, 3, 3, MECH.body);       // 肩
-  fillRect(g, 9, 3, 3, 3, MECH.body);        // 臂
+  fillRect(g, 11, 1, 3, 3, MECH.body);
+  fillRect(g, 11, 1, 3, 1, MECH_LIT);
+  px(g, 12, 2, MECH.accent);
+  fillRect(g, 9, 3, 3, 3, MECH.deep);
+  px(g, 10, 3, STEEL);
   fillRect(g, 8, 5, 3, 3, MECH.body);
-  px(g, 12, 2, MECH.accent);                 // 肩金点
-  // 盾(前景)
-  fillRect(g, 3, 6, 8, 6, MECH.body);        // 盾身
-  fillRect(g, 4, 12, 6, 2, MECH.body);       // 收窄
-  fillRect(g, 5, 14, 4, 1, MECH.body);       // 盾尖 — y14,描边落在 15
-  fillRect(g, 3, 6, 8, 1, MECH.accent);      // 盾沿金边
-  fillRect(g, 10, 7, 1, 5, MECH.deep);       // 右缘阴影
-  fillRect(g, 6, 9, 2, 1, MECH.energy);      // 盾心能量铆钉
+  fillRect(g, 8, 5, 2, 1, MECH_LIT);
+  fillRect(g, 3, 6, 8, 6, MECH.body);
+  fillRect(g, 4, 12, 6, 1, MECH.body);
+  fillRect(g, 5, 13, 4, 1, MECH.deep);
+  fillRect(g, 6, 14, 2, 1, MECH.deep);
+  fillRect(g, 3, 6, 8, 1, MECH.accent);
+  fillRect(g, 3, 7, 1, 4, MECH_LIT);
+  fillRect(g, 4, 7, 2, 4, MECH_LIT);
+  fillRect(g, 6, 7, 1, 6, STEEL);
+  fillRect(g, 7, 7, 1, 6, MECH.body);
+  fillRect(g, 10, 7, 1, 5, MECH.deep);
+  px(g, 4, 7, STEEL);
+  px(g, 9, 7, MECH.deep);
+  fillRect(g, 6, 9, 2, 2, MECH.deep);
+  px(g, 6, 9, MECH.accent);
+  px(g, 7, 10, MECH.energy);
 }
 
 // 液压粉碎肢:宽锤头 + 收窄液压杆(converter 漏斗) + 地裂
 function drawHydraulicPulverizer(g) {
-  fillRect(g, 3, 2, 10, 4, MECH.body);       // 锤头
-  fillRect(g, 3, 6, 10, 1, MECH.deep);       // 打击面
-  px(g, 4, 3, MECH.accent);                  // 螺栓
-  px(g, 11, 3, MECH.accent);
-  fillRect(g, 6, 7, 4, 2, MECH.deep);        // 液压环
-  fillRect(g, 7, 8, 2, 1, MECH.energy);      // 液压亮橙
-  fillRect(g, 7, 9, 2, 3, MECH.body);        // 冲杆(变窄=漏斗)
-  fillRect(g, 4, 13, 8, 1, MECH.deep);       // 被砸地面
-  px(g, 5, 12, MECH.body);                   // 飞溅碎屑
-  px(g, 10, 12, MECH.body);
+  fillRect(g, 3, 2, 10, 5, MECH.deep);
+  fillRect(g, 3, 2, 10, 3, MECH.body);
+  fillRect(g, 3, 2, 9, 1, MECH_LIT);
+  fillRect(g, 3, 3, 1, 2, STEEL);
+  fillRect(g, 12, 3, 1, 3, MECH.deep);
+  fillRect(g, 4, 5, 8, 1, MECH_LIT);
+  px(g, 5, 3, MECH.accent);
+  px(g, 10, 3, MECH.accent);
+  fillRect(g, 6, 7, 4, 2, MECH.body);
+  fillRect(g, 6, 7, 4, 1, MECH.energy);
+  fillRect(g, 7, 9, 2, 3, MECH.body);
+  fillRect(g, 7, 9, 1, 3, STEEL);
+  fillRect(g, 4, 13, 8, 1, MECH.deep);
+  fillRect(g, 6, 13, 3, 1, MECH.body);
+  px(g, 3, 11, MECH_LIT);
+  px(g, 5, 12, MECH.body);
+  px(g, 11, 11, MECH.accent);
+  px(g, 12, 13, MECH.body);
 }
 
 // 战斗直觉:方芯片 + 金色准星刻线 + 橙色核心
 function drawCombatIntelligence(g) {
-  fillRect(g, 4, 4, 8, 8, MECH.body);        // 芯片
-  fillRect(g, 6, 6, 4, 4, MECH.deep);        // 内窗
-  fillRect(g, 7, 7, 2, 2, MECH.energy);      // 目标核心(橙)
-  px(g, 5, 5, MECH.deep); px(g, 10, 5, MECH.deep); // 角螺丝
-  px(g, 5, 10, MECH.deep); px(g, 10, 10, MECH.deep);
-  px(g, 3, 6, MECH.body); px(g, 3, 9, MECH.body);  // 侧引脚
-  px(g, 12, 6, MECH.body); px(g, 12, 9, MECH.body);
-  fillRect(g, 7, 2, 2, 1, MECH.accent);      // 准星刻线(金)
+  fillRect(g, 4, 4, 8, 8, MECH.body);
+  fillRect(g, 4, 4, 7, 1, MECH_LIT);
+  fillRect(g, 4, 5, 1, 6, MECH_LIT);
+  fillRect(g, 11, 5, 1, 7, MECH.deep);
+  fillRect(g, 5, 11, 6, 1, MECH.deep);
+  fillRect(g, 6, 6, 4, 4, MECH.deep);
+  fillRect(g, 7, 7, 2, 2, MECH.energy);
+  px(g, 7, 7, MECH.accent);
+  px(g, 5, 5, STEEL);
+  px(g, 10, 10, MECH_LIT);
+  for (const y of [6, 9]) {
+    px(g, 3, y, MECH_LIT);
+    px(g, 12, y, MECH.body);
+  }
+  fillRect(g, 7, 2, 2, 1, MECH.accent);
   fillRect(g, 7, 13, 2, 1, MECH.accent);
   fillRect(g, 2, 7, 1, 2, MECH.accent);
   fillRect(g, 13, 7, 1, 2, MECH.accent);
@@ -151,66 +195,96 @@ function drawCombatIntelligence(g) {
 
 // 脊背散热鳍:竖排高低鳍片 + 稳定基座(governor)
 function drawCoolingModule(g) {
-  fillRect(g, 3, 5, 2, 6, MECH.body);        // 鳍片 x4,高低错落
-  fillRect(g, 6, 2, 2, 9, MECH.body);
-  fillRect(g, 9, 3, 2, 8, MECH.body);
-  fillRect(g, 12, 6, 2, 5, MECH.body);
-  fillRect(g, 6, 2, 2, 1, MECH.accent);      // 最高鳍金顶
-  px(g, 7, 10, MECH.energy);                 // 根部热点
-  px(g, 10, 10, MECH.energy);
-  fillRect(g, 2, 11, 12, 1, MECH.accent);    // 基座金沿
-  fillRect(g, 2, 12, 12, 2, MECH.body);      // 基座
-  px(g, 4, 13, MECH.deep); px(g, 7, 13, MECH.deep); px(g, 10, 13, MECH.deep); // 通风槽
+  for (const [x, top] of [[3, 5], [6, 2], [9, 3], [12, 6]]) {
+    fillRect(g, x, top, 2, 11 - top, MECH.body);
+    fillRect(g, x, top, 1, 10 - top, MECH_LIT);
+    px(g, x, top, STEEL);
+    px(g, x + 1, 10, MECH.energy);
+  }
+  fillRect(g, 2, 11, 12, 1, MECH.accent);
+  fillRect(g, 2, 12, 12, 2, MECH.body);
+  fillRect(g, 2, 12, 1, 2, MECH_LIT);
+  fillRect(g, 3, 13, 11, 1, MECH.deep);
+  for (const x of [4, 7, 10]) px(g, x, 12, MECH.deep);
 }
 
 // 动能蓄压器:罐体+液位(金)+上升箭头(橙)(reservoir)
 function drawKineticReservoir(g) {
-  fillRect(g, 5, 2, 6, 1, MECH.body);        // 罐顶
-  fillRect(g, 4, 3, 8, 10, MECH.body);       // 罐身
-  fillRect(g, 4, 4, 8, 1, MECH.accent);      // 金箍
-  fillRect(g, 5, 5, 6, 7, MECH.deep);        // 观察窗
-  fillRect(g, 5, 9, 6, 3, MECH.accent);      // 蓄能液位(金)
-  px(g, 7, 5, MECH.energy); px(g, 8, 5, MECH.energy); // 箭头尖
-  px(g, 6, 6, MECH.energy); px(g, 9, 6, MECH.energy); // 箭头翼
-  fillRect(g, 7, 6, 2, 3, MECH.energy);      // 箭杆(升压)
-  fillRect(g, 4, 13, 2, 1, MECH.body);       // 罐脚
-  fillRect(g, 10, 13, 2, 1, MECH.body);
+  fillRect(g, 7, 1, 2, 1, MECH.accent);
+  fillRect(g, 5, 2, 6, 1, MECH_LIT);
+  fillRect(g, 4, 3, 8, 10, MECH.body);
+  fillRect(g, 4, 3, 1, 9, MECH_LIT);
+  fillRect(g, 11, 3, 1, 10, MECH.deep);
+  fillRect(g, 4, 4, 8, 1, MECH.accent);
+  px(g, 4, 4, STEEL);
+  fillRect(g, 6, 5, 4, 7, MECH.deep);
+  fillRect(g, 6, 10, 4, 2, MECH.energy);
+  fillRect(g, 6, 10, 4, 1, MECH.accent);
+  fillRect(g, 7, 7, 2, 2, MECH.energy);
+  fillRect(g, 6, 7, 4, 1, MECH.energy);
+  fillRect(g, 7, 6, 2, 1, MECH.accent);
+  fillRect(g, 12, 6, 2, 3, MECH.body);
+  px(g, 12, 6, STEEL);
+  px(g, 12, 7, MECH.accent);
+  fillRect(g, 4, 13, 2, 1, MECH.deep);
+  fillRect(g, 10, 13, 2, 1, MECH.deep);
 }
 
 // 惯性飞轮脊:纵向脊柱 + 大飞轮盘(reservoir 腔体变体)
 function drawInertialFlywheelSpine(g) {
-  fillRect(g, 7, 1, 2, 14, MECH.body);       // 脊柱
-  fillRect(g, 7, 2, 2, 1, MECH.deep);        // 椎节缝
-  fillRect(g, 7, 13, 2, 1, MECH.deep);
-  fillCircle(g, 8, 8, 4, MECH.body);         // 飞轮
-  fillCircle(g, 8, 8, 2, MECH.deep);         // 轮腔
-  px(g, 8, 8, MECH.accent);                  // 金轮毂
-  px(g, 11, 5, MECH.energy);                 // 轮缘火花
-  px(g, 12, 3, MECH.energy);                 // 旋转拖尾
+  fillRect(g, 7, 1, 2, 14, MECH.body);
+  for (const y of [1, 3, 12, 14]) px(g, 7, y, MECH_LIT);
+  fillCircle(g, 8, 8, 4, MECH.body);
+  fillCircle(g, 8, 8, 3, MECH.deep);
+  for (const [x, y] of [[4, 6], [4, 7], [5, 5], [6, 4], [7, 4], [8, 4]]) px(g, x, y, MECH_LIT);
+  px(g, 5, 5, STEEL);
+  drawLine(g, 8, 5, 8, 11, MECH_LIT);
+  drawLine(g, 5, 8, 11, 8, MECH.body);
+  fillRect(g, 7, 7, 3, 3, MECH.body);
+  px(g, 7, 7, MECH.accent);
+  px(g, 8, 8, MECH.energy);
+  px(g, 9, 9, MECH.deep);
+  px(g, 11, 5, MECH.energy);
+  px(g, 12, 3, MECH.accent);
 }
 
 /* ================= magic(紫晶/冷白/蓝紫) ================= */
 
 // 灵视棱镜:菱形环眼 + 菱形瞳(sensor)
 function drawPrismaticEye(g) {
-  fillDiamond(g, 8, 8, 6, MAGIC.body);       // 棱镜环
-  fillDiamond(g, 8, 8, 4, MAGIC.deep);       // 内腔
-  fillDiamond(g, 8, 8, 2, MAGIC.accent);     // 菱瞳(蓝紫)
-  px(g, 8, 8, MAGIC.energy);                 // 瞳心冷白
-  px(g, 7, 7, MAGIC.energy);                 // 高光
-  px(g, 8, 2, MAGIC.accent);                 // 顶棱标记
+  fillDiamond(g, 8, 8, 6, MAGIC.body);
+  fillDiamond(g, 8, 8, 4, MAGIC.deep);
+  drawLine(g, 8, 2, 2, 8, MAGIC_LIT);
+  drawLine(g, 8, 2, 14, 8, MAGIC.accent);
+  drawLine(g, 8, 14, 14, 8, MAGIC.deep);
+  fillDiamond(g, 8, 8, 2, MAGIC.accent);
+  drawLine(g, 8, 6, 6, 8, MAGIC_LIT);
+  px(g, 8, 7, MAGIC.energy);
+  px(g, 8, 8, MAGIC.energy);
+  px(g, 9, 9, MAGIC.body);
+  px(g, 7, 3, MAGIC.energy);
 }
 
 // 回响腔:烧瓶腔体 + 同心声环(reservoir)
 function drawEchoChamber(g) {
-  fillRect(g, 6, 2, 4, 2, MAGIC.body);       // 瓶颈
-  fillRect(g, 6, 2, 4, 1, MAGIC.accent);     // 颈口蓝紫沿
-  fillRect(g, 4, 4, 8, 9, MAGIC.body);       // 腔体
-  px(g, 4, 4, T); px(g, 11, 4, T);           // 圆角
-  px(g, 4, 12, T); px(g, 11, 12, T);
-  fillRect(g, 5, 5, 6, 7, MAGIC.deep);       // 腔内
-  ringCircle(g, 8, 9, 2, MAGIC.accent);      // 声环
-  px(g, 8, 9, MAGIC.energy);                 // 声源冷白
+  fillRect(g, 6, 2, 4, 2, MAGIC.body);
+  fillRect(g, 6, 2, 4, 1, MAGIC_LIT);
+  fillRect(g, 4, 4, 8, 8, MAGIC.body);
+  fillRect(g, 5, 12, 6, 1, MAGIC.deep);
+  px(g, 4, 4, T);
+  px(g, 11, 4, T);
+  fillRect(g, 4, 5, 1, 6, MAGIC_LIT);
+  fillRect(g, 11, 5, 1, 7, MAGIC.deep);
+  fillRect(g, 5, 6, 6, 5, MAGIC.deep);
+  px(g, 5, 4, MAGIC.energy);
+  px(g, 6, 5, MAGIC_LIT);
+  px(g, 6, 8, MAGIC.energy);
+  fillRect(g, 8, 7, 1, 3, MAGIC_LIT);
+  px(g, 7, 6, MAGIC_LIT);
+  px(g, 7, 10, MAGIC.body);
+  fillRect(g, 10, 6, 1, 5, MAGIC.accent);
+  px(g, 9, 5, MAGIC.accent);
+  px(g, 9, 11, MAGIC.accent);
 }
 
 // 奥术导管·改:漏斗形导管 + 符文点(converter)
@@ -278,19 +352,35 @@ function drawNeuralLink(g) {
 
 // 虚相:悬浮摊开魔典(俯视双页)+ 下垂魔线(actuator)
 function drawVoidAspect(g) {
-  fillRect(g, 2, 3, 12, 6, MAGIC.body);      // 书壳
-  fillRect(g, 3, 4, 4, 4, MAGIC.energy);     // 左页(冷白)
-  fillRect(g, 9, 4, 4, 4, MAGIC.energy);     // 右页
-  px(g, 4, 5, MAGIC.accent);                 // 页面符文
+  // 外侧书页上翘、下沿折向书脊，三根魔线从封皮下方垂落。
+  fillRect(g, 2, 3, 5, 6, MAGIC.body);
+  fillRect(g, 9, 3, 5, 6, MAGIC.body);
+  fillRect(g, 3, 2, 3, 1, MAGIC_LIT);
+  fillRect(g, 10, 2, 3, 1, MAGIC.body);
+  fillRect(g, 3, 3, 3, 4, MAGIC.energy);
+  fillRect(g, 6, 4, 1, 4, MAGIC_LIT);
+  fillRect(g, 10, 3, 3, 4, MAGIC_LIT);
+  fillRect(g, 9, 4, 1, 4, MAGIC.body);
+  fillRect(g, 10, 3, 3, 1, MAGIC.energy);
+  fillRect(g, 3, 7, 3, 1, MAGIC_LIT);
+  fillRect(g, 10, 7, 3, 1, MAGIC.body);
+  fillRect(g, 4, 9, 3, 1, MAGIC.accent);
+  fillRect(g, 9, 9, 3, 1, MAGIC.deep);
+  fillRect(g, 6, 10, 4, 1, MAGIC.body);
+  fillRect(g, 7, 4, 2, 6, MAGIC.deep);
+  px(g, 7, 9, MAGIC_LIT);
+  fillRect(g, 3, 5, 2, 1, MAGIC.accent);
+  px(g, 4, 6, MAGIC.body);
+  fillRect(g, 10, 5, 2, 1, MAGIC.deep);
   px(g, 11, 6, MAGIC.accent);
-  px(g, 1, 1, MAGIC.energy);                 // 悬浮微光
+  px(g, 1, 1, MAGIC_LIT);
   px(g, 14, 2, MAGIC.energy);
-  // 下垂魔线三缕,末端光珠
-  px(g, 4, 9, MAGIC.accent); px(g, 4, 10, MAGIC.accent); px(g, 3, 11, MAGIC.accent);
-  px(g, 3, 12, MAGIC.energy);
-  fillRect(g, 8, 9, 1, 4, MAGIC.body);
-  px(g, 8, 13, MAGIC.energy);
-  px(g, 11, 9, MAGIC.accent); px(g, 11, 10, MAGIC.accent); px(g, 12, 11, MAGIC.accent);
+  fillRect(g, 4, 10, 1, 2, MAGIC.accent);
+  px(g, 3, 12, MAGIC_LIT);
+  px(g, 3, 13, MAGIC.energy);
+  fillRect(g, 8, 11, 1, 3, MAGIC.body);
+  px(g, 8, 14, MAGIC.energy);
+  fillRect(g, 11, 10, 1, 2, MAGIC.accent);
   px(g, 12, 12, MAGIC.energy);
 }
 
@@ -312,62 +402,91 @@ function drawSpeedBoost(g) {
 
 // 再生模块:像素心形 + 冷绿再生十字(governor)
 function drawRegenerationModule(g) {
-  fillRect(g, 4, 3, 2, 1, BIO.body); fillRect(g, 10, 3, 2, 1, BIO.body);
-  fillRect(g, 3, 4, 4, 1, BIO.body); fillRect(g, 9, 4, 4, 1, BIO.body);
-  fillRect(g, 3, 5, 10, 3, BIO.body);
-  fillRect(g, 4, 8, 8, 1, BIO.body);
-  fillRect(g, 5, 9, 6, 1, BIO.body);
-  fillRect(g, 6, 10, 4, 1, BIO.body);
-  fillRect(g, 7, 11, 2, 1, BIO.body);
-  px(g, 4, 4, BIO.energy); px(g, 3, 5, BIO.energy);        // 心尖高光
-  fillRect(g, 9, 6, 3, 1, BIO.accent);       // 再生十字
-  fillRect(g, 10, 5, 1, 3, BIO.accent);
+  fillRect(g, 4, 3, 3, 1, BIO.body);
+  fillRect(g, 9, 3, 3, 1, BIO.body);
+  fillRect(g, 3, 4, 10, 4, BIO.body);
+  px(g, 7, 4, BIO.deep);
+  px(g, 8, 4, BIO.deep);
+  fillRect(g, 4, 8, 8, 2, BIO.body);
+  fillRect(g, 5, 10, 6, 1, BIO.body);
+  fillRect(g, 6, 11, 4, 1, BIO.deep);
+  fillRect(g, 7, 12, 2, 1, BIO.deep);
+  fillRect(g, 4, 4, 2, 1, BIO_LIT);
+  fillRect(g, 3, 5, 1, 2, BIO.energy);
+  fillRect(g, 4, 5, 2, 3, BIO.energy);
+  px(g, 5, 8, BIO.energy);
+  px(g, 12, 7, BIO.deep);
+  fillRect(g, 10, 8, 2, 1, BIO.deep);
+  fillRect(g, 10, 4, 2, 6, BIO.accent);
+  fillRect(g, 8, 6, 6, 2, BIO.accent);
+  px(g, 10, 5, BONE);
 }
 
 // 内置空间:体腔格栅 2x2(support)
 function drawExtraStorage(g) {
-  fillRect(g, 2, 3, 12, 10, BIO.body);       // 腔框
-  px(g, 2, 3, T); px(g, 13, 3, T);           // 圆角
-  px(g, 2, 12, T); px(g, 13, 12, T);
-  fillRect(g, 3, 4, 10, 8, BIO.deep);        // 腔内
-  fillRect(g, 7, 4, 2, 8, BIO.body);         // 竖梁
-  fillRect(g, 3, 7, 10, 2, BIO.body);        // 横梁
-  fillRect(g, 4, 5, 2, 1, BIO.energy);       // 已存物(肉粉)
-  fillRect(g, 10, 10, 2, 1, BIO.accent);     // 已存物(冷绿)
+  fillRect(g, 6, 2, 4, 1, BIO.body);
+  fillRect(g, 2, 3, 12, 10, BIO.body);
+  for (const [x, y] of [[2, 3], [13, 3], [2, 12], [13, 12]]) px(g, x, y, T);
+  fillRect(g, 3, 3, 9, 1, BIO.energy);
+  fillRect(g, 2, 4, 1, 7, BIO.energy);
+  px(g, 3, 3, BIO_LIT);
+  fillRect(g, 3, 4, 10, 8, BIO.deep);
+  fillRect(g, 7, 4, 2, 8, BIO.body);
+  fillRect(g, 7, 4, 1, 8, BIO.energy);
+  fillRect(g, 3, 7, 10, 2, BIO.body);
+  fillRect(g, 3, 7, 9, 1, BIO.energy);
+  fillRect(g, 4, 5, 2, 1, BONE);
+  px(g, 5, 6, BIO.energy);
+  fillRect(g, 10, 9, 2, 2, BIO.accent);
+  px(g, 10, 9, BONE);
+  fillRect(g, 4, 12, 8, 1, BIO.deep);
 }
 
 // 震骨听诊阵:侧颅 + 声波弧(sensor)
 function drawBoneStethoscope(g) {
-  fillCircle(g, 6, 6, 4, BIO.body);          // 颅顶
-  fillRect(g, 8, 8, 3, 2, BIO.body);         // 面部前突
-  fillRect(g, 3, 10, 5, 3, BIO.body);        // 颌骨
-  fillRect(g, 7, 5, 2, 2, BIO.deep);         // 眼窝
-  px(g, 10, 9, BIO.deep);                    // 鼻腔
-  px(g, 8, 11, BIO.energy);                  // 牙(肉粉)
-  px(g, 6, 11, BIO.energy);
-  fillRect(g, 4, 12, 3, 1, BIO.deep);        // 颌底阴影
-  px(g, 3, 5, BIO.energy);                   // 颅侧听诊节点
-  px(g, 12, 4, BIO.accent);                  // 声波弧 "("
-  px(g, 13, 5, BIO.accent);
-  px(g, 13, 6, BIO.accent);
-  px(g, 13, 7, BIO.accent);
+  fillCircle(g, 6, 6, 4, BIO.body);
+  fillRect(g, 8, 8, 3, 2, BIO.body);
+  fillRect(g, 3, 10, 5, 3, BIO.body);
+  fillRect(g, 4, 3, 4, 1, BONE);
+  fillRect(g, 3, 4, 3, 2, BIO_LIT);
+  fillRect(g, 2, 5, 2, 3, BIO.energy);
+  px(g, 3, 4, BONE);
+  fillRect(g, 7, 5, 2, 2, BIO.deep);
+  px(g, 9, 8, BIO_LIT);
+  px(g, 10, 9, BIO.deep);
+  fillRect(g, 4, 12, 3, 1, BIO.deep);
+  for (const x of [5, 7, 9]) px(g, x, 10, BONE);
+  px(g, 4, 8, BIO.deep);
+  px(g, 3, 7, BIO.accent);
+  px(g, 12, 4, BIO.accent);
+  fillRect(g, 13, 5, 1, 3, BIO.accent);
   px(g, 12, 8, BIO.accent);
 }
 
 // 铜灯记忆肺:双肺叶 + 中央铜灯(reservoir)
 function drawCopperLampLung(g) {
-  fillRect(g, 7, 1, 2, 3, BIO.body);         // 气管
-  fillRect(g, 2, 4, 5, 8, BIO.body);         // 左肺叶
-  px(g, 2, 4, T); px(g, 2, 11, T);           // 圆角
-  fillRect(g, 9, 4, 5, 8, BIO.body);         // 右肺叶
-  px(g, 13, 4, T); px(g, 13, 11, T);
-  drawLine(g, 6, 4, 4, 8, BIO.deep);         // 支气管
+  fillRect(g, 7, 1, 2, 3, BIO.energy);
+  px(g, 7, 1, BONE);
+  for (const x of [2, 9]) {
+    fillRect(g, x, 5, 5, 6, BIO.body);
+    fillRect(g, x + 1, 4, 4, 1, BIO.body);
+    fillRect(g, x + 1, 11, 3, 1, BIO.deep);
+  }
+  fillRect(g, 3, 5, 1, 5, BIO.energy);
+  fillRect(g, 4, 4, 2, 1, BIO_LIT);
+  fillRect(g, 10, 5, 1, 4, BIO.energy);
+  px(g, 11, 4, BIO.energy);
+  drawLine(g, 6, 4, 5, 8, BIO.deep);
   drawLine(g, 9, 4, 11, 8, BIO.deep);
-  fillRect(g, 3, 10, 3, 1, BIO.energy);      // 记忆液位(肉粉)
+  px(g, 4, 8, BIO.deep);
+  px(g, 12, 8, BIO.deep);
+  fillRect(g, 3, 10, 3, 1, BIO.energy);
   fillRect(g, 10, 10, 3, 1, BIO.energy);
-  px(g, 8, 4, BIO.deep); px(g, 8, 5, BIO.deep); // 灯绳
-  fillRect(g, 7, 6, 2, 2, 0xffd36b2f);       // 铜灯壳
-  fillRect(g, 7, 8, 2, 1, 0xffd8b45a);       // 灯光(淡金)
+  fillRect(g, 7, 5, 2, 1, MECH.deep);
+  fillRect(g, 7, 6, 2, 4, MECH.energy);
+  fillRect(g, 7, 7, 1, 2, MECH.accent);
+  px(g, 8, 7, BONE);
+  fillRect(g, 7, 10, 2, 1, MECH.deep);
 }
 
 // 排异抑制腺:盾形 + 腺体滴 + 冷绿点(governor)
@@ -388,23 +507,26 @@ function drawRejectionSuppressor(g) {
   px(g, 8, 11, BIO.accent);
 }
 
-// 吞噬肠腔:齿轮嘴 — 肉环+肉粉唇环+8 颗向内齿(converter 漏斗口)
+// 吞噬肠腔:肉粉唇环、四根长齿与深色喉腔(converter 漏斗口)
 function drawDevouringGullet(g) {
-  fillCircle(g, 8, 8, 6, BIO.body);          // 肉环
-  fillCircle(g, 8, 8, 4, BIO.energy);        // 唇环(肉粉)
-  fillCircle(g, 8, 8, 3, BIO.deep);          // 喉腔
-  px(g, 8, 5, BIO.energy);                   // 8 颗向内齿尖
-  px(g, 8, 11, BIO.energy);
-  px(g, 5, 8, BIO.energy);
-  px(g, 11, 8, BIO.energy);
-  px(g, 6, 6, BIO.energy);
-  px(g, 10, 6, BIO.energy);
-  px(g, 6, 10, BIO.energy);
-  px(g, 10, 10, BIO.energy);
-  px(g, 8, 8, BIO.accent);                   // 喉底冷绿微光
-  px(g, 4, 4, BIO.deep);                     // 肉环褶皱
-  px(g, 12, 11, BIO.deep);
-  px(g, 3, 10, BIO.deep);
+  fillCircle(g, 8, 8, 6, BIO.body);
+  fillRect(g, 5, 4, 6, 1, BIO.energy);
+  fillRect(g, 3, 6, 2, 4, BIO.energy);
+  fillRect(g, 5, 11, 6, 1, BIO.energy);
+  fillRect(g, 11, 6, 2, 5, BIO.deep);
+  fillRect(g, 5, 5, 6, 6, BIO.deep);
+  px(g, 4, 5, BIO_LIT);
+  px(g, 3, 7, BIO_LIT);
+  // 四根长齿围住暗腔，避免均匀八齿把肉嘴读成齿轮。
+  fillRect(g, 5, 5, 1, 3, BONE);
+  fillRect(g, 10, 5, 1, 2, BONE);
+  fillRect(g, 5, 9, 1, 2, BIO_LIT);
+  fillRect(g, 10, 8, 1, 3, BONE);
+  px(g, 7, 5, BIO.energy);
+  px(g, 8, 10, BIO.energy);
+  px(g, 8, 8, BIO.accent);
+  px(g, 5, 12, BIO.deep);
+  px(g, 11, 12, BIO.deep);
 }
 
 // 战斗机甲臂(异质):三指爪(actuator)
