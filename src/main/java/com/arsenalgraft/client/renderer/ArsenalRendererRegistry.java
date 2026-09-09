@@ -34,6 +34,7 @@ public class ArsenalRendererRegistry {
      */
     @SubscribeEvent
     public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
+        FirstPersonMechanicalArmRenderer.reload(event.getContext());
         // 为默认玩家模型添加机械臂渲染层
         for (var skin : event.getSkins()) {
             var renderer = event.getSkin(skin);

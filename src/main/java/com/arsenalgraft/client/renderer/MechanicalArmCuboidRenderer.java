@@ -11,7 +11,7 @@ import org.joml.Vector3f;
 
 @OnlyIn(Dist.CLIENT)
 final class MechanicalArmCuboidRenderer {
-    private static final ResourceLocation METAL_TEXTURE =
+    static final ResourceLocation METAL_TEXTURE =
             ResourceLocation.withDefaultNamespace("textures/block/iron_block.png");
 
     static final int FULL_BRIGHT = 0x00F000F0;
@@ -25,19 +25,21 @@ final class MechanicalArmCuboidRenderer {
     private final PoseStack poseStack;
     private final VertexConsumer consumer;
     private final int packedLight;
+    private final boolean firstPerson;
     private final Vector3f normalScratch = new Vector3f();
 
-    private MechanicalArmCuboidRenderer(PoseStack poseStack, VertexConsumer consumer, int packedLight) {
+    private MechanicalArmCuboidRenderer(PoseStack poseStack, VertexConsumer consumer, int packedLight, boolean firstPerson) {
         this.poseStack = poseStack;
         this.consumer = consumer;
         this.packedLight = packedLight;
+        this.firstPerson = firstPerson;
     }
 
     static MechanicalArmCuboidRenderer metal(PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         return new MechanicalArmCuboidRenderer(
                 poseStack,
                 buffer.getBuffer(RenderType.entitySolid(METAL_TEXTURE)),
-                packedLight);
+                packedLight, buffer instanceof FirstPersonArmBuffer);
     }
 
     void boxAt(int color, float x, float y, float z, float sx, float sy, float sz) {
@@ -62,6 +64,12 @@ final class MechanicalArmCuboidRenderer {
     }
 
     private void renderCube(int light, int color, float sx, float sy, float sz) {
+        if (firstPerson) {
+            var transform = poseStack.last().pose();
+            float opacity = FirstPersonArmBuffer.visibility(transform.m30(), transform.m31(), transform.m32());
+            if (opacity < 0.1F) return;
+            color = (color & 0x00FFFFFF) | (Math.round((color >>> 24) * opacity) << 24);
+        }
         CuboidMeshEmitter.cube(poseStack.last(), consumer, light, color, sx, sy, sz, normalScratch);
     }
 }

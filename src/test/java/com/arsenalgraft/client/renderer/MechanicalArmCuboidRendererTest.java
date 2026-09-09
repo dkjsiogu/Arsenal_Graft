@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -40,6 +41,44 @@ class MechanicalArmCuboidRendererTest {
         }
     }
 
+    @Test
+    void firstPersonFadeIsContinuousAndIndependentOfLookDirection() {
+        assertEquals(0, FirstPersonArmBuffer.visibility(0, 0, 0));
+        assertEquals(0, FirstPersonArmBuffer.visibility(0, 0, -0.9F));
+        assertEquals(1, FirstPersonArmBuffer.visibility(0, 0, -1.6F));
+        float previous = 0;
+        for (float distance = 0.9F; distance < 1.7F; distance += 0.025F) {
+            float opacity = FirstPersonArmBuffer.visibility(0, 0, -distance);
+            assertTrue(opacity >= previous && opacity <= 1);
+            assertEquals(opacity, FirstPersonArmBuffer.visibility(distance, 0, 0), 0.00001F);
+            previous = opacity;
+        }
+    }
+
+    @Test
+    void firstPersonFadePreservesGeometryAndFarWeaponColor() {
+        CapturingBufferSource buffer = new CapturingBufferSource();
+        VertexConsumer faded = new FirstPersonArmBuffer(buffer).getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
+        faded.addVertex(0, 0, -0.5F).setColor(40, 80, 120, 255).setNormal(0, 1, 0);
+        faded.addVertex(0, 0, -2).setColor(40, 80, 120, 200).setNormal(0, 1, 0);
+        var near = buffer.consumer.vertices.getFirst();
+        var far = buffer.consumer.vertices.getLast();
+        assertEquals(-0.5F, near.z);
+        assertEquals(-2, far.z);
+        assertEquals(0, near.alpha);
+        assertEquals(200, far.alpha);
+        assertEquals(1, near.ny);
+        assertEquals(1, far.ny);
+
+        CapturingBufferSource metal = new CapturingBufferSource();
+        var renderer = MechanicalArmCuboidRenderer.metal(new PoseStack(), new FirstPersonArmBuffer(metal), 0);
+        renderer.boxAt(0xFFFFFFFF, 0, 0, -0.5F, 0.2F, 0.2F, 1.5F);
+        assertTrue(metal.consumer.vertices.isEmpty(), "近镜头长条整块隐去，不留下逐顶点透明三角形");
+        renderer.boxAt(0xFFFFFFFF, 0, 0, -2, 0.2F, 0.2F, 0.2F);
+        assertEquals(24, metal.consumer.vertices.size());
+        assertTrue(metal.consumer.vertices.stream().allMatch(vertex -> vertex.alpha == 255));
+    }
+
     private static final class CapturingBufferSource implements MultiBufferSource {
         private final CapturingVertexConsumer consumer = new CapturingVertexConsumer();
 
@@ -60,6 +99,7 @@ class MechanicalArmCuboidRendererTest {
 
         @Override
         public VertexConsumer setColor(int red, int green, int blue, int alpha) {
+            vertices.getLast().alpha = alpha;
             return this;
         }
 
@@ -95,6 +135,7 @@ class MechanicalArmCuboidRendererTest {
         private float nx;
         private float ny;
         private float nz;
+        private int alpha;
 
         private CapturedVertex(float x, float y, float z) {
             this.x = x;

@@ -38,9 +38,15 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
 
     /** 按玩家缓存的武器渲染列表(P3):键随源列表实例失效,底层缓存 ≤10 tick 刷新一次。 */
     private static final Map<Integer, CachedWeaponList> WEAPON_LISTS = new ConcurrentHashMap<>();
+    private final boolean firstPersonWorldLayer;
 
     public MechanicalArmLayer(PlayerRenderer renderer) {
+        this(renderer, false);
+    }
+
+    MechanicalArmLayer(PlayerRenderer renderer, boolean firstPersonWorldLayer) {
         super(renderer);
+        this.firstPersonWorldLayer = firstPersonWorldLayer;
     }
 
     @Override
@@ -49,6 +55,12 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
                        float partialTicks, float ageInTicks, float netHeadYaw, float headPitch) {
 
         if (player.isInvisible()) {
+            return;
+        }
+
+        // 第一人称由世界阶段单独绘制；身体显示模组再次渲染本地玩家时不重复叠臂。
+        Minecraft mc = Minecraft.getInstance();
+        if (!firstPersonWorldLayer && mc.player == player && mc.options.getCameraType().isFirstPerson()) {
             return;
         }
 
@@ -69,15 +81,7 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
         float deployProgress = MechanicalArmDebug.deployProgress(
                 MechanicalArmAnimationManager.getDeployProgressSmooth(player.getId(), partialTicks));
 
-        Minecraft mc = Minecraft.getInstance();
-        boolean isFirstPerson = mc.player == player && mc.options.getCameraType().isFirstPerson();
-        if (isFirstPerson) {
-            renderFirstPersonWeapons(poseStack, buffer, packedLight, player, weapons,
-                    ageInTicks, deployProgress, partialTicks);
-            return;
-        }
-
-        // 运动惯性偏移(第三人称):整套臂绕各自 root 同向被甩、再阻尼回稳。
+        // 两种视角共享身体姿态、完整根点阵列和运动惯性。
         float inertiaPitch = MechanicalArmInertia.pitch(player.getId(), partialTicks);
         float inertiaYaw = MechanicalArmInertia.yaw(player.getId(), partialTicks);
 
@@ -111,74 +115,6 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
                     inertiaPitch, inertiaYaw);
             poseStack.popPose();
         }
-    }
-
-    public static void renderFirstPersonWeapons(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-                                                AbstractClientPlayer player, List<ItemStack> weapons, float ageInTicks,
-                                                float partialTick) {
-        renderFirstPersonWeapons(poseStack, buffer, packedLight, player, weapons, ageInTicks,
-                MechanicalArmAnimationManager.getDeployProgressSmooth(player.getId(), partialTick), partialTick);
-    }
-
-    public static void renderFirstPersonWeapons(PoseStack poseStack, MultiBufferSource buffer, int packedLight,
-                                                 AbstractClientPlayer player, List<ItemStack> weapons, float ageInTicks,
-                                                 float deployProgress, float partialTick) {
-        MechanicalArmAnimationManager.SwingAnimationState animState =
-                MechanicalArmAnimationManager.getAnimationState(player.getId());
-        List<MechanicalArmAnimationManager.SwingEntry> entries =
-                animState != null ? animState.getEntries() : List.of();
-        float dp = MechanicalArmDebug.deployProgress(deployProgress);
-
-        // 第一人称也叠加运动惯性(与第三人称同一弹簧状态)。
-        float inertiaPitch = MechanicalArmInertia.pitch(player.getId(), partialTick);
-        float inertiaYaw = MechanicalArmInertia.yaw(player.getId(), partialTick);
-
-        // 第一人称只给玩家保留可读的前景动作,完整多臂阵列留给第三人称展示。
-        int visibleArms = Math.min(weapons.size(), 2);
-        for (int i = 0; i < visibleArms; i++) {
-            ItemStack weapon = weapons.get(i);
-            if (weapon.isEmpty()) {
-                continue;
-            }
-
-            float swingProgress = 0.0f;
-            Vector3f targetLocal = null;
-            if (!entries.isEmpty()) {
-                float offset = animState.getWeaponSwingOffset(i, weapons.size());
-                swingProgress = Mth.clamp(animState.getInterpolatedProgress(partialTick) + offset, 0.0f, 1.0f);
-                int entryIdx = Math.min(i, entries.size() - 1);
-                targetLocal = resolveTargetLocal(player, entries.get(entryIdx));
-            }
-            swingProgress = MechanicalArmDebug.swingProgress(swingProgress);
-
-            MechanicalArmKinematics.ArmSolution solution =
-                    MechanicalArmKinematics.solve(i, visibleArms, swingProgress, ageInTicks,
-                            targetLocal, dp);
-
-            poseStack.pushPose();
-            applyFirstPersonArmTransform(poseStack, solution);
-            // 运动惯性:绕该臂 root 叠加旋转(work space:+Y=上,正 pitch=臂后仰)。
-            if (inertiaPitch != 0.0f || inertiaYaw != 0.0f) {
-                Vector3f r = solution.root();
-                poseStack.translate(r.x(), r.y(), r.z());
-                poseStack.mulPose(Axis.XP.rotation(inertiaPitch));
-                poseStack.mulPose(Axis.YP.rotation(inertiaYaw));
-                poseStack.translate(-r.x(), -r.y(), -r.z());
-            }
-            MechanicalArmModel.render(poseStack, buffer, packedLight, solution, weapon,
-                    0.520f);
-            poseStack.popPose();
-        }
-    }
-
-    /**
-     * 第一人称只展示低位前景臂。完整机械背架和多臂阵列放在第三人称,避免和 HUD/准星抢空间。
-     */
-    private static void applyFirstPersonArmTransform(PoseStack poseStack,
-                                                     MechanicalArmKinematics.ArmSolution solution) {
-        float lane = solution.sideIndex();
-        poseStack.translate(solution.side() * 0.10f, -0.44f - lane * 0.04f, -0.64f - lane * 0.03f);
-        poseStack.scale(0.30f, 0.30f, 0.30f);
     }
 
     private void renderMechanicalArm(PoseStack poseStack, MultiBufferSource buffer, int packedLight,

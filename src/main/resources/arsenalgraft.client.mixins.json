@@ -3,12 +3,14 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.arsenalgraft.client.mixin",
+  "plugin": "com.arsenalgraft.client.compat.HealthMixinCompatibility",
   "compatibilityLevel": "JAVA_21",
   "refmap": "arsenalgraft.refmap.json",
   "mixins": [
   ],
   "client": [
-    "LivingEntityRenderTimeMixin"
+    "LivingEntityRenderTimeMixin",
+    "CompactHealthMixin"
   ],
   "injectors": {
     "defaultRequire": 1

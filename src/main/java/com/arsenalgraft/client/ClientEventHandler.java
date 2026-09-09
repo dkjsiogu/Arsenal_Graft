@@ -35,10 +35,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -47,7 +45,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.HashSet;
@@ -186,36 +183,6 @@ public class ClientEventHandler {
         handleAutoAttack(mc, mc.player);
     }
 
-    @SubscribeEvent
-    public static void onRenderHand(RenderHandEvent event) {
-        if (event.getHand() != InteractionHand.MAIN_HAND) {
-            return;
-        }
-
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null || !mc.options.getCameraType().isFirstPerson()) {
-            return;
-        }
-
-        List<ItemStack> weapons = getFirstPersonMechanicalArmWeapons(mc.player);
-        if (weapons.isEmpty()) {
-            // 无可渲染武器时清理残留动画。
-            MechanicalArmAnimationManager.clearAnimation(mc.player.getId());
-        } else {
-            event.getPoseStack().pushPose();
-            MechanicalArmLayer.renderFirstPersonWeapons(
-                    event.getPoseStack(),
-                    event.getMultiBufferSource(),
-                    event.getPackedLight(),
-                    mc.player,
-                    weapons,
-                    mc.player.tickCount + event.getPartialTick(),
-                    event.getPartialTick()
-            );
-            event.getPoseStack().popPose();
-        }
-    }
-
     private static void handleAutoAttack(Minecraft mc, LocalPlayer player) {
         boolean attackDown = mc.options.keyAttack.isDown();
         boolean attackStarted = attackDown && !lastAttackDown;
@@ -315,16 +282,6 @@ public class ClientEventHandler {
             PacketDistributor.sendToServer(MagicTargetingPacket.createRelease());
         }
         lastCastDown = castDown;
-    }
-
-    private static List<ItemStack> getFirstPersonMechanicalArmWeapons(LocalPlayer player) {
-        // 以真实武器缓存决定渲染数量;挥击进度由动画状态单独提供。
-        // 映射结果随武器缓存一起缓存(P3),不再每帧 new ArrayList。
-        List<ItemStack> weapons = MechanicalArmLayer.cachedWeaponList(player);
-        if (weapons.isEmpty() && MechanicalArmDebug.enabled()) {
-            return MechanicalArmDebug.previewWeapons();
-        }
-        return weapons;
     }
 
     private static int getCrosshairTargetId(Minecraft mc) {

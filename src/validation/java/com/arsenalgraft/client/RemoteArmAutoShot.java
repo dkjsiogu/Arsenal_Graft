@@ -9,6 +9,7 @@ import com.arsenalgraft.capability.RemotePlayerModifications;
 import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
 import com.arsenalgraft.client.renderer.MechanicalArmDebug;
 import com.arsenalgraft.client.renderer.MechanicalArmLayer;
+import com.arsenalgraft.client.renderer.FirstPersonMechanicalArmRenderer;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import com.arsenalgraft.events.PlayerDataSyncHandler;
 import com.arsenalgraft.component.impl.HeterograftComponent;
@@ -20,6 +21,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.IronGolem;
@@ -29,9 +32,13 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderLivingEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -61,14 +68,31 @@ public final class RemoteArmAutoShot {
     private static List<String> expectedActive;
     private static float targetHealthBefore;
     private static boolean done;
+    private static int healthStartHeight, healthLayerHeight;
+    private static boolean healthLayerCanceled;
+    private static RenderGuiLayerEvent.Pre healthLayerEvent;
     private static CompletableFuture<String> pending;
 
     private RemoteArmAutoShot() {
     }
 
     @SubscribeEvent
-    public static void renderHand(RenderHandEvent event) {
-        if (ENABLED && !done && event.getHand() == InteractionHand.MAIN_HAND) firstPersonFrames++;
+    public static void renderArms(RenderLivingEvent.Post<?, ?> event) {
+        if (ENABLED && !done && event.getRenderer() instanceof FirstPersonMechanicalArmRenderer) firstPersonFrames++;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void healthStart(RenderGuiLayerEvent.Pre event) {
+        if (!ENABLED) return;
+        if (event.getName().equals(VanillaGuiLayers.PLAYER_HEALTH)) {
+            healthStartHeight = Minecraft.getInstance().gui.leftHeight;
+            healthLayerEvent = event;
+        } else if (event.getName().equals(VanillaGuiLayers.ARMOR_LEVEL) && healthLayerEvent != null) {
+            // 下一个层开始时才读取最终取消状态；其他模组也可能在 LOWEST 监听。
+            healthLayerCanceled = healthLayerEvent.isCanceled();
+            healthLayerHeight = Minecraft.getInstance().gui.leftHeight - healthStartHeight;
+            healthLayerEvent = null;
+        }
     }
 
     @SubscribeEvent
@@ -95,6 +119,7 @@ public final class RemoteArmAutoShot {
                     require("no_debug_pose", !MechanicalArmDebug.enabled(), "使用真实缓存及网络挥击动画");
                     mc.options.hideGui = true;
                     mc.options.fov().set(65);
+                    AutoShotSupport.configureGuiScale(mc);
                     mc.options.setCameraType(CameraType.FIRST_PERSON);
                     pending = AutoShotSupport.runOnServer(mc, RemoteArmAutoShot::prepare);
                 }
@@ -140,10 +165,11 @@ public final class RemoteArmAutoShot {
                 case 8 -> {
                     if (age < 30 || mc.level.getEntity(targetId) == null) return;
                     require("first_person_render_enabled", !mc.options.hideGui && firstPersonFrames > 0,
-                            "使用真实第一人称手部渲染，已绘制帧数=" + firstPersonFrames);
+                            "使用真实世界空间机械臂渲染，已绘制帧数=" + firstPersonFrames);
                     require("local_weapons", MechanicalArmLayer.cachedWeaponList(mc.player).size() == 4,
                             "完整构筑有四件主动武器，其余四件处于被动/施法握持槽");
                     AutoShotSupport.grab(mc, PREFIX, "local_arm_fp_idle");
+                    verifyHealthLayout(mc, "health_normal");
                     animationStage = 0;
                     mc.gameMode.attack(mc.player, mc.level.getEntity(targetId));
                     mc.player.swing(InteractionHand.MAIN_HAND);
@@ -158,9 +184,78 @@ public final class RemoteArmAutoShot {
                             "本地 gameMode.attack 经真实 C2S 触发主手及副臂伤害");
                     return null;
                 });
-                case 11 -> {
+                case 11 -> pending = AutoShotSupport.runOnServer(mc, observer -> {
+                    observer.setHealth(observer.getMaxHealth() * 0.5F);
+                    observer.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 600, 4));
+                    observer.addEffect(new MobEffectInstance(MobEffects.POISON, 200, 0));
+                    return null;
+                });
+                case 12 -> {
+                    if (age < 25) return;
+                    require("health_authority", mc.player.getHealth() > 20 && mc.player.getAbsorptionAmount() > 0,
+                            "保留真实生命及吸收量=" + mc.player.getHealth() + "/" + mc.player.getMaxHealth()
+                                    + " +" + mc.player.getAbsorptionAmount());
+                    verifyHealthLayout(mc, "health_absorption");
+                    AutoShotSupport.grab(mc, PREFIX, "local_health_poison_absorption");
+                    pending = AutoShotSupport.runOnServer(mc, observer -> {
+                        observer.removeEffect(MobEffects.POISON);
+                        observer.removeEffect(MobEffects.ABSORPTION);
+                        observer.setAbsorptionAmount(0);
+                        observer.setHealth(1);
+                        return null;
+                    });
+                }
+                case 13 -> {
+                    if (age < 25) return;
+                    verifyHealthLayout(mc, "health_low");
+                    AutoShotSupport.grab(mc, PREFIX, "local_health_low");
+                    pending = AutoShotSupport.runOnServer(mc, observer -> {
+                        observer.setHealth(observer.getMaxHealth());
+                        return null;
+                    });
+                }
+                case 14 -> {
+                    mc.options.keyShift.setDown(true);
+                    mc.player.setXRot(35);
+                    if (age < 20) return;
+                    require("first_person_crouching", mc.player.isCrouching(), "真实潜行输入改变身体姿态");
+                    AutoShotSupport.grab(mc, PREFIX, "local_arm_fp_crouch_down");
+                    mc.options.keyShift.setDown(false);
+                    next();
+                }
+                case 15 -> {
+                    mc.options.fov().set(90);
+                    mc.player.setXRot(-35);
+                    if (age < 20) return;
+                    AutoShotSupport.grab(mc, PREFIX, "local_arm_fp_up_fov90");
+                    next();
+                }
+                case 16 -> {
+                    mc.options.fov().set(65);
+                    mc.player.setXRot(0);
+                    mc.player.setYRot(225);
+                    if (age < 3) return;
+                    AutoShotSupport.grab(mc, PREFIX, "local_arm_fp_turn");
+                    next();
+                }
+                case 17 -> {
+                    mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                    if (age < 20) return;
+                    AutoShotSupport.grab(mc, PREFIX, "local_arm_third_person");
+                    firstPersonFrames = 0;
+                    next();
+                }
+                case 18 -> {
+                    mc.options.setCameraType(CameraType.FIRST_PERSON);
+                    mc.player.setYRot(180);
+                    if (age < 20) return;
+                    require("first_person_restored", firstPersonFrames > 0, "切回第一人称后世界机械臂层恢复");
+                    AutoShotSupport.grab(mc, PREFIX, "local_arm_fp_restored");
+                    next();
+                }
+                case 19 -> {
                     AutoShotSupport.complete(mc, PREFIX,
-                            "合法六改造/八件组件物品/四主动武器完整同步，双端缓存分离，服务端 bot 与真实本地攻击四阶段；不是双真实客户端");
+                            "合法六改造/八件组件物品/四主动武器同步，真实攻击四阶段，世界空间第一人称及姿态/视角切换，原版或 Colorful Hearts 血条；不是双真实客户端");
                     done = true; mc.execute(mc::stop);
                 }
                 default -> throw new IllegalStateException("未知阶段 " + step);
@@ -320,6 +415,15 @@ public final class RemoteArmAutoShot {
     private static void require(String name, boolean passed, String detail) {
         AutoShotSupport.check(PREFIX, name, passed, detail);
         if (!passed) throw new IllegalStateException(name + ": " + detail);
+    }
+
+    private static void verifyHealthLayout(Minecraft mc, String name) {
+        boolean external = ModList.get().isLoaded("colorfulhearts");
+        int expected = (mc.player.getAbsorptionAmount() > 0 ? 20 : 10) + (external ? 0 : 10);
+        require(name + "_ownership", healthLayerCanceled == external,
+                "Colorful Hearts=" + external + ", 原版层取消=" + healthLayerCanceled);
+        require(name + "_height", healthLayerHeight == expected,
+                "生命层实际保留高度=" + healthLayerHeight + ", 预期=" + expected);
     }
 
     private static void next() { step++; age = 0; }
