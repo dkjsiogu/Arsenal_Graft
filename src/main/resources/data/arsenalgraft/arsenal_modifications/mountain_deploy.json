@@ -7,7 +7,6 @@
     { "item": "minecraft:echo_shard", "count": 4 },
     { "item": "minecraft:diamond_block", "count": 1 }
   ],
-  "requiresAxiomCore": false,
   "body": {
     "route": "magic",
     "stage": "endgame",

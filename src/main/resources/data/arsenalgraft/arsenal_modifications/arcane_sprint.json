@@ -8,7 +8,6 @@
     { "item": "minecraft:amethyst_shard", "count": 8 },
     { "item": "minecraft:blaze_rod", "count": 2 }
   ],
-  "requiresAxiomCore": false,
   "body": {
     "route": "magic",
     "stage": "late",

@@ -55,7 +55,7 @@ class RiftLayoutAuditTest {
 
     @Test
     void variableTabWidthUsesVisibleTabCountAndClampsEmptyInput() {
-        assertTrue(RiftPanelLayout.tabWidth(6) > RiftPanelLayout.tabWidth(7));
+        assertTrue(RiftPanelLayout.tabWidth(4) > RiftPanelLayout.tabWidth(5));
         assertEquals(RiftPanelLayout.contentW(), RiftPanelLayout.tabWidth(0));
     }
 

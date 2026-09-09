@@ -15,7 +15,6 @@ import com.arsenalgraft.component.impl.HexCoreComponent;
 import com.arsenalgraft.component.impl.InventoryComponent;
 import com.arsenalgraft.component.impl.MagicTargetingComponent;
 import com.arsenalgraft.component.impl.RegenComponent;
-import com.arsenalgraft.component.impl.SkillComponent;
 import com.arsenalgraft.component.impl.VoidAspectComponent;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -46,7 +45,6 @@ public class ComponentFactory {
         register(InventoryComponent.TYPE, InventoryComponent::new, ComponentFactory::parseInventoryComponent);
         register(AttributeComponent.TYPE, AttributeComponent::new, ComponentFactory::parseAttributeComponent);
         register(EffectComponent.TYPE, EffectComponent::new, ComponentFactory::parseEffectComponent);
-        register(SkillComponent.TYPE, SkillComponent::new, ComponentFactory::parseSkillComponent);
         register(AutoAttackComponent.TYPE, AutoAttackComponent::new, ComponentFactory::parseAutoAttackComponent);
         register(HeterograftComponent.TYPE, HeterograftComponent::new, ComponentFactory::parseHeterograftComponent);
         register(HexCoreComponent.TYPE, HexCoreComponent::new, ComponentFactory::parseHexCoreComponent);
@@ -176,20 +174,6 @@ public class ComponentFactory {
         SlotType slotType = SlotType.fromId(json.has("slotType") ? json.get("slotType").getAsString() : "INTERNAL");
         SlotFilter slotFilter = SlotFilter.fromId(json.has("slotFilter") ? json.get("slotFilter").getAsString() : "ANY");
         return new InventoryComponent(slots, slotType, slotFilter);
-    }
-
-    private static SkillComponent parseSkillComponent(JsonObject json) {
-        SkillComponent component = new SkillComponent();
-        if (json.has("skills")) {
-            JsonArray skills = json.getAsJsonArray("skills");
-            for (JsonElement element : skills) {
-                JsonObject skillData = element.getAsJsonObject();
-                ResourceLocation skillId = ResourceLocation.parse(skillData.get("skill").getAsString());
-                int cooldown = skillData.has("cooldown") ? skillData.get("cooldown").getAsInt() : 0;
-                component.addSkill(skillId, cooldown);
-            }
-        }
-        return component;
     }
 
     private static RegenComponent parseRegenComponent(JsonObject json) {

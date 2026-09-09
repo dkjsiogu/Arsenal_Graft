@@ -24,7 +24,6 @@ import com.arsenalgraft.component.impl.AutoAttackComponent;
 import com.arsenalgraft.component.impl.MagicTargetingComponent;
 import com.arsenalgraft.component.impl.VoidAspectComponent;
 import com.arsenalgraft.integration.spell.SpellBridge;
-import com.arsenalgraft.network.ActivateSkillPacket;
 import com.arsenalgraft.network.CastVoidAspectSpellPacket;
 import com.arsenalgraft.network.ChangeVoidAspectSpellPacket;
 import com.arsenalgraft.network.AutoAttackPacket;
@@ -34,7 +33,6 @@ import com.arsenalgraft.rift.RiftDebugPreviewState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
@@ -169,13 +167,6 @@ public class ClientEventHandler {
             lastAutoAttackCacheUpdate = 0;
         }
 
-        if (ArsenalKeyBindings.ACTIVATE_SKILL_1.consumeClick()) {
-            activateSkill(mc.player, 0);
-        }
-        if (ArsenalKeyBindings.ACTIVATE_SKILL_2.consumeClick()) {
-            activateSkill(mc.player, 1);
-        }
-
         if (ArsenalKeyBindings.MECHANICAL_ARM_DEBUG.consumeClick()) {
             MechanicalArmDebugScreen.open();
         }
@@ -264,15 +255,6 @@ public class ClientEventHandler {
             PacketDistributor.sendToServer(AutoAttackPacket.createRelease());
         }
         lastAttackDown = attackDown;
-    }
-
-    /** 激活技能装配槽里绑定的技能(未绑定则无操作)。 */
-    private static void activateSkill(LocalPlayer player, int slot) {
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        ResourceLocation skill = data.getSkillLoadout(slot);
-        if (skill != null) {
-            PacketDistributor.sendToServer(new ActivateSkillPacket(skill));
-        }
     }
 
     private static void handleMagicTargetingReleaseOnly(Minecraft mc) {

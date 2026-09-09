@@ -7,12 +7,17 @@ import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.body.BodyHostType;
 import com.arsenalgraft.component.BaseComponent;
 import com.arsenalgraft.component.IModificationComponent;
-import com.arsenalgraft.component.impl.SkillComponent;
+import com.arsenalgraft.component.impl.InventoryComponent;
 import com.arsenalgraft.support.McBootstrap;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -21,8 +26,10 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PlayerModificationDataTest {
 
@@ -32,23 +39,23 @@ class PlayerModificationDataTest {
     }
 
     @Test
-    void serializeDeserializeRoundTripsModificationsAndLoadout() throws Exception {
+    void serializeDeserializeRoundTripsModificationsInventoryAndHost() throws Exception {
         // 聚合层 serializeNBT→deserializeNBT 是同步给客户端的载荷，属于序列化 bug 反复区。
-        // 验证：已安装改造、技能装配、槽位索引在往返后保持一致。
+        // 验证：已安装改造、组件物品、宿主和槽位索引在往返后保持一致。
         McBootstrap.ensureBootstrap();
         HolderLookup.Provider provider = McBootstrap.provider();
 
         ResourceLocation templateId = id("round_trip_template");
-        ResourceLocation skillId = id("blink");
         ModificationTemplate template = ModificationTemplate.builder(templateId)
                 .slotType(SlotType.HAND)
-                .addComponent(new SkillComponent().addSkill(skillId, 20))
+                .addComponent(new InventoryComponent(2, SlotType.HAND))
                 .build();
         templates().put(templateId, template);
 
         PlayerModificationData original = new PlayerModificationData();
-        original.installModification(template);
-        original.setSkillLoadout(0, skillId);
+        var installed = original.installModification(template);
+        var inventory = (InventoryComponent) installed.getComponent(InventoryComponent.TYPE);
+        assertTrue(inventory.setItem(0, new ItemStack(Items.SHIELD)));
         original.setSelectedBodyHostType(BodyHostType.MAGIC_GOLEM);
 
         CompoundTag tag = original.serializeNBT(provider);
@@ -56,29 +63,70 @@ class PlayerModificationDataTest {
         restored.deserializeNBT(provider, tag);
 
         assertEquals(1, restored.getAllModifications().size());
-        assertEquals(skillId, restored.getSkillLoadout(0));
         assertEquals(BodyHostType.MAGIC_GOLEM, restored.getSelectedBodyHostType());
         assertEquals(BodyHostType.MAGIC_GOLEM, restored.selectedBodyHostProfile().type());
         assertEquals(1, restored.getModificationsBySlotType(SlotType.HAND).size());
         InstalledModification restoredMod = restored.getModificationsBySlotType(SlotType.HAND).get(0);
         assertEquals(templateId, restoredMod.getTemplateId());
         assertEquals(SlotType.HAND, restoredMod.getSlotType());
-        // 组件应随往返恢复（SkillComponent 仍持有该技能）
-        var restoredSkill = restoredMod.getComponent(SkillComponent.TYPE);
-        assertSame(SkillComponent.class, restoredSkill.getClass());
+        var restoredInventory = (InventoryComponent) restoredMod.getComponent(InventoryComponent.TYPE);
+        assertEquals(2, restoredInventory.getSlotCount());
+        assertTrue(restoredInventory.getItem(0).is(Items.SHIELD));
+        assertTrue(restoredInventory.getItem(1).isEmpty());
     }
 
     @Test
-    void clearAllModificationsClearsSkillLoadout() {
+    void retiredSkillDataDoesNotDiscardInstalledInventory() throws Exception {
+        var provider = McBootstrap.provider();
+        var template = ModificationTemplate.builder(id("legacy_inventory"))
+                .slotType(SlotType.HAND)
+                .addComponent(new InventoryComponent(1, SlotType.HAND))
+                .build();
+        templates().put(template.getId(), template);
+        var original = new PlayerModificationData();
+        var installed = original.installModification(template);
+        var inventory = (InventoryComponent) installed.getComponent(InventoryComponent.TYPE);
+        assertTrue(inventory.setItem(0, new ItemStack(Items.SHIELD)));
+        CompoundTag saved = original.serializeNBT(provider);
+        ListTag loadout = new ListTag();
+        loadout.add(StringTag.valueOf("arsenalgraft:shield"));
+        saved.put("SkillLoadout", loadout);
+        CompoundTag skill = new CompoundTag();
+        skill.putString("Type", "skill");
+        CompoundTag skillData = new CompoundTag();
+        skillData.put("skills", loadout.copy());
+        CompoundTag cooldowns = new CompoundTag();
+        cooldowns.putInt("arsenalgraft:shield", 40);
+        skillData.put("cooldowns", cooldowns);
+        skill.put("Data", skillData);
+        saved.getList("InstalledModifications", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("Components", Tag.TAG_COMPOUND).add(skill);
+
+        var restored = new PlayerModificationData();
+        restored.deserializeNBT(provider, saved);
+
+        assertEquals(1, restored.getInstalledCount());
+        var restoredMod = restored.getModification(installed.getSlotId());
+        assertNull(restoredMod.getComponent("skill"));
+        assertTrue(((InventoryComponent) restoredMod.getComponent(InventoryComponent.TYPE))
+                .getItem(0).is(Items.SHIELD));
+        CompoundTag rewritten = restored.serializeNBT(provider);
+        assertFalse(rewritten.contains("SkillLoadout"));
+        assertEquals(1, rewritten.getList("InstalledModifications", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("Components", Tag.TAG_COMPOUND).size());
+    }
+
+    @Test
+    void clearAllModificationsClearsIndexesAndKeepsSelectedHost() {
         PlayerModificationData data = new PlayerModificationData();
-        data.setSkillLoadout(0, ResourceLocation.fromNamespaceAndPath("arsenalgraft_test", "first"));
-        data.setSkillLoadout(1, ResourceLocation.fromNamespaceAndPath("arsenalgraft_test", "second"));
+        data.installModification(ModificationTemplate.builder(id("clear_template"))
+                .slotType(SlotType.HAND).build());
         data.setSelectedBodyHostType(BodyHostType.MECHANICAL_AUTOMATON);
 
         data.clearAllModifications(null);
 
-        assertNull(data.getSkillLoadout(0));
-        assertNull(data.getSkillLoadout(1));
+        assertEquals(0, data.getInstalledCount());
+        assertTrue(data.getModificationsBySlotType(SlotType.HAND).isEmpty());
         assertEquals(BodyHostType.MECHANICAL_AUTOMATON, data.getSelectedBodyHostType());
     }
 
@@ -144,36 +192,32 @@ class PlayerModificationDataTest {
     }
 
     @Test
-    void removeUnavailableModificationsDropsOrphansAndInvalidLoadout() {
+    void removeUnavailableModificationsDropsOrphans() {
         PlayerModificationData data = new PlayerModificationData();
         ResourceLocation missingTemplate = id("missing_template");
-        ResourceLocation missingSkill = id("missing_skill");
 
         data.installModification(ModificationTemplate.builder(missingTemplate).build());
-        data.setSkillLoadout(0, missingSkill);
 
         assertEquals(1, data.removeUnavailableModifications(null));
         assertEquals(0, data.getInstalledCount());
-        assertNull(data.getSkillLoadout(0));
     }
 
     @Test
-    void removeUnavailableModificationsKeepsLoadoutStillProvidedByActiveSkill() throws Exception {
+    void removeUnavailableModificationsKeepsAvailableComponents() throws Exception {
         PlayerModificationData data = new PlayerModificationData();
         ResourceLocation liveTemplateId = id("live_template");
-        ResourceLocation skillId = id("live_skill");
         ModificationTemplate liveTemplate = ModificationTemplate.builder(liveTemplateId)
-                .addComponent(new SkillComponent().addSkill(skillId))
+                .addComponent(new InventoryComponent(1, SlotType.HAND))
                 .build();
         templates().put(liveTemplateId, liveTemplate);
 
-        data.installModification(liveTemplate);
+        var installed = data.installModification(liveTemplate);
         data.installModification(ModificationTemplate.builder(id("missing_template")).build());
-        data.setSkillLoadout(0, skillId);
 
         assertEquals(1, data.removeUnavailableModifications(null));
         assertEquals(1, data.getInstalledCount());
-        assertEquals(skillId, data.getSkillLoadout(0));
+        assertSame(installed, data.getModification(installed.getSlotId()));
+        assertEquals(1, ((InventoryComponent) installed.getComponent(InventoryComponent.TYPE)).getSlotCount());
     }
 
     private static ResourceLocation id(String path) {

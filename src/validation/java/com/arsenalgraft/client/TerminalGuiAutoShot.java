@@ -4,6 +4,8 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
+import com.arsenalgraft.client.gui.ArsenalScreenStyle;
+import com.arsenalgraft.client.gui.panel.RiftPanelLayout;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
@@ -31,7 +33,6 @@ public final class TerminalGuiAutoShot {
     private static boolean hudFramePrepared = false;
     private static boolean optionsCaptured = false;
     private static boolean worldOpenRequested = false;
-    private static boolean selectedSynced = false;
     private static boolean selectedOverview = false;
     private static boolean selectedWorkshop = false;
     private static TutorialSteps originalTutorialStep = TutorialSteps.MOVEMENT;
@@ -95,9 +96,9 @@ public final class TerminalGuiAutoShot {
                     return;
                 }
                 grab(mc, "terminal_hud");
-                ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.OVERVIEW);
+                checkRetiredSystems(mc, data);
+                net.minecraft.client.KeyMapping.click(ArsenalKeyBindings.OPEN_MODIFICATIONS.getKey());
                 step = 1;
-                selectedSynced = false;
                 selectedOverview = false;
                 selectedWorkshop = false;
             }
@@ -131,48 +132,47 @@ public final class TerminalGuiAutoShot {
                 }
                 captureTab(mc, 210, "terminal_workshop", ArsenalTerminalScreen.Tab.HOSTS);
             }
-            case 3 -> captureTab(mc, 230, "terminal_hosts", ArsenalTerminalScreen.Tab.SKILLS);
-            case 4 -> captureTab(mc, 270, "terminal_skills", ArsenalTerminalScreen.Tab.RIFT);
-            case 5 -> {
+            case 3 -> captureTab(mc, 230, "terminal_hosts", ArsenalTerminalScreen.Tab.RIFT);
+            case 4 -> {
                 if (ticks < 300) {
                     return;
                 }
                 requireTerminal(mc, "terminal_rift");
                 clearTransientUi(mc);
                 grab(mc, "terminal_rift");
-                step = 6;
+                step = 5;
             }
-            case 6 -> {
+            case 5 -> {
                 if (ticks < 310) return;
                 ArsenalTerminalScreen terminal = (ArsenalTerminalScreen) mc.screen;
                 AutoShotSupport.check("terminalShot", "rift_panel", terminal.activePanel()
                         instanceof com.arsenalgraft.client.gui.panel.RiftPanel, "截图前确认当前页确实为镇守");
                 terminal.mouseScrolled(terminal.leftPos() + 40, terminal.footerY() - 60, 0, -20);
+                step = 6;
+            }
+            case 6 -> {
+                if (ticks < 330) return;
+                grab(mc, "terminal_rift_blueprint_scrolled");
+                selectTab(mc, ArsenalTerminalScreen.Tab.OVERVIEW);
                 step = 7;
             }
             case 7 -> {
-                if (ticks < 330) return;
-                grab(mc, "terminal_rift_blueprint_scrolled");
-                ArsenalTerminalScreen.open(ArsenalTerminalScreen.Tab.OVERVIEW);
+                if (ticks < 340) return;
+                if (!selectFirstOverviewRow(mc)) { fail(mc, "概览滚动前无法选择条目"); return; }
                 step = 8;
             }
             case 8 -> {
-                if (ticks < 340) return;
-                if (!selectFirstOverviewRow(mc)) { fail(mc, "概览滚动前无法选择条目"); return; }
-                step = 9;
-            }
-            case 9 -> {
                 if (ticks < 355) return;
                 ArsenalTerminalScreen terminal = (ArsenalTerminalScreen) mc.screen;
                 AutoShotSupport.check("terminalShot", "overview_scroll_input",
                         terminal.mouseScrolled(terminal.leftPos() + 310, terminal.footerY() - 65, 0, -30),
                         "选择后等待实际详情布局完成，再发送真实滚轮输入");
-                step = 10;
+                step = 9;
             }
-            case 10 -> {
+            case 9 -> {
                 if (ticks < 365) return;
                 grab(mc, "terminal_overview_detail_scrolled");
-                AutoShotSupport.complete(mc, "terminalShot", "终端五页、HUD、镇守与概览真实滚动；美术质量另行检查截图");
+                AutoShotSupport.complete(mc, "terminalShot", "终端四页、实际快捷键和标签点击、退场系统检查、HUD、镇守与概览滚动；美术质量另行检查截图");
                 done = true;
                 restoreOptions(mc);
                 mc.execute(mc::stop);
@@ -192,8 +192,36 @@ public final class TerminalGuiAutoShot {
         requireTerminal(mc, screenshot);
         clearTransientUi(mc);
         grab(mc, screenshot);
-        ArsenalTerminalScreen.open(nextTab);
+        selectTab(mc, nextTab);
         step++;
+    }
+
+    private static void selectTab(Minecraft mc, ArsenalTerminalScreen.Tab tab) {
+        requireTerminal(mc, "switch_" + tab.name());
+        ArsenalTerminalScreen terminal = (ArsenalTerminalScreen) mc.screen;
+        int width = RiftPanelLayout.tabWidth(ArsenalTerminalScreen.Tab.values().length);
+        int x = RiftPanelLayout.contentX(terminal.leftPos()) + tab.ordinal() * width + width / 2;
+        int y = (terminal.height - RiftPanelLayout.TERMINAL_H) / 2
+                + RiftPanelLayout.TAB_BAR_Y_OFFSET + ArsenalScreenStyle.TAB_H / 2;
+        AutoShotSupport.check("terminalShot", "click_" + tab.name().toLowerCase(java.util.Locale.ROOT),
+                terminal.mouseClicked(x, y, 0), "通过实际标签点击切换页面");
+    }
+
+    private static void checkRetiredSystems(Minecraft mc, PlayerModificationData data) {
+        AutoShotSupport.check("terminalShot", "no_active_skill_bindings",
+                java.util.Arrays.stream(mc.options.keyMappings)
+                        .noneMatch(key -> key.getName().startsWith("key.arsenalgraft.activate_skill_")),
+                "注册的按键中没有旧技能槽");
+        AutoShotSupport.check("terminalShot", "no_active_skill_components",
+                data.getAllModifications().stream().noneMatch(mod -> mod.getComponents().containsKey("skill")),
+                "服务端同步的盾臂和再生模块不再携带主动技能");
+        for (String id : java.util.List.of("arcane_warframe", "heterograft_six_arms",
+                "hex_core_neural_link", "neural_interface")) {
+            var summary = ClientModificationCatalog.get(
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, id));
+            AutoShotSupport.check("terminalShot", "independent_" + id,
+                    summary != null && summary.hasRequiredMods(), "改造库同步后无外部核心门槛");
+        }
     }
 
     /** 让概览/工坊选中第一项,确保截图右侧有详情。 */

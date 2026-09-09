@@ -287,10 +287,10 @@ public final class CombatSimulatorMain {
             return;
         }
         System.out.println("=== DUEL ===");
-        System.out.printf("  A: %s  DPS=%.1f eHP=%.1f armor=%.1f heal=%.1f shield=%.1f flows=%.1f%n",
-                parts[0].trim(), a.dps(), a.ehp(), a.armor(), a.healHps(), a.shieldHps(), a.flows());
-        System.out.printf("  B: %s  DPS=%.1f eHP=%.1f armor=%.1f heal=%.1f shield=%.1f flows=%.1f%n",
-                parts[1].trim(), b.dps(), b.ehp(), b.armor(), b.healHps(), b.shieldHps(), b.flows());
+        System.out.printf("  A: %s  DPS=%.1f eHP=%.1f armor=%.1f heal=%.1f parry=%s flows=%.1f%n",
+                parts[0].trim(), a.dps(), a.ehp(), a.armor(), a.healHps(), a.hasShield(), a.flows());
+        System.out.printf("  B: %s  DPS=%.1f eHP=%.1f armor=%.1f heal=%.1f parry=%s flows=%.1f%n",
+                parts[1].trim(), b.dps(), b.ehp(), b.armor(), b.healHps(), b.hasShield(), b.flows());
         double pA = DuelSimulator.winProbability(a, b);
         System.out.printf("  A 对 B 胜率: %.0f%% | A 击杀 B 需 %.0f tick | B 击杀 A 需 %.0f tick%n",
                 pA * 100, DuelSimulator.timeToKill(a, b), DuelSimulator.timeToKill(b, a));
@@ -355,10 +355,10 @@ public final class CombatSimulatorMain {
         if (ruleMults.length() > 0) {
             System.out.println("  规则乘区: " + ruleMults);
         }
-        System.out.printf("  melee=%.1f spell=%.1f burst=%.1f | total DPS=%.1f AoE=%.1f(%d targets) | eHP=%.1f armor=%.1f heal=%.1f shield=%.1f flows=%.1f%n",
+        System.out.printf("  melee=%.1f spell=%.1f burst=%.1f | total DPS=%.1f AoE=%.1f(%d targets) | eHP=%.1f armor=%.1f heal=%.1f parry=%s flows=%.1f%n",
                 stats.meleeDps(), stats.spellDps(), stats.burstDps(),
                 stats.dps(), stats.aoeDps(), (int) stats.targets(), stats.ehp(),
-                stats.armor(), stats.healHps(), stats.shieldHps(), stats.flows());
+                stats.armor(), stats.healHps(), stats.hasShield(), stats.flows());
         System.out.printf("  amplifier: attack x%.2f cast x%.2f entries=%d cycle=%s%n",
                 stats.amplifier().attackMult(), stats.amplifier().castMult(),
                 stats.amplifier().entryCount(), stats.amplifier().cycle() ? "yes" : "no");

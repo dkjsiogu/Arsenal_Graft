@@ -8,7 +8,6 @@
     { "item": "minecraft:phantom_membrane", "count": 8 },
     { "item": "minecraft:netherite_ingot", "count": 1 }
   ],
-  "requiresAxiomCore": false,
   "body": {
     "route": "magic",
     "stage": "endgame",

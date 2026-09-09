@@ -16,7 +16,6 @@
       "count": 1
     }
   ],
-  "requiresAxiomCore": false,
   "body": {
     "route": "hybrid",
     "stage": "endgame",

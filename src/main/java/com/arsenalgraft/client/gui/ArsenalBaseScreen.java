@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
  * - 去除 1.21 的背景模糊层（保持世界可见）
  * - 不暂停游戏
  *
- * 参照 AxiomCore 的 AxiomBaseScreen，签名已对齐 NeoForge 1.21.1。
+ * 统一终端面板的绘制与交互，适配 NeoForge 1.21.1。
  */
 public abstract class ArsenalBaseScreen extends Screen {
 

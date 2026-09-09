@@ -42,9 +42,6 @@ public class ModificationTemplate {
     /** 安装所需的额外物品门槛（生存模式消耗） */
     private final List<TemplateRequirement> requirements;
 
-    /** 是否需要 AxiomCore */
-    private final boolean requiresAxiomCore;
-
     /** 所需 mod 列表 */
     private final Set<String> requiredMods;
 
@@ -81,7 +78,6 @@ public class ModificationTemplate {
         this.maxInstallCount = builder.maxInstallCount;
         this.chipCost = builder.chipCost;
         this.requirements = List.copyOf(builder.requirements);
-        this.requiresAxiomCore = builder.requiresAxiomCore;
         this.requiredMods = Collections.unmodifiableSet(new LinkedHashSet<>(builder.requiredMods));
         this.iconItem = builder.iconItem;
         this.bodyProfile = builder.bodyProfile;
@@ -136,10 +132,6 @@ public class ModificationTemplate {
     @Nonnull
     public List<TemplateRequirement> getRequirements() {
         return requirements;
-    }
-
-    public boolean requiresAxiomCore() {
-        return requiresAxiomCore;
     }
 
     @Nonnull
@@ -205,7 +197,6 @@ public class ModificationTemplate {
         private int maxInstallCount = 1;
         private int chipCost = 1;
         private final List<TemplateRequirement> requirements = new ArrayList<>();
-        private boolean requiresAxiomCore = false;
         private final Set<String> requiredMods = new LinkedHashSet<>();
         private ResourceLocation iconItem;
         private ModificationBodyProfile bodyProfile = ModificationBodyProfile.EMPTY;
@@ -285,28 +276,9 @@ public class ModificationTemplate {
             return this;
         }
 
-        public Builder requiresAxiomCore() {
-            this.requiresAxiomCore = true;
-            this.requiredMods.add("axiomcore");
-            return this;
-        }
-
-        public Builder requiresAxiomCore(boolean requires) {
-            this.requiresAxiomCore = requires;
-            if (requires) {
-                this.requiredMods.add("axiomcore");
-            } else {
-                this.requiredMods.remove("axiomcore");
-            }
-            return this;
-        }
-
         public Builder requiresMod(String modId) {
             if (modId != null && !modId.isBlank()) {
                 this.requiredMods.add(modId);
-                if ("axiomcore".equals(modId)) {
-                    this.requiresAxiomCore = true;
-                }
             }
             return this;
         }

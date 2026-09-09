@@ -5,18 +5,29 @@
 ![Java 21](https://img.shields.io/badge/Java-21-007396)
 ![License MIT](https://img.shields.io/badge/License-MIT-blue)
 
-Arsenal Graft 是一个 Minecraft NeoForge 模组，主题是把机械、生物与奥术改造直接植入玩家身体。它不是简单的装备栏扩展，而是一套组件化身体改造系统：改造模板、身体槽位、机械臂武器平台、多武器战斗和离线调试工具共同组成完整框架。
+Arsenal Graft 是一个 Minecraft NeoForge 模组，把机械、生物与奥术改造直接植入玩家身体。核心方向是用身体构筑参加裂隙镇守，再把镇守产物投入下一阶段改造。
+
+## 当前方向与完成度
+
+| 内容 | 当前状态 |
+| --- | --- |
+| 生存流程 | 尚未完成。已有配方、安装材料和阶段门槛，获取节奏、引导和各阶段对抗目标仍需打通。 |
+| 战斗系统 | 已有可用基础：机械臂、多武器、被动改造、自动招架及法术联动。 |
+| 镇守系统 | 核心创意与后续推进重点；用据点防守连接改造获取、构筑检验和成长回报。 |
+| AxiomCore 联动 | 已移除，不再作为开发方向或改造前置。 |
+
+独立主动技能系统及 C/X 技能槽已移除。后续优先做通“首件改造 → 首场镇守 → 产物回投改造 → 下一对抗目标”；通用功能优先组合现有模组，缺口采用轻量整合。范围约定见 [项目方向](helloagents/modules/project-direction.md)。
 
 ![安装在玩家背部的机械臂](docs/images/readme/mechanical-arms-back.png)
 
 ## 核心特性
 
 - 身体改造槽位：头部、躯干、手臂、腿部、足部、背部、内置、通用。
-- 组件化改造模板：属性、效果、技能、物品栏、异质移植机械臂、法术导管、自动战斗组件可以组合使用。
+- 组件化改造模板：属性、被动效果、物品栏、异质移植机械臂、法术导管、自动战斗组件可以组合使用。
 - 机械臂渲染系统：实体长方体部件、IK 姿态、展开动画、惯性、武器握持、第一/第三人称渲染共用同一套逻辑。
 - 多武器战斗：复用原版攻击流程，保留附魔、暴击、击退、冷却、伤害计算和其他模组对原版攻击的兼容。
 - 数据包驱动目录：`data/arsenalgraft/arsenal_modifications/`。
-- 可选兼容：AxiomCore、Iron's Spells、Ars Nouveau。
+- 可选联动：Iron's Spells 法术书与 Curios 属性；对应模板使用通用依赖门槛。
 
 ## 游戏内效果
 
@@ -122,26 +133,30 @@ GitHub Pages 自动发布 `https://dkjsiogu.github.io/Arsenal_Graft/`(`.github/w
 
 完整调试流程见 [验收标准](docs/validation-standards.md)：先构建及运行回归，再在复制存档中执行
 AutoShot，检查本轮结构化结果，最后实看截图和动作序列。`build` 会编译验收源集，普通发行 jar
-不包含验收驱动。AxiomCore 可选兼容范围为 `[0.5.0,0.6.0)`；本地 jar 可通过
-`-Paxiomcore_jar=/绝对路径/axiomcore-0.5.0.jar` 指定，编译和运行使用同一文件。
+不包含验收驱动。构建与运行均不需要 AxiomCore。
+目录同步协议已更新，联机双方应使用同版模组。旧技能存档数据会被忽略，其他已安装组件继续读取。
 
 2026-09 这一轮问题修复、最终验证和覆盖边界见 [整改收尾报告](helloagents/archive/2026-09/202609052025_review-remediation/validation.md)。
 
 ## 命令
 
 ```text
-/arsenal install <id>      安装改造
-/arsenal uninstall <id>    卸载改造
-/arsenal list [player]     查看已安装改造
+/arsenal grant <player> <template>          管理员按模板安装改造
+/arsenal remove <player> <modificationId>  管理员移除指定的已安装改造
+/arsenal list                              查看改造模板
+/arsenal installed [player]                查看已安装改造及实例 ID
 ```
+
+`grant` 使用模板 ID（例如 `arsenalgraft:mechanical_arm`）；`remove` 使用 `installed` 列出的改造实例 ID。
 
 默认客户端按键：
 
 | 按键 | 功能 |
 | --- | --- |
-| `J` | 打开改造管理界面 |
-| `R` | 激活当前技能 |
-| `V` | 切换技能绑定/模式 |
+| `J` | 打开改造终端：概览、工坊、宿主、镇守 |
+| `R` / `G` | 虚相法术书施法 |
+| `[` / `]` | 切换法术 |
+| `B` | 切换战斗／索敌模式 |
 
 ## 数据包改造
 
@@ -166,15 +181,6 @@ data/arsenalgraft/arsenal_modifications/
           "operation": "ADDITION"
         }
       }
-    },
-    {
-      "type": "skill",
-      "skills": [
-        {
-          "skill": "arsenalgraft:dash",
-          "cooldown": 100
-        }
-      ]
     }
   ]
 }

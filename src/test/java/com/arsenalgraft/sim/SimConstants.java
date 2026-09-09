@@ -6,7 +6,7 @@ import com.arsenalgraft.body.SlotCapacity;
 /**
  * 模拟器可调假设常量。
  *
- * <p>真实数字来自代码（伤害公式/攻速/parry/stored_impact 上限/技能数值），
+ * <p>真实数字来自代码（伤害公式/攻速/parry/stored_impact 上限/被动再生），
  * 其余是"建模假设"——因为机械臂伤害依赖玩家手持武器（无硬编码）、施法伤害
  * 依赖 Iron's Spells（本地无值）。假设全部集中在此，跑出的报告若与真实手感
  * 不符，只改这里即可。</p>
@@ -129,13 +129,6 @@ public final class SimConstants {
 
     /** 假设：决斗中近战伤害占比（用于 parry 40% 减伤的加权）。 */
     public static final double MELEE_DAMAGE_FRACTION = 0.8;
-
-    /** 护盾技能（shield_arm）：吸收 16 HP，持续 5 秒，冷却 15 秒 → 平均 16/15 HP/s。 */
-    public static final double SHIELD_ABSORB = 16.0;
-    public static final double SHIELD_COOLDOWN_SECONDS = 15.0;
-
-    /** 护盾技能单场决斗最多使用次数(真实:冷却限制,不是无限每秒)。 */
-    public static final int SHIELD_USES_MAX = 8;
 
     /** 决斗采样构筑数 K（跨原型 + DPS 分层）。 */
     public static final int DUEL_SAMPLE_SIZE = 64;

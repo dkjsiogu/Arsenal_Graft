@@ -70,13 +70,13 @@ class HealthMetricsTest {
 
     private static BuildEntry ampBuild(double dps, double attackMult, double castMult) {
         return new BuildEntry(List.of(), new BuildStats(dps, 0, 0, dps, dps, 1,
-                30, 0, 0, 0, false, 1, Set.of(), "sig",
+                30, 0, 0, false, 1, Set.of(), "sig",
                 new AmplifierStats(attackMult, castMult, 3, false), 1.0, 1.0));
     }
 
     private static BuildEntry plainBuild(double dps) {
         return new BuildEntry(List.of(), new BuildStats(dps, 0, 0, dps, dps, 1,
-                30, 0, 0, 0, false, 1, Set.of(), "sig",
+                30, 0, 0, false, 1, Set.of(), "sig",
                 AmplifierStats.NONE, 1.0, 1.0));
     }
 }

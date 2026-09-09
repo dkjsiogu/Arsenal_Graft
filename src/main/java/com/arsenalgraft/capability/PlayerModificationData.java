@@ -7,7 +7,6 @@ import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.body.BodyHostProfile;
 import com.arsenalgraft.body.BodyHostType;
 import com.arsenalgraft.body.SlotCapacity;
-import com.arsenalgraft.component.impl.SkillComponent;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -49,10 +48,6 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
     /** 当前承载这组身体改造协议的宿主。 */
     private BodyHostType selectedBodyHost = BodyHostType.PLAYER_BODY;
-
-    /** 技能装配槽：有序绑定到技能键 1/2（null 表示未绑定） */
-    public static final int SKILL_LOADOUT_SIZE = 2;
-    private final ResourceLocation[] skillLoadout = new ResourceLocation[SKILL_LOADOUT_SIZE];
 
     // ==================== 构造函数 ====================
 
@@ -378,7 +373,6 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         installedModifications.clear();
         slotTypeIndex.clear();
         templateIndex.clear();
-        Arrays.fill(skillLoadout, null);
     }
 
     public int removeUnavailableModifications(@Nullable net.minecraft.world.entity.player.Player player) {
@@ -399,7 +393,6 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         }
 
         rebuildIndexes();
-        pruneUnavailableSkillLoadout();
         return removed;
     }
 
@@ -434,29 +427,6 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     @Nonnull
     public BodyHostProfile selectedBodyHostProfile() {
         return BodyHostProfile.forType(selectedBodyHost);
-    }
-
-    // ==================== 技能装配 ====================
-
-    /**
-     * 获取指定技能槽绑定的技能ID（null 表示未绑定）。
-     */
-    @Nullable
-    public ResourceLocation getSkillLoadout(int slot) {
-        if (slot < 0 || slot >= SKILL_LOADOUT_SIZE) {
-            return null;
-        }
-        return skillLoadout[slot];
-    }
-
-    /**
-     * 设置技能槽绑定（skillId 为 null 表示清空）。
-     */
-    public void setSkillLoadout(int slot, @Nullable ResourceLocation skillId) {
-        if (slot < 0 || slot >= SKILL_LOADOUT_SIZE) {
-            return;
-        }
-        skillLoadout[slot] = skillId;
     }
 
     private void removeFromIndexes(UUID slotId, InstalledModification modification) {
@@ -501,29 +471,6 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         }
     }
 
-    private void pruneUnavailableSkillLoadout() {
-        for (int i = 0; i < SKILL_LOADOUT_SIZE; i++) {
-            ResourceLocation skillId = skillLoadout[i];
-            if (skillId != null && !hasActiveSkill(skillId)) {
-                skillLoadout[i] = null;
-            }
-        }
-    }
-
-    private boolean hasActiveSkill(ResourceLocation skillId) {
-        for (InstalledModification mod : installedModifications.values()) {
-            if (!mod.isActive()) {
-                continue;
-            }
-            for (var component : mod.getComponents().values()) {
-                if (component instanceof SkillComponent skill && skill.isActive() && skill.hasSkill(skillId)) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
     // ==================== NBT 序列化 ====================
 
     @Override
@@ -537,13 +484,6 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
         tag.putInt("MaxModifications", maxModifications);
         tag.putString("SelectedBodyHost", selectedBodyHost.id());
-
-        // 序列化技能装配（定长，空槽写空串）
-        ListTag loadoutList = new ListTag();
-        for (ResourceLocation skill : skillLoadout) {
-            loadoutList.add(net.minecraft.nbt.StringTag.valueOf(skill != null ? skill.toString() : ""));
-        }
-        tag.put("SkillLoadout", loadoutList);
 
         // 序列化已安装改造
         ListTag modList = new ListTag();
@@ -576,25 +516,6 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
                 selectedBodyHost = BodyHostType.fromId(tag.getString("SelectedBodyHost"));
             } catch (IllegalArgumentException e) {
                 LOGGER.warn("跳过无效身体宿主ID: {}", tag.getString("SelectedBodyHost"));
-            }
-        }
-
-        // 反序列化技能装配
-        for (int i = 0; i < SKILL_LOADOUT_SIZE; i++) {
-            skillLoadout[i] = null;
-        }
-        if (tag.contains("SkillLoadout", Tag.TAG_LIST)) {
-            ListTag loadoutList = tag.getList("SkillLoadout", Tag.TAG_STRING);
-            for (int i = 0; i < Math.min(loadoutList.size(), SKILL_LOADOUT_SIZE); i++) {
-                String s = loadoutList.getString(i);
-                if (!s.isEmpty()) {
-                    ResourceLocation skillId = ResourceLocation.tryParse(s);
-                    if (skillId != null) {
-                        skillLoadout[i] = skillId;
-                    } else {
-                        LOGGER.warn("跳过无效技能装配ID: {}", s);
-                    }
-                }
             }
         }
 

@@ -3,7 +3,6 @@ package com.arsenalgraft.client;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.client.gui.ModificationComponentScreen;
 import com.arsenalgraft.client.gui.ModificationIcons;
-import com.arsenalgraft.client.gui.SkillIcons;
 import com.arsenalgraft.api.GraftTier;
 import com.arsenalgraft.client.model.GraftItemModel;
 import com.arsenalgraft.client.renderer.MechanicalArmRenderCaches;
@@ -40,7 +39,6 @@ public final class ClientRegistrar {
     private static void modifyBakingResult(ModelEvent.ModifyBakingResult event) {
         MechanicalArmRenderCaches.clearAfterModelReload();
         ModificationIcons.invalidate();
-        SkillIcons.invalidate();
         Map<ModelResourceLocation, BakedModel> models = event.getModels();
         for (GraftTier tier : GraftTier.values()) {
             ModelResourceLocation location = ModelResourceLocation.inventory(

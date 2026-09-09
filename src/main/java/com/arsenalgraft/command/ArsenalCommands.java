@@ -326,15 +326,10 @@ public class ArsenalCommands {
         CommandSourceStack source = context.getSource();
 
         int templateCount = ModificationRegistry.getAllTemplateIds().size();
-        boolean axiomCoreLoaded = ArsenalGraft.isAxiomCoreLoaded();
 
         source.sendSuccess(() -> colored("===== ArsenalGraft 状态 =====", ChatFormatting.GOLD), false);
         source.sendSuccess(() -> statusLine("版本: ", ArsenalGraft.VERSION), false);
         source.sendSuccess(() -> statusLine("已注册模板: ", Integer.toString(templateCount)), false);
-        source.sendSuccess(() -> Component.empty()
-                .append(colored("AxiomCore 集成: ", ChatFormatting.GRAY))
-                .append(colored(axiomCoreLoaded ? "已启用" : "未加载",
-                        axiomCoreLoaded ? ChatFormatting.GREEN : ChatFormatting.GRAY)), false);
 
         return 1;
     }

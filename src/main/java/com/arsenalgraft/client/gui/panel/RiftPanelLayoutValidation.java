@@ -105,14 +105,13 @@ public final class RiftPanelLayoutValidation {
     }
 
     public static List<TextFit> estimatedBilingualTextFits() {
-        // 最紧的标签宽度出现在开发者标签(镇守)可见时的 7 标签布局。
-        int tabW = RiftPanelLayout.tabWidth(7);
+        int tabW = RiftPanelLayout.tabWidth(4);
         int statusW = RiftPanelLayout.STATUS_COLUMN_W;
         int rightW = RiftPanelLayout.rightColumnW(RiftPanelLayout.contentW());
         int cardTextW = rightW - CARD_TEXT_INSET;
         List<TextFit> fits = new ArrayList<>();
-        addSamples(fits, tabW, List.of("概览", "改造库", "宿主", "技能", "镇守", "机械侧", "魔法侧",
-                "Overview", "Catalog", "Hosts", "Skills", "Rift", "Mech", "Magic"), "tab");
+        addSamples(fits, tabW, List.of("概览", "工坊", "宿主", "镇守",
+                "Overview", "Workshop", "Hosts", "Rift"), "tab");
         addSamples(fits, RiftPanelLayout.BUTTON_W, List.of("机械", "魔法", "生体", "混合", "急停",
                 "稳相", "维护", "归还", "Mech", "Arc", "Bio", "Tri", "Stop", "Align", "Fix", "Return"),
                 "button");

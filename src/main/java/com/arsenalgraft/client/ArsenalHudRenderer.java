@@ -34,11 +34,10 @@ public class ArsenalHudRenderer {
     // 公开为布局单一来源:RiftHudLayoutValidation 直接引用,避免两份坐标漂移。
     public static final int HUD_X = 10;
     public static final int HUD_W = 92;
-    public static final int HUD_H = 72;
+    public static final int HUD_H = 64;
     public static final int ARCANE_ROW_Y = 26;
     public static final int AETHER_ROW_Y = 37;
     public static final int SPELL_ROW_Y = 48;
-    public static final int SKILL_ROW_Y = 60;
 
     /**
      * HUD 图标边长，见 {@link com.arsenalgraft.client.gui.ModificationIcons#COMPACT}
@@ -175,30 +174,8 @@ public class ArsenalHudRenderer {
         renderActiveModIcons(graphics, y);
         renderArcaneEnergyLine(graphics, mc, y + ARCANE_ROW_Y);
         renderVoidAspectLine(graphics, mc, y + SPELL_ROW_Y);
-        renderSkillLines(graphics, mc, y + SKILL_ROW_Y);
         renderVoidAspectBook(graphics, y);
         renderAetherPhaseMarker(graphics, mc, y + AETHER_ROW_Y);
-    }
-
-    /** 技能槽:在 HUD 底部显示已绑定技能的小图标（无绑定则留空）。 */
-    private static void renderSkillLines(GuiGraphics graphics, Minecraft mc, int y) {
-        if (mc.player == null) {
-            return;
-        }
-        PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        int x = HUD_X + 6;
-        for (int slot = 0; slot < PlayerModificationData.SKILL_LOADOUT_SIZE; slot++) {
-            ResourceLocation skill = data.getSkillLoadout(slot);
-            if (skill == null) {
-                continue;
-            }
-            if (!com.arsenalgraft.client.gui.SkillIcons.draw(graphics, skill, x, y - 1, HUD_ICON)) {
-                graphics.drawString(mc.font,
-                        Component.translatable("skill." + skill.getNamespace() + "." + skill.getPath()),
-                        x, y, ArsenalScreenStyle.TEXT_DIM, false);
-            }
-            x += HUD_ICON_STRIDE;
-        }
     }
 
     /** 已激活改造的紧凑图标行(最多 5 枚,8px),让 HUD 一眼能认出装了哪些身体件。 */
@@ -277,7 +254,7 @@ public class ArsenalHudRenderer {
         if (bookStack.isEmpty()) {
             return;
         }
-        graphics.renderItem(bookStack, HUD_X + HUD_W - 20, hudTop + HUD_H - 23);
+        graphics.renderItem(bookStack, HUD_X + HUD_W - 20, hudTop + SPELL_ROW_Y - 4);
     }
 
     /** 与中心安全区冲突时 HUD 上移,顶部留出的净空(给准星/经验条让位)。 */

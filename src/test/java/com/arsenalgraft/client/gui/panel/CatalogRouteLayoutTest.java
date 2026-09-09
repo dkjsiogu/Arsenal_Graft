@@ -93,7 +93,6 @@ class CatalogRouteLayoutTest {
                 slot,
                 1,
                 List.of(),
-                false,
                 List.of(),
                 List.of(),
                 profile,

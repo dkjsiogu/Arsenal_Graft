@@ -49,7 +49,6 @@ class ModificationDataLoaderTest {
         assertEquals(1, template.getMaxInstallCount(), "maxInstallCount 默认 1");
         assertEquals(1, template.getChipCost(), "chipCost 默认 1 —— 生存安装必须有代价");
         assertTrue(template.getRequirements().isEmpty());
-        assertFalse(template.requiresAxiomCore());
         // 注意 hasRequiredMods() 语义是"所需 mod 都已加载"(空列表为真),不是"声明了依赖"。
         assertTrue(template.getRequiredMods().isEmpty());
         assertSame(ModificationBodyProfile.EMPTY, template.getBodyProfile());
@@ -80,28 +79,26 @@ class ModificationDataLoaderTest {
     }
 
     @Test
-    void axiomCoreFlagBecomesAModGate() {
+    void retiredIntegrationFlagDoesNotGateTemplate() {
         ModificationTemplate template = parse("{\"slotType\":\"HEAD\",\"requiresAxiomCore\":true}");
 
-        assertTrue(template.requiresAxiomCore());
-        assertTrue(template.getRequiredMods().contains("axiomcore"));
+        assertTrue(template.getRequiredMods().isEmpty());
+        assertTrue(template.hasRequiredMods());
     }
 
     @Test
-    void explicitRequiresMergesWithAxiomCoreWithoutDuplicates() {
+    void explicitRequiredModsIgnoreBlanksAndDuplicates() {
         ModificationTemplate template = parse("""
                 {
                   "slotType": "BACK",
-                  "requiresAxiomCore": true,
-                  "requires": ["irons_spellbooks", "axiomcore", "", "curios"]
+                  "requires": ["irons_spellbooks", "curios", "", "irons_spellbooks"]
                 }
                 """);
 
         assertTrue(template.getRequiredMods().contains("irons_spellbooks"));
         assertTrue(template.getRequiredMods().contains("curios"));
-        assertTrue(template.getRequiredMods().contains("axiomcore"));
         assertFalse(template.getRequiredMods().contains(""), "空 mod id 不该进入闸门");
-        assertEquals(3, template.getRequiredMods().size(), "axiomcore 不该因为重复出现两次");
+        assertEquals(2, template.getRequiredMods().size(), "同一依赖只记录一次");
     }
 
     @Test

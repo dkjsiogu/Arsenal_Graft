@@ -12,7 +12,6 @@
       "count": 4
     }
   ],
-  "requiresAxiomCore": false,
   "body": {
     "route": "survival",
     "stage": "early",
@@ -36,15 +35,6 @@
       "type": "regen",
       "healPerPulse": 3.0,
       "intervalTicks": 40
-    },
-    {
-      "type": "skill",
-      "skills": [
-        {
-          "skill": "arsenalgraft:heal",
-          "cooldown": 200
-        }
-      ]
     }
   ],
   "tags": [

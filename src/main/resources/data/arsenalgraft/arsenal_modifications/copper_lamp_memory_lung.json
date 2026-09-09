@@ -16,7 +16,6 @@
       "count": 4
     }
   ],
-  "requiresAxiomCore": false,
   "body": {
     "route": "survival",
     "stage": "mid",

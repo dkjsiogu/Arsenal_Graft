@@ -3291,12 +3291,10 @@ public final class RiftAcceptanceAutoShot {
                                                    RiftRitualVisualState visual) {
         RiftPanelLayoutValidation.requireTerminalGeometry(terminal.leftPos(), terminal.footerY());
         List<RiftPanelLayoutValidation.TextFit> fits = new ArrayList<>();
-        // 统一终端:5 个常驻标签;文字适配按实际宽度校验。
-        int tabW = RiftPanelLayout.tabWidth(5);
+        int tabW = RiftPanelLayout.tabWidth(ArsenalTerminalScreen.Tab.values().length);
         addFit(mc, fits, "tab_overview", tabW, Component.translatable("gui.arsenalgraft.tab_overview"));
         addFit(mc, fits, "tab_workshop", tabW, Component.translatable("gui.arsenalgraft.tab_workshop"));
         addFit(mc, fits, "tab_hosts", tabW, Component.translatable("gui.arsenalgraft.tab_hosts"));
-        addFit(mc, fits, "tab_skills", tabW, Component.translatable("gui.arsenalgraft.tab_skills"));
         addFit(mc, fits, "tab_rift", tabW, Component.translatable("gui.arsenalgraft.tab_rift"));
         addFit(mc, fits, "start_mechanical", RiftPanelLayout.BUTTON_W,
                 Component.translatable("gui.arsenalgraft.rift_start_mechanical"));

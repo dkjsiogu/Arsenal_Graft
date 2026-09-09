@@ -75,7 +75,6 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
      *   "description": "提供额外的攻击力",
      *   "slotType": "HAND",
      *   "maxInstallCount": 2,
-     *   "requiresAxiomCore": false,
      *   "components": [
      *     {
      *       "type": "attribute",
@@ -100,8 +99,7 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
         int maxInstallCount = json.has("maxInstallCount") ? json.get("maxInstallCount").getAsInt() : 1;
         int chipCost = json.has("chipCost") ? json.get("chipCost").getAsInt() : 1;
         List<TemplateRequirement> requirements = parseRequirements(json);
-        boolean requiresAxiomCore = json.has("requiresAxiomCore") && json.get("requiresAxiomCore").getAsBoolean();
-        List<String> requiredMods = parseRequiredMods(json, requiresAxiomCore);
+        List<String> requiredMods = parseRequiredMods(json);
 
         ModificationTemplate.Builder builder = ModificationTemplate.builder(id)
                 .displayName(displayName)
@@ -110,7 +108,6 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
                 .maxInstallCount(maxInstallCount)
                 .chipCost(chipCost)
                 .requirements(requirements)
-                .requiresAxiomCore(requiresAxiomCore)
                 .requiresMods(requiredMods)
                 .bodyProfile(parseBodyProfile(json))
                 .tags(parseTags(json))
@@ -199,11 +196,8 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
         return Component.translatable(defaultKey);
     }
 
-    private static List<String> parseRequiredMods(JsonObject json, boolean requiresAxiomCore) {
+    private static List<String> parseRequiredMods(JsonObject json) {
         List<String> mods = new ArrayList<>();
-        if (requiresAxiomCore) {
-            mods.add("axiomcore");
-        }
         if (json.has("requires")) {
             JsonArray requires = json.getAsJsonArray("requires");
             for (JsonElement element : requires) {

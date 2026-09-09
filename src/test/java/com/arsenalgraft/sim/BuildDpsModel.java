@@ -47,7 +47,7 @@ public final class BuildDpsModel {
     public record BuildStats(
             double meleeDps, double spellDps, double burstDps, double dps,
             double aoeDps, double targets,
-            double ehp, double armor, double healHps, double shieldHps, boolean hasShield,
+            double ehp, double armor, double healHps, boolean hasShield,
             double flows, Set<String> tags, String signature,
             AmplifierStats amplifier,
             /**
@@ -81,7 +81,7 @@ public final class BuildDpsModel {
         double addHealth = 0, addArmor = 0;
         double flows = 1; // 主手
         double spellWeight = 0, spellLevelWeight = 0, spellChannels = 0;
-        double regenHps = 0, healSkillHps = 0;
+        double regenHps = 0;
         boolean hasCombatIntelligence = false;
         boolean hasMyelin = false;
         int internalCount = 0;
@@ -102,7 +102,6 @@ public final class BuildDpsModel {
             if (template.getSlotType() == com.arsenalgraft.api.SlotType.INTERNAL) {
                 internalCount++;
             }
-            if ("regeneration_module".equals(id)) healSkillHps += 10.0 / 200.0 * 20; // heal 技能 +10HP/10s
             // 传感件(有 target_lock/threat/vibration 输出的身体契约)= 多目标索敌使能
             var profile = template.getBodyProfile();
             if (profile.outputs().contains(com.arsenalgraft.body.BodySignal.TARGET_LOCK)
@@ -264,9 +263,6 @@ public final class BuildDpsModel {
         double ehp = SimConstants.BASE_HEALTH + addHealth;
         // 报告里的乘区应当反映**实际乘进去的**值(声明式 + 规则式),否则报告和 DPS 对不上。
         AmplifierStats effectiveAmp = new AmplifierStats(attackMult, castMult, amp.entryCount(), amp.cycle());
-        double shieldHps = hasShield
-                ? SimConstants.SHIELD_ABSORB / SimConstants.SHIELD_COOLDOWN_SECONDS
-                : 0;
 
         // AoE 维度:传感件(索敌)让机械流可打多目标,施法件天生 AoE。
         // 群战里 total DPS = 单体 × 可达目标数。传感=使能,施法=规模。
@@ -279,7 +275,7 @@ public final class BuildDpsModel {
 
         return new BuildStats(meleeDps, spellDps, burstDps, dps,
                 aoeDps, targets,
-                ehp, addArmor, regenHps + healSkillHps, shieldHps, hasShield,
+                ehp, addArmor, regenHps, hasShield,
                 flows, Set.copyOf(tags), signature(tags), effectiveAmp, defenseMult, moveMult);
     }
 

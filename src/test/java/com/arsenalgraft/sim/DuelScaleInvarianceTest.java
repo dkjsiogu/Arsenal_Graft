@@ -76,16 +76,29 @@ class DuelScaleInvarianceTest {
     void mutualStalemateIsADrawNotACoinFlipOnNoise() {
         // 双方都打不穿对方的自愈 → 都到限时 → 平局,而不是让浮点噪声决定。
         BuildStats tankA = new BuildStats(1, 0, 0, 1, 1, 1,
-                20, 0, 500, 0, false, 1, Set.of(), "tank", AmplifierStats.NONE, 1.0, 1.0);
+                20, 0, 500, false, 1, Set.of(), "tank", AmplifierStats.NONE, 1.0, 1.0);
         BuildStats tankB = new BuildStats(1, 0, 0, 1, 1, 1,
-                20, 0, 500, 0, false, 1, Set.of(), "tank", AmplifierStats.NONE, 1.0, 1.0);
+                20, 0, 500, false, 1, Set.of(), "tank", AmplifierStats.NONE, 1.0, 1.0);
 
         assertEquals(0.5D, DuelSimulator.winProbability(tankA, tankB), 1e-9);
+    }
+
+    @Test
+    void passiveRegenerationStillDelaysDeathForParryingBuilds() {
+        BuildStats attacker = build(100, 20);
+        BuildStats shield = new BuildStats(1, 0, 0, 1, 1, 1,
+                20, 4, 0, true, 1, Set.of(), "shield", AmplifierStats.NONE, 1.0, 1.0);
+        BuildStats regeneratingShield = new BuildStats(1, 0, 0, 1, 1, 1,
+                20, 4, 5, true, 1, Set.of(), "shield", AmplifierStats.NONE, 1.0, 1.0);
+
+        assertTrue(DuelSimulator.timeToKill(attacker, regeneratingShield)
+                > DuelSimulator.timeToKill(attacker, shield),
+                "招架构筑也应受益于被动再生，不能走旧主动护盾预算分支忽略回血");
     }
 
     /** 只填决斗模型真正读的字段:近战 DPS 与 eHP,其余取中性值。 */
     private static BuildStats build(double dps, double ehp) {
         return new BuildStats(dps, 0, 0, dps, dps, 1,
-                ehp, 0, 0, 0, false, 1, Set.of(), "sig", AmplifierStats.NONE, 1.0, 1.0);
+                ehp, 0, 0, false, 1, Set.of(), "sig", AmplifierStats.NONE, 1.0, 1.0);
     }
 }

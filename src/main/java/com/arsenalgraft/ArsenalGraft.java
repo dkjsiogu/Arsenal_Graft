@@ -34,11 +34,9 @@ import com.arsenalgraft.data.ModificationDataLoader;
 import com.arsenalgraft.data.VoidAspectColorLoader;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import com.arsenalgraft.entity.BodyHostEntitySpec;
-import com.arsenalgraft.integration.AxiomCoreIntegration;
 import com.arsenalgraft.integration.spell.SpellBridge;
 import com.arsenalgraft.menu.ModificationComponentMenu;
 import com.arsenalgraft.network.ArsenalNetwork;
-import com.arsenalgraft.skill.SkillRegistry;
 
 /**
  * Arsenal Graft — 改造
@@ -146,21 +144,10 @@ public class ArsenalGraft {
                         }
                     }).build());
 
-    // ==================== 状态标记 ====================
-
-    /** AxiomCore 是否已加载 */
-    private static boolean axiomCoreLoaded = false;
-
     // ==================== 构造函数 ====================
 
     public ArsenalGraft(IEventBus modEventBus, ModContainer modContainer) {
         VERSION = modContainer.getModInfo().getVersion().toString();
-        // 检测 AxiomCore
-        axiomCoreLoaded = ModList.get().isLoaded("axiomcore");
-        if (axiomCoreLoaded) {
-            LOGGER.info("Arsenal Graft: 检测到 AxiomCore，启用联动功能");
-        }
-
         // 注册生命周期事件
         modEventBus.addListener(this::commonSetup);
 
@@ -207,18 +194,7 @@ public class ArsenalGraft {
     private void commonSetup(FMLCommonSetupEvent event) {
         LOGGER.info("Arsenal Graft 通用设置开始");
 
-        event.enqueueWork(() -> {
-            // 初始化技能注册表
-            SkillRegistry.init();
-
-            // 初始化可选法术兼容桥
-            SpellBridge.init();
-
-            // 如果 AxiomCore 已加载，初始化联动
-            if (axiomCoreLoaded) {
-                AxiomCoreIntegration.init();
-            }
-        });
+        event.enqueueWork(SpellBridge::init);
 
         LOGGER.info("Arsenal Graft 通用设置完成");
     }
@@ -256,16 +232,8 @@ public class ArsenalGraft {
         }
     }
 
-    /** 检查 AxiomCore 是否已加载。 */
-    public static boolean isAxiomCoreLoaded() {
-        return axiomCoreLoaded;
-    }
-
     /** 检查指定 mod 是否已加载。 */
     public static boolean isModLoaded(String modId) {
-        if ("axiomcore".equals(modId)) {
-            return axiomCoreLoaded;
-        }
         return ModList.get().isLoaded(modId);
     }
 }

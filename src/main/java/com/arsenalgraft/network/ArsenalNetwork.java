@@ -14,7 +14,7 @@ import java.util.Objects;
  */
 public class ArsenalNetwork {
 
-    public static final String PROTOCOL_VERSION = "1";
+    public static final String PROTOCOL_VERSION = "2";
 
     /**
      * 注册网络处理器
@@ -86,13 +86,6 @@ public class ArsenalNetwork {
                 ModificationActionPacket::handle
         );
 
-        // 注册技能激活包（客户端→服务端）
-        registrar.playToServer(
-                ActivateSkillPacket.TYPE,
-                ActivateSkillPacket.STREAM_CODEC,
-                ActivateSkillPacket::handle
-        );
-
         registrar.playToServer(
                 CastVoidAspectSpellPacket.TYPE,
                 CastVoidAspectSpellPacket.STREAM_CODEC,
@@ -109,13 +102,6 @@ public class ArsenalNetwork {
                 SelectVoidAspectSpellPacket.TYPE,
                 SelectVoidAspectSpellPacket.STREAM_CODEC,
                 SelectVoidAspectSpellPacket::handle
-        );
-
-        // 注册技能装配包（客户端→服务端）
-        registrar.playToServer(
-                SkillLoadoutPacket.TYPE,
-                SkillLoadoutPacket.STREAM_CODEC,
-                SkillLoadoutPacket::handle
         );
 
         registrar.playToServer(

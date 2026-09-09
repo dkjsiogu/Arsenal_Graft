@@ -41,7 +41,8 @@ class BuildDpsModelAmplifierTest {
     /** 无放大器构筑:乘区恒 ×1.0(旧构筑零变化)。 */
     @Test
     void noAmplifierBuildIsUnchanged() {
-        BuildStats stats = BuildDpsModel.evaluate(List.of(template("plain_organ", amplifier(Map.of(), ""))));
+        BuildStats stats = BuildDpsModel.evaluate(List.of(template("regeneration_module", amplifier(Map.of(), ""))));
+        assertEquals(0.0, stats.healHps(), "模板 ID 不应凭空授予旧主动治疗；再生来自实际组件");
         assertEquals(1.0, stats.amplifier().attackMult());
         assertEquals(1.0, stats.amplifier().castMult());
         assertEquals(1.0, stats.amplifier().totalMult());

@@ -28,7 +28,6 @@ public record TemplateSummary(
         SlotType slot,
         int chipCost,
         List<TemplateRequirement> requirements,
-        boolean requiresAxiomCore,
         List<String> requiredMods,
         List<String> componentTypes,
         ModificationBodyProfile bodyProfile,
@@ -55,7 +54,6 @@ public record TemplateSummary(
                 template.getSlotType(),
                 template.getChipCost(),
                 template.getRequirements(),
-                template.requiresAxiomCore(),
                 List.copyOf(template.getRequiredMods()),
                 comps,
                 template.getBodyProfile(),
@@ -87,7 +85,6 @@ public record TemplateSummary(
         buf.writeEnum(slot);
         buf.writeVarInt(chipCost);
         writeRequirementList(buf, requirements);
-        buf.writeBoolean(requiresAxiomCore);
         writeStringList(buf, requiredMods);
         writeStringList(buf, componentTypes);
         bodyProfile.write(buf);
@@ -140,7 +137,6 @@ public record TemplateSummary(
         SlotType slot = buf.readEnum(SlotType.class);
         int chipCost = buf.readVarInt();
         List<TemplateRequirement> requirements = readRequirementList(buf);
-        boolean requires = buf.readBoolean();
         List<String> requiredMods = readStringList(buf);
         List<String> comps = readStringList(buf);
         ModificationBodyProfile bodyProfile = ModificationBodyProfile.read(buf);
@@ -154,7 +150,7 @@ public record TemplateSummary(
             expandsSlots.put(buf.readEnum(SlotType.class), buf.readVarInt());
         }
         return new TemplateSummary(id, name, nameKey, desc, descKeys, slot, chipCost, requirements,
-                requires, requiredMods, comps, bodyProfile, tags, expandsSlots);
+                requiredMods, comps, bodyProfile, tags, expandsSlots);
     }
 
     private static void writeStringList(FriendlyByteBuf buf, List<String> list) {

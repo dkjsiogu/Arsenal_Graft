@@ -70,7 +70,6 @@ public class PlayerDataSyncHandler {
             BodyThreatPredictionHandler.cleanupPlayer(player.getUUID());
             PlayerBodySignalRuntime.cleanupPlayer(player.getUUID());
             BodyPressureSync.cleanupPlayer(player.getUUID());
-            com.arsenalgraft.skill.SkillShieldState.cleanup(player.getUUID());
             // 镇守仪式先落盘再卸载:进度可以等玩家回来，但抽空方块的原始状态丢了就还不回地形。
             RiftRitualRuntime.persistAndUnload(player);
             com.arsenalgraft.command.ArsenalCommands.cleanupPlayer(player.getUUID());
@@ -154,11 +153,6 @@ public class PlayerDataSyncHandler {
         ModificationRegistry.tickAllPlayers(event.getServer());
         BodyTickPipeline.tickAllPlayers(event.getServer());
         RiftRitualRuntime.tick(event.getServer());
-        // 护盾技能预算随服务器 tick 推进时长,到时自动清除。
-        // 压力惩罚与超载浮字由 BodyTickPipeline 的 CONSEQUENCE 相位统一处理,不再单独 tick。
-        for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
-            com.arsenalgraft.skill.SkillShieldState.tick(player.getUUID());
-        }
         BodyPressureSync.tick(event.getServer());
     }
 
@@ -175,7 +169,7 @@ public class PlayerDataSyncHandler {
     /**
      * 同步玩家数据到客户端:自己收全量包(写 capability),追踪者收远程包(写快照存储)。
      *
-     * <p>所有会改动改造数据的路径(安装/卸载/菜单/技能冷却/施法选择等)都必须经由本方法,
+     * <p>所有会改动改造数据的路径(安装/卸载/菜单/施法选择等)都必须经由本方法,
      * 保证旁观者看到的机械臂武器、虚相书与本人一致。</p>
      */
     public static void syncModificationData(ServerPlayer player, String reason) {

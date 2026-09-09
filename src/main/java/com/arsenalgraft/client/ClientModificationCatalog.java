@@ -93,7 +93,6 @@ public final class ClientModificationCatalog {
                 s.slot(),
                 s.chipCost(),
                 s.requirements(),
-                s.requiresAxiomCore(),
                 s.requiredMods(),
                 s.componentTypes(),
                 s.bodyProfile(),

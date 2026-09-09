@@ -39,22 +39,6 @@ class PacketCodecRoundTripTest {
     // ---------- codec round-trip ----------
 
     @Test
-    void activateSkillRoundTrip() {
-        ActivateSkillPacket original = new ActivateSkillPacket(id("blink"));
-        assertEquals(original, roundTrip(original, ActivateSkillPacket.STREAM_CODEC));
-    }
-
-    @Test
-    void skillLoadoutRoundTripWithAndWithoutSkill() {
-        SkillLoadoutPacket withSkill = new SkillLoadoutPacket(3, id("pulse"));
-        SkillLoadoutPacket cleared = new SkillLoadoutPacket(0, null);
-        assertEquals(withSkill, roundTrip(withSkill, SkillLoadoutPacket.STREAM_CODEC));
-        assertEquals(cleared, roundTrip(cleared, SkillLoadoutPacket.STREAM_CODEC));
-        // 清槽位时 skillId 经编解码后应为 null（writeUtf 空串 → null）
-        assertNull(roundTrip(cleared, SkillLoadoutPacket.STREAM_CODEC).skillId());
-    }
-
-    @Test
     void selectBodyHostRoundTrip() {
         SelectBodyHostPacket original = new SelectBodyHostPacket(BodyHostType.MECHANICAL_AUTOMATON);
         assertEquals(original, roundTrip(original, SelectBodyHostPacket.STREAM_CODEC));

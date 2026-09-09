@@ -240,16 +240,6 @@ dependencies {
     // NeoForge 测试框架：提供 @ExtendWith(EphemeralTestServerProvider.class) 以在测试中获取真实 MinecraftServer
     testImplementation "net.neoforged:testframework:${neo_version}"
 
-    // AxiomCore - 可选依赖
-    // 编译时依赖（本地开发）
-    // 优先 ../AxiomCore 的标准本地项目路径;本机只读挂载时退到根目录 tmp 的镜像 jar。
-    def axiomCoreCompileJar = file(providers.gradleProperty('axiomcore_jar')
-            .getOrElse("../AxiomCore/build/libs/axiomcore-${axiomcore_version}.jar"))
-    if (!axiomCoreCompileJar.exists()) {
-        axiomCoreCompileJar = file("$rootDir/tmp/axiomcore-${axiomcore_version}.jar")
-    }
-    compileOnly files(axiomCoreCompileJar)
-    
     // Curios - 编译依赖（决斗平台需要它编译；运行时由 localRuntime 提供）
     compileOnly "maven.modrinth:curios:${curios_version}"
 
@@ -259,8 +249,7 @@ dependencies {
     localRuntime "maven.modrinth:geckolib:${geckolib_version}"
     localRuntime "maven.modrinth:playeranimator:${playeranimator_version}"
     localRuntime "maven.modrinth:curios:${curios_version}"
-    // 与战斗服务器对齐的本地 mod：AxiomCore 与 duel 平台（无头观战客户端需要同款 mod 列表）。
-    localRuntime files(axiomCoreCompileJar)
+    // 本地决斗平台用于真实战斗验收。
     localRuntime files('.duel-platform/arsenalgraft-duel/build/libs/arsenalgraft-duel-2.0.0.jar')
 }
 
@@ -276,8 +265,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
             mod_license            : mod_license,
             mod_version            : mod_version,
             mod_authors            : mod_authors,
-            mod_description        : mod_description,
-            axiomcore_version_range: axiomcore_version_range
+            mod_description        : mod_description
     ]
     inputs.properties replaceProperties
     expand replaceProperties

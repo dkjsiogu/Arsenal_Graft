@@ -144,7 +144,7 @@ class BodyPrimitiveScenarioTest {
         assertEquals("HEAD", template.get("slotType").getAsString(), "夜枭眼是眼睛,占头部槽位");
         assertEquals(1, template.get("maxInstallCount").getAsInt());
         assertEquals(2, template.get("chipCost").getAsInt(), "chipCost 2 = 早期低存在感定价");
-        assertFalse(template.get("requiresAxiomCore").getAsBoolean());
+        assertFalse(template.has("requiresAxiomCore"));
 
         JsonObject body = template.getAsJsonObject("body");
         assertEquals("sensor", body.get("role").getAsString());

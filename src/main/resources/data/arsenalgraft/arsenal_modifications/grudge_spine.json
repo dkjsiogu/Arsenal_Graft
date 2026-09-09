@@ -13,7 +13,6 @@
       "count": 4
     }
   ],
-  "requiresAxiomCore": false,
   "body": {
     "route": "flesh",
     "stage": "mid",

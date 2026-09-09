@@ -16,7 +16,6 @@
       "count": 2
     }
   ],
-  "requiresAxiomCore": false,
   "body": {
     "route": "magic",
     "stage": "mid",

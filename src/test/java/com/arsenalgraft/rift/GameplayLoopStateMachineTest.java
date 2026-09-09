@@ -6,7 +6,7 @@ import com.arsenalgraft.body.BodyControlMode;
 import com.arsenalgraft.body.BodyOrganRole;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.ModificationBodyProfile;
-import com.arsenalgraft.component.impl.SkillComponent;
+import com.arsenalgraft.component.ComponentFactory;
 import com.arsenalgraft.entity.BodyHostEntitySpec;
 import com.arsenalgraft.support.TemplateTestSupport;
 import net.minecraft.resources.ResourceLocation;
@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -128,19 +130,19 @@ class GameplayLoopStateMachineTest {
         }
     }
 
-    // ============ 副环 2:技能 dash/heal/shield 都有来源 ============
-
     @Test
-    void skill_loop_everySkillHasSourceTemplate() {
-        for (String skill : List.of("dash", "heal", "shield")) {
-            ResourceLocation skillId = ResourceLocation.fromNamespaceAndPath("arsenalgraft", skill);
-            boolean granted = TemplateTestSupport.loadAllTemplates().stream()
-                    .flatMap(t -> t.getComponents().values().stream())
-                    .filter(c -> c.getComponentType().equals("skill"))
-                    .map(c -> (SkillComponent) c)
-                    .flatMap(c -> c.getGrantedSkills().stream())
-                    .anyMatch(id -> id.equals(skillId));
-            assertTrue(granted, skill + " 技能必须有模板授予来源");
+    void utilityGraftsRemainUsableWithoutActiveSkillsOrRetiredIntegration() {
+        assertFalse(ComponentFactory.isRegistered("skill"));
+        assertNotNull(TemplateTestSupport.loadTemplate("speed_boost").getComponent("attribute"));
+        assertNotNull(TemplateTestSupport.loadTemplate("regeneration_module").getComponent("regen"));
+        assertNotNull(TemplateTestSupport.loadTemplate("shield_arm").getComponent("inventory"));
+        for (String id : List.of("arcane_warframe", "heterograft_six_arms",
+                "hex_core_neural_link", "neural_interface")) {
+            assertTrue(TemplateTestSupport.loadTemplate(id).hasRequiredMods(), id + " 不依赖已退场的集成");
+        }
+        for (ModificationTemplate template : TemplateTestSupport.loadAllTemplates()) {
+            assertFalse(template.getComponents().containsKey("skill"), template.getId().toString());
+            assertFalse(template.getRequiredMods().contains("axiomcore"), template.getId().toString());
         }
     }
 

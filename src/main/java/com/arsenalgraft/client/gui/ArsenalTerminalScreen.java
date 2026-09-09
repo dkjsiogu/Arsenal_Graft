@@ -2,7 +2,6 @@ package com.arsenalgraft.client.gui;
 
 import com.arsenalgraft.client.gui.panel.ArsenalPanel;
 import com.arsenalgraft.client.gui.panel.HostsPanel;
-import com.arsenalgraft.client.gui.panel.LoadoutPanel;
 import com.arsenalgraft.client.gui.panel.OverviewPanel;
 import com.arsenalgraft.client.gui.panel.RiftPanel;
 import com.arsenalgraft.client.gui.panel.RiftPanelLayout;
@@ -22,7 +21,7 @@ import java.util.Map;
 /**
  * ArsenalTerminalScreen - 改造终端主界面(唯一管理入口)
  *
- * 顶部标签栏切换,内容委托给对应 {@link ArsenalPanel}。五个常驻标签:概览/工坊/宿主/技能/镇守。
+ * 顶部标签栏切换,内容委托给对应 {@link ArsenalPanel}。四个常驻标签:概览/工坊/宿主/镇守。
  * 镇守(Rift)控制台不再隐藏——右键祭坛切到该标签;宿主标签融合"自身协议"与"部署宿主"两节。
  * 临床手术风(见 {@link ArsenalScreenStyle})。
  */
@@ -32,7 +31,6 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         OVERVIEW("gui.arsenalgraft.tab_overview"),
         WORKSHOP("gui.arsenalgraft.tab_workshop"),
         HOSTS("gui.arsenalgraft.tab_hosts"),
-        SKILLS("gui.arsenalgraft.tab_skills"),
         RIFT("gui.arsenalgraft.tab_rift");
 
         public final String key;
@@ -78,7 +76,6 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
             panels.put(Tab.OVERVIEW, new OverviewPanel(this));
             panels.put(Tab.WORKSHOP, new WorkshopPanel(this));
             panels.put(Tab.HOSTS, new HostsPanel(this));
-            panels.put(Tab.SKILLS, new LoadoutPanel(this));
             panels.put(Tab.RIFT, new RiftPanel(this));
         }
         this.visibleTabs = new ArrayList<>(List.of(Tab.values()));
@@ -141,7 +138,6 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
             case OVERVIEW -> Component.translatable("gui.arsenalgraft.modification_manager");
             case WORKSHOP -> Component.translatable("gui.arsenalgraft.workshop_terminal");
             case HOSTS -> Component.translatable("gui.arsenalgraft.host_terminal");
-            case SKILLS -> Component.translatable("gui.arsenalgraft.skills_terminal");
             case RIFT -> Component.translatable("gui.arsenalgraft.rift_terminal");
         };
         ArsenalScreenStyle.drawPanel(g, leftPos, topPos,
@@ -194,7 +190,7 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
                 }
             }
         }
-        // 面板优先处理（列表行 / 人体图 / 技能槽等）
+        // 面板优先处理列表行和人体图等交互。
         if (activePanel != null && activePanel.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }

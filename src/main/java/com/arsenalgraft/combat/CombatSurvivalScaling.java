@@ -21,7 +21,7 @@ import java.lang.reflect.Field;
  * <p>原版 20 点生命下,任何多攻击流构筑都是 3 秒互秒——身体改造的"蓄能/防御/施法"全部来不及
  * 展开。这里把整个生存面放大:玩家基础生命拉到 {@link CombatTuning#BASE_MAX_HEALTH}(140),
  * 入站伤害按 {@link CombatTuning#DAMAGE_TAKEN_SCALE}(0.5)折算,目标是把单挑 TTK 拉到
- * 30 秒以上,让机械臂蓄能、法术冷却、技能窗口全部进入战斗过程。</p>
+ * 30 秒以上,让机械臂蓄能、法术冷却、招架窗口全部进入战斗过程。</p>
  *
  * <p>真实玩家与虚拟玩家走同一入口({@link #apply(ServerPlayer)}),测试与实机一致。</p>
  */

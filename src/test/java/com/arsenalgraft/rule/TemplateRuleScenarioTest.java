@@ -118,7 +118,7 @@ class TemplateRuleScenarioTest {
         assertEquals("INTERNAL", template.get("slotType").getAsString(), "槽位应为 INTERNAL");
         assertEquals(1, template.get("maxInstallCount").getAsInt());
         assertTrue(template.get("chipCost").getAsInt() >= 2, "苦行脊至少占 2 芯片");
-        assertFalse(template.get("requiresAxiomCore").getAsBoolean());
+        assertFalse(template.has("requiresAxiomCore"));
 
         JsonObject body = template.getAsJsonObject("body");
         assertEquals("flesh", body.get("route").getAsString());

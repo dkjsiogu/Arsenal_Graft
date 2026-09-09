@@ -8,7 +8,6 @@
       "count": 4
     }
   ],
-  "requiresAxiomCore": false,
   "body": {
     "route": "survival",
     "stage": "early",
@@ -33,15 +32,6 @@
           "operation": "ADDITION"
         }
       }
-    },
-    {
-      "type": "skill",
-      "skills": [
-        {
-          "skill": "arsenalgraft:dash",
-          "cooldown": 100
-        }
-      ]
     }
   ],
   "tags": [

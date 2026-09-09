@@ -12,7 +12,6 @@
       "count": 2
     }
   ],
-  "requiresAxiomCore": false,
   "body": {
     "route": "mechanical",
     "stage": "mid",
@@ -47,15 +46,6 @@
           "operation": "ADDITION"
         }
       }
-    },
-    {
-      "type": "skill",
-      "skills": [
-        {
-          "skill": "arsenalgraft:shield",
-          "cooldown": 300
-        }
-      ]
     }
   ],
   "tags": [

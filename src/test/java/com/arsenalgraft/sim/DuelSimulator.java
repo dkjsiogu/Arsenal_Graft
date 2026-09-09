@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * 简化决斗模拟：击杀时间 race。
  *
- * <p>把打桩 DPS、护甲减伤、防御循环（parry 减伤 + 技能盾 + heal + regen）折算成
+ * <p>把打桩 DPS、护甲减伤、防御循环（招架减伤与被动再生）折算成
  * "有效 DPS vs eHP"，双方同时互打，谁先清空对方 eHP 谁赢。输出 K×K 胜率矩阵。</p>
  */
 public final class DuelSimulator {
@@ -44,37 +44,16 @@ public final class DuelSimulator {
         double burstTicks = SimConstants.DUEL_BURST_WINDOW_TICKS; // 开局爆发窗口(50%)
         effectiveDps *= (1.0 + (burstFactor - 1.0) * burstTicks / SimConstants.DUEL_TIME_LIMIT_TICKS);
 
-        // 守方自愈:离散资源循环,贴合真实游戏(铁魔法/技能都有冷却,不是无限每秒)。
-        // 真实:regen 持续(每秒 healHps),但 heal 技能(10HP/10s 冷却)和护盾(16HP/15s 冷却)
-        // 是**离散进账**——每次进账之间有间隔,mana/次数耗尽就停,不存在"无限磨"。
-        // 用 tick 模拟:守方每 tick 回 regen,每隔技能冷却回一次技能量,技能有总次数上限。
-        // 攻方 DPS 持续输出,守方 eHP(未缩放的真实值)随时间被侵蚀,回血只推迟不被消除。
-        double regenHps = Math.max(0.0, def.healHps()); // regen 持续值(已含 heal 技能折算,见 BuildDpsModel)
+        // 被动再生按组件脉冲折算为持续回血，不再附加已删除的主动治疗和护盾预算。
+        double regenHps = Math.max(0.0, def.healHps());
         double scaledEhp = def.ehp() * SimConstants.DUEL_EHP_SCALE;
-        double healPerSec = regenHps; // 持续回血(含技能折算为每秒值)
-        double netDps = Math.max(0.0, effectiveDps - healPerSec);
+        double netDps = Math.max(0.0, effectiveDps - regenHps);
         if (netDps <= 0.0) {
             // 攻方打不穿守方的持续回血:守方"磨"赢了——但这是攻方输出不足,不是全能流无敌。
-            // 真实里攻方可以等技能/爆发,但简化模型里判攻方久攻不下 = 守方胜(限时结束)。
+            // 简化模型按限时结束处理，不推演临时换装或额外爆发。
             return SimConstants.DUEL_TIME_LIMIT_TICKS;
         }
-        // 守方技能预算:护盾最多 8 次 × 16HP = 128。heal 技能(10HP/10s)在 BuildDpsModel
-        // 折算进 healHps 的每秒值,**模型里无次数上限**——自愈流在 ttk 计算中可持续回血,
-        // 这是已知建模简化(heal 的真实冷却/次数限制未单独建模),不是护盾那样的离散预算。
-        double shieldBudget = def.hasShield()
-                ? SimConstants.SHIELD_ABSORB * SimConstants.SHIELD_USES_MAX
-                : 0.0;
-        double skillBudget = shieldBudget; // heal 技能已折算进 healHps 的每秒值,不再重复计
-        double ttk = scaledEhp / netDps * 20; // 秒 → tick(无技能预算时)
-        if (skillBudget > 0.0 && effectiveDps > 0.0) {
-            // 技能预算先吸收一部分输出:预算期间净输出被盾吸收,预算耗尽后剩余 eHP 纯 DPS。
-            double budgetTicks = Math.min(SimConstants.DUEL_TIME_LIMIT_TICKS,
-                    skillBudget / effectiveDps * 20);
-            double remainingEhp = Math.max(0.0, scaledEhp - skillBudget);
-            double secondTicks = remainingEhp / Math.max(0.1, effectiveDps) * 20;
-            ttk = Math.min(SimConstants.DUEL_TIME_LIMIT_TICKS, budgetTicks + secondTicks);
-        }
-        return ttk;
+        return scaledEhp / netDps * 20;
     }
 
     /**

@@ -10,7 +10,6 @@ import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.energy.ArcaneEnergy;
 import com.arsenalgraft.energy.MountainScanner;
-import com.arsenalgraft.integration.AxiomCoreIntegration;
 import com.arsenalgraft.network.ModificationActionPacket;
 import com.arsenalgraft.rift.*;
 import net.minecraft.client.Minecraft;
@@ -154,7 +153,6 @@ public final class FrameworkRemediationAutoShot {
                             "C2S 合法卸载后实例、容量、属性一致，installed=" + (data(player).getModification(expansion) != null)
                                     + " HAND=" + data(player).slotUsage(SlotType.HAND) + "/" + data(player).effectiveSlotCapacity(SlotType.HAND)
                                     + " attack=" + attackBaseline + "→" + player.getAttributeValue(Attributes.ATTACK_DAMAGE));
-                    checkAxiom(player);
                     data(player).clearAllModifications(player);
                     RiftRitualRuntime.stop(player);
                     startExtraction(player);
@@ -251,7 +249,7 @@ public final class FrameworkRemediationAutoShot {
                 }));
                 default -> {
                     AutoShotSupport.grab(mc, PREFIX, "remediation_mountain_restored");
-                    AutoShotSupport.complete(mc, PREFIX, "真实输入飞行、C2S 卸载、跨维度地形账本、高损伤、Axiom 0.5、山体物品往返");
+                    AutoShotSupport.complete(mc, PREFIX, "真实输入飞行、C2S 卸载、跨维度地形账本、高损伤、山体物品往返");
                     done = true; mc.execute(mc::stop);
                 }
             }
@@ -289,24 +287,6 @@ public final class FrameworkRemediationAutoShot {
         player.setGameMode(GameType.SURVIVAL); wings.setActive(true); ArcaneEnergy.setCurrent(player, 0);
         ArcaneWingsBehavior.refreshFlight(player);
         expect("flight_exhausted", !player.mayFly() && !player.getAbilities().flying, "耗尽回收自身权限");
-    }
-
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private static void checkAxiom(ServerPlayer player) {
-        try {
-            expect("axiom_api", AxiomCoreIntegration.isAvailable(), "真实 0.5.0 jar 初始化成功");
-            var supplier = (java.util.function.Supplier) Class.forName("com.axiomcore.capability.AxiomCapabilities").getField("PLAYER_AXIOM_DATA").get(null);
-            Object axiom = player.getData(supplier);
-            Object energy = axiom.getClass().getMethod("getCoreEnergy").invoke(axiom);
-            energy.getClass().getMethod("setInternalCapacity", long.class).invoke(energy, 1000L);
-            energy.getClass().getMethod("activateCoreEnergy").invoke(energy);
-            expect("axiom_energy", AxiomCoreIntegration.getCoreEnergy(player) == 1000
-                    && AxiomCoreIntegration.consumeCoreEnergy(player, 250) && AxiomCoreIntegration.getCoreEnergy(player) == 750,
-                    "真实附件能量 1000→750");
-            expect("axiom_insufficient", !AxiomCoreIntegration.consumeCoreEnergy(player, 900)
-                    && AxiomCoreIntegration.getCoreEnergy(player) == 750, "不足额不先扣光");
-            AxiomCoreIntegration.syncPlayerData(player);
-        } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }
     }
 
     private static void startExtraction(ServerPlayer player) {
