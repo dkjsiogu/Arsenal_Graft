@@ -10,7 +10,6 @@ on:
       - 'TOOLS.md'
       - 'LICENSE'
       - 'LICENSE.*'
-      - '.github/**'
   workflow_dispatch:
     inputs:
       publish:
@@ -29,7 +28,7 @@ concurrency:
 jobs:
   build-and-release:
     # 机器人自己的版本 bump 提交不再触发构建;[skip ci]/[skip release] 提交跳过。
-    # 注意:workflow_dispatch / pull_request 事件没有 head_commit,先判事件类型再读消息。
+    # workflow_dispatch 没有 head_commit,先判事件类型再读消息。
     if: >-
       github.actor != 'github-actions[bot]' &&
       (github.event_name != 'push' ||
@@ -37,13 +36,14 @@ jobs:
          !contains(github.event.head_commit.message, '[skip ci]')))
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      PUBLISH_RELEASE: ${{ github.event_name == 'push' || inputs.publish }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
-          # PR/分支/手动触发各自检出自己的 ref,不要固定 main;
-          # 完整历史供 release notes 的 tag 范围使用。
+          # 检出触发事件的提交;完整历史供 release notes 的 tag 范围使用。
           fetch-depth: 0
 
       - name: Set up Java
@@ -56,7 +56,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
 
       - name: Require main for release
-        if: github.event.inputs.publish == 'true'
+        if: env.PUBLISH_RELEASE == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -65,48 +65,50 @@ jobs:
             exit 1
           fi
 
-      - name: Bump patch version
-        if: github.event.inputs.publish == 'true'
+      - name: Prepare version
         id: version
         shell: bash
         run: |
           set -euo pipefail
 
           current="$(grep '^mod_version=' gradle.properties | cut -d= -f2)"
-          IFS='.' read -r major minor patch <<< "$current"
-
-          if [[ -z "${major:-}" || -z "${minor:-}" || -z "${patch:-}" ]]; then
+          if [[ ! "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             echo "Invalid mod_version: $current" >&2
             exit 1
           fi
 
-          next="${major}.${minor}.$((patch + 1))"
-          sed -i "s/^mod_version=.*/mod_version=${next}/" gradle.properties
+          version="$current"
+          if [[ "$PUBLISH_RELEASE" == 'true' ]]; then
+            IFS='.' read -r major minor patch <<< "$current"
+            version="${major}.${minor}.$((10#$patch + 1))"
+            sed -i "s/^mod_version=.*/mod_version=${version}/" gradle.properties
+          fi
 
-          echo "version=${next}" >> "$GITHUB_OUTPUT"
-          echo "tag=v${next}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${version}" >> "$GITHUB_OUTPUT"
 
       - name: Generate release notes
-        if: github.event.inputs.publish == 'true'
+        if: env.PUBLISH_RELEASE == 'true'
         id: notes
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
 
-          git fetch --tags --force
-          previous_tag="$(git tag --list 'v*' --sort=-v:refname | head -n 1 || true)"
+          previous_tag="$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)"
           minecraft="$(grep '^minecraft_version=' gradle.properties | cut -d= -f2)"
           neoforge="$(grep '^neo_version=' gradle.properties | cut -d= -f2)"
 
           {
-            echo "Automated build for Arsenal Graft ${{ steps.version.outputs.version }}."
+            echo "Arsenal Graft ${RELEASE_VERSION} 自动构建。"
             echo
 
             if [[ -n "${previous_tag}" ]]; then
-              echo "## Changelog since ${previous_tag}"
+              echo "## 自 ${previous_tag} 以来的变更"
               range="${previous_tag}..HEAD"
             else
-              echo "## Changelog"
+              echo "## 变更记录"
               range="HEAD"
             fi
             echo
@@ -114,11 +116,11 @@ jobs:
             if [[ -n "$(git log --format=%H "${range}" 2>/dev/null)" ]]; then
               git log --reverse --format='### `%h` %s%n%b%n' "${range}"
             else
-              echo "- No commits found in this release range."
+              echo "- 本次范围内没有新的提交。"
             fi
 
             echo
-            echo "## Artifact"
+            echo "## 构建环境"
             echo "- Minecraft ${minecraft}"
             echo "- NeoForge ${neoforge}"
             echo "- Java 21"
@@ -129,64 +131,76 @@ jobs:
       - name: Build
         run: ./gradlew build --no-daemon --stacktrace
 
-      - name: Commit version bump
-        if: github.event.inputs.publish == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add gradle.properties
-          git commit -m "release: bump to ${{ steps.version.outputs.version }} [skip ci] [skip release]"
-          git push origin HEAD:main
-
-      - name: Create tag
-        if: github.event.inputs.publish == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          if git rev-parse -q --verify "refs/tags/${{ steps.version.outputs.tag }}" >/dev/null; then
-            echo "tag ${{ steps.version.outputs.tag }} 已存在,先处理远端 tag 再重新发布" >&2
-            exit 1
-          fi
-
-          git tag -a "${{ steps.version.outputs.tag }}" \
-            -m "Arsenal Graft ${{ steps.version.outputs.version }}"
-          git push origin "${{ steps.version.outputs.tag }}"
-
       - name: Locate release jar
-        if: github.event.inputs.publish == 'true'
         id: artifact
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
 
-          jar="$(find build/libs -maxdepth 1 -type f -name '*.jar' \
-            ! -name '*-sources.jar' \
-            ! -name '*-javadoc.jar' \
-            ! -name '*-dev.jar' \
-            ! -name '*-plain.jar' \
-            | sort | head -n 1)"
-
-          if [[ -z "${jar}" ]]; then
-            echo "No release jar found in build/libs" >&2
+          jar="build/libs/arsenalgraft-${RELEASE_VERSION}.jar"
+          if [[ ! -f "$jar" ]]; then
+            echo "Missing release jar: $jar" >&2
             exit 1
           fi
 
           echo "jar=${jar}" >> "$GITHUB_OUTPUT"
 
-      - name: Publish GitHub Release
-        if: github.event.inputs.publish == 'true'
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arsenalgraft-${{ steps.version.outputs.version }}
+          path: ${{ steps.artifact.outputs.jar }}
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      - name: Commit version and tag
+        if: env.PUBLISH_RELEASE == 'true'
+        id: release
         env:
-          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
 
-          gh release create "${{ steps.version.outputs.tag }}" \
-            "${{ steps.artifact.outputs.jar }}" \
-            --title "Arsenal Graft ${{ steps.version.outputs.version }}" \
-            --notes-file "${{ steps.notes.outputs.file }}" \
+          git fetch origin main --tags
+          if [[ "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)" ]]; then
+            echo "::notice::main 已有更新提交,本次保留构建产物,由后续运行发布最新代码。"
+            echo "main 已前进，本次跳过发布；构建 jar 可在本次运行的 Artifacts 下载。" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if git rev-parse -q --verify "refs/tags/${RELEASE_TAG}" >/dev/null; then
+            echo "tag ${RELEASE_TAG} 已存在,请检查对应发布记录" >&2
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add gradle.properties
+          git commit -m "release: bump to ${RELEASE_VERSION} [skip ci] [skip release]"
+          git tag -a "$RELEASE_TAG" -m "Arsenal Graft ${RELEASE_VERSION}"
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/${RELEASE_TAG}"
+
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release
+        if: steps.release.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_JAR: ${{ steps.artifact.outputs.jar }}
+          RELEASE_NOTES: ${{ steps.notes.outputs.file }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          gh release create "$RELEASE_TAG" "$RELEASE_JAR" \
+            --verify-tag \
+            --title "Arsenal Graft ${RELEASE_VERSION}" \
+            --notes-file "$RELEASE_NOTES" \
             --latest

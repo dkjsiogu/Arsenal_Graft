@@ -182,17 +182,17 @@ data/arsenalgraft/arsenal_modifications/
 
 ## 构建与发布
 
-推送到 `main` 会运行 `.github/workflows/release.yml`，但**只做构建验证**，不会发版。
+向 `main` 推送代码、运行资源或工作流改动，会自动运行 `.github/workflows/release.yml` 并发布新版本：
 
-正式发版需要手动触发该 workflow（`workflow_dispatch`），并将 `publish` 设为 `true`；默认值为 `false`，只执行构建。启用发布时流程会：
-
-- 将 `mod_version` 自动提升 `0.0.1`；
+- 将 `mod_version` 的补丁版本自动加一；
 - 运行 `./gradlew build`；
-- 构建成功后提交版本号；
-- 创建 `vX.Y.Z` 标签；
+- 保存本次版本的 jar 到 Actions Artifacts，保留 30 天；
+- 构建成功后将版本提交与 `vX.Y.Z` 标签一起推送；
 - 发布 GitHub Release，并上传构建出的 mod jar。
 
-仅涉及 Markdown、`docs/`、许可证或 `.github/` 的改动不会触发这个 workflow；运行资源中的贴图改动会触发构建。提交信息里包含 `[skip release]` 或 `[skip ci]` 也会跳过。
+手动触发（`workflow_dispatch`）仍支持纯构建：`publish` 默认为 `false`，不升版，jar 同样可以从 Actions Artifacts 下载；设为 `true` 时从 `main` 发布。
+
+仅涉及 Markdown、`docs/` 或许可证的改动不会触发此流程；`.github/` 下工作流的改动会触发。提交信息里包含 `[skip release]` 或 `[skip ci]` 也会跳过。若构建期间 `main` 已前进，本次保留构建产物并跳过发布，避免给未经过本次构建的提交打标签。
 
 ## 许可证
 
