@@ -130,6 +130,8 @@ neoForge {
             systemProperty 'arsenalgraft.conquestSystemsShot', System.getProperty('arsenalgraft.conquestSystemsShot', 'false')
             systemProperty 'arsenalgraft.conquestSystemsMechanicsOnly', System.getProperty('arsenalgraft.conquestSystemsMechanicsOnly', 'false')
             systemProperty 'arsenalgraft.conquestSystemsFirstExample', System.getProperty('arsenalgraft.conquestSystemsFirstExample', '0')
+            systemProperty 'arsenalgraft.conquestSpatialAudit', System.getProperty('arsenalgraft.conquestSpatialAudit', 'false')
+            systemProperty 'arsenalgraft.conquestSpatialExamples', System.getProperty('arsenalgraft.conquestSpatialExamples', '')
             systemProperty 'arsenalgraft.conquestSurvivalResumePhase', System.getProperty('arsenalgraft.conquestSurvivalResumePhase', '0')
             systemProperty 'arsenalgraft.conquestBattleMinStage', System.getProperty('arsenalgraft.conquestBattleMinStage', '1')
             for (String setting : ['conquestMultiplayerRole', 'conquestMultiplayerDir', 'conquestMultiplayerPort']) {

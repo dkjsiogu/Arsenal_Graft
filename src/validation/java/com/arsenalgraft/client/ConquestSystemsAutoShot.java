@@ -46,10 +46,12 @@ public final class ConquestSystemsAutoShot {
 
     private ConquestSystemsAutoShot() {}
 
-    static boolean observingLayouts() { return !done && phase <= 2; }
+    static boolean observingLayouts() { return ConquestSpatialAudit.ENABLED ? ConquestSpatialAudit.observing()
+            : !done && phase <= 2; }
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if (!ENABLED || done) return;
+        if (ConquestSpatialAudit.ENABLED) { ConquestSpatialAudit.tick(); return; }
         Minecraft mc = Minecraft.getInstance(); ticks++;
         try {
             if (FIRST_EXAMPLE < 0 || FIRST_EXAMPLE > 17) throw new IllegalArgumentException("巨构起始样本必须为 0–17");

@@ -82,10 +82,10 @@ public final class ConquestSurvivalAutoShot {
                 if (!requested && mc.screen instanceof TitleScreen) {
                     requested = true;
                     if (RESUME_PHASE > 0) {
-                        if (RESUME_PHASE > 22) throw new IllegalArgumentException("续接只支持尚未建核的采集阶段");
+                        if (RESUME_PHASE > 22 && RESUME_PHASE != 32) throw new IllegalArgumentException("续接只支持采集阶段或首胜回投后的阶段 32");
                         mc.options.renderDistance().set(6); mc.options.simulationDistance().set(5);
                         mc.options.pauseOnLostFocus = false; AutoShotSupport.configureGuiScale(mc);
-                        AutoShotSupport.check(PREFIX, "resume_scope", true, "续接此前自然采集存档的阶段 " + RESUME_PHASE
+                        AutoShotSupport.check(PREFIX, "resume_scope", true, "续接此前自然生存存档的阶段 " + RESUME_PHASE
                                 + "；本次不单独证明空背包起步，需与原始证据联合解读");
                         mc.createWorldOpenFlows().openWorld("conquest-natural-survival", () -> mc.setScreen(new TitleScreen()));
                         return;
@@ -108,6 +108,7 @@ public final class ConquestSurvivalAutoShot {
             if (configure != null) configureWeapon(mc);
             else if (eat(mc)) { /* 正常使用食物，等吃完再继续。 */ }
             else if (phase == 27 || phase == 28) FIGHTER.play(mc, layout, front, prelude);
+            else if (phase >= 32) ConquestSurvivalProgression.play(mc);
             else if (phase == 24) pillar(mc);
             else if (phase == 25) placeSeed(mc);
             else if (defend(mc)) { /* 先处理已经能打到的野外敌人，避免只盯材料目标而被堵住。 */ }
@@ -125,14 +126,10 @@ public final class ConquestSurvivalAutoShot {
                 MINER.accept(null); ConquestPlayerPilot.release(mc);
             }
             if (ticks < next || mc.getOverlay() != null) return;
-            if (phase == 32) {
-                com.arsenalgraft.client.guidance.GuidedObjectives.tick(mc.player);
-                AutoShotSupport.check(PREFIX, "guidance_after_reinvestment",
-                        com.arsenalgraft.client.guidance.GuidedObjectives.currentObjective() == 7,
-                        "首胜回投后概览引导指向 S2，而非旧仪式外设");
-                AutoShotSupport.grab(mc, PREFIX, "natural_reward_reinvested");
-                AutoShotSupport.complete(mc, PREFIX, "普通生存、种子 0、结构与昼夜正常：" + (RESUME_PHASE > 0 ? "从保留的自然采集存档阶段 " + RESUME_PHASE + " 续接；" : "空背包起步；")
-                        + "实际采掘、野外击杀、C2S 加工及付费安装、搭柱种核、S1 首胜，奖励购买机械臂／引擎／锅炉；最低生命比例 " + worstHealth);
+            if (phase == 36) {
+                AutoShotSupport.grab(mc, PREFIX, "natural_second_victory");
+                AutoShotSupport.complete(mc, PREFIX, "普通生存、种子 0、结构与昼夜正常：" + (RESUME_PHASE > 0 ? "从保留的自然生存存档阶段 " + RESUME_PHASE + " 续接；" : "空背包起步；")
+                        + "与此前采集、付费安装和 S1 首胜证据联合解读；回投动力链正常供能，机械臂武器正常加工装入，S2 实战获胜；最低生命比例 " + worstHealth);
                 done = true; mc.stop(); return;
             }
             pending = AutoShotSupport.runOnServer(mc, ConquestSurvivalAutoShot::advance);
@@ -283,7 +280,7 @@ public final class ConquestSurvivalAutoShot {
                 require(own(player).size() == 7 && ConquestSavedData.get(player.server).dimension(player.level().dimension().location()).stage() == 1,
                         "三件机械开荒、疤骨防御和三件首胜动力链都来自实际付款；无需重复首胜");
             }
-            default -> { return "未定义自然阶段 " + phase; }
+            default -> { return ConquestSurvivalProgression.advance(player, phase); }
         }
         return null;
     }
@@ -379,7 +376,7 @@ public final class ConquestSurvivalAutoShot {
         }
     }
 
-    private static boolean craft(ServerPlayer player, String recipe, String output, long count) {
+    static boolean craft(ServerPlayer player, String recipe, String output, long count) {
         if (ConquestCrafting.available(player, id(output)) >= count) return true;
         var value = ConquestCrafting.recipe(id(recipe));
         if (value == null) throw new IllegalStateException("加工目录缺配方 " + recipe);
@@ -406,7 +403,7 @@ public final class ConquestSurvivalAutoShot {
         return false;
     }
 
-    private static boolean weaponsReady(ServerPlayer player) {
+    static boolean weaponsReady(ServerPlayer player) {
         for (var mod : own(player)) for (var component : mod.getComponents().values())
             if (component instanceof InventoryComponent inventory && inventory.getItem(0).isEmpty()) { configure = mod.getSlotId(); return false; }
         return true;
@@ -432,7 +429,8 @@ public final class ConquestSurvivalAutoShot {
         if (mc.player.isUsingItem()) return true;
         mc.options.keyUse.setDown(false);
         if (mc.player.getFoodData().getFoodLevel() >= 18) return false;
-        for (Item food : List.of(Items.COOKED_BEEF, Items.COOKED_PORKCHOP, Items.COOKED_MUTTON, Items.COOKED_CHICKEN))
+        for (Item food : List.of(Items.COOKED_BEEF, Items.COOKED_PORKCHOP, Items.COOKED_MUTTON, Items.COOKED_CHICKEN,
+                Items.MUSHROOM_STEW, Items.APPLE))
             if (ConquestSurvivalPilot.select(mc, food)) {
                 ConquestPlayerPilot.release(mc); mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
                 mc.options.keyUse.setDown(true); return true;
@@ -477,12 +475,12 @@ public final class ConquestSurvivalAutoShot {
                 .stream().mapToLong(item -> available(player, item)).sum();
     }
     private static List<InstalledModification> own(ServerPlayer player) { return List.copyOf(player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications()); }
-    private static long available(ServerPlayer player, String item) { return ConquestCrafting.available(player, id(item)); }
-    private static long inventory(ServerPlayer player, Item item) { return player.getInventory().items.stream().filter(stack -> stack.is(item)).mapToLong(net.minecraft.world.item.ItemStack::getCount).sum(); }
+    static long available(ServerPlayer player, String item) { return ConquestCrafting.available(player, id(item)); }
+    static long inventory(ServerPlayer player, Item item) { return player.getInventory().items.stream().filter(stack -> stack.is(item)).mapToLong(net.minecraft.world.item.ItemStack::getCount).sum(); }
     private static ResourceLocation id(String value) { return ResourceLocation.parse(value.contains(":") ? value : "minecraft:" + value); }
     private static void require(boolean value, String description) { if (!value) throw new IllegalStateException(description); }
-    private static void action(String action, String key, long amount) { action(action, key, amount, 0); }
-    private static void action(String action, String key, long amount, int value) {
+    static void action(String action, String key, long amount) { action(action, key, amount, 0); }
+    static void action(String action, String key, long amount, int value) {
         if (ticks - actionAt < 20) return;
         actionAt = ticks;
         Minecraft.getInstance().execute(() -> PacketDistributor.sendToServer(new ConquestActionPacket(
