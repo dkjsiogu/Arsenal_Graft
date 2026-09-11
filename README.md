@@ -135,7 +135,7 @@ AutoShot，检查本轮结构化结果，最后实看截图和动作序列。`bu
 
 三核心、制造经济、产权与献祭的规则见 [游玩指南](docs/playguide.md) 和 [生存闭环](docs/rift-survival-loop.md)。本轮源码、夹具边界、实机失败与回归记录见 [可玩收敛验收](helloagents/archive/2026-09/202609110122_playable-convergence/validation.md)；长期平衡与选址问题单列在 [设计问题](helloagents/archive/2026-09/202609110122_playable-convergence/design-questions.md)。
 
-三种镇守核心沿用原始模型并随阶段等比放大，在主体上补充血肉组织、机械管线与魔法导流细节；[三核实机对照](helloagents/plan/202609112125_core-art-closure/core-overview.jpg) 与 [美术验收](helloagents/plan/202609112125_core-art-closure/validation.md) 记录当前效果。
+三种镇守核心沿用原始模型并随阶段等比放大，在主体上补充血肉组织、机械管线与魔法导流细节；[三核实机对照](helloagents/archive/2026-09/202609112125_core-art-closure/core-overview.jpg) 与 [美术验收](helloagents/archive/2026-09/202609112125_core-art-closure/validation.md) 记录当前效果。
 
 ## 命令
 
