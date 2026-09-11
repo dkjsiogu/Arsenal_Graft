@@ -4,12 +4,28 @@
   "chipCost": 2,
   "requirements": [
     {
-      "item": "minecraft:oak_planks",
-      "count": 4
+      "item": "minecraft:wheat",
+      "count": 1024
     },
     {
-      "item": "minecraft:lodestone",
-      "count": 1
+      "item": "minecraft:kelp",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:feather",
+      "count": 512
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 512
+    },
+    {
+      "item": "minecraft:coal",
+      "count": 512
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 64
     }
   ],
   "body": {

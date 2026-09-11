@@ -11,12 +11,10 @@ import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.energy.ArcaneEnergy;
 import com.arsenalgraft.energy.MountainScanner;
 import com.arsenalgraft.network.ModificationActionPacket;
-import com.arsenalgraft.rift.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,7 +48,6 @@ public final class FrameworkRemediationAutoShot {
     private static final boolean ENABLED = Boolean.getBoolean("arsenalgraft.remediationShot");
     private static final String WAIT = "wait";
     private static final BlockPos A = new BlockPos(40, 128, 40);
-    private static final BlockPos B = new BlockPos(80, 128, 40);
     private static final BlockPos SOURCE = new BlockPos(160, 150, 160);
     private static final BlockPos DEST = new BlockPos(180, 150, 180);
     private static final BlockPos[] SHAPE = {BlockPos.ZERO, new BlockPos(1, 0, 0), new BlockPos(0, 1, 0), new BlockPos(0, 0, 1)};
@@ -154,64 +151,11 @@ public final class FrameworkRemediationAutoShot {
                                     + " HAND=" + data(player).slotUsage(SlotType.HAND) + "/" + data(player).effectiveSlotCapacity(SlotType.HAND)
                                     + " attack=" + attackBaseline + "→" + player.getAttributeValue(Attributes.ATTACK_DAMAGE));
                     data(player).clearAllModifications(player);
-                    RiftRitualRuntime.stop(player);
-                    startExtraction(player);
+                    prepareMountain(player);
+                    step = 20;
                     return null;
                     }));
                 }
-                case 16 -> run(mc, p -> after(p, 80, player -> {
-                    requireExtraction(player);
-                    site(player.serverLevel(), B); teleport(player, player.serverLevel(), B);
-                    RiftRitualRuntime.startDemo(player, RiftRitualRoute.MECHANICAL);
-                    expect("ledger_other_altar", nodes(player) == 4, "另一个祭坛重开不得丢失四个真实金块账本");
-                    RiftRitualRuntime.requestReturn(player); return null;
-                }));
-                case 17 -> run(mc, p -> after(p, 80, player -> {
-                    expect("ledger_original_location", count(player.serverLevel(), A, Blocks.GOLD_BLOCK) == 4
-                            && nodes(player) == 0, "归还回原祭坛四处位置");
-                    startExtraction(player); return null;
-                }));
-                case 18 -> run(mc, p -> after(p, 80, player -> {
-                    requireExtraction(player);
-                    ServerLevel nether = player.getServer().getLevel(Level.NETHER);
-                    site(nether, A);
-                    for (int i = 0; i < 4; i++) nether.setBlockAndUpdate(A.offset(RiftRitualBlockExtraction.NEAR_OFFSETS[i]), Blocks.AIR.defaultBlockState());
-                    teleport(player, nether, A);
-                    RiftRitualState before = RiftRitualRuntime.current(player);
-                    RiftRitualRuntime.requestReturn(player); RiftRitualRuntime.startDemo(player, RiftRitualRoute.MECHANICAL);
-                    RiftRitualRuntime.stop(player); RiftRitualRuntime.forceBacklashPulse(player, 4); RiftRitualRuntime.refreshDeployedHosts(player);
-                    expect("ledger_dimension_guards", nodes(player) == 4 && RiftRitualRuntime.current(player).phase() == before.phase()
-                            && RiftRitualRuntime.current(player).dimensionKey().equals(Level.OVERWORLD.location())
-                            && count(nether, A, Blocks.GOLD_BLOCK) == 0, "错误维度的所有变更入口均拒绝，不在下界复制方块");
-                    return null;
-                }));
-                case 19 -> run(mc, player -> {
-                    ServerLevel overworld = player.getServer().overworld();
-                    teleport(player, overworld, A);
-                    overworld.setBlockAndUpdate(A.offset(RiftRitualBlockExtraction.NEAR_OFFSETS[0]), Blocks.STONE.defaultBlockState());
-                    RiftRitualRuntime.stop(player);
-                    expect("ledger_blocked_stop", nodes(player) == 1 && RiftRitualRuntime.current(player).phase() == RiftRitualPhase.RETURNING,
-                            "有占位时只恢复可还节点，急停保留剩余账本");
-                    RiftRitualRuntime.persistAndUnload(player); RiftRitualRuntime.restore(player);
-                    expect("ledger_saved_pending", nodes(player) == 1, "持久化往返保留未完成归还");
-                    overworld.setBlockAndUpdate(A, Blocks.AIR.defaultBlockState());
-                    overworld.setBlockAndUpdate(A.offset(RiftRitualBlockExtraction.NEAR_OFFSETS[0]), Blocks.AIR.defaultBlockState());
-                    return null;
-                });
-                case 20 -> run(mc, p -> after(p, 50, player -> {
-                    expect("ledger_without_altar", nodes(player) == 0 && count(player.serverLevel(), A, Blocks.GOLD_BLOCK) == 4,
-                            "祭坛拆除后仍能恢复原始四金块");
-                    startExtraction(player);
-                    for (int i = 0; i < 20; i++) RiftRitualRuntime.forceBacklashPulse(player, 4);
-                    expect("damage_interrupt", RiftRitualRuntime.current(player).phase() == RiftRitualPhase.INTERRUPTED,
-                            "高损伤必须停机");
-                    RiftRitualRuntime.startDemo(player, RiftRitualRoute.MECHANICAL);
-                    RiftRitualRuntime.setPhase(player, RiftRitualPhase.CRITICAL);
-                    expect("damage_restart_invariant", RiftRitualRuntime.current(player).phase() == RiftRitualPhase.INTERRUPTED,
-                            "旧损伤越线时重开／调试相位不能恢复抽取");
-                    RiftRitualRuntime.stop(player);
-                    prepareMountain(player); return null;
-                }));
                 case 21 -> { mc.options.keyShift.setDown(true); next(); }
                 case 22 -> { if (stepTicks >= 6) { mc.gameMode.startDestroyBlock(SOURCE, Direction.WEST); next(); } }
                 case 23 -> run(mc, p -> after(p, 12, player -> {
@@ -249,7 +193,7 @@ public final class FrameworkRemediationAutoShot {
                 }));
                 default -> {
                     AutoShotSupport.grab(mc, PREFIX, "remediation_mountain_restored");
-                    AutoShotSupport.complete(mc, PREFIX, "真实输入飞行、C2S 卸载、跨维度地形账本、高损伤、山体物品往返");
+                    AutoShotSupport.complete(mc, PREFIX, "真实输入飞行、C2S 卸载与山体物品往返；旧镇守回归已由征服验收替代");
                     done = true; mc.execute(mc::stop);
                 }
             }
@@ -289,18 +233,6 @@ public final class FrameworkRemediationAutoShot {
         expect("flight_exhausted", !player.mayFly() && !player.getAbilities().flying, "耗尽回收自身权限");
     }
 
-    private static void startExtraction(ServerPlayer player) {
-        ServerLevel level = player.getServer().overworld(); site(level, A); teleport(player, level, A);
-        for (int i = 0; i < 4; i++) level.setBlockAndUpdate(A.offset(RiftRitualBlockExtraction.NEAR_OFFSETS[i]), Blocks.GOLD_BLOCK.defaultBlockState());
-        RiftRitualRuntime.startDemo(player, RiftRitualRoute.MECHANICAL);
-        RiftRitualRuntime.setPhase(player, RiftRitualPhase.RUNNING);
-    }
-
-    private static void requireExtraction(ServerPlayer player) {
-        expect("real_extraction", nodes(player) == 4 && count(player.serverLevel(), A, Blocks.AIR) == 4,
-                "游戏抽取四个真实金块，不注入账本");
-    }
-
     private static void site(ServerLevel level, BlockPos altar) {
         for (int x = -6; x <= 6; x++) for (int z = -6; z <= 6; z++) {
             level.setBlockAndUpdate(altar.offset(x, -1, z), Blocks.STONE.defaultBlockState());
@@ -311,16 +243,6 @@ public final class FrameworkRemediationAutoShot {
 
     private static void teleport(ServerPlayer player, ServerLevel level, BlockPos altar) {
         player.teleportTo(level, altar.getX() + 0.5, altar.getY() + 1, altar.getZ() - 4.5, 0, 30);
-    }
-    private static int count(ServerLevel level, BlockPos altar, Block block) {
-        int count = 0;
-        for (int i = 0; i < 4; i++) if (level.getBlockState(altar.offset(RiftRitualBlockExtraction.NEAR_OFFSETS[i])).is(block)) count++;
-        return count;
-    }
-    private static int nodes(ServerPlayer player) {
-        RiftRitualRuntime.persist(player);
-        var tag = RiftRitualSavedData.get(player.getServer()).entry(player.getUUID());
-        return tag == null ? 0 : tag.getList("Nodes", Tag.TAG_COMPOUND).size();
     }
     private static PlayerModificationData data(ServerPlayer player) { return player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA); }
     private static InstalledModification grant(ServerPlayer player, String name) {

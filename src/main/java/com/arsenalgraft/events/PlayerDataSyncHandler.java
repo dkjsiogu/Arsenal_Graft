@@ -18,7 +18,8 @@ import com.arsenalgraft.network.MagicTargetingPacket;
 import com.arsenalgraft.network.SyncCatalogPacket;
 import com.arsenalgraft.network.SyncModificationDataPacket;
 import com.arsenalgraft.network.SyncTrackedModificationDataPacket;
-import com.arsenalgraft.rift.RiftRitualRuntime;
+import com.arsenalgraft.rift.conquest.ConquestRuntime;
+import com.arsenalgraft.rift.conquest.LegacyRitualMigration;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -42,9 +43,9 @@ public class PlayerDataSyncHandler {
     @SubscribeEvent
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            com.arsenalgraft.rift.conquest.ConquestSacrifices.reconcile(player);
             syncModificationData(player, "登录");
-            RiftRitualRuntime.restore(player);
-            RiftRitualRuntime.syncPlayer(player);
+            ConquestRuntime.sync(player);
             // 下发改造库摘要（专用服上客户端注册表为空，需显式同步）
             PacketDistributor.sendToPlayer(player, SyncCatalogPacket.create());
         }
@@ -70,8 +71,6 @@ public class PlayerDataSyncHandler {
             BodyThreatPredictionHandler.cleanupPlayer(player.getUUID());
             PlayerBodySignalRuntime.cleanupPlayer(player.getUUID());
             BodyPressureSync.cleanupPlayer(player.getUUID());
-            // 镇守仪式先落盘再卸载:进度可以等玩家回来，但抽空方块的原始状态丢了就还不回地形。
-            RiftRitualRuntime.persistAndUnload(player);
             com.arsenalgraft.command.ArsenalCommands.cleanupPlayer(player.getUUID());
             // 清理副武器属性修饰符
             SecondaryWeaponAttributeHandler.onPlayerLogout(player);
@@ -87,7 +86,7 @@ public class PlayerDataSyncHandler {
         if (event.getEntity() instanceof ServerPlayer player) {
             cleanupTransientPlayerState(player);
             syncModificationData(player, "重生");
-            RiftRitualRuntime.syncPlayer(player);
+            ConquestRuntime.sync(player);
         }
     }
 
@@ -98,7 +97,7 @@ public class PlayerDataSyncHandler {
     public static void onPlayerChangeDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             syncModificationData(player, "切换维度");
-            RiftRitualRuntime.syncPlayer(player);
+            ConquestRuntime.sync(player);
         }
     }
 
@@ -152,7 +151,8 @@ public class PlayerDataSyncHandler {
     public static void onServerTick(ServerTickEvent.Post event) {
         ModificationRegistry.tickAllPlayers(event.getServer());
         BodyTickPipeline.tickAllPlayers(event.getServer());
-        RiftRitualRuntime.tick(event.getServer());
+        ConquestRuntime.tick(event.getServer());
+        LegacyRitualMigration.tick(event.getServer());
         BodyPressureSync.tick(event.getServer());
     }
 
@@ -163,7 +163,8 @@ public class PlayerDataSyncHandler {
      */
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
-        RiftRitualRuntime.persistAll(event.getServer());
+        ConquestRuntime.stop();
+        com.arsenalgraft.rift.conquest.ConquestSavedData.get(event.getServer()).settleAll();
     }
 
     /**

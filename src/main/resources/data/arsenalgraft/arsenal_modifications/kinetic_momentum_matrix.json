@@ -4,23 +4,74 @@
   "maxInstallCount": 2,
   "chipCost": 5,
   "requirements": [
-    { "item": "minecraft:netherite_ingot", "count": 1 },
-    { "item": "minecraft:redstone_block", "count": 1 }
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 393216
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 294912
+    },
+    {
+      "item": "minecraft:coal",
+      "count": 196608
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 24576
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 12288
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 3145728
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 196608
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 768
+    },
+    {
+      "item": "minecraft:diamond",
+      "count": 768
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 48
+    }
   ],
   "body": {
     "route": "mechanical",
     "stage": "endgame",
     "role": "converter",
-    "resources": { "structural_load": 2 },
-    "listens": [ "stored_impact", "attack_request" ],
+    "resources": {
+      "structural_load": 2
+    },
+    "listens": [
+      "stored_impact",
+      "attack_request"
+    ],
     "outputs": []
   },
   "components": [],
-  "tags": [ "kinetic" ],
+  "tags": [
+    "kinetic"
+  ],
   "rules": [
     {
-      "when": { "bus": "attack", "role": "amplifier" },
-      "if": { "signal": "stored_impact", ">=": 2 },
+      "when": {
+        "bus": "attack",
+        "role": "amplifier"
+      },
+      "if": {
+        "signal": "stored_impact",
+        ">=": 2
+      },
       "then": [
         {
           "multiply_event": {
@@ -28,7 +79,16 @@
               "value": {
                 "add": [
                   1,
-                  { "mul": [ { "count": { "organs_wired": "stored_impact" } }, 0.2 ] }
+                  {
+                    "mul": [
+                      {
+                        "count": {
+                          "organs_wired": "stored_impact"
+                        }
+                      },
+                      0.2
+                    ]
+                  }
                 ]
               },
               "min": 1,

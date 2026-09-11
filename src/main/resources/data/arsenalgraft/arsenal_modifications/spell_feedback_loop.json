@@ -5,16 +5,44 @@
   "chipCost": 5,
   "requirements": [
     {
+      "item": "minecraft:lapis_lazuli",
+      "count": 32768
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 32768
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 131072
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 8192
+    },
+    {
+      "item": "minecraft:bone",
+      "count": 32768
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 196608
+    },
+    {
       "item": "minecraft:echo_shard",
-      "count": 4
+      "count": 64
     },
     {
-      "item": "minecraft:amethyst_block",
-      "count": 2
+      "item": "minecraft:diamond",
+      "count": 512
     },
     {
-      "item": "minecraft:netherite_ingot",
-      "count": 1
+      "item": "minecraft:ghast_tear",
+      "count": 1024
     }
   ],
   "body": {

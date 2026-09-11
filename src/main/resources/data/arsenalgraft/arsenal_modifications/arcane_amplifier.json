@@ -5,12 +5,36 @@
   "chipCost": 4,
   "requirements": [
     {
-      "item": "minecraft:amethyst_block",
-      "count": 1
+      "item": "minecraft:lapis_lazuli",
+      "count": 4608
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 4608
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 2304
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 18432
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 1152
+    },
+    {
+      "item": "minecraft:bone",
+      "count": 4608
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 27648
     },
     {
       "item": "minecraft:echo_shard",
-      "count": 2
+      "count": 9
     }
   ],
   "body": {
@@ -85,12 +109,36 @@
         "level": 2,
         "requirements": [
           {
-            "item": "minecraft:amethyst_block",
-            "count": 2
+            "item": "minecraft:lapis_lazuli",
+            "count": 4608
+          },
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 4608
+          },
+          {
+            "item": "minecraft:redstone",
+            "count": 2304
+          },
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 18432
+          },
+          {
+            "item": "minecraft:ender_pearl",
+            "count": 1152
+          },
+          {
+            "item": "minecraft:bone",
+            "count": 4608
+          },
+          {
+            "item": "minecraft:quartz",
+            "count": 27648
           },
           {
             "item": "minecraft:echo_shard",
-            "count": 4
+            "count": 9
           }
         ]
       },
@@ -98,12 +146,36 @@
         "level": 3,
         "requirements": [
           {
-            "item": "minecraft:amethyst_block",
-            "count": 4
+            "item": "minecraft:lapis_lazuli",
+            "count": 9216
+          },
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 9216
+          },
+          {
+            "item": "minecraft:redstone",
+            "count": 4608
+          },
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 36864
+          },
+          {
+            "item": "minecraft:ender_pearl",
+            "count": 2304
+          },
+          {
+            "item": "minecraft:bone",
+            "count": 9216
+          },
+          {
+            "item": "minecraft:quartz",
+            "count": 55296
           },
           {
             "item": "minecraft:echo_shard",
-            "count": 8
+            "count": 18
           }
         ]
       },
@@ -111,12 +183,36 @@
         "level": 4,
         "requirements": [
           {
-            "item": "minecraft:amethyst_block",
-            "count": 8
+            "item": "minecraft:lapis_lazuli",
+            "count": 18432
+          },
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 18432
+          },
+          {
+            "item": "minecraft:redstone",
+            "count": 9216
+          },
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 73728
+          },
+          {
+            "item": "minecraft:ender_pearl",
+            "count": 4608
+          },
+          {
+            "item": "minecraft:bone",
+            "count": 18432
+          },
+          {
+            "item": "minecraft:quartz",
+            "count": 110592
           },
           {
             "item": "minecraft:echo_shard",
-            "count": 16
+            "count": 36
           }
         ]
       },
@@ -124,12 +220,36 @@
         "level": 5,
         "requirements": [
           {
-            "item": "minecraft:amethyst_block",
-            "count": 16
+            "item": "minecraft:lapis_lazuli",
+            "count": 36864
+          },
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 36864
+          },
+          {
+            "item": "minecraft:redstone",
+            "count": 18432
+          },
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 147456
+          },
+          {
+            "item": "minecraft:ender_pearl",
+            "count": 9216
+          },
+          {
+            "item": "minecraft:bone",
+            "count": 36864
+          },
+          {
+            "item": "minecraft:quartz",
+            "count": 221184
           },
           {
             "item": "minecraft:echo_shard",
-            "count": 32
+            "count": 72
           }
         ]
       }

@@ -230,8 +230,7 @@ final class RiftCoreModelValidation {
         return switch (side) {
             case MECHANICAL -> 1;
             case MAGIC -> 2;
-            case BIO -> 3;
-            case HYBRID -> 4;
+            case FLESH -> 3;
         };
     }
 

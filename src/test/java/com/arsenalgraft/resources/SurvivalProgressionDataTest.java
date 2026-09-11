@@ -36,7 +36,10 @@ class SurvivalProgressionDataTest {
         Set<String> items = keyItems(recipe);
         assertTrue(items.contains("minecraft:copper_ingot"));
         assertTrue(items.contains("minecraft:iron_ingot"));
-        assertTrue(items.contains("minecraft:redstone"));
+        assertTrue(items.contains("minecraft:coal"));
+        assertFalse(items.contains("minecraft:redstone"), "first graft chip must be craftable before redstone mining");
+        JsonObject unlock = readJson(DATA.resolve("advancement/recipes/misc/graft.json"));
+        assertTrue(unlock.getAsJsonObject("criteria").has("has_coal"), "recipe book must unlock at the same early milestone");
         assertFalse(items.contains("minecraft:echo_shard"), "first graft chip must not require ancient-city loot");
     }
 

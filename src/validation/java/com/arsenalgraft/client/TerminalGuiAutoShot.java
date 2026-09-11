@@ -69,7 +69,7 @@ public final class TerminalGuiAutoShot {
         String player = mc.player.getGameProfile().getName();
         if (ticks == 25) send(mc, "arsenal grant " + player + " arsenalgraft:mechanical_arm");
         if (ticks == 30) send(mc, "arsenal grant " + player + " arsenalgraft:shield_arm");
-        if (ticks == 35) send(mc, "arsenal grant " + player + " arsenalgraft:void_aspect");
+        if (ticks == 35) send(mc, "arsenal grant " + player + " arsenalgraft:ironhide_plating");
         if (ticks == 40) send(mc, "arsenal grant " + player + " arsenalgraft:kinetic_reservoir");
         if (ticks == 45) send(mc, "arsenal grant " + player + " arsenalgraft:cooling_module");
         if (ticks == 50) send(mc, "arsenal grant " + player + " arsenalgraft:regeneration_module");

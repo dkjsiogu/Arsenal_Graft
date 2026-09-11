@@ -15,6 +15,15 @@ public class BodySignalNetwork {
     private final Map<BodySignal, BodySignalValue> states = new EnumMap<>(BodySignal.class);
     private final Map<BodySignal, BodySignalValue> decayingStates = new EnumMap<>(BodySignal.class);
     private final Map<BodySignal, List<BodySignalValue>> pulses = new EnumMap<>(BodySignal.class);
+    private double heatCapacity = 1;
+
+    /** 热信号按容量归一：四倍容量同时使同量散热可吞吐四倍真实热量。 */
+    public void setHeatCapacity(double capacity) {
+        if (heatCapacity == capacity) return;
+        decayingStates.computeIfPresent(BodySignal.HEAT,
+                (signal, value) -> value.withStrength(value.strength() * heatCapacity / capacity));
+        heatCapacity = capacity;
+    }
 
     /**
      * 黑板的一份浅快照,用于失败回滚。
@@ -54,6 +63,7 @@ public class BodySignalNetwork {
     }
 
     public void emit(@Nonnull BodySignalValue value) {
+        if (value.signal() == BodySignal.HEAT) value = value.withStrength(value.strength() / heatCapacity);
         switch (value.signal().lifecycle()) {
             case PULSE -> pulses.computeIfAbsent(value.signal(), ignored -> new ArrayList<>()).add(value);
             case STATE -> states.put(value.signal(), value);

@@ -198,8 +198,8 @@ final class RiftCorePartTemplate {
         return switch (name.toLowerCase(Locale.ROOT)) {
             case "mechanical" -> RiftRitualRoute.VisualSide.MECHANICAL;
             case "magic" -> RiftRitualRoute.VisualSide.MAGIC;
-            case "bio" -> RiftRitualRoute.VisualSide.BIO;
-            case "hybrid" -> RiftRitualRoute.VisualSide.HYBRID;
+            case "bio" -> RiftRitualRoute.VisualSide.FLESH;
+            case "hybrid" -> RiftRitualRoute.VisualSide.MECHANICAL;
             default -> throw new IllegalArgumentException("unknown rift core side: " + name);
         };
     }

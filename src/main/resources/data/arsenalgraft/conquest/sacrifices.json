@@ -1,0 +1,192 @@
+[
+  {
+    "id": "diamond_vein",
+    "dimension": "overworld",
+    "name": "主世界钻石矿脉",
+    "kind": "mineral",
+    "template": "kinetic_momentum_matrix",
+    "cost": {
+      "diamond": 1048576,
+      "iron_ingot": 134217728,
+      "redstone": 16777216,
+      "echo_shard": 65536
+    },
+    "production_loss": {
+      "diamond": 1
+    },
+    "targets": [
+      "minecraft:diamond_ore",
+      "minecraft:deepslate_diamond_ore"
+    ],
+    "reward": "该模板激活时，最终机械伤害×4"
+  },
+  {
+    "id": "bovine_life",
+    "dimension": "overworld",
+    "name": "主世界牛科生命",
+    "kind": "species",
+    "template": "blood_bastion",
+    "cost": {
+      "beef": 67108864,
+      "leather": 67108864,
+      "bone": 67108864,
+      "heart_of_the_sea": 65536
+    },
+    "production_loss": {
+      "beef": 1,
+      "leather": 0.75
+    },
+    "targets": [
+      "minecraft:cow",
+      "minecraft:mooshroom"
+    ],
+    "reward": "该模板激活时，最大生命×4；既有被动固定治疗×4"
+  },
+  {
+    "id": "sculk_memory",
+    "dimension": "overworld",
+    "name": "主世界幽匿记忆",
+    "kind": "block",
+    "template": "governance_relay",
+    "cost": {
+      "echo_shard": 65536,
+      "amethyst_shard": 16777216,
+      "redstone": 16777216,
+      "diamond": 524288
+    },
+    "production_loss": {
+      "echo_shard": 1
+    },
+    "targets": [
+      "minecraft:sculk",
+      "minecraft:sculk_vein",
+      "minecraft:sculk_catalyst",
+      "minecraft:sculk_sensor",
+      "minecraft:calibrated_sculk_sensor",
+      "minecraft:sculk_shrieker"
+    ],
+    "reward": "该模板激活时，神经、结构、代谢、奥术四项身体负载容量×4"
+  },
+  {
+    "id": "ancient_debris",
+    "dimension": "the_nether",
+    "name": "下界远古残骸",
+    "kind": "mineral",
+    "template": "aether_phase_engine",
+    "cost": {
+      "netherite_scrap": 1048576,
+      "quartz": 134217728,
+      "gold_ingot": 134217728,
+      "nether_star": 65536
+    },
+    "production_loss": {
+      "netherite_scrap": 1
+    },
+    "targets": [
+      "minecraft:ancient_debris"
+    ],
+    "reward": "该模板激活时，引擎功率×4、热量容纳与冷却吞吐×4、机械最终伤害×4；与钻石献祭同组不叠乘"
+  },
+  {
+    "id": "blaze_life",
+    "dimension": "the_nether",
+    "name": "下界烈焰人",
+    "kind": "species",
+    "template": "blood_furnace",
+    "cost": {
+      "blaze_rod": 16777216,
+      "nether_wart": 67108864,
+      "magma_cream": 16777216,
+      "ghast_tear": 1048576
+    },
+    "production_loss": {
+      "blaze_rod": 1
+    },
+    "targets": [
+      "minecraft:blaze"
+    ],
+    "reward": "该模板激活时，最终伤害×4；由模板当前输出类型决定，机械组与钻石献祭取最大值"
+  },
+  {
+    "id": "soul_sand",
+    "dimension": "the_nether",
+    "name": "下界灵魂沙",
+    "kind": "block",
+    "template": "bastion_resonator",
+    "cost": {
+      "nether_wart": 67108864,
+      "ghast_tear": 1048576,
+      "nether_star": 65536,
+      "gold_ingot": 134217728
+    },
+    "production_loss": {
+      "nether_wart": 1
+    },
+    "targets": [
+      "minecraft:soul_sand"
+    ],
+    "reward": "该模板激活时，最大生命×4、击退抵抗固定为1；生命组与牛科献祭取最大值"
+  },
+  {
+    "id": "end_stone",
+    "dimension": "the_end",
+    "name": "末地石基底",
+    "kind": "block",
+    "template": "arcane_warframe",
+    "cost": {
+      "end_stone": 2147483648,
+      "shulker_shell": 1048576,
+      "chorus_fruit": 67108864,
+      "dragon_breath": 65536
+    },
+    "production_loss": {
+      "end_stone": 1,
+      "chorus_fruit": 1
+    },
+    "targets": [
+      "minecraft:end_stone"
+    ],
+    "reward": "该模板激活时，最大生命×4，并被动获得悬浮行走；生命组不叠乘"
+  },
+  {
+    "id": "shulker_life",
+    "dimension": "the_end",
+    "name": "末地潜影贝",
+    "kind": "species",
+    "template": "governance_relay",
+    "cost": {
+      "shulker_shell": 1048576,
+      "end_stone": 2147483648,
+      "chorus_fruit": 67108864,
+      "elytra": 65536
+    },
+    "production_loss": {
+      "shulker_shell": 1
+    },
+    "targets": [
+      "minecraft:shulker"
+    ],
+    "reward": "该模板激活时，神经、结构、代谢、奥术四项身体负载容量×4；与幽匿献祭同组不叠乘"
+  },
+  {
+    "id": "chorus_growth",
+    "dimension": "the_end",
+    "name": "末地紫颂植被",
+    "kind": "block",
+    "template": "overlimit_echo",
+    "cost": {
+      "chorus_fruit": 67108864,
+      "shulker_shell": 1048576,
+      "dragon_breath": 65536,
+      "elytra": 65536
+    },
+    "production_loss": {
+      "chorus_fruit": 1
+    },
+    "targets": [
+      "minecraft:chorus_plant",
+      "minecraft:chorus_flower"
+    ],
+    "reward": "该模板激活时，最终伤害×4；按当前攻击类型归入机械或法术组，各组取最大值"
+  }
+]

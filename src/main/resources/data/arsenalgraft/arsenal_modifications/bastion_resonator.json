@@ -5,12 +5,44 @@
   "chipCost": 6,
   "requirements": [
     {
-      "item": "minecraft:netherite_ingot",
-      "count": 1
+      "item": "minecraft:bone",
+      "count": 131072
     },
     {
-      "item": "minecraft:scute",
-      "count": 1
+      "item": "minecraft:rotten_flesh",
+      "count": 131072
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 65536
+    },
+    {
+      "item": "minecraft:string",
+      "count": 65536
+    },
+    {
+      "item": "minecraft:beef",
+      "count": 131072
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 65536
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:magma_cream",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:heart_of_the_sea",
+      "count": 32
+    },
+    {
+      "item": "minecraft:ghast_tear",
+      "count": 1024
     }
   ],
   "body": {
@@ -32,7 +64,10 @@
   ],
   "rules": [
     {
-      "when": { "bus": "defend", "role": "amplifier" },
+      "when": {
+        "bus": "defend",
+        "role": "amplifier"
+      },
       "then": [
         {
           "multiply_event": {
@@ -40,7 +75,19 @@
               "value": {
                 "add": [
                   1,
-                  { "mul": [ { "sub": [ 18, { "count": "distinct_signals" } ] }, 0.12 ] }
+                  {
+                    "mul": [
+                      {
+                        "sub": [
+                          18,
+                          {
+                            "count": "distinct_signals"
+                          }
+                        ]
+                      },
+                      0.12
+                    ]
+                  }
                 ]
               },
               "min": 1,

@@ -19,6 +19,36 @@ public final class ArsenalBlocks {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ArsenalGraft.MODID);
 
+    private static final java.util.Map<String, DeferredHolder<Block, CorePartBlock>> CORE_PARTS = registerCoreParts();
+
+    private static java.util.Map<String, DeferredHolder<Block, CorePartBlock>> registerCoreParts() {
+        var parts = new java.util.LinkedHashMap<String, DeferredHolder<Block, CorePartBlock>>();
+        for (var route : com.arsenalgraft.rift.RiftRitualRoute.values()) {
+            for (var part : com.arsenalgraft.rift.conquest.CoreBlueprint.Part.values()) {
+                String id = "core_" + route.id() + "_" + part.name().toLowerCase(java.util.Locale.ROOT);
+                parts.put(id, BLOCKS.register(id, () -> new CorePartBlock(coreProperties(route, part))));
+            }
+        }
+        return parts;
+    }
+
+    private static BlockBehaviour.Properties coreProperties(com.arsenalgraft.rift.RiftRitualRoute route,
+            com.arsenalgraft.rift.conquest.CoreBlueprint.Part part) {
+        var properties = BlockBehaviour.Properties.of()
+                        .strength(-1, 3_600_000).noLootTable().sound(route == com.arsenalgraft.rift.RiftRitualRoute.FLESH
+                                ? SoundType.WART_BLOCK : route == com.arsenalgraft.rift.RiftRitualRoute.MAGIC
+                                ? SoundType.AMETHYST : SoundType.METAL)
+                        .lightLevel(state -> part == com.arsenalgraft.rift.conquest.CoreBlueprint.Part.CONDUIT
+                                || part == com.arsenalgraft.rift.conquest.CoreBlueprint.Part.TRANSIT ? 10 : 0);
+        if (part == com.arsenalgraft.rift.conquest.CoreBlueprint.Part.VESSEL) properties.noOcclusion();
+        return properties;
+    }
+
+    public static Block corePart(com.arsenalgraft.rift.RiftRitualRoute route,
+                                 com.arsenalgraft.rift.conquest.CoreBlueprint.Part part) {
+        return CORE_PARTS.get("core_" + route.id() + "_" + part.name().toLowerCase(java.util.Locale.ROOT)).get();
+    }
+
     public static final DeferredHolder<Block, RiftMechanicalAltarBlock> RIFT_MECHANICAL_ALTAR =
             BLOCKS.register("rift_mechanical_altar", () -> new RiftMechanicalAltarBlock(
                     BlockBehaviour.Properties.of()

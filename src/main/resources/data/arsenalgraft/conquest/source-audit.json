@@ -1,0 +1,1516 @@
+{
+  "minecraft": "1.21.1",
+  "sources": 567,
+  "by_dimension": {
+    "minecraft:overworld": 412,
+    "minecraft:the_end": 47,
+    "minecraft:the_nether": 108
+  },
+  "unresolved": [],
+  "technical_exclusions": [
+    "air",
+    "barrier",
+    "cave_air",
+    "jigsaw",
+    "light",
+    "structure_block",
+    "structure_void",
+    "void_air"
+  ],
+  "processed_from_materials": {
+    "acacia_door": [
+      "acacia_door"
+    ],
+    "acacia_fence": [
+      "acacia_fence"
+    ],
+    "acacia_fence_gate": [
+      "acacia_fence_gate"
+    ],
+    "acacia_pressure_plate": [
+      "acacia_pressure_plate"
+    ],
+    "acacia_slab": [
+      "acacia_slab"
+    ],
+    "acacia_stairs": [
+      "acacia_stairs"
+    ],
+    "activator_rail": [
+      "activator_rail"
+    ],
+    "arrow": [
+      "arrow"
+    ],
+    "baked_potato": [
+      "baked_potato_from_smoking",
+      "baked_potato_from_campfire_cooking",
+      "baked_potato"
+    ],
+    "bamboo_planks": [
+      "bamboo_planks"
+    ],
+    "barrel": [
+      "barrel"
+    ],
+    "beetroot_soup": [
+      "beetroot_soup"
+    ],
+    "birch_fence": [
+      "birch_fence"
+    ],
+    "birch_slab": [
+      "birch_slab"
+    ],
+    "birch_stairs": [
+      "birch_stairs"
+    ],
+    "black_carpet": [
+      "dye_black_carpet",
+      "black_carpet"
+    ],
+    "black_glazed_terracotta": [
+      "black_glazed_terracotta"
+    ],
+    "black_stained_glass": [
+      "black_stained_glass"
+    ],
+    "black_wool": [
+      "dye_black_wool"
+    ],
+    "blast_furnace": [
+      "blast_furnace"
+    ],
+    "blue_bed": [
+      "dye_blue_bed",
+      "blue_bed"
+    ],
+    "blue_carpet": [
+      "dye_blue_carpet",
+      "blue_carpet"
+    ],
+    "blue_dye": [
+      "blue_dye_from_cornflower",
+      "blue_dye"
+    ],
+    "blue_stained_glass_pane": [
+      "blue_stained_glass_pane_from_glass_pane",
+      "blue_stained_glass_pane"
+    ],
+    "blue_terracotta": [
+      "blue_terracotta"
+    ],
+    "blue_wool": [
+      "dye_blue_wool"
+    ],
+    "bone_block": [
+      "bone_block"
+    ],
+    "bone_meal": [
+      "bone_meal_from_bone_block",
+      "bone_meal"
+    ],
+    "book": [
+      "book"
+    ],
+    "bookshelf": [
+      "bookshelf"
+    ],
+    "bow": [
+      "bow"
+    ],
+    "bowl": [
+      "bowl"
+    ],
+    "bread": [
+      "bread"
+    ],
+    "brewing_stand": [
+      "brewing_stand"
+    ],
+    "brick": [
+      "brick"
+    ],
+    "brick_slab": [
+      "brick_slab_from_bricks_stonecutting",
+      "brick_slab"
+    ],
+    "brick_stairs": [
+      "brick_stairs_from_bricks_stonecutting",
+      "brick_stairs"
+    ],
+    "brick_wall": [
+      "brick_wall",
+      "brick_wall_from_bricks_stonecutting"
+    ],
+    "bricks": [
+      "bricks"
+    ],
+    "brown_bed": [
+      "brown_bed",
+      "dye_brown_bed"
+    ],
+    "brown_candle": [
+      "brown_candle"
+    ],
+    "brown_carpet": [
+      "dye_brown_carpet",
+      "brown_carpet"
+    ],
+    "brown_stained_glass": [
+      "brown_stained_glass"
+    ],
+    "brown_terracotta": [
+      "brown_terracotta"
+    ],
+    "brown_wool": [
+      "dye_brown_wool"
+    ],
+    "bucket": [
+      "bucket"
+    ],
+    "cake": [
+      "cake"
+    ],
+    "campfire": [
+      "campfire"
+    ],
+    "candle": [
+      "candle"
+    ],
+    "cartography_table": [
+      "cartography_table"
+    ],
+    "cauldron": [
+      "cauldron"
+    ],
+    "chain": [
+      "chain"
+    ],
+    "chest": [
+      "chest"
+    ],
+    "chiseled_deepslate": [
+      "chiseled_deepslate",
+      "chiseled_deepslate_from_cobbled_deepslate_stonecutting"
+    ],
+    "chiseled_sandstone": [
+      "chiseled_sandstone",
+      "chiseled_sandstone_from_sandstone_stonecutting"
+    ],
+    "chiseled_stone_bricks": [
+      "chiseled_stone_bricks_from_stone_bricks_stonecutting",
+      "chiseled_stone_bricks_stone_from_stonecutting",
+      "chiseled_stone_bricks"
+    ],
+    "chiseled_tuff": [
+      "chiseled_tuff",
+      "chiseled_tuff_from_tuff_stonecutting"
+    ],
+    "chiseled_tuff_bricks": [
+      "chiseled_tuff_bricks_from_polished_tuff_stonecutting",
+      "chiseled_tuff_bricks_from_tuff_stonecutting",
+      "chiseled_tuff_bricks",
+      "chiseled_tuff_bricks_from_tuff_bricks_stonecutting"
+    ],
+    "clock": [
+      "clock"
+    ],
+    "cobbled_deepslate_slab": [
+      "cobbled_deepslate_slab",
+      "cobbled_deepslate_slab_from_cobbled_deepslate_stonecutting"
+    ],
+    "cobbled_deepslate_stairs": [
+      "cobbled_deepslate_stairs_from_cobbled_deepslate_stonecutting",
+      "cobbled_deepslate_stairs"
+    ],
+    "cobbled_deepslate_wall": [
+      "cobbled_deepslate_wall",
+      "cobbled_deepslate_wall_from_cobbled_deepslate_stonecutting"
+    ],
+    "cobblestone_slab": [
+      "cobblestone_slab_from_cobblestone_stonecutting",
+      "cobblestone_slab"
+    ],
+    "cobblestone_stairs": [
+      "cobblestone_stairs_from_cobblestone_stonecutting",
+      "cobblestone_stairs"
+    ],
+    "cobblestone_wall": [
+      "cobblestone_wall_from_cobblestone_stonecutting",
+      "cobblestone_wall"
+    ],
+    "comparator": [
+      "comparator"
+    ],
+    "compass": [
+      "compass"
+    ],
+    "composter": [
+      "composter"
+    ],
+    "cookie": [
+      "cookie"
+    ],
+    "cracked_deepslate_bricks": [
+      "cracked_deepslate_bricks"
+    ],
+    "cracked_deepslate_tiles": [
+      "cracked_deepslate_tiles"
+    ],
+    "cracked_stone_bricks": [
+      "cracked_stone_bricks"
+    ],
+    "crafting_table": [
+      "crafting_table"
+    ],
+    "crossbow": [
+      "crossbow"
+    ],
+    "cut_sandstone": [
+      "cut_sandstone",
+      "cut_sandstone_from_sandstone_stonecutting"
+    ],
+    "cyan_bed": [
+      "dye_cyan_bed",
+      "cyan_bed"
+    ],
+    "cyan_carpet": [
+      "dye_cyan_carpet",
+      "cyan_carpet"
+    ],
+    "cyan_glazed_terracotta": [
+      "cyan_glazed_terracotta"
+    ],
+    "cyan_terracotta": [
+      "cyan_terracotta"
+    ],
+    "cyan_wool": [
+      "dye_cyan_wool"
+    ],
+    "dark_oak_door": [
+      "dark_oak_door"
+    ],
+    "dark_oak_fence": [
+      "dark_oak_fence"
+    ],
+    "dark_oak_fence_gate": [
+      "dark_oak_fence_gate"
+    ],
+    "dark_oak_slab": [
+      "dark_oak_slab"
+    ],
+    "dark_oak_stairs": [
+      "dark_oak_stairs"
+    ],
+    "dark_oak_trapdoor": [
+      "dark_oak_trapdoor"
+    ],
+    "dark_prismarine": [
+      "dark_prismarine"
+    ],
+    "decorated_pot": [
+      "decorated_pot_simple"
+    ],
+    "deepslate_brick_slab": [
+      "deepslate_brick_slab_from_deepslate_bricks_stonecutting",
+      "deepslate_brick_slab_from_polished_deepslate_stonecutting",
+      "deepslate_brick_slab",
+      "deepslate_brick_slab_from_cobbled_deepslate_stonecutting"
+    ],
+    "deepslate_brick_stairs": [
+      "deepslate_brick_stairs",
+      "deepslate_brick_stairs_from_polished_deepslate_stonecutting",
+      "deepslate_brick_stairs_from_deepslate_bricks_stonecutting",
+      "deepslate_brick_stairs_from_cobbled_deepslate_stonecutting"
+    ],
+    "deepslate_brick_wall": [
+      "deepslate_brick_wall_from_polished_deepslate_stonecutting",
+      "deepslate_brick_wall",
+      "deepslate_brick_wall_from_cobbled_deepslate_stonecutting",
+      "deepslate_brick_wall_from_deepslate_bricks_stonecutting"
+    ],
+    "deepslate_bricks": [
+      "deepslate_bricks_from_cobbled_deepslate_stonecutting",
+      "deepslate_bricks",
+      "deepslate_bricks_from_polished_deepslate_stonecutting"
+    ],
+    "deepslate_tile_slab": [
+      "deepslate_tile_slab_from_cobbled_deepslate_stonecutting",
+      "deepslate_tile_slab_from_polished_deepslate_stonecutting",
+      "deepslate_tile_slab",
+      "deepslate_tile_slab_from_deepslate_bricks_stonecutting",
+      "deepslate_tile_slab_from_deepslate_tiles_stonecutting"
+    ],
+    "deepslate_tile_stairs": [
+      "deepslate_tile_stairs_from_deepslate_bricks_stonecutting",
+      "deepslate_tile_stairs_from_polished_deepslate_stonecutting",
+      "deepslate_tile_stairs",
+      "deepslate_tile_stairs_from_cobbled_deepslate_stonecutting",
+      "deepslate_tile_stairs_from_deepslate_tiles_stonecutting"
+    ],
+    "deepslate_tile_wall": [
+      "deepslate_tile_wall_from_cobbled_deepslate_stonecutting",
+      "deepslate_tile_wall",
+      "deepslate_tile_wall_from_deepslate_bricks_stonecutting",
+      "deepslate_tile_wall_from_deepslate_tiles_stonecutting",
+      "deepslate_tile_wall_from_polished_deepslate_stonecutting"
+    ],
+    "deepslate_tiles": [
+      "deepslate_tiles_from_cobbled_deepslate_stonecutting",
+      "deepslate_tiles",
+      "deepslate_tiles_from_polished_deepslate_stonecutting",
+      "deepslate_tiles_from_deepslate_bricks_stonecutting"
+    ],
+    "detector_rail": [
+      "detector_rail"
+    ],
+    "diamond_axe": [
+      "diamond_axe"
+    ],
+    "diamond_chestplate": [
+      "diamond_chestplate"
+    ],
+    "diamond_hoe": [
+      "diamond_hoe"
+    ],
+    "diamond_leggings": [
+      "diamond_leggings"
+    ],
+    "diamond_pickaxe": [
+      "diamond_pickaxe"
+    ],
+    "diorite_slab": [
+      "diorite_slab",
+      "diorite_slab_from_diorite_stonecutting"
+    ],
+    "diorite_stairs": [
+      "diorite_stairs_from_diorite_stonecutting",
+      "diorite_stairs"
+    ],
+    "diorite_wall": [
+      "diorite_wall",
+      "diorite_wall_from_diorite_stonecutting"
+    ],
+    "dispenser": [
+      "dispenser"
+    ],
+    "fire_charge": [
+      "fire_charge"
+    ],
+    "fishing_rod": [
+      "fishing_rod"
+    ],
+    "fletching_table": [
+      "fletching_table"
+    ],
+    "flint_and_steel": [
+      "flint_and_steel"
+    ],
+    "flower_pot": [
+      "flower_pot"
+    ],
+    "furnace": [
+      "furnace"
+    ],
+    "glass": [
+      "glass"
+    ],
+    "glass_bottle": [
+      "glass_bottle"
+    ],
+    "glass_pane": [
+      "glass_pane"
+    ],
+    "glistering_melon_slice": [
+      "glistering_melon_slice"
+    ],
+    "gold_nugget": [
+      "gold_nugget",
+      "gold_nugget_from_blasting",
+      "gold_nugget_from_smelting"
+    ],
+    "golden_apple": [
+      "golden_apple"
+    ],
+    "golden_axe": [
+      "golden_axe"
+    ],
+    "golden_boots": [
+      "golden_boots"
+    ],
+    "golden_carrot": [
+      "golden_carrot"
+    ],
+    "golden_chestplate": [
+      "golden_chestplate"
+    ],
+    "golden_helmet": [
+      "golden_helmet"
+    ],
+    "golden_hoe": [
+      "golden_hoe"
+    ],
+    "golden_leggings": [
+      "golden_leggings"
+    ],
+    "golden_pickaxe": [
+      "golden_pickaxe"
+    ],
+    "golden_shovel": [
+      "golden_shovel"
+    ],
+    "golden_sword": [
+      "golden_sword"
+    ],
+    "granite_stairs": [
+      "granite_stairs",
+      "granite_stairs_from_granite_stonecutting"
+    ],
+    "granite_wall": [
+      "granite_wall",
+      "granite_wall_from_granite_stonecutting"
+    ],
+    "gray_carpet": [
+      "dye_gray_carpet",
+      "gray_carpet"
+    ],
+    "gray_terracotta": [
+      "gray_terracotta"
+    ],
+    "gray_wool": [
+      "dye_gray_wool"
+    ],
+    "green_bed": [
+      "dye_green_bed",
+      "green_bed"
+    ],
+    "green_candle": [
+      "green_candle"
+    ],
+    "green_carpet": [
+      "dye_green_carpet",
+      "green_carpet"
+    ],
+    "green_dye": [
+      "green_dye"
+    ],
+    "green_wool": [
+      "dye_green_wool"
+    ],
+    "grindstone": [
+      "grindstone"
+    ],
+    "hay_block": [
+      "hay_block"
+    ],
+    "iron_axe": [
+      "iron_axe"
+    ],
+    "iron_bars": [
+      "iron_bars"
+    ],
+    "iron_boots": [
+      "iron_boots"
+    ],
+    "iron_chestplate": [
+      "iron_chestplate"
+    ],
+    "iron_door": [
+      "iron_door"
+    ],
+    "iron_helmet": [
+      "iron_helmet"
+    ],
+    "iron_leggings": [
+      "iron_leggings"
+    ],
+    "iron_nugget": [
+      "iron_nugget_from_smelting",
+      "iron_nugget_from_blasting",
+      "iron_nugget"
+    ],
+    "iron_pickaxe": [
+      "iron_pickaxe"
+    ],
+    "iron_shovel": [
+      "iron_shovel"
+    ],
+    "iron_sword": [
+      "iron_sword"
+    ],
+    "iron_trapdoor": [
+      "iron_trapdoor"
+    ],
+    "jungle_button": [
+      "jungle_button"
+    ],
+    "jungle_door": [
+      "jungle_door"
+    ],
+    "jungle_fence": [
+      "jungle_fence"
+    ],
+    "jungle_fence_gate": [
+      "jungle_fence_gate"
+    ],
+    "jungle_slab": [
+      "jungle_slab"
+    ],
+    "jungle_stairs": [
+      "jungle_stairs"
+    ],
+    "jungle_trapdoor": [
+      "jungle_trapdoor"
+    ],
+    "ladder": [
+      "ladder"
+    ],
+    "lantern": [
+      "lantern"
+    ],
+    "lead": [
+      "lead"
+    ],
+    "leather_boots": [
+      "leather_boots"
+    ],
+    "leather_chestplate": [
+      "leather_chestplate"
+    ],
+    "leather_helmet": [
+      "leather_helmet"
+    ],
+    "leather_horse_armor": [
+      "leather_horse_armor"
+    ],
+    "leather_leggings": [
+      "leather_leggings"
+    ],
+    "lectern": [
+      "lectern"
+    ],
+    "lever": [
+      "lever"
+    ],
+    "light_blue_carpet": [
+      "light_blue_carpet",
+      "dye_light_blue_carpet"
+    ],
+    "light_blue_dye": [
+      "light_blue_dye_from_blue_white_dye",
+      "light_blue_dye_from_blue_orchid"
+    ],
+    "light_blue_glazed_terracotta": [
+      "light_blue_glazed_terracotta"
+    ],
+    "light_blue_stained_glass_pane": [
+      "light_blue_stained_glass_pane_from_glass_pane",
+      "light_blue_stained_glass_pane"
+    ],
+    "light_blue_terracotta": [
+      "light_blue_terracotta"
+    ],
+    "light_blue_wool": [
+      "dye_light_blue_wool"
+    ],
+    "light_gray_carpet": [
+      "dye_light_gray_carpet",
+      "light_gray_carpet"
+    ],
+    "light_gray_glazed_terracotta": [
+      "light_gray_glazed_terracotta"
+    ],
+    "light_gray_stained_glass": [
+      "light_gray_stained_glass"
+    ],
+    "light_gray_terracotta": [
+      "light_gray_terracotta"
+    ],
+    "light_gray_wool": [
+      "dye_light_gray_wool"
+    ],
+    "light_weighted_pressure_plate": [
+      "light_weighted_pressure_plate"
+    ],
+    "lime_bed": [
+      "lime_bed",
+      "dye_lime_bed"
+    ],
+    "lime_carpet": [
+      "lime_carpet",
+      "dye_lime_carpet"
+    ],
+    "lime_glazed_terracotta": [
+      "lime_glazed_terracotta"
+    ],
+    "lime_terracotta": [
+      "lime_terracotta"
+    ],
+    "lime_wool": [
+      "dye_lime_wool"
+    ],
+    "loom": [
+      "loom"
+    ],
+    "magenta_bed": [
+      "magenta_bed",
+      "dye_magenta_bed"
+    ],
+    "magenta_carpet": [
+      "dye_magenta_carpet",
+      "magenta_carpet"
+    ],
+    "magenta_stained_glass_pane": [
+      "magenta_stained_glass_pane_from_glass_pane",
+      "magenta_stained_glass_pane"
+    ],
+    "magenta_wool": [
+      "dye_magenta_wool"
+    ],
+    "magma_block": [
+      "magma_block"
+    ],
+    "map": [
+      "map"
+    ],
+    "melon_seeds": [
+      "melon_seeds"
+    ],
+    "moss_carpet": [
+      "moss_carpet"
+    ],
+    "mossy_cobblestone": [
+      "mossy_cobblestone_from_vine",
+      "mossy_cobblestone_from_moss_block"
+    ],
+    "mossy_cobblestone_slab": [
+      "mossy_cobblestone_slab",
+      "mossy_cobblestone_slab_from_mossy_cobblestone_stonecutting"
+    ],
+    "mossy_cobblestone_stairs": [
+      "mossy_cobblestone_stairs_from_mossy_cobblestone_stonecutting",
+      "mossy_cobblestone_stairs"
+    ],
+    "mossy_cobblestone_wall": [
+      "mossy_cobblestone_wall",
+      "mossy_cobblestone_wall_from_mossy_cobblestone_stonecutting"
+    ],
+    "mossy_stone_bricks": [
+      "mossy_stone_bricks_from_moss_block",
+      "mossy_stone_bricks_from_vine"
+    ],
+    "mud_brick_slab": [
+      "mud_brick_slab_from_mud_bricks_stonecutting",
+      "mud_brick_slab"
+    ],
+    "mud_brick_stairs": [
+      "mud_brick_stairs_from_mud_bricks_stonecutting",
+      "mud_brick_stairs"
+    ],
+    "mud_brick_wall": [
+      "mud_brick_wall_from_mud_bricks_stonecutting",
+      "mud_brick_wall"
+    ],
+    "mud_bricks": [
+      "mud_bricks"
+    ],
+    "muddy_mangrove_roots": [
+      "muddy_mangrove_roots"
+    ],
+    "note_block": [
+      "note_block"
+    ],
+    "oak_button": [
+      "oak_button"
+    ],
+    "oak_door": [
+      "oak_door"
+    ],
+    "oak_fence": [
+      "oak_fence"
+    ],
+    "oak_fence_gate": [
+      "oak_fence_gate"
+    ],
+    "oak_pressure_plate": [
+      "oak_pressure_plate"
+    ],
+    "oak_slab": [
+      "oak_slab"
+    ],
+    "oak_stairs": [
+      "oak_stairs"
+    ],
+    "oak_trapdoor": [
+      "oak_trapdoor"
+    ],
+    "orange_bed": [
+      "orange_bed",
+      "dye_orange_bed"
+    ],
+    "orange_carpet": [
+      "dye_orange_carpet",
+      "orange_carpet"
+    ],
+    "orange_dye": [
+      "orange_dye_from_torchflower",
+      "orange_dye_from_orange_tulip",
+      "orange_dye_from_red_yellow"
+    ],
+    "orange_glazed_terracotta": [
+      "orange_glazed_terracotta"
+    ],
+    "orange_stained_glass_pane": [
+      "orange_stained_glass_pane",
+      "orange_stained_glass_pane_from_glass_pane"
+    ],
+    "orange_terracotta": [
+      "orange_terracotta"
+    ],
+    "orange_wool": [
+      "dye_orange_wool"
+    ],
+    "oxidized_cut_copper": [
+      "oxidized_cut_copper_from_oxidized_copper_stonecutting",
+      "oxidized_cut_copper"
+    ],
+    "packed_mud": [
+      "packed_mud"
+    ],
+    "paper": [
+      "paper"
+    ],
+    "pink_carpet": [
+      "pink_carpet",
+      "dye_pink_carpet"
+    ],
+    "pink_stained_glass_pane": [
+      "pink_stained_glass_pane",
+      "pink_stained_glass_pane_from_glass_pane"
+    ],
+    "pink_wool": [
+      "dye_pink_wool"
+    ],
+    "polished_andesite": [
+      "polished_andesite_from_andesite_stonecutting",
+      "polished_andesite"
+    ],
+    "polished_basalt": [
+      "polished_basalt_from_basalt_stonecutting",
+      "polished_basalt"
+    ],
+    "polished_deepslate": [
+      "polished_deepslate_from_cobbled_deepslate_stonecutting",
+      "polished_deepslate"
+    ],
+    "polished_deepslate_slab": [
+      "polished_deepslate_slab",
+      "polished_deepslate_slab_from_cobbled_deepslate_stonecutting",
+      "polished_deepslate_slab_from_polished_deepslate_stonecutting"
+    ],
+    "polished_deepslate_stairs": [
+      "polished_deepslate_stairs_from_polished_deepslate_stonecutting",
+      "polished_deepslate_stairs_from_cobbled_deepslate_stonecutting",
+      "polished_deepslate_stairs"
+    ],
+    "polished_deepslate_wall": [
+      "polished_deepslate_wall_from_cobbled_deepslate_stonecutting",
+      "polished_deepslate_wall",
+      "polished_deepslate_wall_from_polished_deepslate_stonecutting"
+    ],
+    "polished_diorite": [
+      "polished_diorite_from_diorite_stonecutting",
+      "polished_diorite"
+    ],
+    "polished_granite": [
+      "polished_granite",
+      "polished_granite_from_granite_stonecutting"
+    ],
+    "polished_tuff": [
+      "polished_tuff",
+      "polished_tuff_from_tuff_stonecutting"
+    ],
+    "polished_tuff_slab": [
+      "polished_tuff_slab",
+      "polished_tuff_slab_from_tuff_stonecutting",
+      "polished_tuff_slab_from_polished_tuff_stonecutting"
+    ],
+    "powered_rail": [
+      "powered_rail"
+    ],
+    "prismarine": [
+      "prismarine"
+    ],
+    "prismarine_bricks": [
+      "prismarine_bricks"
+    ],
+    "pumpkin_pie": [
+      "pumpkin_pie"
+    ],
+    "pumpkin_seeds": [
+      "pumpkin_seeds"
+    ],
+    "purple_bed": [
+      "dye_purple_bed",
+      "purple_bed"
+    ],
+    "purple_candle": [
+      "purple_candle"
+    ],
+    "purple_carpet": [
+      "purple_carpet",
+      "dye_purple_carpet"
+    ],
+    "purple_glazed_terracotta": [
+      "purple_glazed_terracotta"
+    ],
+    "purple_stained_glass_pane": [
+      "purple_stained_glass_pane",
+      "purple_stained_glass_pane_from_glass_pane"
+    ],
+    "purple_wool": [
+      "dye_purple_wool"
+    ],
+    "rail": [
+      "rail"
+    ],
+    "red_bed": [
+      "dye_red_bed",
+      "red_bed"
+    ],
+    "red_candle": [
+      "red_candle"
+    ],
+    "red_carpet": [
+      "dye_red_carpet",
+      "red_carpet"
+    ],
+    "red_glazed_terracotta": [
+      "red_glazed_terracotta"
+    ],
+    "red_sandstone": [
+      "red_sandstone"
+    ],
+    "red_stained_glass_pane": [
+      "red_stained_glass_pane",
+      "red_stained_glass_pane_from_glass_pane"
+    ],
+    "red_terracotta": [
+      "red_terracotta"
+    ],
+    "red_wool": [
+      "dye_red_wool"
+    ],
+    "redstone_lamp": [
+      "redstone_lamp"
+    ],
+    "repeater": [
+      "repeater"
+    ],
+    "sandstone": [
+      "sandstone"
+    ],
+    "sandstone_slab": [
+      "sandstone_slab_from_sandstone_stonecutting",
+      "sandstone_slab"
+    ],
+    "sandstone_stairs": [
+      "sandstone_stairs_from_sandstone_stonecutting",
+      "sandstone_stairs"
+    ],
+    "sandstone_wall": [
+      "sandstone_wall_from_sandstone_stonecutting",
+      "sandstone_wall"
+    ],
+    "scaffolding": [
+      "scaffolding"
+    ],
+    "sea_lantern": [
+      "sea_lantern"
+    ],
+    "shears": [
+      "shears"
+    ],
+    "shield": [
+      "shield"
+    ],
+    "smithing_table": [
+      "smithing_table"
+    ],
+    "smoker": [
+      "smoker"
+    ],
+    "smooth_basalt": [
+      "smooth_basalt"
+    ],
+    "smooth_sandstone": [
+      "smooth_sandstone"
+    ],
+    "smooth_sandstone_slab": [
+      "smooth_sandstone_slab_from_smooth_sandstone_stonecutting",
+      "smooth_sandstone_slab"
+    ],
+    "smooth_sandstone_stairs": [
+      "smooth_sandstone_stairs_from_smooth_sandstone_stonecutting",
+      "smooth_sandstone_stairs"
+    ],
+    "smooth_stone": [
+      "smooth_stone"
+    ],
+    "smooth_stone_slab": [
+      "smooth_stone_slab_from_smooth_stone_stonecutting",
+      "smooth_stone_slab"
+    ],
+    "snow": [
+      "snow"
+    ],
+    "snow_block": [
+      "snow_block"
+    ],
+    "soul_lantern": [
+      "soul_lantern"
+    ],
+    "sponge": [
+      "sponge"
+    ],
+    "spruce_door": [
+      "spruce_door"
+    ],
+    "spruce_fence": [
+      "spruce_fence"
+    ],
+    "spruce_fence_gate": [
+      "spruce_fence_gate"
+    ],
+    "spruce_pressure_plate": [
+      "spruce_pressure_plate"
+    ],
+    "spruce_slab": [
+      "spruce_slab"
+    ],
+    "spruce_stairs": [
+      "spruce_stairs"
+    ],
+    "spruce_trapdoor": [
+      "spruce_trapdoor"
+    ],
+    "stick": [
+      "stick_from_bamboo_item",
+      "stick"
+    ],
+    "sticky_piston": [
+      "sticky_piston"
+    ],
+    "stone_axe": [
+      "stone_axe"
+    ],
+    "stone_brick_slab": [
+      "stone_brick_slab_from_stone_stonecutting",
+      "stone_brick_slab_from_stone_bricks_stonecutting",
+      "stone_brick_slab"
+    ],
+    "stone_brick_stairs": [
+      "stone_brick_stairs_from_stone_stonecutting",
+      "stone_brick_stairs",
+      "stone_brick_stairs_from_stone_bricks_stonecutting"
+    ],
+    "stone_brick_wall": [
+      "stone_brick_wall_from_stone_bricks_stonecutting",
+      "stone_brick_wall",
+      "stone_brick_walls_from_stone_stonecutting"
+    ],
+    "stone_bricks": [
+      "stone_bricks_from_stone_stonecutting",
+      "stone_bricks"
+    ],
+    "stone_button": [
+      "stone_button"
+    ],
+    "stone_hoe": [
+      "stone_hoe"
+    ],
+    "stone_pickaxe": [
+      "stone_pickaxe"
+    ],
+    "stone_pressure_plate": [
+      "stone_pressure_plate"
+    ],
+    "stone_shovel": [
+      "stone_shovel"
+    ],
+    "stone_slab": [
+      "stone_slab",
+      "stone_slab_from_stone_stonecutting"
+    ],
+    "stonecutter": [
+      "stonecutter"
+    ],
+    "sugar": [
+      "sugar_from_sugar_cane",
+      "sugar_from_honey_bottle"
+    ],
+    "target": [
+      "target"
+    ],
+    "terracotta": [
+      "terracotta"
+    ],
+    "tnt": [
+      "tnt"
+    ],
+    "trapped_chest": [
+      "trapped_chest"
+    ],
+    "tripwire_hook": [
+      "tripwire_hook"
+    ],
+    "tuff_bricks": [
+      "tuff_bricks_from_tuff_stonecutting",
+      "tuff_bricks_from_polished_tuff_stonecutting",
+      "tuff_bricks"
+    ],
+    "waxed_chiseled_copper": [
+      "waxed_chiseled_copper_from_waxed_copper_block_stonecutting",
+      "waxed_chiseled_copper_from_waxed_cut_copper_stonecutting",
+      "waxed_chiseled_copper_from_honeycomb",
+      "waxed_chiseled_copper"
+    ],
+    "waxed_copper_block": [
+      "waxed_copper_block_from_honeycomb"
+    ],
+    "waxed_copper_bulb": [
+      "waxed_copper_bulb",
+      "waxed_copper_bulb_from_honeycomb"
+    ],
+    "waxed_copper_door": [
+      "waxed_copper_door_from_honeycomb"
+    ],
+    "waxed_copper_grate": [
+      "waxed_copper_grate_from_honeycomb",
+      "waxed_copper_grate_from_waxed_copper_block_stonecutting",
+      "waxed_copper_grate"
+    ],
+    "waxed_cut_copper": [
+      "waxed_cut_copper",
+      "waxed_cut_copper_from_honeycomb",
+      "waxed_cut_copper_from_waxed_copper_block_stonecutting"
+    ],
+    "waxed_cut_copper_slab": [
+      "waxed_cut_copper_slab_from_honeycomb",
+      "waxed_cut_copper_slab_from_waxed_cut_copper_stonecutting",
+      "waxed_cut_copper_slab_from_waxed_copper_block_stonecutting",
+      "waxed_cut_copper_slab"
+    ],
+    "waxed_cut_copper_stairs": [
+      "waxed_cut_copper_stairs_from_waxed_copper_block_stonecutting",
+      "waxed_cut_copper_stairs_from_waxed_cut_copper_stonecutting",
+      "waxed_cut_copper_stairs",
+      "waxed_cut_copper_stairs_from_honeycomb"
+    ],
+    "waxed_oxidized_chiseled_copper": [
+      "waxed_oxidized_chiseled_copper_from_waxed_oxidized_cut_copper_stonecutting",
+      "waxed_oxidized_chiseled_copper_from_honeycomb",
+      "waxed_oxidized_chiseled_copper",
+      "waxed_oxidized_chiseled_copper_from_waxed_oxidized_copper_stonecutting"
+    ],
+    "waxed_oxidized_copper": [
+      "waxed_oxidized_copper_from_honeycomb"
+    ],
+    "waxed_oxidized_copper_door": [
+      "waxed_oxidized_copper_door_from_honeycomb"
+    ],
+    "waxed_oxidized_copper_grate": [
+      "waxed_oxidized_copper_grate_from_waxed_oxidized_copper_stonecutting",
+      "waxed_oxidized_copper_grate_from_honeycomb",
+      "waxed_oxidized_copper_grate"
+    ],
+    "waxed_oxidized_copper_trapdoor": [
+      "waxed_oxidized_copper_trapdoor_from_honeycomb"
+    ],
+    "waxed_oxidized_cut_copper": [
+      "waxed_oxidized_cut_copper_from_waxed_oxidized_copper_stonecutting",
+      "waxed_oxidized_cut_copper_from_honeycomb",
+      "waxed_oxidized_cut_copper"
+    ],
+    "waxed_oxidized_cut_copper_slab": [
+      "waxed_oxidized_cut_copper_slab_from_honeycomb",
+      "waxed_oxidized_cut_copper_slab",
+      "waxed_oxidized_cut_copper_slab_from_waxed_oxidized_cut_copper_stonecutting",
+      "waxed_oxidized_cut_copper_slab_from_waxed_oxidized_copper_stonecutting"
+    ],
+    "waxed_oxidized_cut_copper_stairs": [
+      "waxed_oxidized_cut_copper_stairs",
+      "waxed_oxidized_cut_copper_stairs_from_waxed_oxidized_copper_stonecutting",
+      "waxed_oxidized_cut_copper_stairs_from_honeycomb",
+      "waxed_oxidized_cut_copper_stairs_from_waxed_oxidized_cut_copper_stonecutting"
+    ],
+    "white_bed": [
+      "dye_white_bed",
+      "white_bed"
+    ],
+    "white_candle": [
+      "white_candle"
+    ],
+    "white_carpet": [
+      "white_carpet",
+      "dye_white_carpet"
+    ],
+    "white_dye": [
+      "white_dye",
+      "white_dye_from_lily_of_the_valley"
+    ],
+    "white_glazed_terracotta": [
+      "white_glazed_terracotta"
+    ],
+    "white_stained_glass": [
+      "white_stained_glass"
+    ],
+    "white_stained_glass_pane": [
+      "white_stained_glass_pane_from_glass_pane",
+      "white_stained_glass_pane"
+    ],
+    "white_terracotta": [
+      "white_terracotta"
+    ],
+    "wind_charge": [
+      "wind_charge"
+    ],
+    "wooden_axe": [
+      "wooden_axe"
+    ],
+    "wooden_hoe": [
+      "wooden_hoe"
+    ],
+    "wooden_pickaxe": [
+      "wooden_pickaxe"
+    ],
+    "yellow_bed": [
+      "dye_yellow_bed",
+      "yellow_bed"
+    ],
+    "yellow_carpet": [
+      "dye_yellow_carpet",
+      "yellow_carpet"
+    ],
+    "yellow_dye": [
+      "yellow_dye_from_dandelion",
+      "yellow_dye_from_sunflower"
+    ],
+    "yellow_glazed_terracotta": [
+      "yellow_glazed_terracotta"
+    ],
+    "yellow_stained_glass_pane": [
+      "yellow_stained_glass_pane",
+      "yellow_stained_glass_pane_from_glass_pane"
+    ],
+    "yellow_terracotta": [
+      "yellow_terracotta"
+    ],
+    "yellow_wool": [
+      "dye_yellow_wool"
+    ],
+    "diamond_boots": [
+      "diamond_boots"
+    ],
+    "diamond_helmet": [
+      "diamond_helmet"
+    ],
+    "diamond_shovel": [
+      "diamond_shovel"
+    ],
+    "diamond_sword": [
+      "diamond_sword"
+    ],
+    "end_rod": [
+      "end_rod"
+    ],
+    "end_stone_bricks": [
+      "end_stone_bricks",
+      "end_stone_bricks_from_end_stone_stonecutting"
+    ],
+    "ender_chest": [
+      "ender_chest"
+    ],
+    "magenta_stained_glass": [
+      "magenta_stained_glass"
+    ],
+    "purpur_block": [
+      "purpur_block"
+    ],
+    "purpur_pillar": [
+      "purpur_pillar",
+      "purpur_pillar_from_purpur_block_stonecutting"
+    ],
+    "purpur_slab": [
+      "purpur_slab_from_purpur_block_stonecutting",
+      "purpur_slab"
+    ],
+    "purpur_stairs": [
+      "purpur_stairs_from_purpur_block_stonecutting",
+      "purpur_stairs"
+    ],
+    "blackstone_slab": [
+      "blackstone_slab",
+      "blackstone_slab_from_blackstone_stonecutting"
+    ],
+    "blackstone_stairs": [
+      "blackstone_stairs_from_blackstone_stonecutting",
+      "blackstone_stairs"
+    ],
+    "blackstone_wall": [
+      "blackstone_wall_from_blackstone_stonecutting",
+      "blackstone_wall"
+    ],
+    "chiseled_polished_blackstone": [
+      "chiseled_polished_blackstone_from_polished_blackstone_stonecutting",
+      "chiseled_polished_blackstone_from_blackstone_stonecutting",
+      "chiseled_polished_blackstone"
+    ],
+    "cracked_polished_blackstone_bricks": [
+      "cracked_polished_blackstone_bricks"
+    ],
+    "glowstone": [
+      "glowstone"
+    ],
+    "lodestone": [
+      "lodestone"
+    ],
+    "nether_brick": [
+      "nether_brick"
+    ],
+    "nether_brick_fence": [
+      "nether_brick_fence"
+    ],
+    "nether_brick_stairs": [
+      "nether_brick_stairs_from_nether_bricks_stonecutting",
+      "nether_brick_stairs"
+    ],
+    "nether_bricks": [
+      "nether_bricks"
+    ],
+    "nether_wart_block": [
+      "nether_wart_block"
+    ],
+    "netherite_ingot": [
+      "netherite_ingot_from_netherite_block",
+      "netherite_ingot"
+    ],
+    "polished_blackstone_brick_stairs": [
+      "polished_blackstone_brick_stairs_from_blackstone_stonecutting",
+      "polished_blackstone_brick_stairs",
+      "polished_blackstone_brick_stairs_from_polished_blackstone_bricks_stonecutting",
+      "polished_blackstone_brick_stairs_from_polished_blackstone_stonecutting"
+    ],
+    "polished_blackstone_bricks": [
+      "polished_blackstone_bricks_from_blackstone_stonecutting",
+      "polished_blackstone_bricks_from_polished_blackstone_stonecutting",
+      "polished_blackstone_bricks"
+    ],
+    "quartz_block": [
+      "quartz_block"
+    ],
+    "smooth_quartz": [
+      "smooth_quartz"
+    ],
+    "smooth_quartz_slab": [
+      "smooth_quartz_slab",
+      "smooth_quartz_slab_from_smooth_quartz_stonecutting"
+    ],
+    "spectral_arrow": [
+      "spectral_arrow"
+    ]
+  },
+  "creatures": {
+    "overworld": [
+      "allay",
+      "armadillo",
+      "axolotl",
+      "bat",
+      "bee",
+      "bogged",
+      "breeze",
+      "cat",
+      "chicken",
+      "cod",
+      "cow",
+      "creeper",
+      "dolphin",
+      "donkey",
+      "drowned",
+      "elder_guardian",
+      "enderman",
+      "endermite",
+      "evoker",
+      "fox",
+      "frog",
+      "glow_squid",
+      "goat",
+      "horse",
+      "husk",
+      "iron_golem",
+      "llama",
+      "mooshroom",
+      "ocelot",
+      "panda",
+      "parrot",
+      "pig",
+      "pillager",
+      "polar_bear",
+      "pufferfish",
+      "rabbit",
+      "ravager",
+      "salmon",
+      "sheep",
+      "silverfish",
+      "skeleton",
+      "skeleton_horse",
+      "slime",
+      "sniffer",
+      "snow_golem",
+      "spider",
+      "squid",
+      "stray",
+      "tadpole",
+      "trader_llama",
+      "tropical_fish",
+      "turtle",
+      "vex",
+      "villager",
+      "vindicator",
+      "wandering_trader",
+      "warden",
+      "witch",
+      "wolf",
+      "zombie",
+      "zombie_villager"
+    ],
+    "the_end": [
+      "ender_dragon",
+      "enderman",
+      "endermite",
+      "shulker"
+    ],
+    "the_nether": [
+      "blaze",
+      "enderman",
+      "ghast",
+      "hoglin",
+      "magma_cube",
+      "piglin",
+      "piglin_brute",
+      "skeleton",
+      "strider",
+      "wither",
+      "wither_skeleton",
+      "zombified_piglin"
+    ]
+  },
+  "native_products": [
+    {
+      "dimension": "overworld",
+      "item": "brewing_stand",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "overworld",
+      "item": "comparator",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "overworld",
+      "item": "fire_charge",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "overworld",
+      "item": "magma_block",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "overworld",
+      "item": "polished_basalt",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "overworld",
+      "item": "smooth_basalt",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "overworld",
+      "item": "waxed_copper_bulb",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_end",
+      "item": "brewing_stand",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_end",
+      "item": "chest",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_end",
+      "item": "end_rod",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_end",
+      "item": "ender_chest",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_end",
+      "item": "ladder",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_end",
+      "item": "magenta_stained_glass",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_nether",
+      "item": "arrow",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_nether",
+      "item": "clock",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_nether",
+      "item": "glistering_melon_slice",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_nether",
+      "item": "glowstone",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_nether",
+      "item": "golden_apple",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_nether",
+      "item": "golden_carrot",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_nether",
+      "item": "mossy_stone_bricks",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    },
+    {
+      "dimension": "the_nether",
+      "item": "spectral_arrow",
+      "reason": "有本地自然来源；原料闭包无法制造"
+    }
+  ]
+}

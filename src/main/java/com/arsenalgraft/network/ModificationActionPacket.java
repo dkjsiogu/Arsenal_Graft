@@ -42,7 +42,8 @@ import java.util.Map;
 public record ModificationActionPacket(
         Action action,
         ResourceLocation templateId,
-        String modificationId  // 用于卸载操作
+        String modificationId,
+        java.util.UUID orderId
 ) implements CustomPacketPayload {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(ModificationActionPacket.class);
@@ -50,7 +51,9 @@ public record ModificationActionPacket(
     public enum Action {
         INSTALL,    // 安装改造
         UNINSTALL,  // 卸载改造
-        TOGGLE      // 启用/停用改造
+        TOGGLE,     // 启用/停用改造
+        EQUIP,
+        UPGRADE
     }
 
     public static final CustomPacketPayload.Type<ModificationActionPacket> TYPE =
@@ -68,13 +71,15 @@ public record ModificationActionPacket(
             buf.writeResourceLocation(packet.templateId);
         }
         buf.writeUtf(packet.modificationId != null ? packet.modificationId : "");
+        buf.writeUUID(packet.orderId);
     }
 
     private static ModificationActionPacket decode(FriendlyByteBuf buf) {
         Action action = buf.readEnum(Action.class);
         ResourceLocation templateId = action == Action.INSTALL ? buf.readResourceLocation() : null;
         String modificationId = buf.readUtf();
-        return new ModificationActionPacket(action, templateId, modificationId.isEmpty() ? null : modificationId);
+        return new ModificationActionPacket(action, templateId, modificationId.isEmpty() ? null : modificationId,
+                buf.readUUID());
     }
 
     @Override
@@ -88,10 +93,25 @@ public record ModificationActionPacket(
     public static void handle(ModificationActionPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player) {
+                PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+                if (data.orderCompleted(packet.orderId)) return;
+                data.completeOrder(packet.orderId);
                 switch (packet.action) {
                     case INSTALL -> handleInstall(player, packet.templateId);
                     case UNINSTALL -> handleUninstall(player, packet.modificationId);
                     case TOGGLE -> handleToggle(player, packet.modificationId);
+                    case EQUIP, UPGRADE -> {
+                        try {
+                            java.util.UUID id = java.util.UUID.fromString(packet.modificationId);
+                            if (packet.action == Action.EQUIP) ModificationRegistry.equipStored(player, id);
+                            else {
+                                data.upgradeModification(player, id);
+                                syncAfterModificationStateChange(player);
+                            }
+                        } catch (IllegalArgumentException | NullPointerException ignored) {
+                            player.sendSystemMessage(Component.translatable("message.arsenalgraft.not_your_modification"));
+                        }
+                    }
                 }
             }
         });
@@ -171,35 +191,14 @@ public record ModificationActionPacket(
             return;
         }
 
-        // 材料校验：创造模式免费；生存模式消耗改造
-        boolean creative = player.isCreative();
-        int chipCost = template.getChipCost();
-        // 品级门槛:late/endgame 改造要求更高品级的芯片。这是横向推进的阀门——
-        // 在此之前 stage 对进度不承重,凑够材料开局就能装终局改造。
-        GraftTier required = GraftTier.requiredFor(template.getBodyProfile().stage());
-        if (!creative) {
-            if (GraftTier.countUsable(player.getInventory().items, required) < chipCost) {
-                player.sendSystemMessage(Component.translatable(
-                        "message.arsenalgraft.insufficient_graft_tier",
-                        Component.translatable(required.translationKey()), chipCost));
-                return;
-            }
-            if (!hasTemplateRequirements(player.getInventory().items, template.getRequirements())) {
-                player.sendSystemMessage(Component.translatable("message.arsenalgraft.missing_template_requirements"));
-                return;
-            }
+        var payment = com.arsenalgraft.rift.conquest.MaterialPayment.prepare(player, template.getRequirements(),
+                GraftTier.requiredFor(template, 1), template.getChipCost());
+        if (payment == null) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.missing_template_requirements"));
+            return;
         }
-
-        // 执行安装（grantModification 内部会校验数量上限）
-        var installed = ModificationRegistry.grantModification(player, templateId);
+        var installed = payment.execute(() -> ModificationRegistry.grantModification(player, templateId));
         if (installed != null) {
-            // 安装成功后再扣除材料，避免上限失败时白扣
-            if (!creative && chipCost > 0) {
-                GraftTier.consumeUsable(player.getInventory().items, required, chipCost);
-            }
-            if (!creative) {
-                consumeTemplateRequirements(player.getInventory().items, template.getRequirements());
-            }
             ArsenalGraft.LOGGER.info("玩家 {} 安装改造 {}", player.getName().getString(), templateId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.modification_installed",
                     template.getDisplayName()));
@@ -213,8 +212,8 @@ public record ModificationActionPacket(
     }
 
     static boolean hasTemplateRequirements(List<ItemStack> items, Collection<TemplateRequirement> requirements) {
-        for (TemplateRequirement requirement : requirements) {
-            if (countMainInventoryItems(items, requirement.itemId()) < requirement.count()) {
+        for (var requirement : com.arsenalgraft.rift.conquest.MaterialPayment.sum(requirements).entrySet()) {
+            if (countMainInventoryItems(items, requirement.getKey()) < requirement.getValue()) {
                 return false;
             }
         }
@@ -237,14 +236,14 @@ public record ModificationActionPacket(
         return count;
     }
 
-    private static void consumeMainInventoryItems(List<ItemStack> items, ResourceLocation itemId, int amount) {
-        int remaining = amount;
+    private static void consumeMainInventoryItems(List<ItemStack> items, ResourceLocation itemId, long amount) {
+        long remaining = amount;
         for (ItemStack stack : items) {
             if (remaining <= 0) {
                 return;
             }
             if (itemId.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
-                int take = Math.min(remaining, stack.getCount());
+                int take = (int) Math.min(remaining, stack.getCount());
                 stack.shrink(take);
                 remaining -= take;
             }
@@ -343,21 +342,29 @@ public record ModificationActionPacket(
      * 创建安装请求
      */
     public static ModificationActionPacket install(ResourceLocation templateId) {
-        return new ModificationActionPacket(Action.INSTALL, templateId, null);
+        return new ModificationActionPacket(Action.INSTALL, templateId, null, java.util.UUID.randomUUID());
     }
 
     /**
      * 创建卸载请求
      */
     public static ModificationActionPacket uninstall(String modificationId) {
-        return new ModificationActionPacket(Action.UNINSTALL, null, modificationId);
+        return new ModificationActionPacket(Action.UNINSTALL, null, modificationId, java.util.UUID.randomUUID());
     }
 
     /**
      * 创建启用/停用切换请求
      */
     public static ModificationActionPacket toggle(String modificationId) {
-        return new ModificationActionPacket(Action.TOGGLE, null, modificationId);
+        return new ModificationActionPacket(Action.TOGGLE, null, modificationId, java.util.UUID.randomUUID());
+    }
+
+    public static ModificationActionPacket equip(String modificationId) {
+        return new ModificationActionPacket(Action.EQUIP, null, modificationId, java.util.UUID.randomUUID());
+    }
+
+    public static ModificationActionPacket upgrade(String modificationId) {
+        return new ModificationActionPacket(Action.UPGRADE, null, modificationId, java.util.UUID.randomUUID());
     }
 
 

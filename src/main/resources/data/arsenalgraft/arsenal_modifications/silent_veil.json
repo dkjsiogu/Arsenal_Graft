@@ -4,16 +4,36 @@
   "chipCost": 3,
   "requirements": [
     {
-      "item": "minecraft:chain",
-      "count": 4
+      "item": "minecraft:iron_ingot",
+      "count": 24576
     },
     {
-      "item": "minecraft:iron_ingot",
-      "count": 4
+      "item": "minecraft:copper_ingot",
+      "count": 18432
+    },
+    {
+      "item": "minecraft:coal",
+      "count": 12288
     },
     {
       "item": "minecraft:redstone",
-      "count": 4
+      "count": 1536
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 768
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 196608
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 12288
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 48
     }
   ],
   "body": {
@@ -41,15 +61,27 @@
   "rules": [
     {
       "_comment": "静默者的护甲半:蓄能(stored_impact)按 0.5 折成护甲,封顶 8。蓄能由 SilentVeilBehavior(站桩蓄能器,独立类,未注册,接线见其类注释)供给,也可来自其它蓄能源(盾臂招架入库、压力熔炉)。逐 tick 续期:蓄能一旦被移动抽干,护甲本 tick 末自动消失——移动破静,面纱蒸发。",
-      "when": { "tick": "sense" },
-      "if": { "signal": "stored_impact", ">": 0 },
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "signal": "stored_impact",
+        ">": 0
+      },
       "then": [
         {
           "attribute": {
             "id": "minecraft:armor",
             "amount": {
               "clamp": {
-                "value": { "mul": [ { "signal": "stored_impact" }, 0.5 ] },
+                "value": {
+                  "mul": [
+                    {
+                      "signal": "stored_impact"
+                    },
+                    0.5
+                  ]
+                },
                 "min": 0,
                 "max": 8
               }

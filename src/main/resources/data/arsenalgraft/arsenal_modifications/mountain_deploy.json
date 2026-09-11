@@ -4,8 +4,46 @@
   "maxInstallCount": 1,
   "chipCost": 4,
   "requirements": [
-    { "item": "minecraft:echo_shard", "count": 4 },
-    { "item": "minecraft:diamond_block", "count": 1 }
+    {
+      "item": "minecraft:lapis_lazuli",
+      "count": 49152
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 49152
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 24576
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 196608
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 12288
+    },
+    {
+      "item": "minecraft:bone",
+      "count": 49152
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 294912
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 96
+    },
+    {
+      "item": "minecraft:diamond",
+      "count": 768
+    },
+    {
+      "item": "minecraft:ghast_tear",
+      "count": 1536
+    }
   ],
   "body": {
     "route": "magic",
@@ -21,8 +59,13 @@
     "outputs": [
       "heat"
     ],
-    "consumes": ["arsenalgraft:compressed_structure"]
+    "consumes": [
+      "arsenalgraft:compressed_structure"
+    ]
   },
   "components": [],
-  "tags": ["arcane", "economy"]
+  "tags": [
+    "arcane",
+    "economy"
+  ]
 }

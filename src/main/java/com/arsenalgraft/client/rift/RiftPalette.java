@@ -41,11 +41,11 @@ public final class RiftPalette {
     public static final int MAGIC_DANGER = 0xFFE04BD8;
 
     /** 生体侧主色(暗红)。 */
-    public static final int BIO = RiftRitualRoute.HETEROGRAFT.accentColor();
+    public static final int BIO = RiftRitualRoute.FLESH.accentColor();
     /** 生体组织(肉粉)。 */
-    public static final int BIO_TISSUE = RiftRitualRoute.SURVIVAL.accentColor();
+    public static final int BIO_TISSUE = RiftRitualRoute.FLESH.accentColor();
     /** 生体抑制(冷绿)。 */
-    public static final int BIO_GREEN = RiftRitualRoute.SURVIVAL.primaryColor();
+    public static final int BIO_GREEN = RiftRitualRoute.FLESH.primaryColor();
     /** 生体危险(深紫红)。 */
     public static final int BIO_DARK = 0xFF5C1830;
 }

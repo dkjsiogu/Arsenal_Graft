@@ -4,12 +4,28 @@
   "chipCost": 2,
   "requirements": [
     {
-      "item": "minecraft:ender_eye",
-      "count": 1
+      "item": "minecraft:iron_ingot",
+      "count": 2048
     },
     {
-      "item": "minecraft:redstone_block",
-      "count": 1
+      "item": "minecraft:amethyst_shard",
+      "count": 256
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 128
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 128
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 128
+    },
+    {
+      "item": "minecraft:end_stone",
+      "count": 16384
     }
   ],
   "body": {

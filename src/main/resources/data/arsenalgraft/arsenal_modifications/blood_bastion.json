@@ -4,12 +4,44 @@
   "chipCost": 6,
   "requirements": [
     {
-      "item": "minecraft:heart_of_the_sea",
-      "count": 1
+      "item": "minecraft:bone",
+      "count": 131072
     },
     {
-      "item": "minecraft:netherite_ingot",
-      "count": 1
+      "item": "minecraft:rotten_flesh",
+      "count": 131072
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 65536
+    },
+    {
+      "item": "minecraft:string",
+      "count": 65536
+    },
+    {
+      "item": "minecraft:beef",
+      "count": 131072
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 65536
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:magma_cream",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:heart_of_the_sea",
+      "count": 32
+    },
+    {
+      "item": "minecraft:ghast_tear",
+      "count": 1024
     }
   ],
   "body": {
@@ -21,6 +53,8 @@
     },
     "listens": [
       "incoming_projectile",
+      "incoming_attack",
+      "attack_request",
       "blood_reserve"
     ],
     "outputs": [
@@ -32,5 +66,77 @@
     "defensive",
     "flesh",
     "sustain"
+  ],
+  "_comment": "血肉堡垒：血液储备足够时消耗 2 点将入站伤害降低 25%；攻击命中且缺血时消耗 2 点储备恢复最大生命的 0.1%。储备必须由血泵等器官供应，治疗不属于固定治疗。",
+  "rules": [
+    {
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "signal": "blood_reserve",
+        ">=": 2
+      },
+      "then": [
+        {
+          "emit_signal": {
+            "signal": "impact_absorbed",
+            "amount": {
+              "mul": [
+                {
+                  "event": "damage"
+                },
+                0.25
+              ]
+            },
+            "source": "blood_bastion"
+          }
+        },
+        {
+          "scale_damage": 0.75
+        },
+        {
+          "consume_signal": {
+            "signal": "blood_reserve",
+            "amount": 2
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "all": [
+          {
+            "signal": "blood_reserve",
+            ">=": 2
+          },
+          {
+            "self": "health_ratio",
+            "<": 1
+          }
+        ]
+      },
+      "then": [
+        {
+          "consume_signal": {
+            "signal": "blood_reserve",
+            "amount": 2
+          }
+        },
+        {
+          "heal": {
+            "mul": [
+              {
+                "self": "max_health"
+              },
+              0.001
+            ]
+          }
+        }
+      ]
+    }
   ]
 }

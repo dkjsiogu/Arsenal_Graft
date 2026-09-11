@@ -5,12 +5,28 @@
   "chipCost": 3,
   "requirements": [
     {
-      "item": "minecraft:gold_ingot",
-      "count": 2
+      "item": "minecraft:iron_ingot",
+      "count": 192
     },
     {
-      "item": "minecraft:redstone",
-      "count": 4
+      "item": "minecraft:copper_ingot",
+      "count": 192
+    },
+    {
+      "item": "minecraft:coal",
+      "count": 128
+    },
+    {
+      "item": "minecraft:oak_log",
+      "count": 3072
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 3072
+    },
+    {
+      "item": "minecraft:sand",
+      "count": 1536
     }
   ],
   "body": {

@@ -4,12 +4,28 @@
   "chipCost": 2,
   "requirements": [
     {
-      "item": "minecraft:spider_eye",
-      "count": 2
+      "item": "minecraft:iron_ingot",
+      "count": 2048
     },
     {
-      "item": "minecraft:iron_ingot",
-      "count": 2
+      "item": "minecraft:bone",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 128
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:string",
+      "count": 512
     }
   ],
   "body": {

@@ -1,12 +1,10 @@
 package com.arsenalgraft.rift;
 
-/** Visual route used by the rift ritual. Survival and heterograft share the bio side. */
+/** 三种镇守核心，独立于身体改造的六种分类。 */
 public enum RiftRitualRoute {
+    FLESH("flesh", VisualSide.FLESH, 0xFFDC9B92, 0xFF982642),
     MECHANICAL("mechanical", VisualSide.MECHANICAL, 0xFFD8B45A, 0xFFD36B2F),
-    MAGIC("magic", VisualSide.MAGIC, 0xFFD8DCFF, 0xFF8F6EE8),
-    SURVIVAL("survival", VisualSide.BIO, 0xFF76B06A, 0xFFB86A70),
-    HETEROGRAFT("heterograft", VisualSide.BIO, 0xFFB86A70, 0xFF7B2633),
-    HYBRID("hybrid", VisualSide.HYBRID, 0xFFE1C46A, 0xFFB8A2FF);
+    MAGIC("magic", VisualSide.MAGIC, 0xFFD8DCFF, 0xFF8F6EE8);
 
     private final String id;
     private final VisualSide visualSide;
@@ -40,6 +38,9 @@ public enum RiftRitualRoute {
         if (id == null || id.isBlank()) {
             return MECHANICAL;
         }
+        if (id.equalsIgnoreCase("survival") || id.equalsIgnoreCase("heterograft") || id.equalsIgnoreCase("bio")) {
+            return FLESH;
+        }
         for (RiftRitualRoute route : values()) {
             if (route.id.equalsIgnoreCase(id) || route.name().equalsIgnoreCase(id)) {
                 return route;
@@ -51,7 +52,6 @@ public enum RiftRitualRoute {
     public enum VisualSide {
         MECHANICAL,
         MAGIC,
-        BIO,
-        HYBRID
+        FLESH
     }
 }

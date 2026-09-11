@@ -1,6 +1,6 @@
 package com.arsenalgraft.block;
 
-import com.arsenalgraft.rift.RiftRitualRuntime;
+import com.arsenalgraft.rift.conquest.ConquestRuntime;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -29,7 +29,9 @@ public class RiftVesselBlock extends Block implements EntityBlock {
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hitResult) {
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
-            RiftRitualRuntime.claimVessel(serverPlayer, pos);
+            ConquestRuntime.sync(serverPlayer);
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer,
+                    new com.arsenalgraft.network.OpenRiftConsolePacket());
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

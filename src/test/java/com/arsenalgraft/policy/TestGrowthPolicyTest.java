@@ -78,6 +78,8 @@ class TestGrowthPolicyTest {
     // =====================================================================
 
     static final Set<String> REGISTERED_CLASSES = Set.of(
+            // 维度账本是新的跨玩家持久原语，覆盖分数、产权分段、大额及永久缺失；不按资源拆类。
+            "ConquestLedgerTest",
             // 飞行与疾走共用的属性来源／生命周期回归，避免每器官一个测试类。
             "BodyMovementPrimitiveTest",
             // 采矿三路线共享的时序和空间运动原语；不按单路线拆类。
@@ -159,7 +161,6 @@ class TestGrowthPolicyTest {
             "PlayerBodySignalRuntimeTest",
             "PlayerModificationDataTest",
             "RegenComponentTest",
-            "RiftAltarAnchorTest",
             "RiftAutoShotValidationTest",
             "RiftCoreModelValidationTest",
             "RiftCoreModularResourceTest",
@@ -171,7 +172,6 @@ class TestGrowthPolicyTest {
             "RiftEnvironmentVisualsTest",
             "RiftLayoutAuditTest",
             "RiftPanelLayoutTest",
-            "RiftRitualRuntimeContractTest",
             "RiftRitualSnapshotTest",
             "RiftRitualSoundPlannerTest",
             "RiftRitualStateTest",

@@ -26,7 +26,8 @@ public abstract class LevelChunkTickerMixin {
         if (blockEntity == null || blockEntity.getLevel() == null || blockEntity.getLevel().isClientSide) {
             return;
         }
-        if (AetherPhaseTimeFieldRuntime.shouldSuppressBlockEntityTick(blockEntity)) {
+        if (blockEntity.getPersistentData().getBoolean("arsenalgraft_empty_object")
+                || AetherPhaseTimeFieldRuntime.shouldSuppressBlockEntityTick(blockEntity)) {
             ci.cancel();
         }
     }

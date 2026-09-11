@@ -45,6 +45,7 @@ public final class BodyTickPipeline {
      * @param context Inputs of this body tick.
      */
     public static void tickBody(@Nonnull BodyContext context) {
+        context.network().setHeatCapacity(com.arsenalgraft.rift.conquest.WorldPartBenefits.engine(context.body()));
         try {
             for (BodyTickPhase phase : BodyTickPhase.values()) {
                 if (phase == BodyTickPhase.DECAY) {

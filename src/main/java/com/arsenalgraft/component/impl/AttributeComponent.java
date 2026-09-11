@@ -144,12 +144,16 @@ public class AttributeComponent extends BaseComponent {
 
     @Override
     public void onInstall(@Nonnull Player player) {
+        float maximum = player.getMaxHealth(), health = player.getHealth();
         applyModifiers(player);
+        com.arsenalgraft.combat.CombatSurvivalScaling.preserveHealthRatio(player, maximum, health);
     }
 
     @Override
     public void onUninstall(@Nonnull Player player) {
+        float maximum = player.getMaxHealth(), health = player.getHealth();
         removeModifiers(player);
+        com.arsenalgraft.combat.CombatSurvivalScaling.preserveHealthRatio(player, maximum, health);
     }
 
     private void applyModifiers(@Nonnull Player player) {

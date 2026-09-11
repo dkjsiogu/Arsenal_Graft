@@ -51,7 +51,9 @@
         "damage_type": "#minecraft:is_projectile"
       },
       "then": [
-        { "scale_damage": 0.75 }
+        {
+          "scale_damage": 0.75
+        }
       ]
     }
   ]

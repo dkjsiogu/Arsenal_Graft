@@ -4,31 +4,81 @@
   "maxInstallCount": 1,
   "chipCost": 3,
   "requirements": [
-    { "item": "minecraft:amethyst_shard", "count": 4 },
-    { "item": "minecraft:phantom_membrane", "count": 2 }
+    {
+      "item": "minecraft:lapis_lazuli",
+      "count": 256
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 256
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 128
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 64
+    },
+    {
+      "item": "minecraft:bone",
+      "count": 256
+    }
   ],
   "body": {
     "route": "magic",
     "stage": "mid",
     "role": "converter",
-    "resources": { "arcane_stability": 2 },
-    "listens": [ "arcane_pressure", "incoming_attack" ],
+    "resources": {
+      "arcane_stability": 2
+    },
+    "listens": [
+      "arcane_pressure",
+      "incoming_attack"
+    ],
     "outputs": []
   },
   "components": [],
-  "tags": [ "arcane", "defensive" ],
+  "tags": [
+    "arcane",
+    "defensive"
+  ],
   "rules": [
     {
-      "when": { "bus": "defend", "role": "modifier" },
-      "if": { "signal": "spell_signature", ">": 0 },
+      "when": {
+        "bus": "defend",
+        "role": "modifier"
+      },
+      "if": {
+        "signal": "spell_signature",
+        ">": 0
+      },
       "then": [
         {
           "add_bonus": {
-            "clamp": { "value": { "mul": [ { "signal": "spell_signature" }, 3 ] }, "min": 0, "max": 9 }
+            "clamp": {
+              "value": {
+                "mul": [
+                  {
+                    "signal": "spell_signature"
+                  },
+                  3
+                ]
+              },
+              "min": 0,
+              "max": 9
+            }
           }
         },
         {
-          "consume_signal": { "signal": "spell_signature", "amount": 1 }
+          "consume_signal": {
+            "signal": "spell_signature",
+            "amount": 1
+          }
         }
       ]
     }

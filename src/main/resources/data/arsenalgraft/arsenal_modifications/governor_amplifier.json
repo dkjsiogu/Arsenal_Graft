@@ -5,12 +5,36 @@
   "chipCost": 5,
   "requirements": [
     {
-      "item": "minecraft:heart_of_the_sea",
-      "count": 1
+      "item": "minecraft:iron_ingot",
+      "count": 36864
     },
     {
-      "item": "minecraft:gold_ingot",
-      "count": 6
+      "item": "minecraft:copper_ingot",
+      "count": 27648
+    },
+    {
+      "item": "minecraft:coal",
+      "count": 18432
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 2304
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 1152
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 294912
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 18432
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 80
     }
   ],
   "body": {
@@ -57,9 +81,21 @@
                     "mul": [
                       {
                         "add": [
-                          { "count": { "organs_outputting": "heat" } },
-                          { "count": { "organs_outputting": "rejection" } },
-                          { "count": { "organs_outputting": "arcane_pressure" } }
+                          {
+                            "count": {
+                              "organs_outputting": "heat"
+                            }
+                          },
+                          {
+                            "count": {
+                              "organs_outputting": "rejection"
+                            }
+                          },
+                          {
+                            "count": {
+                              "organs_outputting": "arcane_pressure"
+                            }
+                          }
                         ]
                       },
                       0.06
@@ -91,9 +127,21 @@
                     "mul": [
                       {
                         "add": [
-                          { "count": { "organs_outputting": "heat" } },
-                          { "count": { "organs_outputting": "rejection" } },
-                          { "count": { "organs_outputting": "arcane_pressure" } }
+                          {
+                            "count": {
+                              "organs_outputting": "heat"
+                            }
+                          },
+                          {
+                            "count": {
+                              "organs_outputting": "rejection"
+                            }
+                          },
+                          {
+                            "count": {
+                              "organs_outputting": "arcane_pressure"
+                            }
+                          }
                         ]
                       },
                       0.04

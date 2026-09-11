@@ -42,14 +42,10 @@ public class RiftVesselRenderer implements BlockEntityRenderer<RiftVesselBlockEn
             case MAGIC -> {
                 yield renderMagicVessel(poseStack, cube, time, fill, full);
             }
-            case BIO -> {
+            case FLESH -> {
                 renderBioVessel(poseStack, cube, time, fill, full,
                         visual.route().id().equals("heterograft"));
                 yield 4;
-            }
-            case HYBRID -> {
-                renderHybridVessel(poseStack, cube, time, fill, full, flowColor);
-                yield 5;
             }
         };
         renderExposure(cube, time, exposure, visual.primaryColor());

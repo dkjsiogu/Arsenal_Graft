@@ -430,23 +430,20 @@ final class BuiltinEffects {
                 RuleAttributeState.apply(entity, finalAttributeId, modifierId,
                         amount.eval(context), operation,
                         context.body().gameTime(), durationTicks);
-                if (maxHealth && oldHealth > 0.0F && entity.getMaxHealth() > oldMax + 0.01F) {
-                    // 上限被规则抬高时,当前生命按同比例跟着抬——vitality 指数律首次生效
-                    // 不会出现"上限 80 万、实际只有 1.5 万"的假血条。
-                    float ratio = entity.getMaxHealth() / oldMax;
-                    entity.setHealth(Math.min(entity.getMaxHealth(), oldHealth * ratio));
-                }
+                if (maxHealth) com.arsenalgraft.combat.CombatSurvivalScaling.preserveHealthRatio(entity, oldMax, oldHealth);
             };
         });
 
         RuleRegistries.registerEffect("heal", (arg, frame) -> {
             RuleValue amount = RuleParser.parseValue(arg, frame);
+            boolean fixedAmount = arg.isJsonPrimitive() && arg.getAsJsonPrimitive().isNumber();
             return context -> {
                 LivingEntity entity = context.entity();
                 if (entity == null) {
                     return;
                 }
                 float healed = (float) amount.eval(context);
+                if (fixedAmount) healed *= com.arsenalgraft.rift.conquest.WorldPartBenefits.fixedHealing(entity);
                 if (healed > 0.0F && entity.getHealth() < entity.getMaxHealth()) {
                     entity.heal(healed);
                 }

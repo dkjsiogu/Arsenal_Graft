@@ -4,7 +4,7 @@
   "max_melee_parry": 4.0,
   "stored_impact_damage_multiplier": 1.5,
   "max_stored_impact_damage": 12.0,
-  "monster_pressure_enabled": true,
+  "monster_pressure_enabled": false,
   "monster_soft_cap_days": 30.0,
   "monster_soft_cap_distance": 4000.0,
   "monster_health_target": 5000000.0,

@@ -1,0 +1,281 @@
+package com.arsenalgraft.rift.conquest;
+
+import com.arsenalgraft.entity.ArsenalEntityTypes;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** 一次资格／升档挑战；失败只结束战斗，已经征服的维度与库存保持。 */
+public final class ConquestBattle {
+    public static final String ENTITY_TAG = "arsenalgraft_conquest";
+    private static final TicketType<UUID> FRONT_TICKET = TicketType.create("arsenalgraft_conquest_front", UUID::compareTo, 40);
+    private final UUID id = UUID.randomUUID();
+    private final CoreRecord core;
+    private final ServerLevel level;
+    private final List<UUID> party;
+    private final Map<UUID, Integer> absent = new HashMap<>();
+    private final Set<UUID> withdrawn = new LinkedHashSet<>();
+    private final Map<UUID, Mob> units = new LinkedHashMap<>();
+    private final Set<Entity> projectiles = new LinkedHashSet<>();
+    private final Set<ChunkPos> tickets = new LinkedHashSet<>();
+    private final ConquestCombat.Budget budget;
+    private int elapsed;
+    private int wave;
+    private int spawned;
+    private int resolved;
+    private int prelude = ConquestCombat.TRANSITION_TICKS;
+    private int integrity = 100;
+    private boolean done;
+    private boolean won;
+    private String result = "准备镇守";
+
+    public ConquestBattle(CoreRecord core, ServerLevel level, int stage, List<UUID> party) {
+        this.core = core;
+        this.level = level;
+        this.party = List.copyOf(party);
+        budget = ConquestCombat.budget(stage);
+        announceFront();
+    }
+
+    public UUID id() { return id; }
+    public CoreRecord core() { return core; }
+    public ServerLevel level() { return level; }
+    public List<UUID> party() { return party; }
+    public int stage() { return budget.stage(); }
+    public int wave() { return wave; }
+    public int integrity() { return integrity; }
+    public int elapsed() { return elapsed; }
+    public int prelude() { return prelude; }
+    public int remaining() { return wave == 3 ? units.size() : budget.adds() / 3 - resolved; }
+    public boolean done() { return done; }
+    public boolean won() { return won; }
+    public String result() { return result; }
+    public ConquestCombat.Budget budget() { return budget; }
+    public Set<UUID> unitIds() { return Set.copyOf(units.keySet()); }
+
+    public List<ServerPlayer> participants() {
+        return party.stream().filter(id -> !withdrawn.contains(id)).map(level.getServer().getPlayerList()::getPlayer)
+                .filter(player -> player != null && player.isAlive() && !player.isSpectator()
+                        && player.serverLevel() == level).toList();
+    }
+
+    public int[] fronts() {
+        int first = 1 + wave % 4;
+        return party.size() == 1 ? new int[]{first} : new int[]{first, 1 + (wave + 2) % 4};
+    }
+
+    public void tick() {
+        if (done) return;
+        elapsed++;
+        for (UUID id : party) {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
+            boolean inside = player != null && player.isAlive() && player.serverLevel() == level
+                    && core.layout().challengeBounds().contains(player.position());
+            int away = inside ? 0 : absent.getOrDefault(id, 0) + 1;
+            absent.put(id, away);
+            if (away >= ConquestCombat.LEAVE_TICKS) withdrawn.add(id);
+        }
+        if (party.stream().allMatch(id -> withdrawn.contains(id)
+                || level.getServer().getPlayerList().getPlayer(id) != null
+                && !level.getServer().getPlayerList().getPlayer(id).isAlive())) {
+            finish(false, "镇守失败：队伍已退出或倒下");
+            return;
+        }
+        if (elapsed > budget.limitTicks()) { finish(false, "镇守失败：超过时限"); return; }
+        if (!loadFronts()) return;
+        projectiles.removeIf(entity -> {
+            if (entity.tickCount > 100 || !core.layout().challengeBounds().contains(entity.position())) entity.discard();
+            return entity.isRemoved();
+        });
+        units.values().forEach(mob -> mob.clearFire());
+        if (prelude > 0) {
+            prelude--;
+            result = "下一前线 " + frontLabel() + " · " + (prelude + 19) / 20 + " 秒";
+            return;
+        }
+        result = wave == 3 ? "首领反抗" : "第 " + (wave + 1) + " 波 · 剩余 " + remaining();
+        int waveSize = wave == 3 ? 1 : budget.adds() / 3;
+        if (elapsed % 4 == 0 && units.size() < (wave == 3 ? 1 : ConquestCombat.MAX_ADDS) && spawned < waveSize) {
+            if (spawn()) spawned++;
+            else result = "前线入口被占用，反抗单位正在等待净空";
+        }
+        if (resolved >= waveSize && units.isEmpty()) {
+            if (wave == 3) {
+                finish(true, "征服 S" + stage() + "：维度持续向你供给资源");
+            } else {
+                wave++;
+                spawned = 0;
+                resolved = 0;
+                prelude = ConquestCombat.TRANSITION_TICKS;
+                announceFront();
+            }
+        }
+    }
+
+    private boolean loadFronts() {
+        Set<ChunkPos> next = new LinkedHashSet<>();
+        boolean ready = true;
+        for (int front : fronts()) {
+            BlockPos pos = core.layout().node(front);
+            ChunkPos chunk = new ChunkPos(pos);
+            next.add(chunk);
+            level.getChunkSource().addRegionTicket(FRONT_TICKET, chunk, 2, id);
+            ready &= level.hasChunkAt(pos);
+        }
+        for (ChunkPos previous : tickets) if (!next.contains(previous)) {
+            level.getChunkSource().removeRegionTicket(FRONT_TICKET, previous, 2, id);
+        }
+        tickets.clear();
+        tickets.addAll(next);
+        return ready;
+    }
+
+    private boolean spawn() {
+        int[] fronts = fronts();
+        int front = fronts[spawned % fronts.length];
+        BlockPos node = core.layout().node(front);
+        List<EntityType<?>> pool = nativePool();
+        EntityType<?> type = pool.isEmpty() ? ArsenalEntityTypes.MECHANICAL_AUTOMATON.get()
+                : pool.get((spawned + wave) % pool.size());
+        Entity entity = type.create(level);
+        if (!(entity instanceof Mob mob)) return false;
+        Vec3 direction = Vec3.atCenterOf(node).subtract(Vec3.atCenterOf(core.layout().center())).normalize();
+        if (wave == 3 && mob.getAttribute(Attributes.SCALE) != null) mob.getAttribute(Attributes.SCALE).setBaseValue(2.0);
+        mob.refreshDimensions();
+        boolean space = false;
+        for (int attempt = 0; attempt < 15; attempt++) {
+            int cell = (spawned + attempt) % 15;
+            double ahead = 3.3 - cell / 5 * 1.5, sideways = (cell % 5 - 2) * 1.5;
+            Vec3 at = Vec3.atBottomCenterOf(node).add(direction.x * ahead + direction.z * sideways,
+                    0.1, direction.z * ahead - direction.x * sideways);
+            mob.moveTo(at.x, at.y, at.z, 0, 0);
+            if (level.noCollision(mob) && !level.getBlockState(mob.blockPosition().below()).isAir()) {
+                space = true; break;
+            }
+        }
+        if (!space) return false;
+        mob.addTag(ENTITY_TAG);
+        mob.getPersistentData().putUUID("ConquestBattle", id);
+        mob.setPersistenceRequired();
+        mob.setCanPickUpLoot(false);
+        double health = (wave == 3 ? budget.bossHealth() : budget.addHealth())
+                * ConquestCombat.difficulty(core.dimension()) * ConquestCombat.partyHealth(party.size());
+        mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
+        mob.setHealth((float) health);
+        if (mob.getAttribute(Attributes.ARMOR) != null) mob.getAttribute(Attributes.ARMOR).setBaseValue(0);
+        if (mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE) != null) mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
+        if (mob.getAttribute(Attributes.MOVEMENT_SPEED) != null) mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.22);
+        mob.goalSelector.removeAllGoals(goal -> true);
+        mob.targetSelector.removeAllGoals(goal -> true);
+        boolean elite = stage() >= 3 && spawned % 4 == 0;
+        mob.goalSelector.addGoal(0, new CoreAssaultGoal(mob, this, front, wave == 3, elite, stage() >= 2 && spawned % 3 == 1));
+        mob.setCustomName(Component.literal((wave == 3 ? "维度首领" : elite ? "反抗精英" : "维度反抗") + " · S" + stage()));
+        mob.setCustomNameVisible(true);
+        if (!level.addFreshEntity(mob)) return false;
+        units.put(mob.getUUID(), mob);
+        return true;
+    }
+
+    private List<EntityType<?>> nativePool() {
+        List<EntityType<?>> candidates = switch (core.dimension().toString()) {
+            case "minecraft:the_nether" -> List.of(EntityType.WITHER_SKELETON, EntityType.BLAZE, EntityType.ZOMBIFIED_PIGLIN);
+            case "minecraft:the_end" -> List.of(EntityType.ENDERMAN, EntityType.ENDERMITE);
+            default -> List.of(EntityType.ZOMBIE, EntityType.SKELETON, EntityType.HUSK);
+        };
+        DimensionConquest dimension = ConquestSavedData.get(level.getServer()).dimension(core.dimension());
+        return candidates.stream().filter(type -> dimension.lossRecords().values().stream().noneMatch(record -> {
+            var entities = record.getList("Entities", net.minecraft.nbt.Tag.TAG_STRING);
+            return entities.stream().anyMatch(value -> value.getAsString().equals(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString()));
+        })).toList();
+    }
+
+    public void killed(UUID unit) {
+        if (units.remove(unit) != null) resolved++;
+    }
+
+    public void damageCore(int damage) {
+        if (done) return;
+        integrity = Math.max(0, integrity - damage);
+        if (integrity == 0) finish(false, "镇守失败：核心失守");
+    }
+
+    public boolean allowProjectile() { return projectiles.size() < ConquestCombat.MAX_PROJECTILES; }
+    public void trackProjectile(Entity entity) { projectiles.add(entity); }
+
+    public void finish(boolean won, String message) {
+        if (done) return;
+        done = true;
+        this.won = won;
+        result = message;
+        List.copyOf(units.values()).forEach(Entity::discard);
+        units.clear();
+        projectiles.forEach(Entity::discard);
+        projectiles.clear();
+        tickets.forEach(chunk -> level.getChunkSource().removeRegionTicket(FRONT_TICKET, chunk, 2, id));
+        tickets.clear();
+        if (won) {
+            var data = ConquestSavedData.get(level.getServer());
+            data.victory(core.dimension(), stage(), party.stream().filter(player -> !withdrawn.contains(player)).toList());
+            for (CoreRecord other : data.cores()) {
+                if (other.dimension().equals(core.dimension()) && other.ready() && other.builtStage() < stage()) {
+                    CoreLayout old = other.layout();
+                    other.requested = new CoreLayout(old.center(), old.route(), stage(), old.lowCeiling(), old.rotation());
+                    other.begin();
+                    CoreBuilder.restart(other);
+                }
+            }
+            data.setDirty();
+            WorldLossRuntime.refresh(level.getServer());
+        }
+        for (ServerPlayer player : participants()) player.sendSystemMessage(Component.literal(message));
+    }
+
+    private String frontLabel() {
+        return java.util.Arrays.stream(fronts()).mapToObj(front -> switch (front) {
+            case 1 -> "北侧"; case 2 -> "东侧"; case 3 -> "南侧"; default -> "西侧";
+        }).collect(java.util.stream.Collectors.joining("、"));
+    }
+
+    private void announceFront() {
+        for (ServerPlayer player : participants()) {
+            player.sendSystemMessage(Component.literal("8 秒后反抗从" + frontLabel() + "接入；核心通行用时 2 秒"));
+            if (wave == 0) player.sendSystemMessage(Component.literal("在节点外侧迎战；将蓄力重击引到节点 3 格以外，避免核心受损"));
+        }
+    }
+
+    public CompoundTag snapshot() {
+        CompoundTag tag = new CompoundTag();
+        tag.putUUID("Id", id);
+        tag.putInt("Stage", stage());
+        tag.putInt("Wave", wave);
+        tag.putInt("Remaining", remaining());
+        tag.putInt("Integrity", integrity);
+        tag.putInt("Elapsed", elapsed);
+        tag.putInt("Limit", budget.limitTicks());
+        tag.putInt("Prelude", prelude);
+        tag.putIntArray("Fronts", fronts());
+        tag.putBoolean("Done", done);
+        tag.putBoolean("Won", won);
+        tag.putString("Result", result);
+        return tag;
+    }
+}

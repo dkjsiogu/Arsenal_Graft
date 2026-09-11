@@ -4,32 +4,89 @@
   "maxInstallCount": 1,
   "chipCost": 3,
   "requirements": [
-    { "item": "minecraft:copper_ingot", "count": 4 },
-    { "item": "minecraft:redstone", "count": 4 }
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 2048
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 1536
+    },
+    {
+      "item": "minecraft:coal",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 128
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 64
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 16384
+    }
   ],
   "body": {
     "route": "mechanical",
     "stage": "mid",
     "role": "converter",
-    "resources": { "structural_load": 2 },
-    "listens": [ "incoming_attack", "stored_impact" ],
-    "outputs": [ "heat" ]
+    "resources": {
+      "structural_load": 2
+    },
+    "listens": [
+      "incoming_attack",
+      "stored_impact"
+    ],
+    "outputs": [
+      "heat"
+    ]
   },
   "components": [],
-  "tags": [ "kinetic", "defensive" ],
+  "tags": [
+    "kinetic",
+    "defensive"
+  ],
   "rules": [
     {
-      "when": { "tick": "sense" },
+      "when": {
+        "tick": "sense"
+      },
       "if": {
         "all": [
-          { "signal": "incoming_attack", ">": 0 },
-          { "signal": "stored_impact", ">=": 2 }
+          {
+            "signal": "incoming_attack",
+            ">": 0
+          },
+          {
+            "signal": "stored_impact",
+            ">=": 2
+          }
         ]
       },
       "then": [
-        { "consume_signal": { "signal": "stored_impact", "amount": 2 } },
-        { "attribute": { "id": "minecraft:attack_damage", "amount": 3.0, "durationTicks": 40 } },
-        { "add_signal": { "signal": "heat", "amount": 1.0, "source": "kinetic_riposte_coil" } }
+        {
+          "consume_signal": {
+            "signal": "stored_impact",
+            "amount": 2
+          }
+        },
+        {
+          "attribute": {
+            "id": "minecraft:attack_damage",
+            "amount": 3.0,
+            "durationTicks": 40
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "heat",
+            "amount": 1.0,
+            "source": "kinetic_riposte_coil"
+          }
+        }
       ]
     }
   ]

@@ -5,12 +5,28 @@
   "chipCost": 3,
   "requirements": [
     {
-      "item": "minecraft:spider_eye",
-      "count": 4
+      "item": "minecraft:bone",
+      "count": 1024
     },
     {
-      "item": "minecraft:slime_ball",
-      "count": 2
+      "item": "minecraft:rotten_flesh",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 512
+    },
+    {
+      "item": "minecraft:string",
+      "count": 512
+    },
+    {
+      "item": "minecraft:beef",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 512
     }
   ],
   "body": {

@@ -37,6 +37,11 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     /** 已安装的改造 (slotId -> InstalledModification) */
     private final Map<UUID, InstalledModification> installedModifications = new ConcurrentHashMap<>();
 
+    /** 已付费但未装备的原实例，组件物品随实例保留。 */
+    private final Map<UUID, InstalledModification> storedModifications = new LinkedHashMap<>();
+
+    private final Set<UUID> completedOrders = new LinkedHashSet<>();
+
     /** 按槽位类型索引 (SlotType -> Set<slotId>) */
     private final Map<SlotType, Set<UUID>> slotTypeIndex = new ConcurrentHashMap<>();
 
@@ -64,6 +69,17 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
      */
     @Nullable
     public InstalledModification installModification(@Nonnull ModificationTemplate template) {
+        return install(new InstalledModification(template), template);
+    }
+
+    @Nullable
+    public InstalledModification installExisting(@Nonnull InstalledModification installed) {
+        ModificationTemplate template = installed.getTemplate();
+        return template == null ? null : install(installed, template);
+    }
+
+    private InstalledModification install(InstalledModification installed, ModificationTemplate template) {
+        if (installedModifications.containsKey(installed.getSlotId())) return null;
         // 检查数量限制
         if (installedModifications.size() >= maxModifications) {
             return null;
@@ -81,9 +97,6 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
             return null;
         }
 
-        // 创建安装实例
-        InstalledModification installed = new InstalledModification(template);
-
         // 添加到映射
         installedModifications.put(installed.getSlotId(), installed);
 
@@ -95,6 +108,43 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
         return installed;
     }
+
+    public boolean stowModification(UUID id) {
+        InstalledModification mod = installedModifications.get(id);
+        if (mod == null || !uninstallModification(id)) return false;
+        storedModifications.put(id, mod);
+        return true;
+    }
+
+    public InstalledModification equipStored(UUID id) {
+        InstalledModification mod = storedModifications.get(id);
+        if (mod == null || installExisting(mod) == null) return null;
+        storedModifications.remove(id);
+        return mod;
+    }
+
+    public Collection<InstalledModification> getStoredModifications() {
+        return Collections.unmodifiableCollection(storedModifications.values());
+    }
+
+    public InstalledModification getOwnedModification(UUID id) {
+        InstalledModification installed = installedModifications.get(id);
+        return installed != null ? installed : storedModifications.get(id);
+    }
+
+    public void storeManufactured(InstalledModification mod) {
+        if (installedModifications.containsKey(mod.getSlotId()) || storedModifications.containsKey(mod.getSlotId())) {
+            throw new IllegalStateException("Modification instance already owned");
+        }
+        storedModifications.put(mod.getSlotId(), mod);
+    }
+
+    public InstalledModification takeStored(UUID id) {
+        return storedModifications.remove(id);
+    }
+
+    public boolean orderCompleted(UUID order) { return completedOrders.contains(order); }
+    public void completeOrder(UUID order) { completedOrders.add(order); }
 
     /**
      * 卸载改造
@@ -166,7 +216,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     @Nullable
     public InstalledModification upgradeModification(@Nonnull net.minecraft.world.entity.player.Player player,
                                                      @Nonnull UUID slotId) {
-        InstalledModification mod = installedModifications.get(slotId);
+        InstalledModification mod = getOwnedModification(slotId);
         if (mod == null) {
             LOGGER.warn("升级失败:槽位 {} 无已安装改造", slotId);
             return null;
@@ -186,70 +236,14 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
             LOGGER.warn("升级失败:改造 {} 已满级(Lv{})", template.getId(), mod.getLevel());
             return null;
         }
-        boolean creative = player.isCreative();
-        if (!creative) {
-            int chipCost = spec.upgradeChipCost(template.getChipCost(), targetLevel);
-            // 与安装同一道品级门槛:否则升级终局改造只要基础芯片,等于绕开阀门。
-            com.arsenalgraft.api.GraftTier required =
-                    com.arsenalgraft.api.GraftTier.requiredFor(template.getBodyProfile().stage());
-            if (com.arsenalgraft.api.GraftTier.countUsable(player.getInventory().items, required) < chipCost) {
-                LOGGER.warn("升级失败:{} 缺少 graft 芯片(需要 {})", player.getName().getString(), chipCost);
-                return null;
-            }
-            java.util.List<com.arsenalgraft.api.TemplateRequirement> reqs = spec.requirementsFor(targetLevel);
-            if (!hasRequirements(player, reqs)) {
-                LOGGER.warn("升级失败:{} 缺少升级材料", player.getName().getString());
-                return null;
-            }
-            if (chipCost > 0) {
-                com.arsenalgraft.api.GraftTier.consumeUsable(
-                        player.getInventory().items, required, chipCost);
-            }
-            consumeRequirements(player, reqs);
-        }
-        mod.setLevel(targetLevel);
-        LOGGER.info("升级成功:{} {} → Lv{}(基础成本 {} / growth {})",
-                player.getName().getString(), template.getId(), targetLevel, template.getChipCost(), spec.growth());
-        return mod;
-    }
-
-    private static int countItem(net.minecraft.world.entity.player.Player player, net.minecraft.world.item.Item item) {
-        int count = 0;
-        for (var stack : player.getInventory().items) {
-            if (stack.is(item)) {
-                count += stack.getCount();
-            }
-        }
-        return count;
-    }
-
-    private static void consumeItem(net.minecraft.world.entity.player.Player player, net.minecraft.world.item.Item item, int amount) {
-        int remaining = amount;
-        for (var stack : player.getInventory().items) {
-            if (remaining <= 0) return;
-            if (stack.is(item)) {
-                int take = Math.min(remaining, stack.getCount());
-                stack.shrink(take);
-                remaining -= take;
-            }
-        }
-    }
-
-    private static boolean hasRequirements(net.minecraft.world.entity.player.Player player,
-                                           java.util.List<com.arsenalgraft.api.TemplateRequirement> reqs) {
-        for (com.arsenalgraft.api.TemplateRequirement req : reqs) {
-            if (countItem(player, net.minecraft.core.registries.BuiltInRegistries.ITEM.get(req.itemId())) < req.count()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private static void consumeRequirements(net.minecraft.world.entity.player.Player player,
-                                    java.util.List<com.arsenalgraft.api.TemplateRequirement> reqs) {
-        for (com.arsenalgraft.api.TemplateRequirement req : reqs) {
-            consumeItem(player, net.minecraft.core.registries.BuiltInRegistries.ITEM.get(req.itemId()), req.count());
-        }
+        var payment = com.arsenalgraft.rift.conquest.MaterialPayment.prepare(player,
+                spec.requirementsFor(targetLevel), com.arsenalgraft.api.GraftTier.requiredFor(template, targetLevel),
+                spec.upgradeChipCost(template.getChipCost(), targetLevel));
+        if (payment == null) return null;
+        return payment.execute(() -> {
+            mod.setLevel(targetLevel);
+            return mod;
+        });
     }
 
     /** 某槽位当前已装改造数。 */
@@ -426,7 +420,8 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
     @Nonnull
     public BodyHostProfile selectedBodyHostProfile() {
-        return BodyHostProfile.forType(selectedBodyHost);
+        return com.arsenalgraft.rift.conquest.WorldPartBenefits.capacity(
+                BodyHostProfile.forType(selectedBodyHost), getAllModifications());
     }
 
     private void removeFromIndexes(UUID slotId, InstalledModification modification) {
@@ -496,6 +491,13 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         }
         tag.put("InstalledModifications", modList);
 
+        ListTag stored = new ListTag();
+        storedModifications.values().forEach(mod -> stored.add(mod.serializeNBT(provider)));
+        tag.put("StoredModifications", stored);
+        ListTag orders = new ListTag();
+        completedOrders.forEach(order -> orders.add(net.minecraft.nbt.NbtUtils.createUUID(order)));
+        tag.put("CompletedOrders", orders);
+
         return tag;
     }
 
@@ -523,6 +525,8 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         installedModifications.clear();
         slotTypeIndex.clear();
         templateIndex.clear();
+        storedModifications.clear();
+        completedOrders.clear();
 
         ListTag modList = tag.getList("InstalledModifications", Tag.TAG_COMPOUND);
         for (int i = 0; i < modList.size(); i++) {
@@ -545,5 +549,14 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
                 LOGGER.error("Skipped corrupt installed modification at NBT index {}", i, e);
             }
         }
+        ListTag stored = tag.getList("StoredModifications", Tag.TAG_COMPOUND);
+        for (int i = 0; i < stored.size(); i++) {
+            InstalledModification mod = InstalledModification.deserializeNBT(provider, stored.getCompound(i));
+            if (mod != null && !installedModifications.containsKey(mod.getSlotId())) {
+                storedModifications.put(mod.getSlotId(), mod);
+            }
+        }
+        ListTag orders = tag.getList("CompletedOrders", Tag.TAG_INT_ARRAY);
+        for (Tag order : orders) completedOrders.add(net.minecraft.nbt.NbtUtils.loadUUID(order));
     }
 }

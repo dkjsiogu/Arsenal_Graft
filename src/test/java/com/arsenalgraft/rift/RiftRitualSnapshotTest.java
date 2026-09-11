@@ -19,7 +19,7 @@ class RiftRitualSnapshotTest {
 
     private static RiftRitualSnapshot sample() {
         return new RiftRitualSnapshot(
-                RiftRitualRoute.HYBRID,
+                RiftRitualRoute.MECHANICAL,
                 RiftRitualPhase.STRAINED,
                 ResourceLocation.fromNamespaceAndPath("minecraft", "the_nether"),
                 new BlockPos(-318, 71, 2044),

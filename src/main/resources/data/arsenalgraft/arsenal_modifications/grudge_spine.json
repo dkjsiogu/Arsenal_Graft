@@ -6,11 +6,27 @@
   "requirements": [
     {
       "item": "minecraft:bone",
-      "count": 8
+      "count": 1024
     },
     {
-      "item": "minecraft:cactus",
-      "count": 4
+      "item": "minecraft:rotten_flesh",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 512
+    },
+    {
+      "item": "minecraft:string",
+      "count": 512
+    },
+    {
+      "item": "minecraft:beef",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 512
     }
   ],
   "body": {
@@ -38,13 +54,21 @@
   "rules": [
     {
       "_comment": "受击 → 存怨:入站伤害全额进 grudge。读 magnitude:招架吸收/预测脉冲也计怨(招架蓄怨),净伤口径留给后续调校。",
-      "when": { "bus": "defend", "role": "reactor" },
-      "if": { "event": "magnitude", ">": 0 },
+      "when": {
+        "bus": "defend",
+        "role": "reactor"
+      },
+      "if": {
+        "event": "magnitude",
+        ">": 0
+      },
       "then": [
         {
           "add_signal": {
             "signal": "grudge",
-            "amount": { "event": "magnitude" },
+            "amount": {
+              "event": "magnitude"
+            },
             "source": "grudge_spine"
           }
         }
@@ -52,26 +76,41 @@
     },
     {
       "_comment": "有怨 → 反击:至少命中一下的真实身体攻击,把怨恨全额加成(放大器乘区放大),然后清空。",
-      "when": { "bus": "attack", "role": "modifier" },
+      "when": {
+        "bus": "attack",
+        "role": "modifier"
+      },
       "if": {
         "all": [
-          { "event": "magnitude", ">": 0 },
-          { "signal": "grudge", ">": 0 }
+          {
+            "event": "magnitude",
+            ">": 0
+          },
+          {
+            "signal": "grudge",
+            ">": 0
+          }
         ]
       },
       "then": [
         {
           "add_bonus": {
             "mul": [
-              { "signal": "grudge" },
-              { "amp_multiplier": {} }
+              {
+                "signal": "grudge"
+              },
+              {
+                "amp_multiplier": {}
+              }
             ]
           }
         },
         {
           "consume_signal": {
             "signal": "grudge",
-            "amount": { "signal": "grudge" }
+            "amount": {
+              "signal": "grudge"
+            }
           }
         }
       ]

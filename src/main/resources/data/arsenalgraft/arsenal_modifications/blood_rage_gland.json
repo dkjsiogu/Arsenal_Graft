@@ -5,12 +5,28 @@
   "chipCost": 2,
   "requirements": [
     {
-      "item": "minecraft:blaze_powder",
-      "count": 4
+      "item": "minecraft:bone",
+      "count": 1024
     },
     {
-      "item": "minecraft:rabbit_foot",
-      "count": 1
+      "item": "minecraft:rotten_flesh",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 512
+    },
+    {
+      "item": "minecraft:string",
+      "count": 512
+    },
+    {
+      "item": "minecraft:beef",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 512
     }
   ],
   "body": {
@@ -34,29 +50,57 @@
   ],
   "rules": [
     {
-      "when": { "tick": "sense" },
+      "when": {
+        "tick": "sense"
+      },
       "if": {
         "all": [
-          { "self": "health_ratio", "<": 0.3 },
-          { "signal": "blood_reserve", "<": 1 },
-          { "signal": "incoming_attack", ">": 0 }
+          {
+            "self": "health_ratio",
+            "<": 0.3
+          },
+          {
+            "signal": "blood_reserve",
+            "<": 1
+          },
+          {
+            "signal": "incoming_attack",
+            ">": 0
+          }
         ]
       },
       "then": [
-        { "attribute": { "id": "minecraft:attack_damage", "amount": 2.0 } }
+        {
+          "attribute": {
+            "id": "minecraft:attack_damage",
+            "amount": 2.0
+          }
+        }
       ]
     },
     {
       "_comment": "怨气加成:每 tick 重算,怨气散了下一 tick 自动消失(省略 durationTicks = 本 tick 末过期)。只读不消耗——花掉 vengeance 是缝合线的活。",
-      "when": { "tick": "sense" },
-      "if": { "signal": "vengeance", ">=": 15 },
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "signal": "vengeance",
+        ">=": 15
+      },
       "then": [
         {
           "attribute": {
             "id": "minecraft:attack_damage",
             "amount": {
               "clamp": {
-                "value": { "mul": [ { "signal": "vengeance" }, 0.08 ] },
+                "value": {
+                  "mul": [
+                    {
+                      "signal": "vengeance"
+                    },
+                    0.08
+                  ]
+                },
                 "min": 0,
                 "max": 5
               }

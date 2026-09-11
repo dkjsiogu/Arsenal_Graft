@@ -33,7 +33,7 @@ public final class RiftBacklashVisuals {
     private static final int MECHANICAL_GEAR = BodyHostType.MECHANICAL_AUTOMATON.hostColor();
     private static final int MAGIC_DANGER = RiftPalette.MAGIC_DANGER;
     private static final int BIO_DANGER = RiftPalette.BIO_DARK;
-    private static final int BIO_VEIN = RiftRitualRoute.SURVIVAL.accentColor();
+    private static final int BIO_VEIN = RiftRitualRoute.FLESH.accentColor();
     private static final int VALIDATION_MAX_AGE_TICKS = 20;
     private static final RiftBacklashVisualValidation VALIDATION = new RiftBacklashVisualValidation();
     /** 验收录制开关(与 autoshot 同源):生产路径短路验证记录,消除每帧 Frame 分配。 */
@@ -144,9 +144,7 @@ public final class RiftBacklashVisuals {
         switch (visual.route().visualSide()) {
             case MECHANICAL -> renderMechanicalOverload(matrix, consumer, chest, color, alpha, radius, ticks);
             case MAGIC -> renderMagicBacklash(matrix, consumer, monster, chest, color, alpha, radius, ticks);
-            case BIO -> renderBioBacklash(matrix, consumer, chest, altarCenter, alpha, radius, ticks);
-            case HYBRID -> renderHybridBacklash(matrix, consumer, monster, chest, altarCenter,
-                    color, alpha, radius, ticks);
+            case FLESH -> renderBioBacklash(matrix, consumer, chest, altarCenter, alpha, radius, ticks);
         }
     }
 
@@ -157,8 +155,7 @@ public final class RiftBacklashVisuals {
         return switch (visual.route().visualSide()) {
             case MECHANICAL -> RiftCuboidRenderer.DANGER;
             case MAGIC -> MAGIC_DANGER;
-            case BIO -> BIO_DANGER;
-            case HYBRID -> visual.accentColor();
+            case FLESH -> BIO_DANGER;
         };
     }
 
@@ -353,10 +350,10 @@ public final class RiftBacklashVisuals {
             drawPipe(matrix, consumer, altarCore.add(-0.18, 0.28, -0.62),
                     altarCore.add(0.20, -0.18, 0.62), white, 0.58F + hit * 0.24F, 0.018F);
         }
-        if (side == RiftRitualRoute.VisualSide.BIO) {
+        if (side == RiftRitualRoute.VisualSide.FLESH) {
             drawFootRing(matrix, consumer, altarCore.add(0.0, -0.18D, 0.0), BIO_DANGER, 0.48F, 1.16F);
         }
-        return sparks + 4 + (hitTicks > 0 ? 3 : 0) + (side == RiftRitualRoute.VisualSide.BIO ? 1 : 0);
+        return sparks + 4 + (hitTicks > 0 ? 3 : 0) + (side == RiftRitualRoute.VisualSide.FLESH ? 1 : 0);
     }
 
     private static void drawDiamondGlyph(Matrix4f matrix, VertexConsumer consumer, Vec3 center,

@@ -31,31 +31,16 @@ base {
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 def requestedGradleTasks = gradle.startParameter.taskNames.collect { it.toString() }
-def mechanicalCoreVisualValidation = requestedGradleTasks.any {
-    it == 'runClientMechanicalCoreVisual' || it.endsWith(':runClientMechanicalCoreVisual')
-} || Boolean.parseBoolean(System.getProperty('arsenalgraft.mechanicalCoreVisualShot', 'false'))
-def magicCoreVisualValidation = requestedGradleTasks.any {
-    it == 'runClientMagicCoreVisual' || it.endsWith(':runClientMagicCoreVisual')
-} || Boolean.parseBoolean(System.getProperty('arsenalgraft.magicCoreVisualShot', 'false'))
 def modularResourcePreviewValidation = requestedGradleTasks.any {
     it == 'runClientModularResourcePreview' || it.endsWith(':runClientModularResourcePreview')
 } || System.getProperty('arsenalgraft.modularResourcePreview', '') != ''
 def terminalGuiValidation = requestedGradleTasks.any {
     it == 'runClientTerminalGui' || it.endsWith(':runClientTerminalGui')
 } || Boolean.parseBoolean(System.getProperty('arsenalgraft.terminalShot', 'false'))
-def riftLifecycleValidation = requestedGradleTasks.any {
-    it == 'runClientRiftLifecycle' || it.endsWith(':runClientRiftLifecycle')
-} || Boolean.parseBoolean(System.getProperty('arsenalgraft.riftLifecycleShot', 'false'))
-if (mechanicalCoreVisualValidation && magicCoreVisualValidation) {
-    throw new GradleException('Mechanical and magic core visual validation are mutually exclusive; run one focused visual task at a time.')
+if (terminalGuiValidation && modularResourcePreviewValidation) {
+    throw new GradleException('Terminal GUI and modular resource preview require separate validation runs.')
 }
-if (modularResourcePreviewValidation && (mechanicalCoreVisualValidation || magicCoreVisualValidation)) {
-    throw new GradleException('Modular resource preview is mutually exclusive with mechanical/magic core visual validation; run one focused visual task at a time.')
-}
-if (terminalGuiValidation && (mechanicalCoreVisualValidation || magicCoreVisualValidation || modularResourcePreviewValidation)) {
-    throw new GradleException('Terminal GUI validation is mutually exclusive with focused core visual validation; run one screenshot flow at a time.')
-}
-def focusedCoreVisualValidation = mechanicalCoreVisualValidation || magicCoreVisualValidation || modularResourcePreviewValidation
+def focusedCoreVisualValidation = modularResourcePreviewValidation
 def useRunModsValidation = focusedCoreVisualValidation ||
         Boolean.parseBoolean(System.getProperty('arsenalgraft.useRunMods', 'false'))
 
@@ -128,37 +113,49 @@ neoForge {
                     System.getProperty('arsenalgraft.aetherPhaseDiag', 'false')
             systemProperty 'arsenalgraft.voidAspectAutoShot',
                     System.getProperty('arsenalgraft.voidAspectAutoShot', 'false')
-            systemProperty 'arsenalgraft.riftAutoShot',
-                    System.getProperty('arsenalgraft.riftAutoShot', 'false')
-            systemProperty 'arsenalgraft.riftSurvivalShot',
-                    System.getProperty('arsenalgraft.riftSurvivalShot', 'false')
-            systemProperty 'arsenalgraft.riftLifecycleShot',
-                    String.valueOf(riftLifecycleValidation)
             systemProperty 'arsenalgraft.terminalShot',
                     String.valueOf(terminalGuiValidation)
-            systemProperty 'arsenalgraft.mechanicalCoreVisualShot',
-                    String.valueOf(mechanicalCoreVisualValidation)
-            systemProperty 'arsenalgraft.magicCoreVisualShot',
-                    String.valueOf(magicCoreVisualValidation)
+            systemProperty 'arsenalgraft.conquestShot', System.getProperty('arsenalgraft.conquestShot', 'false')
+            systemProperty 'arsenalgraft.conquestStage', System.getProperty('arsenalgraft.conquestStage', '1')
+            systemProperty 'arsenalgraft.conquestRoute', System.getProperty('arsenalgraft.conquestRoute', 'mechanical')
+            systemProperty 'arsenalgraft.conquestLifecycleShot', System.getProperty('arsenalgraft.conquestLifecycleShot', 'false')
+            systemProperty 'arsenalgraft.conquestBalanceShot', System.getProperty('arsenalgraft.conquestBalanceShot', 'false')
+            systemProperty 'arsenalgraft.conquestBattleShot', System.getProperty('arsenalgraft.conquestBattleShot', 'false')
+            systemProperty 'arsenalgraft.conquestBattleDimensions', System.getProperty('arsenalgraft.conquestBattleDimensions', 'overworld,the_nether,the_end')
+            systemProperty 'arsenalgraft.conquestBattleMaxStage', System.getProperty('arsenalgraft.conquestBattleMaxStage', '6')
+            systemProperty 'arsenalgraft.conquestMultiplayerShot', System.getProperty('arsenalgraft.conquestMultiplayerShot', 'false')
+            systemProperty 'arsenalgraft.conquestMultiplayerPvPOnly', System.getProperty('arsenalgraft.conquestMultiplayerPvPOnly', 'false')
+            systemProperty 'arsenalgraft.conquestLossPressureShot', System.getProperty('arsenalgraft.conquestLossPressureShot', 'false')
+            systemProperty 'arsenalgraft.conquestSurvivalShot', System.getProperty('arsenalgraft.conquestSurvivalShot', 'false')
+            systemProperty 'arsenalgraft.conquestSystemsShot', System.getProperty('arsenalgraft.conquestSystemsShot', 'false')
+            systemProperty 'arsenalgraft.conquestSystemsMechanicsOnly', System.getProperty('arsenalgraft.conquestSystemsMechanicsOnly', 'false')
+            systemProperty 'arsenalgraft.conquestSystemsFirstExample', System.getProperty('arsenalgraft.conquestSystemsFirstExample', '0')
+            systemProperty 'arsenalgraft.conquestSurvivalResumePhase', System.getProperty('arsenalgraft.conquestSurvivalResumePhase', '0')
+            systemProperty 'arsenalgraft.conquestBattleMinStage', System.getProperty('arsenalgraft.conquestBattleMinStage', '1')
+            for (String setting : ['conquestMultiplayerRole', 'conquestMultiplayerDir', 'conquestMultiplayerPort']) {
+                if (System.getProperty("arsenalgraft.${setting}") != null) {
+                    systemProperty "arsenalgraft.${setting}", System.getProperty("arsenalgraft.${setting}")
+                }
+            }
+            if (System.getProperty('arsenalgraft.conquestBattleBuild') != null) {
+                systemProperty 'arsenalgraft.conquestBattleBuild', System.getProperty('arsenalgraft.conquestBattleBuild')
+            }
             systemProperty 'arsenalgraft.modularResourcePreview',
                     System.getProperty('arsenalgraft.modularResourcePreview', '')
-            systemProperty 'arsenalgraft.artAudit',
-                    System.getProperty('arsenalgraft.artAudit', 'false')
-            systemProperty 'arsenalgraft.mechanicalCoreConceptThreeView',
-                    System.getProperty('arsenalgraft.mechanicalCoreConceptThreeView', '')
-            systemProperty 'arsenalgraft.magicCoreConceptThreeView',
-                    System.getProperty('arsenalgraft.magicCoreConceptThreeView', '')
             systemProperty 'arsenalgraft.bodySignalDebug',
                     System.getProperty('arsenalgraft.bodySignalDebug', 'false')
             systemProperty 'arsenalgraft.projectDir', project.projectDir.absolutePath
 
-            // riftLifecycle 不走 quickPlay:它自己负责建世界/开世界/按掉备份确认框,
-            // 两边同时开会抢存档锁,双双失败后静默退回标题界面。
+            // 未指定 quickPlay 时，由验收驱动创建自己的隔离世界。
             def quickPlayWorld = System.getProperty('arsenalgraft.quickPlaySingleplayer',
                     focusedCoreVisualValidation || terminalGuiValidation ? 'devworld' : '')
             systemProperty 'arsenalgraft.quickPlaySingleplayer', quickPlayWorld
             if (quickPlayWorld != null && !quickPlayWorld.isBlank()) {
                 programArguments.addAll '--quickPlaySingleplayer', quickPlayWorld
+                programArguments.addAll '--width', '1600', '--height', '900'
+            } else if (Boolean.getBoolean('arsenalgraft.conquestShot') || Boolean.getBoolean('arsenalgraft.conquestLifecycleShot')
+                    || Boolean.getBoolean('arsenalgraft.conquestBalanceShot') || Boolean.getBoolean('arsenalgraft.conquestBattleShot')
+                    || Boolean.getBoolean('arsenalgraft.conquestSurvivalShot') || Boolean.getBoolean('arsenalgraft.conquestSystemsShot')) {
                 programArguments.addAll '--width', '1600', '--height', '900'
             }
 
@@ -359,23 +356,13 @@ tasks.register('disableRunClientConfigWatcher') {
     doLast {
         def target = configFile.asFile
         if (!target.exists()) {
+            target.parentFile.mkdirs()
+            target.setText('disableConfigWatcher = true\n', 'UTF-8')
             return
         }
         def text = target.getText('UTF-8')
         target.setText(text.replace('disableConfigWatcher = false', 'disableConfigWatcher = true'), 'UTF-8')
     }
-}
-
-tasks.register('runClientMechanicalCoreVisual') {
-    group = 'verification'
-    description = 'Runs the real client mechanical core visual three-view screenshot flow.'
-    dependsOn tasks.named('runClient')
-}
-
-tasks.register('runClientMagicCoreVisual') {
-    group = 'verification'
-    description = 'Runs the real client magic core visual three-view screenshot flow.'
-    dependsOn tasks.named('runClient')
 }
 
 tasks.register('runClientModularResourcePreview') {
@@ -387,12 +374,6 @@ tasks.register('runClientModularResourcePreview') {
 tasks.register('runClientTerminalGui') {
     group = 'verification'
     description = 'Runs the real client terminal/HUD screenshot validation flow.'
-    dependsOn tasks.named('runClient')
-}
-
-tasks.register('runClientRiftLifecycle') {
-    group = 'verification'
-    description = 'Runs the real client rift lifecycle flow: persistence round-trip, cross-dimension suspend, return-cycle closure, host capacity.'
     dependsOn tasks.named('runClient')
 }
 
@@ -438,15 +419,19 @@ tasks.named('runClient').configure {
                 autoShot: 'autoShot', remoteArmShot: 'remoteArmShot', miningAutoShot: 'miningAutoShot',
                 configAutoShot: 'configAutoShot', arcaneAutoShot: 'arcaneAutoShot',
                 workshopGuiShot: 'workshopGuiShot', aetherPhaseAutoShot: 'aetherPhaseAutoShot',
-                voidAspectAutoShot: 'voidAspectAutoShot', riftAutoShot: 'riftAutoShot',
-                riftSurvivalShot: 'riftSurvivalShot', riftLifecycleShot: 'riftLifecycleShot',
-                terminalShot: 'terminalShot', mechanicalCoreVisualShot: 'mechanicalCoreVisualShot',
-                magicCoreVisualShot: 'magicCoreVisualShot', remediationShot: 'remediationShot',
+                voidAspectAutoShot: 'voidAspectAutoShot',
+                terminalShot: 'terminalShot',
+                remediationShot: 'remediationShot', conquestShot: 'conquestShot',
+                conquestLifecycleShot: 'conquestLifecycleShot',
+                conquestBalanceShot: 'conquestBalanceShot',
+                conquestBattleShot: 'conquestBattleShot',
+                conquestMultiplayerShot: 'conquestMultiplayerShot',
+                conquestLossPressureShot: 'conquestLossPressureShot',
+                conquestSurvivalShot: 'conquestSurvivalShot',
+                conquestSystemsShot: 'conquestSystemsShot',
                 modelSoakShot: 'modelSoakShot', modularResourcePreview: 'modularResourcePreview']
         scenarios.each { flag, scenario ->
-            def enabled = [mechanicalCoreVisualShot: mechanicalCoreVisualValidation,
-                    magicCoreVisualShot: magicCoreVisualValidation, terminalShot: terminalGuiValidation,
-                    riftLifecycleShot: riftLifecycleValidation,
+            def enabled = [terminalShot: terminalGuiValidation,
                     modularResourcePreview: modularResourcePreviewValidation].getOrDefault(flag,
                     Boolean.parseBoolean(System.getProperty("arsenalgraft.${flag}", 'false')))
             if (enabled) {

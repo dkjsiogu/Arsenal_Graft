@@ -91,7 +91,7 @@ class RiftEnvironmentVisualsTest {
     }
 
     private static RiftRitualVisualState state(RiftRitualPhase phase, float depletion) {
-        return new RiftRitualVisualState(null, RiftRitualRoute.HYBRID, phase,
+        return new RiftRitualVisualState(null, RiftRitualRoute.MECHANICAL, phase,
                 0.90F, depletion, 0.80F, 0.0F, 0.15F, 0.95F,
                 12, 0, 0xFFD36B2F, 0xFF76B06A);
     }

@@ -4,12 +4,28 @@
   "chipCost": 2,
   "requirements": [
     {
-      "item": "minecraft:echo_shard",
-      "count": 1
+      "item": "minecraft:lapis_lazuli",
+      "count": 256
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 4
+      "count": 256
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 128
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 64
+    },
+    {
+      "item": "minecraft:bone",
+      "count": 256
     }
   ],
   "body": {

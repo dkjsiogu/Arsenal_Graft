@@ -37,8 +37,13 @@
   "rules": [
     {
       "_comment": "触须读风:站着不动时铜丝最灵敏(移动会把自己的气流噪声盖过来)。静止 = 没有位移信号在飞时,威胁评估 +2。这是'世界是外围神经'的早期廉价版:你的姿态决定感知质量。",
-      "when": { "tick": "sense" },
-      "if": { "signal": "combat_stance", ">": 0 },
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "signal": "combat_stance",
+        ">": 0
+      },
       "then": [
         {
           "add_signal": {

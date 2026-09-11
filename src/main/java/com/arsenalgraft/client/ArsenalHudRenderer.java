@@ -101,7 +101,7 @@ public class ArsenalHudRenderer {
             return;
         }
         renderHud(event.getGuiGraphics(), mc);
-        RiftHudRenderer.render(event.getGuiGraphics(), mc);
+        com.arsenalgraft.client.rift.ConquestVisuals.hud(event.getGuiGraphics(), mc);
         // 战斗浮字:格挡/蓄能重击/过热的关键时刻反馈。
         com.arsenalgraft.client.renderer.CombatFeedbackRenderer.render(event.getGuiGraphics());
     }

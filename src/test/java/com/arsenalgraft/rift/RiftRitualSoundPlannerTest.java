@@ -32,9 +32,9 @@ class RiftRitualSoundPlannerTest {
         int magic = RiftRitualSoundPlanner.extractionIntervalTicks(
                 0.60F, RiftRitualPhase.RUNNING, RiftRitualRoute.VisualSide.MAGIC);
         int bio = RiftRitualSoundPlanner.extractionIntervalTicks(
-                0.60F, RiftRitualPhase.RUNNING, RiftRitualRoute.VisualSide.BIO);
+                0.60F, RiftRitualPhase.RUNNING, RiftRitualRoute.VisualSide.FLESH);
         int hybrid = RiftRitualSoundPlanner.extractionIntervalTicks(
-                0.60F, RiftRitualPhase.RUNNING, RiftRitualRoute.VisualSide.HYBRID);
+                0.60F, RiftRitualPhase.RUNNING, RiftRitualRoute.VisualSide.MECHANICAL);
 
         assertNotEquals(mechanical, magic);
         assertNotEquals(mechanical, bio);
@@ -54,12 +54,12 @@ class RiftRitualSoundPlannerTest {
     void runningStateProducesAmbientAndExtractionLayers() {
         RiftRitualSoundPlanner planner = new RiftRitualSoundPlanner();
 
-        List<Cue> cues = planner.plan(0L, state(RiftRitualRoute.SURVIVAL,
+        List<Cue> cues = planner.plan(0L, state(RiftRitualRoute.FLESH,
                 RiftRitualPhase.RUNNING, 0.46F, 0.35F, 0.45F, 0.90F, 3));
 
         assertTrue(hasLayer(cues, Layer.AMBIENT));
         assertTrue(hasLayer(cues, Layer.EXTRACTION));
-        assertEquals(RiftRitualRoute.VisualSide.BIO, cues.getFirst().side());
+        assertEquals(RiftRitualRoute.VisualSide.FLESH, cues.getFirst().side());
     }
 
     @Test
@@ -77,10 +77,10 @@ class RiftRitualSoundPlannerTest {
     @Test
     void criticalDropTriggersAltarHitDangerAndSoftFullCue() {
         RiftRitualSoundPlanner planner = new RiftRitualSoundPlanner();
-        planner.plan(0L, state(RiftRitualRoute.HYBRID,
+        planner.plan(0L, state(RiftRitualRoute.MECHANICAL,
                 RiftRitualPhase.RUNNING, 0.48F, 0.55F, 0.70F, 0.91F, 4));
 
-        List<Cue> cues = planner.plan(12L, state(RiftRitualRoute.HYBRID,
+        List<Cue> cues = planner.plan(12L, state(RiftRitualRoute.MECHANICAL,
                 RiftRitualPhase.CRITICAL, 0.94F, 0.90F, 0.94F, 0.38F, 12));
 
         assertTrue(hasLayer(cues, Layer.ALTAR_HIT));

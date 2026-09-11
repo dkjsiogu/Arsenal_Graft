@@ -296,7 +296,7 @@ class TemplateAuditTest {
             assertFalse(requirements.isEmpty(), file + " requirements must not be empty");
             for (int i = 0; i < requirements.size(); i++) {
                 JsonObject requirement = requirements.get(i).getAsJsonObject();
-                assertTrue(requirement.get("count").getAsInt() > 0,
+                assertTrue(requirement.get("count").getAsLong() > 0,
                         file + " has non-positive requirement count");
                 String item = requirement.get("item").getAsString();
                 assertTrue(item.startsWith("minecraft:"),
@@ -307,15 +307,15 @@ class TemplateAuditTest {
         }
 
         assertTrue(requirementItems("reinforced_arm").contains("minecraft:iron_ingot"));
-        assertTrue(requirementItems("shield_arm").contains("minecraft:shield"));
+        assertTrue(requirementItems("shield_arm").contains("minecraft:iron_ingot"));
         assertTrue(requirementItems("void_aspect").contains("minecraft:ender_pearl"));
-        assertTrue(requirementItems("bone_stethoscope_array").contains("minecraft:sculk_sensor"));
-        assertTrue(requirementItems("variable_neural_stack").contains("minecraft:comparator"));
-        assertTrue(requirementItems("inertial_flywheel_spine").contains("minecraft:minecart"));
-        assertTrue(requirementItems("copper_lamp_memory_lung").contains("minecraft:copper_bulb"));
+        assertTrue(requirementItems("bone_stethoscope_array").contains("minecraft:leather"));
+        assertTrue(requirementItems("variable_neural_stack").contains("minecraft:shulker_shell"));
+        assertTrue(requirementItems("inertial_flywheel_spine").contains("minecraft:netherite_scrap"));
+        assertTrue(requirementItems("copper_lamp_memory_lung").contains("minecraft:amethyst_shard"));
         assertTrue(requirementItems("neural_signal_relay").contains("minecraft:redstone"));
-        assertTrue(requirementItems("heterograft_six_arms").contains("minecraft:echo_shard"));
-        assertTrue(requirementItems("arcane_warframe").contains("minecraft:nether_star"));
+        assertTrue(requirementItems("heterograft_six_arms").contains("minecraft:netherite_scrap"));
+        assertTrue(requirementItems("arcane_warframe").contains("minecraft:dragon_breath"));
     }
 
     // ==================== 工具 ====================

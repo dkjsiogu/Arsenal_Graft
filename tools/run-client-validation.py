@@ -186,14 +186,23 @@ def main():
                                     pass_fds=(write_fd,), stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         os.close(write_fd)
         try:
-            if not select.select([read_fd], [], [], 15)[0]:
-                raise RuntimeError("独立 Xvfb 未能在 15 秒内就绪")
-            display = ":" + os.read(read_fd, 64).decode("ascii").strip()
+            display_number = bytearray()
+            display_deadline = time.monotonic() + 15
+            # Xvfb 可能分两次写数字和换行；收到整行前关闭读端会让它因 EPIPE 退出。
+            while b"\n" not in display_number:
+                remaining = display_deadline - time.monotonic()
+                if remaining <= 0 or not select.select([read_fd], [], [], remaining)[0]:
+                    raise RuntimeError("独立 Xvfb 未能在 15 秒内就绪")
+                chunk = os.read(read_fd, 64)
+                if not chunk:
+                    raise RuntimeError("独立 Xvfb 在显示初始化完成前退出")
+                display_number.extend(chunk)
+            display = ":" + display_number.decode("ascii").strip()
         finally:
             os.close(read_fd)
         env = dict(os.environ, DISPLAY=display, LIBGL_ALWAYS_SOFTWARE="1")
         with (evidence / "graphics.txt").open("wb") as graphics:
-            subprocess.run(["glxinfo", "-B"], env=env, stdout=graphics, stderr=subprocess.STDOUT, timeout=20)
+            subprocess.run(["glxinfo", "-B"], env=env, stdout=graphics, stderr=subprocess.STDOUT, timeout=20, check=True)
         gradle_args = args.gradle_args[1:] if args.gradle_args[:1] == ["--"] else args.gradle_args
         command = ["bash", str(project / "gradlew"), "--gradle-user-home", str(root / "gradle-cache"),
                    "--offline", "--no-daemon", "--max-workers=2",

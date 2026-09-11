@@ -1,0 +1,69 @@
+package com.arsenalgraft.rift.conquest;
+
+import com.arsenalgraft.rift.RiftRitualRoute;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** 核心的实际空间预算，中心固定在选定区块中心。 */
+public record CoreLayout(BlockPos center, RiftRitualRoute route, int stage, boolean lowCeiling, int rotation) {
+    private static final int[] WIDTH = {48, 48, 80, 80, 112, 144};
+    private static final int[] BODY_WIDTH = {32, 36, 48, 56, 72, 96};
+    private static final int[] MECHANICAL_HEIGHT = {24, 32, 40, 48, 56, 64};
+    private static final int[] FLESH_HEIGHT = {24, 36, 48, 56, 72, 80};
+    private static final int[] MAGIC_HEIGHT = {32, 40, 56, 64, 80, 96};
+
+    public CoreLayout {
+        if (stage < 1 || stage > 6) throw new IllegalArgumentException("Core stage outside 1..6");
+        center = center.immutable();
+        rotation = Math.floorMod(rotation, 4);
+    }
+
+    public static BlockPos align(BlockPos seed) {
+        return new BlockPos((seed.getX() & ~15) + 8, seed.getY(), (seed.getZ() & ~15) + 8);
+    }
+
+    public int width() { return WIDTH[stage - 1]; }
+    public int bodyWidth() { return BODY_WIDTH[stage - 1]; }
+    public int chunks() { return (width() / 16) * (width() / 16); }
+
+    public int height() {
+        int height = switch (route) {
+            case MECHANICAL -> MECHANICAL_HEIGHT[stage - 1];
+            case FLESH -> FLESH_HEIGHT[stage - 1];
+            case MAGIC -> MAGIC_HEIGHT[stage - 1];
+        };
+        return lowCeiling ? height * 3 / 4 : height;
+    }
+
+    public AABB bounds() {
+        int half = width() / 2;
+        return new AABB(center.getX() - half, center.getY(), center.getZ() - half,
+                center.getX() + half, center.getY() + height(), center.getZ() + half);
+    }
+
+    public AABB challengeBounds() { return bounds().inflate(24, 16, 24); }
+
+    public BlockPos at(int x, int y, int z) {
+        return switch (rotation) {
+            case 1 -> center.offset(-z - 1, y, x);
+            case 2 -> center.offset(-x - 1, y, -z - 1);
+            case 3 -> center.offset(z, y, -x - 1);
+            default -> center.offset(x, y, z);
+        };
+    }
+
+    public BlockPos node(int index) {
+        int distance = width() / 2 - 7;
+        int y = route == RiftRitualRoute.MAGIC && index >= 3 ? height() / 4 + 1 : 1;
+        return switch (index) {
+            case 1 -> at(0, y, -distance);
+            case 2 -> at(distance, y, 0);
+            case 3 -> at(0, y, distance);
+            case 4 -> at(-distance, y, 0);
+            default -> at(0, 1, 0);
+        };
+    }
+
+    public Vec3 arrival(int index) { return Vec3.atBottomCenterOf(node(index)).add(0, 0.1, 0); }
+}

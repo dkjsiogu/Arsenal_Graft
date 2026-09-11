@@ -1,0 +1,248 @@
+package com.arsenalgraft.client;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.block.ArsenalBlocks;
+import com.arsenalgraft.network.ConquestActionPacket;
+import com.arsenalgraft.rift.RiftRitualRoute;
+import com.arsenalgraft.rift.conquest.*;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+
+/** 受控建场与付费构筑；挑战通过正式 C2S、真实移动、攻击与守核胜利完成。 */
+@EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
+public final class ConquestBattleAutoShot {
+    private static final boolean ENABLED = Boolean.getBoolean("arsenalgraft.conquestBattleShot");
+    private static final String PREFIX = "conquestBattleShot";
+    private static final int MAX_STAGE = Integer.getInteger("arsenalgraft.conquestBattleMaxStage", 6);
+    private static final int FIRST_STAGE = Integer.getInteger("arsenalgraft.conquestBattleMinStage", 1);
+    private static final List<String> DIMENSIONS = Arrays.asList(System.getProperty("arsenalgraft.conquestBattleDimensions",
+            "overworld,the_nether,the_end").split(","));
+    private static final JsonArray RESULTS = new JsonArray();
+    private static boolean requested, done, teleportChecked;
+    private static int ticks, phase, next, dimensionIndex, stage = FIRST_STAGE;
+    private static volatile CoreLayout layout;
+    private static volatile int front = 1, prelude;
+    private static ConquestBattle battle;
+    private static ConquestPlayerPilot pilot = new ConquestPlayerPilot();
+    private static CompletableFuture<String> pending;
+    private static double damageTaken, damageDealt, lowestHealth = 1;
+    private static int attacks, maxUnits, heavyHits, ordinaryHits;
+
+    private ConquestBattleAutoShot() {}
+
+    @SubscribeEvent
+    public static void tick(ClientTickEvent.Post event) {
+        if (!ENABLED || done) return;
+        Minecraft mc = Minecraft.getInstance(); ticks++;
+        try {
+            if (ticks > 480000) throw new IllegalStateException("挑战总超时");
+            if (mc.player == null || mc.level == null) {
+                if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc)) return;
+                if (!requested && mc.screen instanceof TitleScreen) {
+                    requested = true; AutoShotSupport.createFreshWorld(mc, "conquest-battles");
+                }
+                return;
+            }
+            if (phase == 4) attacks += pilot.play(mc, layout, front, prelude); else ConquestPlayerPilot.release(mc);
+            if (pending != null) {
+                if (!pending.isDone()) return;
+                String error = pending.join(); pending = null;
+                if ("WAIT".equals(error)) { next = ticks + 5; return; }
+                if (error != null) throw new IllegalStateException(error);
+                phase++; next = ticks + 10;
+            }
+            if (ticks < next || mc.getOverlay() != null) return;
+            switch (phase) {
+                case 0 -> {
+                    mc.options.renderDistance().set(8); mc.options.simulationDistance().set(5);
+                    mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+                    mc.options.broadcastOptions(); AutoShotSupport.configureGuiScale(mc);
+                    AutoShotSupport.check(PREFIX, "standalone", net.neoforged.fml.ModList.get().getMods().size() == 3,
+                            net.neoforged.fml.ModList.get().getMods().stream().map(info -> info.getModId()).toList().toString());
+                    pending = AutoShotSupport.runOnServer(mc, ConquestBattleAutoShot::prepare);
+                }
+                case 1 -> pending = AutoShotSupport.runOnServer(mc, player -> {
+                    var core = ConquestRuntime.core(player);
+                    if (core.status() == CoreRecord.Status.BLOCKED) return core.problem();
+                    if (!core.ready()) return "WAIT";
+                    layout = core.layout();
+                    if (dimension().equals("the_end") && !teleportChecked) {
+                        verifyEnderTeleport(player);
+                        teleportChecked = true;
+                    }
+                    player.teleportTo(player.serverLevel(), layout.arrival(0).x, layout.arrival(0).y, layout.arrival(0).z, 180, 0);
+                    player.setGameMode(GameType.SURVIVAL);
+                    player.setHealth(player.getMaxHealth());
+                    player.getFoodData().setFoodLevel(20); player.getFoodData().setSaturation(20);
+                    return null;
+                });
+                case 2 -> {
+                    send(ConquestActionPacket.Action.CHALLENGE, stage);
+                    phase++; next = ticks + 15;
+                }
+                case 3 -> pending = AutoShotSupport.runOnServer(mc, player -> {
+                    battle = ConquestRuntime.battle(player.getUUID());
+                    if (battle == null) return "正式挑战请求未建立战斗";
+                    damageTaken = 0; damageDealt = 0; lowestHealth = 1; attacks = 0; maxUnits = 0; heavyHits = ordinaryHits = 0;
+                    front = battle.fronts()[0]; prelude = battle.prelude();
+                    AutoShotSupport.check(PREFIX, "started", battle.stage() == stage && battle.fronts().length == 1,
+                            dimension() + " " + route() + " S" + stage + "，实际核心 " + layout.width());
+                    return null;
+                });
+                case 4 -> pending = AutoShotSupport.runOnServer(mc, ConquestBattleAutoShot::observe);
+                case 5 -> {
+                    AutoShotSupport.grab(mc, PREFIX, dimension() + "_s" + stage + "_won");
+                    if (++stage > MAX_STAGE) { stage = 1; dimensionIndex++; }
+                    if (dimensionIndex < DIMENSIONS.size()) { phase = 0; next = ticks + 20; }
+                    else {
+                        saveResults();
+                        AutoShotSupport.complete(mc, PREFIX, "单模组真实客户端守核胜利；原料和空中场地为夹具，未直接改敌人血量或结算胜利，不代表自然资源采集");
+                        done = true; mc.stop();
+                    }
+                }
+                default -> throw new IllegalStateException("未知挑战阶段 " + phase);
+            }
+        } catch (Throwable error) {
+            done = true; ConquestPlayerPilot.release(mc); AutoShotSupport.grab(mc, PREFIX, "failure_context");
+            try { saveResults(); }
+            catch (java.io.IOException writeError) { error.addSuppressed(writeError); }
+            AutoShotSupport.fail(mc, PREFIX, dimension() + " S" + stage + " " + error, mc::stop);
+        }
+    }
+
+    private static String dimension() { return DIMENSIONS.get(Math.min(dimensionIndex, DIMENSIONS.size() - 1)); }
+    private static String route() {
+        return System.getProperty("arsenalgraft.conquestBattleBuild", switch (dimension()) {
+            case "the_nether" -> "flesh"; case "the_end" -> "hybrid"; default -> "mechanical";
+        });
+    }
+
+    private static int buildStage() {
+        // 跨维度沿用主世界已经成型的身体；进入新维度不会重新退回裸装开荒。
+        return Math.max(stage, switch (dimension()) { case "the_nether" -> 3; case "the_end" -> 4; default -> 1; });
+    }
+
+    /** 经原版瞬移方法与真实事件总线回归，普通末影人与镇守单位使用同一有效落点。 */
+    private static void verifyEnderTeleport(ServerPlayer player) {
+        var mob = net.minecraft.world.entity.EntityType.ENDERMAN.create(player.serverLevel());
+        Vec3 from = layout.arrival(1);
+        Vec3 to = from.add(1.5, 0, 0);
+        mob.moveTo(from.x, from.y, from.z, 0, 0);
+        try {
+            var teleport = net.minecraft.world.entity.monster.EnderMan.class.getDeclaredMethod("teleport",
+                    double.class, double.class, double.class);
+            teleport.setAccessible(true);
+            AutoShotSupport.check(PREFIX, "ordinary_ender_teleport",
+                    (boolean) teleport.invoke(mob, to.x, to.y, to.z), "普通末影人仍能通过原版方法瞬移");
+            Vec3 before = mob.position();
+            mob.addTag(ConquestBattle.ENTITY_TAG);
+            AutoShotSupport.check(PREFIX, "conquest_ender_stays_on_front",
+                    !(boolean) teleport.invoke(mob, from.x, from.y, from.z) && mob.position().equals(before),
+                    "镇守标记阻止同一有效落点的随机瞬移，位置保持");
+            mob.removeTag(ConquestBattle.ENTITY_TAG);
+            AutoShotSupport.check(PREFIX, "ordinary_ender_restored",
+                    (boolean) teleport.invoke(mob, from.x, from.y, from.z), "移除镇守标记后原版瞬移恢复");
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("原版末影人瞬移回归失败", error);
+        } finally {
+            mob.discard();
+        }
+    }
+
+    private static void saveResults() throws java.io.IOException {
+        Files.createDirectories(Path.of("validation"));
+        Files.writeString(Path.of("validation/conquest-battles.json"), RESULTS.toString(), StandardCharsets.UTF_8);
+    }
+
+    private static String prepare(ServerPlayer player) {
+        pilot = new ConquestPlayerPilot();
+        player.server.setDifficulty(Difficulty.NORMAL, true);
+        var level = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.withDefaultNamespace(dimension())));
+        if (level == null) return "维度不存在 " + dimension();
+        player.setGameMode(GameType.SPECTATOR);
+        player.teleportTo(level, 8.5, 163, 8.5, 180, 0);
+        if (dimensionIndex == 0 && stage == FIRST_STAGE && FIRST_STAGE > 1) {
+            var data = ConquestSavedData.get(player.server);
+            for (int previous = 1; previous < FIRST_STAGE; previous++) data.victory(level.dimension().location(), previous, List.of(player.getUUID()));
+            AutoShotSupport.check(PREFIX, "stage_fixture", true, "前 " + (FIRST_STAGE - 1) + " 档为续测资格夹具，本次实际战斗从 S" + FIRST_STAGE + " 开始");
+        }
+        ConquestLoadouts.equip(player, route(), buildStage());
+        var core = ConquestRuntime.core(player);
+        if (core == null) {
+            BlockPos seed = new BlockPos(8, 160, 8);
+            level.setBlockAndUpdate(seed, ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get().defaultBlockState());
+            ConquestRuntime.selectSeed(player, seed);
+            RiftRitualRoute coreRoute = switch (dimension()) {
+                case "the_nether" -> RiftRitualRoute.FLESH; case "the_end" -> RiftRitualRoute.MAGIC; default -> RiftRitualRoute.MECHANICAL;
+            };
+            ConquestRuntime.preview(player, coreRoute);
+            ConquestRuntime.build(player);
+        }
+        return null;
+    }
+
+    private static String observe(ServerPlayer player) {
+        front = battle.fronts()[0]; prelude = battle.prelude();
+        maxUnits = Math.max(maxUnits, battle.unitIds().size());
+        lowestHealth = Math.min(lowestHealth, player.getHealth() / player.getMaxHealth());
+        if (!battle.done()) return "WAIT";
+        JsonObject row = new JsonObject();
+        row.addProperty("dimension", dimension()); row.addProperty("build", route()); row.addProperty("stage", stage);
+        row.addProperty("build_stage", buildStage());
+        row.addProperty("won", battle.won()); row.addProperty("ticks", battle.elapsed());
+        row.addProperty("raw_damage_dealt_including_overkill", damageDealt); row.addProperty("damage_taken", damageTaken);
+        row.addProperty("heavy_hits_taken", heavyHits); row.addProperty("ordinary_hits_taken", ordinaryHits);
+        row.addProperty("food_eaten", 32 - player.getOffhandItem().getCount());
+        row.addProperty("min_health_ratio", lowestHealth); row.addProperty("health", player.getMaxHealth());
+        row.addProperty("integrity", battle.integrity()); row.addProperty("max_units", maxUnits);
+        row.addProperty("client_attacks", attacks); row.addProperty("result", battle.result());
+        RESULTS.add(row); ArsenalGraft.LOGGER.info("[{}] actual_battle {}", PREFIX, row);
+        if (!battle.won()) return battle.result();
+        AutoShotSupport.check(PREFIX, "won", maxUnits <= ConquestCombat.MAX_ADDS && attacks > 0,
+                row.toString());
+        return null;
+    }
+
+    private static void send(ConquestActionPacket.Action action, int value) {
+        PacketDistributor.sendToServer(ConquestActionPacket.of(action, value));
+    }
+
+    @SubscribeEvent
+    public static void damage(LivingDamageEvent.Post event) {
+        if (!ENABLED || battle == null || battle.done()) return;
+        if (event.getEntity() instanceof ServerPlayer player && battle.party().contains(player.getUUID())) {
+            damageTaken += event.getNewDamage();
+            var source = event.getSource().getEntity();
+            if (source != null && source.getName().getString().contains("蓄力重击")) heavyHits++; else ordinaryHits++;
+        }
+        var attacker = ConquestPvP.attacker(event.getSource().getEntity());
+        if (attacker != null && battle.party().contains(attacker) && battle.unitIds().contains(event.getEntity().getUUID())) {
+            damageDealt += event.getNewDamage();
+        }
+    }
+}

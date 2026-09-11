@@ -57,6 +57,19 @@ public enum GraftTier {
         };
     }
 
+    /** 以太引擎按目标等级推进，Lv1／2 不被终局分类锁死。 */
+    public static GraftTier requiredFor(net.minecraft.resources.ResourceLocation template, BodyStage stage, int level) {
+        if (template.equals(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                ArsenalGraft.MODID, "aether_phase_engine"))) {
+            return level <= 2 ? BASIC : level == 3 ? RESONANT : AXIOM;
+        }
+        return requiredFor(stage);
+    }
+
+    public static GraftTier requiredFor(ModificationTemplate template, int level) {
+        return requiredFor(template.getId(), template.getBodyProfile().stage(), level);
+    }
+
     /** 该品级对应的物品。 */
     @Nonnull
     public Item item() {

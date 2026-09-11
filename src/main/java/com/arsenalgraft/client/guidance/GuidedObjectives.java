@@ -4,8 +4,12 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
-import com.arsenalgraft.client.rift.ClientRiftRitualState;
-import com.arsenalgraft.rift.RiftRitualPhase;
+import com.arsenalgraft.client.ClientModificationCatalog;
+import com.arsenalgraft.client.rift.ClientConquestState;
+import com.arsenalgraft.client.gui.panel.RiftPanel;
+import com.arsenalgraft.body.BodyStage;
+import com.arsenalgraft.component.impl.InventoryComponent;
+import com.arsenalgraft.component.impl.HeterograftComponent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -19,21 +23,18 @@ import java.util.List;
  *
  * <p>会话内存(不存档)——目的是让新玩家知道下一步该干嘛,不是做任务系统。每完成一步
  * 弹一次 toast;当前目标在概览标签与 HUD 显示。目标链:
- * 获得 graft → 装改造 → 配置 → 装 Sensor → 造祭坛 → 布置满配 → 撑过反击 → 领 echo_shard。
+ * 获得芯片 → 植入 → 装武器 → 造种核 → 展开巨构 → 首胜扫荡 → 中期改造 → S2。
  */
 public final class GuidedObjectives {
     private static final int MAX_OBJECTIVES = 8;
     private static final String PREFIX = "objective.arsenalgraft.";
 
     private static boolean[] done = new boolean[MAX_OBJECTIVES];
-    private static int currentIndex = 0;
     private static boolean seeded = false;
 
     private GuidedObjectives() {
     }
 
-    public static final ResourceLocation SENSOR_TEMPLATE =
-            ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "bone_stethoscope_array");
     public static final ResourceLocation ALTAR_BLOCK =
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "rift_mechanical_altar");
 
@@ -42,9 +43,8 @@ public final class GuidedObjectives {
         if (!seeded) {
             seeded = true;
             done = new boolean[MAX_OBJECTIVES];
-            currentIndex = 0;
         }
-        for (int i = currentIndex; i < MAX_OBJECTIVES; i++) {
+        for (int i = 0; i < MAX_OBJECTIVES; i++) {
             if (!done[i] && isComplete(player, i)) {
                 done[i] = true;
                 Minecraft mc = Minecraft.getInstance();
@@ -55,24 +55,24 @@ public final class GuidedObjectives {
                             Component.translatable(PREFIX + i + ".title"),
                             Component.translatable(PREFIX + i + ".body")));
                 }
-                currentIndex = i + 1;
             }
         }
     }
 
     private static boolean isComplete(LocalPlayer player, int objective) {
+        var snapshot = ClientConquestState.snapshot();
+        var dimension = RiftPanel.currentDimension(snapshot);
+        boolean firstVictory = dimension != null && dimension.qualified(player.getUUID());
+        boolean built = snapshot.getCompound("Core").getString("Status").equals("READY") || firstVictory;
         return switch (objective) {
-            case 0 -> hasGraft(player);
+            case 0 -> hasGraft(player) || installedCount(player) > 0 || firstVictory;
             case 1 -> installedCount(player) >= 1;
-            case 2 -> hasConfigurable(player); // 已装改造中存在可配置组件(异质移植/虚相/储物),而非恒真。
-            case 3 -> hasModification(player, SENSOR_TEMPLATE);
-            case 4 -> hasItem(player, "rift_mechanical_altar");
-            case 5 -> ClientRiftRitualState.current().structure().completeStronghold();
-            case 6 -> {
-                var state = ClientRiftRitualState.current();
-                yield state.phase() == RiftRitualPhase.RUNNING && state.altarIntegrity() > 0.5F;
-            }
-            case 7 -> hasItem(player, "echo_shard");
+            case 2 -> hasConfiguredItem(player) || firstVictory;
+            case 3 -> hasItem(player, "rift_mechanical_altar") || !snapshot.getCompound("Core").isEmpty() || firstVictory;
+            case 4 -> built;
+            case 5 -> firstVictory;
+            case 6 -> firstVictory && hasMidgameModification(player);
+            case 7 -> firstVictory && dimension.stage() >= 2;
             default -> false;
         };
     }
@@ -108,6 +108,8 @@ public final class GuidedObjectives {
     }
 
     private static boolean hasGraft(LocalPlayer player) {
+        for (var tier : com.arsenalgraft.api.GraftTier.values())
+            if (ClientConquestState.count(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(tier.item())) > 0) return true;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             net.minecraft.world.item.ItemStack stack = player.getInventory().getItem(i);
             if (com.arsenalgraft.api.GraftTier.countUsable(java.util.List.of(stack),
@@ -123,21 +125,26 @@ public final class GuidedObjectives {
         return data.getInstalledCount();
     }
 
-    private static boolean hasModification(LocalPlayer player, ResourceLocation templateId) {
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        return data.hasModification(templateId);
-    }
-
-    /** 已装且激活的改造里是否存在可配置组件(与终端"配置"按钮同一判定)。 */
-    private static boolean hasConfigurable(LocalPlayer player) {
+    /** 引导检查实际配置的组件物品，单纯拥有一个空武器槽还没有准备好。 */
+    private static boolean hasConfiguredItem(LocalPlayer player) {
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         for (var modification : data.getAllModifications()) {
-            if (modification.isActive()
-                    && com.arsenalgraft.menu.ModificationComponentMenu.hasConfigurableComponent(modification)) {
-                return true;
+            if (!modification.isActive()) continue;
+            for (var component : modification.getComponents().values()) {
+                if (component instanceof InventoryComponent inventory)
+                    for (int slot = 0; slot < inventory.getSlotCount(); slot++) if (!inventory.getItem(slot).isEmpty()) return true;
+                if (component instanceof HeterograftComponent arms)
+                    for (int slot = 0; slot < arms.getTotalSlots(); slot++) if (!arms.getItem(slot).isEmpty()) return true;
             }
         }
         return false;
+    }
+
+    private static boolean hasMidgameModification(LocalPlayer player) {
+        return player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications().stream().anyMatch(mod -> {
+            var template = ClientModificationCatalog.get(mod.getTemplateId());
+            return template != null && template.bodyProfile().stage() != BodyStage.EARLY;
+        });
     }
 
     private static boolean hasItem(LocalPlayer player, String path) {

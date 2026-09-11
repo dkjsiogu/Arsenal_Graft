@@ -24,7 +24,7 @@ import java.util.List;
  * 安装数量未超上限。消耗复用玩家安装体系——按模板 {@code chipCost} 收 graft 芯片,
  * 并同步消耗模板的额外材料门槛({@code requirements})。
  */
-public record HostModificationActionPacket(Action action, int hostId, ResourceLocation templateId)
+public record HostModificationActionPacket(Action action, int hostId, ResourceLocation templateId, java.util.UUID orderId)
         implements CustomPacketPayload {
     public static final Type<HostModificationActionPacket> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "host_modification_action"));
@@ -50,13 +50,14 @@ public record HostModificationActionPacket(Action action, int hostId, ResourceLo
         buf.writeEnum(packet.action());
         buf.writeVarInt(packet.hostId());
         buf.writeResourceLocation(packet.templateId());
+        buf.writeUUID(packet.orderId());
     }
 
     private static HostModificationActionPacket decode(FriendlyByteBuf buf) {
         Action action = buf.readEnum(Action.class);
         int hostId = buf.readVarInt();
         ResourceLocation templateId = buf.readResourceLocation();
-        return new HostModificationActionPacket(action, hostId, templateId);
+        return new HostModificationActionPacket(action, hostId, templateId, buf.readUUID());
     }
 
     @Override
@@ -77,6 +78,10 @@ public record HostModificationActionPacket(Action action, int hostId, ResourceLo
                 player.sendSystemMessage(Component.translatable("message.arsenalgraft.host_too_far"));
                 return;
             }
+            if (!host.claimControl(player.getUUID())) return;
+            var data = player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+            if (data.orderCompleted(packet.orderId())) return;
+            data.completeOrder(packet.orderId());
             switch (packet.action()) {
                 case INSTALL -> install(player, host, packet.templateId());
                 case REMOVE -> remove(player, host, packet.templateId());
@@ -100,37 +105,28 @@ public record HostModificationActionPacket(Action action, int hostId, ResourceLo
             return;
         }
 
-        boolean creative = player.isCreative();
-        // 与玩家安装路径同一道品级门槛。漏掉这里等于门槛旁路:
-        // 用基础芯片就能给宿主装 endgame 改造,横向推进的阀门被绕开。
-        GraftTier required = GraftTier.requiredFor(template.getBodyProfile().stage());
-        if (!creative) {
-            if (GraftTier.countUsable(player.getInventory().items, required) < template.getChipCost()) {
-                player.sendSystemMessage(Component.translatable(
-                        "message.arsenalgraft.insufficient_graft_tier",
-                        Component.translatable(required.translationKey()), template.getChipCost()));
-                return;
-            }
-            if (!ModificationActionPacket.hasTemplateRequirements(
-                    player.getInventory().items, template.getRequirements())) {
+        var data = player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        InstalledModification stored = data.getStoredModifications().stream()
+                .filter(mod -> mod.getTemplateId().equals(templateId)).findFirst().orElse(null);
+        InstalledModification installed;
+        if (stored != null) {
+            installed = inventory.installExisting(stored);
+            if (installed != null) data.takeStored(stored.getSlotId());
+        } else {
+            var payment = com.arsenalgraft.rift.conquest.MaterialPayment.prepare(player, template.getRequirements(),
+                    GraftTier.requiredFor(template, 1), template.getChipCost());
+            if (payment == null) {
                 player.sendSystemMessage(Component.translatable("message.arsenalgraft.missing_template_requirements"));
                 return;
             }
+            installed = payment.execute(() -> host.installModification(template));
         }
-
-        InstalledModification installed = host.installModification(template);
         if (installed == null) {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.install_failed"));
             return;
         }
-        // 装成功后再扣料,与玩家安装路径一致:上限/槽位失败时不白扣。
-        if (!creative && template.getChipCost() > 0) {
-            GraftTier.consumeUsable(player.getInventory().items, required, template.getChipCost());
-        }
-        if (!creative) {
-            ModificationActionPacket.consumeTemplateRequirements(
-                    player.getInventory().items, template.getRequirements());
-        }
+        installed.setManufacturedBy(player.getUUID());
+        com.arsenalgraft.rift.conquest.ConquestSacrifices.moveInstance(player.server, installed, host.getUUID());
         host.refreshInstalledLoad();
         refreshHostList(player);
     }
@@ -140,7 +136,13 @@ public record HostModificationActionPacket(Action action, int hostId, ResourceLo
         boolean removed = false;
         for (InstalledModification mod : List.copyOf(inventory.getAllModifications())) {
             if (mod.getTemplateId().equals(templateId)) {
-                if (inventory.uninstallModification(mod.getSlotId(), host)) {
+                if (mod.manufacturedBy() != null && !player.getUUID().equals(mod.manufacturedBy())) continue;
+                if (inventory.detach(mod.getSlotId()) != null) {
+                    mod.onDeactivate(player);
+                    mod.setManufacturedBy(player.getUUID());
+                    player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                            .storeManufactured(mod);
+                    com.arsenalgraft.rift.conquest.ConquestSacrifices.moveInstance(player.server, mod, null);
                     removed = true;
                 }
             }
@@ -152,6 +154,7 @@ public record HostModificationActionPacket(Action action, int hostId, ResourceLo
     }
 
     private static void refreshHostList(ServerPlayer player) {
+        ModificationDataSync.sync(player, "宿主实例转移");
         PacketDistributor.sendToPlayer(player, SyncHostConfigPacket.refresh(
                 SyncHostConfigPacket.collectHostsNear(player.serverLevel(), player.blockPosition(), 16.0D)));
     }

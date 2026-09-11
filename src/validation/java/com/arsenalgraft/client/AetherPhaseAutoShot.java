@@ -55,7 +55,7 @@ public final class AetherPhaseAutoShot {
     private static int ticks, step, age, nextStep, trial;
     private static boolean done;
     private static CompletableFuture<String> pending;
-    private static Map<String, Integer> beforeInventory;
+    private static Map<String, Long> beforeInventory;
     private static Sampling sampling;
 
     private AetherPhaseAutoShot() {
@@ -206,11 +206,14 @@ public final class AetherPhaseAutoShot {
 
     private static String issueMaterials(ServerPlayer player) {
         var template = ModificationRegistry.getTemplate(ENGINE);
+        player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).clearAllModifications(player);
         player.getInventory().clearContent();
+        var stock = new com.arsenalgraft.rift.conquest.ResourceAccount();
         player.getInventory().add(new ItemStack(BuiltInRegistries.ITEM.get(id(CHIPS[trial])), template.getChipCost() + 2));
         for (var requirement : template.getRequirements()) {
-            player.getInventory().add(new ItemStack(BuiltInRegistries.ITEM.get(requirement.itemId()), requirement.count() + 1));
+            stock.credit(requirement.itemId(), Math.addExact(requirement.count(), 1));
         }
+        com.arsenalgraft.rift.conquest.ConquestSavedData.get(player.server).replaceAccount(player.getUUID(), stock);
         player.inventoryMenu.broadcastChanges();
         beforeInventory = inventory(player);
         return null;
@@ -219,18 +222,16 @@ public final class AetherPhaseAutoShot {
     private static String verifyInstallation(ServerPlayer player) {
         boolean installed = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications()
                 .stream().anyMatch(mod -> ENGINE.equals(mod.getTemplateId()));
-        Map<String, Integer> after = inventory(player);
-        if (trial < 2) {
-            require(CHIPS[trial] + "_rejected_without_cost", !installed && beforeInventory.equals(after),
-                    "终局引擎拒绝低品级，材料不变 " + after);
-        } else {
-            Map<String, Integer> expected = new LinkedHashMap<>(beforeInventory);
+        Map<String, Long> after = inventory(player);
+        {
+            Map<String, Long> expected = new LinkedHashMap<>(beforeInventory);
             var template = ModificationRegistry.getTemplate(ENGINE);
             expected.compute(id(CHIPS[trial]).toString(), (key, count) -> count - template.getChipCost());
             for (var requirement : template.getRequirements()) {
                 expected.compute(requirement.itemId().toString(), (key, count) -> count - requirement.count());
             }
-            require("axiom_installed_exact_cost", installed && expected.equals(after), "实际余量 " + after);
+            require(CHIPS[trial] + "_starter_engine_exact_cost", installed && expected.equals(after),
+                    "Lv1 接受基础及更高品级，统一库存实际余量 " + after);
         }
         trial++;
         return null;
@@ -300,10 +301,12 @@ public final class AetherPhaseAutoShot {
                 "停用后场状态、动画倍率、FOV和雾距全部回到基线；" + AetherPhasePerceptionProbe.describe());
     }
 
-    private static Map<String, Integer> inventory(ServerPlayer player) {
-        Map<String, Integer> result = new LinkedHashMap<>();
+    private static Map<String, Long> inventory(ServerPlayer player) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        com.arsenalgraft.rift.conquest.ConquestSavedData.get(player.server).account(player.getUUID()).balances()
+                .forEach((id, balance) -> result.put(id.toString(), balance.whole()));
         for (ItemStack stack : player.getInventory().items) if (!stack.isEmpty()) {
-            result.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), stack.getCount(), Integer::sum);
+            result.merge(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString(), (long) stack.getCount(), Long::sum);
         }
         return result;
     }

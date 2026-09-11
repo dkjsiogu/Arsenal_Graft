@@ -10,12 +10,7 @@ import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import com.arsenalgraft.network.SyncCatalogPacket;
 import com.arsenalgraft.network.SyncRiftDebugPreviewPacket;
-import com.arsenalgraft.rift.RiftRitualPhase;
-import com.arsenalgraft.rift.RiftRitualRoute;
-import com.arsenalgraft.rift.RiftRitualRuntime;
-import com.arsenalgraft.rift.RiftRitualState;
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -54,29 +49,6 @@ public class ArsenalCommands {
         }
         return builder.buildFuture();
     };
-    private static final SuggestionProvider<CommandSourceStack> RIFT_ROUTE_SUGGESTIONS = (context, builder) -> {
-        for (RiftRitualRoute route : RiftRitualRoute.values()) {
-            builder.suggest(route.id());
-        }
-        return builder.buildFuture();
-    };
-    private static final SuggestionProvider<CommandSourceStack> RIFT_PHASE_SUGGESTIONS = (context, builder) -> {
-        for (RiftRitualPhase phase : RiftRitualPhase.values()) {
-            builder.suggest(phase.id());
-        }
-        return builder.buildFuture();
-    };
-    /** 调试场景名:与 RiftDebugScenes 的入口一一对应。 */
-    private static final SuggestionProvider<CommandSourceStack> RIFT_SCENE_SUGGESTIONS = (context, builder) -> {
-        builder.suggest("mechanical");
-        builder.suggest("magic");
-        builder.suggest("backlash");
-        builder.suggest("nether_backlash");
-        builder.suggest("host_relay");
-        builder.suggest("hybrid_stabilizer");
-        return builder.buildFuture();
-    };
-
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
@@ -110,36 +82,10 @@ public class ArsenalCommands {
                 .then(Commands.literal("reload")
                         .executes(ArsenalCommands::reloadData))
                 .then(Commands.literal("rift")
-                        .then(Commands.literal("start")
-                                .then(Commands.argument("route", StringArgumentType.word())
-                                        .suggests(RIFT_ROUTE_SUGGESTIONS)
-                                        .executes(ArsenalCommands::startRiftDemo)))
-                        .then(Commands.literal("phase")
-                                .then(Commands.argument("phase", StringArgumentType.word())
-                                        .suggests(RIFT_PHASE_SUGGESTIONS)
-                                        .executes(ArsenalCommands::setRiftPhase)))
-                        .then(Commands.literal("return")
-                                .executes(ArsenalCommands::returnRift))
-                        .then(Commands.literal("stop")
-                                .executes(ArsenalCommands::stopRift))
-                        .then(Commands.literal("status")
-                                .executes(ArsenalCommands::riftStatus))
-                        .then(Commands.literal("prepare")
-                                .then(Commands.argument("scene", StringArgumentType.word())
-                                        .suggests(RIFT_SCENE_SUGGESTIONS)
-                                        .executes(ArsenalCommands::prepareRiftScene)))
-                        .then(Commands.literal("force-backlash")
-                                .executes(context -> forceBacklash(context, 4))
-                                .then(Commands.argument("attackers", IntegerArgumentType.integer(1, 64))
-                                        .executes(context -> forceBacklash(context,
-                                                IntegerArgumentType.getInteger(context, "attackers")))))
-                        .then(Commands.literal("claim-vessel")
-                                .executes(ArsenalCommands::claimRiftVessel)))
+                        .then(Commands.literal("status").executes(ArsenalCommands::riftStatus)))
                 .then(Commands.literal("debug")
                         .then(Commands.literal("cuboids")
                                 .executes(ArsenalCommands::showCuboidDebugPreview))
-                        .then(Commands.literal("magic")
-                                .executes(ArsenalCommands::restoreMagicCorePreview))
                         .then(Commands.literal("clear")
                                 .executes(ArsenalCommands::clearDebugPreview)))
                 .then(Commands.literal("status")
@@ -346,7 +292,6 @@ public class ArsenalCommands {
             level.setBlockAndUpdate(origin, ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get().defaultBlockState());
             DEBUG_PREVIEW_ANCHORS.put(player.getUUID(), new DebugPreviewAnchor(level.dimension(), origin));
 
-            RiftRitualRuntime.stop(player);
             PacketDistributor.sendToPlayer(player,
                     new SyncRiftDebugPreviewPacket(CUBOID_DIAGNOSTIC_RESOURCE, level.dimension(), origin));
             teleportToCuboidDebugView(player, level, origin);
@@ -378,22 +323,6 @@ public class ArsenalCommands {
         } catch (Exception e) {
             source.sendFailure(colored("Clearing cuboid diagnostic preview failed: " + e.getMessage(),
                     ChatFormatting.RED));
-            return 0;
-        }
-    }
-
-    private static int restoreMagicCorePreview(CommandContext<CommandSourceStack> context) {
-        CommandSourceStack source = context.getSource();
-        try {
-            ServerPlayer player = source.getPlayerOrException();
-            clearDebugPreviewSelection(player);
-            RiftRitualState state = RiftRitualRuntime.startDemo(player, RiftRitualRoute.MAGIC);
-            source.sendSuccess(() -> colored(
-                    "Magic core restored: " + state.route().id() + " / " + state.phase().id(),
-                    ChatFormatting.GREEN), true);
-            return 1;
-        } catch (Exception e) {
-            source.sendFailure(colored("Restoring magic core failed: " + e.getMessage(), ChatFormatting.RED));
             return 0;
         }
     }
@@ -505,149 +434,17 @@ public class ArsenalCommands {
         }
     }
 
-    private static int startRiftDemo(CommandContext<CommandSourceStack> context) {
-        CommandSourceStack source = context.getSource();
-        try {
-            ServerPlayer player = source.getPlayerOrException();
-            RiftRitualRoute route = RiftRitualRoute.fromId(StringArgumentType.getString(context, "route"));
-            clearDebugPreviewSelection(player);
-            RiftRitualState state = RiftRitualRuntime.startDemo(player, route);
-            source.sendSuccess(() -> colored(
-                    "镇守仪式已启动: " + state.route().id() + " / " + state.phase().id(),
-                    ChatFormatting.GREEN), true);
-            return 1;
-        } catch (Exception e) {
-            source.sendFailure(colored("启动镇守仪式失败: " + e.getMessage(), ChatFormatting.RED));
-            return 0;
-        }
-    }
-
-    private static int setRiftPhase(CommandContext<CommandSourceStack> context) {
-        CommandSourceStack source = context.getSource();
-        try {
-            ServerPlayer player = source.getPlayerOrException();
-            RiftRitualPhase phase = RiftRitualPhase.fromId(StringArgumentType.getString(context, "phase"));
-            RiftRitualState state = RiftRitualRuntime.setPhase(player, phase);
-            source.sendSuccess(() -> colored(
-                    "镇守仪式阶段: " + state.phase().id(),
-                    ChatFormatting.YELLOW), true);
-            return 1;
-        } catch (Exception e) {
-            source.sendFailure(colored("切换镇守仪式阶段失败: " + e.getMessage(), ChatFormatting.RED));
-            return 0;
-        }
-    }
-
-    private static int returnRift(CommandContext<CommandSourceStack> context) {
-        CommandSourceStack source = context.getSource();
-        try {
-            ServerPlayer player = source.getPlayerOrException();
-            clearDebugPreviewSelection(player);
-            RiftRitualRuntime.requestReturn(player);
-            source.sendSuccess(() -> colored("镇守仪式进入归还", ChatFormatting.AQUA), true);
-            return 1;
-        } catch (Exception e) {
-            source.sendFailure(colored("归还镇守仪式失败: " + e.getMessage(), ChatFormatting.RED));
-            return 0;
-        }
-    }
-
-    private static int stopRift(CommandContext<CommandSourceStack> context) {
-        CommandSourceStack source = context.getSource();
-        try {
-            ServerPlayer player = source.getPlayerOrException();
-            clearDebugPreviewSelection(player);
-            RiftRitualRuntime.stop(player);
-            source.sendSuccess(() -> colored("镇守仪式已停止", ChatFormatting.GRAY), true);
-            return 1;
-        } catch (Exception e) {
-            source.sendFailure(colored("停止镇守仪式失败: " + e.getMessage(), ChatFormatting.RED));
-            return 0;
-        }
-    }
-
     private static int riftStatus(CommandContext<CommandSourceStack> context) {
-        CommandSourceStack source = context.getSource();
         try {
-            ServerPlayer player = source.getPlayerOrException();
-            RiftRitualState state = RiftRitualRuntime.current(player);
-            source.sendSuccess(() -> colored("===== 镇守仪式 =====", ChatFormatting.GOLD), false);
-            source.sendSuccess(() -> statusLine("维度: ", state.dimensionKey().toString()), false);
-            source.sendSuccess(() -> statusLine("路线: ", state.route().id()), false);
-            source.sendSuccess(() -> statusLine("阶段: ", state.phase().id()), false);
-            source.sendSuccess(() -> statusLine("抽取: ", Integer.toString(Math.round(state.extractionRate() * 100))), false);
-            source.sendSuccess(() -> statusLine("容器: ", Integer.toString(Math.round(state.vesselFill() * 100))), false);
+            ServerPlayer player = context.getSource().getPlayerOrException();
+            var data = com.arsenalgraft.rift.conquest.ConquestSavedData.get(player.server);
+            var dimension = data.dimension(player.level().dimension().location());
+            context.getSource().sendSuccess(() -> Component.literal("维度征服 S" + dimension.stage()
+                    + " · 持有产权 " + dimension.heldUnits(player.getUUID())
+                    + " · 放置核心种子后在镇守终端操作"), false);
             return 1;
-        } catch (Exception e) {
-            source.sendFailure(colored("读取镇守仪式失败: " + e.getMessage(), ChatFormatting.RED));
-            return 0;
-        }
-    }
-
-    /**
-     * 调试场景搭建。场景动作能清区块/刷怪/改难度/传玩家/自动装改造,必须同时满足
-     * 权限 2 与验收开关:仅 autoshot 验收环境允许,误开属性时命令入口仍可拦截。
-     */
-    private static int prepareRiftScene(CommandContext<CommandSourceStack> context) {
-        CommandSourceStack source = context.getSource();
-        if (!RiftDebugScenes.autoShotDebugEnabled()) {
-            source.sendFailure(colored("调试场景仅在验收模式(autoshot)下可用", ChatFormatting.RED));
-            return 0;
-        }
-        try {
-            ServerPlayer player = source.getPlayerOrException();
-            String scene = StringArgumentType.getString(context, "scene");
-            switch (scene) {
-                case "mechanical" -> RiftDebugScenes.prepareMechanicalScene(player);
-                case "magic" -> RiftDebugScenes.prepareMagicCoreVisualScene(player);
-                case "backlash" -> RiftDebugScenes.prepareBacklashScene(player);
-                case "nether_backlash" -> RiftDebugScenes.prepareNetherBacklashScene(player);
-                case "host_relay" -> RiftDebugScenes.prepareHostRelayScene(player);
-                case "hybrid_stabilizer" -> RiftDebugScenes.ensurePlayerStabilizerLoadout(player);
-                default -> {
-                    source.sendFailure(colored("未知场景: " + scene, ChatFormatting.RED));
-                    return 0;
-                }
-            }
-            source.sendSuccess(() -> colored("镇守调试场景已搭建: " + scene, ChatFormatting.GREEN), true);
-            return 1;
-        } catch (Exception e) {
-            source.sendFailure(colored("搭建镇守调试场景失败: " + e.getMessage(), ChatFormatting.RED));
-            return 0;
-        }
-    }
-
-    private static int forceBacklash(CommandContext<CommandSourceStack> context, int attackers) {
-        CommandSourceStack source = context.getSource();
-        if (!RiftDebugScenes.autoShotDebugEnabled()) {
-            source.sendFailure(colored("伪造受击仅在验收模式(autoshot)下可用", ChatFormatting.RED));
-            return 0;
-        }
-        try {
-            ServerPlayer player = source.getPlayerOrException();
-            RiftRitualState state = RiftRitualRuntime.forceBacklashPulse(player, attackers);
-            source.sendSuccess(() -> colored("已伪造受击脉冲: 攻击者=" + attackers
-                    + " 阶段=" + state.phase().id(), ChatFormatting.GREEN), true);
-            return 1;
-        } catch (Exception e) {
-            source.sendFailure(colored("伪造受击失败: " + e.getMessage(), ChatFormatting.RED));
-            return 0;
-        }
-    }
-
-    private static int claimRiftVessel(CommandContext<CommandSourceStack> context) {
-        CommandSourceStack source = context.getSource();
-        if (!RiftDebugScenes.autoShotDebugEnabled()) {
-            source.sendFailure(colored("自动领取仅在验收模式(autoshot)下可用", ChatFormatting.RED));
-            return 0;
-        }
-        try {
-            ServerPlayer player = source.getPlayerOrException();
-            RiftDebugScenes.claimAutoShotVessel(player);
-            source.sendSuccess(() -> colored("已触发自动领取验收容器", ChatFormatting.GREEN), true);
-            return 1;
-        } catch (Exception e) {
-            source.sendFailure(colored("自动领取失败: " + e.getMessage(), ChatFormatting.RED));
+        } catch (Exception error) {
+            context.getSource().sendFailure(Component.literal(error.getMessage()));
             return 0;
         }
     }

@@ -51,7 +51,7 @@ public class RegenComponent extends BaseComponent {
             return;
         }
         accumulator = 0;
-        player.heal(healPerPulse);
+        player.heal(healPerPulse * com.arsenalgraft.rift.conquest.WorldPartBenefits.fixedHealing(player));
     }
 
     @Override

@@ -20,6 +20,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 public final class ClientPayloadHandlers {
+    public static void handleConquest(com.arsenalgraft.network.SyncConquestPacket packet) {
+        com.arsenalgraft.client.rift.ClientConquestState.accept(packet.snapshot());
+    }
     private ClientPayloadHandlers() {
     }
 

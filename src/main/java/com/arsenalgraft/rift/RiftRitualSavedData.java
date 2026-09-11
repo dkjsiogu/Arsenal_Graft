@@ -12,17 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * 镇守仪式的存档载体。
- *
- * <p>仪式运行时状态原先只活在一个静态 map 里,玩家登出或服务器重启就整份消失。
- * 在仪式还是命令驱动的演示时这无所谓,但它现在是要投入 graft 芯片的生存产线,
- * 而且 {@code extractionNodes} 里存着被抽空方块的原始状态——那份数据一丢,
- * RETURNING 就再也还不回地形,损伤变成永久的。
- *
- * <p>这里只负责"按玩家存一份 NBT",条目本身的字段编解码留在
- * {@link RiftRitualRuntime} 内部,因为 RuntimeEntry 是它的私有实现细节。
- */
+/** 旧仪式的迁移载体；只由 LegacyRitualMigration 归还已登记地形并创建新核心预览。 */
 public final class RiftRitualSavedData extends SavedData {
     private static final String FILE_ID = ArsenalGraft.MODID + "_rift_ritual";
     private static final String KEY_ENTRIES = "Entries";
@@ -72,6 +62,8 @@ public final class RiftRitualSavedData extends SavedData {
     public CompoundTag entry(UUID playerId) {
         return entries.get(playerId);
     }
+
+    public Map<UUID, CompoundTag> entries() { return Map.copyOf(entries); }
 
     public void put(UUID playerId, CompoundTag state) {
         entries.put(playerId, state);

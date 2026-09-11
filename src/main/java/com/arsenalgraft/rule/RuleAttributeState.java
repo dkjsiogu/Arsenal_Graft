@@ -87,6 +87,7 @@ public final class RuleAttributeState {
         if (applied == null || applied.isEmpty()) {
             return;
         }
+        float maximum = entity.getMaxHealth(), health = entity.getHealth();
         Iterator<Map.Entry<ResourceLocation, Applied>> iterator = applied.entrySet().iterator();
         while (iterator.hasNext()) {
             Applied entry = iterator.next().getValue();
@@ -101,6 +102,7 @@ public final class RuleAttributeState {
         if (applied.isEmpty()) {
             APPLIED.remove(entity.getUUID());
         }
+        com.arsenalgraft.combat.CombatSurvivalScaling.preserveHealthRatio(entity, maximum, health);
     }
 
     /** 玩家登出/重生,或宿主实体移除时调用:摘掉全部规则修饰符并忘掉记录。 */
@@ -112,12 +114,14 @@ public final class RuleAttributeState {
         if (applied == null) {
             return;
         }
+        float maximum = entity.getMaxHealth(), health = entity.getHealth();
         for (Applied entry : applied.values()) {
             AttributeInstance instance = entity.getAttribute(entry.attribute());
             if (instance != null) {
                 instance.removeModifier(entry.id());
             }
         }
+        com.arsenalgraft.combat.CombatSurvivalScaling.preserveHealthRatio(entity, maximum, health);
     }
 
     /** 实体已下线、只剩 UUID 时的兜底清理(拿不到实体就只丢记录)。 */

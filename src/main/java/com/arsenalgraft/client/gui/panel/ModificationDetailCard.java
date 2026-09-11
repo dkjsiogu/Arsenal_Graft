@@ -27,7 +27,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.function.ToIntFunction;
+import java.util.function.ToLongFunction;
 
 /**
  * 选中改造的详情卡片:一屏四行,只回答"要不要装它"。
@@ -60,8 +60,8 @@ public final class ModificationDetailCard {
                               @Nullable InstalledModification installed,
                               @Nullable PlayerModificationData data,
                               boolean creative,
-                              ToIntFunction<GraftTier> chipCount,
-                              ToIntFunction<ResourceLocation> itemCount) {
+                              ToLongFunction<GraftTier> chipCount,
+                              ToLongFunction<ResourceLocation> itemCount) {
         ArsenalScreenStyle.drawInset(g, x, y, w, h);
         if (summary == null) {
             ArsenalScreenStyle.drawEmptyState(g, font, x, y, w, h,
@@ -165,16 +165,16 @@ public final class ModificationDetailCard {
     /** 材料行:芯片 + 各项需求横排,每项按够不够单独上色。 */
     private static void drawCostLine(GuiGraphics g, Font font, int x, int y, int w,
                                      TemplateSummary summary, boolean creative,
-                                     ToIntFunction<GraftTier> chipCount,
-                                     ToIntFunction<ResourceLocation> itemCount) {
-        GraftTier required = GraftTier.requiredFor(summary.bodyProfile().stage());
+                                     ToLongFunction<GraftTier> chipCount,
+                                     ToLongFunction<ResourceLocation> itemCount) {
+        GraftTier required = GraftTier.requiredFor(summary.id(), summary.bodyProfile().stage(), 1);
         int cursor = drawCostSegment(g, font, x, y, x + w,
                 Component.translatable(required.translationKey()).getString(),
-                chipCount.applyAsInt(required), summary.chipCost(), creative);
+                chipCount.applyAsLong(required), summary.chipCost(), creative);
         for (TemplateRequirement requirement : summary.requirements()) {
             cursor = drawCostSegment(g, font, cursor, y, x + w,
                     itemName(requirement.itemId()),
-                    itemCount.applyAsInt(requirement.itemId()), requirement.count(), creative);
+                    itemCount.applyAsLong(requirement.itemId()), requirement.count(), creative);
         }
         if (!summary.hasRequiredMods()) {
             g.drawString(font, ClientTextUtil.trimToWidth(font,
@@ -185,7 +185,7 @@ public final class ModificationDetailCard {
     }
 
     private static int drawCostSegment(GuiGraphics g, Font font, int x, int y, int right,
-                                       String name, int have, int need, boolean creative) {
+                                       String name, long have, long need, boolean creative) {
         String text = ClientTextUtil.trimToWidth(font, name, 52) + " " + have + "/" + need;
         int width = font.width(text) + 6;
         if (x + width > right) {
@@ -202,9 +202,12 @@ public final class ModificationDetailCard {
 
     private static Status status(TemplateSummary summary, @Nullable InstalledModification installed,
                                  @Nullable PlayerModificationData data, boolean creative,
-                                 ToIntFunction<GraftTier> chipCount,
-                                 ToIntFunction<ResourceLocation> itemCount) {
+                                 ToLongFunction<GraftTier> chipCount,
+                                 ToLongFunction<ResourceLocation> itemCount) {
         if (installed != null) {
+            if (data != null && data.getModification(installed.getSlotId()) == null) {
+                return new Status(Component.literal("库存 Lv" + installed.getLevel()), ArsenalScreenStyle.ACCENT);
+            }
             return installed.isActive()
                     ? new Status(Component.translatable("gui.arsenalgraft.status_active"),
                             ArsenalScreenStyle.OK)
@@ -224,13 +227,13 @@ public final class ModificationDetailCard {
     }
 
     private static boolean affordable(TemplateSummary summary,
-                                      ToIntFunction<GraftTier> chipCount,
-                                      ToIntFunction<ResourceLocation> itemCount) {
-        if (chipCount.applyAsInt(GraftTier.requiredFor(summary.bodyProfile().stage())) < summary.chipCost()) {
+                                      ToLongFunction<GraftTier> chipCount,
+                                      ToLongFunction<ResourceLocation> itemCount) {
+        if (chipCount.applyAsLong(GraftTier.requiredFor(summary.id(), summary.bodyProfile().stage(), 1)) < summary.chipCost()) {
             return false;
         }
         for (TemplateRequirement requirement : summary.requirements()) {
-            if (itemCount.applyAsInt(requirement.itemId()) < requirement.count()) {
+            if (itemCount.applyAsLong(requirement.itemId()) < requirement.count()) {
                 return false;
             }
         }

@@ -177,6 +177,7 @@ public class ModificationRegistry {
 
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         InstalledModification installed = data.installModification(template);
+        if (installed != null) installed.setManufacturedBy(player.getUUID());
 
         if (installed != null && applyInstalledModification(data, installed, player)) {
             ArsenalGraft.LOGGER.info("玩家 {} 安装改造: {}", player.getName().getString(), templateId);
@@ -194,6 +195,19 @@ public class ModificationRegistry {
             com.arsenalgraft.combat.MechanicalArmWeaponCache.invalidate(serverPlayer.getUUID());
             com.arsenalgraft.network.ModificationDataSync.sync(serverPlayer, reason);
         }
+    }
+
+    /** 从工坊装回同一实例，不重新制造，也不扣原料。 */
+    public static InstalledModification equipStored(Player player, UUID id) {
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        InstalledModification installed = data.equipStored(id);
+        if (installed == null) return null;
+        if (installed.isActive() && !applyInstalledModification(data, installed, player)) {
+            data.storeManufactured(installed);
+            return null;
+        }
+        syncAfterMutation(player, "装备已有实例");
+        return installed;
     }
 
     static boolean applyInstalledModification(PlayerModificationData data, InstalledModification installed, @Nullable Player player) {
@@ -282,11 +296,11 @@ public class ModificationRegistry {
         } catch (RuntimeException e) {
             LOGGER.error("Failed uninstall rules for {}", mod.getTemplateId(), e);
         }
-        if (!data.uninstallModification(mod.getSlotId())) {
+        if (!data.stowModification(mod.getSlotId())) {
             return false;
         }
         try {
-            mod.onUninstall(player);
+            mod.onDeactivate(player);
         } catch (Exception e) {
             LOGGER.error("Failed to uninstall modification {}", mod.getTemplateId(), e);
         }

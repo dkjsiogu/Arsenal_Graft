@@ -1,19 +1,16 @@
 {
   "type": "minecraft:crafting_shaped",
   "pattern": [
-    "IAI",
+    "ICI",
     "CGC",
-    "IGI"
+    "ICI"
   ],
   "key": {
     "I": {
-      "item": "minecraft:iron_block"
-    },
-    "A": {
-      "item": "minecraft:amethyst_block"
+      "item": "minecraft:iron_ingot"
     },
     "C": {
-      "item": "minecraft:copper_block"
+      "item": "minecraft:copper_ingot"
     },
     "G": {
       "item": "arsenalgraft:graft"

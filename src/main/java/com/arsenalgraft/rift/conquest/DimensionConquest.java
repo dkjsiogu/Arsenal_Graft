@@ -1,0 +1,119 @@
+package com.arsenalgraft.rift.conquest;
+
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** 一个维度只有一份进度与产能；产权单位的身份是首次资格玩家的 UUID。 */
+public final class DimensionConquest {
+    public static final long DORMANCY_TICKS = 24L * 60 * 60 * 20;
+
+    private final ResourceLocation dimension;
+    int stage;
+    int firstClears;
+    long lastSettlement;
+    long ownershipVersion;
+    final Map<UUID, UUID> units = new LinkedHashMap<>();
+    final Map<UUID, Long> lastSeen = new LinkedHashMap<>();
+    final Set<UUID> activeOwners = new LinkedHashSet<>();
+    final Map<String, CompoundTag> losses = new LinkedHashMap<>();
+
+    public DimensionConquest(ResourceLocation dimension, long clock) {
+        this.dimension = dimension;
+        lastSettlement = clock;
+    }
+
+    public ResourceLocation dimension() { return dimension; }
+    public int stage() { return stage; }
+    public long ownershipVersion() { return ownershipVersion; }
+    public long lastSettlement() { return lastSettlement; }
+    public Map<UUID, UUID> units() { return Collections.unmodifiableMap(units); }
+    public Set<String> losses() { return Collections.unmodifiableSet(losses.keySet()); }
+    public Map<String, CompoundTag> lossRecords() { return Collections.unmodifiableMap(losses); }
+    public boolean qualified(UUID player) { return units.containsKey(player); }
+    public boolean active(UUID player) { return activeOwners.contains(player); }
+
+    public int heldUnits(UUID owner) {
+        return (int) units.values().stream().filter(owner::equals).count();
+    }
+
+    public int activeUnits() {
+        return (int) units.values().stream().filter(activeOwners::contains).count();
+    }
+
+    /** 休眠不授予他人对永久缺失的决定权。 */
+    public boolean soleOwner(UUID owner) {
+        return !units.isEmpty() && units.values().stream().allMatch(owner::equals);
+    }
+
+    Set<UUID> nextActive(long now, Set<UUID> online) {
+        Set<UUID> next = new LinkedHashSet<>();
+        for (UUID owner : units.values()) {
+            if (online.contains(owner) || now - lastSeen.getOrDefault(owner, now) < DORMANCY_TICKS) {
+                next.add(owner);
+            }
+        }
+        return next;
+    }
+
+    public CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("Dimension", dimension.toString());
+        tag.putInt("Stage", stage);
+        tag.putInt("FirstClears", firstClears);
+        tag.putLong("LastSettlement", lastSettlement);
+        tag.putLong("OwnershipVersion", ownershipVersion);
+        ListTag ownership = new ListTag();
+        units.forEach((origin, owner) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putUUID("Origin", origin);
+            entry.putUUID("Owner", owner);
+            ownership.add(entry);
+        });
+        tag.put("Units", ownership);
+        ListTag presence = new ListTag();
+        lastSeen.forEach((owner, seen) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putUUID("Owner", owner);
+            entry.putLong("LastSeen", seen);
+            entry.putBoolean("Active", activeOwners.contains(owner));
+            presence.add(entry);
+        });
+        tag.put("Presence", presence);
+        CompoundTag missing = new CompoundTag();
+        losses.forEach((id, record) -> missing.put(id, record.copy()));
+        tag.put("Losses", missing);
+        return tag;
+    }
+
+    public static DimensionConquest load(CompoundTag tag) {
+        DimensionConquest data = new DimensionConquest(ResourceLocation.parse(tag.getString("Dimension")),
+                tag.getLong("LastSettlement"));
+        data.stage = tag.getInt("Stage");
+        data.firstClears = tag.getInt("FirstClears");
+        data.ownershipVersion = tag.getLong("OwnershipVersion");
+        ListTag units = tag.getList("Units", Tag.TAG_COMPOUND);
+        for (int i = 0; i < units.size(); i++) {
+            CompoundTag unit = units.getCompound(i);
+            data.units.put(unit.getUUID("Origin"), unit.getUUID("Owner"));
+        }
+        ListTag presence = tag.getList("Presence", Tag.TAG_COMPOUND);
+        for (int i = 0; i < presence.size(); i++) {
+            CompoundTag entry = presence.getCompound(i);
+            UUID owner = entry.getUUID("Owner");
+            data.lastSeen.put(owner, entry.getLong("LastSeen"));
+            if (entry.getBoolean("Active")) data.activeOwners.add(owner);
+        }
+        CompoundTag losses = tag.getCompound("Losses");
+        losses.getAllKeys().forEach(key -> data.losses.put(key, losses.getCompound(key).copy()));
+        return data;
+    }
+}

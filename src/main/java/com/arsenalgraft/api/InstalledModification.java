@@ -54,6 +54,18 @@ public class InstalledModification {
      */
     private int level = 1;
 
+    private String worldPart = "";
+    private UUID manufacturedBy;
+
+    public String worldPart() { return worldPart; }
+    public UUID manufacturedBy() { return manufacturedBy; }
+    public void setManufacturedBy(UUID owner) { manufacturedBy = owner; }
+
+    public void bindWorldPart(String id) {
+        if (!worldPart.isEmpty()) throw new IllegalStateException("Instance already carries a world part");
+        worldPart = id;
+    }
+
     // ==================== 构造函数 ====================
 
     public InstalledModification(@Nonnull ModificationTemplate template) {
@@ -109,7 +121,7 @@ public class InstalledModification {
                                  Map.Entry<String, IModificationComponent> failed,
                                  List<Map.Entry<String, IModificationComponent>> installed) {
         try {
-            failed.getValue().onUninstall(player);
+            failed.getValue().onDeactivate(player);
         } catch (Exception rollbackError) {
             LOGGER.error("Failed to rollback component {} after install failure for modification {}",
                     failed.getKey(), templateId, rollbackError);
@@ -117,7 +129,7 @@ public class InstalledModification {
         for (int i = installed.size() - 1; i >= 0; i--) {
             Map.Entry<String, IModificationComponent> entry = installed.get(i);
             try {
-                entry.getValue().onUninstall(player);
+                entry.getValue().onDeactivate(player);
             } catch (Exception rollbackError) {
                 LOGGER.error("Failed to rollback component {} after install failure for modification {}",
                         entry.getKey(), templateId, rollbackError);
@@ -258,6 +270,8 @@ public class InstalledModification {
         tag.putLong("InstalledTime", installedTime);
         tag.putBoolean("Active", active);
         tag.putInt("Level", level);
+        tag.putString("WorldPart", worldPart);
+        if (manufacturedBy != null) tag.putUUID("ManufacturedBy", manufacturedBy);
 
         // 序列化组件
         ListTag componentList = new ListTag();
@@ -296,6 +310,8 @@ public class InstalledModification {
         installed.active = !tag.contains("Active") || tag.getBoolean("Active");
         // Level 键缺失 = 旧存档,默认 1(等级化后写入)
         installed.level = Math.max(1, tag.getInt("Level"));
+        installed.worldPart = tag.getString("WorldPart");
+        if (tag.hasUUID("ManufacturedBy")) installed.manufacturedBy = tag.getUUID("ManufacturedBy");
         if (tag.contains("SlotType")) {
             installed.slotType = SlotType.fromId(tag.getString("SlotType"));
         }

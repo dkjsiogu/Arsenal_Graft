@@ -5,12 +5,44 @@
   "chipCost": 7,
   "requirements": [
     {
-      "item": "minecraft:netherite_ingot",
-      "count": 2
+      "item": "minecraft:iron_ingot",
+      "count": 262144
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 196608
+    },
+    {
+      "item": "minecraft:coal",
+      "count": 131072
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 8192
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 2097152
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 131072
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 512
+    },
+    {
+      "item": "minecraft:diamond",
+      "count": 512
     },
     {
       "item": "minecraft:echo_shard",
-      "count": 2
+      "count": 32
     }
   ],
   "body": {
@@ -33,15 +65,30 @@
   ],
   "rules": [
     {
-      "when": { "bus": "attack", "role": "amplifier" },
+      "when": {
+        "bus": "attack",
+        "role": "amplifier"
+      },
       "if": {
         "all": [
-          { "count": { "organs_outputting": "stored_impact" }, ">=": 1 },
-          { "count": { "organs_listening": "stored_impact" }, ">=": 2 }
+          {
+            "count": {
+              "organs_outputting": "stored_impact"
+            },
+            ">=": 1
+          },
+          {
+            "count": {
+              "organs_listening": "stored_impact"
+            },
+            ">=": 2
+          }
         ]
       },
       "then": [
-        { "multiply_event": 1.5 }
+        {
+          "multiply_event": 1.5
+        }
       ]
     }
   ]

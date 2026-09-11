@@ -6,11 +6,27 @@
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 6
+      "count": 2048
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 3
+      "count": 1536
+    },
+    {
+      "item": "minecraft:coal",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 128
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 64
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 16384
     }
   ],
   "body": {

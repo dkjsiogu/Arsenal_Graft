@@ -219,7 +219,7 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
         for (JsonElement element : array) {
             JsonObject requirement = element.getAsJsonObject();
             ResourceLocation itemId = ResourceLocation.parse(requirement.get("item").getAsString());
-            int count = requirement.has("count") ? requirement.get("count").getAsInt() : 1;
+            long count = requirement.has("count") ? requirement.get("count").getAsLong() : 1;
             requirements.add(new TemplateRequirement(itemId, count));
         }
         return requirements;

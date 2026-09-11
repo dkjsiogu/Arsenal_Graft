@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 每个生产验证类配一个 50 行专属测试类的模式,样板重复且随 AutoShot 场景增长线性膨胀。
  * 新验收账本类的测试默认加在这里(见 TestGrowthPolicyTest)。</p>
  *
- * <p>合并时把"精确格式字符串镜像"断言(如 {@code summary.contains("HYBRID{RETURNING ...}")})
+ * <p>合并时把"精确格式字符串镜像"断言(如 {@code summary.contains("MECHANICAL{RETURNING ...}")})
  * 放宽为字段片段断言——hasFresh 已覆盖行为,summary 的精确格式不是契约。</p>
  */
 class RiftAutoShotValidationTest {
@@ -30,42 +30,42 @@ class RiftAutoShotValidationTest {
     @Test
     void environmentFreshCoverageRequiresPhaseCountsAndAge() {
         RiftEnvironmentVisualValidation validation = new RiftEnvironmentVisualValidation();
-        validation.record(RiftRitualRoute.VisualSide.HYBRID, RiftRitualPhase.CRITICAL,
+        validation.record(RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.CRITICAL,
                 4, 8, 0, 0, 100L);
 
-        assertTrue(validation.hasFresh(RiftRitualRoute.VisualSide.HYBRID, RiftRitualPhase.CRITICAL,
+        assertTrue(validation.hasFresh(RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.CRITICAL,
                 4, 8, 0, 0, 110L, 12));
-        assertFalse(validation.hasFresh(RiftRitualRoute.VisualSide.HYBRID, RiftRitualPhase.RETURNING,
+        assertFalse(validation.hasFresh(RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.RETURNING,
                 4, 8, 0, 0, 110L, 12));
-        assertFalse(validation.hasFresh(RiftRitualRoute.VisualSide.HYBRID, RiftRitualPhase.CRITICAL,
+        assertFalse(validation.hasFresh(RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.CRITICAL,
                 5, 8, 0, 0, 110L, 12));
-        assertFalse(validation.hasFresh(RiftRitualRoute.VisualSide.HYBRID, RiftRitualPhase.CRITICAL,
+        assertFalse(validation.hasFresh(RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.CRITICAL,
                 4, 8, 0, 0, 113L, 12));
     }
 
     @Test
     void environmentReturningCoverageTracksSeedsAndRestorationBands() {
         RiftEnvironmentVisualValidation validation = new RiftEnvironmentVisualValidation();
-        validation.record(RiftRitualRoute.VisualSide.HYBRID, RiftRitualPhase.RETURNING,
+        validation.record(RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.RETURNING,
                 0, 0, 9, 4, 200L);
 
-        assertTrue(validation.hasFresh(RiftRitualRoute.VisualSide.HYBRID, RiftRitualPhase.RETURNING,
+        assertTrue(validation.hasFresh(RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.RETURNING,
                 0, 0, 8, 3, 204L, 10));
 
         String summary = validation.summary(204L);
-        assertTrue(summary.contains("HYBRID"), "summary 应列出已记录侧");
+        assertTrue(summary.contains("MECHANICAL"), "summary 应列出已记录侧");
         assertTrue(summary.contains("seeds=9"), "summary 应含恢复种子计数");
         assertTrue(summary.contains("restore=4"), "summary 应含恢复带计数");
-        assertTrue(summary.contains("MECHANICAL=missing"), "未记录侧应标 missing");
+        assertTrue(summary.contains("MAGIC=missing"), "未记录侧应标 missing");
     }
 
     @Test
     void environmentDescriptionReportsMissingMetrics() {
         RiftEnvironmentVisualValidation validation = new RiftEnvironmentVisualValidation();
-        validation.record(RiftRitualRoute.VisualSide.BIO, RiftRitualPhase.CRITICAL,
+        validation.record(RiftRitualRoute.VisualSide.FLESH, RiftRitualPhase.CRITICAL,
                 3, 4, 0, 0, 40L);
 
-        String description = validation.describeFresh(RiftRitualRoute.VisualSide.BIO,
+        String description = validation.describeFresh(RiftRitualRoute.VisualSide.FLESH,
                 RiftRitualPhase.CRITICAL, 4, 8, 0, 0, 45L, 20);
 
         assertTrue(description.contains("tintBands=3"));
@@ -114,12 +114,12 @@ class RiftAutoShotValidationTest {
     @Test
     void extractionSummaryListsEachVisualSide() {
         RiftExtractionStageVisualValidation validation = new RiftExtractionStageVisualValidation();
-        validation.record(RiftRitualRoute.VisualSide.BIO, RiftRitualPhase.CRITICAL,
+        validation.record(RiftRitualRoute.VisualSide.FLESH, RiftRitualPhase.CRITICAL,
                 1, 2, 3, 8, 60L);
 
         String summary = validation.summary(63L);
 
-        assertTrue(summary.contains("BIO"), "summary 应列出已记录侧");
+        assertTrue(summary.contains("FLESH"), "summary 应列出已记录侧");
         assertTrue(summary.contains("marked=1"), "summary 应含各阶段计数");
         assertTrue(summary.contains("flow=8"));
         assertTrue(summary.contains("MECHANICAL=missing"), "未记录侧应标 missing");
@@ -277,7 +277,7 @@ class RiftAutoShotValidationTest {
         validation.record(RiftVisualCoverageValidation.Layer.ALTAR_IMPACT,
                 RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.CRITICAL, 10, 208L);
         validation.record(RiftVisualCoverageValidation.Layer.VESSEL,
-                RiftRitualRoute.VisualSide.BIO, RiftRitualPhase.CRITICAL, 4, 205L);
+                RiftRitualRoute.VisualSide.FLESH, RiftRitualPhase.CRITICAL, 4, 205L);
         validation.record(RiftVisualCoverageValidation.Layer.MAINTENANCE_RECONNECT,
                 RiftRitualRoute.VisualSide.MECHANICAL, RiftRitualPhase.RUNNING, 10, 209L);
 
@@ -315,15 +315,15 @@ class RiftAutoShotValidationTest {
         RiftRitualSoundValidation validation = new RiftRitualSoundValidation();
         validation.record(cue(RiftRitualSoundPlanner.Layer.AMBIENT, RiftRitualRoute.VisualSide.MECHANICAL));
         validation.record(cue(RiftRitualSoundPlanner.Layer.EXTRACTION, RiftRitualRoute.VisualSide.MAGIC));
-        validation.record(cue(RiftRitualSoundPlanner.Layer.ALTAR_HIT, RiftRitualRoute.VisualSide.BIO));
-        validation.record(cue(RiftRitualSoundPlanner.Layer.EMERGENCY_STOP, RiftRitualRoute.VisualSide.HYBRID));
+        validation.record(cue(RiftRitualSoundPlanner.Layer.ALTAR_HIT, RiftRitualRoute.VisualSide.FLESH));
+        validation.record(cue(RiftRitualSoundPlanner.Layer.EMERGENCY_STOP, RiftRitualRoute.VisualSide.MECHANICAL));
         validation.record(cue(RiftRitualSoundPlanner.Layer.CRITICAL, RiftRitualRoute.VisualSide.MECHANICAL));
         validation.record(cue(RiftRitualSoundPlanner.Layer.VESSEL_FULL, RiftRitualRoute.VisualSide.MAGIC));
 
         assertTrue(validation.hasRequiredAutoShotCoverage());
         assertEquals("none", validation.missingAutoShotCoverage());
         assertTrue(validation.summary().contains("VESSEL_FULL=1"));
-        assertTrue(validation.summary().contains("HYBRID=1"));
+        assertEquals(3, validation.sideCount(RiftRitualRoute.VisualSide.MECHANICAL));
     }
 
     // =====================================================================
@@ -371,12 +371,12 @@ class RiftAutoShotValidationTest {
 
         assertFalse(validation.hasRequiredAutoShotModifierCoverage(302L, 20, 4));
         assertTrue(validation.missingRequiredAutoShotModifierCoverage(302L, 20, 4)
-                .contains("side=BIO missing"));
+                .contains("side=FLESH missing"));
 
-        validation.record(RiftRitualRoute.VisualSide.BIO, RiftRitualPhase.CRITICAL, 4, 302L);
+        validation.record(RiftRitualRoute.VisualSide.FLESH, RiftRitualPhase.CRITICAL, 4, 302L);
         assertTrue(validation.hasRequiredAutoShotModifierCoverage(303L, 20, 4));
         assertEquals("none", validation.missingRequiredAutoShotModifierCoverage(303L, 20, 4));
-        assertTrue(validation.summary(303L).contains("BIO=CRITICAL/4"));
+        assertTrue(validation.summary(303L).contains("FLESH=CRITICAL/4"));
     }
 
     private static RiftRitualSoundPlanner.Cue cue(RiftRitualSoundPlanner.Layer layer,

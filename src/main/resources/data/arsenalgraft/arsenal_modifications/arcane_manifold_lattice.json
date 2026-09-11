@@ -4,23 +4,74 @@
   "maxInstallCount": 2,
   "chipCost": 5,
   "requirements": [
-    { "item": "minecraft:echo_shard", "count": 1 },
-    { "item": "minecraft:amethyst_block", "count": 1 }
+    {
+      "item": "minecraft:lapis_lazuli",
+      "count": 32768
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 32768
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 131072
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 8192
+    },
+    {
+      "item": "minecraft:bone",
+      "count": 32768
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 196608
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 64
+    },
+    {
+      "item": "minecraft:diamond",
+      "count": 512
+    },
+    {
+      "item": "minecraft:ghast_tear",
+      "count": 1024
+    }
   ],
   "body": {
     "route": "magic",
     "stage": "endgame",
     "role": "converter",
-    "resources": { "arcane_stability": 2 },
-    "listens": [ "arcane_pressure", "cast_request" ],
+    "resources": {
+      "arcane_stability": 2
+    },
+    "listens": [
+      "arcane_pressure",
+      "cast_request"
+    ],
     "outputs": []
   },
   "components": [],
-  "tags": [ "arcane" ],
+  "tags": [
+    "arcane"
+  ],
   "rules": [
     {
-      "when": { "bus": "cast", "role": "amplifier" },
-      "if": { "signal": "arcane_pressure", ">=": 3 },
+      "when": {
+        "bus": "cast",
+        "role": "amplifier"
+      },
+      "if": {
+        "signal": "arcane_pressure",
+        ">=": 3
+      },
       "then": [
         {
           "multiply_event": {
@@ -28,7 +79,16 @@
               "value": {
                 "add": [
                   1,
-                  { "mul": [ { "count": { "organs_outputting": "arcane_pressure" } }, 0.25 ] }
+                  {
+                    "mul": [
+                      {
+                        "count": {
+                          "organs_outputting": "arcane_pressure"
+                        }
+                      },
+                      0.25
+                    ]
+                  }
                 ]
               },
               "min": 1,

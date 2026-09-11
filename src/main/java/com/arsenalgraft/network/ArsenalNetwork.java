@@ -14,7 +14,7 @@ import java.util.Objects;
  */
 public class ArsenalNetwork {
 
-    public static final String PROTOCOL_VERSION = "2";
+    public static final String PROTOCOL_VERSION = "3";
 
     /**
      * 注册网络处理器
@@ -32,6 +32,9 @@ public class ArsenalNetwork {
         PayloadRegistrar registrar = Objects.requireNonNull(event, "payload event")
                 .registrar(ArsenalGraft.MODID)
                 .versioned(PROTOCOL_VERSION);
+
+        registrar.playToClient(SyncConquestPacket.TYPE, SyncConquestPacket.STREAM_CODEC, SyncConquestPacket::handle);
+        registrar.playToServer(ConquestActionPacket.TYPE, ConquestActionPacket.STREAM_CODEC, ConquestActionPacket::handle);
 
         // 注册同步改造数据包（服务端→客户端）
         registrar.playToClient(
@@ -133,12 +136,6 @@ public class ArsenalNetwork {
                 MagicTargetingPacket.TYPE,
                 MagicTargetingPacket.STREAM_CODEC,
                 MagicTargetingPacket::handle
-        );
-
-        registrar.playToServer(
-                RiftRitualActionPacket.TYPE,
-                RiftRitualActionPacket.STREAM_CODEC,
-                RiftRitualActionPacket::handle
         );
 
         // 宿主配置:部署点右键 → 打开终端宿主标签(服务端 → 客户端)。

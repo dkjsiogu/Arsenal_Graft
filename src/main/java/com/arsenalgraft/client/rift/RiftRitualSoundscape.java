@@ -100,8 +100,7 @@ public final class RiftRitualSoundscape {
         return switch (cue.side()) {
             case MECHANICAL -> mechanicalSound(cue.layer());
             case MAGIC -> magicSound(cue.layer());
-            case BIO -> bioSound(cue.layer());
-            case HYBRID -> hybridSound(cue.layer());
+            case FLESH -> bioSound(cue.layer());
         };
     }
 

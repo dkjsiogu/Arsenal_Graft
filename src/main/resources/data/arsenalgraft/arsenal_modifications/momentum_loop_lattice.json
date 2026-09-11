@@ -5,8 +5,44 @@
   "chipCost": 6,
   "requirements": [
     {
-      "item": "minecraft:nether_star",
-      "count": 1
+      "item": "minecraft:iron_ingot",
+      "count": 262144
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 32768
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:end_stone",
+      "count": 2097152
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 512
+    },
+    {
+      "item": "minecraft:shulker_shell",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 64
+    },
+    {
+      "item": "minecraft:dragon_breath",
+      "count": 64
     }
   ],
   "body": {
@@ -30,12 +66,27 @@
   ],
   "rules": [
     {
-      "when": { "bus": "move", "role": "amplifier" },
+      "when": {
+        "bus": "move",
+        "role": "amplifier"
+      },
       "then": [
         {
           "multiply_event": {
             "clamp": {
-              "value": { "add": [ 1, { "mul": [ { "signal": "stored_impact" }, 0.05 ] } ] },
+              "value": {
+                "add": [
+                  1,
+                  {
+                    "mul": [
+                      {
+                        "signal": "stored_impact"
+                      },
+                      0.05
+                    ]
+                  }
+                ]
+              },
               "min": 1,
               "max": 2.5
             }

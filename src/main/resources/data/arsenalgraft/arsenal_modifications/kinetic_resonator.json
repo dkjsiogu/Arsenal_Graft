@@ -5,8 +5,44 @@
   "chipCost": 6,
   "requirements": [
     {
-      "item": "minecraft:netherite_ingot",
-      "count": 2
+      "item": "minecraft:iron_ingot",
+      "count": 393216
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 294912
+    },
+    {
+      "item": "minecraft:coal",
+      "count": 196608
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 24576
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 12288
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 3145728
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 196608
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 768
+    },
+    {
+      "item": "minecraft:diamond",
+      "count": 768
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 48
     }
   ],
   "body": {

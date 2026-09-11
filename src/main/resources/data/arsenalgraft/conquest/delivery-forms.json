@@ -1,0 +1,755 @@
+{
+  "ancient_debris": {
+    "cost": {
+      "minecraft:netherite_scrap": 1
+    },
+    "count": 1
+  },
+  "nether_gold_ore": {
+    "cost": {
+      "minecraft:gold_ingot": 1
+    },
+    "count": 1
+  },
+  "nether_quartz_ore": {
+    "cost": {
+      "minecraft:quartz": 1
+    },
+    "count": 1
+  },
+  "amethyst_block": {
+    "recipes": [
+      "amethyst_block"
+    ]
+  },
+  "amethyst_cluster": {
+    "cost": {
+      "minecraft:amethyst_shard": 1
+    },
+    "count": 1
+  },
+  "chorus_plant": {
+    "cost": {
+      "minecraft:chorus_fruit": 1
+    },
+    "count": 1
+  },
+  "chorus_flower": {
+    "cost": {
+      "minecraft:chorus_fruit": 1
+    },
+    "count": 1
+  },
+  "popped_chorus_fruit": {
+    "recipes": [
+      "popped_chorus_fruit"
+    ]
+  },
+  "dried_kelp": {
+    "recipes": [
+      "dried_kelp_from_smoking",
+      "dried_kelp",
+      "dried_kelp_from_campfire_cooking",
+      "dried_kelp_from_smelting"
+    ]
+  },
+  "dried_kelp_block": {
+    "recipes": [
+      "dried_kelp_block"
+    ]
+  },
+  "wheat_seeds": {
+    "cost": {
+      "minecraft:wheat": 1
+    },
+    "count": 1
+  },
+  "melon": {
+    "recipes": [
+      "melon"
+    ]
+  },
+  "iron_ore": {
+    "cost": {
+      "minecraft:iron_ingot": 1
+    },
+    "count": 1
+  },
+  "deepslate_iron_ore": {
+    "cost": {
+      "minecraft:iron_ingot": 1
+    },
+    "count": 1
+  },
+  "iron_block": {
+    "recipes": [
+      "iron_block"
+    ]
+  },
+  "raw_iron": {
+    "recipes": [
+      "raw_iron"
+    ]
+  },
+  "raw_iron_block": {
+    "recipes": [
+      "raw_iron_block"
+    ]
+  },
+  "copper_ore": {
+    "cost": {
+      "minecraft:copper_ingot": 3
+    },
+    "count": 1
+  },
+  "deepslate_copper_ore": {
+    "cost": {
+      "minecraft:copper_ingot": 3
+    },
+    "count": 1
+  },
+  "copper_block": {
+    "recipes": [
+      "copper_block"
+    ]
+  },
+  "raw_copper": {
+    "recipes": [
+      "raw_copper"
+    ]
+  },
+  "raw_copper_block": {
+    "recipes": [
+      "raw_copper_block"
+    ]
+  },
+  "gold_ore": {
+    "cost": {
+      "minecraft:gold_ingot": 1
+    },
+    "count": 1
+  },
+  "deepslate_gold_ore": {
+    "cost": {
+      "minecraft:gold_ingot": 1
+    },
+    "count": 1
+  },
+  "gold_block": {
+    "recipes": [
+      "gold_block"
+    ]
+  },
+  "raw_gold": {
+    "recipes": [
+      "raw_gold"
+    ]
+  },
+  "raw_gold_block": {
+    "recipes": [
+      "raw_gold_block"
+    ]
+  },
+  "coal_ore": {
+    "cost": {
+      "minecraft:coal": 1
+    },
+    "count": 1
+  },
+  "deepslate_coal_ore": {
+    "cost": {
+      "minecraft:coal": 1
+    },
+    "count": 1
+  },
+  "coal_block": {
+    "recipes": [
+      "coal_block"
+    ]
+  },
+  "diamond_ore": {
+    "cost": {
+      "minecraft:diamond": 1
+    },
+    "count": 1
+  },
+  "deepslate_diamond_ore": {
+    "cost": {
+      "minecraft:diamond": 1
+    },
+    "count": 1
+  },
+  "diamond_block": {
+    "recipes": [
+      "diamond_block"
+    ]
+  },
+  "emerald_ore": {
+    "cost": {
+      "minecraft:emerald": 1
+    },
+    "count": 1
+  },
+  "deepslate_emerald_ore": {
+    "cost": {
+      "minecraft:emerald": 1
+    },
+    "count": 1
+  },
+  "emerald_block": {
+    "recipes": [
+      "emerald_block"
+    ]
+  },
+  "lapis_ore": {
+    "cost": {
+      "minecraft:lapis_lazuli": 6
+    },
+    "count": 1
+  },
+  "deepslate_lapis_ore": {
+    "cost": {
+      "minecraft:lapis_lazuli": 6
+    },
+    "count": 1
+  },
+  "lapis_block": {
+    "recipes": [
+      "lapis_block"
+    ]
+  },
+  "redstone_ore": {
+    "cost": {
+      "minecraft:redstone": 5
+    },
+    "count": 1
+  },
+  "deepslate_redstone_ore": {
+    "cost": {
+      "minecraft:redstone": 5
+    },
+    "count": 1
+  },
+  "redstone_block": {
+    "recipes": [
+      "redstone_block"
+    ]
+  },
+  "oak_wood": {
+    "recipes": [
+      "oak_wood"
+    ]
+  },
+  "oak_planks": {
+    "recipes": [
+      "oak_planks"
+    ]
+  },
+  "stripped_oak_wood": {
+    "recipes": [
+      "stripped_oak_wood"
+    ]
+  },
+  "stripped_oak_log": {
+    "cost": {
+      "minecraft:oak_log": 1
+    },
+    "count": 1
+  },
+  "spruce_wood": {
+    "recipes": [
+      "spruce_wood"
+    ]
+  },
+  "spruce_planks": {
+    "recipes": [
+      "spruce_planks"
+    ]
+  },
+  "stripped_spruce_wood": {
+    "recipes": [
+      "stripped_spruce_wood"
+    ]
+  },
+  "stripped_spruce_log": {
+    "cost": {
+      "minecraft:spruce_log": 1
+    },
+    "count": 1
+  },
+  "birch_wood": {
+    "recipes": [
+      "birch_wood"
+    ]
+  },
+  "birch_planks": {
+    "recipes": [
+      "birch_planks"
+    ]
+  },
+  "stripped_birch_wood": {
+    "recipes": [
+      "stripped_birch_wood"
+    ]
+  },
+  "stripped_birch_log": {
+    "cost": {
+      "minecraft:birch_log": 1
+    },
+    "count": 1
+  },
+  "jungle_wood": {
+    "recipes": [
+      "jungle_wood"
+    ]
+  },
+  "jungle_planks": {
+    "recipes": [
+      "jungle_planks"
+    ]
+  },
+  "stripped_jungle_wood": {
+    "recipes": [
+      "stripped_jungle_wood"
+    ]
+  },
+  "stripped_jungle_log": {
+    "cost": {
+      "minecraft:jungle_log": 1
+    },
+    "count": 1
+  },
+  "acacia_wood": {
+    "recipes": [
+      "acacia_wood"
+    ]
+  },
+  "acacia_planks": {
+    "recipes": [
+      "acacia_planks"
+    ]
+  },
+  "stripped_acacia_wood": {
+    "recipes": [
+      "stripped_acacia_wood"
+    ]
+  },
+  "stripped_acacia_log": {
+    "cost": {
+      "minecraft:acacia_log": 1
+    },
+    "count": 1
+  },
+  "dark_oak_wood": {
+    "recipes": [
+      "dark_oak_wood"
+    ]
+  },
+  "dark_oak_planks": {
+    "recipes": [
+      "dark_oak_planks"
+    ]
+  },
+  "stripped_dark_oak_wood": {
+    "recipes": [
+      "stripped_dark_oak_wood"
+    ]
+  },
+  "stripped_dark_oak_log": {
+    "cost": {
+      "minecraft:dark_oak_log": 1
+    },
+    "count": 1
+  },
+  "mangrove_wood": {
+    "recipes": [
+      "mangrove_wood"
+    ]
+  },
+  "mangrove_planks": {
+    "recipes": [
+      "mangrove_planks"
+    ]
+  },
+  "stripped_mangrove_wood": {
+    "recipes": [
+      "stripped_mangrove_wood"
+    ]
+  },
+  "stripped_mangrove_log": {
+    "cost": {
+      "minecraft:mangrove_log": 1
+    },
+    "count": 1
+  },
+  "cherry_wood": {
+    "recipes": [
+      "cherry_wood"
+    ]
+  },
+  "cherry_planks": {
+    "recipes": [
+      "cherry_planks"
+    ]
+  },
+  "stripped_cherry_wood": {
+    "recipes": [
+      "stripped_cherry_wood"
+    ]
+  },
+  "stripped_cherry_log": {
+    "cost": {
+      "minecraft:cherry_log": 1
+    },
+    "count": 1
+  },
+  "crimson_hyphae": {
+    "recipes": [
+      "crimson_hyphae"
+    ]
+  },
+  "crimson_planks": {
+    "recipes": [
+      "crimson_planks"
+    ]
+  },
+  "stripped_crimson_hyphae": {
+    "recipes": [
+      "stripped_crimson_hyphae"
+    ]
+  },
+  "stripped_crimson_stem": {
+    "cost": {
+      "minecraft:crimson_stem": 1
+    },
+    "count": 1
+  },
+  "warped_hyphae": {
+    "recipes": [
+      "warped_hyphae"
+    ]
+  },
+  "warped_planks": {
+    "recipes": [
+      "warped_planks"
+    ]
+  },
+  "stripped_warped_hyphae": {
+    "recipes": [
+      "stripped_warped_hyphae"
+    ]
+  },
+  "stripped_warped_stem": {
+    "cost": {
+      "minecraft:warped_stem": 1
+    },
+    "count": 1
+  },
+  "cooked_beef": {
+    "recipes": [
+      "cooked_beef_from_campfire_cooking",
+      "cooked_beef_from_smoking",
+      "cooked_beef"
+    ]
+  },
+  "cooked_porkchop": {
+    "recipes": [
+      "cooked_porkchop",
+      "cooked_porkchop_from_smoking",
+      "cooked_porkchop_from_campfire_cooking"
+    ]
+  },
+  "cooked_chicken": {
+    "recipes": [
+      "cooked_chicken",
+      "cooked_chicken_from_smoking",
+      "cooked_chicken_from_campfire_cooking"
+    ]
+  },
+  "cooked_mutton": {
+    "recipes": [
+      "cooked_mutton",
+      "cooked_mutton_from_campfire_cooking",
+      "cooked_mutton_from_smoking"
+    ]
+  },
+  "cooked_rabbit": {
+    "recipes": [
+      "cooked_rabbit_from_campfire_cooking",
+      "cooked_rabbit",
+      "cooked_rabbit_from_smoking"
+    ]
+  },
+  "cooked_cod": {
+    "recipes": [
+      "cooked_cod",
+      "cooked_cod_from_smoking",
+      "cooked_cod_from_campfire_cooking"
+    ]
+  },
+  "cooked_salmon": {
+    "recipes": [
+      "cooked_salmon",
+      "cooked_salmon_from_campfire_cooking",
+      "cooked_salmon_from_smoking"
+    ]
+  },
+  "exposed_cut_copper_slab": {
+    "cost": {
+      "minecraft:cut_copper_slab": 1
+    },
+    "count": 1
+  },
+  "exposed_copper_door": {
+    "cost": {
+      "minecraft:copper_door": 1
+    },
+    "count": 1
+  },
+  "oxidized_copper": {
+    "cost": {
+      "minecraft:copper_block": 1
+    },
+    "count": 1
+  },
+  "weathered_chiseled_copper": {
+    "cost": {
+      "minecraft:chiseled_copper": 1
+    },
+    "count": 1
+  },
+  "exposed_copper": {
+    "cost": {
+      "minecraft:copper_block": 1
+    },
+    "count": 1
+  },
+  "weathered_copper_door": {
+    "cost": {
+      "minecraft:copper_door": 1
+    },
+    "count": 1
+  },
+  "exposed_copper_bulb": {
+    "cost": {
+      "minecraft:copper_bulb": 1
+    },
+    "count": 1
+  },
+  "oxidized_copper_grate": {
+    "cost": {
+      "minecraft:copper_grate": 1
+    },
+    "count": 1
+  },
+  "weathered_cut_copper": {
+    "cost": {
+      "minecraft:cut_copper": 1
+    },
+    "count": 1
+  },
+  "weathered_copper_bulb": {
+    "cost": {
+      "minecraft:copper_bulb": 1
+    },
+    "count": 1
+  },
+  "oxidized_cut_copper_slab": {
+    "cost": {
+      "minecraft:cut_copper_slab": 1
+    },
+    "count": 1
+  },
+  "oxidized_chiseled_copper": {
+    "cost": {
+      "minecraft:chiseled_copper": 1
+    },
+    "count": 1
+  },
+  "oxidized_copper_bulb": {
+    "cost": {
+      "minecraft:copper_bulb": 1
+    },
+    "count": 1
+  },
+  "exposed_cut_copper_stairs": {
+    "cost": {
+      "minecraft:cut_copper_stairs": 1
+    },
+    "count": 1
+  },
+  "exposed_copper_trapdoor": {
+    "cost": {
+      "minecraft:copper_trapdoor": 1
+    },
+    "count": 1
+  },
+  "exposed_chiseled_copper": {
+    "cost": {
+      "minecraft:chiseled_copper": 1
+    },
+    "count": 1
+  },
+  "weathered_copper": {
+    "cost": {
+      "minecraft:copper_block": 1
+    },
+    "count": 1
+  },
+  "oxidized_copper_door": {
+    "cost": {
+      "minecraft:copper_door": 1
+    },
+    "count": 1
+  },
+  "oxidized_cut_copper": {
+    "cost": {
+      "minecraft:cut_copper": 1
+    },
+    "count": 1
+  },
+  "weathered_copper_grate": {
+    "cost": {
+      "minecraft:copper_grate": 1
+    },
+    "count": 1
+  },
+  "exposed_copper_grate": {
+    "cost": {
+      "minecraft:copper_grate": 1
+    },
+    "count": 1
+  },
+  "oxidized_cut_copper_stairs": {
+    "cost": {
+      "minecraft:cut_copper_stairs": 1
+    },
+    "count": 1
+  },
+  "weathered_cut_copper_slab": {
+    "cost": {
+      "minecraft:cut_copper_slab": 1
+    },
+    "count": 1
+  },
+  "exposed_cut_copper": {
+    "cost": {
+      "minecraft:cut_copper": 1
+    },
+    "count": 1
+  },
+  "weathered_copper_trapdoor": {
+    "cost": {
+      "minecraft:copper_trapdoor": 1
+    },
+    "count": 1
+  },
+  "oxidized_copper_trapdoor": {
+    "cost": {
+      "minecraft:copper_trapdoor": 1
+    },
+    "count": 1
+  },
+  "weathered_cut_copper_stairs": {
+    "cost": {
+      "minecraft:cut_copper_stairs": 1
+    },
+    "count": 1
+  },
+  "potted_allium": {
+    "cost": {
+      "minecraft:flower_pot": 1,
+      "minecraft:allium": 1
+    },
+    "count": 1,
+    "block": true
+  },
+  "potted_azure_bluet": {
+    "cost": {
+      "minecraft:flower_pot": 1,
+      "minecraft:azure_bluet": 1
+    },
+    "count": 1,
+    "block": true
+  },
+  "potted_birch_sapling": {
+    "cost": {
+      "minecraft:flower_pot": 1,
+      "minecraft:birch_sapling": 1
+    },
+    "count": 1,
+    "block": true
+  },
+  "potted_blue_orchid": {
+    "cost": {
+      "minecraft:flower_pot": 1,
+      "minecraft:blue_orchid": 1
+    },
+    "count": 1,
+    "block": true
+  },
+  "potted_cactus": {
+    "cost": {
+      "minecraft:flower_pot": 1,
+      "minecraft:cactus": 1
+    },
+    "count": 1,
+    "block": true
+  },
+  "potted_dandelion": {
+    "cost": {
+      "minecraft:flower_pot": 1,
+      "minecraft:dandelion": 1
+    },
+    "count": 1,
+    "block": true
+  },
+  "potted_dead_bush": {
+    "cost": {
+      "minecraft:flower_pot": 1,
+      "minecraft:dead_bush": 1
+    },
+    "count": 1,
+    "block": true
+  },
+  "potted_oxeye_daisy": {
+    "cost": {
+      "minecraft:flower_pot": 1,
+      "minecraft:oxeye_daisy": 1
+    },
+    "count": 1,
+    "block": true
+  },
+  "potted_poppy": {
+    "cost": {
+      "minecraft:flower_pot": 1,
+      "minecraft:poppy": 1
+    },
+    "count": 1,
+    "block": true
+  },
+  "potted_red_tulip": {
+    "cost": {
+      "minecraft:flower_pot": 1,
+      "minecraft:red_tulip": 1
+    },
+    "count": 1,
+    "block": true
+  },
+  "potted_spruce_sapling": {
+    "cost": {
+      "minecraft:flower_pot": 1,
+      "minecraft:spruce_sapling": 1
+    },
+    "count": 1,
+    "block": true
+  },
+  "potted_white_tulip": {
+    "cost": {
+      "minecraft:flower_pot": 1,
+      "minecraft:white_tulip": 1
+    },
+    "count": 1,
+    "block": true
+  }
+}

@@ -280,7 +280,7 @@ public class HostsPanel extends ArsenalPanel {
                         PacketDistributor.sendToServer(new HostModificationActionPacket(
                                 r.remove() ? HostModificationActionPacket.Action.REMOVE
                                         : HostModificationActionPacket.Action.INSTALL,
-                                host.hostId(), r.templateId()));
+                                host.hostId(), r.templateId(), java.util.UUID.randomUUID()));
                     }
                     return true;
                 }

@@ -200,8 +200,7 @@ public final class RiftRitualSoundPlanner {
         int wobble = switch (side) {
             case MECHANICAL -> 2;
             case MAGIC -> -2;
-            case BIO -> 3;
-            case HYBRID -> -3;
+            case FLESH -> 3;
         };
         return Math.max(6L, interval + (((gameTick / Math.max(1, interval)) & 1L) == 0L ? wobble : -wobble));
     }
@@ -236,8 +235,7 @@ public final class RiftRitualSoundPlanner {
         return switch (side) {
             case MECHANICAL -> 0.82F;
             case MAGIC -> 1.22F;
-            case BIO -> 0.66F;
-            case HYBRID -> 1.02F;
+            case FLESH -> 0.66F;
         };
     }
 
@@ -245,8 +243,7 @@ public final class RiftRitualSoundPlanner {
         return switch (side) {
             case MECHANICAL -> 0;
             case MAGIC -> -2;
-            case BIO -> 3;
-            case HYBRID -> -1;
+            case FLESH -> 3;
         };
     }
 

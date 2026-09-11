@@ -4,12 +4,44 @@
   "chipCost": 6,
   "requirements": [
     {
-      "item": "minecraft:nether_star",
-      "count": 1
+      "item": "minecraft:lapis_lazuli",
+      "count": 49152
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 49152
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 24576
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 196608
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 12288
+    },
+    {
+      "item": "minecraft:bone",
+      "count": 49152
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 294912
     },
     {
       "item": "minecraft:echo_shard",
-      "count": 3
+      "count": 96
+    },
+    {
+      "item": "minecraft:diamond",
+      "count": 768
+    },
+    {
+      "item": "minecraft:ghast_tear",
+      "count": 1536
     }
   ],
   "body": {
@@ -35,16 +67,34 @@
   "rules": [
     {
       "_comment": "超限判定:有真实通道、印记 >=4 且达到通道两倍(⟺ 乘区把施法强度通胀到通道容量之外)、奥压还在烧。命中后印记指数步进、通道临时翻倍、烧奥压——停手即压力耗尽,超限自然回落。",
-      "when": { "tick": "sense" },
+      "when": {
+        "tick": "sense"
+      },
       "if": {
         "all": [
-          { "signal": "spell_channel_ready", ">": 0 },
-          { "signal": "spell_signature", ">=": 4 },
+          {
+            "signal": "spell_channel_ready",
+            ">": 0
+          },
           {
             "signal": "spell_signature",
-            ">=": { "mul": [ { "signal": "spell_channel_ready" }, 2 ] }
+            ">=": 4
           },
-          { "signal": "arcane_pressure", ">=": 1 }
+          {
+            "signal": "spell_signature",
+            ">=": {
+              "mul": [
+                {
+                  "signal": "spell_channel_ready"
+                },
+                2
+              ]
+            }
+          },
+          {
+            "signal": "arcane_pressure",
+            ">=": 1
+          }
         ]
       },
       "then": [
@@ -53,7 +103,14 @@
             "signal": "spell_signature",
             "amount": {
               "clamp": {
-                "value": { "mul": [ { "signal": "spell_signature" }, 1.35 ] },
+                "value": {
+                  "mul": [
+                    {
+                      "signal": "spell_signature"
+                    },
+                    1.35
+                  ]
+                },
                 "max": 2048
               }
             },
@@ -65,7 +122,14 @@
             "signal": "spell_channel_ready",
             "amount": {
               "clamp": {
-                "value": { "mul": [ { "signal": "spell_channel_ready" }, 2 ] },
+                "value": {
+                  "mul": [
+                    {
+                      "signal": "spell_channel_ready"
+                    },
+                    2
+                  ]
+                },
                 "max": 32
               }
             },
@@ -73,7 +137,10 @@
           }
         },
         {
-          "consume_signal": { "signal": "arcane_pressure", "amount": 0.75 }
+          "consume_signal": {
+            "signal": "arcane_pressure",
+            "amount": 0.75
+          }
         }
       ]
     }

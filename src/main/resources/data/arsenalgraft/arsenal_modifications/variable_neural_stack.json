@@ -4,16 +4,36 @@
   "chipCost": 3,
   "requirements": [
     {
-      "item": "minecraft:comparator",
-      "count": 1
-    },
-    {
-      "item": "minecraft:redstone",
-      "count": 8
+      "item": "minecraft:iron_ingot",
+      "count": 36864
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 4
+      "count": 4608
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 2304
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 2304
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 2304
+    },
+    {
+      "item": "minecraft:end_stone",
+      "count": 294912
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 80
+    },
+    {
+      "item": "minecraft:shulker_shell",
+      "count": 144
     }
   ],
   "body": {

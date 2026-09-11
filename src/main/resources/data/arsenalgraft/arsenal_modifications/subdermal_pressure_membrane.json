@@ -37,8 +37,13 @@
   "rules": [
     {
       "_comment": "越疼越敏感:血量掉下来时压觉膜读得更狠,把威胁评估抬高(受伤的动物警觉性更高)。写 threat_score 是真的进黑板——索敌与宿主战斗脑都读这条线。",
-      "when": { "tick": "sense" },
-      "if": { "self": "health_ratio", "<": 0.6 },
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "self": "health_ratio",
+        "<": 0.6
+      },
       "then": [
         {
           "add_signal": {
@@ -47,7 +52,14 @@
               "clamp": {
                 "value": {
                   "mul": [
-                    { "sub": [ 1, { "self": "health_ratio" } ] },
+                    {
+                      "sub": [
+                        1,
+                        {
+                          "self": "health_ratio"
+                        }
+                      ]
+                    },
                     4
                   ]
                 },

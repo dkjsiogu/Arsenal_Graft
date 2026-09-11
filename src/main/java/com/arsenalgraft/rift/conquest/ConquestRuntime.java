@@ -1,0 +1,337 @@
+package com.arsenalgraft.rift.conquest;
+
+import com.arsenalgraft.block.ArsenalBlocks;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.network.SyncConquestPacket;
+import com.arsenalgraft.rift.RiftRitualRoute;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+/** 种核、局部挑战和建筑交通；长期进度全部保存在维度账本中。 */
+public final class ConquestRuntime {
+    private static final Map<UUID, ConquestBattle> BATTLES = new LinkedHashMap<>();
+    private static final Map<UUID, LinkedHashSet<UUID>> PARTIES = new HashMap<>();
+    private static final Map<UUID, BlockPos> SELECTED_SEEDS = new HashMap<>();
+    private static final Map<UUID, UUID> SELECTED_CORES = new HashMap<>();
+    private static final Map<UUID, Travel> TRAVEL = new HashMap<>();
+    private static final TicketType<UUID> TRAVEL_TICKET = TicketType.create("arsenalgraft_core_travel", UUID::compareTo, 60);
+
+    private ConquestRuntime() {}
+
+    public static void tick(MinecraftServer server) {
+        ConquestSavedData data = ConquestSavedData.get(server);
+        data.tick(server.getPlayerList().getPlayers().stream().map(ServerPlayer::getUUID).collect(Collectors.toSet()));
+        ConquestPvP.tick(server);
+        CoreBuilder.tick(server, data);
+        List.copyOf(BATTLES.values()).forEach(ConquestBattle::tick);
+        tickTravel(server, data.clock());
+        WorldLossRuntime.tick();
+        if (data.clock() % 20 == 0) server.getPlayerList().getPlayers().forEach(ConquestRuntime::sync);
+    }
+
+    public static void stop() {
+        BATTLES.values().forEach(battle -> battle.finish(false, "服务器保存：本次挑战结束，征服成果保留"));
+        BATTLES.clear();
+        PARTIES.clear();
+        SELECTED_SEEDS.clear();
+        SELECTED_CORES.clear();
+        TRAVEL.values().forEach(Travel::release);
+        TRAVEL.clear();
+        CoreBuilder.reset();
+        ConquestSacrifices.stop();
+    }
+
+    public static ConquestBattle battle(UUID player) {
+        return BATTLES.values().stream().filter(battle -> battle.party().contains(player) && !battle.done()).findFirst().orElse(null);
+    }
+
+    public static ConquestBattle battleForUnit(UUID unit) {
+        return BATTLES.values().stream().filter(battle -> !battle.done() && battle.unitIds().contains(unit)).findFirst().orElse(null);
+    }
+
+    public static ConquestBattle battleById(UUID id) {
+        return BATTLES.values().stream().filter(battle -> !battle.done() && battle.id().equals(id)).findFirst().orElse(null);
+    }
+
+    public static CoreRecord core(ServerPlayer player) {
+        ConquestBattle battle = battle(player.getUUID());
+        if (battle != null) return battle.core();
+        var data = ConquestSavedData.get(player.server);
+        UUID selected = SELECTED_CORES.get(player.getUUID());
+        if (selected != null) {
+            CoreRecord viewed = data.cores().stream().filter(core -> core.id().equals(selected)
+                    && core.dimension().equals(player.level().dimension().location())
+                    && core.status() != CoreRecord.Status.RETIRED
+                    && core.layout().challengeBounds().contains(player.position())).findFirst().orElse(null);
+            if (viewed != null) return viewed;
+            SELECTED_CORES.remove(player.getUUID());
+        }
+        return data.core(player.getUUID(), player.level().dimension().location());
+    }
+
+    public static void selectCore(ServerPlayer player, BlockPos pos) {
+        ConquestSavedData.get(player.server).cores().stream().filter(core -> core.dimension().equals(
+                player.level().dimension().location()) && core.placed.containsKey(pos.asLong()))
+                .findFirst().ifPresent(core -> SELECTED_CORES.put(player.getUUID(), core.id()));
+        sync(player);
+    }
+
+    public static void selectSeed(ServerPlayer player, BlockPos pos) {
+        if (player.serverLevel().getBlockState(pos).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) {
+            SELECTED_SEEDS.put(player.getUUID(), pos.immutable());
+            SELECTED_CORES.remove(player.getUUID());
+        }
+        sync(player);
+    }
+
+    private static BlockPos seed(ServerPlayer player) {
+        BlockPos selected = SELECTED_SEEDS.get(player.getUUID());
+        if (selected != null && selected.distSqr(player.blockPosition()) <= 32 * 32
+                && player.serverLevel().getBlockState(selected).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) return selected;
+        for (BlockPos pos : BlockPos.betweenClosed(player.blockPosition().offset(-12, -6, -12),
+                player.blockPosition().offset(12, 6, 12))) {
+            if (player.serverLevel().getBlockState(pos).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) return pos.immutable();
+        }
+        return null;
+    }
+
+    public static void preview(ServerPlayer player, RiftRitualRoute route) {
+        if (battle(player.getUUID()) != null) { tell(player, "挑战进行中，结束后可重塑或迁址"); return; }
+        BlockPos seed = seed(player);
+        if (seed == null) { tell(player, "先放置种核，再右键选址"); return; }
+        ConquestSavedData data = ConquestSavedData.get(player.server);
+        var dimension = player.level().dimension().location();
+        int stage = Math.max(1, data.dimension(dimension).stage());
+        CoreLayout layout = new CoreLayout(CoreLayout.align(seed), route, stage,
+                player.level().dimension().equals(net.minecraft.world.level.Level.NETHER), 0);
+        CoreRecord core = data.core(player.getUUID(), dimension);
+        if (core == null) {
+            core = new CoreRecord(player.getUUID(), dimension, seed, layout);
+            data.addCore(core);
+        } else {
+            CoreBuilder.restart(core);
+            core.preview(layout, seed);
+        }
+        SELECTED_CORES.put(player.getUUID(), core.id());
+        data.setDirty();
+        sync(player);
+    }
+
+    public static void adjustPreview(ServerPlayer player, int height, boolean rotate) {
+        CoreRecord core = owned(player);
+        if (core == null || battle(player.getUUID()) != null) return;
+        CoreLayout old = core.requested();
+        core.preview(new CoreLayout(old.center().offset(0, height, 0), old.route(), old.stage(), old.lowCeiling(),
+                old.rotation() + (rotate ? 1 : 0)), core.seed());
+        CoreBuilder.restart(core);
+        ConquestSavedData.get(player.server).setDirty();
+        sync(player);
+    }
+
+    public static void build(ServerPlayer player) {
+        CoreRecord core = owned(player);
+        if (core == null || battle(player.getUUID()) != null) return;
+        CoreBuilder.restart(core);
+        core.begin();
+        ConquestSavedData.get(player.server).setDirty();
+        tell(player, "正在检查完整占用空间；确认无阻挡后自动展开，首胜奖励不会用于施工");
+        sync(player);
+    }
+
+    public static void dismantle(ServerPlayer player) {
+        CoreRecord core = owned(player);
+        if (core == null || battle(player.getUUID()) != null) return;
+        CoreBuilder.restart(core);
+        core.dismantle();
+        ConquestSavedData.get(player.server).setDirty();
+    }
+
+    private static CoreRecord owned(ServerPlayer player) {
+        CoreRecord core = core(player);
+        return core != null && core.owner().equals(player.getUUID()) ? core : null;
+    }
+
+    public static void join(ServerPlayer player, UUID leader) {
+        if (battle(player.getUUID()) != null || battle(leader) != null) return;
+        ServerPlayer owner = player.server.getPlayerList().getPlayer(leader);
+        if (owner == null || owner.serverLevel() != player.serverLevel()) return;
+        CoreRecord core = owned(owner);
+        if (core == null || !core.layout().challengeBounds().contains(player.position())) return;
+        LinkedHashSet<UUID> team = PARTIES.computeIfAbsent(leader, ignored -> new LinkedHashSet<>(List.of(leader)));
+        if (team.size() >= 4) { tell(player, "一场镇守最多四人"); return; }
+        PARTIES.values().forEach(other -> { if (other != team) other.remove(player.getUUID()); });
+        team.add(player.getUUID());
+        tell(player, "已加入 " + owner.getName().getString() + " 的下一场镇守");
+        sync(player);
+        sync(owner);
+    }
+
+    public static void leave(ServerPlayer player) {
+        PARTIES.values().forEach(team -> team.remove(player.getUUID()));
+        sync(player);
+    }
+
+    public static void challenge(ServerPlayer player, int requestedStage) {
+        CoreRecord core = owned(player);
+        if (core == null || !core.ready()) { tell(player, "核心展开完成后才能镇守"); return; }
+        if (battle(player.getUUID()) != null) return;
+        if (!core.layout().challengeBounds().contains(player.position())) { tell(player, "请进入核心的镇守区域"); return; }
+        var data = ConquestSavedData.get(player.server);
+        var dimension = data.dimension(core.dimension());
+        int stage = requestedStage > 0 ? requestedStage
+                : dimension.qualified(player.getUUID()) ? Math.min(6, dimension.stage() + 1) : 1;
+        if (stage < 1 || stage > 6 || stage > dimension.stage() + 1) return;
+        List<UUID> party = new ArrayList<>(PARTIES.getOrDefault(player.getUUID(), new LinkedHashSet<>(List.of(player.getUUID()))));
+        if (!party.contains(player.getUUID())) party.addFirst(player.getUUID());
+        party.removeIf(id -> {
+            ServerPlayer member = player.server.getPlayerList().getPlayer(id);
+            return member == null || !member.isAlive() || member.serverLevel() != player.serverLevel()
+                    || !core.layout().challengeBounds().contains(member.position()) || battle(id) != null;
+        });
+        if (stage > 1 && party.stream().anyMatch(id -> !dimension.qualified(id))) {
+            tell(player, "队伍成员先完成一次 S1 资格战；资格重放不会重复发首胜奖");
+            return;
+        }
+        ConquestBattle battle = new ConquestBattle(core, player.serverLevel(), stage, party);
+        BATTLES.put(core.id(), battle);
+        party.stream().map(player.server.getPlayerList()::getPlayer).forEach(ConquestRuntime::sync);
+    }
+
+    public static void abort(ServerPlayer player) {
+        ConquestBattle battle = battle(player.getUUID());
+        if (battle != null && battle.core().owner().equals(player.getUUID())) battle.finish(false, "已结束本次挑战，已获产能保留");
+        sync(player);
+    }
+
+    public static void travel(ServerPlayer player, int destination) {
+        CoreRecord core = core(player);
+        if (core == null || !core.ready() || destination < 0 || destination > 4 || TRAVEL.containsKey(player.getUUID())) return;
+        boolean nearNode = false;
+        for (int node = 0; node <= 4; node++) {
+            if (core.layout().arrival(node).distanceToSqr(player.position()) <= 36) nearNode = true;
+        }
+        if (!nearNode) { tell(player, "靠近中枢或前线通行节点后可使用核心交通"); return; }
+        BlockPos pos = core.layout().node(destination);
+        player.serverLevel().getChunkSource().addRegionTicket(TRAVEL_TICKET, new ChunkPos(pos), 1, player.getUUID());
+        TRAVEL.put(player.getUUID(), new Travel(core, player.serverLevel(), destination,
+                ConquestSavedData.get(player.server).clock() + ConquestCombat.TRAVEL_TICKS, player.getUUID()));
+        tell(player, "通行将在 2 秒后抵达；战斗状态持续");
+    }
+
+    private static void tickTravel(MinecraftServer server, long now) {
+        var iterator = TRAVEL.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            Travel travel = entry.getValue();
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            if (player == null || !player.isAlive() || player.serverLevel() != travel.level
+                    || !travel.core.layout().challengeBounds().contains(player.position())) {
+                travel.release();
+                iterator.remove();
+                continue;
+            }
+            if (now < travel.arrival) continue;
+            BlockPos pos = travel.core.layout().node(travel.node);
+            if (!travel.level.hasChunkAt(pos)) continue;
+            if (travel.level.getBlockState(pos).isAir() && travel.level.getBlockState(pos.above()).isAir()) {
+                Vec3 at = travel.core.layout().arrival(travel.node);
+                player.teleportTo(travel.level, at.x, at.y, at.z, player.getYRot(), player.getXRot());
+            } else tell(player, "目的节点被阻挡，通行取消");
+            travel.release();
+            iterator.remove();
+        }
+    }
+
+    public static void sync(ServerPlayer player) {
+        if (player == null) return;
+        ConquestSavedData data = ConquestSavedData.get(player.server);
+        data.settleAll();
+        CompoundTag snapshot = new CompoundTag();
+        snapshot.putLong("Clock", data.clock());
+        snapshot.putInt("CleanupChunks", WorldLossRuntime.queuedChunks());
+        snapshot.putString("World", player.server.getWorldData().getLevelName());
+        snapshot.putString("Dimension", player.level().dimension().location().toString());
+        CompoundTag stock = new CompoundTag();
+        data.account(player.getUUID()).balances().forEach((id, balance) -> stock.putLong(id.toString(), balance.whole()));
+        snapshot.put("Stock", stock);
+        ListTag modes = new ListTag();
+        data.livingModes(player.getUUID()).forEach(mode -> modes.add(net.minecraft.nbt.StringTag.valueOf(mode)));
+        snapshot.put("LivingModes", modes);
+        CompoundTag offers = new CompoundTag();
+        var modifications = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        java.util.stream.Stream.concat(modifications.getAllModifications().stream(), modifications.getStoredModifications().stream())
+                .forEach(mod -> {
+                    var template = mod.getTemplate();
+                    if (template == null) return;
+                    int next = mod.getLevel() + 1;
+                    CompoundTag offer = new CompoundTag();
+                    offer.putInt("Level", next);
+                    offer.putBoolean("Available", next <= template.getLevelable().maxLevel());
+                    offer.putString("Chip", "arsenalgraft:" + com.arsenalgraft.api.GraftTier.requiredFor(template, next).itemName());
+                    offer.putLong("Chips", template.getLevelable().upgradeChipCost(template.getChipCost(), next));
+                    CompoundTag costs = new CompoundTag();
+                    template.getLevelable().requirementsFor(next).forEach(cost -> costs.putLong(cost.itemId().toString(), cost.count()));
+                    offer.put("Costs", costs);
+                    offers.put(mod.getId(), offer);
+                });
+        snapshot.put("UpgradeOffers", offers);
+        snapshot.put("Sacrifices", ConquestSacrifices.snapshot(player));
+        ListTag dimensions = new ListTag();
+        data.dimensions().forEach(dimension -> dimensions.add(dimension.save()));
+        snapshot.put("Dimensions", dimensions);
+        CoreRecord core = core(player);
+        if (core != null) snapshot.put("Core", core.save(false));
+        ListTag nearby = new ListTag();
+        data.cores().stream().filter(other -> other.dimension().equals(player.level().dimension().location())
+                && other.placedCount() > 0 && other.layout().center().distSqr(player.blockPosition()) < 512 * 512)
+                .limit(12).forEach(other -> nearby.add(other.save(false)));
+        snapshot.put("NearbyCores", nearby);
+        ConquestBattle battle = battle(player.getUUID());
+        if (battle == null && core != null) battle = BATTLES.get(core.id());
+        if (battle != null) snapshot.put("Battle", battle.snapshot());
+        ListTag teammates = new ListTag();
+        PARTIES.getOrDefault(player.getUUID(), new LinkedHashSet<>(List.of(player.getUUID()))).forEach(id -> {
+            ServerPlayer member = player.server.getPlayerList().getPlayer(id);
+            CompoundTag row = new CompoundTag();
+            row.putUUID("Id", id);
+            row.putString("Name", member == null ? id.toString() : member.getName().getString());
+            teammates.add(row);
+        });
+        snapshot.put("Party", teammates);
+        ListTag players = new ListTag();
+        player.server.getPlayerList().getPlayers().forEach(member -> {
+            CompoundTag row = new CompoundTag(); row.putUUID("Id", member.getUUID());
+            row.putString("Name", member.getName().getString()); players.add(row);
+        });
+        snapshot.put("Players", players);
+        snapshot.putBoolean("PvP", player.server.isPvpAllowed());
+        PacketDistributor.sendToPlayer(player, new SyncConquestPacket(snapshot));
+    }
+
+    public static void tell(ServerPlayer player, String message) { player.sendSystemMessage(Component.literal(message)); }
+
+    private record Travel(CoreRecord core, ServerLevel level, int node, long arrival, UUID player) {
+        void release() { level.getChunkSource().removeRegionTicket(TRAVEL_TICKET, new ChunkPos(core.layout().node(node)), 1, player); }
+    }
+}

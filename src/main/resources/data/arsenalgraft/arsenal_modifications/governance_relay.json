@@ -5,12 +5,44 @@
   "chipCost": 6,
   "requirements": [
     {
-      "item": "minecraft:netherite_ingot",
-      "count": 1
+      "item": "minecraft:iron_ingot",
+      "count": 262144
     },
     {
-      "item": "minecraft:sculk_catalyst",
-      "count": 1
+      "item": "minecraft:amethyst_shard",
+      "count": 32768
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 16384
+    },
+    {
+      "item": "minecraft:end_stone",
+      "count": 2097152
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 512
+    },
+    {
+      "item": "minecraft:shulker_shell",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 64
+    },
+    {
+      "item": "minecraft:dragon_breath",
+      "count": 64
     }
   ],
   "body": {
@@ -55,9 +87,21 @@
                     "mul": [
                       {
                         "add": [
-                          { "count": { "organs_outputting": "cooling" } },
-                          { "count": { "organs_outputting": "suppression" } },
-                          { "count": { "organs_outputting": "stabilizing" } }
+                          {
+                            "count": {
+                              "organs_outputting": "cooling"
+                            }
+                          },
+                          {
+                            "count": {
+                              "organs_outputting": "suppression"
+                            }
+                          },
+                          {
+                            "count": {
+                              "organs_outputting": "stabilizing"
+                            }
+                          }
                         ]
                       },
                       0.08

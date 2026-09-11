@@ -5,12 +5,28 @@
   "chipCost": 3,
   "requirements": [
     {
-      "item": "minecraft:blaze_powder",
-      "count": 4
+      "item": "minecraft:bone",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:rotten_flesh",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 512
+    },
+    {
+      "item": "minecraft:string",
+      "count": 512
+    },
+    {
+      "item": "minecraft:beef",
+      "count": 1024
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 2
+      "count": 512
     }
   ],
   "body": {
@@ -33,10 +49,21 @@
   ],
   "rules": [
     {
-      "when": { "bus": "attack", "role": "modifier" },
-      "if": { "signal": { "id": "heat", "excludeSource": "body_load" }, ">": 0 },
+      "when": {
+        "bus": "attack",
+        "role": "modifier"
+      },
+      "if": {
+        "signal": {
+          "id": "heat",
+          "excludeSource": "body_load"
+        },
+        ">": 0
+      },
       "then": [
-        { "add_bonus": 2.0 }
+        {
+          "add_bonus": 2.0
+        }
       ]
     }
   ]

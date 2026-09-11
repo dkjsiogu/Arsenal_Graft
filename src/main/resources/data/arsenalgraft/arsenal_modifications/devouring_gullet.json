@@ -5,16 +5,28 @@
   "chipCost": 3,
   "requirements": [
     {
+      "item": "minecraft:bone",
+      "count": 1024
+    },
+    {
       "item": "minecraft:rotten_flesh",
-      "count": 6
+      "count": 1024
     },
     {
-      "item": "minecraft:slime_ball",
-      "count": 2
+      "item": "minecraft:leather",
+      "count": 512
     },
     {
-      "item": "minecraft:redstone",
-      "count": 2
+      "item": "minecraft:string",
+      "count": 512
+    },
+    {
+      "item": "minecraft:beef",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 512
     }
   ],
   "body": {
@@ -40,11 +52,23 @@
   "rules": [
     {
       "_comment": "消化:攒够 10 点才开始代谢,每 tick 烧 6 点回 2 点血。biomass 是 DECAYING_STATE,不消化的部分会自然散掉——吞完就该趁热用。",
-      "when": { "tick": "sense" },
-      "if": { "signal": "biomass", ">=": 10 },
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "signal": "biomass",
+        ">=": 10
+      },
       "then": [
-        { "consume_signal": { "signal": "biomass", "amount": 6 } },
-        { "heal": 2 }
+        {
+          "consume_signal": {
+            "signal": "biomass",
+            "amount": 6
+          }
+        },
+        {
+          "heal": 2
+        }
       ]
     }
   ]

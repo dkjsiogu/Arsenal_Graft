@@ -5,12 +5,36 @@
   "chipCost": 4,
   "requirements": [
     {
-      "item": "minecraft:nether_wart",
-      "count": 4
+      "item": "minecraft:bone",
+      "count": 12288
     },
     {
-      "item": "minecraft:bone",
-      "count": 6
+      "item": "minecraft:rotten_flesh",
+      "count": 12288
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 6144
+    },
+    {
+      "item": "minecraft:string",
+      "count": 6144
+    },
+    {
+      "item": "minecraft:beef",
+      "count": 12288
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 6144
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 1536
+    },
+    {
+      "item": "minecraft:magma_cream",
+      "count": 1536
     }
   ],
   "body": {

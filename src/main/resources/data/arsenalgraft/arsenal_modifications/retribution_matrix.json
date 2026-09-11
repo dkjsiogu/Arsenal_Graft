@@ -5,12 +5,36 @@
   "chipCost": 4,
   "requirements": [
     {
-      "item": "minecraft:diamond",
-      "count": 2
+      "item": "minecraft:lapis_lazuli",
+      "count": 3072
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 3072
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 1536
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 12288
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 768
+    },
+    {
+      "item": "minecraft:bone",
+      "count": 3072
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 18432
     },
     {
       "item": "minecraft:echo_shard",
-      "count": 2
+      "count": 6
     }
   ],
   "body": {
@@ -70,7 +94,14 @@
             "radius": 6,
             "amount": {
               "clamp": {
-                "value": { "mul": [ { "signal": "grudge" }, 0.4 ] },
+                "value": {
+                  "mul": [
+                    {
+                      "signal": "grudge"
+                    },
+                    0.4
+                  ]
+                },
                 "min": 4,
                 "max": 40
               }

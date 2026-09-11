@@ -81,6 +81,7 @@ public class ClientEventHandler {
         SpellBridge.invalidateCaches();
         VoidAspectTargetingState.clear();
         ClientRiftRitualState.clear();
+        com.arsenalgraft.client.rift.ClientConquestState.clear();
         RiftRitualSoundscape.reset();
         VoidAspectLayer.invalidateCache();
         MechanicalArmInertia.clearAll();

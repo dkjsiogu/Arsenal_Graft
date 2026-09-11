@@ -205,7 +205,7 @@ public final class RiftHostVisuals {
         float alpha = 0.28F + pulse * 0.34F;
         Vec3 pad = Vec3.atCenterOf(altar.west(2).south(2)).add(0.0D, 0.42D, 0.0D);
         Vec3 midpoint = pad.add(chest).scale(0.5D).add(0.0D, 0.78D, 0.0D);
-        int repair = RiftRitualRoute.SURVIVAL.primaryColor();
+        int repair = RiftRitualRoute.FLESH.primaryColor();
         drawPipe(matrix, consumer, pad, midpoint, repair, alpha, 0.022F);
         drawPipe(matrix, consumer, midpoint, chest, LINK_CORE, alpha * 0.84F, 0.020F);
         drawSpark(matrix, consumer, midpoint, repair, alpha, 0.080F + 0.030F * (float) Math.sin(ticks * 0.1F));

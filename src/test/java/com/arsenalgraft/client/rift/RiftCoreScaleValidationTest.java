@@ -37,12 +37,12 @@ class RiftCoreScaleValidationTest {
     @Test
     void acceptsLayeredEffectCompleteCore() {
         RiftCoreScaleValidation validation = new RiftCoreScaleValidation();
-        record(validation, RiftRitualRoute.VisualSide.BIO, RiftRitualPhase.RUNNING,
+        record(validation, RiftRitualRoute.VisualSide.FLESH, RiftRitualPhase.RUNNING,
                 4.7F, 4.5F, 3.4F, layers(), 3, 0.48F, 8, 0.18F, 300L);
 
-        assertTrue(validation.hasFresh(RiftRitualRoute.VisualSide.BIO,
+        assertTrue(validation.hasFresh(RiftRitualRoute.VisualSide.FLESH,
                 RiftRitualPhase.RUNNING, 319L, 20));
-        assertFalse(validation.hasFresh(RiftRitualRoute.VisualSide.BIO,
+        assertFalse(validation.hasFresh(RiftRitualRoute.VisualSide.FLESH,
                 RiftRitualPhase.RUNNING, 321L, 20));
     }
 
@@ -57,15 +57,10 @@ class RiftCoreScaleValidationTest {
                 RiftRitualPhase.RUNNING, 9.2F, 9.2F, 9.2F, layers(), features(), 4,
                 0.40F, 8, 0.12F, groups(), materials(), textures(),
                 detailRatio(), rotatedRatio(), glowRatio(), dominantTextureRatio(), 400L);
-        RiftCoreScaleValidation.recordGlobal(RiftRitualRoute.VisualSide.BIO,
+        RiftCoreScaleValidation.recordGlobal(RiftRitualRoute.VisualSide.FLESH,
                 RiftRitualPhase.RUNNING, 9.2F, 9.2F, 9.2F, layers(), features(), 5,
                 0.50F, 8, 0.20F, groups(), materials(), textures(),
                 detailRatio(), rotatedRatio(), glowRatio(), dominantTextureRatio(), 400L);
-        RiftCoreScaleValidation.recordGlobal(RiftRitualRoute.VisualSide.HYBRID,
-                RiftRitualPhase.RUNNING, 9.2F, 9.2F, 9.2F, layers(), features(), 6,
-                0.42F, 6, 0.22F, groups(), materials(), textures(),
-                detailRatio(), rotatedRatio(), glowRatio(), dominantTextureRatio(), 400L);
-
         assertThrows(IllegalStateException.class,
                 () -> RiftCoreScaleValidation.requireDistinctGlobalSilhouettes(401L, 20));
     }

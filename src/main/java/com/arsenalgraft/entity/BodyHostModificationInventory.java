@@ -46,6 +46,15 @@ public final class BodyHostModificationInventory implements INBTSerializable<Com
         return hostProfile.accepts(template.getSlotType());
     }
 
+    public InstalledModification installExisting(InstalledModification mod) {
+        return mod.getTemplate() != null && canInstall(mod.getTemplate()) ? data.installExisting(mod) : null;
+    }
+
+    public InstalledModification detach(java.util.UUID id) {
+        InstalledModification mod = data.getModification(id);
+        return mod != null && data.uninstallModification(id) ? mod : null;
+    }
+
     /**
      * 按槽位 ID 移除一个已装改造。宿主也执行组件的 {@code onUninstall} 副作用
      * (如 inventory 组件把物品吐回世界),否则带储物/法术书仓的改造被拆时物品静默丢失。
@@ -85,7 +94,7 @@ public final class BodyHostModificationInventory implements INBTSerializable<Com
 
     @Nonnull
     public BodyHostProfile hostProfile() {
-        return hostProfile;
+        return com.arsenalgraft.rift.conquest.WorldPartBenefits.capacity(hostProfile, getAllModifications());
     }
 
     @Nonnull
@@ -100,12 +109,12 @@ public final class BodyHostModificationInventory implements INBTSerializable<Com
 
     @Nonnull
     public BodyLoadSnapshot loadSnapshot() {
-        return BodyLoadAnalyzer.summarize(activeProfiles(), hostProfile);
+        return BodyLoadAnalyzer.summarize(activeProfiles(), hostProfile());
     }
 
     @Nonnull
     public BodySignalNetwork refreshLoadSignals(@Nonnull BodySignalNetwork network) {
-        return PlayerBodySignalRuntime.refreshInstalledLoad(network, activeProfiles(), hostProfile);
+        return PlayerBodySignalRuntime.refreshInstalledLoad(network, activeProfiles(), hostProfile());
     }
 
     @Override

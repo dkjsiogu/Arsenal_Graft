@@ -4,16 +4,44 @@
   "chipCost": 6,
   "requirements": [
     {
-      "item": "minecraft:nether_star",
-      "count": 1
+      "item": "minecraft:iron_ingot",
+      "count": 524288
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 65536
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 32768
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 32768
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 32768
+    },
+    {
+      "item": "minecraft:end_stone",
+      "count": 4194304
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 1024
+    },
+    {
+      "item": "minecraft:shulker_shell",
+      "count": 2048
     },
     {
       "item": "minecraft:echo_shard",
-      "count": 2
+      "count": 128
     },
     {
-      "item": "minecraft:netherite_ingot",
-      "count": 1
+      "item": "minecraft:dragon_breath",
+      "count": 128
     }
   ],
   "body": {

@@ -47,6 +47,9 @@ public class WorkshopPanel extends ArsenalPanel {
     private Button installBtn;
     private Button toggleBtn;
     private Button uninstallBtn;
+    private Button manufactureBtn;
+    private Button upgradeBtn;
+    private Button instanceBtn;
 
     public WorkshopPanel(ArsenalTerminalScreen screen) {
         super(screen);
@@ -66,6 +69,12 @@ public class WorkshopPanel extends ArsenalPanel {
         uninstallBtn = screen.addWidget(ArsenalButton.of(rightX + (btnW + 4) * 2, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.uninstall"), b -> uninstallSelected(),
                 ArsenalScreenStyle.DANGER));
+        manufactureBtn = screen.addWidget(ArsenalButton.of(x, screen.footerY(), 76, 18,
+                Component.literal("制造新件"), b -> review(false)));
+        upgradeBtn = screen.addWidget(ArsenalButton.of(x + 80, screen.footerY(), 72, 18,
+                Component.literal("升级此件"), b -> review(true)));
+        instanceBtn = screen.addWidget(ArsenalButton.of(x + 156, screen.footerY(), 76, 18,
+                Component.literal("切换已有件"), b -> cycleInstance()));
         updateButtons();
     }
 
@@ -124,21 +133,22 @@ public class WorkshopPanel extends ArsenalPanel {
     private void updateButtons() {
         InstalledModification installed = selectedInstalled();
         TemplateSummary template = selectedTemplate();
-        boolean hasInstalled = installed != null;
+        boolean hasOwned = installed != null;
+        boolean hasInstalled = hasOwned && equipped(installed);
         boolean hasTemplate = template != null;
         Minecraft mc = Minecraft.getInstance();
         boolean creative = mc.player != null && mc.player.isCreative();
         boolean canInstall = hasTemplate
                 && template.hasRequiredMods()
                 && (creative || hasItemRequirements(template))
-                && (creative || usableChips(GraftTier.requiredFor(template.bodyProfile().stage()))
+                && (creative || usableChips(GraftTier.requiredFor(template.id(), template.bodyProfile().stage(), 1))
                         >= template.chipCost());
 
         installBtn.visible = hasTemplate || hasInstalled;
-        installBtn.active = canInstall || (hasInstalled && ModificationComponentMenu.hasConfigurableComponent(installed));
+        installBtn.active = hasOwned && !hasInstalled || canInstall || (hasInstalled && ModificationComponentMenu.hasConfigurableComponent(installed));
         installBtn.setMessage(hasInstalled && ModificationComponentMenu.hasConfigurableComponent(installed)
                 ? Component.translatable("gui.arsenalgraft.configure")
-                : Component.translatable("gui.arsenalgraft.install"));
+                : Component.literal(hasOwned && !hasInstalled ? "免费装备" : "制造"));
         toggleBtn.visible = hasInstalled;
         toggleBtn.active = hasInstalled;
         if (hasInstalled) {
@@ -147,11 +157,19 @@ public class WorkshopPanel extends ArsenalPanel {
         }
         uninstallBtn.visible = hasInstalled;
         uninstallBtn.active = hasInstalled;
+        manufactureBtn.active = hasTemplate;
+        upgradeBtn.active = hasOwned && com.arsenalgraft.client.rift.ClientConquestState.snapshot()
+                .getCompound("UpgradeOffers").getCompound(installed.getId()).getBoolean("Available");
+        instanceBtn.active = hasTemplate && ownedInstances(template.id()).size() > 1;
     }
 
     private void primaryAction() {
         InstalledModification installed = selectedInstalled();
         if (installed != null) {
+            if (!equipped(installed)) {
+                PacketDistributor.sendToServer(ModificationActionPacket.equip(installed.getId()));
+                return;
+            }
             if (ModificationComponentMenu.hasConfigurableComponent(installed)) {
                 PacketDistributor.sendToServer(new OpenModificationConfigPacket(installed.getId()));
             }
@@ -159,7 +177,7 @@ public class WorkshopPanel extends ArsenalPanel {
         }
         TemplateSummary template = selectedTemplate();
         if (template != null) {
-            PacketDistributor.sendToServer(ModificationActionPacket.install(template.id()));
+            review(false);
         }
     }
 
@@ -204,7 +222,7 @@ public class WorkshopPanel extends ArsenalPanel {
      */
     private void select(ResourceLocation templateId) {
         selectedTemplateId = templateId;
-        InstalledModification installed = installedFor(templateId);
+        InstalledModification installed = ownedInstances(templateId).stream().findFirst().orElse(null);
         selectedInstalledId = installed == null ? null : installed.getId();
     }
 
@@ -246,20 +264,51 @@ public class WorkshopPanel extends ArsenalPanel {
 
     @Nullable
     private InstalledModification selectedInstalled() {
-        if (selectedInstalledId == null) {
-            return null;
-        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             return null;
         }
         PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        for (InstalledModification mod : data.getAllModifications()) {
+        if (selectedInstalledId == null && selectedTemplateId != null) {
+            var first = ownedInstances(selectedTemplateId).stream().findFirst().orElse(null);
+            if (first != null) selectedInstalledId = first.getId();
+        }
+        for (InstalledModification mod : ownedInstances(selectedTemplateId)) {
             if (mod.getId().equals(selectedInstalledId)) {
                 return mod;
             }
         }
         return null;
+    }
+
+    private boolean equipped(InstalledModification mod) {
+        var player = Minecraft.getInstance().player;
+        return player != null && player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getModification(mod.getSlotId()) != null;
+    }
+
+    private List<InstalledModification> ownedInstances(ResourceLocation template) {
+        var player = Minecraft.getInstance().player;
+        if (player == null || template == null) return List.of();
+        var data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        return java.util.stream.Stream.concat(data.getAllModifications().stream(), data.getStoredModifications().stream())
+                .filter(mod -> mod.getTemplateId().equals(template)).sorted(java.util.Comparator
+                        .comparing((InstalledModification mod) -> !equipped(mod)).thenComparing(InstalledModification::getId)).toList();
+    }
+
+    private void cycleInstance() {
+        List<InstalledModification> instances = ownedInstances(selectedTemplateId);
+        if (instances.isEmpty()) return;
+        var current = selectedInstalled();
+        selectedInstalledId = instances.get((instances.indexOf(current) + 1) % instances.size()).getId();
+    }
+
+    private void review(boolean upgrade) {
+        TemplateSummary template = selectedTemplate();
+        if (template == null) return;
+        var mod = selectedInstalled();
+        if (upgrade && mod == null) return;
+        Minecraft.getInstance().setScreen(new com.arsenalgraft.client.gui.ModificationOrderScreen(screen, template,
+                upgrade ? mod.getId() : null));
     }
 
     @Nullable
@@ -345,30 +394,31 @@ public class WorkshopPanel extends ArsenalPanel {
         return true;
     }
 
-    private int count(Item item) {
+    private long count(Item item) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             return 0;
         }
-        int count = 0;
+        long count = com.arsenalgraft.client.rift.ClientConquestState.count(BuiltInRegistries.ITEM.getKey(item));
         var inventory = mc.player.getInventory();
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            if (inventory.getItem(i).is(item)) {
+        for (int i = 0; i < inventory.items.size(); i++) {
+            if (com.arsenalgraft.rift.conquest.MaterialPayment.fungible(inventory.getItem(i)) && inventory.getItem(i).is(item)) {
                 count += inventory.getItem(i).getCount();
             }
         }
         return count;
     }
 
-    private int count(ResourceLocation itemId) {
+    private long count(ResourceLocation itemId) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             return 0;
         }
-        int count = 0;
+        long count = com.arsenalgraft.client.rift.ClientConquestState.count(itemId);
         var inventory = mc.player.getInventory();
-        for (int i = 0; i < inventory.getContainerSize(); i++) {
-            if (itemId.equals(BuiltInRegistries.ITEM.getKey(inventory.getItem(i).getItem()))) {
+        for (int i = 0; i < inventory.items.size(); i++) {
+            if (com.arsenalgraft.rift.conquest.MaterialPayment.fungible(inventory.getItem(i))
+                    && itemId.equals(BuiltInRegistries.ITEM.getKey(inventory.getItem(i).getItem()))) {
                 count += inventory.getItem(i).getCount();
             }
         }
@@ -383,8 +433,8 @@ public class WorkshopPanel extends ArsenalPanel {
      * 于是三级芯片一律显示成基础芯片的数量,按钮的可用性也跟着错。
      * 一次全背包扫描 36 格 ×3 而已,不值得为它引一层会算错的缓存。</p>
      */
-    private int usableChips(GraftTier required) {
-        int total = 0;
+    private long usableChips(GraftTier required) {
+        long total = 0;
         for (GraftTier tier : GraftTier.values()) {
             if (tier.satisfies(required)) {
                 total += count(tier.item());

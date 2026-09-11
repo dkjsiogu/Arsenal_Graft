@@ -14,7 +14,7 @@ class RiftRitualStateTest {
     void stateClampsUntrustedSyncValues() {
         RiftRitualState state = new RiftRitualState(
                 ResourceLocation.fromNamespaceAndPath("minecraft", "the_nether"),
-                RiftRitualRoute.HYBRID,
+                RiftRitualRoute.MECHANICAL,
                 RiftRitualPhase.CRITICAL,
                 50000,
                 1.5F,
@@ -57,8 +57,8 @@ class RiftRitualStateTest {
 
     @Test
     void routeMappingKeepsSurvivalAndHeterograftOnBioSide() {
-        assertEquals(RiftRitualRoute.VisualSide.BIO, RiftRitualRoute.SURVIVAL.visualSide());
-        assertEquals(RiftRitualRoute.VisualSide.BIO, RiftRitualRoute.HETEROGRAFT.visualSide());
+        assertEquals(RiftRitualRoute.VisualSide.FLESH, RiftRitualRoute.FLESH.visualSide());
+        assertEquals(RiftRitualRoute.VisualSide.FLESH, RiftRitualRoute.FLESH.visualSide());
         assertEquals(RiftRitualRoute.MECHANICAL, RiftRitualRoute.fromId("unknown"));
     }
 
@@ -124,9 +124,9 @@ class RiftRitualStateTest {
 
     @Test
     void interruptedPhaseKeepsAllowedHardCut() {
-        RiftRitualState critical = state(RiftRitualRoute.HYBRID, RiftRitualPhase.CRITICAL,
+        RiftRitualState critical = state(RiftRitualRoute.MECHANICAL, RiftRitualPhase.CRITICAL,
                 0.96F, 0.91F, 0.94F, 0.36F, 12, 3);
-        RiftRitualState interrupted = state(RiftRitualRoute.HYBRID, RiftRitualPhase.INTERRUPTED,
+        RiftRitualState interrupted = state(RiftRitualRoute.MECHANICAL, RiftRitualPhase.INTERRUPTED,
                 0.0F, 0.48F, 0.35F, 0.14F, 5, 0);
 
         int duration = RiftRitualVisualState.transitionDurationTicks(critical, interrupted);
@@ -158,27 +158,7 @@ class RiftRitualStateTest {
         assertNotEquals(magic.routeColor(), visual.primaryColor());
     }
 
-    @Test
-    void backlashPressureInterruptsAfterRepeatedCriticalAltarHits() {
-        float damage = 0.0F;
 
-        damage = RiftRitualRuntime.applyBacklashDamage(damage, RiftRitualPhase.CRITICAL, 4);
-        assertFalse(RiftRitualRuntime.shouldInterruptFromBacklash(RiftRitualPhase.CRITICAL, damage));
-
-        damage = RiftRitualRuntime.applyBacklashDamage(damage, RiftRitualPhase.CRITICAL, 4);
-        assertFalse(RiftRitualRuntime.shouldInterruptFromBacklash(RiftRitualPhase.CRITICAL, damage));
-
-        damage = RiftRitualRuntime.applyBacklashDamage(damage, RiftRitualPhase.CRITICAL, 4);
-        assertTrue(RiftRitualRuntime.shouldInterruptFromBacklash(RiftRitualPhase.CRITICAL, damage));
-    }
-
-    @Test
-    void interruptedBacklashKeepsCollapsePressureForScreenshotWindow() {
-        assertTrue(RiftRitualRuntime.preservesInterruptedCollapsePressure(RiftRitualPhase.INTERRUPTED, 12));
-        assertFalse(RiftRitualRuntime.preservesInterruptedCollapsePressure(RiftRitualPhase.INTERRUPTED, 0));
-        assertFalse(RiftRitualRuntime.preservesInterruptedCollapsePressure(RiftRitualPhase.RETURNING, 12));
-        assertEquals(19, RiftRitualRuntime.boostedThreat(5, 4, 12));
-    }
 
     @Test
     void altarHitPulseStaysAuthoritativeDuringVisualSync() {
@@ -303,64 +283,18 @@ class RiftRitualStateTest {
         assertEquals(structure, visual.asRitualState().structure());
     }
 
-    @Test
-    void maintenanceRepairsBacklashDamageBelowInterruptThreshold() {
-        float damaged = RiftRitualRuntime.applyBacklashDamage(0.55F, RiftRitualPhase.CRITICAL, 4);
-        assertTrue(RiftRitualRuntime.shouldInterruptFromBacklash(RiftRitualPhase.CRITICAL, damaged));
 
-        float repaired = RiftRitualRuntime.maintainedDamage(damaged);
 
-        assertFalse(RiftRitualRuntime.shouldInterruptFromBacklash(RiftRitualPhase.RUNNING, repaired));
-        assertTrue(repaired < damaged);
-    }
-
-    @Test
-    void stabilizerRepairReducesDamageButKeepsExistingMaintenanceSeparate() {
-        float damaged = RiftRitualRuntime.applyBacklashDamage(0.50F, RiftRitualPhase.CRITICAL, 4);
-
-        float stabilized = RiftRitualRuntime.stabilizedDamage(damaged);
-
-        assertTrue(stabilized < damaged);
-        assertTrue(stabilized > RiftRitualRuntime.maintainedDamage(damaged));
-    }
-
-    @Test
-    void deployedHostsReflectScannedWorldBodiesInsteadOfRouteDefaults() {
-        int ample = 32;
-        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.INACTIVE, 3, ample));
-        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.RUNNING, -2, ample));
-        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.CRITICAL, 0, ample));
-        assertEquals(3, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.CRITICAL, 3, ample));
-        assertEquals(3, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.INTERRUPTED, 3, ample));
-        assertEquals(32, RiftRitualRuntime.effectiveDeployedHosts(RiftRitualPhase.RETURNING, 40, ample));
-    }
 
     /**
      * 部署点容量:标准两座(容量 4)不该卡住验收场景的 3 名宿主,
      * 一座不够时多出来的宿主不计入据点,完全没有部署点则宿主不接入链路。
      */
-    @Test
-    void hostCapacityGatesIntegratedBodies() {
-        assertEquals(3, RiftRitualRuntime.effectiveDeployedHosts(
-                RiftRitualPhase.RUNNING, 3, structure(2).hostCapacity()));
-        assertEquals(2, RiftRitualRuntime.effectiveDeployedHosts(
-                RiftRitualPhase.RUNNING, 5, structure(1).hostCapacity()));
-        assertEquals(0, RiftRitualRuntime.effectiveDeployedHosts(
-                RiftRitualPhase.RUNNING, 5, structure(0).hostCapacity()));
-    }
 
     private static RiftRitualStructure structure(int hostNodes) {
         return new RiftRitualStructure(25, 13, 1, 4, 4, hostNodes, 1, 1);
     }
 
-    @Test
-    void backlashDamageIgnoresNonExtractingPhases() {
-        assertFalse(RiftRitualRuntime.acceptsBacklashDamage(RiftRitualPhase.INTERRUPTED));
-        assertFalse(RiftRitualRuntime.acceptsBacklashDamage(RiftRitualPhase.RETURNING));
-        assertEquals(0.24F,
-                RiftRitualRuntime.applyBacklashDamage(0.24F, RiftRitualPhase.RETURNING, 4),
-                0.0001F);
-    }
 
     @Test
     void blockExtractionTargetsScaleWithRitualPressure() {

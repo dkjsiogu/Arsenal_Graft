@@ -16,7 +16,7 @@ import javax.annotation.Nonnull;
 public final class MonsterPressureTuning {
 
     /** 是否启用怪物压力成长;关掉后怪物保持原版,纯玩家侧玩法不受影响。 */
-    public static final boolean DEFAULT_ENABLED = true;
+    public static final boolean DEFAULT_ENABLED = false;
     /** 威胁度软上限:世界第几天时时间因子封顶(0 天 = 开局,威胁度为 0 起步)。 */
     public static final double DEFAULT_SOFT_CAP_DAYS = 30.0D;
     /** 距离出生点的软上限(格),在此距离距离因子封顶。 */

@@ -48,7 +48,7 @@ public final class BloodReserveBehavior implements OrganBehavior {
         double healed = 0.0D;
         if (context.player().getHealth() < context.player().getMaxHealth() && reserve > 0.0D) {
             healed = Math.min(HEAL_PER_TICK, reserve);
-            context.player().heal((float) healed);
+            context.player().heal((float) healed * com.arsenalgraft.rift.conquest.WorldPartBenefits.fixedHealing(context.player()));
             reserve -= healed;
         }
         if (reserve <= 0.0D) {

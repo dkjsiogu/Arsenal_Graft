@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>模板数据统一走 {@link TemplateTestSupport}(不再向全局
  * {@link com.arsenalgraft.api.ModificationRegistry} 灌模板——那是测试顺序污染源)。
- * 纯函数数值断言(满配倍率/维度产率)归 {@code RiftRitualStructureTuningTest},这里只留叙事步。</p>
+ * 维度产权、分产和永久缺失的边界归 ConquestLedgerTest，这里保留主线入口。</p>
  */
 class GameplayLoopStateMachineTest {
 
@@ -32,7 +32,7 @@ class GameplayLoopStateMachineTest {
     private static final ResourceLocation RIFT_ALTAR = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "rift_mechanical_altar");
     private static final ResourceLocation GRAFT_RESONANT = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "graft_resonant");
 
-    // ============ 主环:graft → 改造 → Sensor → 祭坛 → 满配 → 启动 → 抗反击 → echo_shard → graft_resonant ============
+    // ============ 主环:graft → 改造 → 三核心 → 阶段首胜 → 持续供给 → 材料回投 ============
 
     @Test
     void step0_graftIsCraftable() {
@@ -72,31 +72,18 @@ class GameplayLoopStateMachineTest {
     }
 
     @Test
-    void step5_strongholdCanBeComplete() {
-        RiftRitualStructure full = new RiftRitualStructure(25, 13, 1, 4, 4, 2, 1, 1);
-        assertTrue(full.completeStronghold(), "标准满配(25占地+13节点)必须判为 completeStronghold");
-        // 满配倍率=1.0× 的数值断言归 RiftRitualStructureTuningTest,这里只留叙事步。
+    void conquestVictoryUnlocksPermanentSupplyAndCannotSkipStages() {
+        var data = new com.arsenalgraft.rift.conquest.ConquestSavedData();
+        var player = java.util.UUID.randomUUID();
+        var dimension = ResourceLocation.withDefaultNamespace("overworld");
+        assertFalse(data.victory(dimension, 2, List.of(player)));
+        assertTrue(data.victory(dimension, 1, List.of(player)));
+        var iron = ResourceLocation.withDefaultNamespace("iron_ingot");
+        long award = data.account(player).count(iron);
+        for (int i = 0; i < 1200; i++) data.tick(java.util.Set.of(player));
+        data.settleAll();
+        assertTrue(data.account(player).count(iron) > award);
     }
-
-    @Test
-    void step6_startTransitionsToRunning() {
-        assertTrue(RiftRitualRuntime.acceptsBacklashDamage(RiftRitualPhase.PRIMING),
-                "PRIMING 应接受反击(启动即有威胁)");
-        assertTrue(RiftRitualRuntime.acceptsBacklashDamage(RiftRitualPhase.RUNNING),
-                "RUNNING 应接受反击");
-    }
-
-    @Test
-    void step7_backlashDamageScalesWithPhase() {
-        float priming = RiftRitualRuntime.applyBacklashDamage(0.0F, RiftRitualPhase.PRIMING, 2);
-        float running = RiftRitualRuntime.applyBacklashDamage(0.0F, RiftRitualPhase.RUNNING, 2);
-        float strained = RiftRitualRuntime.applyBacklashDamage(0.0F, RiftRitualPhase.STRAINED, 2);
-        assertTrue(running > priming, "RUNNING 反击应比 PRIMING 强");
-        assertTrue(strained > running, "STRAINED 反击应比 RUNNING 强");
-    }
-
-    // step8(领取产率 1.0/1.25/1.5)的数值断言归 RiftRitualStructureTuningTest.dimensionYieldFollowsRiskLadder,
-    // 叙事从抗反击直接走到产出回投,不再重复同一张产率表。
 
     @Test
     void step9_graftResonantIsTheEndgameLoop() {

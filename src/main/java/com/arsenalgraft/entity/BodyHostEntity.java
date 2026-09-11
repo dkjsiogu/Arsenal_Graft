@@ -75,6 +75,14 @@ public class BodyHostEntity extends PathfinderMob {
     private long lastCombatLogTick = Long.MIN_VALUE;
     private int lastLinkLogTargetId = Integer.MIN_VALUE;
     private long lastLinkLogTick = Long.MIN_VALUE;
+    private java.util.UUID controller;
+
+    public java.util.UUID controller() { return controller; }
+
+    public boolean claimControl(java.util.UUID player) {
+        if (controller == null) controller = player;
+        return controller.equals(player);
+    }
 
     public BodyHostEntity(EntityType<? extends BodyHostEntity> entityType, Level level, BodyHostEntitySpec spec) {
         super(entityType, level);
@@ -115,7 +123,7 @@ public class BodyHostEntity extends PathfinderMob {
     }
 
     public BodyHostProfile bodyHostProfile() {
-        return spec.profile();
+        return modificationInventory.hostProfile();
     }
 
     public BodySignalNetwork signalNetwork() {
@@ -151,6 +159,7 @@ public class BodyHostEntity extends PathfinderMob {
     }
 
     private void tickAutonomousCombat(ServerLevel level) {
+        com.arsenalgraft.rift.conquest.WorldPartBenefits.refresh(this);
         Collection<ModificationBodyProfile> profiles = modificationInventory.activeProfiles();
         BodyContext context = BodyTickPipeline.contextForHost(signalNetwork, profiles, bodyHostProfile(),
                 this, level.getGameTime());
@@ -397,11 +406,13 @@ public class BodyHostEntity extends PathfinderMob {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.put(MODIFICATIONS_TAG, modificationInventory.serializeNBT(registryAccess()));
+        if (controller != null) tag.putUUID("Controller", controller);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        if (tag.hasUUID("Controller")) controller = tag.getUUID("Controller");
         if (tag.contains(MODIFICATIONS_TAG, Tag.TAG_COMPOUND)) {
             modificationInventory.deserializeNBT(registryAccess(), tag.getCompound(MODIFICATIONS_TAG));
             refreshInstalledLoad();

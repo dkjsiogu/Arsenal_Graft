@@ -73,7 +73,7 @@ public record LevelableSpec(int maxLevel, double growth, List<UpgradeStep> upgra
                             if (r.isJsonObject()) {
                                 JsonObject ro = r.getAsJsonObject();
                                 String item = ro.has("item") ? ro.get("item").getAsString() : "";
-                                int count = ro.has("count") ? ro.get("count").getAsInt() : 1;
+                                long count = ro.has("count") ? ro.get("count").getAsLong() : 1;
                                 net.minecraft.resources.ResourceLocation itemId = net.minecraft.resources.ResourceLocation.tryParse(item);
                                 if (itemId != null) {
                                     reqs.add(new TemplateRequirement(itemId, count));

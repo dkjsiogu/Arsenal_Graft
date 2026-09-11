@@ -10,7 +10,7 @@ public final class RiftBacklashVisualValidation {
     private static final RiftRitualRoute.VisualSide[] REQUIRED_MODIFIER_SIDES = {
             RiftRitualRoute.VisualSide.MECHANICAL,
             RiftRitualRoute.VisualSide.MAGIC,
-            RiftRitualRoute.VisualSide.BIO
+            RiftRitualRoute.VisualSide.FLESH
     };
 
     private final EnumMap<RiftRitualRoute.VisualSide, Frame> frames =

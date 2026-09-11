@@ -66,7 +66,8 @@ public final class MonsterPressureScaling {
 
     /** 施加区域压力成长与精英/构筑掷签;已施加过的实体(重进世界/跨区块)直接跳过。 */
     static void applyPressureAndElite(@Nullable Monster monster, @Nullable ServerLevel level) {
-        if (monster == null || level == null || !MonsterPressureTuning.enabled()) {
+        if (monster == null || level == null || !MonsterPressureTuning.enabled()
+                || monster.getTags().contains(com.arsenalgraft.rift.conquest.ConquestBattle.ENTITY_TAG)) {
             return;
         }
         AttributeInstance health = monster.getAttribute(Attributes.MAX_HEALTH);

@@ -74,19 +74,12 @@ class PacketCodecRoundTripTest {
         assertEquals(original, roundTrip(original, MagicTargetingPacket.STREAM_CODEC));
     }
 
-    @Test
-    void riftRitualActionRoundTrip() {
-        for (RiftRitualActionPacket.Action action : RiftRitualActionPacket.Action.values()) {
-            RiftRitualActionPacket original = new RiftRitualActionPacket(action);
-            assertEquals(original, roundTrip(original, RiftRitualActionPacket.STREAM_CODEC));
-        }
-    }
 
     @Test
     void syncRiftRitualStateRoundTrip() {
         RiftRitualState state = new RiftRitualState(
                 ResourceLocation.fromNamespaceAndPath("minecraft", "the_end"),
-                RiftRitualRoute.HYBRID,
+                RiftRitualRoute.MECHANICAL,
                 RiftRitualPhase.CRITICAL,
                 144,
                 0.93F,

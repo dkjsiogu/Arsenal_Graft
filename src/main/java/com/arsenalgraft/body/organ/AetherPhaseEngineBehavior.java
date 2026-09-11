@@ -50,7 +50,7 @@ public final class AetherPhaseEngineBehavior implements OrganBehavior {
             return;
         }
         context.network().setState(BodySignal.AETHER_POWER,
-                AetherPhaseEngineOutput.outputFor(level), SOURCE, null);
+                AetherPhaseEngineOutput.outputFor(level) * com.arsenalgraft.rift.conquest.WorldPartBenefits.engine(context.player()), SOURCE, null);
     }
 
     private static int engineLevel(@Nonnull BodyContext context) {

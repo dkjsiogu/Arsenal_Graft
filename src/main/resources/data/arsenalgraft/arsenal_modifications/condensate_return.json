@@ -5,12 +5,36 @@
   "chipCost": 4,
   "requirements": [
     {
-      "item": "minecraft:copper_block",
-      "count": 6
+      "item": "minecraft:iron_ingot",
+      "count": 24576
     },
     {
-      "item": "minecraft:blue_ice",
-      "count": 2
+      "item": "minecraft:copper_ingot",
+      "count": 18432
+    },
+    {
+      "item": "minecraft:coal",
+      "count": 12288
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 1536
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 768
+    },
+    {
+      "item": "minecraft:cobblestone",
+      "count": 196608
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 12288
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 48
     }
   ],
   "body": {
@@ -98,8 +122,36 @@
         "level": 2,
         "requirements": [
           {
-            "item": "minecraft:copper_block",
-            "count": 8
+            "item": "minecraft:iron_ingot",
+            "count": 24576
+          },
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 18432
+          },
+          {
+            "item": "minecraft:coal",
+            "count": 12288
+          },
+          {
+            "item": "minecraft:redstone",
+            "count": 1536
+          },
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 768
+          },
+          {
+            "item": "minecraft:cobblestone",
+            "count": 196608
+          },
+          {
+            "item": "minecraft:quartz",
+            "count": 12288
+          },
+          {
+            "item": "minecraft:netherite_scrap",
+            "count": 48
           }
         ]
       },
@@ -107,8 +159,36 @@
         "level": 3,
         "requirements": [
           {
+            "item": "minecraft:iron_ingot",
+            "count": 49152
+          },
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 36864
+          },
+          {
+            "item": "minecraft:coal",
+            "count": 24576
+          },
+          {
+            "item": "minecraft:redstone",
+            "count": 3072
+          },
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 1536
+          },
+          {
+            "item": "minecraft:cobblestone",
+            "count": 393216
+          },
+          {
+            "item": "minecraft:quartz",
+            "count": 24576
+          },
+          {
             "item": "minecraft:netherite_scrap",
-            "count": 2
+            "count": 96
           }
         ]
       }

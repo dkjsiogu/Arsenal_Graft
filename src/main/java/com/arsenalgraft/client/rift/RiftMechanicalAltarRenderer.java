@@ -87,19 +87,12 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                 RiftMagicCorePrimitiveRenderer.renderCreationStar(poseStack, buffer);
                 yield featureCount(coreMetrics, visual.phase() == RiftRitualPhase.INACTIVE ? 10 : 16);
             }
-            case BIO -> {
+            case FLESH -> {
                 renderBioCoreDynamics(poseStack, cube, time, extraction, visual.phase(), danger,
                         visual.route().id().equals("heterograft"));
                 renderBioAltar(poseStack, cube, time, extraction, visual.phase(), danger,
                         visual.route().id().equals("heterograft"));
                 yield featureCount(coreMetrics, visual.phase() == RiftRitualPhase.INACTIVE ? 12 : 16);
-            }
-            case HYBRID -> {
-                renderHybridCoreDynamics(poseStack, cube, time, extraction, visual.phase(), danger,
-                        visual.governorStability());
-                renderHybridAltar(poseStack, cube, time, extraction, visual.phase(), danger,
-                        visual.governorStability());
-                yield featureCount(coreMetrics, visual.phase() == RiftRitualPhase.INACTIVE ? 18 : 22);
             }
         };
         if (VALIDATION_RECORDING) {

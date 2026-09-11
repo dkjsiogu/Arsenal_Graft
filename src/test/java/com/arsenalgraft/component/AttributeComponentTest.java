@@ -11,6 +11,37 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class AttributeComponentTest {
 
     @Test
+    void savedWoundsSurviveVanillaHealthClampingAndTransientAttributeRebuild() {
+        var tag = new CompoundTag();
+        float original = 1103.8173F;
+        com.arsenalgraft.combat.CombatSurvivalScaling.saveHealthFraction(tag, original, 1344);
+        float loaded = com.arsenalgraft.combat.CombatSurvivalScaling.loadHealthFraction(tag, 420, 420);
+        assertEquals(original, com.arsenalgraft.combat.CombatSurvivalScaling.rescaledHealth(loaded, 420, 1344), 0.001F);
+        com.arsenalgraft.combat.CombatSurvivalScaling.saveHealthFraction(tag, 0, 1344);
+        assertEquals(0, com.arsenalgraft.combat.CombatSurvivalScaling.loadHealthFraction(tag, 420, 0));
+        assertEquals(123, com.arsenalgraft.combat.CombatSurvivalScaling.loadHealthFraction(new CompoundTag(), 420, 123));
+        for (float invalid : new float[]{Float.NaN, Float.POSITIVE_INFINITY, -1, 2}) {
+            tag.putFloat("ArsenalGraftHealthFraction", invalid);
+            assertEquals(123, com.arsenalgraft.combat.CombatSurvivalScaling.loadHealthFraction(tag, 420, 123));
+        }
+    }
+
+    @Test
+    void healthScalingPreservesWoundsInBothDirectionsAndFoodKeepsItsVanillaFraction() {
+        for (float maximum : new float[]{20, 140, 13271, 5272744}) {
+            for (float fraction : new float[]{0, 0.25F, 0.8F, 1}) {
+                float wound = maximum * fraction;
+                float increased = com.arsenalgraft.combat.CombatSurvivalScaling.rescaledHealth(wound, maximum, maximum * 3);
+                float restored = com.arsenalgraft.combat.CombatSurvivalScaling.rescaledHealth(increased, maximum * 3, maximum);
+                assertEquals(wound, restored, Math.max(0.0001F, maximum * 0.000001F), "反复拆装不能治疗或伤害");
+            }
+            assertEquals(0.05F, com.arsenalgraft.combat.CombatSurvivalScaling.foodHealing(maximum, 1) / maximum, 0.00001F);
+        }
+        assertEquals(25, com.arsenalgraft.combat.CombatSurvivalScaling.rescaledHealth(25, 0, 200));
+        assertEquals(200, com.arsenalgraft.combat.CombatSurvivalScaling.rescaledHealth(150, 100, 200));
+    }
+
+    @Test
     void canonicalizesLegacyGenericAttributeIds() {
         ResourceLocation oldId = ResourceLocation.withDefaultNamespace("generic.attack_damage");
         ResourceLocation shortId = ResourceLocation.withDefaultNamespace("attack_damage");

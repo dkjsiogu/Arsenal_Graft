@@ -4,12 +4,36 @@
   "chipCost": 3,
   "requirements": [
     {
-      "item": "minecraft:echo_shard",
-      "count": 2
+      "item": "minecraft:iron_ingot",
+      "count": 49152
+    },
+    {
+      "item": "minecraft:bone",
+      "count": 24576
+    },
+    {
+      "item": "minecraft:leather",
+      "count": 24576
+    },
+    {
+      "item": "minecraft:redstone",
+      "count": 3072
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 24576
+    },
+    {
+      "item": "minecraft:string",
+      "count": 12288
     },
     {
       "item": "minecraft:netherite_scrap",
-      "count": 2
+      "count": 96
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 3072
     }
   ],
   "expandsSlots": {
