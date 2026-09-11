@@ -26,6 +26,11 @@ import java.util.concurrent.CompletableFuture;
 final class ConquestSpatialAudit {
     static final boolean ENABLED = Boolean.getBoolean("arsenalgraft.conquestSpatialAudit");
     private static final boolean PERIMETER_ONLY = Boolean.getBoolean("arsenalgraft.conquestSpatialPerimeterOnly");
+    private static final boolean ART = Boolean.getBoolean("arsenalgraft.conquestArtAudit");
+    private static final boolean CULL_PROBE = Boolean.getBoolean("arsenalgraft.conquestCullProbe");
+    private static final String[] SHOTS = ART
+            ? new String[]{"192m", "mid", "24m", "top", "front", "back", "side", "player", "night", "night_later", "approach"}
+            : new String[]{"192m", "96m", "24m", "top"};
     private static final String PREFIX = ConquestSystemsAutoShot.PREFIX;
     private static final int FIRST_EXAMPLE = Integer.getInteger("arsenalgraft.conquestSystemsFirstExample", 0);
     private static final int[] EXAMPLES = !ENABLED ? new int[]{0} : System.getProperty("arsenalgraft.conquestSpatialExamples", "").isBlank()
@@ -43,6 +48,8 @@ final class ConquestSpatialAudit {
     private static volatile Map<Long, BlockPos> modelSamples = Map.of();
     private static volatile java.util.UUID coreId;
     private static volatile BlockPos floor;
+    private static long nightFrameTick;
+    private static boolean cullRechecked;
 
     private ConquestSpatialAudit() {}
 
@@ -79,7 +86,7 @@ final class ConquestSpatialAudit {
             }
             if (mc.getOverlay() != null || ticks < next) return;
             if (phase == 0) {
-                mc.options.renderDistance().set(PERIMETER_ONLY ? 2 : 18); mc.options.simulationDistance().set(5);
+                mc.options.renderDistance().set(PERIMETER_ONLY ? 2 : ART ? 16 : 18); mc.options.simulationDistance().set(5);
                 mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
                 mc.options.pauseOnLostFocus = false; mc.options.broadcastOptions();
                 AutoShotSupport.configureGuiScale(mc);
@@ -154,27 +161,50 @@ final class ConquestSpatialAudit {
             double positionError = mc.player.position().distanceToSqr(camera), eyeError = at.distanceToSqr(mc.player.getEyePosition());
             boolean lightSettled = mc.level.isLightUpdateQueueEmpty(), viewSettled = ConquestMeshProbe.viewSettled(mc);
             boolean modelReady = modelReady(mc);
+            boolean fullViewReady = CULL_PROBE || photo != 0 && photo != 3 || visible.size() == expected.size();
             frameState = "mesh=" + ready + "/" + expected.size() + " visible=" + visible.size() + " align=" + alignment
                     + " positionError=" + positionError + " eyeError=" + eyeError + " light=" + lightSettled
                     + " view=" + viewSettled + " model=" + modelReady + " stable=" + stableFrames + "/" + (ticks - stableSince);
             if (positionError > 1 || eyeError > 0.01
                     || alignment < 0.999 || ready < expected.size() || visible.isEmpty()
-                    || !lightSettled || !viewSettled || !modelReady) {
+                    || !lightSettled || !viewSettled || !modelReady || !fullViewReady) {
                 stableFrames = 0; return;
             }
             if (stableFrames == 0 || !lastVisible.equals(visible)) {
                 lastVisible = visible; stableFrames = 1; stableSince = ticks; return;
             }
             if (++stableFrames < 5 || ticks - stableSince < 20) return;
-            String shot = new String[]{"192m", "96m", "24m", "top"}[photo];
+            if (CULL_PROBE && photo == 0) {
+                String step = cullRechecked ? "after" : "before";
+                var missing = new java.util.HashSet<>(expected.keySet()); missing.removeAll(visible);
+                AutoShotSupport.check(PREFIX, "cull_probe_" + step, visible.size() == expected.size(),
+                        "完整场地远景，绘制 " + visible.size() + "/" + expected.size() + "，遗漏 "
+                                + missing.stream().map(id -> SectionPos.of(id).origin().toShortString()).toList());
+                AutoShotSupport.grab(mc, PREFIX, "cull_probe_" + step);
+                if (!cullRechecked) {
+                    cullRechecked = true; stableFrames = 0; next = ticks + 40;
+                    mc.levelRenderer.needsUpdate();
+                } else {
+                    done = true;
+                    AutoShotSupport.complete(mc, PREFIX, "仅诊断：同一镜头刷新原版可见性图前后对照，不计入正式美术验收");
+                    mc.stop();
+                }
+                return;
+            }
+            if (photo == 0 || photo == 3) require(visible.size() == expected.size(),
+                    "完整场地镜头必须绘制全部道路区段：" + visible.size() + "/" + expected.size());
+            if (ART && photo == 9 && mc.level.getGameTime() - nightFrameTick < 80) return;
+            String shot = SHOTS[photo];
             AutoShotSupport.check(PREFIX, "camera_" + label() + "_" + shot, true,
                     "镜头 " + at + "，目标 " + target + "，实际距离 " + at.distanceTo(target)
                             + "，朝向吻合 " + alignment + "；全部 " + ready + " 道路区段已上传，当前可见 " + visible.size()
                             + " 区段完成刷新；原模型绘制新鲜、" + modelSamples.size() + " 个代理区段抽样同步且碰撞一致，"
                             + "可见性后台任务结束且绘制列表稳定至少 20 tick / 5 帧");
             AutoShotSupport.grab(mc, PREFIX, "spatial_" + label() + "_" + shot);
+            if (ART && photo == 8) nightFrameTick = mc.level.getGameTime();
+            if (ART && (photo == 7 || photo == 10)) require(mc.player.onGround(), "玩家视点必须实际站在前线路面");
             stableFrames = 0; photo++;
-            if (photo < 4) {
+            if (photo < SHOTS.length) {
                 phase = 1; pending = AutoShotSupport.runOnServer(mc, player -> { camera(player); return null; });
             } else if (view.stage() == 6) {
                 mc.options.renderDistance().set(2); mc.options.broadcastOptions();
@@ -233,11 +263,30 @@ final class ConquestSpatialAudit {
     }
 
     private static void camera(ServerPlayer player) {
+        player.serverLevel().setDayTime(ART && (photo == 8 || photo == 9) ? 18000 : 6000);
+        player.setGameMode(ART && (photo == 7 || photo == 10) ? GameType.SURVIVAL : GameType.SPECTATOR);
         target = Vec3.atCenterOf(view.center()).add(0, view.height() * 0.4, 0);
-        if (photo == 3) camera = new Vec3(target.x, Math.min(306, view.center().getY() + view.height() + view.width() * 1.4), target.z);
+        if (ART && photo >= 4) {
+            target = Vec3.atCenterOf(view.center()).add(0, view.height() * .47, 0);
+            double distance = Math.max(120, view.bodyWidth() * 1.7);
+            Vec3 direction = switch (photo) {
+                case 4 -> new Vec3(0, .18, 1);
+                case 5 -> new Vec3(0, .18, -1);
+                case 6 -> new Vec3(1, .18, 0);
+                default -> new Vec3(1, .28, -1);
+            };
+            camera = photo == 7 ? view.arrival(1).add(0, player.getEyeHeight(), 0)
+                    : target.add(direction.normalize().scale(distance));
+            if (photo == 10) {
+                int edge = view.width() / 2 - 7;
+                camera = Vec3.atBottomCenterOf(view.at((int) Math.round(edge * Math.tan(Math.PI / 8)), 1, -edge))
+                        .add(0, player.getEyeHeight() + .1, 0);
+            }
+        } else if (photo == 3) camera = new Vec3(target.x, Math.min(306, view.center().getY() + view.height() + view.width() * 1.4), target.z);
         else if (photo == 2) {
             detailCamera(player);
-        } else camera = target.add(new Vec3(1, 0.35, -1).normalize().scale(new int[]{192, 96}[photo]));
+        } else camera = target.add(new Vec3(1, 0.35, -1).normalize()
+                .scale(photo == 0 ? 192 : ART ? Math.max(96, view.height() * 1.4) : 96));
         camera = camera.subtract(0, player.getEyeHeight(), 0);
         player.teleportTo(player.serverLevel(), camera.x, camera.y, camera.z, 0, 0);
     }
@@ -246,7 +295,7 @@ final class ConquestSpatialAudit {
     private static void detailCamera(ServerPlayer player) {
         for (var detail : com.arsenalgraft.rift.model.CoreModelAssembly.of(view).additions()) {
             if (!detail.tags().contains("added_detail")) continue;
-            var normal = new org.joml.Vector3f(0, 0, 1);
+            var normal = detail.tags().contains("round_tube") ? new org.joml.Vector3f(0, 1, 0) : new org.joml.Vector3f(0, 0, 1);
             new org.joml.Matrix3f().rotationYXZ((float) Math.toRadians(detail.yaw()),
                     (float) Math.toRadians(detail.pitch()), (float) Math.toRadians(detail.roll())).transform(normal);
             Vec3 surface = Vec3.atLowerCornerOf(view.center()).add(detail.x(), detail.y(), detail.z());
@@ -273,6 +322,7 @@ final class ConquestSpatialAudit {
         if (++sample < EXAMPLES.length) { example = EXAMPLES[sample]; phase = 0; next = ticks + 20; return; }
         done = true;
         AutoShotSupport.complete(mc, PREFIX, "隔离场地与档位夹具，" + (PERIMETER_ONLY ? "仅外围模式，未执行固定距离四镜头；" : "完整镜头模式；")
+                + (ART ? "增加前/后/侧、前线及环路生存玩家、夜间及间隔至少 80 tick 的动态对照镜头；" : "")
                 + "样本 " + Arrays.toString(EXAMPLES) + "：0–8 为三核心 S1/S3/S6，"
                 + "9–11 为三核心 S6 低顶实构件；本次各 S6 检查客户端中心自然卸载后外围绘制与生存碰撞；不代表自然下界选址成功率或最终美术评价");
         mc.stop();

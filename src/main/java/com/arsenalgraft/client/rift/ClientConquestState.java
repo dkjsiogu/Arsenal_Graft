@@ -13,6 +13,7 @@ public final class ClientConquestState {
         snapshot = state.copy();
         com.arsenalgraft.rift.conquest.WorldLossRuntime.acceptClient(state);
         com.arsenalgraft.rift.model.CoreModelCollision.acceptClient(state);
+        ConquestTerrainVisibility.accept(state);
     }
     public static CompoundTag snapshot() { return snapshot; }
     public static void clear() {
@@ -20,6 +21,7 @@ public final class ClientConquestState {
         com.arsenalgraft.rift.conquest.WorldLossRuntime.clearClient();
         com.arsenalgraft.rift.model.CoreModelCollision.clearClient();
         ConquestCoreRenderer.clear();
+        ConquestTerrainVisibility.clear();
     }
     public static long count(ResourceLocation item) { return snapshot.getCompound("Stock").getLong(item.toString()); }
 

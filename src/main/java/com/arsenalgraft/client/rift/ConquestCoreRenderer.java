@@ -59,8 +59,8 @@ public final class ConquestCoreRenderer {
                                     CoreLayout layout, CompoundTag battle, float time) {
         var assembly = CoreModelAssembly.of(layout);
         Models models = MODELS.computeIfAbsent(assembly, value -> new Models(
-                RiftCorePartTemplate.fromParts(layout.route().visualSide(), value.original()),
-                RiftCorePartTemplate.fromParts(layout.route().visualSide(), value.additions())));
+                RiftCorePartTemplate.fromConquestParts(layout.route().visualSide(), value.original()),
+                RiftCorePartTemplate.fromConquestParts(layout.route().visualSide(), value.additions())));
         var buffers = mc.renderBuffers().bufferSource();
         int ambient = LevelRenderer.getLightColor(mc.level, mc.player.blockPosition().above());
         int light = LightTexture.pack(Math.max(4, LightTexture.block(ambient)), LightTexture.sky(ambient));
@@ -93,6 +93,7 @@ public final class ConquestCoreRenderer {
                 RiftMagicVortexRenderer.render(pose, buffers, time, state.extractionRate(), state.vesselFill(),
                         state.phase(), state.phase().dangerous(), localCamera);
                 RiftMagicCorePrimitiveRenderer.renderCreationStar(pose, buffers);
+                ConquestMagicFocus.render(pose, buffers, localCamera, time, state);
             }
         }
         pose.popPose();

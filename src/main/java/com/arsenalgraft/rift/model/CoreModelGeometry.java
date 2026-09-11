@@ -129,11 +129,13 @@ public final class CoreModelGeometry {
 
     private static final class Box {
         private final CoreModelAsset.Part part;
+        private final CoreModelShape shape;
         private final Matrix3f rotation;
         private final AABB bounds;
 
         private Box(CoreModelAsset.Part part) {
             this.part = part;
+            shape = CoreModelShape.of(part.tags());
             rotation = new Matrix3f().rotationYXZ((float) Math.toRadians(part.yaw()),
                     (float) Math.toRadians(part.pitch()), (float) Math.toRadians(part.roll()));
             double hx = (Math.abs(rotation.m00()) * part.sx() + Math.abs(rotation.m10()) * part.sy() + Math.abs(rotation.m20()) * part.sz()) / 2;
@@ -144,13 +146,14 @@ public final class CoreModelGeometry {
 
         private boolean contains(double x, double y, double z) {
             x -= part.x(); y -= part.y(); z -= part.z();
-            return Math.abs(rotation.m00() * x + rotation.m01() * y + rotation.m02() * z) <= part.sx() / 2d + 1e-6
-                    && Math.abs(rotation.m10() * x + rotation.m11() * y + rotation.m12() * z) <= part.sy() / 2d + 1e-6
-                    && Math.abs(rotation.m20() * x + rotation.m21() * y + rotation.m22() * z) <= part.sz() / 2d + 1e-6;
+            return shape.contains((rotation.m00() * x + rotation.m01() * y + rotation.m02() * z) * 2 / part.sx(),
+                    (rotation.m10() * x + rotation.m11() * y + rotation.m12() * z) * 2 / part.sy(),
+                    (rotation.m20() * x + rotation.m21() * y + rotation.m22() * z) * 2 / part.sz());
         }
 
         private long mask(int x, int y, int z) {
-            boolean full = true;
+            // 膜面上缘内凹，八个格角在内并不能证明整格在内。
+            boolean full = shape != CoreModelShape.MEMBRANE;
             for (int dx = 0; dx <= 1 && full; dx++) for (int dy = 0; dy <= 1 && full; dy++) for (int dz = 0; dz <= 1; dz++) {
                 if (!contains(x + dx, y + dy, z + dz)) { full = false; break; }
             }

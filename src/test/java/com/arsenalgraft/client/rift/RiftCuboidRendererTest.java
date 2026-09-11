@@ -118,7 +118,7 @@ class RiftCuboidRendererTest {
     }
 
     @Test
-    void onlyAlphaCutoutRuneUsesNormalizedUvInsteadOfWorldScaleTiling() {
+    void semanticRunePanelsStayWholeWhenTheCoreIsEnlarged() {
         CapturingBufferSource vanillaBuffer = new CapturingBufferSource();
         RiftCuboidRenderer vanilla = RiftCuboidRenderer.textured(new PoseStack(), vanillaBuffer, 0, IRON_TEXTURE);
         vanilla.box(0xFFFFFFFF, 2.0F, 3.0F, 4.0F);
@@ -144,8 +144,38 @@ class RiftCuboidRendererTest {
         assertEquals(4.0F, riftSurfaceBuffer.consumer.vertices.get(2).v);
         assertEquals(1.0F, alphaRuneBuffer.consumer.vertices.get(1).u);
         assertEquals(1.0F, alphaRuneBuffer.consumer.vertices.get(2).v);
-        assertEquals(2.0F, ringRuneBuffer.consumer.vertices.get(1).u);
-        assertEquals(4.0F, ringRuneBuffer.consumer.vertices.get(2).v);
+        assertEquals(1.0F, ringRuneBuffer.consumer.vertices.get(1).u);
+        assertEquals(1.0F, ringRuneBuffer.consumer.vertices.get(2).v);
+        CapturingBufferSource pageBuffer = new CapturingBufferSource();
+        RiftCuboidRenderer.textured(new PoseStack(), pageBuffer, 0,
+                ResourceLocation.parse("arsenalgraft:textures/rift_core/floating_page_runes.png"))
+                .box(0xB8FFFFFF, 12, 18, .4f);
+        assertEquals(1.0F, pageBuffer.consumer.vertices.get(1).u);
+        assertEquals(1.0F, pageBuffer.consumer.vertices.get(2).v);
+    }
+
+    @Test
+    void curvedSurfacesHaveOutwardWindingAndMatchTheCollisionSections() {
+        for (String tag : List.of("ellipsoid", "round_tube", "membrane")) {
+            var tags = java.util.Set.of(tag);
+            var shape = com.arsenalgraft.rift.model.CoreModelShape.of(tags);
+            CapturingBufferSource buffer = new CapturingBufferSource();
+            var part = new RiftCorePartTemplate.Part("surface", "steel", 0xFFFFFFFF, false, IRON_TEXTURE,
+                    0, 0, 0, 2, 2, 2, 0, 0, 0, tags);
+            CoreCurvedMesh.render(new PoseStack(), buffer, 0, part);
+            var vertices = buffer.consumer.vertices;
+            assertTrue(vertices.size() > 24);
+            for (var vertex : vertices) {
+                assertTrue(shape.contains(vertex.x, vertex.y, vertex.z), "绘制点应在同源碰撞边界上");
+                assertTrue(Float.isFinite(vertex.nx) && Float.isFinite(vertex.ny) && Float.isFinite(vertex.nz));
+            }
+            for (int i = 0; i < vertices.size(); i += 4) {
+                var a = vertices.get(i); var b = vertices.get(i + 1); var c = vertices.get(i + 2);
+                var normal = new org.joml.Vector3f(b.x - a.x, b.y - a.y, b.z - a.z)
+                        .cross(c.x - a.x, c.y - a.y, c.z - a.z);
+                assertTrue(normal.dot(a.nx, a.ny, a.nz) >= -1e-6, tag + " 表面绕序不可反向");
+            }
+        }
     }
 
     @Test

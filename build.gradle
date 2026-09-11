@@ -131,6 +131,8 @@ neoForge {
             systemProperty 'arsenalgraft.conquestSystemsMechanicsOnly', System.getProperty('arsenalgraft.conquestSystemsMechanicsOnly', 'false')
             systemProperty 'arsenalgraft.conquestSystemsFirstExample', System.getProperty('arsenalgraft.conquestSystemsFirstExample', '0')
             systemProperty 'arsenalgraft.conquestSpatialAudit', System.getProperty('arsenalgraft.conquestSpatialAudit', 'false')
+            systemProperty 'arsenalgraft.conquestArtAudit', System.getProperty('arsenalgraft.conquestArtAudit', 'false')
+            systemProperty 'arsenalgraft.conquestCullProbe', System.getProperty('arsenalgraft.conquestCullProbe', 'false')
             systemProperty 'arsenalgraft.conquestSpatialExamples', System.getProperty('arsenalgraft.conquestSpatialExamples', '')
             systemProperty 'arsenalgraft.conquestSpatialPerimeterOnly', System.getProperty('arsenalgraft.conquestSpatialPerimeterOnly', 'false')
             systemProperty 'arsenalgraft.conquestSurvivalResumePhase', System.getProperty('arsenalgraft.conquestSurvivalResumePhase', '0')

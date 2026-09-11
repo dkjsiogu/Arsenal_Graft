@@ -13,9 +13,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 原模型等比成长，额外结构使用世界尺度，避免把新增铆钉也放大成房间。 */
+/** 原模型和连接结构等比成长，表面精细件保持玩家尺度。 */
 public final class CoreModelAssembly {
-    public static final int REVISION = 1;
+    public static final int REVISION = 2;
     public static final float PASSAGE_HEIGHT = 8;
     private static final Map<Key, CoreModelAssembly> CACHE = new ConcurrentHashMap<>();
 
@@ -37,6 +37,12 @@ public final class CoreModelAssembly {
         shiftZ = (float) (-(bounds.minZ + bounds.maxZ) / 2 * scale);
         original = source.stream().map(part -> part.transform(scale, shiftX, shiftY, shiftZ)).toList();
         List<CoreModelAsset.Part> extra = new ArrayList<>();
+        var details = new CoreDetailBuilder(extra, scale, shiftX, shiftY, shiftZ, layout.route() == RiftRitualRoute.MAGIC);
+        switch (layout.route()) {
+            case FLESH -> FleshCoreDetails.build(details);
+            case MECHANICAL -> MechanicalCoreDetails.build(details);
+            case MAGIC -> MagicCoreDetails.build(details);
+        }
         supports(layout, extra);
         surfaceDetails(layout, extra);
         additions = List.copyOf(extra);
@@ -68,6 +74,7 @@ public final class CoreModelAssembly {
         float half = Math.min(layout.bodyWidth() / 2f, layout.width() / 2f - 8);
         switch (layout.route()) {
             case MECHANICAL -> {
+                splitLandingStruts(layout, out);
                 for (var foot : original) {
                     if (!foot.group().equals("world anchor pressure feet") || foot.fullBright()
                             || CoreModelGeometry.bounds(List.of(foot)).minY > PASSAGE_HEIGHT + scale * 0.4
@@ -87,7 +94,7 @@ public final class CoreModelAssembly {
             }
             case FLESH -> {
                 for (int x : new int[]{-1, 1}) for (int z : new int[]{-1, 1}) {
-                    float width = 1.1f + layout.stage() * 0.14f;
+                    float width = 1.5f + layout.stage() * 0.28f;
                     out.add(beam("root descent", "bio_vein", x * half * 0.80f, 1.2f, z * half * 0.70f,
                             x * half * 0.53f, PASSAGE_HEIGHT + scale * 0.45f, z * half * 0.44f, width));
                     out.add(beam("root branching", "bio_dark", x * half * 0.82f, 1.1f, z * half * 0.38f,
@@ -110,6 +117,32 @@ public final class CoreModelAssembly {
         }
     }
 
+    /** 主夹持脚分叉跨过东西道路，承力连续且不以实体堵住原有通路。 */
+    private void splitLandingStruts(CoreLayout layout, List<CoreModelAsset.Part> out) {
+        for (var foot : original) {
+            if (!(foot.group().equals("world anchor pressure feet") || foot.group().equals("rear load bearing arms and pistons"))
+                    || foot.sx() < scale * 1.6f || foot.sy() > scale * .60f
+                    || foot.y() > PASSAGE_HEIGHT + scale * 1.4f) continue;
+            float width = Math.min(3.4f, 1.0f + layout.stage() * .38f);
+            float innerLimit = layout.width() / 2f - 12 - width / 2;
+            float endX = Math.copySign(Math.min(Math.abs(foot.x()), innerLimit), foot.x());
+            float lastZ = Float.NaN;
+            for (int side : new int[]{-1, 1}) {
+                float endZ = Math.abs(foot.z()) < 8 + width ? side * (6 + width) : foot.z() + side * 2;
+                endZ = Math.copySign(Math.min(Math.abs(endZ), innerLimit), endZ);
+                if (endZ == lastZ) continue;
+                lastZ = endZ;
+                float elbowY = PASSAGE_HEIGHT + width;
+                out.add(beam("split load strut", "iron_dark", endX, 1.35f, endZ,
+                        endX, elbowY, endZ, width));
+                out.add(beam("split load shoulder", "steel", endX, elbowY, endZ,
+                        foot.x(), foot.y() - foot.sy() * .25f, foot.z(), width));
+                out.add(part("split load sole", "steel", false, false,
+                        endX, 1.1f, endZ, width + .8f, .22f, width + .8f));
+            }
+        }
+    }
+
     private void surfaceDetails(CoreLayout layout, List<CoreModelAsset.Part> out) {
         int panels = 6 + layout.stage() * 2;
         float minimumWidth = layout.route() == RiftRitualRoute.MECHANICAL ? 2.5f : 1.25f;
@@ -119,6 +152,20 @@ public final class CoreModelAssembly {
                 .limit(panels).forEach(panel -> {
                     switch (layout.route()) {
                         case MECHANICAL -> {
+                            if ((panel.material().equals("iron") || panel.material().equals("steel"))
+                                    && panel.sx() >= 3.2 && panel.sy() >= 5) {
+                                float panelWidth = panel.sx() * .55f;
+                                out.add(onFace(panel, "inspection recess", "iron_dark", false,
+                                        0, 0, panelWidth, panel.sy() * .57f, .08f));
+                                int slats = Math.min(9, Math.max(3, (int) (panel.sy() / 2.2f)));
+                                for (int row = 0; row < slats; row++) {
+                                    float y = (row / (float) (slats - 1) - .5f) * panel.sy() * .46f;
+                                    out.add(onFace(panel, "inspection louver", "steel", false,
+                                            0, y, panelWidth * .92f, .18f, .26f));
+                                }
+                                out.add(onFace(panel, "inspection latch", "brass", false,
+                                        panelWidth * .41f, 0, .23f, .88f, .34f));
+                            }
                             int rows = Math.min(8, Math.max(2, (int) (panel.sy() / 2.4f)));
                             for (int side : new int[]{-1, 1}) for (int row = 0; row < rows; row++) {
                                 float y = (row / (float) (rows - 1) - 0.5f) * (panel.sy() - 0.7f);
@@ -171,7 +218,7 @@ public final class CoreModelAssembly {
                                             float bx, float by, float bz, float width) {
         double dx = bx - ax, dy = by - ay, dz = bz - az;
         float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-        return new CoreModelAsset.Part(group, material, null, Set.of("added_structure"), false, false,
+        return new CoreModelAsset.Part(group, material, null, Set.of("added_structure", "round_tube"), false, false,
                 (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, width, length, width,
                 (float) Math.toDegrees(Math.acos(dy / length)), (float) Math.toDegrees(Math.atan2(dx, dz)), 0);
     }

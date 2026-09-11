@@ -152,9 +152,9 @@ final class RiftCuboidRenderer {
             CuboidMeshEmitter.plate(poseStack.last(), consumer, light, vertexColor, sx, sy, sz, normalScratch);
             return;
         }
-        // alpha-cutout 纹理已在上方走 plate 分支,能到这里的一律非 cutout,UV 按实体尺寸铺。
+        // 符文是一整块语义面板，放大后仍只显示一份；实体表面纹理继续平铺。
         CuboidMeshEmitter.cube(poseStack.last(), consumer, light, vertexColor,
-                sx, sy, sz, normalScratch, false);
+                sx, sy, sz, normalScratch, isRiftOverlayTexture(texture));
     }
 
     private int vertexColor(int color) {
@@ -174,6 +174,7 @@ final class RiftCuboidRenderer {
                     "textures/rift_core/pylon_rune_slot.png",
                     "textures/rift_core/ring_segment_runes.png",
                     "textures/rift_core/dynamic_state_layer.png",
+                    "textures/rift_core/floating_page_runes.png",
                     "textures/rift_core/vessel_arch_runes.png",
                     "textures/rift_core/glowing_facet.png" -> true;
             default -> false;

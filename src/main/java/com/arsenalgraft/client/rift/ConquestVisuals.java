@@ -130,6 +130,7 @@ public final class ConquestVisuals {
     public static void tick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.isPaused()) { lastSound = 0; return; }
+        ConquestTerrainVisibility.tick(mc);
         var dimension = RiftPanel.currentDimension(ClientConquestState.snapshot());
         if (dimension == null || dimension.stage() == 0) return;
         long now = mc.level.getGameTime();

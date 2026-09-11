@@ -36,6 +36,13 @@ final class RiftCorePartTemplate {
         return core;
     }
 
+    static Core fromConquestParts(RiftRitualRoute.VisualSide side, List<CoreModelAsset.Part> parts) {
+        Core core = new Core(side, parts.stream().map(part ->
+                CoreSurfacePalette.apply(side, fromAsset(part), part.texture() != null)).toList());
+        core.validate();
+        return core;
+    }
+
     private static Part fromAsset(CoreModelAsset.Part part) {
         return new Part(part.group(), part.material(), color(part.material(), part.modular()), part.fullBright(),
                 part.texture() == null ? texture(part.material(), part.modular()) : ResourceLocation.parse(part.texture()),
@@ -140,6 +147,10 @@ final class RiftCorePartTemplate {
                 RiftCuboidRenderer boxes = RiftCuboidRenderer.textured(
                         poseStack, buffer, packedLight, part.texture());
                 int light = part.fullBright() ? RiftCuboidRenderer.FULL_BRIGHT : packedLight;
+                if (com.arsenalgraft.rift.model.CoreModelShape.of(part.tags()) != com.arsenalgraft.rift.model.CoreModelShape.BOX) {
+                    CoreCurvedMesh.render(poseStack, buffer, light, part);
+                    continue;
+                }
                 boolean noCull = part.hasTag("no_cull") || part.hasTag("double_sided");
                 if (part.hasTag("layered_solid")) {
                     if (noCull) {

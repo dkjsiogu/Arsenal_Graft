@@ -71,6 +71,38 @@ class CoreModelGeometryTest {
     }
 
     @Test
+    void organsAndPipesKeepTheirEmptyCornersAfterRotationAndCaching() {
+        for (String tag : List.of("ellipsoid", "round_tube")) {
+            var part = new CoreModelAsset.Part("curved", "bone", null, Set.of(tag), false, false,
+                    0, 0, 0, 4, 6, 4, 90, 0, 0);
+            var geometry = new CoreModelGeometry(List.of(part));
+            assertEquals(-1L, geometry.mask(0, 0, 0));
+            assertNotEquals(-1L, geometry.mask(1, 1, 1));
+            assertEquals(0, geometry.mask(2, 2, 0));
+            long boundary = geometry.mask(1, 1, 0);
+            assertNotEquals(0, boundary);
+            assertEquals(boundary, geometry.occupied().get(new BlockPos(1, 1, 0).asLong()));
+            assertEquals(0, geometry.mask(2, 2, 0));
+        }
+        var organ = com.arsenalgraft.rift.model.CoreModelShape.ELLIPSOID;
+        assertTrue(organ.contains(0, 1, 0));
+        assertFalse(organ.contains(.05, 1, 0));
+        assertFalse(organ.contains(0, 1.01, 0));
+    }
+
+    @Test
+    void stretchedMembraneDoesNotFillTheHollowBetweenItsRaisedCorners() {
+        var part = new CoreModelAsset.Part("web", "bio_tissue", null, Set.of("membrane"), false, false,
+                .5f, 0, .5f, 1, 10, 1, 0, 0, 0);
+        var geometry = new CoreModelGeometry(List.of(part));
+        long raisedCorners = geometry.mask(0, 3, 0);
+        assertNotEquals(0, raisedCorners);
+        assertNotEquals(-1L, raisedCorners, "膜面上缘内凹，不能以八个格角代替内部采样");
+        assertTrue(com.arsenalgraft.rift.model.CoreModelShape.MEMBRANE.contains(1, .8, 0));
+        assertFalse(com.arsenalgraft.rift.model.CoreModelShape.MEMBRANE.contains(0, .8, 0));
+    }
+
+    @Test
     void modelSolidsLeaveTheEntireWalkingAndBossClearanceOpen() {
         var conflicts = new java.util.ArrayList<String>();
         for (var route : RiftRitualRoute.values()) for (int stage = 1; stage <= 6; stage++) for (boolean low : List.of(false, true)) {
