@@ -9,9 +9,6 @@ import net.minecraft.world.phys.Vec3;
 public record CoreLayout(BlockPos center, RiftRitualRoute route, int stage, boolean lowCeiling, int rotation) {
     private static final int[] WIDTH = {48, 48, 80, 80, 112, 144};
     private static final int[] BODY_WIDTH = {32, 36, 48, 56, 72, 96};
-    private static final int[] MECHANICAL_HEIGHT = {24, 32, 40, 48, 56, 64};
-    private static final int[] FLESH_HEIGHT = {24, 36, 48, 56, 72, 80};
-    private static final int[] MAGIC_HEIGHT = {32, 40, 56, 64, 80, 96};
 
     public CoreLayout {
         if (stage < 1 || stage > 6) throw new IllegalArgumentException("Core stage outside 1..6");
@@ -24,16 +21,11 @@ public record CoreLayout(BlockPos center, RiftRitualRoute route, int stage, bool
     }
 
     public int width() { return WIDTH[stage - 1]; }
-    public int bodyWidth() { return BODY_WIDTH[stage - 1]; }
+    public int bodyWidth() { return BODY_WIDTH[stage - 1] * (lowCeiling ? 3 : 4) / 4; }
     public int chunks() { return (width() / 16) * (width() / 16); }
 
     public int height() {
-        int height = switch (route) {
-            case MECHANICAL -> MECHANICAL_HEIGHT[stage - 1];
-            case FLESH -> FLESH_HEIGHT[stage - 1];
-            case MAGIC -> MAGIC_HEIGHT[stage - 1];
-        };
-        return lowCeiling ? height * 3 / 4 : height;
+        return com.arsenalgraft.rift.model.CoreModelAssembly.of(this).height();
     }
 
     public AABB bounds() {
@@ -53,9 +45,20 @@ public record CoreLayout(BlockPos center, RiftRitualRoute route, int stage, bool
         };
     }
 
+    /** at 的逆变换，包含围绕区块边界旋转的一格偏移。 */
+    public BlockPos local(BlockPos world) {
+        int x = world.getX() - center.getX(), y = world.getY() - center.getY(), z = world.getZ() - center.getZ();
+        return switch (rotation) {
+            case 1 -> new BlockPos(z, y, -x - 1);
+            case 2 -> new BlockPos(-x - 1, y, -z - 1);
+            case 3 -> new BlockPos(-z - 1, y, x);
+            default -> new BlockPos(x, y, z);
+        };
+    }
+
     public BlockPos node(int index) {
         int distance = width() / 2 - 7;
-        int y = route == RiftRitualRoute.MAGIC && index >= 3 ? height() / 4 + 1 : 1;
+        int y = route == RiftRitualRoute.MAGIC && stage >= 3 && index >= 3 ? height() / 4 + 1 : 1;
         return switch (index) {
             case 1 -> at(0, y, -distance);
             case 2 -> at(distance, y, 0);

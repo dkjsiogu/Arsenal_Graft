@@ -11,7 +11,45 @@ import net.minecraft.world.phys.BlockHitResult;
 
 /** 自生构件不掉资源；交互口使用核心的共享控制台，无逐块 tick。 */
 public final class CorePartBlock extends Block {
-    public CorePartBlock(Properties properties) { super(properties); }
+    private final boolean modelProxy;
+
+    public CorePartBlock(Properties properties) { this(properties, false); }
+
+    public CorePartBlock(Properties properties, boolean modelProxy) {
+        super(properties);
+        this.modelProxy = modelProxy;
+    }
+
+    @Override
+    protected net.minecraft.world.level.block.RenderShape getRenderShape(BlockState state) {
+        return modelProxy ? net.minecraft.world.level.block.RenderShape.INVISIBLE : super.getRenderShape(state);
+    }
+
+    @Override
+    protected boolean propagatesSkylightDown(BlockState state, net.minecraft.world.level.BlockGetter world, BlockPos pos) {
+        return modelProxy || super.propagatesSkylightDown(state, world, pos);
+    }
+
+    @Override
+    protected int getLightBlock(BlockState state, net.minecraft.world.level.BlockGetter world, BlockPos pos) {
+        // 代理只用于碰撞；光照线程不能为每条光线展开精细模型形状。
+        return modelProxy ? 0 : super.getLightBlock(state, world, pos);
+    }
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getShape(BlockState state,
+            net.minecraft.world.level.BlockGetter world, BlockPos pos,
+            net.minecraft.world.phys.shapes.CollisionContext context) {
+        return modelProxy ? com.arsenalgraft.rift.model.CoreModelCollision.shape(world, pos)
+                : super.getShape(state, world, pos, context);
+    }
+
+    @Override
+    protected net.minecraft.world.phys.shapes.VoxelShape getCollisionShape(BlockState state,
+            net.minecraft.world.level.BlockGetter world, BlockPos pos,
+            net.minecraft.world.phys.shapes.CollisionContext context) {
+        return modelProxy ? getShape(state, world, pos, context) : super.getCollisionShape(state, world, pos, context);
+    }
 
     @Override
     protected boolean skipRendering(BlockState state, BlockState adjacent, net.minecraft.core.Direction direction) {

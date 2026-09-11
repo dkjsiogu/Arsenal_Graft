@@ -78,6 +78,8 @@ class TestGrowthPolicyTest {
     // =====================================================================
 
     static final Set<String> REGISTERED_CLASSES = Set.of(
+            // 三核心共用的旋转模型、细分碰撞和阶段缩放原语，不按路线或美术资源拆分。
+            "CoreModelGeometryTest",
             // 维度账本是新的跨玩家持久原语，覆盖分数、产权分段、大额及永久缺失；不按资源拆类。
             "ConquestLedgerTest",
             // 飞行与疾走共用的属性来源／生命周期回归，避免每器官一个测试类。

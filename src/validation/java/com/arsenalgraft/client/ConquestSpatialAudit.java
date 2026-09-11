@@ -25,6 +25,7 @@ import java.util.concurrent.CompletableFuture;
 /** 固定镜头的三核成长对照、低顶实构件与中心卸载后的外围观察。 */
 final class ConquestSpatialAudit {
     static final boolean ENABLED = Boolean.getBoolean("arsenalgraft.conquestSpatialAudit");
+    private static final boolean PERIMETER_ONLY = Boolean.getBoolean("arsenalgraft.conquestSpatialPerimeterOnly");
     private static final String PREFIX = ConquestSystemsAutoShot.PREFIX;
     private static final int FIRST_EXAMPLE = Integer.getInteger("arsenalgraft.conquestSystemsFirstExample", 0);
     private static final int[] EXAMPLES = !ENABLED ? new int[]{0} : System.getProperty("arsenalgraft.conquestSpatialExamples", "").isBlank()
@@ -39,6 +40,8 @@ final class ConquestSpatialAudit {
     private static volatile CoreLayout view;
     private static volatile Vec3 camera, target;
     private static volatile Map<Long, Long> expected = Map.of();
+    private static volatile Map<Long, BlockPos> modelSamples = Map.of();
+    private static volatile java.util.UUID coreId;
     private static volatile BlockPos floor;
 
     private ConquestSpatialAudit() {}
@@ -76,13 +79,18 @@ final class ConquestSpatialAudit {
             }
             if (mc.getOverlay() != null || ticks < next) return;
             if (phase == 0) {
-                mc.options.renderDistance().set(18); mc.options.simulationDistance().set(5);
+                mc.options.renderDistance().set(PERIMETER_ONLY ? 2 : 18); mc.options.simulationDistance().set(5);
                 mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
                 mc.options.pauseOnLostFocus = false; mc.options.broadcastOptions();
                 AutoShotSupport.configureGuiScale(mc);
                 pending = AutoShotSupport.runOnServer(mc, ConquestSpatialAudit::build);
             } else if (phase == 1) pending = AutoShotSupport.runOnServer(mc, ConquestSpatialAudit::geometry);
             else if (phase == 2) {
+                if (PERIMETER_ONLY) {
+                    phase = 3; centerUnwatched = false; perimeterBegan = ticks;
+                    pending = AutoShotSupport.runOnServer(mc, ConquestSpatialAudit::perimeter);
+                    return;
+                }
                 if ((ticks - waitBegan) % 200 == 0) com.arsenalgraft.ArsenalGraft.LOGGER.info("[{}] 等待镜头 {}: {}", PREFIX, label(), frameState);
                 if (ticks - waitBegan > 3600) throw new IllegalStateException("镜头网格未稳定 " + label()
                         + " photo=" + photo + " mesh=" + ConquestMeshProbe.readyForView(mc, expected) + "/" + expected.size()
@@ -103,11 +111,13 @@ final class ConquestSpatialAudit {
                 local.keySet().retainAll(ConquestMeshProbe.drawing(mc, local.keySet()));
                 long ready = ConquestMeshProbe.ready(mc, local, Set.of());
                 long visible = ConquestMeshProbe.visible(mc, local.keySet());
+                var modelFrame = com.arsenalgraft.client.rift.ConquestCoreRenderer.lastFrame(coreId);
+                boolean modelVisible = modelFrame != null && mc.level.getGameTime() - modelFrame.gameTime() <= 2;
                 if (!clientGone || !centerUnwatched || ready < local.size() || visible == 0 || !mc.player.onGround()
-                        || !ConquestMeshProbe.viewSettled(mc)) {
+                        || !ConquestMeshProbe.viewSettled(mc) || !modelVisible) {
                     if (ticks - perimeterBegan > 2400) throw new IllegalStateException("中心卸载／外围未稳定 " + label()
                             + " clientGone=" + clientGone + " centerUnwatched=" + centerUnwatched + " mesh=" + ready + "/" + local.size()
-                            + " visible=" + visible + " grounded=" + mc.player.onGround()
+                            + " visible=" + visible + " grounded=" + mc.player.onGround() + " model=" + modelVisible
                             + " viewSettled=" + ConquestMeshProbe.viewSettled(mc) + ConquestMeshProbe.pending(mc, local));
                     phase = 3;
                     pending = AutoShotSupport.runOnServer(mc, player -> {
@@ -120,7 +130,7 @@ final class ConquestSpatialAudit {
                 require(!mc.level.getBlockState(floor).getCollisionShape(mc.level, floor).isEmpty(), "外围实际碰撞存在");
                 AutoShotSupport.check(PREFIX, "unloaded_center_" + label(), true,
                         "服务端已停止向玩家发送中心区块，客户端中心区块已自然卸载；外围当前绘制的 " + ready + " 个区段已上传，"
-                                + visible + " 个在当前绘制列表，生存玩家脚下 " + floor + " 有碰撞且正常站立");
+                                + visible + " 个在当前绘制列表，原模型仍实际绘制，生存玩家脚下 " + floor + " 有碰撞且正常站立");
                 AutoShotSupport.grab(mc, PREFIX, "spatial_" + label() + "_perimeter");
                 nextExample(mc);
             }
@@ -132,7 +142,7 @@ final class ConquestSpatialAudit {
 
     /** 在完整帧绘制后核对镜头、可见性与上传，避免 tick 时截到前一个视锥的画面。 */
     static void rendered() {
-        if (done || phase != 2 || pending != null || ticks < next) return;
+        if (done || PERIMETER_ONLY || phase != 2 || pending != null || ticks < next) return;
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.getOverlay() != null) return;
         try {
@@ -143,12 +153,13 @@ final class ConquestSpatialAudit {
             double alignment = new Vec3(actualCamera.getLookVector()).dot(target.subtract(at).normalize());
             double positionError = mc.player.position().distanceToSqr(camera), eyeError = at.distanceToSqr(mc.player.getEyePosition());
             boolean lightSettled = mc.level.isLightUpdateQueueEmpty(), viewSettled = ConquestMeshProbe.viewSettled(mc);
+            boolean modelReady = modelReady(mc);
             frameState = "mesh=" + ready + "/" + expected.size() + " visible=" + visible.size() + " align=" + alignment
                     + " positionError=" + positionError + " eyeError=" + eyeError + " light=" + lightSettled
-                    + " view=" + viewSettled + " stable=" + stableFrames + "/" + (ticks - stableSince);
+                    + " view=" + viewSettled + " model=" + modelReady + " stable=" + stableFrames + "/" + (ticks - stableSince);
             if (positionError > 1 || eyeError > 0.01
                     || alignment < 0.999 || ready < expected.size() || visible.isEmpty()
-                    || !lightSettled || !viewSettled) {
+                    || !lightSettled || !viewSettled || !modelReady) {
                 stableFrames = 0; return;
             }
             if (stableFrames == 0 || !lastVisible.equals(visible)) {
@@ -158,8 +169,9 @@ final class ConquestSpatialAudit {
             String shot = new String[]{"192m", "96m", "24m", "top"}[photo];
             AutoShotSupport.check(PREFIX, "camera_" + label() + "_" + shot, true,
                     "镜头 " + at + "，目标 " + target + "，实际距离 " + at.distanceTo(target)
-                            + "，朝向吻合 " + alignment + "；全部 " + ready + " 核心区段已上传，当前可见 " + visible.size()
-                            + " 区段完成刷新，可见性后台任务结束且绘制列表稳定至少 20 tick / 5 帧");
+                            + "，朝向吻合 " + alignment + "；全部 " + ready + " 道路区段已上传，当前可见 " + visible.size()
+                            + " 区段完成刷新；原模型绘制新鲜、" + modelSamples.size() + " 个代理区段抽样同步且碰撞一致，"
+                            + "可见性后台任务结束且绘制列表稳定至少 20 tick / 5 帧");
             AutoShotSupport.grab(mc, PREFIX, "spatial_" + label() + "_" + shot);
             stableFrames = 0; photo++;
             if (photo < 4) {
@@ -196,32 +208,61 @@ final class ConquestSpatialAudit {
         var core = ConquestRuntime.core(player);
         if (core.status() == CoreRecord.Status.BLOCKED) return core.problem();
         if (!core.ready()) return "WAIT";
+        require(core.modelRevision() == com.arsenalgraft.rift.model.CoreModelAssembly.REVISION, "原模型施工版本已保存");
         var blocks = CoreBlueprint.create(view).blocks();
         var hashes = new HashMap<Long, Long>();
+        var proxies = new HashMap<Long, BlockPos>();
+        coreId = core.id();
         for (var entry : blocks.entrySet()) {
             if (entry.getKey().equals(core.seed())) continue;
             require(player.serverLevel().getBlockState(entry.getKey()).is(ArsenalBlocks.corePart(view.route(), entry.getValue())),
                     "实际构件不匹配 " + entry.getKey());
-            hashes.computeIfAbsent(SectionPos.asLong(entry.getKey()), key ->
-                    ConquestMeshProbe.fingerprint(player.serverLevel(), SectionPos.of(key).origin()));
+            if (entry.getValue() == CoreBlueprint.Part.MODEL) {
+                proxies.putIfAbsent(SectionPos.asLong(entry.getKey()), entry.getKey());
+            } else {
+                hashes.computeIfAbsent(SectionPos.asLong(entry.getKey()), key ->
+                        ConquestMeshProbe.fingerprint(player.serverLevel(), SectionPos.of(key).origin()));
+            }
         }
         expected = Map.copyOf(hashes);
+        modelSamples = Map.copyOf(proxies);
         AutoShotSupport.check(PREFIX, "spatial_geometry_" + label(), true, view.width() + "×" + view.width()
                 + "，主体宽 " + view.bodyWidth() + "，高 " + view.height() + "，" + view.chunks() + " 区块；逐块核对 " + blocks.size() + " 构件");
-        camera(player); return null;
+        if (!PERIMETER_ONLY) camera(player);
+        return null;
     }
 
     private static void camera(ServerPlayer player) {
         target = Vec3.atCenterOf(view.center()).add(0, view.height() * 0.4, 0);
         if (photo == 3) camera = new Vec3(target.x, Math.min(306, view.center().getY() + view.height() + view.width() * 1.4), target.z);
-        else camera = target.add(new Vec3(1, 0.35, 1).normalize().scale(new int[]{192, 96, 24}[photo]));
+        else if (photo == 2) {
+            detailCamera(player);
+        } else camera = target.add(new Vec3(1, 0.35, -1).normalize().scale(new int[]{192, 96}[photo]));
         camera = camera.subtract(0, player.getEyeHeight(), 0);
         player.teleportTo(player.serverLevel(), camera.x, camera.y, camera.z, 0, 0);
     }
 
+    /** 近景必须能直接看见新增细节，不能从横梁内部截一张遮挡画面算通过。 */
+    private static void detailCamera(ServerPlayer player) {
+        for (var detail : com.arsenalgraft.rift.model.CoreModelAssembly.of(view).additions()) {
+            if (!detail.tags().contains("added_detail")) continue;
+            var normal = new org.joml.Vector3f(0, 0, 1);
+            new org.joml.Matrix3f().rotationYXZ((float) Math.toRadians(detail.yaw()),
+                    (float) Math.toRadians(detail.pitch()), (float) Math.toRadians(detail.roll())).transform(normal);
+            Vec3 surface = Vec3.atLowerCornerOf(view.center()).add(detail.x(), detail.y(), detail.z());
+            Vec3 eye = surface.add(new Vec3(normal).scale(24)).add(0, 2, 0);
+            var hit = player.serverLevel().clip(new net.minecraft.world.level.ClipContext(eye, surface,
+                    net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+            if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS
+                    && hit.getLocation().distanceToSqr(surface) > 0.75 * 0.75) continue;
+            target = surface; camera = eye; return;
+        }
+        throw new IllegalStateException("没有能无遮挡观察新增细节的近景 " + label());
+    }
+
     private static String perimeter(ServerPlayer player) {
         var at = view.arrival(2); floor = view.node(2).below();
-        camera = at; target = Vec3.atCenterOf(floor.offset(0, 3, -3));
+        camera = at; target = Vec3.atCenterOf(view.center()).add(0, view.height() * 0.4, 0);
         player.teleportTo(player.serverLevel(), at.x, at.y, at.z, 0, 0);
         player.setGameMode(GameType.SURVIVAL);
         require(!player.serverLevel().getBlockState(floor).getCollisionShape(player.serverLevel(), floor).isEmpty(), "外围有真实地板");
@@ -231,12 +272,32 @@ final class ConquestSpatialAudit {
     private static void nextExample(Minecraft mc) {
         if (++sample < EXAMPLES.length) { example = EXAMPLES[sample]; phase = 0; next = ticks + 20; return; }
         done = true;
-        AutoShotSupport.complete(mc, PREFIX, "隔离场地与档位夹具，样本 " + Arrays.toString(EXAMPLES) + "：0–8 为三核心 S1/S3/S6 固定距离及俯视，"
+        AutoShotSupport.complete(mc, PREFIX, "隔离场地与档位夹具，" + (PERIMETER_ONLY ? "仅外围模式，未执行固定距离四镜头；" : "完整镜头模式；")
+                + "样本 " + Arrays.toString(EXAMPLES) + "：0–8 为三核心 S1/S3/S6，"
                 + "9–11 为三核心 S6 低顶实构件；本次各 S6 检查客户端中心自然卸载后外围绘制与生存碰撞；不代表自然下界选址成功率或最终美术评价");
         mc.stop();
     }
 
     private static void require(boolean passed, String detail) {
         if (!passed) throw new IllegalStateException(detail);
+    }
+
+    private static boolean modelReady(Minecraft mc) {
+        var frame = com.arsenalgraft.client.rift.ConquestCoreRenderer.lastFrame(coreId);
+        if (frame == null || frame.stage() != view.stage() || mc.level.getGameTime() - frame.gameTime() > 2) return false;
+        var geometry = com.arsenalgraft.rift.model.CoreModelAssembly.of(view).geometry();
+        for (BlockPos pos : modelSamples.values()) {
+            if (mc.level.getChunkSource().getChunk(pos.getX() >> 4, pos.getZ() >> 4,
+                    net.minecraft.world.level.chunk.status.ChunkStatus.FULL, false) == null) return false;
+            var state = mc.level.getBlockState(pos);
+            if (!state.is(ArsenalBlocks.corePart(view.route(), CoreBlueprint.Part.MODEL))) return false;
+            BlockPos local = view.local(pos);
+            var wanted = com.arsenalgraft.rift.model.CoreModelGeometry.shape(
+                    com.arsenalgraft.rift.model.CoreModelGeometry.rotateMask(
+                            geometry.mask(local.getX(), local.getY(), local.getZ()), view.rotation()));
+            if (net.minecraft.world.phys.shapes.Shapes.joinIsNotEmpty(wanted,
+                    state.getCollisionShape(mc.level, pos), net.minecraft.world.phys.shapes.BooleanOp.NOT_SAME)) return false;
+        }
+        return true;
     }
 }

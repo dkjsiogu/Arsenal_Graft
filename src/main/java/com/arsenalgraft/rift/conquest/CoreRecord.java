@@ -23,6 +23,7 @@ public final class CoreRecord {
     CoreLayout requested;
     Status status = Status.PREVIEW;
     int builtStage;
+    int modelRevision;
     String problem = "";
     boolean dismantling;
     final Map<Long, ResourceLocation> placed = new LinkedHashMap<>();
@@ -48,6 +49,7 @@ public final class CoreRecord {
     public CoreLayout requested() { return requested; }
     public Status status() { return status; }
     public int builtStage() { return builtStage; }
+    public int modelRevision() { return modelRevision; }
     public int placedCount() { return placed.size(); }
     public String problem() { return problem; }
     public boolean ready() { return status == Status.READY; }
@@ -80,6 +82,7 @@ public final class CoreRecord {
         tag.put("Requested", saveLayout(requested));
         tag.putString("Status", status.name());
         tag.putInt("BuiltStage", builtStage);
+        tag.putInt("ModelRevision", modelRevision);
         tag.putString("Problem", problem);
         tag.putBoolean("Dismantling", dismantling);
         tag.putInt("PlacedCount", placed.size());
@@ -121,6 +124,7 @@ public final class CoreRecord {
         core.requested = loadLayout(tag.getCompound("Requested"));
         core.status = Status.valueOf(tag.getString("Status"));
         core.builtStage = tag.getInt("BuiltStage");
+        core.modelRevision = tag.getInt("ModelRevision");
         core.problem = tag.getString("Problem");
         core.dismantling = tag.getBoolean("Dismantling");
         ListTag groups = tag.getList("Blocks", Tag.TAG_COMPOUND);

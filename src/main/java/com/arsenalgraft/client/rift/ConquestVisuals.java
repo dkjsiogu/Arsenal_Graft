@@ -9,19 +9,15 @@ import com.arsenalgraft.rift.conquest.CoreLayout;
 import com.arsenalgraft.rift.conquest.CoreRecord;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -78,7 +74,10 @@ public final class ConquestVisuals {
             CompoundTag core = (CompoundTag) entry;
             CoreLayout layout = CoreRecord.loadLayout(core.getCompound("Layout"));
             if (layout.center().distSqr(mc.player.blockPosition()) > 256 * 256) continue;
-            contents(mc, pose, layout, time);
+            boolean ownBattle = selected.hasUUID("Id") && selected.getUUID("Id").equals(core.getUUID("Id"));
+            if (event.getFrustum().isVisible(layout.bounds())) {
+                ConquestCoreRenderer.render(mc, pose, camera, core, layout, ownBattle ? battle : new CompoundTag(), time);
+            }
             flow(pose.last().pose(), buffers.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW), camera, layout, time);
         }
         var dimension = RiftPanel.currentDimension(snapshot);
@@ -87,38 +86,12 @@ public final class ConquestVisuals {
                     mc.player.position(), dimension.stage(), mc.level.dimension().equals(net.minecraft.world.level.Level.NETHER));
         }
         pose.popPose();
-        buffers.endBatch(RiftVfxRenderTypes.VORTEX_GLOW);
+        buffers.endBatch();
     }
 
     private static void outline(PoseStack pose, VertexConsumer lines, AABB box, int color) {
         LevelRenderer.renderLineBox(pose, lines, box, (color >> 16 & 255) / 255f,
                 (color >> 8 & 255) / 255f, (color & 255) / 255f, 0.8f);
-    }
-
-    private static void contents(Minecraft mc, PoseStack pose, CoreLayout layout, float time) {
-        var material = mc.level.dimension().equals(net.minecraft.world.level.Level.NETHER) ? Blocks.NETHERRACK
-                : mc.level.dimension().equals(net.minecraft.world.level.Level.END) ? Blocks.END_STONE : Blocks.GRASS_BLOCK;
-        var mineral = mc.level.dimension().equals(net.minecraft.world.level.Level.NETHER) ? Blocks.NETHER_QUARTZ_ORE
-                : mc.level.dimension().equals(net.minecraft.world.level.Level.END) ? Blocks.OBSIDIAN : Blocks.IRON_ORE;
-        var buffers = mc.renderBuffers().bufferSource();
-        int fragments = 6 + layout.stage() * 2;
-        for (int i = 0; i < fragments; i++) {
-            double angle = i * Math.PI * 2 / fragments + time * (layout.route() == RiftRitualRoute.MAGIC ? 0.0018 : 0.0005);
-            double radius = layout.bodyWidth() * (0.12 + (i % 3) * 0.035);
-            double y = layout.height() * (layout.route() == RiftRitualRoute.MAGIC ? 0.5 : 0.38)
-                    + Math.sin(time * 0.025 + i) * (layout.route() == RiftRitualRoute.FLESH ? 0.4 : 1);
-            pose.pushPose();
-            pose.translate(layout.center().getX() + Math.cos(angle) * radius, layout.center().getY() + y,
-                    layout.center().getZ() + Math.sin(angle) * radius);
-            if (layout.route() == RiftRitualRoute.MAGIC) pose.mulPose(Axis.YP.rotationDegrees(time * 0.2f + i * 30));
-            float scale = 1.3f + layout.stage() * 0.24f;
-            if (layout.route() == RiftRitualRoute.FLESH) scale *= 1 + 0.04f * (float) Math.sin(time * 0.09);
-            pose.scale(scale, scale, scale);
-            pose.translate(-0.5, -0.5, -0.5);
-            mc.getBlockRenderer().renderSingleBlock((i % 3 == 0 ? mineral : material).defaultBlockState(),
-                    pose, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
-            pose.popPose();
-        }
     }
 
     private static void flow(Matrix4f matrix, VertexConsumer vertices, Vec3 camera, CoreLayout layout, float time) {

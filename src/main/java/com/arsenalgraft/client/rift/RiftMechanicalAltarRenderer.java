@@ -31,6 +31,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
     @Override
     public void render(RiftMechanicalAltarBlockEntity altar, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffer, int packedLight, int packedOverlay) {
+        if (ClientConquestState.ownsSeed(altar.getBlockPos())) return;
         long gameTime = altar.getLevel() == null ? 0L : altar.getLevel().getGameTime();
         RiftRitualVisualState visual = ClientRiftRitualState.visual(gameTime, partialTick);
         float time = gameTime + partialTick;
@@ -1016,7 +1017,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         }
     }
 
-    private static void renderBioCoreDynamics(PoseStack poseStack, RiftCuboidRenderer cube,
+    static void renderBioCoreDynamics(PoseStack poseStack, RiftCuboidRenderer cube,
                                               float time, float extraction,
                                               RiftRitualPhase phase, boolean danger,
                                               boolean heterograft) {
@@ -1528,7 +1529,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         }
     }
 
-    private static void renderBioAltar(PoseStack poseStack, RiftCuboidRenderer cube, float time,
+    static void renderBioAltar(PoseStack poseStack, RiftCuboidRenderer cube, float time,
                                        float extraction, RiftRitualPhase phase, boolean danger,
                                        boolean heterograft) {
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * (0.10F + extraction * 0.10F));

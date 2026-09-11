@@ -50,6 +50,11 @@ public final class CoreBuilder {
         long deadline = System.nanoTime() + TIME_BUDGET_NS;
         int remaining = BLOCK_BUDGET;
         for (CoreRecord core : data.cores()) {
+            if (core.ready() && core.modelRevision < com.arsenalgraft.rift.model.CoreModelAssembly.REVISION) {
+                core.requested = core.layout;
+                core.begin();
+                data.setDirty();
+            }
             if (!working(core.status())) {
                 Job old = JOBS.remove(core.id());
                 if (old != null) old.cancel();
@@ -184,6 +189,7 @@ public final class CoreBuilder {
             if (pendingRemoval == null && removals.hasNext()) pendingRemoval = removals.next();
             if (pendingRemoval == null) {
                 core.layout = core.requested;
+                core.modelRevision = 0;
                 core.status = core.dismantling ? CoreRecord.Status.RETIRED : CoreRecord.Status.BUILDING;
                 if (core.dismantling) { refreshClients(); release(); }
                 return true;
@@ -210,6 +216,7 @@ public final class CoreBuilder {
             if (pendingPlacement == null) {
                 core.status = CoreRecord.Status.READY;
                 core.builtStage = core.layout.stage();
+                core.modelRevision = com.arsenalgraft.rift.model.CoreModelAssembly.REVISION;
                 core.problem = "";
                 refreshClients();
                 release();

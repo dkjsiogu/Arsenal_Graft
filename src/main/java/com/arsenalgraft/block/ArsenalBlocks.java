@@ -26,7 +26,8 @@ public final class ArsenalBlocks {
         for (var route : com.arsenalgraft.rift.RiftRitualRoute.values()) {
             for (var part : com.arsenalgraft.rift.conquest.CoreBlueprint.Part.values()) {
                 String id = "core_" + route.id() + "_" + part.name().toLowerCase(java.util.Locale.ROOT);
-                parts.put(id, BLOCKS.register(id, () -> new CorePartBlock(coreProperties(route, part))));
+                parts.put(id, BLOCKS.register(id, () -> new CorePartBlock(coreProperties(route, part),
+                        part == com.arsenalgraft.rift.conquest.CoreBlueprint.Part.MODEL)));
             }
         }
         return parts;
@@ -41,6 +42,7 @@ public final class ArsenalBlocks {
                         .lightLevel(state -> part == com.arsenalgraft.rift.conquest.CoreBlueprint.Part.CONDUIT
                                 || part == com.arsenalgraft.rift.conquest.CoreBlueprint.Part.TRANSIT ? 10 : 0);
         if (part == com.arsenalgraft.rift.conquest.CoreBlueprint.Part.VESSEL) properties.noOcclusion();
+        if (part == com.arsenalgraft.rift.conquest.CoreBlueprint.Part.MODEL) properties.noOcclusion().dynamicShape();
         return properties;
     }
 

@@ -43,6 +43,7 @@ public final class ConquestSystemsAutoShot {
     private static Map<BlockPos, BlockState> previousBlocks = Map.of();
     private static volatile Vec3 camera;
     private static volatile int cameraHeight;
+    private static volatile java.util.UUID modelId;
 
     private ConquestSystemsAutoShot() {}
 
@@ -65,6 +66,7 @@ public final class ConquestSystemsAutoShot {
             }
             if (phase == 2 && view != null) ConquestSurvivalPilot.look(mc,
                     Vec3.atCenterOf(view.center()).add(0, cameraHeight * 0.4, 0));
+            if (phase >= 94 && phase < 100) ConquestCoreModelLifecycle.tick(mc);
             if (pending != null) {
                 if (!pending.isDone()) return;
                 String result = pending.join(); pending = null;
@@ -87,11 +89,14 @@ public final class ConquestSystemsAutoShot {
                 long mismatches = clientExpected.entrySet().stream().filter(entry ->
                         !mc.level.getBlockState(entry.getKey()).equals(entry.getValue())).count();
                 long meshes = ConquestMeshProbe.ready(mc, sectionFingerprints, emptySections);
+                var frame = com.arsenalgraft.client.rift.ConquestCoreRenderer.lastFrame(modelId);
+                boolean modelReady = frame != null && frame.stage() == view.stage()
+                        && mc.level.getGameTime() - frame.gameTime() <= 2;
                 double cameraDistance = mc.player.position().distanceToSqr(camera);
-                if (cameraDistance > 1 || mismatches > 0 || meshes < samples.size() || !mc.level.isLightUpdateQueueEmpty()) {
+                if (cameraDistance > 1 || mismatches > 0 || meshes < samples.size() || !mc.level.isLightUpdateQueueEmpty() || !modelReady) {
                     stableAt = -1;
                     if (++meshWait > 300) throw new IllegalStateException("核心画面未稳定：区段 " + meshes + "/" + samples.size()
-                            + "，方块不符 " + mismatches + "，镜头距离平方 " + cameraDistance
+                            + "，方块不符 " + mismatches + "，原模型绘制 " + modelReady + "，镜头距离平方 " + cameraDistance
                             + "，示例 " + clientExpected.entrySet().stream().filter(entry ->
                             !mc.level.getBlockState(entry.getKey()).equals(entry.getValue())).limit(3).toList());
                     next = ticks + 10; return;
@@ -100,16 +105,16 @@ public final class ConquestSystemsAutoShot {
                     stableAt = ticks; mc.gui.getChat().clearMessages(false); next = ticks + 20; return;
                 }
                 if (ticks - stableAt < 20) return;
-                require("mesh_" + label(), true, "全部 " + samples.size() + " 个新旧核心区段：非空网格按当前方块指纹编译并上传，空区段无旧网格");
+                require("mesh_" + label(), true, "全部 " + samples.size() + " 个新旧核心区段：道路网格按当前方块指纹上传，纯代理或空区段无旧网格；原模型绘制新鲜");
                 mc.gui.getChat().clearMessages(false); AutoShotSupport.grab(mc, PREFIX, label());
                 meshWait = 0; stableAt = -1; example++;
                 if (example < 18) { phase = 0; next = ticks + 20; }
-                else { phase = 100; next = ticks + 20; mc.options.renderDistance().set(6); mc.options.broadcastOptions(); }
+                else { phase = 94; next = ticks + 20; mc.options.renderDistance().set(6); mc.options.broadcastOptions(); }
             } else if (phase == 100 + ConquestSystemsScenarios.COMPLETE) {
                 AutoShotSupport.grab(mc, PREFIX, "systems_complete");
                 AutoShotSupport.complete(mc, PREFIX, "明确场地与材料夹具：" + (MECHANICS_ONLY ? "单座末阶巨构"
                         : "三核六档中的样本 " + (FIRST_EXAMPLE + 1) + "–18，实际巨构及完成上传的画面")
-                        + "；阻挡保留旧址、迁址途中重开、特殊交付、宿主实例死亡返还与重开去重、旧地形迁移；不代表自然选址率");
+                        + "；旧模型版本自动更新与重开、模型下方实际行走、阻挡保留旧址、迁址途中重开、特殊交付、宿主实例死亡返还与重开去重、旧地形迁移；不代表自然选址率");
                 done = true; mc.stop();
             } else pending = AutoShotSupport.runOnServer(mc, player -> ConquestSystemsScenarios.step(player, phase - 100));
         } catch (Throwable error) { fail(mc, error.toString()); }
@@ -134,6 +139,7 @@ public final class ConquestSystemsAutoShot {
         var core = ConquestRuntime.core(player);
         if (core.status() == CoreRecord.Status.BLOCKED) return core.problem();
         if (!core.ready()) return "WAIT";
+        modelId = core.id();
         var blueprint = CoreBlueprint.create(core.layout());
         for (var entry : blueprint.blocks().entrySet()) if (!entry.getKey().equals(core.seed()))
             require("block", player.serverLevel().getBlockState(entry.getKey()).is(ArsenalBlocks.corePart(core.layout().route(), entry.getValue())),
@@ -152,10 +158,14 @@ public final class ConquestSystemsAutoShot {
         for (var pos : changes.keySet()) bySection.putIfAbsent(SectionPos.asLong(pos), pos);
         var fingerprints = new HashMap<Long, Long>();
         var empty = new java.util.HashSet<Long>();
+        var rendered = new java.util.HashSet<Long>();
+        current.forEach((pos, state) -> {
+            if (state.getRenderShape() != net.minecraft.world.level.block.RenderShape.INVISIBLE)
+                rendered.add(SectionPos.asLong(pos));
+        });
         bySection.forEach((id, pos) -> {
             fingerprints.put(id, ConquestMeshProbe.fingerprint(player.serverLevel(), SectionPos.of(id).origin()));
-            var chunk = player.serverLevel().getChunk(pos);
-            if (chunk.getSection(chunk.getSectionIndex(pos.getY())).hasOnlyAir()) empty.add(id);
+            if (!rendered.contains(id)) empty.add(id);
         });
         sectionFingerprints = Map.copyOf(fingerprints); emptySections = Set.copyOf(empty);
         for (int i = 0; i < 5; i++) {

@@ -51,6 +51,7 @@ final class ConquestSystemsScenarios {
     private ConquestSystemsScenarios() {}
 
     static String step(ServerPlayer player, int phase) {
+        if (phase < 0) return ConquestCoreModelLifecycle.step(player, phase + 6);
         var data = ConquestSavedData.get(player.server);
         if (previous != phase) { previous = phase; began = data.clock(); }
         if (data.clock() - began > 6000) return "框架步骤超时 " + phase;
@@ -86,8 +87,9 @@ final class ConquestSystemsScenarios {
             case 3 -> {
                 if (!core.ready()) return "WAIT";
                 check("migration_restart", core.layout().center().getX() == 264 && core.layout().lowCeiling()
-                        && core.layout().rotation() == 1 && oldBlocks.stream().allMatch(pos -> player.serverLevel().getBlockState(pos).isAir()),
-                        "真实重开继续施工，旧址专用构件全部移除，新址保留低顶与旋转");
+                        && core.layout().rotation() == 1 && core.modelRevision() == com.arsenalgraft.rift.model.CoreModelAssembly.REVISION
+                        && core.builtStage() == 6 && oldBlocks.stream().allMatch(pos -> player.serverLevel().getBlockState(pos).isAir()),
+                        "真实重开继续施工，旧址专用构件全部移除，新址保留低顶、旋转、阶段与原模型版本");
                 var at = core.layout().arrival(0); player.teleportTo(player.serverLevel(), at.x, at.y, at.z, 0, 0);
                 player.setGameMode(GameType.SURVIVAL);
             }

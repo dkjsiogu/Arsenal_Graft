@@ -251,8 +251,8 @@ class ConquestLedgerTest {
                     for (int edge = -4; edge <= 4; edge++) {
                         var left = layout.at(x + (node % 2 == 1 ? -5 : edge), y, z + (node % 2 == 1 ? edge : -5));
                         var right = layout.at(x + (node % 2 == 1 ? 5 : edge), y, z + (node % 2 == 1 ? edge : 5));
-                        assertTrue(blocks.containsKey(left) && blocks.containsKey(left.above()), context + " 左侧围挡 " + left);
-                        assertTrue(blocks.containsKey(right) && blocks.containsKey(right.above()), context + " 右侧围挡 " + right);
+                        assertGuardedOrWalkable(left, blocks, reachable, context);
+                        assertGuardedOrWalkable(right, blocks, reachable, context);
                     }
                     for (int head = 0; head < 6; head++) {
                         assertFalse(blocks.containsKey(layout.node(node).above(head)), context + " 首领净空");
@@ -268,6 +268,17 @@ class ConquestLedgerTest {
                     }
                 }
             }
+        }
+    }
+
+    private static void assertGuardedOrWalkable(net.minecraft.core.BlockPos at,
+            Map<net.minecraft.core.BlockPos, CoreBlueprint.Part> blocks,
+            Set<net.minecraft.core.BlockPos> reachable, String context) {
+        if (blocks.containsKey(at)) assertTrue(blocks.containsKey(at.above()), context + " 围挡高度 " + at);
+        else {
+            boolean levelEntry = blocks.containsKey(at.below()) && reachable.contains(at);
+            boolean stepEntry = blocks.containsKey(at.below(2)) && reachable.contains(at.below());
+            assertTrue(levelEntry || stepEntry, context + " 侧向入口有地板或一格台阶且实际连通 " + at);
         }
     }
 }

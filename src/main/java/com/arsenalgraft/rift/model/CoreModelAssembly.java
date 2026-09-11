@@ -1,0 +1,180 @@
+package com.arsenalgraft.rift.model;
+
+import com.arsenalgraft.rift.RiftRitualRoute;
+import com.arsenalgraft.rift.conquest.CoreLayout;
+import net.minecraft.world.phys.AABB;
+import org.joml.Matrix3f;
+import org.joml.Vector3f;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** 原模型等比成长，额外结构使用世界尺度，避免把新增铆钉也放大成房间。 */
+public final class CoreModelAssembly {
+    public static final int REVISION = 1;
+    public static final float PASSAGE_HEIGHT = 8;
+    private static final Map<Key, CoreModelAssembly> CACHE = new ConcurrentHashMap<>();
+
+    private final float scale;
+    private final float shiftX;
+    private final float shiftY;
+    private final float shiftZ;
+    private final List<CoreModelAsset.Part> original;
+    private final List<CoreModelAsset.Part> additions;
+    private final CoreModelGeometry geometry;
+    private final int height;
+
+    private CoreModelAssembly(CoreLayout layout) {
+        var source = CoreModelAsset.original(layout.route());
+        AABB bounds = CoreModelGeometry.bounds(source);
+        scale = (float) (layout.bodyWidth() / Math.max(bounds.getXsize(), bounds.getZsize()));
+        shiftX = (float) (-(bounds.minX + bounds.maxX) / 2 * scale);
+        shiftY = (float) (PASSAGE_HEIGHT - bounds.minY * scale);
+        shiftZ = (float) (-(bounds.minZ + bounds.maxZ) / 2 * scale);
+        original = source.stream().map(part -> part.transform(scale, shiftX, shiftY, shiftZ)).toList();
+        List<CoreModelAsset.Part> extra = new ArrayList<>();
+        supports(layout, extra);
+        surfaceDetails(layout, extra);
+        additions = List.copyOf(extra);
+        List<CoreModelAsset.Part> all = new ArrayList<>(original);
+        all.addAll(additions);
+        geometry = new CoreModelGeometry(all);
+        // 魔法冠冕和光晕有原程序网格，预览预算同时包含这一层。
+        double dynamicMargin = layout.route() == RiftRitualRoute.MAGIC ? scale * 1.5 : scale * 0.2;
+        height = (int) Math.ceil(geometry.bounds().maxY + dynamicMargin + 1);
+    }
+
+    /** 缓存只有三路线、六阶段和两种顶高共 36 种规范化几何。 */
+    public static CoreModelAssembly of(CoreLayout layout) {
+        return CACHE.computeIfAbsent(new Key(layout.route(), layout.stage(), layout.lowCeiling()),
+                ignored -> new CoreModelAssembly(layout));
+    }
+
+    public float scale() { return scale; }
+    public float shiftX() { return shiftX; }
+    public float shiftY() { return shiftY; }
+    public float shiftZ() { return shiftZ; }
+    public int height() { return height; }
+    public List<CoreModelAsset.Part> original() { return original; }
+    public List<CoreModelAsset.Part> additions() { return additions; }
+    public CoreModelGeometry geometry() { return geometry; }
+
+    private void supports(CoreLayout layout, List<CoreModelAsset.Part> out) {
+        // S2 仍使用初阶占地，落地支撑要留在外围道路的内沿之内。
+        float half = Math.min(layout.bodyWidth() / 2f, layout.width() / 2f - 8);
+        switch (layout.route()) {
+            case MECHANICAL -> {
+                for (var foot : original) {
+                    if (!foot.group().equals("world anchor pressure feet") || foot.fullBright()
+                            || CoreModelGeometry.bounds(List.of(foot)).minY > PASSAGE_HEIGHT + scale * 0.4
+                            || Math.abs(foot.x()) < 4.5 || Math.abs(foot.z()) < 4.5) continue;
+                    float width = Math.max(0.8f, Math.min(2.8f, foot.sx() * 0.55f));
+                    float depth = Math.max(0.8f, Math.min(2.8f, foot.sz() * 0.55f));
+                    float top = foot.y();
+                    out.add(part("pressure foot extension", "iron_dark", false, false,
+                            foot.x(), (top + 1) / 2, foot.z(), width, top - 1, depth));
+                    out.add(part("pressure foot sole", "steel", false, false,
+                            foot.x(), 1.25f, foot.z(), width + 1, 0.5f, depth + 1));
+                    for (float y = 2; y < top; y += 2) {
+                        out.add(part("pressure foot collar", "brass", false, false,
+                                foot.x(), y, foot.z(), width + 0.2f, 0.18f, depth + 0.2f));
+                    }
+                }
+            }
+            case FLESH -> {
+                for (int x : new int[]{-1, 1}) for (int z : new int[]{-1, 1}) {
+                    float width = 1.1f + layout.stage() * 0.14f;
+                    out.add(beam("root descent", "bio_vein", x * half * 0.80f, 1.2f, z * half * 0.70f,
+                            x * half * 0.53f, PASSAGE_HEIGHT + scale * 0.45f, z * half * 0.44f, width));
+                    out.add(beam("root branching", "bio_dark", x * half * 0.82f, 1.1f, z * half * 0.38f,
+                            x * half * 0.67f, 4.5f, z * half * 0.57f, width * 0.65f));
+                    out.add(part("root knuckle", "bone", false, false,
+                            x * half * 0.79f, 1.6f, z * half * 0.65f, width + 0.7f, 0.6f, width + 0.7f));
+                }
+            }
+            case MAGIC -> {
+                for (int x : new int[]{-1, 1}) for (int z : new int[]{-1, 1}) {
+                    float px = x * half * 0.77f, pz = z * half * 0.77f;
+                    out.add(part("ground rune socket", "arcane_dark", false, true,
+                            px, 1.25f, pz, 3, 0.5f, 3));
+                    out.add(part("ground rune inset", "magic_echo", true, true,
+                            px, 1.54f, pz, 2.6f, 0.06f, 2.6f));
+                    out.add(part("suspended rune tether", "magic_flow", true, true,
+                            px, 4.8f, pz, 0.1f, 6.5f, 0.1f));
+                }
+            }
+        }
+    }
+
+    private void surfaceDetails(CoreLayout layout, List<CoreModelAsset.Part> out) {
+        int panels = 6 + layout.stage() * 2;
+        float minimumWidth = layout.route() == RiftRitualRoute.MECHANICAL ? 2.5f : 1.25f;
+        original.stream().filter(part -> !part.fullBright() && !part.material().equals("glass")
+                        && part.sx() >= minimumWidth && part.sy() >= 2.5 && part.sz() >= 0.4)
+                .sorted(Comparator.comparingDouble((CoreModelAsset.Part part) -> part.sx() * part.sy()).reversed())
+                .limit(panels).forEach(panel -> {
+                    switch (layout.route()) {
+                        case MECHANICAL -> {
+                            int rows = Math.min(8, Math.max(2, (int) (panel.sy() / 2.4f)));
+                            for (int side : new int[]{-1, 1}) for (int row = 0; row < rows; row++) {
+                                float y = (row / (float) (rows - 1) - 0.5f) * (panel.sy() - 0.7f);
+                                out.add(onFace(panel, "secondary rivets", "steel", false,
+                                        side * (panel.sx() / 2 - 0.3f), y, 0.18f, 0.18f, 0.09f));
+                                if (row < rows - 1) out.add(onFace(panel, "panel seam", "shadow", false,
+                                        0, y + 0.25f, panel.sx() - 0.6f, 0.045f, 0.02f));
+                            }
+                        }
+                        case FLESH -> {
+                            out.add(onFace(panel, "secondary capillary", "bio_vein", false,
+                                    0, 0, 0.09f, panel.sy() * 0.86f, 0.04f));
+                            int scars = Math.min(7, 2 + layout.stage());
+                            for (int i = 0; i < scars; i++) {
+                                float y = (i / (float) scars - 0.45f) * panel.sy() * 0.8f;
+                                out.add(onFace(panel, "fine scar stitch", "bone", false,
+                                        0, y, 0.34f, 0.055f, 0.07f));
+                            }
+                        }
+                        case MAGIC -> {
+                            out.add(onFace(panel, "secondary rune channel", "magic_flow", true,
+                                    0, 0, 0.07f, panel.sy() * 0.74f, 0.025f));
+                            for (int i = 0; i < 3 + layout.stage(); i++) {
+                                float y = (i / (float) (3 + layout.stage()) - 0.45f) * panel.sy() * 0.7f;
+                                out.add(onFace(panel, "secondary rune teeth", "magic_echo", true,
+                                        (i % 2 == 0 ? -1 : 1) * 0.12f, y, 0.32f, 0.07f, 0.03f));
+                            }
+                        }
+                    }
+                });
+    }
+
+    private static CoreModelAsset.Part onFace(CoreModelAsset.Part parent, String group, String material,
+                                              boolean glow, float x, float y, float sx, float sy, float sz) {
+        Vector3f offset = new Vector3f(x, y, parent.sz() / 2 + sz / 2 + 0.025f);
+        new Matrix3f().rotationYXZ((float) Math.toRadians(parent.yaw()),
+                (float) Math.toRadians(parent.pitch()), (float) Math.toRadians(parent.roll())).transform(offset);
+        return new CoreModelAsset.Part(group, material, null, Set.of("added_detail"), glow, parent.modular(),
+                parent.x() + offset.x, parent.y() + offset.y, parent.z() + offset.z,
+                sx, sy, sz, parent.pitch(), parent.yaw(), parent.roll());
+    }
+
+    private static CoreModelAsset.Part part(String group, String material, boolean glow, boolean modular,
+                                            float x, float y, float z, float sx, float sy, float sz) {
+        return new CoreModelAsset.Part(group, material, null, Set.of("added_structure"), glow, modular,
+                x, y, z, sx, sy, sz, 0, 0, 0);
+    }
+
+    private static CoreModelAsset.Part beam(String group, String material, float ax, float ay, float az,
+                                            float bx, float by, float bz, float width) {
+        double dx = bx - ax, dy = by - ay, dz = bz - az;
+        float length = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        return new CoreModelAsset.Part(group, material, null, Set.of("added_structure"), false, false,
+                (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, width, length, width,
+                (float) Math.toDegrees(Math.acos(dy / length)), (float) Math.toDegrees(Math.atan2(dx, dz)), 0);
+    }
+
+    private record Key(RiftRitualRoute route, int stage, boolean lowCeiling) {}
+}
