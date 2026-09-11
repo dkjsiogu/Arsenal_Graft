@@ -86,7 +86,7 @@ printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/
 
 放大器类目封顶 ×128、事件乘区封顶 ×16384;每件 vitality 血装按 3.2^n 抬生命(上限 ×8192),
 血装静态系数 ×2。征服使用固定阶段预算和分档构筑；基础生命、制造门槛及部分改造已随本轮收敛调整，
-当前实战结果以 [本轮验收](helloagents/plan/202609110122_playable-convergence/validation.md) 为准。
+当前实战结果以 [本轮验收](helloagents/archive/2026-09/202609110122_playable-convergence/validation.md) 为准。
 既有法术按 `SpellDamageEvent` 兑现乘区当量；旧完全体决斗的生命、DPS 和胜率属于当时的版本，
 保留在 [历史构筑报告](docs/deep-build-framework.md)，不作为当前三路线平衡结论。
 
@@ -133,7 +133,7 @@ AutoShot，检查本轮结构化结果，最后实看截图和动作序列。`bu
 不包含验收驱动。构建与运行均不需要 AxiomCore。
 目录与征服同步协议为 3，联机双方应使用同版模组。旧技能存档数据会被忽略，其他已安装组件继续读取。
 
-三核心、制造经济、产权与献祭的规则见 [游玩指南](docs/playguide.md) 和 [生存闭环](docs/rift-survival-loop.md)。本轮源码、夹具边界、实机失败与回归记录见 [可玩收敛验收](helloagents/plan/202609110122_playable-convergence/validation.md)；长期平衡与选址问题单列在 [设计问题](helloagents/plan/202609110122_playable-convergence/design-questions.md)。
+三核心、制造经济、产权与献祭的规则见 [游玩指南](docs/playguide.md) 和 [生存闭环](docs/rift-survival-loop.md)。本轮源码、夹具边界、实机失败与回归记录见 [可玩收敛验收](helloagents/archive/2026-09/202609110122_playable-convergence/validation.md)；长期平衡与选址问题单列在 [设计问题](helloagents/archive/2026-09/202609110122_playable-convergence/design-questions.md)。
 
 ## 命令
 
