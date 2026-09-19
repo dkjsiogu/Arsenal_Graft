@@ -56,7 +56,7 @@ public final class RealmProtection {
                 if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player
                         && (event instanceof PlayerInteractEvent.RightClickBlock || event instanceof PlayerInteractEvent.RightClickItem))
                     player.containerMenu.sendAllDataToRemote();
-                event.getEntity().displayClientMessage(Component.translatable("realm.arsenalgraft.work_protected"), true); return;
+                RealmFeedback.send(event.getEntity(), "realm.arsenalgraft.work_protected", true); return;
             }
         }
         if (mayBuild(event.getEntity()) || !(event instanceof ICancellableEvent cancellable)) return;
@@ -67,7 +67,7 @@ public final class RealmProtection {
         if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player
                 && (event instanceof PlayerInteractEvent.RightClickBlock || event instanceof PlayerInteractEvent.RightClickItem))
             player.containerMenu.sendAllDataToRemote();
-        event.getEntity().displayClientMessage(Component.translatable("realm.arsenalgraft.visit_only"), true);
+        RealmFeedback.send(event.getEntity(), "realm.arsenalgraft.visit_only", true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

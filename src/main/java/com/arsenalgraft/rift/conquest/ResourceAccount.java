@@ -39,6 +39,21 @@ public final class ResourceAccount {
         balances.put(item, balances.getOrDefault(item, Balance.ZERO).add(numerator, denominator));
     }
 
+    /** 直接写入余额：储量封顶后按授权量落账，同时保留分数尾量。 */
+    public void setBalance(ResourceLocation item, Balance balance) {
+        balances.put(item, balance);
+    }
+
+    /** 储量不足时回退未获授权交付的整份；分产余数保留，不制造也不销毁资源。 */
+    public void debitWhole(ResourceLocation item, long amount) {
+        if (amount < 0) throw new IllegalArgumentException("Negative debit");
+        if (amount == 0) return;
+        Balance old = balances.getOrDefault(item, Balance.ZERO);
+        long next = old.whole() - amount;
+        if (next < 0) throw new IllegalStateException("Debit exceeds credited balance");
+        balances.put(item, new Balance(next, old.numerator(), old.denominator()));
+    }
+
     public boolean canPay(Map<ResourceLocation, Long> costs) {
         return costs.entrySet().stream().allMatch(entry -> entry.getValue() >= 0
                 && count(entry.getKey()) >= entry.getValue());

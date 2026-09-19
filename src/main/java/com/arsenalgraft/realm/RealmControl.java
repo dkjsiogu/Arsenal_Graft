@@ -77,7 +77,7 @@ public final class RealmControl {
                 case REALM_GUEST, REALM_BUILDER, REALM_REVOKE -> access(player, selected, packet);
                 default -> false;
             };
-            if (!success) player.displayClientMessage(Component.translatable("realm.arsenalgraft.action_failed"), false);
+            if (!success) RealmFeedback.send(player, "realm.arsenalgraft.action_failed");
         } catch (RuntimeException failure) {
             ArsenalGraft.LOGGER.error("[realm] 世界改造操作未完成 {} {}", player.getUUID(), packet.action(), failure);
             player.displayClientMessage(Component.translatable("realm.arsenalgraft.save_retry"), false);

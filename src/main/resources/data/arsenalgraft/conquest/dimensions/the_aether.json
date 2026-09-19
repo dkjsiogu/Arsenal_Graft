@@ -1,0 +1,19 @@
+{
+  "dimension": "aether:the_aether",
+  "name_key": "realm.arsenalgraft.source.the_aether",
+  "manifestation": true,
+  "difficulty": 1.35,
+  "enemies": [
+    "aether:zephyr",
+    "aether:cockatrice",
+    "aether:whirlwind",
+    "aether:evil_whirlwind",
+    "aether:sentry",
+    "aether:fire_minion"
+  ],
+  "seed_cost": {
+    "minecraft:gold_ingot": 128,
+    "minecraft:amethyst_shard": 64,
+    "minecraft:glowstone_dust": 64
+  }
+}

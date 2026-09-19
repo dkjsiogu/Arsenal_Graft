@@ -44,9 +44,13 @@ class ArsenalHudRendererTest {
 
     @Test
     void voidAspectBookReservesHudTextSpace() {
-        assertEquals(80, ArsenalHudRenderer.hudTextWidth(false));
-        assertEquals(62, ArsenalHudRenderer.hudTextWidth(true));
+        // 预算跟随面板宽度的单一来源，不再钉死魔数；英文长行（如 "Void Aspect 1: <法术名>"）
+        // 在 GUI 缩放 3 下需要更多空间，因此额外断言下限。
+        assertEquals(ArsenalHudRenderer.HUD_W - 12, ArsenalHudRenderer.hudTextWidth(false));
+        assertEquals(ArsenalHudRenderer.HUD_W - 30, ArsenalHudRenderer.hudTextWidth(true));
         assertTrue(ArsenalHudRenderer.hudTextWidth(true) > 0);
+        assertTrue(ArsenalHudRenderer.hudTextWidth(false) >= 120, "英文长行需要足够文本预算");
+        assertTrue(ArsenalHudRenderer.hudTextWidth(true) >= 100, "预留书本图标后仍要放得下英文长行");
     }
 
     @Test

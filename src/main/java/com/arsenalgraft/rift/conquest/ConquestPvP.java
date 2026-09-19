@@ -87,12 +87,13 @@ public final class ConquestPvP {
         Hit hit = HITS.remove(owner);
         UUID direct = attacker(source.getEntity());
         if (direct != null && !direct.equals(owner)) hit = new Hit(direct, victim.level().dimension().location(), data.clock() + WINDOW_TICKS);
+        // 误伤不能变成夺权：先做统一友方判定；且只有事先明确参与的争夺才转移产权。
         if (victim.server.isPvpAllowed() && hit != null && hit.until >= data.clock()
-                && hit.dimension.equals(victim.level().dimension().location())) {
-            int count = data.transferAll(hit.dimension, owner, hit.attacker);
+                && hit.dimension.equals(victim.level().dimension().location())
+                && !ConquestRelations.friendly(victim.server, owner, hit.attacker)) {
             ServerPlayer killer = victim.server.getPlayerList().getPlayer(hit.attacker);
-            if (count > 0 && killer != null) {
-                ConquestRuntime.tell(killer, "夺取 " + count + " 份维度产权；仅未来产能转移，既有库存和改造保留");
+            if (data.settleContention(hit.dimension, owner, hit.attacker) && killer != null) {
+                ConquestRuntime.tell(killer, "夺取 1 份维度产权；仅未来产能转移，既有库存和改造保留");
                 ConquestRuntime.sync(killer);
             }
         }

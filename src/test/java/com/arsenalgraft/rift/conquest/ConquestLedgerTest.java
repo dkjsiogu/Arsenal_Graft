@@ -109,6 +109,76 @@ class ConquestLedgerTest {
                 "普通书和附魔书的战利品不能注册两条相同产线");
         definition.addProperty("difficulty", -1);
         assertThrows(IllegalArgumentException.class, () -> ConquestDimensions.parse(definition));
+
+        // 4.3 有限原料池：守恒恒等式、首胜占用储量、主动提取同源扣除与地点唯一结算。
+        var overworld = data.dimension(OVERWORLD);
+        var common = overworld.reserve().pool(ConquestCatalog.Category.COMMON);
+        assertEquals(common.initial(), common.conserved(), "初始 = 剩余 + 已交付 + 永久失效");
+        assertTrue(common.delivered() > 0, "首胜奖励必须占用世界储量");
+        assertTrue(common.remaining() < common.initial(), "交付后剩余必须减少");
+
+        long ironBefore = data.account(A).count(IRON);
+        assertEquals(1_000, data.extract(OVERWORLD, A, IRON, "site-1", 1_000), "主动提取按请求量交付");
+        assertEquals(ironBefore + 1_000, data.account(A).count(IRON), "提取进入同一账户");
+        assertEquals(common.initial(), common.conserved(), "提取后恒等式仍然成立");
+        assertEquals(0, data.extract(OVERWORLD, A, IRON, "site-1", 1_000), "同一地点不重复发奖");
+        assertEquals(0, data.extract(OVERWORLD, A, IRON, "site-1", 500), "同一地点换数量也不重复");
+        assertTrue(data.extract(OVERWORLD, A, IRON, "site-2", 250) > 0, "不同地点可再次结算");
+
+        for (int i = 0; i < 8 && common.remaining() > 0; i++) {
+            assertTrue(data.extract(OVERWORLD, A, IRON, "drain-" + i, common.remaining()) > 0, "反复提取可逐步取空");
+        }
+        assertEquals(0, common.remaining(), "反复提取可以取空储量");
+        assertEquals(common.initial(), common.conserved(), "耗尽后恒等式仍然成立");
+        assertEquals(0, data.extract(OVERWORLD, A, IRON, "after-drain", 100), "耗尽后不再发奖");
+
+        var reloaded = ConquestSavedData.load(data.save(new CompoundTag(), null), null);
+        var restoredPool = reloaded.dimension(OVERWORLD).reserve().pool(ConquestCatalog.Category.COMMON);
+        assertEquals(common.initial(), restoredPool.initial(), "初始储量持久化");
+        assertEquals(common.delivered(), restoredPool.delivered(), "已交付量持久化");
+        assertEquals(common.conserved(), restoredPool.conserved(), "重载后恒等式仍然成立");
+
+        // 4.4 幻化成果凝结与一次性替代献祭：原维度不受影响，订单凭据可重放。
+        var realmId = ResourceLocation.parse("arsenalgraft:realm/" + UUID.randomUUID());
+        data.dimension(realmId).bindSource(OVERWORLD, ConquestDimensions.get(OVERWORLD));
+        assertTrue(data.victory(realmId, 1, List.of(A, B)), "幻化世界由两名共有人持有");
+        long originStage = data.dimension(OVERWORLD).stage();
+        int originUnits = data.dimension(OVERWORLD).units().size();
+        int originLosses = data.dimension(OVERWORLD).losses().size();
+
+        var manifest = data.condenseRealm(realmId, "end_stone", A);
+        assertTrue(data.manifestations().condensed(realmId), "凝结后世界禁止进入");
+        assertSame(manifest, data.condenseRealm(realmId, "end_stone", A), "同一世界只产生一份成果");
+        assertEquals(1, data.manifestations().results().size(), "重复凝结不产生第二份权利");
+        assertEquals(0, data.extract(realmId, A, IRON, "post-condense", 64), "凝结后世界不再产出");
+
+        UUID order = UUID.randomUUID();
+        UUID instance = UUID.randomUUID();
+        assertNull(data.substituteSacrifice(order, manifest.id(), "end_stone", A, instance, Set.of(A)),
+                "仅部分共有人同意时不结算");
+        assertFalse(manifest.consumed(), "未同意的请求不消费成果");
+        assertNull(data.substituteSacrifice(order, manifest.id(), "other_part", A, instance, Set.of(A, B)),
+                "目标部分不匹配时不结算");
+        var receipt = data.substituteSacrifice(order, manifest.id(), "end_stone", A, instance, Set.of(A, B));
+        assertNotNull(receipt, "全体同意后生成凭据");
+        assertTrue(manifest.consumed(), "成果已消费");
+        assertEquals(receipt, data.substituteSacrifice(order, manifest.id(), "end_stone", A, instance, Set.of(A, B)),
+                "同一订单重放返回同一凭据");
+        assertEquals(1, data.manifestations().receipts().size(), "重放不产生第二张凭据");
+        assertEquals(A, receipt.beneficiary()); assertEquals(instance, receipt.instance());
+        assertEquals(ManifestationLedger.RULE_VERSION, receipt.ruleVersion());
+
+        assertEquals(originStage, data.dimension(OVERWORLD).stage(), "替代献祭不改动原维度阶段");
+        assertEquals(originUnits, data.dimension(OVERWORLD).units().size(), "替代献祭不改动原维度产权");
+        assertEquals(originLosses, data.dimension(OVERWORLD).losses().size(), "替代献祭不写原维度缺失");
+        assertTrue(data.dimension(OVERWORLD).losses().isEmpty(), "原维度缺失集合保持为空");
+
+        var restored44 = ConquestSavedData.load(data.save(new CompoundTag(), null), null);
+        assertTrue(restored44.manifestations().condensed(realmId), "凝结状态随存档往返");
+        assertEquals(1, restored44.manifestations().results().size(), "成果随存档往返");
+        assertEquals(1, restored44.manifestations().receipts().size(), "凭据随存档往返");
+        assertTrue(restored44.manifestations().result(manifest.id()).consumed(), "消费状态随存档往返");
+        assertTrue(restored44.dimension(realmId).condensed(), "世界凝结标记随存档往返");
     }
 
     @Test
@@ -141,6 +211,32 @@ class ConquestLedgerTest {
         assertEquals(0, data.transferAll(OVERWORLD, A, B));
         data.victory(OVERWORLD, 1, List.of(A));
         assertEquals(0, data.dimension(OVERWORLD).heldUnits(A));
+
+        // 5.1 合作产权与有限争夺：明确参与才转移，且每名失败者每场至多一份。
+        ConquestSavedData contest = new ConquestSavedData();
+        assertTrue(contest.victory(OVERWORLD, 1, List.of(A, B, C)));
+        assertTrue(contest.transfer(OVERWORLD, C, C, B), "B 接管 C 的份额后持有两份");
+        assertEquals(2, contest.dimension(OVERWORLD).heldUnits(B));
+        assertNull(contest.openContention(OVERWORLD, B, new UUID(0, 9), 600, false), "非产权人不能参与争夺");
+        assertFalse(contest.settleContention(OVERWORLD, B, A), "没有明确争夺时不转移产权");
+        assertEquals(2, contest.dimension(OVERWORLD).heldUnits(B), "PvP 开关不自动代表同意夺权");
+        assertNull(contest.openContention(OVERWORLD, B, A, 600, true), "同队不能开启争夺");
+        assertNotNull(contest.openContention(OVERWORLD, B, A, 600, false), "双方均为产权人可开启争夺");
+        assertTrue(contest.settleContention(OVERWORLD, B, A), "争夺中的敌对击杀转移一份");
+        assertEquals(1, contest.dimension(OVERWORLD).heldUnits(B), "只转移一份，不调用无范围的 transferAll");
+        assertEquals(2, contest.dimension(OVERWORLD).heldUnits(A));
+        assertFalse(contest.settleContention(OVERWORLD, B, A), "同一失败者本场不再重复结算");
+        assertEquals(1, contest.dimension(OVERWORLD).heldUnits(B), "重放不产生额外转移");
+        long stockAfterLoss = contest.account(B).count(IRON);
+        for (int i = 0; i < 601; i++) contest.tick(Set.of(A, B, C));
+        assertFalse(contest.settleContention(OVERWORLD, B, A), "争夺窗口过期后不再转移");
+        assertEquals(1, contest.dimension(OVERWORLD).heldUnits(B), "失利后保留剩余份额与产权人资格");
+        assertTrue(contest.account(B).count(IRON) >= stockAfterLoss, "失利不没收既有库存");
+        var restored51 = ConquestSavedData.load(contest.save(new CompoundTag(), null), null);
+        var restoredContention = restored51.contention(OVERWORLD, B, A);
+        assertNotNull(restoredContention, "争夺关系随存档往返");
+        assertTrue(restoredContention.settled().contains(B), "本场结算标记随存档往返");
+        assertEquals(1, restored51.dimension(OVERWORLD).heldUnits(B), "产权转移随存档往返");
     }
 
     @Test

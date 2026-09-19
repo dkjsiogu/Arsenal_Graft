@@ -191,7 +191,7 @@ public final class RealmReturns {
     }
 
     private static void message(Entity player, String key) {
-        if (player instanceof ServerPlayer user) user.displayClientMessage(Component.translatable("realm.arsenalgraft." + key), false);
+        if (player instanceof ServerPlayer user) RealmFeedback.send(user, "realm.arsenalgraft." + key);
     }
 
     public void cancel(UUID player) {

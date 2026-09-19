@@ -9897,5 +9897,442 @@
       "data/minecraft/loot_table/chests/bastion_treasure.json",
       "data/minecraft/loot_table/gameplay/piglin_bartering.json"
     ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:aether_dirt",
+    "category": "bulk",
+    "stage": 1,
+    "lost_with": [],
+    "origin": "aether/terrain",
+    "origins": [
+      "aether/terrain"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:holystone",
+    "category": "bulk",
+    "stage": 1,
+    "lost_with": [],
+    "origin": "aether/terrain",
+    "origins": [
+      "aether/terrain"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:skyroot_log",
+    "category": "bulk",
+    "stage": 1,
+    "lost_with": [],
+    "origin": "aether/terrain",
+    "origins": [
+      "aether/terrain"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:skyroot_planks",
+    "category": "bulk",
+    "stage": 1,
+    "lost_with": [],
+    "origin": "aether/terrain",
+    "origins": [
+      "aether/terrain"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:quicksoil",
+    "category": "bulk",
+    "stage": 1,
+    "lost_with": [],
+    "origin": "aether/terrain",
+    "origins": [
+      "aether/terrain"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:blue_aercloud",
+    "category": "bulk",
+    "stage": 1,
+    "lost_with": [],
+    "origin": "aether/terrain",
+    "origins": [
+      "aether/terrain"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:cold_aercloud",
+    "category": "bulk",
+    "stage": 1,
+    "lost_with": [],
+    "origin": "aether/terrain",
+    "origins": [
+      "aether/terrain"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:golden_aercloud",
+    "category": "bulk",
+    "stage": 1,
+    "lost_with": [],
+    "origin": "aether/terrain",
+    "origins": [
+      "aether/terrain"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:aether_grass_block",
+    "category": "bulk",
+    "stage": 1,
+    "lost_with": [],
+    "origin": "aether/terrain",
+    "origins": [
+      "aether/terrain"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:ambrosium_shard",
+    "category": "common",
+    "stage": 1,
+    "lost_with": [],
+    "origin": "aether/ore/ambrosium_ore",
+    "origins": [
+      "aether/ore/ambrosium_ore"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:icestone",
+    "category": "common",
+    "stage": 1,
+    "lost_with": [],
+    "origin": "aether/ore/icestone",
+    "origins": [
+      "aether/ore/icestone"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:zanite_gemstone",
+    "category": "uncommon",
+    "stage": 2,
+    "lost_with": [],
+    "origin": "aether/ore/zanite_ore",
+    "origins": [
+      "aether/ore/zanite_ore"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:blue_berry",
+    "category": "uncommon",
+    "stage": 2,
+    "lost_with": [],
+    "origin": "aether/plant/blue_berry_bush",
+    "origins": [
+      "aether/plant/blue_berry_bush"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:enchanted_berry",
+    "category": "uncommon",
+    "stage": 2,
+    "lost_with": [],
+    "origin": "aether/plant/enchanted_berry_bush",
+    "origins": [
+      "aether/plant/enchanted_berry_bush"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:swet_ball",
+    "category": "uncommon",
+    "stage": 2,
+    "lost_with": [],
+    "origin": "aether/entity/swet",
+    "origins": [
+      "aether/entity/swet"
+    ],
+    "species": "swet"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:aechor_petal",
+    "category": "organic",
+    "stage": 2,
+    "lost_with": [],
+    "origin": "aether/entity/aechor_plant",
+    "origins": [
+      "aether/entity/aechor_plant"
+    ],
+    "species": "aechor_plant"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:golden_amber",
+    "category": "organic",
+    "stage": 2,
+    "lost_with": [],
+    "origin": "aether/entity/aechor_plant",
+    "origins": [
+      "aether/entity/aechor_plant"
+    ],
+    "species": "aechor_plant"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:gravitite",
+    "category": "rare",
+    "stage": 3,
+    "lost_with": [],
+    "origin": "aether/ore/gravitite_ore",
+    "origins": [
+      "aether/ore/gravitite_ore"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:golden_feather",
+    "category": "rare",
+    "stage": 3,
+    "lost_with": [],
+    "origin": "aether/entity/phoenix",
+    "origins": [
+      "aether/entity/phoenix"
+    ],
+    "species": "phoenix"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:bronze_dungeon_key",
+    "category": "treasure",
+    "stage": 3,
+    "lost_with": [],
+    "origin": "aether/dungeon/bronze",
+    "origins": [
+      "aether/dungeon/bronze"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:silver_dungeon_key",
+    "category": "treasure",
+    "stage": 3,
+    "lost_with": [],
+    "origin": "aether/dungeon/silver",
+    "origins": [
+      "aether/dungeon/silver"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:gold_dungeon_key",
+    "category": "treasure",
+    "stage": 3,
+    "lost_with": [],
+    "origin": "aether/dungeon/gold",
+    "origins": [
+      "aether/dungeon/gold"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:victory_medal",
+    "category": "treasure",
+    "stage": 3,
+    "lost_with": [],
+    "origin": "aether/entity/valkyrie",
+    "origins": [
+      "aether/entity/valkyrie"
+    ],
+    "species": "valkyrie"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:life_shard",
+    "category": "treasure",
+    "stage": 3,
+    "lost_with": [],
+    "origin": "aether/entity/valkyrie_queen",
+    "origins": [
+      "aether/entity/valkyrie_queen"
+    ],
+    "species": "valkyrie_queen"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "aether:book_of_lore",
+    "category": "treasure",
+    "stage": 3,
+    "lost_with": [],
+    "origin": "aether/dungeon/lore",
+    "origins": [
+      "aether/dungeon/lore"
+    ]
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/aerbunny",
+    "category": "living",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/ecology",
+    "origins": [
+      "aether/ecology"
+    ],
+    "species": "aerbunny"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/phyg",
+    "category": "living",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/ecology",
+    "origins": [
+      "aether/ecology"
+    ],
+    "species": "phyg"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/sheepuff",
+    "category": "living",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/ecology",
+    "origins": [
+      "aether/ecology"
+    ],
+    "species": "sheepuff"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/moa",
+    "category": "living",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/ecology",
+    "origins": [
+      "aether/ecology"
+    ],
+    "species": "moa"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/zephyr",
+    "category": "living",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/ecology",
+    "origins": [
+      "aether/ecology"
+    ],
+    "species": "zephyr"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/cockatrice",
+    "category": "living",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/ecology",
+    "origins": [
+      "aether/ecology"
+    ],
+    "species": "cockatrice"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/aerwhale",
+    "category": "living",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/ecology",
+    "origins": [
+      "aether/ecology"
+    ],
+    "species": "aerwhale"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/flying_cow",
+    "category": "living",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/ecology",
+    "origins": [
+      "aether/ecology"
+    ],
+    "species": "flying_cow"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/blue_swet",
+    "category": "living",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/ecology",
+    "origins": [
+      "aether/ecology"
+    ],
+    "species": "blue_swet"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/golden_swet",
+    "category": "living",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/ecology",
+    "origins": [
+      "aether/ecology"
+    ],
+    "species": "golden_swet"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/slider",
+    "category": "boss",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/boss",
+    "origins": [
+      "aether/boss"
+    ],
+    "species": "slider"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/valkyrie_queen",
+    "category": "boss",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/boss",
+    "origins": [
+      "aether/boss"
+    ],
+    "species": "valkyrie_queen"
+  },
+  {
+    "dimension": "aether:the_aether",
+    "resource": "arsenalgraft:living/sun_spirit",
+    "category": "boss",
+    "stage": 6,
+    "lost_with": [],
+    "origin": "aether/boss",
+    "origins": [
+      "aether/boss"
+    ],
+    "species": "sun_spirit"
   }
 ]

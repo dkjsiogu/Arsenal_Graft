@@ -96,6 +96,9 @@ public final class RealmGates {
     }
 
     public static boolean mayEnter(ServerPlayer player, ResourceLocation dimension) {
+        // 已凝结为成果的世界不可再进入（成果已整体结算，只剩展示身份）。
+        if (com.arsenalgraft.rift.conquest.ConquestSavedData.get(player.server)
+                .manifestations().condensed(dimension)) return false;
         var record = RealmSavedData.get(player.server).get(dimension);
         return record == null || record.mayVisit(player.getUUID());
     }

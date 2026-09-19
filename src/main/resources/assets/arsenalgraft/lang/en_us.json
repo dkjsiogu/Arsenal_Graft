@@ -976,5 +976,6 @@
   "gui.arsenalgraft.realm.manifest_name": "%s · manifestation",
   "gui.arsenalgraft.realm.cost": "%s ×%s (have %s)",
   "modification.arsenalgraft.arcane_incarnation": "Arcane Incarnation",
-  "modification.arsenalgraft.arcane_incarnation.desc": "Spend 60 arcane energy to project your own form. It navigates and prioritizes conquest enemies, sharing your selected native art, energy and recovery. Otherwise it fires a lance for 12 energy and 64 base damage, x7 per level. Upkeep is 6 energy per second. Shift + R / G commands follow, guard, focus or return; recasting also recalls it. It carries no items and cannot cast external spell books. Owner death, logout or dimension change dissolves it."
+  "modification.arsenalgraft.arcane_incarnation.desc": "Spend 60 arcane energy to project your own form. It navigates and prioritizes conquest enemies, sharing your selected native art, energy and recovery. Otherwise it fires a lance for 12 energy and 64 base damage, x7 per level. Upkeep is 6 energy per second. Shift + R / G commands follow, guard, focus or return; recasting also recalls it. It carries no items and cannot cast external spell books. Owner death, logout or dimension change dissolves it.",
+  "realm.arsenalgraft.source.the_aether": "The Aether"
 }

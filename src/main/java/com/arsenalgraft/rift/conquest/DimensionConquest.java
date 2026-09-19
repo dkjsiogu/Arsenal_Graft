@@ -2,6 +2,7 @@ package com.arsenalgraft.rift.conquest;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 
@@ -27,6 +28,9 @@ public final class DimensionConquest {
     final Map<UUID, Long> lastSeen = new LinkedHashMap<>();
     final Set<UUID> activeOwners = new LinkedHashSet<>();
     final Map<String, CompoundTag> losses = new LinkedHashMap<>();
+    private final WorldReserve reserve = new WorldReserve();
+    private final Set<String> extractedSites = new LinkedHashSet<>();
+    private boolean condensed;
 
     public DimensionConquest(ResourceLocation dimension, long clock) {
         this.dimension = dimension;
@@ -49,7 +53,25 @@ public final class DimensionConquest {
             throw new IllegalStateException("不能改变已登记世界的来源类型");
         this.source = source;
         if (this.profile == null) this.profile = profile;
+        registerReserves();
     }
+
+    /** 登记各原料池储量；幂等，晋级／搬核／重登都不会重置。 */
+    public void registerReserves() {
+        for (ConquestCatalog.Source source : sources()) reserve.register(source.category());
+    }
+
+    public WorldReserve reserve() { return reserve; }
+
+    /** 该世界已经结算过的主动提取地点；同一地点不重复发奖。 */
+    public Set<String> extractedSites() { return Collections.unmodifiableSet(extractedSites); }
+
+    public boolean markExtracted(String site) { return extractedSites.add(site); }
+
+    /** 凝结后不得进入也不再产出；幂等。 */
+    public boolean condensed() { return condensed; }
+
+    public void condense() { condensed = true; }
     public int stage() { return stage; }
     public long ownershipVersion() { return ownershipVersion; }
     public long lastSettlement() { return lastSettlement; }
@@ -92,6 +114,7 @@ public final class DimensionConquest {
         if (persistent && profile() != null) tag.put("Profile", profile.save());
         tag.putInt("Stage", stage);
         tag.putInt("FirstClears", firstClears);
+        tag.putBoolean("Condensed", condensed);
         tag.putLong("LastSettlement", lastSettlement);
         tag.putLong("OwnershipVersion", ownershipVersion);
         ListTag ownership = new ListTag();
@@ -118,6 +141,10 @@ public final class DimensionConquest {
             missing.put(id, value);
         });
         tag.put("Losses", missing);
+        tag.put("Reserve", reserve.save());
+        ListTag sites = new ListTag();
+        extractedSites.forEach(site -> sites.add(StringTag.valueOf(site)));
+        tag.put("ExtractedSites", sites);
         return tag;
     }
 
@@ -128,6 +155,7 @@ public final class DimensionConquest {
         if (tag.contains("Profile")) data.profile = ConquestDimensions.Profile.load(tag.getCompound("Profile"));
         data.stage = tag.getInt("Stage");
         data.firstClears = tag.getInt("FirstClears");
+        data.condensed = tag.getBoolean("Condensed");
         data.ownershipVersion = tag.getLong("OwnershipVersion");
         ListTag units = tag.getList("Units", Tag.TAG_COMPOUND);
         for (int i = 0; i < units.size(); i++) {
@@ -143,6 +171,9 @@ public final class DimensionConquest {
         }
         CompoundTag losses = tag.getCompound("Losses");
         losses.getAllKeys().forEach(key -> data.losses.put(key, losses.getCompound(key).copy()));
+        if (tag.contains("Reserve")) data.reserve.merge(WorldReserve.load(tag.getCompound("Reserve")));
+        ListTag sites = tag.getList("ExtractedSites", Tag.TAG_STRING);
+        for (int i = 0; i < sites.size(); i++) data.extractedSites.add(sites.getString(i));
         return data;
     }
 }

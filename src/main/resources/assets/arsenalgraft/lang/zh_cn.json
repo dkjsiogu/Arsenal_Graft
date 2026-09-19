@@ -976,5 +976,6 @@
   "gui.arsenalgraft.realm.manifest_name": "%s · 幻化世界",
   "gui.arsenalgraft.realm.cost": "%s ×%s（持有 %s）",
   "modification.arsenalgraft.arcane_incarnation": "法身",
-  "modification.arsenalgraft.arcane_incarnation.desc": "以 60 魔能展开自身的奥术投影，自动寻路并优先镇守敌人。法身与本体共用当前原生术式、魔能和恢复期；无法释放时改用光枪，消耗 12 魔能，基础伤害 64，每级 ×7。每秒维护 6 魔能。Shift + R / G 下达跟随、守点、集火或回归；再次释放法身也会召回。法身不能携带物品，不会代放外部法术书；本体死亡、离线或换维度时消散。"
+  "modification.arsenalgraft.arcane_incarnation.desc": "以 60 魔能展开自身的奥术投影，自动寻路并优先镇守敌人。法身与本体共用当前原生术式、魔能和恢复期；无法释放时改用光枪，消耗 12 魔能，基础伤害 64，每级 ×7。每秒维护 6 魔能。Shift + R / G 下达跟随、守点、集火或回归；再次释放法身也会召回。法身不能携带物品，不会代放外部法术书；本体死亡、离线或换维度时消散。",
+  "realm.arsenalgraft.source.the_aether": "天堂"
 }

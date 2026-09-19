@@ -33,7 +33,7 @@ public class ArsenalHudRenderer {
 
     // 公开为布局单一来源:RiftHudLayoutValidation 直接引用,避免两份坐标漂移。
     public static final int HUD_X = 10;
-    public static final int HUD_W = 92;
+    public static final int HUD_W = 150;
     public static final int HUD_H = 64;
     public static final int ARCANE_ROW_Y = 26;
     public static final int AETHER_ROW_Y = 37;
