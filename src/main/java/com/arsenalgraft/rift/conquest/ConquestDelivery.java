@@ -58,7 +58,8 @@ public final class ConquestDelivery {
     }
 
     public static boolean deliverVariant(ServerPlayer player, ResourceLocation resource, int index) {
-        var options = variants(resource, player.level().dimension().location(), player.registryAccess());
+        var source = ConquestSavedData.get(player.server).dimension(player.level().dimension().location()).source();
+        var options = variants(resource, source, player.registryAccess());
         if (index < 0 || index >= options.size()) return false;
         var option = options.get(index);
         String path = resource.getPath();
@@ -68,7 +69,7 @@ public final class ConquestDelivery {
                     .getHolder(ResourceKey.create(Registries.ENCHANTMENT, option)).orElse(null);
             if (enchantment == null || item == Items.AIR) return false;
             ItemStack result = new ItemStack(item);
-            int level = allowedEnchantmentLevel(resource, player.level().dimension().location(), option, result, enchantment);
+            int level = allowedEnchantmentLevel(resource, source, option, result, enchantment);
             if (level == 0) return false;
             if (item == Items.BOOK) result = EnchantedBookItem.createForEnchantment(new EnchantmentInstance(enchantment, level));
             else {
@@ -129,6 +130,7 @@ public final class ConquestDelivery {
     }
 
     public static boolean place(ServerPlayer player, ResourceLocation resource) {
+        if (!com.arsenalgraft.realm.RealmProtection.mayBuild(player)) return false;
         if (ConquestCatalog.sources().stream().noneMatch(source -> source.resource().equals(resource))
                 && ConquestCrafting.recipes().stream().noneMatch(recipe -> recipe.output().equals(resource))) return false;
         var data = ConquestSavedData.get(player.server);

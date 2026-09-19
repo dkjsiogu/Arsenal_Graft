@@ -130,11 +130,13 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:apple",
-    "category": "treasure",
-    "stage": 3,
+    "category": "organic",
+    "stage": 2,
     "lost_with": [],
-    "origin": "data/minecraft/loot_table/chests/igloo_chest.json",
+    "origin": "data/minecraft/loot_table/blocks/dark_oak_leaves.json",
     "origins": [
+      "data/minecraft/loot_table/blocks/dark_oak_leaves.json",
+      "data/minecraft/loot_table/blocks/oak_leaves.json",
       "data/minecraft/loot_table/chests/igloo_chest.json",
       "data/minecraft/loot_table/chests/spawn_bonus_chest.json",
       "data/minecraft/loot_table/chests/stronghold_corridor.json",
@@ -8994,14 +8996,6 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/diamond_leggings",
-    "category": "treasure",
-    "stage": 4,
-    "lost_with": [],
-    "origin": "vanilla/enchanted_loot"
-  },
-  {
-    "dimension": "minecraft:overworld",
-    "resource": "arsenalgraft:enchanted/book",
     "category": "treasure",
     "stage": 4,
     "lost_with": [],

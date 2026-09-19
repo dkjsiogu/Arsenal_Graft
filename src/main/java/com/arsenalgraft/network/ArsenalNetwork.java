@@ -14,7 +14,7 @@ import java.util.Objects;
  */
 public class ArsenalNetwork {
 
-    public static final String PROTOCOL_VERSION = "3";
+    public static final String PROTOCOL_VERSION = "11";
 
     /**
      * 注册网络处理器
@@ -34,7 +34,14 @@ public class ArsenalNetwork {
                 .versioned(PROTOCOL_VERSION);
 
         registrar.playToClient(SyncConquestPacket.TYPE, SyncConquestPacket.STREAM_CODEC, SyncConquestPacket::handle);
+        registrar.playToClient(SyncRealmDimensionsPacket.TYPE, SyncRealmDimensionsPacket.STREAM_CODEC, SyncRealmDimensionsPacket::handle);
+        registrar.playToClient(RealmStatePacket.TYPE, RealmStatePacket.STREAM_CODEC, RealmStatePacket::handle);
+        registrar.playToClient(RangedWeaponStatePacket.TYPE, RangedWeaponStatePacket.STREAM_CODEC, RangedWeaponStatePacket::handle);
+        registrar.playToClient(GeneticStatePacket.TYPE, GeneticStatePacket.STREAM_CODEC, GeneticStatePacket::handle);
+        registrar.playToClient(ArcaneStatePacket.TYPE, ArcaneStatePacket.STREAM_CODEC, ArcaneStatePacket::handle);
+        registrar.playToServer(ArcaneCommandPacket.TYPE, ArcaneCommandPacket.STREAM_CODEC, ArcaneCommandPacket::handle);
         registrar.playToServer(ConquestActionPacket.TYPE, ConquestActionPacket.STREAM_CODEC, ConquestActionPacket::handle);
+        registrar.playToServer(OpenEquipmentGraftPacket.TYPE, OpenEquipmentGraftPacket.STREAM_CODEC, OpenEquipmentGraftPacket::handle);
 
         // 注册同步改造数据包（服务端→客户端）
         registrar.playToClient(

@@ -1,0 +1,43 @@
+{
+  "slotType": "BACK", "maxInstallCount": 1, "chipCost": 4,
+  "requirements": [
+    {"item": "minecraft:lapis_lazuli", "count": 64},
+    {"item": "minecraft:gold_ingot", "count": 16},
+    {"item": "minecraft:amethyst_shard", "count": 16},
+    {"item": "minecraft:ender_pearl", "count": 8}
+  ],
+  "body": {
+    "route": "magic", "stage": "late", "role": "actuator",
+    "resources": {"arcane_stability": 3, "neural_capacity": 2},
+    "listens": ["cast_request", "target_lock"], "outputs": ["spell_channel_ready", "arcane_pressure"]
+  },
+  "components": [{"type": "arcane_art", "kind": "incarnation", "damage": 64, "mana": 60, "recovery": 100}],
+  "tags": ["arcane", "spell", "projection"],
+  "levelable": {
+    "maxLevel": 5, "growth": 7,
+    "upgrades": [
+      {"level": 2, "requirements": [
+        {"item": "minecraft:lapis_lazuli", "count": 192},
+        {"item": "minecraft:gold_ingot", "count": 1024},
+        {"item": "minecraft:ender_pearl", "count": 256}
+      ]},
+      {"level": 3, "requirements": [
+        {"item": "minecraft:amethyst_shard", "count": 65536},
+        {"item": "minecraft:gold_ingot", "count": 16384},
+        {"item": "minecraft:ender_pearl", "count": 8192}
+      ]},
+      {"level": 4, "requirements": [
+        {"item": "minecraft:lapis_lazuli", "count": 1048576},
+        {"item": "minecraft:gold_ingot", "count": 262144},
+        {"item": "minecraft:ghast_tear", "count": 4096},
+        {"item": "minecraft:echo_shard", "count": 256}
+      ]},
+      {"level": 5, "requirements": [
+        {"item": "minecraft:amethyst_shard", "count": 33554432},
+        {"item": "minecraft:gold_ingot", "count": 8388608},
+        {"item": "minecraft:ender_pearl", "count": 2097152},
+        {"item": "minecraft:shulker_shell", "count": 32768}
+      ]}
+    ]
+  }
+}

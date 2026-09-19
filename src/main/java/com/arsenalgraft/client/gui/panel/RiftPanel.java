@@ -31,21 +31,25 @@ public final class RiftPanel extends ArsenalPanel {
         button(controls, y + 26, 54, "抬高 4", Action.HEIGHT, 4);
         button(controls + step, y + 26, 54, "降低 4", Action.HEIGHT, -4);
         button(controls + step * 2, y + 26, 54, "旋转", Action.ROTATE, 0);
-        button(controls, y + 48, 84, "确认展开", Action.BUILD, 0);
-        button(controls + 88, y + 48, 82, "拆回构件", Action.DISMANTLE, 0);
+        screen.addWidget(ArsenalButton.of(controls, y + 48, 84, 18, Component.literal("确认侵占范围"),
+                b -> Minecraft.getInstance().setScreen(new com.arsenalgraft.client.gui.ConquestBuildScreen(screen))));
+        button(controls + 88, y + 48, 82, "停止并拆除", Action.DISMANTLE, 0);
         button(controls, y + 78, 84, "下一阶段", Action.CHALLENGE, 0);
         button(controls + 88, y + 78, 82, "S1 资格战", Action.CHALLENGE, 1);
-        button(controls, y + 100, 84, "结束挑战", Action.ABORT, 0);
-        screen.addWidget(ArsenalButton.of(controls + 88, y + 100, 82, 18, Component.literal("加入此核心"), b -> {
+        button(controls, y + 100, 54, "结束挑战", Action.ABORT, 0);
+        screen.addWidget(ArsenalButton.of(controls + 58, y + 100, 54, 18, Component.literal("加入此核心"), b -> {
             CompoundTag core = ClientConquestState.snapshot().getCompound("Core");
             if (core.hasUUID("Owner")) PacketDistributor.sendToServer(new ConquestActionPacket(
                     Action.JOIN, 0, core.getUUID("Owner"), "", 0, UUID.randomUUID()));
         }));
+        button(controls + 116, y + 100, 54, "退出组队", Action.LEAVE, 0);
         String[] nodes = {"中枢", "北", "东", "南", "西"};
         for (int i = 0; i < nodes.length; i++) button(controls + i * 35, y + 132, 31, nodes[i], Action.TRAVEL, i);
         screen.addWidget(ArsenalButton.of(x, screen.footerY(), 68, 18, Component.literal("资源仓库"),
                 b -> Minecraft.getInstance().setScreen(new com.arsenalgraft.client.gui.ConquestStorageScreen(screen))));
-        button(x + 72, screen.footerY(), 68, "退出组队", Action.LEAVE, 0);
+        screen.addWidget(ArsenalButton.of(x + 72, screen.footerY(), 68, 18,
+                Component.translatable("gui.arsenalgraft.realm.entry"),
+                b -> Minecraft.getInstance().setScreen(new com.arsenalgraft.client.gui.RealmScreen(screen))));
         screen.addWidget(ArsenalButton.of(x + 144, screen.footerY(), 68, 18, Component.literal("世界献祭"),
                 b -> Minecraft.getInstance().setScreen(new com.arsenalgraft.client.gui.ConquestSacrificeScreen(screen))));
         screen.addWidget(ArsenalButton.of(x + 216, screen.footerY(), 68, 18, Component.literal("产权出资"),
@@ -75,9 +79,11 @@ public final class RiftPanel extends ArsenalPanel {
             cy = line(g, layout.chunks() + " 个区块 · " + status(core.getString("Status")), cy, ArsenalScreenStyle.TEXT_DIM);
             cy = line(g, "中心 " + layout.center().toShortString(), cy, ArsenalScreenStyle.TEXT_DIM);
             cy = line(g, "已展开 " + core.getInt("PlacedCount") + " 块", cy, ArsenalScreenStyle.TEXT_DIM);
+            cy = line(g, "终局 " + layout.terminal().width() + "×" + layout.terminal().width() + "×" + layout.terminal().height()
+                    + " · 请勿在旁安家", cy, ArsenalScreenStyle.DANGER);
             if (!core.getString("Problem").isEmpty()) cy = line(g, core.getString("Problem"), cy, ArsenalScreenStyle.DANGER);
         } else {
-            cy = line(g, "放置种核并右键，选择类型预览。展开需要完整净空；可抬高或迁址。", cy + 5, ArsenalScreenStyle.TEXT_DIM);
+            cy = line(g, "放置种核并右键，预览终局范围。核心会毁灭周边地形与建筑，请勿在旁安家。", cy + 5, ArsenalScreenStyle.TEXT_DIM);
         }
         CompoundTag battle = state.getCompound("Battle");
         if (!battle.isEmpty()) {
@@ -110,7 +116,8 @@ public final class RiftPanel extends ArsenalPanel {
 
     private static String status(String status) {
         return switch (status) {
-            case "PREVIEW" -> "预览"; case "CHECKING" -> "检查净空"; case "REMOVING" -> "回收旧构件";
+            case "PREVIEW" -> "预览"; case "CHECKING" -> "核对选址"; case "WARNING" -> "撤离倒计时";
+            case "REMOVING" -> "移除旧构件"; case "CLEARING" -> "毁灭清场";
             case "BUILDING" -> "展开中"; case "READY" -> "就绪"; case "BLOCKED" -> "受阻"; default -> "已拆除";
         };
     }

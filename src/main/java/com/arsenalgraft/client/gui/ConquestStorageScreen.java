@@ -98,7 +98,7 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
                 }
             } else {
                 cy = wrapped(g, "可用额度 " + number(ClientConquestState.count(selected)), dx, cy + 3, rw, ArsenalScreenStyle.TEXT);
-                var source = ConquestCatalog.sources(dimension()).stream().filter(row -> row.resource().equals(selected)).findFirst().orElse(null);
+                var source = ClientConquestState.sources().stream().filter(row -> row.resource().equals(selected)).findFirst().orElse(null);
                 if (source != null) cy = wrapped(g, "S" + source.stage() + " 开放 · " + switch (source.category()) {
                     case LIVING, BOSS -> "活体与本物种掉落互斥"; case SPECIAL -> "空对象，不附赠内容";
                     case FLUID -> "桶当量，容器需自备"; default -> "持续供给，余数保留";
@@ -113,7 +113,7 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
     private List<ResourceLocation> availableRows() {
         var ids = new java.util.LinkedHashSet<ResourceLocation>();
         if (page == Page.CRAFT) ConquestCrafting.recipes().forEach(recipe -> ids.add(recipe.id()));
-        else if (page == Page.SOURCES) ConquestCatalog.sources(dimension()).forEach(source -> ids.add(source.resource()));
+        else if (page == Page.SOURCES) ClientConquestState.sources().forEach(source -> ids.add(source.resource()));
         else ClientConquestState.snapshot().getCompound("Stock").getAllKeys().forEach(key -> {
             ResourceLocation id = ResourceLocation.parse(key);
             if (ClientConquestState.count(id) > 0) ids.add(id);
@@ -135,7 +135,8 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         else if (special("living/")) { action = "释放一只活体"; second = "刷新库存"; choice = liveMode() ? "供给：活体（切换）" : "供给：掉落（切换）"; }
         else if (special("enchanted/") || special("potion/")) {
             action = "领取选定成品"; second = "下一个合法结果";
-            var options = ConquestDelivery.variants(selected, dimension(), minecraft.level.registryAccess());
+            var source = ResourceLocation.tryParse(ClientConquestState.snapshot().getString("DimensionSource"));
+            var options = ConquestDelivery.variants(selected, source == null ? dimension() : source, minecraft.level.registryAccess());
             if (!options.isEmpty()) {
                 variant = Math.floorMod(variant, options.size());
                 choice = font.plainSubstrByWidth(Component.translatable((special("enchanted/") ? "enchantment.minecraft." : "item.minecraft.potion.effect.")

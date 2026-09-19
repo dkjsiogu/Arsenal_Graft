@@ -2,10 +2,12 @@ package com.arsenalgraft.capability;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.component.impl.AttributeComponent;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.attachment.IAttachmentHolder;
@@ -78,12 +80,17 @@ public class ArsenalCapabilities {
             if (data.getPlayerUUID() == null) {
                 data.setPlayerUUID(player.getUUID());
             }
+            for (InstalledModification modification : data.getAllModifications()) {
+                if (!modification.isActive()) continue;
+                if (modification.getComponent(AttributeComponent.TYPE) instanceof AttributeComponent attributes
+                        && attributes.isActive()) attributes.onInstall(player);
+            }
 
             ArsenalGraft.LOGGER.debug("玩家 {} 登录，已安装 {} 个改造",
                     player.getName().getString(), data.getInstalledCount());
         }
 
-        @SubscribeEvent
+        @SubscribeEvent(priority = EventPriority.LOW)
         public static void onPlayerClone(PlayerEvent.Clone event) {
             if (!event.isWasDeath()) {
                 // 末地返回等非死亡克隆:NeoForge 已把 attachment 复制到新实体,这里只清理旧实体的

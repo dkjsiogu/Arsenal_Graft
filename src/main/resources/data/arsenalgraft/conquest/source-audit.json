@@ -1,8 +1,8 @@
 {
   "minecraft": "1.21.1",
-  "sources": 567,
+  "sources": 566,
   "by_dimension": {
-    "minecraft:overworld": 412,
+    "minecraft:overworld": 411,
     "minecraft:the_end": 47,
     "minecraft:the_nether": 108
   },

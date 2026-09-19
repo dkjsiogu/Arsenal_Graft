@@ -78,6 +78,11 @@ class TestGrowthPolicyTest {
     // =====================================================================
 
     static final Set<String> REGISTERED_CLASSES = Set.of(
+            // 装备印记是新的物品持久原语，覆盖磨损、报价和属性合并；不按路线或装备拆类。
+            "EquipmentGraftTest",
+            "RangedWeaponComponentTest", // 真实兵器新增的锁定／资源门槛和实例冷却原语。
+            // 独立世界描述是新增持久原语，覆盖冻结生成配置与身份隔离；实际存储生命周期由共享实机流程验证。
+            "RealmRecordTest",
             // 三核共用的区段完成通知合并器；覆盖等待上传、迟到完成和退出清理，不按核心拆类。
             "ConquestTerrainVisibilityTest",
             // 三核心共用的旋转模型、细分碰撞和阶段缩放原语，不按路线或美术资源拆分。

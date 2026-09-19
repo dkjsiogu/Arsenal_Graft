@@ -49,6 +49,7 @@ public record SelectVoidAspectSpellPacket(int bookSlot, int spellIndex) implemen
                 ? VoidAspectAccess.selectBookSlot(instance, clampedSlot)
                 : VoidAspectAccess.selectSpell(instance, clampedSlot, clampedSpell);
         if (changed) {
+            com.arsenalgraft.magic.ArcaneArts.followBookSelection(player);
             com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "虚相法术选择");
         }
     }

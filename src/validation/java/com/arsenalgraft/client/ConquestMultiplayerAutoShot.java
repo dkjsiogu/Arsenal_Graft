@@ -171,7 +171,7 @@ public final class ConquestMultiplayerAutoShot {
         write("control", value);
     }
 
-    private static void ack(int step) throws Exception {
+    static void ack(int step) throws Exception {
         JsonObject value = new JsonObject(); value.addProperty("step", step); write("ack", value);
     }
 

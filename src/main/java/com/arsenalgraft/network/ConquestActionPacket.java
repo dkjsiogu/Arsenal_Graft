@@ -44,7 +44,10 @@ public record ConquestActionPacket(Action action, int value, UUID target, String
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()) return;
             switch (packet.action) {
-                case SYNC -> ConquestRuntime.sync(player);
+                case SYNC -> { ConquestRuntime.invalidateSources(player.getUUID()); ConquestRuntime.sync(player); }
+                case REALM_SYNC, REALM_HOME, REALM_MANIFEST, REALM_RESEARCH, REALM_OPEN, REALM_RETURN, REALM_CLOSE,
+                        REALM_ESCAPE, REALM_GUEST, REALM_BUILDER, REALM_REVOKE, REALM_WORK_QUOTE, REALM_WORK_CONFIRM ->
+                        com.arsenalgraft.realm.RealmRuntime.get(player.server).control().handle(player, packet);
                 case PREVIEW_MECHANICAL -> ConquestRuntime.preview(player, RiftRitualRoute.MECHANICAL);
                 case PREVIEW_FLESH -> ConquestRuntime.preview(player, RiftRitualRoute.FLESH);
                 case PREVIEW_MAGIC -> ConquestRuntime.preview(player, RiftRitualRoute.MAGIC);
@@ -52,7 +55,8 @@ public record ConquestActionPacket(Action action, int value, UUID target, String
                     if (Math.abs((long) packet.value) <= 16) ConquestRuntime.adjustPreview(player, packet.value, false);
                 }
                 case ROTATE -> ConquestRuntime.adjustPreview(player, 0, true);
-                case BUILD -> ConquestRuntime.build(player);
+                case BUILD_ARM -> com.arsenalgraft.rift.conquest.CoreBuildConfirmation.arm(player, packet.target, packet.order, packet.value == 1);
+                case BUILD -> ConquestRuntime.build(player, packet.target, packet.order);
                 case DISMANTLE -> ConquestRuntime.dismantle(player);
                 case CHALLENGE -> ConquestRuntime.challenge(player, packet.value);
                 case ABORT -> ConquestRuntime.abort(player);
@@ -124,6 +128,8 @@ public record ConquestActionPacket(Action action, int value, UUID target, String
         BUILD, DISMANTLE, CHALLENGE, ABORT, TRAVEL, JOIN, LEAVE,
         WITHDRAW, DEPOSIT, CRAFT, FILL, PLACE, VARIANT, LIVING_MODE,
         SACRIFICE_PROPOSE, SACRIFICE_APPROVE, SACRIFICE_PLEDGE, SACRIFICE_ARM, SACRIFICE_COMMIT,
-        GIVE_RESOURCE, GIVE_UNIT
+        GIVE_RESOURCE, GIVE_UNIT, BUILD_ARM,
+        REALM_SYNC, REALM_HOME, REALM_MANIFEST, REALM_RESEARCH, REALM_OPEN, REALM_RETURN, REALM_CLOSE,
+        REALM_ESCAPE, REALM_GUEST, REALM_BUILDER, REALM_REVOKE, REALM_WORK_QUOTE, REALM_WORK_CONFIRM
     }
 }

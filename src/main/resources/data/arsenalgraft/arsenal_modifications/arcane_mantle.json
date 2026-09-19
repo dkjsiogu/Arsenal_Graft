@@ -1,0 +1,41 @@
+{
+  "slotType": "CHEST",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    { "item": "minecraft:lapis_lazuli", "count": 8 },
+    { "item": "minecraft:copper_ingot", "count": 4 }
+  ],
+  "body": {
+    "route": "magic",
+    "stage": "early",
+    "role": "support",
+    "resources": { "arcane_stability": 2 },
+    "listens": ["incoming_attack", "incoming_projectile"]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:max_health": { "amount": 2.0, "operation": "MULTIPLY_TOTAL" },
+        "arsenalgraft:max_arcane_energy": { "amount": 50, "operation": "ADDITION" }
+      }
+    }
+  ],
+  "tags": ["arcane", "defensive", "vitality"],
+  "rules": [
+    {
+      "when": { "damage": "taken" },
+      "if": { "not": { "damage_type": "#minecraft:bypasses_invulnerability" } },
+      "then": [
+        {
+          "mana_shield": {
+            "resource": "arcane_energy",
+            "absorb_per_mana": { "div": [{ "self": "max_health" }, 200] },
+            "max_absorb_ratio": 0.35
+          }
+        }
+      ]
+    }
+  ]
+}

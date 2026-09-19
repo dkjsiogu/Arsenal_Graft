@@ -60,6 +60,7 @@ public final class ArcaneEnergy {
         if (amount <= 0) return 0;
         EnergyData data = DATA.get(entity.getUUID());
         if (data == null) return 0;
+        data.energy = Math.min(max(entity), data.energy);
         double spent = Math.min(data.energy, amount);
         data.energy -= spent;
         return spent;
@@ -70,6 +71,7 @@ public final class ArcaneEnergy {
         if (amount <= 0) return 0;
         EnergyData data = DATA.computeIfAbsent(entity.getUUID(), k -> new EnergyData());
         double max = max(entity);
+        data.energy = Math.min(max, data.energy);
         double restored = Math.min(amount, max - data.energy);
         if (restored <= 0) return 0;
         data.energy += restored;
@@ -86,9 +88,8 @@ public final class ArcaneEnergy {
     public static void tick(LivingEntity entity) {
         if (entity.level().isClientSide) return;
         double m = max(entity);
-        if (m <= 0) return;
         EnergyData data = DATA.computeIfAbsent(entity.getUUID(), k -> new EnergyData());
-        if (data.energy >= m) return;
+        if (data.energy >= m) { data.energy = m; return; }
         double regenRate = entity.getAttributeValue(net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE
                 .wrapAsHolder(ENERGY_REGEN.get()));
         double regen = m * regenRate * 0.01 * REGEN_INTERVAL;

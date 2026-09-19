@@ -26,7 +26,8 @@ import java.util.Set;
 /** 只观察原版网格任务及上传结果，不强制刷新区块或添加测试几何。 */
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
 public final class ConquestMeshProbe {
-    private static final boolean ENABLED = Boolean.getBoolean("arsenalgraft.conquestSystemsShot");
+    private static final boolean ENABLED = Boolean.getBoolean("arsenalgraft.conquestSystemsShot")
+            || Boolean.getBoolean("arsenalgraft.conquestInvasionShot");
     private static final Map<Long, Capture> QUEUED = new HashMap<>();
     private static Field viewArea;
     private static Field visibleSections;
@@ -43,9 +44,14 @@ public final class ConquestMeshProbe {
 
     @SubscribeEvent
     public static void queued(AddSectionGeometryEvent event) {
-        if (!ENABLED || !ConquestSystemsAutoShot.observingLayouts()) return;
+        if (!ENABLED) return;
         BlockPos origin = event.getSectionOrigin();
-        if (ConquestSpatialAudit.ENABLED) {
+        if (ConquestInvasionAutoShot.observing()) {
+            var view = ConquestInvasionScenario.view;
+            if (view == null || !view.terminal().bounds().intersects(origin.getX(), origin.getY(), origin.getZ(),
+                    origin.getX() + 16, origin.getY() + 16, origin.getZ() + 16)) return;
+        } else if (!ConquestSystemsAutoShot.observingLayouts()) return;
+        else if (ConquestSpatialAudit.ENABLED) {
             if (!ConquestSpatialAudit.includes(origin)) return;
         } else if (origin.getX() < -64 || origin.getX() > 80 || origin.getZ() < -64 || origin.getZ() > 80
                 || origin.getY() < 128 || origin.getY() > 240) return;
@@ -127,6 +133,18 @@ public final class ConquestMeshProbe {
             if (expected.contains(key)) result.add(key);
         }
         return Set.copyOf(result);
+    }
+
+    /** 流动熔岩可持续提交后台任务；预警取景只要求当前绘制的地形已有网格。 */
+    static boolean terrainCompiled(Minecraft mc) throws ReflectiveOperationException {
+        initialize();
+        var visible = (java.util.Collection<?>) visibleSections.get(mc.levelRenderer);
+        if (visible.isEmpty()) return false;
+        for (Object value : visible) {
+            var section = (SectionRenderDispatcher.RenderSection) value;
+            if (section.getCompiled() == SectionRenderDispatcher.CompiledSection.UNCOMPILED) return false;
+        }
+        return true;
     }
 
     /** 等待可见性后台任务及新视锥应用；不消费标记或主动刷新原版状态。 */

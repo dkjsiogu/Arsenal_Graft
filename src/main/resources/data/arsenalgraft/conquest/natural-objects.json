@@ -286,6 +286,8 @@
       "data/minecraft/loot_table/archaeology/ocean_ruin_warm.json"
     ],
     "apple": [
+      "data/minecraft/loot_table/blocks/dark_oak_leaves.json",
+      "data/minecraft/loot_table/blocks/oak_leaves.json",
       "data/minecraft/loot_table/chests/igloo_chest.json",
       "data/minecraft/loot_table/chests/spawn_bonus_chest.json",
       "data/minecraft/loot_table/chests/stronghold_corridor.json",

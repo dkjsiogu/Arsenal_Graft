@@ -73,24 +73,13 @@ public final class SpellDamageAmplifier {
                     if (!(attacker instanceof ServerPlayer player) || player.level().isClientSide()) {
                         return;
                     }
-                    var body = BodyTickPipeline.contextFor(player);
-                    boolean attackBridge = hasAttackBridge(player);
                     float amount = (float) getAmount.invoke(event);
                     // CAST 乘区经**规则管线**取得,而不是直接问 CombatAmplifiers。
                     // 差别是承重的:直接问只拿得到 body.amplifies 的静态数据,拿不到规则里
                     // multiply_event 写的动态乘区(超载施法、法力过载、反馈环全在那一侧)。
                     // 走事件后两者合流——静态部分由 arsenal_rules/amplifier_pass.json 的
                     // amp_multiplier 供给,与旧的直接调用同一个 CombatAmplifiers,数值等价。
-                    double multiplier = castMultiplier(body, target, amount);
-                    if (attackBridge) {
-                        // 奥术打击桥:法术伤害同时按 attack 总线吃攻击侧放大器,再叠乘回 CAST 乘区。
-                        multiplier *= fireAttackBridge(player, target);
-                    }
-                    if (multiplier > 1.0D) {
-                        float amplified = (float) Math.min(MAX_SPELL_DAMAGE,
-                                amount * multiplier + (multiplier - 1.0D) * DAMAGE_PER_MAGNITUDE);
-                        setAmount.invoke(event, amplified);
-                    }
+                    setAmount.invoke(event, amplify(player, target, amount));
                 } catch (ReflectiveOperationException e) {
                     ArsenalGraft.LOGGER.warn("[ironLink] 法术伤害放大器跳过本次事件: {}", e.toString());
                 }
@@ -99,6 +88,13 @@ public final class SpellDamageAmplifier {
         } catch (ReflectiveOperationException e) {
             ArsenalGraft.LOGGER.warn("[ironLink] SpellDamageEvent 放大器不可用: {}", e.toString());
         }
+    }
+
+    public static float amplify(ServerPlayer player, LivingEntity target, float amount) {
+        double multiplier = castMultiplier(BodyTickPipeline.contextFor(player), target, amount);
+        if (hasAttackBridge(player)) multiplier *= fireAttackBridge(player, target);
+        return multiplier <= 1 ? amount : (float) Math.min(MAX_SPELL_DAMAGE,
+                amount * multiplier + (multiplier - 1) * DAMAGE_PER_MAGNITUDE);
     }
 
     /**

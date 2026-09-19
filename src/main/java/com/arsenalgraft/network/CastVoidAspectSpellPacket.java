@@ -36,6 +36,7 @@ public record CastVoidAspectSpellPacket() implements CustomPacketPayload {
     }
 
     private static void cast(ServerPlayer player) {
+        if (com.arsenalgraft.magic.ArcaneRuntime.castSelected(player)) return;
         var instance = VoidAspectAccess.findFirst(player).orElse(null);
         PlayerBodySignalRuntime.refreshInstalledLoad(player);
         BodyContext context = BodyTickPipeline.contextFor(player);

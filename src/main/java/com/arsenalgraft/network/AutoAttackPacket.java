@@ -51,6 +51,7 @@ public record AutoAttackPacket(
     public static void handle(AutoAttackPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player) {
+                com.arsenalgraft.combat.RangedWeaponRuntime.request(player, packet.targetEntityId, packet.attackDown, packet.release);
                 CombatIntelligenceController.handleRequest(
                         player,
                         packet.targetEntityId,
@@ -64,6 +65,7 @@ public record AutoAttackPacket(
 
     public static void cleanupPlayer(UUID playerId) {
         CombatIntelligenceController.cleanupPlayer(playerId);
+        com.arsenalgraft.combat.RangedWeaponRuntime.cleanup(playerId);
     }
 
     public static AutoAttackPacket create(int targetEntityId, boolean attackDown,

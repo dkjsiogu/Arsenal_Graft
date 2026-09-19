@@ -18,6 +18,8 @@ import java.util.UUID;
 
 /** 全存档的征服账本。只按有玩家在线的模拟 tick 计时，不强制加载核心区块。 */
 public final class ConquestSavedData extends SavedData {
+    private com.arsenalgraft.realm.RealmCreationLedger realmCreations = new com.arsenalgraft.realm.RealmCreationLedger();
+    private com.arsenalgraft.realm.RealmWorkLedger realmWorks = new com.arsenalgraft.realm.RealmWorkLedger();
     private long clock;
     private final Map<ResourceLocation, DimensionConquest> dimensions = new LinkedHashMap<>();
     private final Map<UUID, ResourceAccount> accounts = new LinkedHashMap<>();
@@ -50,6 +52,63 @@ public final class ConquestSavedData extends SavedData {
     }
 
     public long clock() { return clock; }
+    public com.arsenalgraft.realm.RealmCreationLedger realmCreations() { return realmCreations; }
+    public com.arsenalgraft.realm.RealmWorkLedger realmWorks() { return realmWorks; }
+    public void flush(MinecraftServer server) {
+        com.arsenalgraft.persistence.SavedDataCommit.flush(server, "arsenalgraft_conquest", this);
+    }
+
+    public com.arsenalgraft.realm.RealmRecord createRealm(UUID order, com.arsenalgraft.realm.RealmRecord record,
+                                                        Map<ResourceLocation, Long> costs, Runnable commit) {
+        var existing = realmCreations.get(order);
+        if (existing != null) {
+            if (!existing.matches(record.owner(), record.source(), record.kind()))
+                throw new IllegalArgumentException("造界请求与原订单不一致");
+            return existing.record();
+        }
+        settleAll();
+        ResourceAccount before = account(record.owner()), paid = before.copy();
+        if (!paid.pay(costs)) return null;
+        realmCreations.add(order, record, costs);
+        accounts.put(record.owner(), paid); setDirty();
+        try {
+            commit.run();
+        } catch (RuntimeException failure) {
+            accounts.put(record.owner(), before); realmCreations.rollback(order); setDirty();
+            throw failure;
+        }
+        return record;
+    }
+
+    public boolean researchRealmSource(UUID owner, ResourceLocation source, Map<ResourceLocation, Long> costs, Runnable commit) {
+        if (realmCreations.imprints(owner).contains(source)) return true;
+        if (!realmCreations.discovered().contains(source)) return false;
+        ResourceAccount before = account(owner), paid = before.copy();
+        if (!paid.pay(costs)) return false;
+        realmCreations.learn(owner, source); accounts.put(owner, paid); setDirty();
+        try { commit.run(); }
+        catch (RuntimeException failure) {
+            accounts.put(owner, before); realmCreations.forget(owner, source); setDirty(); throw failure;
+        }
+        return true;
+    }
+
+    public boolean orderRealmWork(com.arsenalgraft.realm.RealmWorkLedger.Work work, Runnable commit) {
+        var existing = realmWorks.get(work.id());
+        if (existing != null) {
+            if (!existing.sameOrder(work)) throw new IllegalArgumentException("世界改造请求与原订单不一致");
+            return true;
+        }
+        settleAll();
+        ResourceAccount before = account(work.payer()), paid = before.copy();
+        if (!paid.pay(work.costs())) return false;
+        realmWorks.add(work); accounts.put(work.payer(), paid); setDirty();
+        try { commit.run(); }
+        catch (RuntimeException failure) {
+            accounts.put(work.payer(), before); realmWorks.rollback(work.id()); setDirty(); throw failure;
+        }
+        return true;
+    }
 
     public Collection<CoreRecord> cores() { return Collections.unmodifiableCollection(cores.values()); }
 
@@ -84,7 +143,7 @@ public final class ConquestSavedData extends SavedData {
     }
 
     public boolean setLivingMode(UUID owner, ResourceLocation dimension, String species, boolean live) {
-        if (dimension(dimension).stage() < 6 || ConquestCatalog.sources(dimension).stream()
+        if (dimension(dimension).stage() < 6 || dimension(dimension).sources().stream()
                 .noneMatch(source -> source.living() && source.species().equals(species))) return false;
         settleAll();
         var modes = livingModes.computeIfAbsent(owner, ignored -> new java.util.LinkedHashSet<>());
@@ -139,7 +198,7 @@ public final class ConquestSavedData extends SavedData {
             int held = dimension.heldUnits(owner);
             if (held == 0) continue;
             ResourceAccount account = account(owner).copy();
-            for (ConquestCatalog.Source source : ConquestCatalog.sources(dimension.dimension())) {
+            for (ConquestCatalog.Source source : dimension.sources()) {
                 if (!source.species().isEmpty() && source.living() != livingMode(owner, dimension.dimension(), source.species())) continue;
                 long rate = source.rateEighths(stage, dimension.losses());
                 if (rate == 0) continue;
@@ -211,7 +270,9 @@ public final class ConquestSavedData extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        tag.putInt("Schema", 1);
+        tag.putInt("Schema", 2);
+        tag.put("RealmCreations", realmCreations.save());
+        tag.put("RealmWorks", realmWorks.save());
         tag.putLong("Clock", clock);
         ListTag dimensionsTag = new ListTag();
         dimensions.values().forEach(dimension -> dimensionsTag.add(dimension.save()));
@@ -255,6 +316,8 @@ public final class ConquestSavedData extends SavedData {
 
     public static ConquestSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         ConquestSavedData data = new ConquestSavedData();
+        data.realmCreations = com.arsenalgraft.realm.RealmCreationLedger.load(tag.getCompound("RealmCreations"));
+        data.realmWorks = com.arsenalgraft.realm.RealmWorkLedger.load(tag.getCompound("RealmWorks"));
         data.clock = tag.getLong("Clock");
         ListTag dimensions = tag.getList("Dimensions", Tag.TAG_COMPOUND);
         for (int i = 0; i < dimensions.size(); i++) {

@@ -79,7 +79,7 @@ final class ConquestMultiplayerScenarios {
                 host.teleportTo(host.serverLevel(), 8.5, 163, 8.5, 0, 0);
                 host.serverLevel().setBlockAndUpdate(seed, ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get().defaultBlockState());
                 ConquestRuntime.selectSeed(host, seed); ConquestRuntime.preview(host, RiftRitualRoute.MECHANICAL);
-                ConquestRuntime.build(host);
+                ConquestConstructionFixture.build(host);
             }
             case 1 -> {
                 var core = ConquestRuntime.core(host);

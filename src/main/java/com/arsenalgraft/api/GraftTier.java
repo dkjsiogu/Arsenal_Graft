@@ -57,10 +57,14 @@ public enum GraftTier {
         };
     }
 
-    /** 以太引擎按目标等级推进，Lv1／2 不被终局分类锁死。 */
+    /** 可持续升级的动力、兵器和基因器官随目标等级推进芯片品级。 */
     public static GraftTier requiredFor(net.minecraft.resources.ResourceLocation template, BodyStage stage, int level) {
-        if (template.equals(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
-                ArsenalGraft.MODID, "aether_phase_engine"))) {
+        if (template.getNamespace().equals(ArsenalGraft.MODID) && switch (template.getPath()) {
+            case "aether_phase_engine", "focused_beam_cannon", "shoulder_missile_pod",
+                    "high_density_musculature", "inertial_control", "cellular_reconstruction",
+                    "cataclysm_conduit", "gravitic_lattice", "arcane_incarnation" -> true;
+            default -> false;
+        }) {
             return level <= 2 ? BASIC : level == 3 ? RESONANT : AXIOM;
         }
         return requiredFor(stage);

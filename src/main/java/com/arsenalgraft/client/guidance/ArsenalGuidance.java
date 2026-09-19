@@ -18,6 +18,7 @@ public final class ArsenalGuidance {
     private ArsenalGuidance() {}
 
     public static void tick(LocalPlayer player) {
+        if (!GuidedObjectives.ready()) return;
         if (hasGraft(player)) {
             trigger(GRAFT_ACQUIRED);
         }
@@ -41,6 +42,11 @@ public final class ArsenalGuidance {
 
     public static void resetSession() {
         SEEN.clear();
+    }
+
+    public static void seed(LocalPlayer player) {
+        if (hasGraft(player) || player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getInstalledCount() > 0)
+            SEEN.add(GRAFT_ACQUIRED);
     }
 
     private static boolean hasGraft(LocalPlayer player) {

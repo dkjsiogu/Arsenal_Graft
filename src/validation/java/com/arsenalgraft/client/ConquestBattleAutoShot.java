@@ -201,7 +201,7 @@ public final class ConquestBattleAutoShot {
                 case "the_nether" -> RiftRitualRoute.FLESH; case "the_end" -> RiftRitualRoute.MAGIC; default -> RiftRitualRoute.MECHANICAL;
             };
             ConquestRuntime.preview(player, coreRoute);
-            ConquestRuntime.build(player);
+            ConquestConstructionFixture.build(player);
         }
         return null;
     }

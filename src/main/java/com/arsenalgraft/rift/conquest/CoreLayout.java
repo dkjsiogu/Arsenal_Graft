@@ -24,6 +24,9 @@ public record CoreLayout(BlockPos center, RiftRitualRoute route, int stage, bool
     public int bodyWidth() { return BODY_WIDTH[stage - 1] * (lowCeiling ? 3 : 4) / 4; }
     public int chunks() { return (width() / 16) * (width() / 16); }
 
+    /** 本座核心所有后续成长共用的最终选址范围。 */
+    public CoreLayout terminal() { return new CoreLayout(center, route, 6, lowCeiling, rotation); }
+
     public int height() {
         return com.arsenalgraft.rift.model.CoreModelAssembly.of(this).height();
     }

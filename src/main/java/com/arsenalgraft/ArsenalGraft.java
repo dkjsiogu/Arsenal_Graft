@@ -117,6 +117,9 @@ public class ArsenalGraft {
     public static final DeferredHolder<MenuType<?>, MenuType<ModificationComponentMenu>> MODIFICATION_COMPONENT_MENU =
             MENUS.register("modification_component", () -> IMenuTypeExtension.create(ModificationComponentMenu::new));
 
+    public static final DeferredHolder<MenuType<?>, MenuType<com.arsenalgraft.menu.EquipmentGraftMenu>> EQUIPMENT_GRAFT_MENU =
+            MENUS.register("equipment_graft", () -> IMenuTypeExtension.create(com.arsenalgraft.menu.EquipmentGraftMenu::new));
+
     // ==================== 创造模式标签页 ====================
 
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> ARSENAL_TAB =
@@ -207,6 +210,7 @@ public class ArsenalGraft {
     @SubscribeEvent
     public void onAddReloadListener(AddReloadListenerEvent event) {
         event.addListener(new ModificationDataLoader());
+        event.addListener(new com.arsenalgraft.rift.conquest.ConquestDimensions());
         event.addListener(new BodyTuningLoader());
         event.addListener(new VoidAspectColorLoader());
         event.addListener(new com.arsenalgraft.synergy.SynergyDataLoader());

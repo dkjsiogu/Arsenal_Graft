@@ -181,9 +181,7 @@ class TemplateAuditTest {
                     + "|" + t.getComponents().keySet().stream().sorted().toList();
             // 规则驱动模板(词条系)的机制差异在 rules 里,body 骨架天然同形;
             // 把规则程序本身并入签名,才不会被"都听 attack_request"误判成换皮。
-            if (!t.getRules().isEmpty()) {
-                sig += "|rules:" + rulesFingerprint(t.getId().getPath());
-            }
+            sig += "|behavior:" + behaviorFingerprint(t);
             bySignature.computeIfAbsent(sig, k -> new ArrayList<>()).add(t);
         }
         List<String> duplicates = new ArrayList<>();
@@ -229,7 +227,7 @@ class TemplateAuditTest {
             }
             // 规则驱动模板的"行为契约"还包括规则程序本身:词条系 body 骨架同形,
             // 只按 body 门槛签名判重会把 13 件机制各异的词条误判为跨激活撞车。
-            String rules = t.getRules().isEmpty() ? "" : rulesFingerprint(t.getId().getPath());
+            String rules = behaviorFingerprint(t);
             bySignature.computeIfAbsent(new Signature(p, rules), k -> new ArrayList<>())
                     .add(t.getId().getPath());
         }
@@ -252,6 +250,16 @@ class TemplateAuditTest {
             this(profile.route(), profile.stage(), profile.role(),
                     profile.listens(), profile.outputs(), rulesFingerprint);
         }
+    }
+
+    private static String behaviorFingerprint(ModificationTemplate template) {
+        String fingerprint = template.getRules().isEmpty() ? "" : rulesFingerprint(template.getId().getPath());
+        // 原生术式按 kind 分派真实实体行为；数值不同不能作为机制差异。
+        if (template.getComponents().get(com.arsenalgraft.component.impl.ArcaneArtComponent.TYPE)
+                instanceof com.arsenalgraft.component.impl.ArcaneArtComponent art) {
+            fingerprint += "|arcane_art:" + art.kind();
+        }
+        return fingerprint;
     }
 
     /** 规则程序指纹:取模板 JSON 从 {@code rules} 字段起的原文(含空白差异,够判重且稳定)。 */

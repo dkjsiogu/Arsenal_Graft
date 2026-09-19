@@ -11,10 +11,12 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.BlockHitResult;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -28,7 +30,9 @@ import java.util.Set;
 
 /** 自然开荒只读地形规划；行走、跳跃、挖掘和背包操作全部由真实客户端发出。 */
 final class ConquestSurvivalPilot {
-    record Plan(List<BlockPos> steps, BlockPos mine) {}
+    record Plan(List<BlockPos> steps, BlockPos mine, boolean scaffolding) {
+        Plan(List<BlockPos> steps, BlockPos mine) { this(steps, mine, false); }
+    }
     private volatile Plan plan;
     private int step, stalled;
     private Vec3 lastPosition;
@@ -37,6 +41,10 @@ final class ConquestSurvivalPilot {
     private BlockPos legOrigin;
     private boolean resurfacing;
     private int repathAttempts;
+    private int scaffoldFailures;
+    private String placementResult = "none";
+    private BlockPos bridgeSupport;
+    private Vec3 bridgeApproach;
 
     void accept(Plan value) { plan = value; step = stalled = 0; breaking = null; legOrigin = null; }
     boolean idle() { return plan == null; }
@@ -54,10 +62,10 @@ final class ConquestSurvivalPilot {
             else mc.options.keyJump.setDown(true);
             return;
         }
-        if (lastPosition != null && mc.player.position().subtract(lastPosition).horizontalDistanceSqr() < 0.0001) stalled++;
+        if (lastPosition != null && mc.player.position().distanceToSqr(lastPosition) < 0.0001) stalled++;
         else stalled = 0;
         lastPosition = mc.player.position();
-        if (lastProgressPosition == null || mc.player.position().subtract(lastProgressPosition).horizontalDistanceSqr() > 0.25) {
+        if (lastProgressPosition == null || mc.player.position().distanceToSqr(lastProgressPosition) > 0.25) {
             lastProgressPosition = mc.player.position(); repathAttempts = 0;
         }
         if (stalled > 40 && !mc.options.keyAttack.isDown() && repathAttempts++ < 6) {
@@ -69,10 +77,7 @@ final class ConquestSurvivalPilot {
             BlockPos next = plan.steps().get(step);
             if (legOrigin == null) legOrigin = mc.player.blockPosition();
             if (next.getY() > mc.player.getBlockY() + 1
-                    || mc.player.isInWater() && next.getY() < mc.player.getY() - 2
-                    || !mc.level.getBlockState(next.below()).isFaceSturdy(mc.level, next.below(), Direction.UP)
-                    && !mc.level.getFluidState(next.below()).is(FluidTags.WATER)
-                    && !mc.level.getFluidState(next).is(FluidTags.WATER)) {
+                    || mc.player.isInWater() && next.getY() < mc.player.getY() - 2) {
                 plan = null; breaking = null; ConquestPlayerPilot.release(mc); return;
             }
             Vec3 goal = Vec3.atBottomCenterOf(next);
@@ -83,13 +88,27 @@ final class ConquestSurvivalPilot {
                     && Math.abs(mc.player.getY() - goal.y) < 0.9 || swimmingUp
                     && mc.player.position().subtract(goal).horizontalDistanceSqr() < 0.25) { legOrigin = next; step++; continue; }
             List<BlockPos> swept = new ArrayList<>();
-            for (int y = Math.max(next.getY() + 1, (int) Math.floor(mc.player.getBoundingBox().maxY)); y >= next.getY(); y--)
+            // 先清脚前方块，避免用头顶材质选工具却持续挖到挡住准星的下层方块。
+            for (int y = next.getY(); y <= Math.max(next.getY() + 1, (int) Math.floor(mc.player.getBoundingBox().maxY)); y++)
                 swept.add(new BlockPos(next.getX(), y, next.getZ()));
             if (next.getY() > mc.player.blockPosition().getY()) swept.add(mc.player.blockPosition().above(2));
             for (BlockPos obstruction : swept) {
+                // 下台阶时先走出原来的柱顶；低于脚底的方块不会挡住这一步横向移动。
+                if (next.getY() < mc.player.getY() && obstruction.getY() + 1 <= mc.player.getY()
+                        && (next.getX() != mc.player.getBlockX() || next.getZ() != mc.player.getBlockZ())) continue;
                 if (!mc.level.getBlockState(obstruction).getCollisionShape(mc.level, obstruction).isEmpty()) {
                     mine(mc, obstruction); return;
                 }
+            }
+            // 先挖出脚部与头部净空，否则上层岩石会挡住补台阶时对下方支撑面的射线。
+            if (!mc.level.getBlockState(next.below()).isFaceSturdy(mc.level, next.below(), Direction.UP)
+                    && !mc.level.getFluidState(next).is(FluidTags.WATER)) {
+                if (plan.scaffolding()) {
+                    if (placeSupport(mc, next.below())) { scaffoldFailures = 0; return; }
+                    if (++scaffoldFailures > 40) throw new IllegalStateException("没有可触达的脚手架支撑面："
+                            + next.below() + "，" + describe(mc));
+                }
+                plan = null; breaking = null; ConquestPlayerPilot.release(mc); return;
             }
             Vec3 steering = goal;
             if (mc.player.isInWater()) {
@@ -120,6 +139,7 @@ final class ConquestSurvivalPilot {
                 + " air=" + mc.player.getAirSupply() + " resurfacing=" + resurfacing
                 + " up=" + mc.options.keyUp.isDown() + " jump=" + mc.options.keyJump.isDown()
                 + " shift=" + mc.options.keyShift.isDown() + " velocity=" + mc.player.getDeltaMovement()
+                + " placement=" + placementResult
                 + " grabbed=" + mc.mouseHandler.isMouseGrabbed();
     }
 
@@ -149,6 +169,60 @@ final class ConquestSurvivalPilot {
             mc.gameMode.handleInventoryMouseClick(mc.player.inventoryMenu.containerId, inventorySlot,
                     mc.player.getInventory().selected, ClickType.SWAP, mc.player);
         }
+    }
+
+    private boolean placeSupport(Minecraft mc, BlockPos support) {
+        ConquestPlayerPilot.release(mc);
+        if (!mc.level.getBlockState(support).canBeReplaced()) return false;
+        if (support.getY() >= mc.player.getBlockY()
+                && mc.level.getBlockState(support.below()).canBeReplaced()) {
+            // 先完成下层桥面；探出边缘时不能用尚未放置的上层台阶碰撞箱把玩家拉回。
+            return placeSupport(mc, support.below());
+        }
+        if (mc.player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(support).inflate(0.04, 0, 0.04))) {
+            // 路径容差会让玩家停在方块边缘；先退回站位中心再搭阶，避免放置被自身碰撞箱拒绝。
+            move(mc, Vec3.atBottomCenterOf(legOrigin == null ? mc.player.blockPosition() : legOrigin));
+            placementResult = "退回站位中心 " + support;
+            return true;
+        }
+        boolean selected = select(mc, Items.COBBLESTONE) || select(mc, Items.DIRT) || select(mc, Items.STONE);
+        if (!selected) throw new IllegalStateException("自然脚手架缺少背包方块");
+        for (Direction side : Direction.values()) {
+            BlockPos adjacent = support.relative(side);
+            var state = mc.level.getBlockState(adjacent);
+            if (state.hasBlockEntity() || !state.isFaceSturdy(mc.level, adjacent, side.getOpposite())) continue;
+            Vec3 hit = Vec3.atCenterOf(adjacent).relative(side.getOpposite(), 0.5);
+            if (mc.player.getEyePosition().distanceToSqr(hit) > 20.25) continue;
+            var ray = mc.level.clip(new ClipContext(mc.player.getEyePosition(), hit.relative(side, 0.001),
+                    ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
+            if (!ray.getBlockPos().equals(adjacent) || ray.getDirection() != side.getOpposite()) continue;
+            look(mc, hit); mc.options.keyShift.setDown(true);
+            // 等实际玩家进入潜行后再右键，否则点击核心支撑面会打开终端而不放方块。
+            if (!mc.player.isShiftKeyDown()) {
+                placementResult = "等待潜行后放置 " + support;
+                return true;
+            }
+            var result = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
+                    new BlockHitResult(hit, side.getOpposite(), adjacent, false));
+            placementResult = support + " " + result;
+            if (result.consumesAction()) { bridgeSupport = null; bridgeApproach = null; }
+            return result.consumesAction();
+        }
+        if (support.getY() < mc.player.getY()) {
+            if (!support.equals(bridgeSupport)) {
+                Vec3 center = Vec3.atBottomCenterOf(mc.player.blockPosition());
+                Vec3 direction = new Vec3(support.getX() + 0.5 - center.x, 0, support.getZ() + 0.5 - center.z).normalize();
+                bridgeSupport = support;
+                bridgeApproach = center.add(direction.scale(0.78));
+            }
+            if (mc.player.position().subtract(bridgeApproach).horizontalDistanceSqr() > 0.004) {
+                // 搭平桥时从方块中心看不到脚下方块的侧面；潜行探出边缘后才能正常右键放置。
+                move(mc, bridgeApproach); mc.options.keyShift.setDown(true);
+                placementResult = "潜行探出支撑边缘 " + support;
+                return true;
+            }
+        }
+        return false;
     }
 
     static boolean select(Minecraft mc, Item item) {
@@ -206,8 +280,46 @@ final class ConquestSurvivalPilot {
                 + "，位置 " + player.blockPosition());
     }
 
-    /** 搜索普通玩家能走的一格台阶；必要时先挖脚部和头部方块，不生成道路或传送。 */
+    /** 搜索普通台阶和水中升降；必要时先挖脚部和头部方块，不生成道路或传送。 */
     static List<BlockPos> path(Level level, BlockPos start, BlockPos target, boolean mining) {
+        return path(level, start, target, mining, false);
+    }
+
+    static Plan surfaceExit(ServerPlayer player) {
+        Level level = player.level();
+        List<BlockPos> best = null;
+        double bestCost = Double.MAX_VALUE;
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            BlockPos at = player.blockPosition();
+            List<BlockPos> steps = new ArrayList<>();
+            double cost = 0;
+            for (int i = 0; i < 24; i++) {
+                BlockPos next = at.relative(direction).above();
+                if (!level.hasChunkAt(next) || next.getY() + 2 >= level.getMaxBuildHeight()) break;
+                boolean safe = true;
+                for (BlockPos body : List.of(next, next.above(), at.above(2), next.below(), next.below(2))) {
+                    var state = level.getBlockState(body);
+                    if (!state.getFluidState().isEmpty() && !state.getFluidState().is(FluidTags.WATER)
+                            || state.is(Blocks.BEDROCK) || state.hasBlockEntity()
+                            || state.getDestroySpeed(level, body) < 0) { safe = false; break; }
+                    if (!state.getCollisionShape(level, body).isEmpty()) cost += state.getDestroySpeed(level, body);
+                    if (state.getFluidState().is(FluidTags.WATER)) cost += 12;
+                }
+                if (!safe) break;
+                steps.add(next); at = next;
+                if (at.getY() >= level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        at.getX(), at.getZ())) break;
+            }
+            if (!steps.isEmpty() && (best == null || steps.size() > best.size()
+                    || steps.size() == best.size() && cost < bestCost)) {
+                best = steps; bestCost = cost;
+            }
+        }
+        if (best == null) throw new IllegalStateException("自然地表出口四个方向均有不可开凿障碍：" + player.blockPosition());
+        return new Plan(best, null, true);
+    }
+
+    static List<BlockPos> path(Level level, BlockPos start, BlockPos target, boolean mining, boolean scaffolding) {
         record Visit(BlockPos at, double score) {}
         var queue = new PriorityQueue<Visit>(Comparator.comparingDouble(Visit::score));
         Map<BlockPos, Double> costs = new HashMap<>();
@@ -223,21 +335,45 @@ final class ConquestSurvivalPilot {
                 while (!at.equals(start)) { result.add(at); at = parent.get(at); }
                 Collections.reverse(result); return result;
             }
-            for (Direction direction : Direction.Plane.HORIZONTAL) for (int dy : new int[]{0, -1, 1}) {
-                BlockPos next = at.relative(direction).offset(0, dy, 0);
+            List<BlockPos> neighbors = new ArrayList<>(14);
+            // 挖开通道后水流会改变，统一逐格下降，避免原本干燥的深降路线在执行时变成不可达水路。
+            for (Direction direction : Direction.Plane.HORIZONTAL) for (int dy : new int[]{0, -1, 1})
+                neighbors.add(at.relative(direction).offset(0, dy, 0));
+            // 水柱允许原地上浮；只搜索横向台阶会让换气后的角色找不到出水路线。
+            if (level.getFluidState(at).is(FluidTags.WATER) || level.getFluidState(at.below()).is(FluidTags.WATER)) {
+                neighbors.add(at.above()); neighbors.add(at.below());
+            }
+            for (BlockPos next : neighbors) {
+                int dy = next.getY() - at.getY();
                 if (closed.contains(next) || Math.abs(next.getX() - start.getX()) > 64
                         || Math.abs(next.getZ() - start.getZ()) > 64 || Math.abs(next.getY() - start.getY()) > 56
-                        || !level.hasChunkAt(next) || !level.getBlockState(next.below()).isFaceSturdy(level, next.below(), Direction.UP)
-                        && !level.getFluidState(next).is(FluidTags.WATER) && !level.getFluidState(next.below()).is(FluidTags.WATER)) continue;
+                        || !level.hasChunkAt(next)) continue;
                 double weight = 1 + Math.abs(dy) * 0.2;
+                if (!level.getBlockState(next.below()).isFaceSturdy(level, next.below(), Direction.UP)
+                        && !level.getFluidState(next).is(FluidTags.WATER)) {
+                    if (!scaffolding || !level.getBlockState(next.below()).canBeReplaced()) continue;
+                    // 水面上方不能悬空站立；搭阶也不能在未跳起时把方块放进自身脚下。
+                    if (next.getX() == at.getX() && next.getZ() == at.getZ() && dy > 0) continue;
+                    boolean face = dy == 0;
+                    for (Direction side : Direction.values()) {
+                        BlockPos support = next.below().relative(side);
+                        face |= level.getBlockState(support).isFaceSturdy(level, support, side.getOpposite());
+                    }
+                    if (!face) continue;
+                    weight += 25;
+                }
                 boolean clear = true;
-                for (BlockPos body : List.of(next, next.above(), dy > 0 ? at.above(2) : dy < 0 ? next.above(2) : next.above())) {
+                List<BlockPos> bodySweep = new ArrayList<>();
+                for (int y = next.getY(); y <= Math.max(next.getY() + 1, at.getY() + 1); y++)
+                    bodySweep.add(new BlockPos(next.getX(), y, next.getZ()));
+                if (dy > 0) bodySweep.add(at.above(2));
+                for (BlockPos body : bodySweep) {
                     var state = level.getBlockState(body);
                     if (!state.getFluidState().isEmpty() && !state.getFluidState().is(FluidTags.WATER)
                             || state.is(Blocks.BEDROCK) || state.hasBlockEntity()
                             || state.getDestroySpeed(level, body) < 0) { clear = false; break; }
                     if (state.getFluidState().is(FluidTags.WATER)) weight += 8;
-                    if (!state.getCollisionShape(level, body).isEmpty()) weight += state.getDestroySpeed(level, body) * 3 + 2;
+                    if (!state.getCollisionShape(level, body).isEmpty()) weight += state.getDestroySpeed(level, body) * 3 + 20;
                 }
                 if (!clear) continue;
                 double cost = costs.get(at) + weight;

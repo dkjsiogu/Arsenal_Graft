@@ -1,0 +1,210 @@
+package com.arsenalgraft.realm;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.network.ConquestActionPacket;
+import com.arsenalgraft.network.RealmStatePacket;
+import com.arsenalgraft.rift.conquest.ConquestDimensions;
+import com.arsenalgraft.rift.conquest.ConquestRuntime;
+import com.arsenalgraft.rift.conquest.ConquestSavedData;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/** 正式造界操作与按需分页同步；所有价格、权限和世界身份由服务器决定。 */
+public final class RealmControl {
+    private static final UUID NONE = new UUID(0, 0);
+    private final MinecraftServer server;
+    private final Map<UUID, Query> viewers = new HashMap<>();
+    private final Map<UUID, Integer> lastActions = new HashMap<>();
+
+    private record Query(String view, int page, int size, UUID selected, int until) {
+        Query select(UUID world) { return new Query(view, page, size, world, until); }
+    }
+
+    RealmControl(MinecraftServer server) { this.server = server; }
+
+    public static void message(ServerPlayer player, String key, Object... args) {
+        player.displayClientMessage(Component.translatable("realm.arsenalgraft." + key, args), false);
+    }
+
+    public void handle(ServerPlayer player, ConquestActionPacket packet) {
+        int now = server.getTickCount();
+        if (packet.action() == ConquestActionPacket.Action.REALM_SYNC) {
+            String view = switch (packet.key()) { case "sources", "access", "shaping" -> packet.key(); default -> "worlds"; };
+            viewers.put(player.getUUID(), new Query(view, Math.max(0, packet.value()),
+                    (int) Math.max(1, Math.min(6, packet.amount())), packet.target(), now + 100));
+            send(player); return;
+        }
+        if (now - lastActions.getOrDefault(player.getUUID(), -20) < 4) return;
+        lastActions.put(player.getUUID(), now);
+        viewers.putIfAbsent(player.getUUID(), new Query("worlds", 0, 4, NONE, now + 100));
+        var runtime = RealmRuntime.get(server);
+        var worlds = RealmSavedData.get(server);
+        RealmRecord selected = worlds.get(packet.target());
+        if (selected != null && !selected.mayVisit(player.getUUID())) selected = null;
+        try {
+            boolean success = switch (packet.action()) {
+                case REALM_HOME, REALM_MANIFEST -> {
+                    var source = packet.action() == ConquestActionPacket.Action.REALM_HOME ? Level.OVERWORLD.location()
+                            : ResourceLocation.tryParse(packet.key());
+                    var kind = packet.action() == ConquestActionPacket.Action.REALM_HOME ? RealmRecord.Kind.HOME : RealmRecord.Kind.MANIFESTATION;
+                    RealmRecord created = source == null ? null : runtime.fabrication().create(player, kind, source, packet.order());
+                    if (created != null) viewers.computeIfPresent(player.getUUID(), (id, query) -> query.select(created.id()));
+                    yield created != null;
+                }
+                case REALM_RESEARCH -> {
+                    var source = ResourceLocation.tryParse(packet.key());
+                    yield source != null && runtime.fabrication().research(player, source);
+                }
+                case REALM_OPEN -> !runtime.returns().pending(player.getUUID()) && runtime.gates().open(player, selected);
+                case REALM_RETURN -> !runtime.returns().pending(player.getUUID()) && runtime.gates().returnGate(player);
+                case REALM_CLOSE -> { runtime.gates().close(player.getUUID()); yield true; }
+                case REALM_ESCAPE -> runtime.returns().start(player, false);
+                case REALM_WORK_QUOTE -> runtime.shaping().quote(player, packet.target(), packet.key());
+                case REALM_WORK_CONFIRM -> runtime.shaping().confirm(player, packet.target(), packet.key(), packet.order());
+                case REALM_GUEST, REALM_BUILDER, REALM_REVOKE -> access(player, selected, packet);
+                default -> false;
+            };
+            if (!success) player.displayClientMessage(Component.translatable("realm.arsenalgraft.action_failed"), false);
+        } catch (RuntimeException failure) {
+            ArsenalGraft.LOGGER.error("[realm] 世界改造操作未完成 {} {}", player.getUUID(), packet.action(), failure);
+            player.displayClientMessage(Component.translatable("realm.arsenalgraft.save_retry"), false);
+        }
+        ConquestRuntime.sync(player); send(player);
+    }
+
+    private boolean access(ServerPlayer player, RealmRecord world, ConquestActionPacket packet) {
+        if (world == null || !world.owner().equals(player.getUUID())) return false;
+        UUID member;
+        var online = server.getPlayerList().getPlayerByName(packet.key());
+        if (online != null) member = online.getUUID();
+        else {
+            try { member = UUID.fromString(packet.key()); }
+            catch (IllegalArgumentException ignored) { return false; }
+            if (packet.action() != ConquestActionPacket.Action.REALM_REVOKE
+                    && !world.members().contains(member) && !world.guests().contains(member)) return false;
+        }
+        Boolean builder = packet.action() == ConquestActionPacket.Action.REALM_REVOKE ? null
+                : packet.action() == ConquestActionPacket.Action.REALM_BUILDER;
+        return RealmSavedData.get(server).changeAccess(server, player.getUUID(), world, member, builder);
+    }
+
+    public void clear(UUID player) { viewers.remove(player); lastActions.remove(player); RealmRuntime.get(server).shaping().clear(player); }
+    void tick() {
+        if (server.getTickCount() % 20 != 0) return;
+        viewers.entrySet().removeIf(entry -> entry.getValue().until() < server.getTickCount()
+                || server.getPlayerList().getPlayer(entry.getKey()) == null);
+        lastActions.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
+        List.copyOf(viewers.keySet()).forEach(id -> send(server.getPlayerList().getPlayer(id)));
+    }
+
+    private void send(ServerPlayer player) {
+        if (player == null) return;
+        Query query = viewers.get(player.getUUID());
+        if (query != null) PacketDistributor.sendToPlayer(player, new RealmStatePacket(snapshot(player, query)));
+    }
+
+    private CompoundTag snapshot(ServerPlayer player, Query query) {
+        var data = ConquestSavedData.get(server);
+        var worlds = RealmSavedData.get(server);
+        var runtime = RealmRuntime.get(server);
+        var current = worlds.get(player.level().dimension().location());
+        boolean unlocked = RealmFabrication.unlocked(data, player.getUUID());
+        boolean home = current != null && current.kind() == RealmRecord.Kind.HOME && current.mayBuild(player.getUUID());
+        CompoundTag state = new CompoundTag();
+        state.putString("Dimension", player.level().dimension().location().toString()); state.putString("View", query.view());
+        state.putBoolean("Unlocked", unlocked); state.putBoolean("InHome", home);
+        UUID ownHome = data.realmCreations().home(player.getUUID());
+        if (ownHome != null) state.putUUID("Home", ownHome);
+        state.putBoolean("CanCreateHome", ownHome == null && unlocked && data.account(player.getUUID()).canPay(RealmFabrication.HOME_COST));
+        state.put("HomeCost", costs(player, RealmFabrication.HOME_COST));
+        state.put("ResearchCost", costs(player, RealmFabrication.RESEARCH_COST));
+        state.put("Gate", runtime.gates().snapshot(player.getUUID()));
+        state.putBoolean("Returning", runtime.returns().pending(player.getUUID()));
+        state.putBoolean("RecoveryPending", runtime.fabrication().recoveryPending());
+        if (current != null) state.put("Current", world(player, current));
+        if (query.view().equals("shaping")) state.put("Shaping", runtime.shaping().snapshot(player, query.page(), query.size()));
+        RealmRecord selected = worlds.get(query.selected());
+        if (selected != null && selected.mayVisit(player.getUUID())) state.put("Selected", world(player, selected));
+        ListTag entries = new ListTag();
+        int total;
+        if (query.view().equals("shaping")) {
+            total = 0;
+        } else if (query.view().equals("sources")) {
+            var profiles = ConquestDimensions.all().stream().filter(this::registered)
+                    .sorted(java.util.Comparator.comparing(profile -> profile.source().toString())).toList();
+            total = profiles.size();
+            profiles.stream().skip((long) page(query, total) * query.size()).limit(query.size())
+                    .forEach(profile -> entries.add(source(player, profile, home && unlocked)));
+        } else if (query.view().equals("access")) {
+            var ids = new java.util.LinkedHashSet<UUID>();
+            if (selected != null && selected.owner().equals(player.getUUID())) {
+                ids.addAll(selected.members()); ids.addAll(selected.guests()); ids.remove(selected.owner());
+            }
+            total = ids.size();
+            RealmRecord allowed = selected;
+            ids.stream().skip((long) page(query, total) * query.size()).limit(query.size()).forEach(id -> {
+                CompoundTag row = new CompoundTag(); row.putUUID("Id", id); row.putString("Name", name(id));
+                row.putBoolean("Builder", allowed.mayBuild(id)); entries.add(row);
+            });
+        } else {
+            total = worlds.accessibleCount(player.getUUID());
+            worlds.page(player.getUUID(), page(query, total) * query.size(), query.size()).forEach(record -> entries.add(world(player, record)));
+        }
+        state.putInt("Page", page(query, total)); state.putInt("Pages", Math.max(1, (total + query.size() - 1) / query.size()));
+        state.putInt("Total", total); state.put("Entries", entries);
+        return state;
+    }
+
+    private static int page(Query query, int total) { return Math.min(query.page(), Math.max(0, (total - 1) / query.size())); }
+    private boolean registered(ConquestDimensions.Profile profile) {
+        return server.registryAccess().registryOrThrow(Registries.LEVEL_STEM)
+                .containsKey(ResourceKey.create(Registries.LEVEL_STEM, profile.source()));
+    }
+    private CompoundTag source(ServerPlayer player, ConquestDimensions.Profile profile, boolean home) {
+        var data = ConquestSavedData.get(server);
+        boolean learned = data.realmCreations().imprints(player.getUUID()).contains(profile.source());
+        CompoundTag row = new CompoundTag(); row.putString("Source", profile.source().toString()); row.putString("Name", profile.nameKey());
+        row.putBoolean("Learned", learned); row.putBoolean("Manifestation", profile.manifestation());
+        row.putBoolean("Discovered", data.realmCreations().discovered().contains(profile.source()));
+        row.putBoolean("CanResearch", !learned && row.getBoolean("Discovered") && data.account(player.getUUID()).canPay(RealmFabrication.RESEARCH_COST));
+        row.putBoolean("CanCreate", home && learned && profile.manifestation() && data.account(player.getUUID()).canPay(profile.seedCost()));
+        row.put("Costs", costs(player, profile.seedCost())); return row;
+    }
+    private CompoundTag world(ServerPlayer player, RealmRecord record) {
+        CompoundTag row = new CompoundTag(); row.putUUID("Id", record.id()); row.putUUID("Owner", record.owner());
+        row.putString("OwnerName", name(record.owner())); row.putString("Kind", record.kind().name());
+        row.putString("Source", record.source().toString()); row.putString("Dimension", record.dimension().toString());
+        var profile = record.conquestProfile();
+        row.putString("Name", profile.getString("Name"));
+        row.putBoolean("Active", RealmRuntime.get(server).active(record.dimension()));
+        row.putBoolean("CanBuild", record.mayBuild(player.getUUID())); row.putBoolean("Own", record.owner().equals(player.getUUID()));
+        row.putLong("PermissionVersion", record.permissionVersion());
+        row.putInt("Stage", record.kind() == RealmRecord.Kind.HOME ? 0 : ConquestSavedData.get(server).dimension(record.dimension()).stage());
+        return row;
+    }
+    private String name(UUID id) {
+        var player = server.getPlayerList().getPlayer(id);
+        return player == null ? server.getProfileCache().get(id).map(com.mojang.authlib.GameProfile::getName).orElse(id.toString().substring(0, 8))
+                : player.getGameProfile().getName();
+    }
+    private ListTag costs(ServerPlayer player, Map<ResourceLocation, Long> costs) {
+        ListTag list = new ListTag(); var account = ConquestSavedData.get(server).account(player.getUUID());
+        costs.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
+            CompoundTag row = new CompoundTag(); row.putString("Item", entry.getKey().toString());
+            row.putLong("Count", entry.getValue()); row.putLong("Available", account.count(entry.getKey())); list.add(row);
+        }); return list;
+    }
+}

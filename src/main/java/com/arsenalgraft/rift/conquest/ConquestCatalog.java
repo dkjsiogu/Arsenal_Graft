@@ -4,6 +4,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -44,15 +48,7 @@ public final class ConquestCatalog {
             List<Source> sources = new ArrayList<>();
             for (JsonElement element : JsonParser.parseReader(reader).getAsJsonArray()) {
                 JsonObject row = element.getAsJsonObject();
-                List<String> losses = new ArrayList<>();
-                if (row.has("lost_with")) row.getAsJsonArray("lost_with").forEach(value -> losses.add(value.getAsString()));
-                sources.add(new Source(ResourceLocation.parse(row.get("dimension").getAsString()),
-                        ResourceLocation.parse(row.get("resource").getAsString()),
-                        Category.valueOf(row.get("category").getAsString().toUpperCase(java.util.Locale.ROOT)),
-                        row.get("stage").getAsInt(), List.copyOf(losses),
-                        row.has("weight_numerator") ? row.get("weight_numerator").getAsInt() : 1,
-                        row.has("weight_denominator") ? row.get("weight_denominator").getAsInt() : 1,
-                        row.get("origin").getAsString(), row.has("species") ? row.get("species").getAsString() : ""));
+                sources.add(parseSource(row, ResourceLocation.parse(row.get("dimension").getAsString())));
             }
             return List.copyOf(sources);
         } catch (java.io.IOException e) {
@@ -60,8 +56,41 @@ public final class ConquestCatalog {
         }
     }
 
+    public static Source parseSource(JsonObject row, ResourceLocation dimension) {
+        List<String> losses = new ArrayList<>();
+        if (row.has("lost_with")) row.getAsJsonArray("lost_with").forEach(value -> losses.add(value.getAsString()));
+        int stage = row.get("stage").getAsInt();
+        int numerator = row.has("weight_numerator") ? row.get("weight_numerator").getAsInt() : 1;
+        int denominator = row.has("weight_denominator") ? row.get("weight_denominator").getAsInt() : 1;
+        if (stage < 1 || stage > 6 || numerator <= 0 || denominator <= 0)
+            throw new IllegalArgumentException("无效的来源阶段或转换比例: " + dimension);
+        return new Source(dimension, ResourceLocation.parse(row.get("resource").getAsString()),
+                Category.valueOf(row.get("category").getAsString().toUpperCase(java.util.Locale.ROOT)),
+                stage, List.copyOf(losses), numerator, denominator, row.get("origin").getAsString(),
+                row.has("species") ? row.get("species").getAsString() : "");
+    }
+
     public record Source(ResourceLocation dimension, ResourceLocation resource, Category category, int stage,
                          List<String> lostWith, int numerator, int denominator, String origin, String species) {
+        public CompoundTag save() {
+            CompoundTag tag = new CompoundTag();
+            tag.putString("Dimension", dimension.toString()); tag.putString("Resource", resource.toString());
+            tag.putString("Category", category.name()); tag.putInt("Stage", stage);
+            tag.putInt("Numerator", numerator); tag.putInt("Denominator", denominator);
+            tag.putString("Origin", origin); tag.putString("Species", species);
+            ListTag losses = new ListTag();
+            lostWith.forEach(value -> losses.add(StringTag.valueOf(value)));
+            tag.put("LostWith", losses);
+            return tag;
+        }
+
+        public static Source load(CompoundTag tag) {
+            return new Source(ResourceLocation.parse(tag.getString("Dimension")), ResourceLocation.parse(tag.getString("Resource")),
+                    Category.valueOf(tag.getString("Category")), tag.getInt("Stage"),
+                    tag.getList("LostWith", Tag.TAG_STRING).stream().map(Tag::getAsString).toList(),
+                    tag.getInt("Numerator"), tag.getInt("Denominator"), tag.getString("Origin"), tag.getString("Species"));
+        }
+
         public long rateEighths(int unlockedStage, Set<String> losses) {
             if (unlockedStage < stage || lostWith.stream().anyMatch(losses::contains)) return 0;
             return category.effectiveRateEighths(unlockedStage);

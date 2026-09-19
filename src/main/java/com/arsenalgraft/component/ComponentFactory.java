@@ -51,6 +51,12 @@ public class ComponentFactory {
         register(VoidAspectComponent.TYPE, VoidAspectComponent::new, ComponentFactory::parseVoidAspectComponent);
         register(MagicTargetingComponent.TYPE, MagicTargetingComponent::new, ComponentFactory::parseMagicTargetingComponent);
         register(RegenComponent.TYPE, RegenComponent::new, ComponentFactory::parseRegenComponent);
+        register(com.arsenalgraft.component.impl.RangedWeaponComponent.TYPE,
+                com.arsenalgraft.component.impl.RangedWeaponComponent::new);
+        register(com.arsenalgraft.component.impl.GeneticComponent.TYPE,
+                com.arsenalgraft.component.impl.GeneticComponent::new);
+        register(com.arsenalgraft.component.impl.ArcaneArtComponent.TYPE,
+                com.arsenalgraft.component.impl.ArcaneArtComponent::new);
     }
 
     /**

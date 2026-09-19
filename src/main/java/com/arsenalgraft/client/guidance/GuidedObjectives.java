@@ -31,6 +31,7 @@ public final class GuidedObjectives {
 
     private static boolean[] done = new boolean[MAX_OBJECTIVES];
     private static boolean seeded = false;
+    private static boolean modificationsReady;
 
     private GuidedObjectives() {
     }
@@ -41,8 +42,13 @@ public final class GuidedObjectives {
     /** 每 tick 评估目标完成度;新完成弹 toast。 */
     public static void tick(LocalPlayer player) {
         if (!seeded) {
+            if (!modificationsReady || ClientModificationCatalog.size() == 0
+                    || !ClientConquestState.snapshot().getString("Dimension").equals(player.level().dimension().location().toString())) return;
             seeded = true;
             done = new boolean[MAX_OBJECTIVES];
+            for (int i = 0; i < MAX_OBJECTIVES; i++) done[i] = isComplete(player, i);
+            ArsenalGuidance.seed(player);
+            return;
         }
         for (int i = 0; i < MAX_OBJECTIVES; i++) {
             if (!done[i] && isComplete(player, i)) {
@@ -50,7 +56,7 @@ public final class GuidedObjectives {
                 Minecraft mc = Minecraft.getInstance();
                 // 终端开着时不弹 toast:原版 toast 固定在右上角且盖在界面之上,会压住面板文字
                 // (实机反馈的"很多文字重叠")。此时引导由 GuidanceSidebar 与终端同层绘制。
-                if (!(mc.screen instanceof com.arsenalgraft.client.gui.ArsenalTerminalScreen)) {
+                if (mc.screen == null) {
                     mc.getToasts().addToast(new ArsenalGuidanceToast(
                             Component.translatable(PREFIX + i + ".title"),
                             Component.translatable(PREFIX + i + ".body")));
@@ -160,7 +166,13 @@ public final class GuidedObjectives {
 
     public static void resetSession() {
         seeded = false;
+        modificationsReady = false;
+        done = new boolean[MAX_OBJECTIVES];
     }
+
+    public static void modificationsSynced() { modificationsReady = true; }
+
+    public static boolean ready() { return seeded; }
 
     /** 侧栏一次显示几条:当前目标 + 后面两条预告。再多就变成任务列表了。 */
     private static final int SIDEBAR_LOOKAHEAD = 2;

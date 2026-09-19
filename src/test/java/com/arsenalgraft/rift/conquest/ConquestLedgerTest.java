@@ -21,6 +21,65 @@ class ConquestLedgerTest {
     private static final UUID C = new UUID(0, 3);
 
     @Test
+    void destructionApprovalFollowsOneSiteAndLegacyConstructionWaitsForConsent() {
+        var layout = new CoreLayout(new net.minecraft.core.BlockPos(8, 70, 8),
+                com.arsenalgraft.rift.RiftRitualRoute.MECHANICAL, 1, false, 0);
+        var core = new CoreRecord(A, OVERWORLD, layout.center(), layout);
+        core.begin();
+        assertEquals(CoreRecord.Status.PREVIEW, core.status());
+        assertFalse(core.destructionApproved());
+        core.approveDestruction(); core.begin();
+        assertEquals(CoreRecord.Status.CHECKING, core.status());
+        core.status = CoreRecord.Status.CLEARING; core.cleared = 8193; core.warningUntil = 500;
+        core.placed.put(layout.center().below().asLong(), IRON);
+        CoreRecord restored = CoreRecord.load(core.save(true));
+        assertTrue(restored.destructionApproved());
+        assertEquals(CoreRecord.Status.CLEARING, restored.status());
+        assertEquals(8193, restored.cleared()); assertEquals(500, restored.warningUntil());
+        assertEquals(core.placed, restored.placed);
+        restored.requested = new CoreLayout(layout.center(), layout.route(), 3, false, 0);
+        restored.begin();
+        assertEquals(CoreRecord.Status.CHECKING, restored.status(), "同一终局范围内的成长沿用授权");
+        assertEquals(0, restored.cleared());
+        restored.preview(new CoreLayout(layout.center().above(4), layout.route(), 3, false, 0), layout.center());
+        assertFalse(restored.destructionApproved());
+        restored.preview(layout, layout.center());
+        assertFalse(restored.destructionApproved(), "移动回原位也不能复活已经失效的授权");
+        for (var status : List.of(CoreRecord.Status.CHECKING, CoreRecord.Status.WARNING, CoreRecord.Status.REMOVING,
+                CoreRecord.Status.CLEARING, CoreRecord.Status.BUILDING)) {
+            CompoundTag old = core.save(true);
+            old.remove("DestructionApproval"); old.putString("Status", status.name());
+            var legacy = CoreRecord.load(old);
+            assertEquals(CoreRecord.Status.PREVIEW, legacy.status());
+            assertEquals(core.placed, legacy.placed, "旧记录未授权时不拆除已有构件");
+        }
+        core.dismantle();
+        CompoundTag old = core.save(true); old.remove("DestructionApproval");
+        assertEquals(CoreRecord.Status.REMOVING, CoreRecord.load(old).status(), "普通拆除只处理登记构件");
+    }
+
+    @Test
+    void buildHoldRejectsEarlyCommitInterruptionsAndStaleSelections() {
+        var layout = new CoreLayout(new net.minecraft.core.BlockPos(8, 70, 8),
+                com.arsenalgraft.rift.RiftRitualRoute.FLESH, 1, false, 0);
+        var core = new CoreRecord(A, OVERWORLD, layout.center(), layout);
+        var hold = new CoreBuildConfirmation.Hold(core.id(), layout, core.seed(), B, 100);
+        assertTrue(hold.matches(core, B)); assertFalse(hold.matches(core, C));
+        assertFalse(hold.ready(100)); assertFalse(hold.continuous(99));
+        for (int now = 105; now <= 155; now += 5) {
+            assertTrue(hold.continuous(now)); hold.heartbeat(now);
+            assertFalse(hold.ready(now));
+        }
+        assertTrue(hold.ready(160)); assertTrue(hold.ready(170));
+        assertFalse(hold.ready(171), "超过允许的心跳间隔不能提交旧确认");
+        assertFalse(hold.matches(new CoreRecord(A, OVERWORLD, layout.center(), layout), B));
+        core.preview(new CoreLayout(layout.center(), layout.route(), 1, false, 1), core.seed());
+        assertFalse(hold.matches(core, B));
+        core.preview(layout, core.seed().east());
+        assertFalse(hold.matches(core, B));
+    }
+
+    @Test
     void firstVictoryPaysOnceAndNewQualificationDoesNotRepeatTheAward() {
         ConquestSavedData data = new ConquestSavedData();
         assertTrue(data.victory(OVERWORLD, 1, List.of(A)));
@@ -31,6 +90,25 @@ class ConquestLedgerTest {
         assertEquals(0, data.account(B).count(IRON));
         assertEquals(2, data.dimension(OVERWORLD).units().size());
         assertFalse(data.victory(OVERWORLD, 3, List.of(A)));
+        var cloneId = ResourceLocation.parse("arsenalgraft:realm/" + UUID.randomUUID());
+        var clone = data.dimension(cloneId);
+        clone.bindSource(OVERWORLD, ConquestDimensions.get(OVERWORLD));
+        assertTrue(data.victory(cloneId, 1, List.of(C)));
+        assertEquals(640, data.account(C).count(IRON));
+        assertEquals(1, clone.stage()); assertEquals(2, data.dimension(OVERWORLD).units().size());
+        assertEquals(640, data.account(A).count(IRON));
+        var restored = ConquestSavedData.load(data.save(new CompoundTag(), null), null);
+        assertEquals(OVERWORLD, restored.dimension(cloneId).source());
+        assertEquals(clone.sources(), restored.dimension(cloneId).sources());
+        assertFalse(restored.dimension(cloneId).snapshot().contains("Profile"), "周期快照不能重发完整来源目录");
+        assertThrows(IllegalStateException.class, () -> clone.bindSource(ResourceLocation.parse("minecraft:the_nether"),
+                ConquestDimensions.get(ResourceLocation.parse("minecraft:the_nether"))));
+        var definition = ConquestCatalog.readData("dimensions/overworld").getAsJsonObject();
+        assertEquals(1, ConquestDimensions.get(OVERWORLD).sources().stream()
+                .filter(source -> source.resource().toString().equals("arsenalgraft:enchanted/book")).count(),
+                "普通书和附魔书的战利品不能注册两条相同产线");
+        definition.addProperty("difficulty", -1);
+        assertThrows(IllegalArgumentException.class, () -> ConquestDimensions.parse(definition));
     }
 
     @Test

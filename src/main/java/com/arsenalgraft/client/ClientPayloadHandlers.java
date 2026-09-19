@@ -20,8 +20,36 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 public final class ClientPayloadHandlers {
+    public static void handleArcaneState(com.arsenalgraft.network.ArcaneStatePacket packet) {
+        var player = Minecraft.getInstance().player;
+        if (player == null || !player.level().dimension().location().equals(packet.dimension())) return;
+        for (var recovery : packet.recoveries()) {
+            var entry = com.arsenalgraft.magic.ArcaneArts.find(player, recovery.source());
+            if (entry != null) entry.art().syncCooldown(recovery.ticks());
+        }
+    }
+    public static void handleGeneticState(com.arsenalgraft.network.GeneticStatePacket packet) {
+        GeneticClient.accept(packet);
+    }
+    public static void handleRangedWeapon(com.arsenalgraft.network.RangedWeaponStatePacket packet) {
+        RangedWeaponClient.accept(packet);
+    }
     public static void handleConquest(com.arsenalgraft.network.SyncConquestPacket packet) {
         com.arsenalgraft.client.rift.ClientConquestState.accept(packet.snapshot());
+    }
+    public static void handleRealmState(com.arsenalgraft.network.RealmStatePacket packet) {
+        ClientRealmState.accept(packet.state());
+    }
+
+    public static void handleRealmDimensions(com.arsenalgraft.network.SyncRealmDimensionsPacket packet) {
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) return;
+        connection.levels().clear();
+        packet.dimensions().forEach(id -> connection.levels().add(
+                net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, id)));
+        if (com.arsenalgraft.realm.RealmPortalBridge.available()) {
+            ImmersiveRealmClient.dimensionsChanged(connection.levels());
+        }
     }
     private ClientPayloadHandlers() {
     }
@@ -33,6 +61,7 @@ public final class ClientPayloadHandlers {
         }
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         data.deserializeNBT(player.registryAccess(), packet.data());
+        com.arsenalgraft.client.guidance.GuidedObjectives.modificationsSynced();
         MechanicalArmWeaponCache.invalidate(player.getUUID());
         ClientEventHandler.invalidateLocalCaches();
         SpellBridge.invalidateCaches();

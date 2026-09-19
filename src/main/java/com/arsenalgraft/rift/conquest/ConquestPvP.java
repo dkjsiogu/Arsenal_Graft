@@ -52,6 +52,8 @@ public final class ConquestPvP {
     private ConquestPvP() {}
 
     public static UUID attacker(Entity entity) {
+        if (entity instanceof net.minecraft.world.entity.projectile.Projectile projectile) return attacker(projectile.getOwner());
+        if (entity instanceof com.arsenalgraft.entity.ArcaneIncarnationEntity incarnation) return incarnation.ownerId();
         if (entity instanceof CombatBody body) return body.owner;
         if (entity instanceof ServerPlayer player) return player.getUUID();
         if (entity instanceof BodyHostEntity host) return host.controller();

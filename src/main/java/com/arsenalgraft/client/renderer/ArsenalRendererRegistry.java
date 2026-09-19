@@ -20,6 +20,10 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 public class ArsenalRendererRegistry {
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ArsenalEntityTypes.GUIDED_MISSILE.get(), GuidedMissileRenderer::new);
+        event.registerEntityRenderer(ArsenalEntityTypes.ARCANE_SPELL.get(), ArcaneSpellRenderer::new);
+        event.registerEntityRenderer(ArsenalEntityTypes.ARCANE_INCARNATION.get(), ArcaneIncarnationRenderer::new);
+        event.registerEntityRenderer(ArsenalEntityTypes.REALM_GATE.get(), RealmGateRenderer::new);
         for (BodyHostEntitySpec spec : BodyHostEntitySpec.values()) {
             event.registerEntityRenderer(ArsenalEntityTypes.type(spec).get(), BodyHostEntityRenderer::new);
         }
@@ -40,6 +44,7 @@ public class ArsenalRendererRegistry {
             var renderer = event.getSkin(skin);
             if (renderer instanceof PlayerRenderer playerRenderer) {
                 playerRenderer.addLayer(new MechanicalArmLayer(playerRenderer));
+                playerRenderer.addLayer(new RangedWeaponLayer(playerRenderer));
                 playerRenderer.addLayer(new VoidAspectLayer(playerRenderer));
                 playerRenderer.addLayer(new BodySignalVfxLayer(playerRenderer));
                 ArsenalGraft.LOGGER.info("已为玩家模型 {} 添加机械臂渲染层", skin);

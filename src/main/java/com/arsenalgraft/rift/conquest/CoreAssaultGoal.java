@@ -103,7 +103,7 @@ final class CoreAssaultGoal extends Goal {
     }
 
     private float damage(boolean heavy) {
-        return battle.budget().rawHit(heavy, ConquestCombat.difficulty(battle.core().dimension()));
+        return battle.budget().rawHit(heavy, battle.difficulty());
     }
 
     private void telegraph(boolean charging) {

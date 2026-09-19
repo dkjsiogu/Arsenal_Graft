@@ -1,0 +1,12 @@
+{
+  "dimension": "minecraft:the_end",
+  "name_key": "realm.arsenalgraft.source.the_end",
+  "manifestation": true,
+  "difficulty": 2.0,
+  "enemies": ["minecraft:enderman", "minecraft:endermite"],
+  "seed_cost": {
+    "minecraft:copper_ingot": 1024,
+    "minecraft:iron_ingot": 512,
+    "minecraft:redstone": 256
+  }
+}

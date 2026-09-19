@@ -20,6 +20,35 @@ import static org.junit.jupiter.api.Assertions.*;
 /** 原模型保真、精细碰撞和既有核心存档的回归。 */
 class CoreModelGeometryTest {
     @Test
+    void clearanceCoversTheWholeVolumeOnceAndKeepsChunkBatchesContiguous() {
+        for (var route : RiftRitualRoute.values()) for (int stage = 1; stage <= 6; stage++) {
+            var layout = new CoreLayout(new BlockPos(-24, -20, 40), route, stage, true, 3);
+            var scan = new CoreClearance(layout);
+            var bounds = layout.bounds();
+            assertEquals(layout.width() * layout.width() * layout.height(), scan.volume());
+            assertEquals(layout.chunks(), scan.volume() / scan.chunkVolume());
+            for (int chunk = 0; chunk < layout.chunks(); chunk++) {
+                BlockPos first = scan.position(chunk * scan.chunkVolume());
+                BlockPos last = scan.position((chunk + 1) * scan.chunkVolume() - 1);
+                assertEquals(new net.minecraft.world.level.ChunkPos(first), new net.minecraft.world.level.ChunkPos(last));
+                assertEquals(new BlockPos(first.getX() + 15, (int) bounds.maxY - 1, first.getZ() + 15), last);
+                assertTrue(bounds.contains(net.minecraft.world.phys.Vec3.atCenterOf(first)));
+                assertTrue(bounds.contains(net.minecraft.world.phys.Vec3.atCenterOf(last)));
+            }
+            assertThrows(IndexOutOfBoundsException.class, () -> scan.position(-1));
+            assertThrows(IndexOutOfBoundsException.class, () -> scan.position(scan.volume()));
+            assertEquals(layout.center(), layout.terminal().center());
+            assertEquals(144, layout.terminal().width());
+            assertEquals(3, layout.terminal().rotation());
+        }
+        var layout = new CoreLayout(new BlockPos(8, 60, 8), RiftRitualRoute.MECHANICAL, 1, true, 0);
+        var scan = new CoreClearance(layout);
+        var visited = new java.util.HashSet<BlockPos>();
+        for (int index = 0; index < scan.volume(); index++) assertTrue(visited.add(scan.position(index)));
+        assertEquals(scan.volume(), visited.size());
+    }
+
+    @Test
     void allStagesKeepTheOriginalModelsAndScaleEveryAxisEqually() {
         var counts = Map.of(RiftRitualRoute.MECHANICAL, 425, RiftRitualRoute.FLESH, 282, RiftRitualRoute.MAGIC, 2137);
         for (var route : RiftRitualRoute.values()) for (int stage = 1; stage <= 6; stage++) {

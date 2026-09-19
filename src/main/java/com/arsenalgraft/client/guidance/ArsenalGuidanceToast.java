@@ -35,9 +35,8 @@ public class ArsenalGuidanceToast implements Toast {
      */
     @Override
     public Visibility render(GuiGraphics graphics, ToastComponent toastComponent, long timeSinceLastVisible) {
-        if (toastComponent.getMinecraft().screen
-                instanceof com.arsenalgraft.client.gui.ArsenalTerminalScreen
-                || toastComponent.getMinecraft().screen instanceof com.arsenalgraft.client.gui.ModificationComponentScreen) {
+        if (toastComponent.getMinecraft().screen != null
+                && toastComponent.getMinecraft().screen.getClass().getPackageName().startsWith("com.arsenalgraft.client.gui")) {
             return Visibility.HIDE;
         }
         Font font = toastComponent.getMinecraft().font;

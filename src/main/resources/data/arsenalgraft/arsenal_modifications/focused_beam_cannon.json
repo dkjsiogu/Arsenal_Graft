@@ -1,0 +1,51 @@
+{
+  "slotType": "BACK",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {"item": "minecraft:iron_ingot", "count": 64},
+    {"item": "minecraft:copper_ingot", "count": 64},
+    {"item": "minecraft:redstone", "count": 32},
+    {"item": "minecraft:glass", "count": 16}
+  ],
+  "body": {
+    "route": "mechanical", "stage": "mid", "role": "actuator",
+    "resources": {"structural_load": 2, "neural_capacity": 1},
+    "listens": ["capacitor_charge", "target_lock", "cooling"],
+    "outputs": ["attack_request", "heat"]
+  },
+  "components": [
+    {"type": "ranged_weapon", "kind": "laser", "chargeTicks": 12, "intervalTicks": 4,
+      "range": 40, "damage": 26, "powerCost": 2, "heat": 6}
+  ],
+  "tags": ["mechanical", "kinetic", "ranged", "capacitor"],
+  "levelable": {
+    "maxLevel": 5, "growth": 7,
+    "upgrades": [
+      {"level": 2, "requirements": [
+        {"item": "minecraft:iron_ingot", "count": 8192},
+        {"item": "minecraft:copper_ingot", "count": 4096},
+        {"item": "minecraft:redstone", "count": 4096},
+        {"item": "minecraft:quartz", "count": 1024}
+      ]},
+      {"level": 3, "requirements": [
+        {"item": "minecraft:iron_ingot", "count": 65536},
+        {"item": "minecraft:copper_ingot", "count": 32768},
+        {"item": "minecraft:quartz", "count": 16384},
+        {"item": "minecraft:netherite_scrap", "count": 512}
+      ]},
+      {"level": 4, "requirements": [
+        {"item": "minecraft:iron_ingot", "count": 1048576},
+        {"item": "minecraft:redstone", "count": 524288},
+        {"item": "minecraft:netherite_scrap", "count": 4096},
+        {"item": "minecraft:echo_shard", "count": 256}
+      ]},
+      {"level": 5, "requirements": [
+        {"item": "minecraft:iron_ingot", "count": 33554432},
+        {"item": "minecraft:quartz", "count": 8388608},
+        {"item": "minecraft:netherite_scrap", "count": 131072},
+        {"item": "minecraft:shulker_shell", "count": 32768}
+      ]}
+    ]
+  }
+}

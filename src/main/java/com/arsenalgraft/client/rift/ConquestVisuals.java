@@ -47,15 +47,31 @@ public final class ConquestVisuals {
         pose.translate(-camera.x, -camera.y, -camera.z);
         var selected = snapshot.getCompound("Core");
         if (!selected.isEmpty() && (selected.getString("Status").equals("PREVIEW")
-                || selected.getString("Status").equals("BLOCKED") || selected.getString("Status").equals("CHECKING"))) {
+                || selected.getString("Status").equals("BLOCKED") || selected.getString("Status").equals("CHECKING")
+                || danger(selected))) {
             CoreLayout layout = CoreRecord.loadLayout(selected.getCompound("Requested"));
             var lines = buffers.getBuffer(RenderType.lines());
             boolean blocked = selected.getString("Status").equals("BLOCKED");
-            outline(pose, lines, layout.bounds(), blocked ? 0xff5f55 : 0x69d9bd);
+            outline(pose, lines, layout.bounds(), blocked || danger(selected) ? 0xff5f55 : 0x69d9bd);
+            if (!layout.equals(layout.terminal())) outline(pose, lines, layout.terminal().bounds(), 0xe3a24b);
             int half = layout.width() / 2;
             for (int x = -half; x < half; x += 16) for (int z = -half; z < half; z += 16) {
                 outline(pose, lines, new AABB(Vec3.atLowerCornerOf(layout.center().offset(x, 0, z)),
                         Vec3.atLowerCornerOf(layout.center().offset(x + 16, 0, z + 16))).inflate(0, 0.04, 0), 0x426f69);
+            }
+        }
+        for (Tag entry : snapshot.getList("NearbyCores", Tag.TAG_COMPOUND)) {
+            CompoundTag core = (CompoundTag) entry;
+            if (!danger(core)) continue;
+            var layout = CoreRecord.loadLayout(core.getCompound("Requested"));
+            var lines = buffers.getBuffer(RenderType.lines());
+            outline(pose, lines, layout.bounds(), 0xff5f55);
+            if (core.getString("Status").equals("CLEARING")) {
+                var volume = new com.arsenalgraft.rift.conquest.CoreClearance(layout);
+                int index = Math.min(core.getInt("Cleared"), volume.volume() - 1);
+                var chunk = new net.minecraft.world.level.ChunkPos(volume.position(index));
+                outline(pose, lines, new AABB(chunk.getMinBlockX(), layout.bounds().minY, chunk.getMinBlockZ(),
+                        chunk.getMaxBlockX() + 1, layout.bounds().maxY, chunk.getMaxBlockZ() + 1), 0xffbe65);
             }
         }
         CompoundTag battle = snapshot.getCompound("Battle");
@@ -72,6 +88,7 @@ public final class ConquestVisuals {
         float time = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         for (Tag entry : snapshot.getList("NearbyCores", Tag.TAG_COMPOUND)) {
             CompoundTag core = (CompoundTag) entry;
+            if (core.getInt("PlacedCount") == 0) continue;
             CoreLayout layout = CoreRecord.loadLayout(core.getCompound("Layout"));
             if (layout.center().distSqr(mc.player.blockPosition()) > 256 * 256) continue;
             boolean ownBattle = selected.hasUUID("Id") && selected.getUUID("Id").equals(core.getUUID("Id"));
@@ -146,10 +163,17 @@ public final class ConquestVisuals {
         CompoundTag core = snapshot.getCompound("Core"), battle = snapshot.getCompound("Battle");
         boolean fighting = !battle.isEmpty() && !battle.getBoolean("Done");
         boolean preview = !core.isEmpty() && (core.getString("Status").equals("PREVIEW") || core.getString("Status").equals("BLOCKED"));
-        if (!fighting && !preview) return;
-        int width = 186, x = Math.max(4, mc.getWindow().getGuiScaledWidth() - width - 8);
+        CompoundTag warning = null;
+        for (Tag entry : snapshot.getList("NearbyCores", Tag.TAG_COMPOUND)) {
+            CompoundTag candidate = (CompoundTag) entry;
+            if (danger(candidate) && CoreRecord.loadLayout(candidate.getCompound("Requested")).bounds().inflate(24).contains(mc.player.position())) {
+                warning = candidate; break;
+            }
+        }
+        if (!fighting && !preview && warning == null) return;
+        int width = 210, x = Math.max(4, mc.getWindow().getGuiScaledWidth() - width - 8);
         int y = Math.max(4, mc.getWindow().getGuiScaledHeight() - 167);
-        ArsenalScreenStyle.drawInset(g, x, y, width, fighting ? 59 : 39);
+        ArsenalScreenStyle.drawInset(g, x, y, width, fighting || warning != null ? 59 : 51);
         if (fighting) {
             int integrity = battle.getInt("Integrity");
             g.drawString(mc.font, "核心 " + integrity + "/100 · S" + battle.getInt("Stage"), x + 6, y + 6, 0xffcf80, false);
@@ -157,10 +181,25 @@ public final class ConquestVisuals {
             g.drawString(mc.font, mc.font.plainSubstrByWidth(battle.getString("Result"), width - 12), x + 6, y + 28, 0xffffff, false);
             g.drawString(mc.font, "剩余 " + Math.max(0, (battle.getInt("Limit") - battle.getInt("Elapsed")) / 20) + " 秒 · 节点通行 2 秒",
                     x + 6, y + 43, 0xaec4cb, false);
+        } else if (warning != null) {
+            String label = warning.getString("Status").equals("WARNING")
+                    ? "核心侵占 · " + Math.max(0, (warning.getLong("WarningUntil") - ClientConquestState.clock() + 19) / 20) + " 秒后开始"
+                    : "核心正在毁灭周边区域";
+            g.drawString(mc.font, label, x + 6, y + 6, 0xff6655, false);
+            g.drawString(mc.font, "立即撤离红线范围，建筑与物资会消失", x + 6, y + 23, 0xffcf80, false);
+            g.drawString(mc.font, "请勿在核心旁安家", x + 6, y + 40, 0xaec4cb, false);
         } else {
             var layout = CoreRecord.loadLayout(core.getCompound("Requested"));
             g.drawString(mc.font, "选址 " + layout.width() + "×" + layout.width() + "×" + layout.height(), x + 6, y + 6, 0x65d3bc, false);
-            g.drawString(mc.font, "J 打开终端 · 抬高、旋转或确认", x + 6, y + 23, 0xaec4cb, false);
+            g.drawString(mc.font, "终局 144×144 · 黄线内请勿安家", x + 6, y + 21, 0xffcf80, false);
+            g.drawString(mc.font, "J 打开终端 · 调整或确认范围", x + 6, y + 36, 0xaec4cb, false);
         }
+    }
+
+    private static boolean danger(CompoundTag core) {
+        return !core.getBoolean("Dismantling") && switch (core.getString("Status")) {
+            case "WARNING", "REMOVING", "CLEARING", "BUILDING" -> true;
+            default -> false;
+        };
     }
 }

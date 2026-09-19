@@ -114,7 +114,7 @@ public final class ConquestSystemsAutoShot {
                 AutoShotSupport.grab(mc, PREFIX, "systems_complete");
                 AutoShotSupport.complete(mc, PREFIX, "明确场地与材料夹具：" + (MECHANICS_ONLY ? "单座末阶巨构"
                         : "三核六档中的样本 " + (FIRST_EXAMPLE + 1) + "–18，实际巨构及完成上传的画面")
-                        + "；旧模型版本自动更新与重开、模型下方实际行走、阻挡保留旧址、迁址途中重开、特殊交付、宿主实例死亡返还与重开去重、旧地形迁移；不代表自然选址率");
+                        + "；旧核心等待授权及模型更新、模型下方实际行走、侵占预告保留旧址、迁址清场途中重开、特殊交付、宿主实例死亡返还与重开去重、旧地形迁移；不代表自然选址率或按住确认的玩家输入");
                 done = true; mc.stop();
             } else pending = AutoShotSupport.runOnServer(mc, player -> ConquestSystemsScenarios.step(player, phase - 100));
         } catch (Throwable error) { fail(mc, error.toString()); }
@@ -132,7 +132,7 @@ public final class ConquestSystemsAutoShot {
         var core = ConquestRuntime.core(player);
         // 仅为比较 18 个布局而指定档位；真实施工仍使用正式预算与状态机。
         core.preview(new CoreLayout(CoreLayout.align(seed), route, example % 6 + 1, false, example % 4), seed);
-        ConquestRuntime.build(player); return null;
+        ConquestConstructionFixture.build(player); return null;
     }
 
     private static String geometry(ServerPlayer player) {

@@ -19,7 +19,8 @@ import java.util.UUID;
 
 /** 由附近核心快照绘制原模型，不依赖中心区块的方块实体是否仍在客户端。 */
 public final class ConquestCoreRenderer {
-    private static final boolean RECORDING = Boolean.getBoolean("arsenalgraft.conquestSystemsShot");
+    private static final boolean RECORDING = Boolean.getBoolean("arsenalgraft.conquestSystemsShot")
+            || Boolean.getBoolean("arsenalgraft.conquestInvasionShot");
     private static final Map<CoreModelAssembly, Models> MODELS = new HashMap<>();
     private static final Map<UUID, Frame> FRAMES = new LinkedHashMap<>() {
         @Override protected boolean removeEldestEntry(Map.Entry<UUID, Frame> eldest) { return size() > 12; }

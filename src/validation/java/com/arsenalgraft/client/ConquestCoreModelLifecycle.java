@@ -24,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Arrays;
 import java.util.UUID;
 
-/** 隔离旧构件夹具：自动更新保护玩家箱子，真实重开后从模型下方步行通过。 */
+/** 隔离旧构件夹具：旧记录先等待毁灭授权，确认侵占并重开后步行通过。 */
 final class ConquestCoreModelLifecycle {
     private static BlockPos legacy, replacement, obstacle;
     private static CoreLayout originalLayout;
@@ -52,14 +52,13 @@ final class ConquestCoreModelLifecycle {
         switch (phase) {
             case 0 -> prepareLegacy(player, data, core);
             case 1 -> {
-                if (core.status() != CoreRecord.Status.BLOCKED) return "WAIT";
+                if (core.status() != CoreRecord.Status.PREVIEW) return "WAIT";
                 check("model_upgrade_obstacle", core.placedCount() == originalCount + 1 && core.modelRevision() == 0
                         && player.serverLevel().getBlockState(legacy).is(ArsenalBlocks.corePart(core.layout().route(), CoreBlueprint.Part.SHELL))
                         && player.serverLevel().getBlockEntity(obstacle) instanceof ChestBlockEntity chest
                         && chest.getItem(0).is(Items.APPLE) && chest.getItem(0).getCount() == 7,
-                        "缺少 ModelRevision 的 READY 核心自动预检；受阻后旧构件与玩家箱内七个苹果均保留");
-                player.serverLevel().setBlockAndUpdate(obstacle, Blocks.AIR.defaultBlockState());
-                ConquestRuntime.build(player);
+                        "缺少模型版本与毁灭授权的 READY 核心停在预览；旧构件与玩家箱内七个苹果均保留");
+                ConquestConstructionFixture.build(player);
             }
             case 2 -> {
                 if (core.status() == CoreRecord.Status.BLOCKED) return core.problem();
@@ -67,7 +66,8 @@ final class ConquestCoreModelLifecycle {
                 verifyIdentity(core);
                 check("model_upgrade_geometry", player.serverLevel().getBlockState(legacy).isAir()
                         && player.serverLevel().getBlockState(replacement).is(ArsenalBlocks.corePart(core.layout().route(), CoreBlueprint.Part.MODEL))
-                        && core.placedCount() == originalCount, "旧登记外壳已清理并改为模型代理，没有残余旧构件");
+                        && player.serverLevel().getBlockEntity(obstacle) == null
+                        && core.placedCount() == originalCount, "授权后清理旧外壳与箱子并重建模型代理，没有残余旧构件");
                 return "RESTART";
             }
             case 3 -> {
@@ -119,6 +119,7 @@ final class ConquestCoreModelLifecycle {
             var entry = (CompoundTag) value;
             if (!entry.getUUID("Id").equals(originalId)) continue;
             entry.remove("ModelRevision");
+            entry.remove("DestructionApproval");
             var groups = entry.getList("Blocks", Tag.TAG_COMPOUND);
             for (Tag groupValue : groups) {
                 var group = (CompoundTag) groupValue;

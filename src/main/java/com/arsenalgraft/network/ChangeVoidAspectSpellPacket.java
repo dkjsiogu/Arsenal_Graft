@@ -43,6 +43,12 @@ public record ChangeVoidAspectSpellPacket(int delta, boolean book) implements Cu
         if (clampedDelta == 0) {
             return;
         }
+        if (!com.arsenalgraft.magic.ArcaneArts.entries(player).isEmpty()) {
+            if (com.arsenalgraft.magic.ArcaneArts.change(player, clampedDelta, book)) {
+                com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "术式切换");
+            }
+            return;
+        }
         var instance = VoidAspectAccess.findFirst(player).orElse(null);
         if (instance == null) {
             return;
@@ -51,6 +57,7 @@ public record ChangeVoidAspectSpellPacket(int delta, boolean book) implements Cu
                 ? VoidAspectAccess.changeBook(instance, clampedDelta)
                 : VoidAspectAccess.changeSpell(instance, clampedDelta);
         if (changed) {
+            com.arsenalgraft.magic.ArcaneArts.followBookSelection(player);
             com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "虚相法术切换");
         }
     }

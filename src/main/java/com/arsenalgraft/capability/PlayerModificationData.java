@@ -53,6 +53,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
     /** 当前承载这组身体改造协议的宿主。 */
     private BodyHostType selectedBodyHost = BodyHostType.PLAYER_BODY;
+    private String selectedSpellFocus = "";
 
     // ==================== 构造函数 ====================
 
@@ -418,6 +419,9 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         this.selectedBodyHost = Objects.requireNonNull(selectedBodyHost, "selectedBodyHost");
     }
 
+    public String getSelectedSpellFocus() { return selectedSpellFocus; }
+    public void setSelectedSpellFocus(String focus) { selectedSpellFocus = focus; }
+
     @Nonnull
     public BodyHostProfile selectedBodyHostProfile() {
         return com.arsenalgraft.rift.conquest.WorldPartBenefits.capacity(
@@ -479,6 +483,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
         tag.putInt("MaxModifications", maxModifications);
         tag.putString("SelectedBodyHost", selectedBodyHost.id());
+        tag.putString("SelectedSpellFocus", selectedSpellFocus);
 
         // 序列化已安装改造
         ListTag modList = new ListTag();
@@ -513,6 +518,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         }
 
         selectedBodyHost = BodyHostType.PLAYER_BODY;
+        selectedSpellFocus = tag.getString("SelectedSpellFocus");
         if (tag.contains("SelectedBodyHost", Tag.TAG_STRING)) {
             try {
                 selectedBodyHost = BodyHostType.fromId(tag.getString("SelectedBodyHost"));

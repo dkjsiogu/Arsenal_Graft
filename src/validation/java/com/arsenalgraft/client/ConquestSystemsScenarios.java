@@ -45,7 +45,10 @@ final class ConquestSystemsScenarios {
     private static BlockPos obstacle, placement;
     private static int previous = -1, oldCount;
     private static long began;
+    private static int savedClearance;
     private static UUID instance, hostId, oldOwner, coreId;
+    private static UUID hostOrder;
+    private static volatile boolean hostInstallSent;
     private static BodyHostEntity deadHost;
 
     private ConquestSystemsScenarios() {}
@@ -69,27 +72,34 @@ final class ConquestSystemsScenarios {
                 ConquestRuntime.selectSeed(player, seed); ConquestRuntime.preview(player, RiftRitualRoute.MECHANICAL);
                 core.preview(new CoreLayout(CoreLayout.align(seed), RiftRitualRoute.MECHANICAL, 6, true, 1), seed);
                 obstacle = CoreBlueprint.create(core.requested()).blocks().keySet().stream().filter(pos -> !pos.equals(seed)).findFirst().orElseThrow();
-                chest(player, obstacle); ConquestRuntime.build(player);
+                chest(player, obstacle); ConquestConstructionFixture.build(player);
             }
             case 1 -> {
-                if (core.status() != CoreRecord.Status.BLOCKED) return "WAIT";
-                check("obstacle_preserves_old", core.placedCount() == oldCount && apples(player, obstacle) == 7,
-                        "迁址受阻保留原巨构 " + oldCount + " 个构件与新址箱内物品");
-                player.serverLevel().setBlockAndUpdate(obstacle, Blocks.AIR.defaultBlockState());
-                ConquestRuntime.build(player);
+                if (core.status() == CoreRecord.Status.BLOCKED) return core.problem();
+                if (core.status() != CoreRecord.Status.WARNING) return "WAIT";
+                check("warning_preserves_old", core.placedCount() == oldCount && apples(player, obstacle) == 7,
+                        "撤离预告期间保留原巨构 " + oldCount + " 个构件与新址箱内物品");
             }
             case 2 -> {
                 if (core.status() == CoreRecord.Status.BLOCKED) return core.problem();
-                if (core.status() != CoreRecord.Status.BUILDING || core.placedCount() < 128) return "WAIT";
-                check("partial_construction", true, "低顶旋转巨构迁址施工中，已放置 " + core.placedCount());
+                if (core.status() != CoreRecord.Status.CLEARING
+                        || core.cleared() < new CoreClearance(core.requested()).chunkVolume() + 128) return "WAIT";
+                savedClearance = core.cleared();
+                check("partial_clearance", true, "低顶旋转巨构迁址清场中，已扫描 " + savedClearance + " 个方块");
                 return "RESTART";
             }
             case 3 -> {
+                if (core.status() == CoreRecord.Status.BLOCKED) return core.problem();
                 if (!core.ready()) return "WAIT";
                 check("migration_restart", core.layout().center().getX() == 264 && core.layout().lowCeiling()
                         && core.layout().rotation() == 1 && core.modelRevision() == com.arsenalgraft.rift.model.CoreModelAssembly.REVISION
-                        && core.builtStage() == 6 && oldBlocks.stream().allMatch(pos -> player.serverLevel().getBlockState(pos).isAir()),
-                        "真实重开继续施工，旧址专用构件全部移除，新址保留低顶、旋转、阶段与原模型版本");
+                        && core.builtStage() == 6 && core.cleared() >= savedClearance
+                        && oldBlocks.stream().allMatch(pos -> player.serverLevel().getBlockState(pos).isAir()),
+                        "真实重开继续清场及施工，旧址专用构件全部移除，新址保留低顶、旋转、阶段与原模型版本");
+                check("construction_consumes_obstacle", player.serverLevel().getBlockEntity(obstacle) == null
+                        && player.serverLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                                new AABB(obstacle).inflate(8)).stream().noneMatch(item -> item.getItem().is(Items.APPLE)),
+                        "授权后的迁址摧毁箱子与箱内苹果，没有生成清场掉落");
                 var at = core.layout().arrival(0); player.teleportTo(player.serverLevel(), at.x, at.y, at.z, 0, 0);
                 player.setGameMode(GameType.SURVIVAL);
             }
@@ -182,12 +192,29 @@ final class ConquestSystemsScenarios {
                 BodyHostEntity host = ArsenalEntityTypes.MECHANICAL_AUTOMATON.get().create(player.serverLevel());
                 host.moveTo(player.getX() + 2, player.getY(), player.getZ()); host.claimControl(player.getUUID());
                 player.serverLevel().addFreshEntity(host); hostId = host.getUUID();
-                Minecraft.getInstance().execute(() -> net.neoforged.neoforge.network.PacketDistributor.sendToServer(new HostModificationActionPacket(
-                        HostModificationActionPacket.Action.INSTALL, host.getId(), id("arsenalgraft:reinforced_arm"), UUID.randomUUID())));
+                hostOrder = UUID.randomUUID(); hostInstallSent = false;
             }
             case 17 -> {
                 var host = (BodyHostEntity) player.serverLevel().getEntity(hostId);
-                if (host.modificationInventory().getAllModifications().isEmpty()) return "WAIT";
+                if (host == null) return "WAIT";
+                if (!hostInstallSent) {
+                    hostInstallSent = true;
+                    int entityId = host.getId();
+                    Minecraft.getInstance().execute(() -> {
+                        var level = Minecraft.getInstance().level;
+                        if (level == null || !(level.getEntity(entityId) instanceof BodyHostEntity seen)
+                                || !seen.getUUID().equals(hostId)) { hostInstallSent = false; return; }
+                        net.neoforged.neoforge.network.PacketDistributor.sendToServer(new HostModificationActionPacket(
+                                HostModificationActionPacket.Action.INSTALL, entityId, id("arsenalgraft:reinforced_arm"), hostOrder));
+                    });
+                    return "WAIT";
+                }
+                if (host.modificationInventory().getAllModifications().isEmpty()) {
+                    if (data.clock() - began > 200) return "宿主安装未完成：服务端实体 " + host.getId()
+                            + "，距离平方 " + player.distanceToSqr(host) + "，订单已接收 " + own.orderCompleted(hostOrder)
+                            + "，原实例仍在玩家仓库 " + (own.getOwnedModification(instance) != null);
+                    return "WAIT";
+                }
                 check("host_same_instance", host.modificationInventory().getAllModifications().iterator().next().getSlotId().equals(instance)
                         && own.getOwnedModification(instance) == null, "实际宿主安装包移动原实例，玩家侧不残留副本");
                 deadHost = host; host.hurt(player.damageSources().genericKill(), Float.MAX_VALUE);
@@ -247,6 +274,43 @@ final class ConquestSystemsScenarios {
         for (Tag tag : core.save(true).getList("Blocks", Tag.TAG_COMPOUND))
             for (long packed : ((CompoundTag) tag).getLongArray("Positions")) result.add(BlockPos.of(packed));
         return List.copyOf(result);
+    }
+
+    static void verifyUnloadScheduling(ServerPlayer player) {
+        try {
+            var map = player.serverLevel().getChunkSource().chunkMap;
+            var field = net.minecraft.server.level.ChunkMap.class.getDeclaredField("unloadQueue");
+            field.setAccessible(true);
+            @SuppressWarnings("unchecked") var queue = (java.util.Queue<Runnable>) field.get(map);
+            var drain = net.minecraft.server.level.ChunkMap.class.getDeclaredMethod("processUnloads", java.util.function.BooleanSupplier.class);
+            drain.setAccessible(true);
+            var completed = new java.util.concurrent.atomic.AtomicInteger();
+            queue.add(completed::incrementAndGet);
+            queue.add(completed::incrementAndGet);
+            drain.invoke(map, (java.util.function.BooleanSupplier) () -> true);
+            ConquestInvasionAutoShot.check("unload_ready_tasks", completed.get() == 2, "真实区块卸载队列正常处理已就绪任务");
+            var released = new java.util.concurrent.atomic.AtomicBoolean();
+            var attempts = new java.util.concurrent.atomic.AtomicInteger();
+            Runnable waiting = new Runnable() {
+                @Override public void run() {
+                    if (attempts.incrementAndGet() > 8) throw new IllegalStateException("未完成卸载在同一轮无限重试");
+                    if (!released.get()) queue.add(this);
+                    else completed.incrementAndGet();
+                }
+            };
+            try {
+                queue.add(waiting);
+                drain.invoke(map, (java.util.function.BooleanSupplier) () -> true);
+                ConquestInvasionAutoShot.check("unload_yields_pending", attempts.get() == 1 && queue.contains(waiting),
+                        "未完成任务只试一次并保留，允许外部生成任务继续运行");
+                released.set(true);
+                drain.invoke(map, (java.util.function.BooleanSupplier) () -> true);
+                ConquestInvasionAutoShot.check("unload_retry_completes", attempts.get() == 2 && completed.get() == 3 && !queue.contains(waiting),
+                        "依赖完成后下一轮执行原任务一次，没有丢失或重复完成");
+            } finally { released.set(true); queue.remove(waiting); }
+        } catch (ReflectiveOperationException error) {
+            throw new IllegalStateException("区块卸载调度回归失败", error);
+        }
     }
     private static void preparePlacement(ServerPlayer player, int x) {
         placement = new BlockPos(x, 150, 0);

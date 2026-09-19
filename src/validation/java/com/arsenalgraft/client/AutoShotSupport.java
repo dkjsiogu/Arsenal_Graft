@@ -37,7 +37,7 @@ public final class AutoShotSupport {
     /** 在隔离运行中选择 GUI 缩放；未指定时保留游戏默认值。 */
     public static void configureGuiScale(Minecraft mc) {
         Integer scale = Integer.getInteger("arsenalgraft.validationGuiScale");
-        if (scale != null) {
+        if (scale != null && !scale.equals(mc.options.guiScale().get())) {
             mc.options.guiScale().set(scale);
             mc.resizeDisplay();
         }

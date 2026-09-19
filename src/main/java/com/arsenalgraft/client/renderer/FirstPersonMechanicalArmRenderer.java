@@ -26,6 +26,7 @@ public final class FirstPersonMechanicalArmRenderer extends PlayerRenderer {
         // 只绘制背部装备；身体的动画和变换仍由 PlayerRenderer 原样准备。
         layers.clear();
         addLayer(new MechanicalArmLayer(this, true));
+        addLayer(new RangedWeaponLayer(this, true));
     }
 
     /** 在模型重载时重建两种皮肤对应的姿态模型。 */
@@ -44,7 +45,8 @@ public final class FirstPersonMechanicalArmRenderer extends PlayerRenderer {
                 || !mc.options.getCameraType().isFirstPerson() || event.getCamera().isDetached()
                 || event.getCamera().getEntity() != player || player.isSpectator()
                 || player.isInvisible() || player.isSleeping()) return;
-        if (!MechanicalArmDebug.enabled() && MechanicalArmLayer.cachedWeaponList(player).isEmpty()) {
+        if (!MechanicalArmDebug.enabled() && MechanicalArmLayer.cachedWeaponList(player).isEmpty()
+                && !com.arsenalgraft.client.RangedWeaponClient.hasWeapon(player)) {
             MechanicalArmAnimationManager.clearAnimation(player.getId());
             return;
         }

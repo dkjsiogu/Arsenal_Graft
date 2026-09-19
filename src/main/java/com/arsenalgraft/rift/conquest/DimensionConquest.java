@@ -17,6 +17,8 @@ public final class DimensionConquest {
     public static final long DORMANCY_TICKS = 24L * 60 * 60 * 20;
 
     private final ResourceLocation dimension;
+    private ResourceLocation source;
+    private ConquestDimensions.Profile profile;
     int stage;
     int firstClears;
     long lastSettlement;
@@ -28,10 +30,26 @@ public final class DimensionConquest {
 
     public DimensionConquest(ResourceLocation dimension, long clock) {
         this.dimension = dimension;
+        this.source = dimension;
         lastSettlement = clock;
     }
 
     public ResourceLocation dimension() { return dimension; }
+    public ResourceLocation source() { return source; }
+    public ConquestDimensions.Profile profile() {
+        if (profile == null) profile = ConquestDimensions.get(source);
+        return profile;
+    }
+    public java.util.List<ConquestCatalog.Source> sources() {
+        return profile() == null ? java.util.List.of() : profile().sources();
+    }
+
+    public void bindSource(ResourceLocation source, ConquestDimensions.Profile profile) {
+        if (!this.source.equals(source) && (!this.source.equals(dimension) || stage > 0 || !units.isEmpty()))
+            throw new IllegalStateException("不能改变已登记世界的来源类型");
+        this.source = source;
+        if (this.profile == null) this.profile = profile;
+    }
     public int stage() { return stage; }
     public long ownershipVersion() { return ownershipVersion; }
     public long lastSettlement() { return lastSettlement; }
@@ -64,9 +82,14 @@ public final class DimensionConquest {
         return next;
     }
 
-    public CompoundTag save() {
+    public CompoundTag save() { return save(true); }
+    public CompoundTag snapshot() { return save(false); }
+
+    private CompoundTag save(boolean persistent) {
         CompoundTag tag = new CompoundTag();
         tag.putString("Dimension", dimension.toString());
+        tag.putString("Source", source.toString());
+        if (persistent && profile() != null) tag.put("Profile", profile.save());
         tag.putInt("Stage", stage);
         tag.putInt("FirstClears", firstClears);
         tag.putLong("LastSettlement", lastSettlement);
@@ -89,7 +112,11 @@ public final class DimensionConquest {
         });
         tag.put("Presence", presence);
         CompoundTag missing = new CompoundTag();
-        losses.forEach((id, record) -> missing.put(id, record.copy()));
+        losses.forEach((id, record) -> {
+            CompoundTag value = record.copy();
+            if (!persistent) value.remove("InstanceData");
+            missing.put(id, value);
+        });
         tag.put("Losses", missing);
         return tag;
     }
@@ -97,6 +124,8 @@ public final class DimensionConquest {
     public static DimensionConquest load(CompoundTag tag) {
         DimensionConquest data = new DimensionConquest(ResourceLocation.parse(tag.getString("Dimension")),
                 tag.getLong("LastSettlement"));
+        if (tag.contains("Source")) data.source = ResourceLocation.parse(tag.getString("Source"));
+        if (tag.contains("Profile")) data.profile = ConquestDimensions.Profile.load(tag.getCompound("Profile"));
         data.stage = tag.getInt("Stage");
         data.firstClears = tag.getInt("FirstClears");
         data.ownershipVersion = tag.getLong("OwnershipVersion");

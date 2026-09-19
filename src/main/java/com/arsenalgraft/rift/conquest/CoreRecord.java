@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /** 核心归属及实际创建的构件清单，迁址和拆除只处理本清单。 */
 public final class CoreRecord {
-    public enum Status { PREVIEW, CHECKING, REMOVING, BUILDING, READY, BLOCKED, RETIRED }
+    public enum Status { PREVIEW, CHECKING, WARNING, REMOVING, CLEARING, BUILDING, READY, BLOCKED, RETIRED }
 
     private final UUID id;
     private final UUID owner;
@@ -26,6 +26,9 @@ public final class CoreRecord {
     int modelRevision;
     String problem = "";
     boolean dismantling;
+    private CoreLayout destructionApproval;
+    long warningUntil;
+    int cleared;
     final Map<Long, ResourceLocation> placed = new LinkedHashMap<>();
 
     public CoreRecord(UUID owner, ResourceLocation dimension, BlockPos seed, CoreLayout layout) {
@@ -53,18 +56,29 @@ public final class CoreRecord {
     public int placedCount() { return placed.size(); }
     public String problem() { return problem; }
     public boolean ready() { return status == Status.READY; }
+    public int cleared() { return cleared; }
+    public long warningUntil() { return warningUntil; }
+    public boolean destructionApproved() { return requested.terminal().equals(destructionApproval); }
+
+    /** 授权仅覆盖当前预览的终局范围；迁址、换型或旋转后必须重新确认。 */
+    public void approveDestruction() { destructionApproval = requested.terminal(); }
 
     public void preview(CoreLayout next, BlockPos seed) {
+        if (!next.terminal().equals(requested.terminal())) destructionApproval = null;
         requested = next;
         this.seed = seed.immutable();
         status = Status.PREVIEW;
         problem = "";
         dismantling = false;
+        cleared = 0;
+        warningUntil = 0;
     }
 
     public void begin() {
-        status = Status.CHECKING;
-        problem = "";
+        status = destructionApproved() ? Status.CHECKING : Status.PREVIEW;
+        problem = destructionApproved() ? "" : "核心会毁灭周边建筑与物资，请先确认终局范围";
+        cleared = 0;
+        warningUntil = 0;
     }
 
     public void dismantle() {
@@ -85,6 +99,9 @@ public final class CoreRecord {
         tag.putInt("ModelRevision", modelRevision);
         tag.putString("Problem", problem);
         tag.putBoolean("Dismantling", dismantling);
+        if (destructionApproval != null) tag.put("DestructionApproval", saveLayout(destructionApproval));
+        tag.putLong("WarningUntil", warningUntil);
+        tag.putInt("Cleared", cleared);
         tag.putInt("PlacedCount", placed.size());
         if (withBlocks) {
             Map<ResourceLocation, it.unimi.dsi.fastutil.longs.LongArrayList> groups = new LinkedHashMap<>();
@@ -127,6 +144,17 @@ public final class CoreRecord {
         core.modelRevision = tag.getInt("ModelRevision");
         core.problem = tag.getString("Problem");
         core.dismantling = tag.getBoolean("Dismantling");
+        if (tag.contains("DestructionApproval", Tag.TAG_COMPOUND))
+            core.destructionApproval = loadLayout(tag.getCompound("DestructionApproval"));
+        core.warningUntil = tag.getLong("WarningUntil");
+        core.cleared = tag.getInt("Cleared");
+        if (!core.dismantling && !core.destructionApproved() && (core.status == Status.CHECKING
+                || core.status == Status.WARNING || core.status == Status.REMOVING
+                || core.status == Status.CLEARING || core.status == Status.BUILDING)) {
+            core.status = Status.PREVIEW;
+            core.problem = "旧核心保留现状，请确认新的毁灭性扩张范围";
+            core.cleared = 0;
+        }
         ListTag groups = tag.getList("Blocks", Tag.TAG_COMPOUND);
         for (int i = 0; i < groups.size(); i++) {
             CompoundTag group = groups.getCompound(i);

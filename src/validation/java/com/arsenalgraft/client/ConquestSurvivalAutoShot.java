@@ -58,7 +58,7 @@ public final class ConquestSurvivalAutoShot {
     private static int ticks, phase = RESUME_PHASE, next, phaseBegan, actionAt = -100, huntId = -1;
     private static int defenseId = -1, defenseUntil;
     private static boolean requested, done, foodPrepared;
-    private static int foodSearchDirection;
+    private static int foodSearchDirection, readyFrames;
     private static CompletableFuture<String> pending;
     private static volatile ConquestSurvivalPilot.Plan walk;
     private static volatile CoreLayout layout;
@@ -82,7 +82,8 @@ public final class ConquestSurvivalAutoShot {
                 if (!requested && mc.screen instanceof TitleScreen) {
                     requested = true;
                     if (RESUME_PHASE > 0) {
-                        if (RESUME_PHASE > 22 && RESUME_PHASE != 32) throw new IllegalArgumentException("续接只支持采集阶段或首胜回投后的阶段 32");
+                        if (RESUME_PHASE > 23 && RESUME_PHASE != 26 && RESUME_PHASE != 32 && RESUME_PHASE != 35)
+                            throw new IllegalArgumentException("续接只支持采集、已备粮选址 23、放核 26、回投 32 或已赢 S2 的成长撤离 35");
                         mc.options.renderDistance().set(6); mc.options.simulationDistance().set(5);
                         mc.options.pauseOnLostFocus = false; AutoShotSupport.configureGuiScale(mc);
                         AutoShotSupport.check(PREFIX, "resume_scope", true, "续接此前自然生存存档的阶段 " + RESUME_PHASE
@@ -99,6 +100,8 @@ public final class ConquestSurvivalAutoShot {
             }
             if (mc.getOverlay() != null || mc.screen instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen
                     || !mc.level.hasChunkAt(mc.player.blockPosition())) return;
+            if (readyFrames++ < 20) return;
+            if (readyFrames == 21) AutoShotSupport.grab(mc, PREFIX, RESUME_PHASE == 0 ? "natural_start" : "natural_resume");
             if (!mc.player.isAlive()) throw new IllegalStateException("自然生存死亡，阶段 " + phase);
             worstHealth = Math.min(worstHealth, mc.player.getHealth() / mc.player.getMaxHealth());
             if (ticks % 400 == 0) ArsenalGraft.LOGGER.info("[{}] phase {} position {} health {}/{} inventory {}", PREFIX,
@@ -109,8 +112,13 @@ public final class ConquestSurvivalAutoShot {
             else if (eat(mc)) { /* 正常使用食物，等吃完再继续。 */ }
             else if (phase == 27 || phase == 28) FIGHTER.play(mc, layout, front, prelude);
             else if (phase >= 32) ConquestSurvivalProgression.play(mc);
+            else if (phase >= 23 && phase <= 25 && defend(mc)) { /* 放核时仍处理贴身敌人，避免被推离柱顶。 */ }
             else if (phase == 24) pillar(mc);
             else if (phase == 25) placeSeed(mc);
+            else if (phase == 26) {
+                ConquestBuildPilot.confirm(mc);
+                if (mc.screen == null) MINER.tick(mc);
+            }
             else if (defend(mc)) { /* 先处理已经能打到的野外敌人，避免只盯材料目标而被堵住。 */ }
             else if (huntId >= 0 && mc.level.getEntity(huntId) instanceof LivingEntity target && target.isAlive()
                     && mc.player.canInteractWithEntity(target, 0) && mc.player.hasLineOfSight(target)) hunt(mc, target);
@@ -129,7 +137,9 @@ public final class ConquestSurvivalAutoShot {
             if (phase == 36) {
                 AutoShotSupport.grab(mc, PREFIX, "natural_second_victory");
                 AutoShotSupport.complete(mc, PREFIX, "普通生存、种子 0、结构与昼夜正常：" + (RESUME_PHASE > 0 ? "从保留的自然生存存档阶段 " + RESUME_PHASE + " 续接；" : "空背包起步；")
-                        + "与此前采集、付费安装和 S1 首胜证据联合解读；回投动力链正常供能，机械臂武器正常加工装入，S2 实战获胜；最低生命比例 " + worstHealth);
+                        + (RESUME_PHASE == 35 ? "本轮只证明 S2 已获胜存档的成长撤离；采集、付款、S1／S2 战斗需与来源轮次联合解读；"
+                        : "与此前采集、付费安装和 S1 首胜证据联合解读；回投动力链正常供能，机械臂武器正常加工装入，S2 实战获胜；")
+                        + "最低生命比例 " + worstHealth);
                 done = true; mc.stop(); return;
             }
             pending = AutoShotSupport.runOnServer(mc, ConquestSurvivalAutoShot::advance);
@@ -143,7 +153,8 @@ public final class ConquestSurvivalAutoShot {
     private static String advance(ServerPlayer player) {
         if (!player.gameMode.isSurvival() || player.getAbilities().instabuild || player.getAbilities().flying)
             return "自然生存模式不成立";
-        if (ticks - phaseBegan > 24000) return "自然步骤停滞 " + phase;
+        int phaseBudget = phase == 24 || phase == 25 ? 2400 : 24000;
+        if (ticks - phaseBegan > phaseBudget) return "自然步骤停滞 " + phase;
         if (phase >= 11 && phase <= 24) {
             if (inventory(player, Items.IRON_PICKAXE) + inventory(player, Items.STONE_PICKAXE) == 0) {
                 if (!craft(player, "stick", "stick", 2) || !tool(player, "stone_pickaxe")) return "WAIT";
@@ -162,7 +173,6 @@ public final class ConquestSurvivalAutoShot {
                 Minecraft.getInstance().execute(() -> {
                     var mc = Minecraft.getInstance(); mc.options.renderDistance().set(6); mc.options.simulationDistance().set(5);
                     mc.options.pauseOnLostFocus = false; mc.options.broadcastOptions(); AutoShotSupport.configureGuiScale(mc);
-                    AutoShotSupport.grab(mc, PREFIX, "natural_start");
                 });
             }
             case 1 -> { if (!gather(player, 8, Set.of(Blocks.OAK_LOG, Blocks.BIRCH_LOG), Set.of(Items.OAK_LOG, Items.BIRCH_LOG))) return "WAIT"; }
@@ -214,7 +224,7 @@ public final class ConquestSurvivalAutoShot {
                     if (available(player, "rotten_flesh") < 4) return huntDrops(player, Set.of(Items.ROTTEN_FLESH), Set.of(EntityType.ZOMBIE, EntityType.HUSK, EntityType.DROWNED));
                     if (!craft(player, "arsenalgraft:graft", "arsenalgraft:graft", 2) || !install(player, "scarred_bone_graft", 1)) return "WAIT";
                 }
-                if (!gather(player, 80, Set.of(Blocks.STONE, Blocks.COBBLESTONE), Set.of(Items.COBBLESTONE))) return "WAIT";
+                if (!gather(player, 8, Set.of(Blocks.STONE, Blocks.COBBLESTONE), Set.of(Items.COBBLESTONE))) return "WAIT";
                 // 备粮达标一次即可；已经吃过饭且有四份熟肉时也可继续，避免进食后反复补齐配额。
                 foodPrepared |= meat(player) >= 8 || player.getFoodData().getFoodLevel() >= 18
                         && List.of("cooked_beef", "cooked_porkchop", "cooked_mutton", "cooked_chicken")
@@ -233,7 +243,7 @@ public final class ConquestSurvivalAutoShot {
                 if (tower == null) {
                     int x = Math.floorDiv(player.getBlockX(), 16) * 16 + 8, z = Math.floorDiv(player.getBlockZ(), 16) * 16 + 8;
                     tower = new BlockPos(x, player.serverLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-                    towerTop = tower.getY() + 48;
+                    towerTop = tower.getY() + 2;
                 }
                 if (player.position().distanceToSqr(Vec3.atBottomCenterOf(tower)) > 0.25) {
                     if (MINER.idle() && walk == null) walk = new ConquestSurvivalPilot.Plan(
@@ -241,7 +251,11 @@ public final class ConquestSurvivalAutoShot {
                     return "WAIT";
                 }
             }
-            case 24 -> { if (player.getY() < towerTop - 1 || !player.onGround()) return "WAIT"; }
+            case 24 -> {
+                Vec3 top = Vec3.atBottomCenterOf(tower.above());
+                if (player.getY() < towerTop - 1 || !player.onGround()
+                        || player.position().subtract(top).horizontalDistanceSqr() > 0.25) return "WAIT";
+            }
             case 25 -> {
                 BlockPos seed = new BlockPos(tower.getX(), towerTop - 1, tower.getZ());
                 if (!player.serverLevel().getBlockState(seed).is(com.arsenalgraft.block.ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) return "WAIT";
@@ -251,8 +265,31 @@ public final class ConquestSurvivalAutoShot {
                 var core = ConquestRuntime.core(player);
                 if (core == null) return "WAIT";
                 if (core.status() == CoreRecord.Status.BLOCKED) return core.problem();
-                if (core.status() == CoreRecord.Status.PREVIEW) action("BUILD", "", 0);
-                if (!core.ready()) return "WAIT";
+                if (core.status() == CoreRecord.Status.PREVIEW) return "WAIT";
+                if (!core.ready()) {
+                    if (MINER.idle() && walk == null && core.requested().bounds().inflate(3).contains(player.position())) {
+                        int distance = core.requested().width() / 2 + 8;
+                        for (Direction side : Direction.Plane.HORIZONTAL) {
+                            BlockPos exit = core.requested().center().relative(side, distance);
+                            exit = new BlockPos(exit.getX(), player.serverLevel().getHeight(
+                                    Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, exit.getX(), exit.getZ()), exit.getZ());
+                            var path = ConquestSurvivalPilot.path(player.serverLevel(), player.blockPosition(), exit, false);
+                            if (path != null) { walk = new ConquestSurvivalPilot.Plan(path, null); break; }
+                            path = ConquestSurvivalPilot.path(player.serverLevel(), player.blockPosition(), exit, false, true);
+                            if (path != null) { walk = new ConquestSurvivalPilot.Plan(path, null, true); break; }
+                        }
+                        if (walk == null) return "自然选址没有找到可步行或搭阶撤离的路线";
+                    }
+                    return "WAIT";
+                }
+                if (player.position().distanceToSqr(core.layout().arrival(0)) > 9) {
+                    if (MINER.idle() && walk == null) {
+                        var path = ConquestSurvivalPilot.path(player.serverLevel(), player.blockPosition(), core.layout().node(0), false, true);
+                        if (path == null) return "自然返回核心没有找到可搭脚手架的路线";
+                        walk = new ConquestSurvivalPilot.Plan(path, null, true);
+                    }
+                    return "WAIT";
+                }
                 if (!weaponsReady(player)) return "WAIT";
                 layout = core.layout();
                 Minecraft.getInstance().execute(() -> AutoShotSupport.grab(Minecraft.getInstance(), PREFIX, "natural_core_built"));
@@ -328,8 +365,8 @@ public final class ConquestSurvivalAutoShot {
         BlockPos surface = new BlockPos(player.getBlockX(), player.serverLevel().getHeight(
                 Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, player.getBlockX(), player.getBlockZ()), player.getBlockZ());
         if (surface.getY() > player.getY() + 3) {
-            var path = ConquestSurvivalPilot.path(player.serverLevel(), player.blockPosition(), surface, false);
-            if (path != null) walk = new ConquestSurvivalPilot.Plan(path, null);
+            if (!tool(player, "stone_pickaxe")) return "WAIT";
+            walk = ConquestSurvivalPilot.surfaceExit(player);
         } else {
             // 地表附近的生物耗尽后继续探索，不能站在同一位置等待自然刷新。
             Direction[] directions = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
@@ -349,9 +386,9 @@ public final class ConquestSurvivalAutoShot {
     }
 
     private static boolean defend(Minecraft mc) {
-        if (phase > 22) return false;
+        if (phase > 25) return false;
         if (ticks < defenseUntil && mc.level.getEntity(defenseId) instanceof LivingEntity prior
-                && prior.isAlive() && mc.player.distanceToSqr(prior) < 64 && mc.player.hasLineOfSight(prior)) {
+                && prior.isAlive() && mc.player.canInteractWithEntity(prior, 0) && mc.player.hasLineOfSight(prior)) {
             hunt(mc, prior); return true;
         }
         LivingEntity nearest = null;
@@ -369,8 +406,8 @@ public final class ConquestSurvivalAutoShot {
         ConquestPlayerPilot.release(mc);
         ConquestSurvivalPilot.select(mc, Items.IRON_SWORD);
         ConquestSurvivalPilot.look(mc, target.getBoundingBox().getCenter());
-        mc.options.keyUp.setDown(mc.player.distanceToSqr(target) > 5);
-        mc.options.keyJump.setDown(mc.player.horizontalCollision && mc.player.onGround());
+        mc.options.keyUp.setDown(!mc.player.isInWater() && mc.player.distanceToSqr(target) > 5);
+        mc.options.keyJump.setDown(mc.player.isInWater() || mc.player.horizontalCollision && mc.player.onGround());
         if (mc.player.canInteractWithEntity(target, 0) && mc.player.hasLineOfSight(target) && mc.player.getAttackStrengthScale(0) > 0.95F) {
             mc.gameMode.attack(mc.player, target); mc.player.swing(InteractionHand.MAIN_HAND);
         }
@@ -439,8 +476,19 @@ public final class ConquestSurvivalAutoShot {
     }
 
     private static void pillar(Minecraft mc) {
-        if (tower == null || !mc.level.getBlockState(new BlockPos(tower.getX(), towerTop - 2, tower.getZ())).isAir()) {
-            ConquestPlayerPilot.release(mc); return;
+        if (tower == null) return;
+        BlockPos support = new BlockPos(tower.getX(), towerTop - 2, tower.getZ());
+        if (mc.level.getBlockState(support).isFaceSturdy(mc.level, support, Direction.UP)) {
+            if (MINER.idle()) {
+                var steps = ConquestSurvivalPilot.path(mc.level, mc.player.blockPosition(), support.above(), false);
+                if (steps == null) throw new IllegalStateException("无法返回已垫高的放核位置 " + support);
+                MINER.accept(new ConquestSurvivalPilot.Plan(steps, null));
+            }
+            MINER.tick(mc); return;
+        }
+        Vec3 center = new Vec3(tower.getX() + 0.5, mc.player.getY(), tower.getZ() + 0.5);
+        if (mc.player.position().subtract(center).horizontalDistanceSqr() > 0.015) {
+            ConquestSurvivalPilot.move(mc, center); return;
         }
         BlockPos overhead = mc.player.blockPosition().above(2);
         if (!mc.level.getBlockState(overhead).getCollisionShape(mc.level, overhead).isEmpty()) {
@@ -450,19 +498,39 @@ public final class ConquestSurvivalAutoShot {
         if (!MINER.idle()) MINER.accept(null);
         ConquestSurvivalPilot.select(mc, Items.COBBLESTONE); ConquestPlayerPilot.release(mc);
         mc.player.setXRot(90); mc.options.keyJump.setDown(true);
-        BlockPos floor = new BlockPos(tower.getX(), (int) Math.floor(mc.player.getY()) - 2, tower.getZ());
-        if (mc.player.getY() > floor.getY() + 2.01 && !mc.level.getBlockState(floor).isAir()
-                && mc.level.getBlockState(floor.above()).isAir())
+        BlockPos floor = support.below();
+        // 固定放置目标，允许草等可替换方块；不能随跳跃高度把支撑面抬到尚未存在的空气里。
+        if (mc.player.getY() > support.getY() + 1.01 && mc.level.getBlockState(floor).isFaceSturdy(mc.level, floor, Direction.UP)
+                && mc.level.getBlockState(support).canBeReplaced())
             mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND,
-                    new BlockHitResult(Vec3.atBottomCenterOf(floor.above()), Direction.UP, floor, false));
+                    new BlockHitResult(Vec3.atBottomCenterOf(support), Direction.UP, floor, false));
     }
 
     private static void placeSeed(Minecraft mc) {
         if (tower == null) return;
+        BlockPos floor = new BlockPos(tower.getX(), towerTop - 2, tower.getZ());
+        if (!mc.level.getBlockState(floor.above()).canBeReplaced()) { ConquestPlayerPilot.release(mc); return; }
+        Vec3 center = Vec3.atBottomCenterOf(floor.above());
+        double horizontal = mc.player.position().subtract(center).horizontalDistanceSqr();
+        if (horizontal > 1 || mc.player.getY() < center.y - 0.25) {
+            if (MINER.idle()) {
+                var steps = ConquestSurvivalPilot.path(mc.level, mc.player.blockPosition(), floor.above(), false);
+                if (steps == null) throw new IllegalStateException("无法返回放核位置 " + floor.above() + "，" + MINER.describe(mc));
+                MINER.accept(new ConquestSurvivalPilot.Plan(steps, null));
+            }
+            MINER.tick(mc); return;
+        }
+        if (horizontal > 0.015) {
+            ConquestSurvivalPilot.move(mc, new Vec3(center.x, mc.player.getY(), center.z)); return;
+        }
+        BlockPos overhead = floor.above(3);
+        if (!mc.level.getBlockState(overhead).getCollisionShape(mc.level, overhead).isEmpty()) {
+            if (MINER.idle()) MINER.accept(new ConquestSurvivalPilot.Plan(List.of(), overhead));
+            MINER.tick(mc); return;
+        }
+        if (!MINER.idle()) MINER.accept(null);
         ConquestPlayerPilot.release(mc);
         ConquestSurvivalPilot.select(mc, com.arsenalgraft.block.ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get().asItem());
-        BlockPos floor = new BlockPos(tower.getX(), towerTop - 2, tower.getZ());
-        if (!mc.level.getBlockState(floor.above()).isAir()) return;
         // 柱顶最后一格使用种核，避免普通圆石侵占巨构底板而阻挡施工。
         mc.player.setXRot(90); mc.options.keyJump.setDown(true);
         if (mc.player.getY() > towerTop + 0.01 && ticks % 5 == 0)

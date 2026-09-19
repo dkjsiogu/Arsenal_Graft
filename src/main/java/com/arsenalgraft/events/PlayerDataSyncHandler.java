@@ -57,6 +57,9 @@ public class PlayerDataSyncHandler {
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            ConquestRuntime.invalidateSources(player.getUUID());
+            var realms = com.arsenalgraft.realm.RealmRuntime.get(player.server);
+            realms.gates().close(player.getUUID()); realms.returns().cancel(player.getUUID()); realms.control().clear(player.getUUID());
             ArcaneWingsBehavior.releaseFlight(player);
             ArcaneSprintBehavior.releaseSpeed(player);
             // 清理武器冷却管理器缓存
@@ -174,6 +177,7 @@ public class PlayerDataSyncHandler {
      * 保证旁观者看到的机械臂武器、虚相书与本人一致。</p>
      */
     public static void syncModificationData(ServerPlayer player, String reason) {
+        com.arsenalgraft.body.genetic.GeneticMovement.refresh(player);
         ArcaneWingsBehavior.refreshFlight(player);
         ArcaneSprintBehavior.refreshSpeed(player);
         PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));

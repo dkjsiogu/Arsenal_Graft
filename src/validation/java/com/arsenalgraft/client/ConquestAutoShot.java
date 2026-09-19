@@ -152,7 +152,7 @@ public final class ConquestAutoShot {
         var core = ConquestRuntime.core(player);
         if (core == null) return "核心预览未创建";
         core.preview(new CoreLayout(CoreLayout.align(seed), ROUTE, STAGE, false, 0), seed);
-        ConquestRuntime.build(player);
+        ConquestConstructionFixture.build(player);
         return null;
     }
 

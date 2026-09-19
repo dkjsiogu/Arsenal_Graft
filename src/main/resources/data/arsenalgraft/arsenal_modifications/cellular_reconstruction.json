@@ -1,0 +1,42 @@
+{
+  "slotType": "INTERNAL", "maxInstallCount": 1, "chipCost": 2,
+  "requirements": [
+    {"item": "minecraft:wheat", "count": 32},
+    {"item": "minecraft:apple", "count": 4},
+    {"item": "minecraft:gold_ingot", "count": 4}
+  ],
+  "body": {
+    "route": "flesh", "stage": "mid", "role": "support",
+    "resources": {"metabolic_load": 3},
+    "listens": ["incoming_attack", "incoming_projectile"], "outputs": ["rejection"]
+  },
+  "components": [{"type": "genetic", "kind": "reconstruction", "damage": 0}],
+  "tags": ["flesh", "sustain", "vitality"],
+  "levelable": {
+    "maxLevel": 5, "growth": 7,
+    "upgrades": [
+      {"level": 2, "requirements": [
+        {"item": "minecraft:wheat", "count": 2048},
+        {"item": "minecraft:apple", "count": 512},
+        {"item": "minecraft:gold_ingot", "count": 1024}
+      ]},
+      {"level": 3, "requirements": [
+        {"item": "minecraft:wheat", "count": 65536},
+        {"item": "minecraft:gold_ingot", "count": 16384},
+        {"item": "minecraft:ghast_tear", "count": 2048}
+      ]},
+      {"level": 4, "requirements": [
+        {"item": "minecraft:wheat", "count": 1048576},
+        {"item": "minecraft:gold_ingot", "count": 262144},
+        {"item": "minecraft:ghast_tear", "count": 32768},
+        {"item": "minecraft:echo_shard", "count": 256}
+      ]},
+      {"level": 5, "requirements": [
+        {"item": "minecraft:wheat", "count": 33554432},
+        {"item": "minecraft:gold_ingot", "count": 8388608},
+        {"item": "minecraft:ghast_tear", "count": 1048576},
+        {"item": "minecraft:chorus_fruit", "count": 1048576}
+      ]}
+    ]
+  }
+}

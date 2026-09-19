@@ -1,6 +1,7 @@
 package com.arsenalgraft.combat;
 
 import com.arsenalgraft.rule.RuleDamageChain;
+import com.arsenalgraft.mixin.LivingEntityAccessor;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
@@ -40,6 +41,20 @@ public final class RuleDamageDealer {
     public static boolean deal(@Nullable Entity attacker, @Nonnull LivingEntity target,
                                @Nonnull ResourceKey<DamageType> type, float amount) {
         return deal(attacker, target, type, amount, null);
+    }
+
+    /** 使用自身冷却的独立兵器保留目标原有的近战免伤窗口，受击动画仍正常播放。 */
+    public static boolean dealWithOwnCooldown(@Nullable Entity attacker, @Nonnull LivingEntity target,
+                                              @Nonnull ResourceKey<DamageType> type, float amount) {
+        int immunity = target.invulnerableTime;
+        LivingEntityAccessor access = (LivingEntityAccessor) target;
+        float lastHurt = access.arsenalgraft$getLastHurt();
+        try {
+            return deal(attacker, target, type, amount);
+        } finally {
+            target.invulnerableTime = immunity;
+            access.arsenalgraft$setLastHurt(lastHurt);
+        }
     }
 
     /**

@@ -9,9 +9,14 @@ import com.arsenalgraft.rift.conquest.ConquestRuntime;
 import com.arsenalgraft.rift.conquest.ConquestSavedData;
 import com.arsenalgraft.rift.conquest.CoreLayout;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
 
+import java.util.Comparator;
 import java.util.List;
 
 import static com.arsenalgraft.client.ConquestSurvivalAutoShot.*;
@@ -20,9 +25,11 @@ import static com.arsenalgraft.client.ConquestSurvivalAutoShot.*;
 final class ConquestSurvivalProgression {
     private static final String PREFIX = "conquestSurvivalShot";
     private static final ConquestPlayerPilot FIGHTER = new ConquestPlayerPilot();
+    private static final ConquestSurvivalPilot EVACUATION = new ConquestSurvivalPilot();
     private static volatile CoreLayout layout;
     private static volatile ConquestBattle battle;
-    private static boolean guidanceChecked, suppliesPrepared;
+    private static volatile ConquestSurvivalPilot.Plan escape;
+    private static boolean guidanceChecked, suppliesPrepared, growthEvacuated, growthResumeChecked;
     private static long firstIron;
 
     private ConquestSurvivalProgression() {}
@@ -40,7 +47,10 @@ final class ConquestSurvivalProgression {
             guidanceChecked = true;
         }
         if (battle != null && !battle.done()) FIGHTER.play(mc, layout, battle.fronts()[0], battle.prelude());
-        else ConquestPlayerPilot.release(mc);
+        else {
+            if (escape != null) { EVACUATION.accept(escape); escape = null; }
+            EVACUATION.tick(mc);
+        }
     }
 
     /**
@@ -95,21 +105,71 @@ final class ConquestSurvivalProgression {
                 require(battle.stage() == 2, "正常发起 S2，无注入资格");
             }
             case 35 -> {
-                require(battle != null, "自然 S2 挑战记录存在");
-                if (!battle.done()) return "WAIT";
-                require(battle.won(), battle.result());
-                require(dimension.stage() == 2 && available(player, "iron_ingot") >= firstIron + 5120,
-                        "S2 解锁且二十分钟铁锭首胜奖励完整到账");
+                if (battle == null) {
+                    require(Integer.getInteger("arsenalgraft.conquestSurvivalResumePhase", 0) == 35
+                                    && dimension.stage() == 2 && dimension.qualified(player.getUUID()),
+                            "只允许从原样保存的自然 S2 获胜存档继续成长撤离");
+                    if (!growthResumeChecked) {
+                        AutoShotSupport.check(PREFIX, "growth_resume_scope", true,
+                                "S2 战斗结果来自此前已保存的成功击杀与征服日志；本轮仅验证撤离和成长完成");
+                        growthResumeChecked = true;
+                    }
+                } else {
+                    if (!battle.done()) return "WAIT";
+                    require(battle.won(), battle.result());
+                    require(dimension.stage() == 2 && available(player, "iron_ingot") >= firstIron + 5120,
+                            "S2 解锁且二十分钟铁锭首胜奖励完整到账");
+                }
                 var core = ConquestRuntime.core(player);
-                if (!core.ready()) return "WAIT";
+                if (!core.ready()) {
+                    evacuate(player, core.requested());
+                    return "WAIT";
+                }
+                require(growthEvacuated && player.isAlive(), "胜利后正常步行撤离侵占范围并活过核心成长");
                 require(core.layout().stage() == 2, "首胜后原核心自然展开到 S2");
-                AutoShotSupport.check(PREFIX, "natural_s2_victory", battle.elapsed() <= battle.budget().limitTicks() * 0.8,
+                if (battle != null) AutoShotSupport.check(PREFIX, "natural_s2_victory", battle.elapsed() <= battle.budget().limitTicks() * 0.8,
                         "耗时 " + battle.elapsed() + " tick，时限 " + battle.budget().limitTicks()
                                 + " tick，核心 " + battle.integrity() + "；没有新增构筑或注入原料");
             }
             default -> { return "未定义自然阶段 " + phase; }
         }
         return null;
+    }
+
+    /** 按预告步行到最近的可达边界外，保留玩家实际库存、生命与世界状态。 */
+    private static void evacuate(ServerPlayer player, CoreLayout growing) {
+        if (!growing.bounds().inflate(3).intersects(player.getBoundingBox())) {
+            if (!growthEvacuated) {
+                growthEvacuated = true;
+                AutoShotSupport.check(PREFIX, "natural_growth_evacuation", true,
+                        "S2 首胜后按侵占预告正常撤离，位置 " + player.blockPosition());
+                Minecraft.getInstance().execute(() -> AutoShotSupport.grab(Minecraft.getInstance(), PREFIX,
+                        "natural_growth_evacuation"));
+            }
+            return;
+        }
+        if (!EVACUATION.idle() || escape != null) return;
+        int distance = growing.width() / 2 + 8;
+        var exits = List.of(Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST).stream()
+                .map(side -> growing.center().relative(side, distance))
+                .sorted(Comparator.comparingDouble(pos -> player.distanceToSqr(Vec3.atCenterOf(pos)))).toList();
+        for (BlockPos candidate : exits) {
+            BlockPos exit = new BlockPos(candidate.getX(), player.serverLevel().getHeight(
+                    Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, candidate.getX(), candidate.getZ()), candidate.getZ());
+            var path = ConquestSurvivalPilot.path(player.serverLevel(), player.blockPosition(), exit, false);
+            if (path != null) { escape = new ConquestSurvivalPilot.Plan(path, null); return; }
+        }
+        if (inventory(player, Items.COBBLESTONE) < 16) {
+            action("WITHDRAW", "minecraft:cobblestone", 16 - inventory(player, Items.COBBLESTONE));
+            return;
+        }
+        for (BlockPos candidate : exits) {
+            BlockPos exit = new BlockPos(candidate.getX(), player.serverLevel().getHeight(
+                    Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, candidate.getX(), candidate.getZ()), candidate.getZ());
+            var path = ConquestSurvivalPilot.path(player.serverLevel(), player.blockPosition(), exit, false, true);
+            if (path != null) { escape = new ConquestSurvivalPilot.Plan(path, null, true); return; }
+        }
+        throw new IllegalStateException("核心成长前没有找到可步行或搭阶撤离的路线");
     }
 
     private static void require(boolean passed, String detail) {

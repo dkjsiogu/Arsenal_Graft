@@ -16,6 +16,9 @@ final class FirstPersonArmBuffer implements MultiBufferSource {
 
     @Override
     public VertexConsumer getBuffer(RenderType type) {
+        if (type == RenderType.entitySolid(RangedWeaponLayer.TEXTURE)) {
+            return delegate.getBuffer(RenderType.entityTranslucentCull(RangedWeaponLayer.TEXTURE));
+        }
         if (type == RenderType.entitySolid(MechanicalArmCuboidRenderer.METAL_TEXTURE)) {
             // 长条金属件由整块的中心距离控制透明度，避免逐顶点插值产生三角形拖影。
             return delegate.getBuffer(RenderType.entityTranslucentCull(MechanicalArmCuboidRenderer.METAL_TEXTURE));
@@ -29,8 +32,16 @@ final class FirstPersonArmBuffer implements MultiBufferSource {
 
     /** 世界阶段顶点已经以相机为原点；0.9 格以内隐去，1.6 格以外完全保留。 */
     static float visibility(float x, float y, float z) {
+        return visibility(x, y, z, 0.9F, 1.6F);
+    }
+
+    static float weaponVisibility(float x, float y, float z) {
+        return visibility(x, y, z, 0.62F, 0.98F);
+    }
+
+    private static float visibility(float x, float y, float z, float near, float far) {
         float distanceSquared = x * x + y * y + z * z;
-        float t = Mth.clamp((distanceSquared - 0.9F * 0.9F) / (1.6F * 1.6F - 0.9F * 0.9F), 0, 1);
+        float t = Mth.clamp((distanceSquared - near * near) / (far * far - near * near), 0, 1);
         return t * t * (3 - 2 * t);
     }
 

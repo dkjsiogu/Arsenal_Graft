@@ -230,7 +230,7 @@ final class ConquestSpatialAudit {
         int stage = example < 9 ? new int[]{1, 3, 6}[example % 3] : 6;
         ConquestRuntime.selectSeed(player, seed); ConquestRuntime.preview(player, route);
         view = new CoreLayout(CoreLayout.align(seed), route, stage, example >= 9, 0);
-        ConquestRuntime.core(player).preview(view, seed); ConquestRuntime.build(player);
+        ConquestRuntime.core(player).preview(view, seed); ConquestConstructionFixture.build(player);
         photo = 0; return null;
     }
 

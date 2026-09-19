@@ -1,0 +1,51 @@
+{
+  "slotType": "BACK",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {"item": "minecraft:iron_ingot", "count": 128},
+    {"item": "minecraft:gunpowder", "count": 64},
+    {"item": "minecraft:redstone", "count": 64},
+    {"item": "minecraft:paper", "count": 128}
+  ],
+  "body": {
+    "route": "mechanical", "stage": "mid", "role": "actuator",
+    "resources": {"structural_load": 2, "neural_capacity": 2},
+    "listens": ["steam_charge", "target_lock", "cooling"],
+    "outputs": ["attack_request", "heat"]
+  },
+  "components": [
+    {"type": "ranged_weapon", "kind": "missile", "chargeTicks": 24, "intervalTicks": 120,
+      "range": 48, "damage": 80, "powerCost": 6, "heat": 12}
+  ],
+  "tags": ["mechanical", "kinetic", "ranged", "steam"],
+  "levelable": {
+    "maxLevel": 5, "growth": 7,
+    "upgrades": [
+      {"level": 2, "requirements": [
+        {"item": "minecraft:iron_ingot", "count": 8192},
+        {"item": "minecraft:gunpowder", "count": 4096},
+        {"item": "minecraft:redstone", "count": 4096},
+        {"item": "minecraft:blaze_rod", "count": 1024}
+      ]},
+      {"level": 3, "requirements": [
+        {"item": "minecraft:iron_ingot", "count": 65536},
+        {"item": "minecraft:gunpowder", "count": 32768},
+        {"item": "minecraft:blaze_rod", "count": 16384},
+        {"item": "minecraft:netherite_scrap", "count": 512}
+      ]},
+      {"level": 4, "requirements": [
+        {"item": "minecraft:iron_ingot", "count": 1048576},
+        {"item": "minecraft:gunpowder", "count": 524288},
+        {"item": "minecraft:netherite_scrap", "count": 4096},
+        {"item": "minecraft:echo_shard", "count": 256}
+      ]},
+      {"level": 5, "requirements": [
+        {"item": "minecraft:iron_ingot", "count": 33554432},
+        {"item": "minecraft:gunpowder", "count": 8388608},
+        {"item": "minecraft:netherite_scrap", "count": 131072},
+        {"item": "minecraft:shulker_shell", "count": 32768}
+      ]}
+    ]
+  }
+}

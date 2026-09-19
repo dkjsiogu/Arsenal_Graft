@@ -1,6 +1,8 @@
 package com.arsenalgraft.component;
 
 import com.arsenalgraft.component.impl.VoidAspectComponent;
+import com.arsenalgraft.component.impl.ArcaneArtComponent;
+import com.google.gson.JsonParser;
 import net.minecraft.nbt.CompoundTag;
 import org.junit.jupiter.api.Test;
 
@@ -42,6 +44,25 @@ class VoidAspectComponentTest {
         assertEquals(5, restored.getActiveSpellIndex());
         assertEquals(5, restored.getSpellIndexForSlot(2));
         assertEquals(0, restored.getSpellIndexForSlot(1));
+
+        for (var kind : ArcaneArtComponent.Kind.values()) {
+            var art = new ArcaneArtComponent();
+            art.deserializeFromJson(JsonParser.parseString("{\"kind\":\"" + kind.name()
+                    + "\",\"damage\":80,\"mana\":45,\"recovery\":100}").getAsJsonObject());
+            art.spend(47);
+            var resumed = new ArcaneArtComponent();
+            resumed.deserializeNBT(null, art.serializeNBT(null));
+            assertEquals(kind, resumed.kind());
+            assertEquals(47, resumed.cooldown());
+            assertEquals(80, resumed.damage());
+            assertEquals(45, resumed.mana());
+            var manufactured = (ArcaneArtComponent) art.copy();
+            assertEquals(0, manufactured.cooldown());
+            assertEquals(100, manufactured.recovery());
+            assertTrue(manufactured.ready());
+            resumed.syncCooldown(-10);
+            assertTrue(resumed.ready());
+        }
     }
 
     @Test

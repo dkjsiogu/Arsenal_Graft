@@ -32,6 +32,22 @@ public final class ArsenalEntityTypes {
             registerType(BodyHostEntitySpec.MECHANICAL_AUTOMATON);
     public static final DeferredHolder<EntityType<?>, EntityType<BodyHostEntity>> FLESH_GOLEM =
             registerType(BodyHostEntitySpec.FLESH_GOLEM);
+    public static final DeferredHolder<EntityType<?>, EntityType<GuidedMissileEntity>> GUIDED_MISSILE =
+            ENTITY_TYPES.register("guided_missile", () -> EntityType.Builder
+                    .<GuidedMissileEntity>of(GuidedMissileEntity::new, MobCategory.MISC).sized(0.25f, 0.25f)
+                    .clientTrackingRange(8).updateInterval(1).noSave().build("arsenalgraft:guided_missile"));
+    public static final DeferredHolder<EntityType<?>, EntityType<ArcaneSpellEntity>> ARCANE_SPELL =
+            ENTITY_TYPES.register("arcane_spell", () -> EntityType.Builder
+                    .<ArcaneSpellEntity>of(ArcaneSpellEntity::new, MobCategory.MISC).sized(0.2f, 0.2f)
+                    .clientTrackingRange(12).updateInterval(1).noSave().build("arsenalgraft:arcane_spell"));
+    public static final DeferredHolder<EntityType<?>, EntityType<ArcaneIncarnationEntity>> ARCANE_INCARNATION =
+            ENTITY_TYPES.register("arcane_incarnation", () -> EntityType.Builder
+                    .<ArcaneIncarnationEntity>of(ArcaneIncarnationEntity::new, MobCategory.MISC).sized(0.6f, 1.8f)
+                    .clientTrackingRange(10).updateInterval(2).noSave().build("arsenalgraft:arcane_incarnation"));
+    public static final DeferredHolder<EntityType<?>, EntityType<RealmGateEntity>> REALM_GATE =
+            ENTITY_TYPES.register("realm_gate", () -> EntityType.Builder
+                    .<RealmGateEntity>of(RealmGateEntity::new, MobCategory.MISC).sized(5.6f, 5.6f)
+                    .clientTrackingRange(8).updateInterval(4).noSave().build("arsenalgraft:realm_gate"));
 
     public static final DeferredHolder<Item, SpawnEggItem> MAGIC_GOLEM_SPAWN_EGG =
             registerSpawnEgg(BodyHostEntitySpec.MAGIC_GOLEM, MAGIC_GOLEM);
@@ -58,6 +74,7 @@ public final class ArsenalEntityTypes {
     }
 
     public static void registerAttributes(EntityAttributeCreationEvent event) {
+        event.put(ARCANE_INCARNATION.get(), ArcaneIncarnationEntity.createAttributes().build());
         for (BodyHostEntitySpec spec : BodyHostEntitySpec.values()) {
             event.put(type(spec).get(), BodyHostEntity.createAttributes(spec).build());
         }

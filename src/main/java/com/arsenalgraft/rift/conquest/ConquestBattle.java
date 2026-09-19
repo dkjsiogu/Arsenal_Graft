@@ -38,6 +38,7 @@ public final class ConquestBattle {
     private final Set<Entity> projectiles = new LinkedHashSet<>();
     private final Set<ChunkPos> tickets = new LinkedHashSet<>();
     private final ConquestCombat.Budget budget;
+    private final ConquestDimensions.Profile profile;
     private int elapsed;
     private int wave;
     private int spawned;
@@ -53,6 +54,7 @@ public final class ConquestBattle {
         this.level = level;
         this.party = List.copyOf(party);
         budget = ConquestCombat.budget(stage);
+        profile = ConquestSavedData.get(level.getServer()).dimension(core.dimension()).profile();
         announceFront();
     }
 
@@ -70,6 +72,7 @@ public final class ConquestBattle {
     public boolean won() { return won; }
     public String result() { return result; }
     public ConquestCombat.Budget budget() { return budget; }
+    public double difficulty() { return profile == null ? 1 : profile.difficulty(); }
     public Set<UUID> unitIds() { return Set.copyOf(units.keySet()); }
 
     public List<ServerPlayer> participants() {
@@ -178,7 +181,7 @@ public final class ConquestBattle {
         mob.setPersistenceRequired();
         mob.setCanPickUpLoot(false);
         double health = (wave == 3 ? budget.bossHealth() : budget.addHealth())
-                * ConquestCombat.difficulty(core.dimension()) * ConquestCombat.partyHealth(party.size());
+                * difficulty() * ConquestCombat.partyHealth(party.size());
         mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
         mob.setHealth((float) health);
         if (mob.getAttribute(Attributes.ARMOR) != null) mob.getAttribute(Attributes.ARMOR).setBaseValue(0);
@@ -196,11 +199,8 @@ public final class ConquestBattle {
     }
 
     private List<EntityType<?>> nativePool() {
-        List<EntityType<?>> candidates = switch (core.dimension().toString()) {
-            case "minecraft:the_nether" -> List.of(EntityType.WITHER_SKELETON, EntityType.BLAZE, EntityType.ZOMBIFIED_PIGLIN);
-            case "minecraft:the_end" -> List.of(EntityType.ENDERMAN, EntityType.ENDERMITE);
-            default -> List.of(EntityType.ZOMBIE, EntityType.SKELETON, EntityType.HUSK);
-        };
+        List<EntityType<?>> candidates = profile == null ? List.of() : profile.enemies().stream()
+                .filter(BuiltInRegistries.ENTITY_TYPE::containsKey).map(BuiltInRegistries.ENTITY_TYPE::get).toList();
         DimensionConquest dimension = ConquestSavedData.get(level.getServer()).dimension(core.dimension());
         return candidates.stream().filter(type -> dimension.lossRecords().values().stream().noneMatch(record -> {
             var entities = record.getList("Entities", net.minecraft.nbt.Tag.TAG_STRING);

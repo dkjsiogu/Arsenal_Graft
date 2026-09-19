@@ -1,0 +1,51 @@
+{
+  "slotType": "CHEST",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    { "item": "minecraft:leather", "count": 8 },
+    { "item": "minecraft:wheat", "count": 8 }
+  ],
+  "body": {
+    "route": "flesh",
+    "stage": "early",
+    "role": "support",
+    "resources": { "metabolic_load": 2 },
+    "listens": ["incoming_attack", "incoming_projectile"]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:max_health": { "amount": 2.0, "operation": "MULTIPLY_TOTAL" },
+        "minecraft:armor": { "amount": 4, "operation": "ADDITION" }
+      }
+    }
+  ],
+  "tags": ["flesh", "defensive", "vitality"],
+  "rules": [
+    {
+      "when": { "damage": "taken" },
+      "if": { "not": { "damage_type": "#minecraft:bypasses_armor" } },
+      "then": [
+        {
+          "scale_damage": {
+            "clamp": {
+              "value": { "sub": [1, { "mul": [{ "self": "armor" }, 0.006] }] },
+              "min": 0.7,
+              "max": 1
+            }
+          }
+        },
+        {
+          "attribute": {
+            "id": "minecraft:armor",
+            "amount": 8,
+            "operation": "add_value",
+            "durationTicks": 80
+          }
+        }
+      ]
+    }
+  ]
+}

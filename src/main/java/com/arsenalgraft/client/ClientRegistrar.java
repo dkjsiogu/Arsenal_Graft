@@ -27,6 +27,7 @@ public final class ClientRegistrar {
 
     private static void registerScreens(RegisterMenuScreensEvent event) {
         event.register(ArsenalGraft.MODIFICATION_COMPONENT_MENU.get(), ModificationComponentScreen::new);
+        event.register(ArsenalGraft.EQUIPMENT_GRAFT_MENU.get(), com.arsenalgraft.client.gui.EquipmentGraftScreen::new);
     }
 
     /**

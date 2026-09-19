@@ -1,0 +1,12 @@
+{
+  "dimension": "minecraft:overworld",
+  "name_key": "realm.arsenalgraft.source.overworld",
+  "manifestation": true,
+  "difficulty": 1.0,
+  "enemies": ["minecraft:zombie", "minecraft:skeleton", "minecraft:husk"],
+  "seed_cost": {
+    "minecraft:copper_ingot": 256,
+    "minecraft:iron_ingot": 128,
+    "minecraft:redstone": 64
+  }
+}

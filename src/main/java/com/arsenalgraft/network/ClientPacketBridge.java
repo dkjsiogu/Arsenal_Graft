@@ -24,6 +24,13 @@ public final class ClientPacketBridge {
         invoke("handleConquest", SyncConquestPacket.class, packet);
     }
 
+    public static void handleRealmDimensions(SyncRealmDimensionsPacket packet) {
+        invoke("handleRealmDimensions", SyncRealmDimensionsPacket.class, packet);
+    }
+    public static void handleRealmState(RealmStatePacket packet) {
+        invoke("handleRealmState", RealmStatePacket.class, packet);
+    }
+
     public static void handleSyncTrackedModificationData(SyncTrackedModificationDataPacket packet) {
         invoke("handleSyncTrackedModificationData", SyncTrackedModificationDataPacket.class, packet);
     }
@@ -34,6 +41,18 @@ public final class ClientPacketBridge {
 
     public static void handleWeaponSwing(WeaponSwingPacket packet) {
         invoke("handleWeaponSwing", WeaponSwingPacket.class, packet);
+    }
+
+    public static void handleRangedWeapon(RangedWeaponStatePacket packet) {
+        invoke("handleRangedWeapon", RangedWeaponStatePacket.class, packet);
+    }
+
+    public static void handleGeneticState(GeneticStatePacket packet) {
+        invoke("handleGeneticState", GeneticStatePacket.class, packet);
+    }
+
+    public static void handleArcaneState(ArcaneStatePacket packet) {
+        invoke("handleArcaneState", ArcaneStatePacket.class, packet);
     }
 
     public static void handleVoidAspectTargets(SyncVoidAspectTargetsPacket packet) {

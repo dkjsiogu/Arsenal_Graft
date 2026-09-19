@@ -35,14 +35,19 @@ public final class ConquestRuntime {
     private static final Map<UUID, BlockPos> SELECTED_SEEDS = new HashMap<>();
     private static final Map<UUID, UUID> SELECTED_CORES = new HashMap<>();
     private static final Map<UUID, Travel> TRAVEL = new HashMap<>();
+    private static final Map<UUID, SourceSent> SOURCES_SENT = new HashMap<>();
+    private record SourceSent(net.minecraft.server.network.ServerGamePacketListenerImpl connection,
+                              ConquestDimensions.Profile profile, net.minecraft.resources.ResourceLocation dimension) {}
     private static final TicketType<UUID> TRAVEL_TICKET = TicketType.create("arsenalgraft_core_travel", UUID::compareTo, 60);
 
     private ConquestRuntime() {}
+    public static void invalidateSources(UUID player) { SOURCES_SENT.remove(player); }
 
     public static void tick(MinecraftServer server) {
         ConquestSavedData data = ConquestSavedData.get(server);
         data.tick(server.getPlayerList().getPlayers().stream().map(ServerPlayer::getUUID).collect(Collectors.toSet()));
         ConquestPvP.tick(server);
+        CoreBuildConfirmation.tick(server);
         CoreBuilder.tick(server, data);
         List.copyOf(BATTLES.values()).forEach(ConquestBattle::tick);
         tickTravel(server, data.clock());
@@ -58,12 +63,26 @@ public final class ConquestRuntime {
         SELECTED_CORES.clear();
         TRAVEL.values().forEach(Travel::release);
         TRAVEL.clear();
+        SOURCES_SENT.clear();
         CoreBuilder.reset();
+        CoreBuildConfirmation.reset();
         ConquestSacrifices.stop();
     }
 
     public static ConquestBattle battle(UUID player) {
         return BATTLES.values().stream().filter(battle -> battle.party().contains(player) && !battle.done()).findFirst().orElse(null);
+    }
+
+    /** 施工、战斗与尚未抵达的交通都必须完成后才能关闭世界。 */
+    public static boolean keepsDimensionActive(ServerLevel level) {
+        var dimension = level.dimension().location();
+        return BATTLES.values().stream().anyMatch(battle -> !battle.done() && battle.core().dimension().equals(dimension))
+                || TRAVEL.values().stream().anyMatch(travel -> travel.level() == level)
+                || ConquestSavedData.get(level.getServer()).cores().stream().anyMatch(core -> core.dimension().equals(dimension)
+                && switch (core.status()) {
+                    case CHECKING, WARNING, REMOVING, CLEARING, BUILDING -> true;
+                    default -> false;
+                });
     }
 
     public static ConquestBattle battleForUnit(UUID unit) {
@@ -91,6 +110,7 @@ public final class ConquestRuntime {
     }
 
     public static void selectCore(ServerPlayer player, BlockPos pos) {
+        CoreBuildConfirmation.cancel(player.getUUID());
         ConquestSavedData.get(player.server).cores().stream().filter(core -> core.dimension().equals(
                 player.level().dimension().location()) && core.placed.containsKey(pos.asLong()))
                 .findFirst().ifPresent(core -> SELECTED_CORES.put(player.getUUID(), core.id()));
@@ -98,6 +118,7 @@ public final class ConquestRuntime {
     }
 
     public static void selectSeed(ServerPlayer player, BlockPos pos) {
+        CoreBuildConfirmation.cancel(player.getUUID());
         if (player.serverLevel().getBlockState(pos).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) {
             SELECTED_SEEDS.put(player.getUUID(), pos.immutable());
             SELECTED_CORES.remove(player.getUUID());
@@ -118,13 +139,24 @@ public final class ConquestRuntime {
 
     public static void preview(ServerPlayer player, RiftRitualRoute route) {
         if (battle(player.getUUID()) != null) { tell(player, "挑战进行中，结束后可重塑或迁址"); return; }
+        CoreBuildConfirmation.cancel(player.getUUID());
         BlockPos seed = seed(player);
         if (seed == null) { tell(player, "先放置种核，再右键选址"); return; }
         ConquestSavedData data = ConquestSavedData.get(player.server);
         var dimension = player.level().dimension().location();
+        var realm = com.arsenalgraft.realm.RealmSavedData.get(player.server).get(dimension);
+        if (realm != null && !realm.mayBuild(player.getUUID())) {
+            tell(player, "需要此世界的建设权限才能建造征服核心"); return;
+        }
+        if (realm != null && realm.kind() == com.arsenalgraft.realm.RealmRecord.Kind.HOME) {
+            tell(player, "家园用于世界改造与建设；请在开拓世界展开征服核心"); return;
+        }
+        if (data.dimension(dimension).profile() == null) {
+            tell(player, "此维度尚未配置征服目录"); return;
+        }
         int stage = Math.max(1, data.dimension(dimension).stage());
         CoreLayout layout = new CoreLayout(CoreLayout.align(seed), route, stage,
-                player.level().dimension().equals(net.minecraft.world.level.Level.NETHER), 0);
+                player.level().dimensionType().hasCeiling(), 0);
         CoreRecord core = data.core(player.getUUID(), dimension);
         if (core == null) {
             core = new CoreRecord(player.getUUID(), dimension, seed, layout);
@@ -141,6 +173,7 @@ public final class ConquestRuntime {
     public static void adjustPreview(ServerPlayer player, int height, boolean rotate) {
         CoreRecord core = owned(player);
         if (core == null || battle(player.getUUID()) != null) return;
+        CoreBuildConfirmation.cancel(player.getUUID());
         CoreLayout old = core.requested();
         core.preview(new CoreLayout(old.center().offset(0, height, 0), old.route(), old.stage(), old.lowCeiling(),
                 old.rotation() + (rotate ? 1 : 0)), core.seed());
@@ -149,19 +182,21 @@ public final class ConquestRuntime {
         sync(player);
     }
 
-    public static void build(ServerPlayer player) {
+    public static void build(ServerPlayer player, UUID coreId, UUID press) {
         CoreRecord core = owned(player);
-        if (core == null || battle(player.getUUID()) != null) return;
+        if (core == null || !CoreBuildConfirmation.consume(player, core, coreId, press)) return;
         CoreBuilder.restart(core);
+        core.approveDestruction();
         core.begin();
         ConquestSavedData.get(player.server).setDirty();
-        tell(player, "正在检查完整占用空间；确认无阻挡后自动展开，首胜奖励不会用于施工");
+        tell(player, "已确认终局毁灭范围。选址检查后将有 20 秒撤离预告；请勿在核心旁安家");
         sync(player);
     }
 
     public static void dismantle(ServerPlayer player) {
         CoreRecord core = owned(player);
         if (core == null || battle(player.getUUID()) != null) return;
+        CoreBuildConfirmation.cancel(player.getUUID());
         CoreBuilder.restart(core);
         core.dismantle();
         ConquestSavedData.get(player.server).setDirty();
@@ -272,6 +307,14 @@ public final class ConquestRuntime {
         snapshot.putInt("CleanupChunks", WorldLossRuntime.queuedChunks());
         snapshot.putString("World", player.server.getWorldData().getLevelName());
         snapshot.putString("Dimension", player.level().dimension().location().toString());
+        DimensionConquest current = data.dimension(player.level().dimension().location());
+        snapshot.putString("DimensionSource", current.source().toString());
+        SourceSent sent = new SourceSent(player.connection, current.profile(), current.dimension());
+        if (!sent.equals(SOURCES_SENT.put(player.getUUID(), sent))) {
+            ListTag sources = new ListTag();
+            current.sources().forEach(source -> sources.add(source.save()));
+            snapshot.put("Sources", sources);
+        }
         CompoundTag stock = new CompoundTag();
         data.account(player.getUUID()).balances().forEach((id, balance) -> stock.putLong(id.toString(), balance.whole()));
         snapshot.put("Stock", stock);
@@ -298,13 +341,17 @@ public final class ConquestRuntime {
         snapshot.put("UpgradeOffers", offers);
         snapshot.put("Sacrifices", ConquestSacrifices.snapshot(player));
         ListTag dimensions = new ListTag();
-        data.dimensions().forEach(dimension -> dimensions.add(dimension.save()));
+        var activeDimensions = player.server.levelKeys().stream().map(ResourceKey::location).collect(Collectors.toSet());
+        data.dimensions().stream().filter(dimension -> activeDimensions.contains(dimension.dimension()))
+                .forEach(dimension -> dimensions.add(dimension.snapshot()));
         snapshot.put("Dimensions", dimensions);
         CoreRecord core = core(player);
         if (core != null) snapshot.put("Core", core.save(false));
         ListTag nearby = new ListTag();
         data.cores().stream().filter(other -> other.dimension().equals(player.level().dimension().location())
-                && other.placedCount() > 0 && other.layout().center().distSqr(player.blockPosition()) < 512 * 512)
+                && (other.placedCount() > 0 || CoreBuilder.working(other.status()))
+                && (other.layout().center().distSqr(player.blockPosition()) < 512 * 512
+                    || other.requested().center().distSqr(player.blockPosition()) < 512 * 512))
                 .limit(12).forEach(other -> nearby.add(other.save(false)));
         snapshot.put("NearbyCores", nearby);
         ConquestBattle battle = battle(player.getUUID());

@@ -69,12 +69,14 @@ public class WorkshopPanel extends ArsenalPanel {
         uninstallBtn = screen.addWidget(ArsenalButton.of(rightX + (btnW + 4) * 2, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.uninstall"), b -> uninstallSelected(),
                 ArsenalScreenStyle.DANGER));
-        manufactureBtn = screen.addWidget(ArsenalButton.of(x, screen.footerY(), 76, 18,
+        manufactureBtn = screen.addWidget(ArsenalButton.of(x, screen.footerY(), 68, 18,
                 Component.literal("制造新件"), b -> review(false)));
-        upgradeBtn = screen.addWidget(ArsenalButton.of(x + 80, screen.footerY(), 72, 18,
+        upgradeBtn = screen.addWidget(ArsenalButton.of(x + 72, screen.footerY(), 64, 18,
                 Component.literal("升级此件"), b -> review(true)));
-        instanceBtn = screen.addWidget(ArsenalButton.of(x + 156, screen.footerY(), 76, 18,
+        instanceBtn = screen.addWidget(ArsenalButton.of(x + 140, screen.footerY(), 68, 18,
                 Component.literal("切换已有件"), b -> cycleInstance()));
+        screen.addWidget(ArsenalButton.of(x + 212, screen.footerY(), 76, 18,
+                Component.literal("装备改造"), b -> PacketDistributor.sendToServer(new com.arsenalgraft.network.OpenEquipmentGraftPacket())));
         updateButtons();
     }
 

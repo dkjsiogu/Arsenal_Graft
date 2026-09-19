@@ -166,6 +166,8 @@ final class BuiltinEffects {
         // 蓝空了就真的裸奔,这是它与"无条件减伤"的根本区别。
         RuleRegistries.registerEffect("mana_shield", (arg, frame) -> {
             JsonObject json = RuleParser.expectObject(arg, frame);
+            String resource = json.has("resource") ? json.get("resource").getAsString() : "mana";
+            if (!resource.equals("mana") && !resource.equals("arcane_energy")) throw frame.fail("未知护盾资源: " + resource);
             RuleValue absorbPerMana = RuleParser.requireValue(json, "absorb_per_mana", frame);
             RuleValue maxAbsorbRatio = RuleParser.requireValue(json, "max_absorb_ratio", frame);
             return context -> {
@@ -183,7 +185,9 @@ final class BuiltinEffects {
                 // 想挡的量 → 换算成需要的法力 → 实际只能扣到多少 → 按实扣量折回吸收量。
                 double wantedAbsorb = incoming * ratio;
                 float neededMana = (float) (wantedAbsorb / rate);
-                float spent = com.arsenalgraft.integration.spell.ManaAccess.consume(entity, neededMana);
+                double spent = resource.equals("arcane_energy")
+                        ? com.arsenalgraft.energy.ArcaneEnergy.consume(entity, neededMana)
+                        : com.arsenalgraft.integration.spell.ManaAccess.consume(entity, neededMana);
                 if (spent <= 0.0F) {
                     return;
                 }

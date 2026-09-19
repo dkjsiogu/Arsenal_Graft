@@ -1,8 +1,11 @@
 package com.arsenalgraft.resources;
 
+import com.arsenalgraft.api.GraftTier;
+import com.arsenalgraft.body.BodyStage;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -41,6 +44,16 @@ class SurvivalProgressionDataTest {
         JsonObject unlock = readJson(DATA.resolve("advancement/recipes/misc/graft.json"));
         assertTrue(unlock.getAsJsonObject("criteria").has("has_coal"), "recipe book must unlock at the same early milestone");
         assertFalse(items.contains("minecraft:echo_shard"), "first graft chip must not require ancient-city loot");
+        for (String name : List.of("cataclysm_conduit", "gravitic_lattice", "arcane_incarnation")) {
+            JsonObject template = readJson(DATA.resolve("arsenal_modifications/" + name + ".json"));
+            BodyStage stage = BodyStage.valueOf(template.getAsJsonObject("body").get("stage").getAsString().toUpperCase(java.util.Locale.ROOT));
+            List<GraftTier> progression = List.of(GraftTier.BASIC, GraftTier.BASIC, GraftTier.RESONANT, GraftTier.AXIOM, GraftTier.AXIOM);
+            for (int level = 1; level <= progression.size(); level++) {
+                assertEquals(progression.get(level - 1), GraftTier.requiredFor(ResourceLocation.parse("arsenalgraft:" + name), stage, level),
+                        name + " 的自然回投及高阶芯片门槛");
+            }
+            assertEquals(GraftTier.requiredFor(stage), GraftTier.requiredFor(ResourceLocation.parse("other_mod:" + name), stage, 1));
+        }
     }
 
     @Test

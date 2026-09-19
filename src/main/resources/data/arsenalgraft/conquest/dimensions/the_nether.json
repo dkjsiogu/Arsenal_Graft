@@ -1,0 +1,12 @@
+{
+  "dimension": "minecraft:the_nether",
+  "name_key": "realm.arsenalgraft.source.the_nether",
+  "manifestation": true,
+  "difficulty": 1.5,
+  "enemies": ["minecraft:wither_skeleton", "minecraft:blaze", "minecraft:zombified_piglin"],
+  "seed_cost": {
+    "minecraft:copper_ingot": 512,
+    "minecraft:iron_ingot": 256,
+    "minecraft:redstone": 128
+  }
+}

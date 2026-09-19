@@ -26,7 +26,7 @@ class LanguageCoverageTest {
     private static final Path ROOT = Path.of(System.getProperty("arsenalgraft.projectDir", ""))
             .toAbsolutePath();
     private static final Pattern ARSENAL_KEY = Pattern.compile(
-            "\"((?:gui|message|slot_filter|skill|modification|item)\\.arsenalgraft\\.[^\"]+)\""
+            "\"((?:gui|message|slot_filter|skill|modification|item|realm)\\.arsenalgraft\\.[^\"]+)\""
     );
 
     @Test
@@ -40,6 +40,7 @@ class LanguageCoverageTest {
     @Test
     void javaReferencedTranslationKeysExistInBothLanguages() throws IOException {
         Set<String> usedKeys = javaReferencedKeys();
+        com.arsenalgraft.rift.conquest.ConquestDimensions.all().forEach(profile -> usedKeys.add(profile.nameKey()));
         Set<String> zh = languageKeys("zh_cn");
         Set<String> en = languageKeys("en_us");
 
@@ -107,7 +108,8 @@ class LanguageCoverageTest {
                 String source = Files.readString(file, StandardCharsets.UTF_8);
                 Matcher matcher = ARSENAL_KEY.matcher(source);
                 while (matcher.find()) {
-                    keys.add(matcher.group(1));
+                    String key = matcher.group(1);
+                    if (!key.endsWith(".")) keys.add(key);
                 }
             }
         }

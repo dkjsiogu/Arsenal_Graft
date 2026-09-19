@@ -48,6 +48,14 @@ class PacketCodecRoundTripTest {
     void voidAspectSelectionRoundTrip() {
         SelectVoidAspectSpellPacket original = new SelectVoidAspectSpellPacket(2, 5);
         assertEquals(original, roundTrip(original, SelectVoidAspectSpellPacket.STREAM_CODEC));
+        for (var action : ArcaneCommandPacket.Action.values()) {
+            var command = new ArcaneCommandPacket(action, "art:00000000-0000-0000-0000-000000000007");
+            assertEquals(command, roundTrip(command, ArcaneCommandPacket.STREAM_CODEC));
+        }
+        var recovery = new ArcaneStatePacket(ResourceLocation.parse("minecraft:the_nether"), List.of(
+                new ArcaneStatePacket.Recovery(new java.util.UUID(0, 7), 100),
+                new ArcaneStatePacket.Recovery(new java.util.UUID(0, 8), 0)));
+        assertEquals(recovery, roundTrip(recovery, ArcaneStatePacket.STREAM_CODEC));
     }
 
     @Test
@@ -97,6 +105,16 @@ class PacketCodecRoundTripTest {
         SyncRiftRitualStatePacket original = new SyncRiftRitualStatePacket(state);
 
         assertEquals(original, roundTrip(original, SyncRiftRitualStatePacket.STREAM_CODEC));
+        CompoundTag world = new CompoundTag();
+        world.putString("Dimension", "arsenalgraft:realm/00000000-0000-0000-0000-000000000003");
+        world.putInt("Page", 3); world.putBoolean("Returning", true);
+        var page = new RealmStatePacket(world);
+        assertEquals(page, roundTrip(page, RealmStatePacket.STREAM_CODEC));
+        for (var action : ConquestActionPacket.Action.values()) {
+            var request = new ConquestActionPacket(action, 5, new java.util.UUID(0, 3), "minecraft:the_nether",
+                    Long.MAX_VALUE, new java.util.UUID(0, 11));
+            assertEquals(request, roundTrip(request, ConquestActionPacket.STREAM_CODEC));
+        }
     }
 
     @Test

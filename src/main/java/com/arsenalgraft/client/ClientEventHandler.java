@@ -81,7 +81,6 @@ public class ClientEventHandler {
         SpellBridge.invalidateCaches();
         VoidAspectTargetingState.clear();
         ClientRiftRitualState.clear();
-        com.arsenalgraft.client.rift.ClientConquestState.clear();
         RiftRitualSoundscape.reset();
         VoidAspectLayer.invalidateCache();
         MechanicalArmInertia.clearAll();
@@ -96,6 +95,8 @@ public class ClientEventHandler {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             invalidateLocalCaches();
+            com.arsenalgraft.client.rift.ClientConquestState.clear();
+            ClientRealmState.clear();
             // 远程玩家改造快照随会话失效;不能放进 invalidateLocalCaches,
             // 那条路径在每次收到自己的同步包时也会走,会误清其他玩家的数据。
             RemotePlayerModifications.clear();
@@ -136,6 +137,7 @@ public class ClientEventHandler {
         com.arsenalgraft.client.guidance.GuidedObjectives.tick(mc.player);
         RiftRitualSoundscape.tick(mc);
         ManaShieldLayer.tick();
+        for (var art : com.arsenalgraft.magic.ArcaneArts.entries(mc.player)) art.art().tick(mc.player);
 
         if (mc.screen != null) {
             handleAttackReleaseOnly(mc);
@@ -150,17 +152,23 @@ public class ClientEventHandler {
 
         boolean voidAspectCastClicked = ArsenalKeyBindings.CAST_VOID_ASPECT.consumeClick()
                 | ArsenalKeyBindings.CAST_VOID_ASPECT_ALT.consumeClick();
+        if (voidAspectCastClicked && mc.player.isShiftKeyDown()) {
+            PacketDistributor.sendToServer(MagicTargetingPacket.createRelease());
+            lastCastDown = false;
+            mc.setScreen(new com.arsenalgraft.client.gui.ArcaneArtsScreen());
+            return;
+        }
         boolean magicTargetingHandled = handleMagicTargeting(mc, mc.player, voidAspectCastClicked);
         if (voidAspectCastClicked && !magicTargetingHandled) {
             PacketDistributor.sendToServer(new CastVoidAspectSpellPacket());
         }
 
         if (ArsenalKeyBindings.VOID_ASPECT_PREVIOUS.consumeClick()) {
-            PacketDistributor.sendToServer(new ChangeVoidAspectSpellPacket(-1, false));
+            PacketDistributor.sendToServer(new ChangeVoidAspectSpellPacket(-1, mc.player.isShiftKeyDown()));
         }
 
         if (ArsenalKeyBindings.VOID_ASPECT_NEXT.consumeClick()) {
-            PacketDistributor.sendToServer(new ChangeVoidAspectSpellPacket(1, false));
+            PacketDistributor.sendToServer(new ChangeVoidAspectSpellPacket(1, mc.player.isShiftKeyDown()));
         }
 
         if (ArsenalKeyBindings.COMBAT_MODE.consumeClick()) {
@@ -186,7 +194,11 @@ public class ClientEventHandler {
         }
 
         AutoAttackComponent autoAttack = getAutoAttackComponent(player);
+        boolean rangedWeapon = com.arsenalgraft.combat.RangedWeaponRuntime.hasWeapon(player);
         if (autoAttack == null || !autoAttack.isEnabled()) {
+            if (rangedWeapon && attackDown && (attackStarted || player.tickCount % 4 == 0)) {
+                PacketDistributor.sendToServer(AutoAttackPacket.create(pickAimTarget(player, 64), true, attackStarted, false));
+            }
             return;
         }
 
@@ -199,7 +211,7 @@ public class ClientEventHandler {
                 lastAutoAttackPacketTick
         );
 
-        if (shouldSend) {
+        if (shouldSend || rangedWeapon && attackDown && player.tickCount % 4 == 0) {
             if (autoAttack.getTriggerMode() == AutoAttackComponent.TriggerMode.AUTO) {
                 lastAutoAttackPacketTick = currentTick;
             }
@@ -225,7 +237,7 @@ public class ClientEventHandler {
         }
 
         MagicTargetingComponent targeting = getMagicTargetingComponent(player);
-        if (targeting == null || !targeting.isEnabled()) {
+        if (targeting == null || !targeting.isEnabled() || com.arsenalgraft.magic.ArcaneArts.nativeSelected(player)) {
             return false;
         }
 

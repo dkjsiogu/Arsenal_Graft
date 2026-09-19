@@ -54,6 +54,7 @@ public class ArsenalHudRenderer {
     private static int cachedActiveMods = 0;
     private static int cachedTotalMods = 0;
     private static List<ResourceLocation> cachedActiveIconIds = List.of();
+    private static com.arsenalgraft.magic.ArcaneArts.Choice cachedNativeArt;
     private static long lastCacheUpdate = -100;
     private static double cachedArcaneCurrent = -1;
     private static double cachedArcaneMax = 0;
@@ -69,6 +70,7 @@ public class ArsenalHudRenderer {
         cachedActiveMods = 0;
         cachedTotalMods = 0;
         cachedActiveIconIds = List.of();
+        cachedNativeArt = null;
         lastCacheUpdate = -100;
         cachedArcaneCurrent = -1;
         cachedArcaneMax = 0;
@@ -101,6 +103,8 @@ public class ArsenalHudRenderer {
             return;
         }
         renderHud(event.getGuiGraphics(), mc);
+        RangedWeaponClient.hud(event.getGuiGraphics(), mc);
+        GeneticClient.hud(event.getGuiGraphics(), mc);
         com.arsenalgraft.client.rift.ConquestVisuals.hud(event.getGuiGraphics(), mc);
         // 战斗浮字:格挡/蓄能重击/过热的关键时刻反馈。
         com.arsenalgraft.client.renderer.CombatFeedbackRenderer.render(event.getGuiGraphics());
@@ -126,6 +130,8 @@ public class ArsenalHudRenderer {
             }
         }
         cachedActiveIconIds = List.copyOf(iconIds);
+        var focus = com.arsenalgraft.magic.ArcaneArts.selected(player);
+        cachedNativeArt = focus != null && focus.entry() != null ? focus : null;
 
         cachedVoidAspect = new VoidAspectHudEntry(
                 null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
@@ -218,6 +224,15 @@ public class ArsenalHudRenderer {
     }
 
     private static void renderVoidAspectLine(GuiGraphics graphics, Minecraft mc, int y) {
+        if (cachedNativeArt != null) {
+            var art = cachedNativeArt.entry().art();
+            graphics.drawString(mc.font, trimmedHudText(mc, cachedNativeArt.name(), false), HUD_X + 6, y,
+                    art.ready() ? ArsenalScreenStyle.MAGIC_GOLD : ArsenalScreenStyle.TEXT_DIM, false);
+            if (art.cooldown() > 0) graphics.fill(HUD_X + 6, y + 10,
+                    HUD_X + 6 + (int) (hudTextWidth(false) * Math.min(1f, (float) art.cooldown() / art.recovery())),
+                    y + 11, ArsenalScreenStyle.MAGIC_ACCENT);
+            return;
+        }
         ResourceLocation spellId = cachedVoidAspect.spellId();
         if (spellId == null) {
             graphics.drawString(mc.font, trimmedHudText(mc,
@@ -250,6 +265,7 @@ public class ArsenalHudRenderer {
 
     /** 虚相书图标:嵌在 HUD 框右缘、与法术行同行(此前浮在屏幕右侧中下,与主框割裂)。 */
     private static void renderVoidAspectBook(GuiGraphics graphics, int hudTop) {
+        if (cachedNativeArt != null) return;
         ItemStack bookStack = cachedVoidAspect.bookStack();
         if (bookStack.isEmpty()) {
             return;
