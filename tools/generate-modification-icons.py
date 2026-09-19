@@ -465,6 +465,149 @@ def draw_mana_overload(g):
     px(g, 13, 10, MAGIC_LIT)
     px(g, 3, 12, MAGIC["body"])
 # ---- 奥术:arcane_shield 奥术护盾(support:尖底盾牌 + 立体符文) ----
+def draw_focused_beam_cannon(g):
+    fill_rect(g, 2, 8, 5, 5, MECH["deep"])
+    fill_rect(g, 3, 8, 2, 4, MECH["body"])
+    draw_line(g, 5, 10, 9, 6, GOLD)
+    fill_rect(g, 6, 4, 7, 5, MECH["body"])
+    fill_rect(g, 7, 3, 5, 1, WHITE)
+    for x in (7, 10):
+        fill_rect(g, x, 4, 1, 5, COPPER)
+    fill_rect(g, 12, 5, 2, 3, 0xFF76DDEB)
+    draw_line(g, 14, 6, 15, 6, WHITE)
+
+
+def draw_shoulder_missile_pod(g):
+    fill_rect(g, 3, 3, 10, 10, MECH["deep"])
+    fill_rect(g, 2, 2, 11, 2, GOLD)
+    fill_rect(g, 3, 12, 4, 2, MECH["body"])
+    for y in (4, 7, 10):
+        fill_rect(g, 5, y, 8, 2, MECH["body"])
+        fill_rect(g, 7, y, 4, 1, WHITE)
+        px(g, 12, y, 0xFFE9765B)
+
+
+def draw_arcane_mantle(g):
+    """绘制有肩部轮廓、织线与胸前符印的护体法衣。"""
+    fill_rect(g, 5, 2, 6, 2, MAGIC["deep"])
+    fill_rect(g, 3, 4, 10, 3, MAGIC["body"])
+    fill_rect(g, 2, 6, 3, 7, MAGIC["accent"])
+    fill_rect(g, 11, 6, 3, 7, MAGIC["deep"])
+    fill_rect(g, 5, 6, 6, 8, MAGIC["body"])
+    fill_rect(g, 9, 7, 2, 7, MAGIC["deep"])
+    draw_line(g, 3, 4, 6, 5, MAGIC_LIT)
+    draw_line(g, 12, 4, 9, 5, MAGIC_LIT)
+    draw_line(g, 5, 8, 5, 12, MAGIC_LIT)
+    draw_line(g, 7, 10, 7, 13, MAGIC_LIT)
+    fill_diamond(g, 8, 7, 2, MAGIC["accent"])
+    fill_diamond(g, 8, 7, 1, MAGIC["energy"])
+    px(g, 3, 12, MAGIC["energy"])
+    px(g, 12, 12, MAGIC_LIT)
+
+
+def draw_cataclysm_conduit(g):
+    """以垂直天柱和地面刻环表现天坠术式。"""
+    ring_circle(g, 8, 11, 5, MAGIC["body"])
+    draw_line(g, 3, 12, 12, 12, GOLD)
+    fill_rect(g, 6, 2, 5, 9, MAGIC["deep"])
+    fill_rect(g, 7, 2, 3, 10, MAGIC["body"])
+    draw_line(g, 8, 1, 8, 12, WHITE)
+    draw_line(g, 4, 3, 6, 6, MAGIC_LIT)
+    draw_line(g, 12, 3, 10, 6, MAGIC_LIT)
+    fill_diamond(g, 8, 11, 2, GOLD)
+    px(g, 8, 10, WHITE)
+
+
+def draw_gravitic_lattice(g):
+    """以相交轨环和内陷中心表现引力织场。"""
+    ring_circle(g, 8, 8, 6, MAGIC["body"])
+    draw_line(g, 3, 3, 12, 12, GOLD)
+    draw_line(g, 3, 12, 12, 3, MAGIC_LIT)
+    fill_diamond(g, 8, 8, 3, MAGIC["accent"])
+    fill_diamond(g, 8, 8, 2, MAGIC["deep"])
+    px(g, 8, 8, PUPIL)
+    for x, y in [(2, 8), (8, 2), (13, 8), (8, 13)]:
+        px(g, x, y, WHITE)
+
+
+def draw_arcane_incarnation(g):
+    """以双重人形、肩部投影和金色光环表现法身。"""
+    fill_rect(g, 3, 4, 3, 3, MAGIC["deep"])
+    fill_rect(g, 2, 8, 5, 4, MAGIC["body"])
+    fill_rect(g, 3, 11, 2, 3, MAGIC["deep"])
+    ring_circle(g, 10, 4, 3, GOLD)
+    fill_rect(g, 9, 3, 3, 3, MAGIC_LIT)
+    fill_rect(g, 8, 7, 5, 4, MAGIC["body"])
+    draw_line(g, 7, 8, 6, 11, MAGIC_LIT)
+    draw_line(g, 13, 8, 14, 10, WHITE)
+    fill_rect(g, 8, 11, 2, 4, MAGIC_LIT)
+    fill_rect(g, 11, 11, 2, 4, MAGIC["body"])
+    px(g, 10, 8, WHITE)
+
+
+def draw_adaptive_epidermis(g):
+    """绘制完整人形胸肩与细胞双链，表达基因强化。"""
+    fill_rect(g, 6, 2, 4, 3, BONE)
+    fill_rect(g, 3, 5, 10, 3, BONE)
+    fill_rect(g, 2, 7, 3, 5, BIO["energy"])
+    fill_rect(g, 11, 7, 3, 5, BIO["body"])
+    fill_rect(g, 5, 8, 6, 6, BIO["energy"])
+    fill_rect(g, 10, 8, 1, 6, BIO["body"])
+    draw_line(g, 3, 5, 5, 5, WHITE)
+    px(g, 6, 2, WHITE)
+    for y, left in [(6, 6), (8, 7), (10, 6), (12, 7)]:
+        px(g, left, y, WHITE)
+        px(g, 15 - left, y, BIO["accent"])
+        draw_line(g, left, y + 1, 15 - left, y + 1, BONE)
+
+
+def draw_high_density_musculature(g):
+    """完整前臂握拳，肌束包住骨梁，避免外翻畸变。"""
+    fill_rect(g, 3, 2, 8, 5, BIO["body"])
+    fill_rect(g, 2, 4, 3, 5, BIO["energy"])
+    fill_rect(g, 5, 6, 6, 8, BIO["energy"])
+    fill_rect(g, 10, 6, 2, 7, BIO["body"])
+    fill_rect(g, 5, 2, 6, 2, BONE)
+    for x in (4, 6, 8):
+        draw_line(g, x, 3, x, 5, BIO_LIT)
+    draw_line(g, 6, 7, 7, 12, BONE)
+    draw_line(g, 8, 7, 9, 12, BIO["body"])
+    fill_rect(g, 6, 13, 4, 1, WHITE)
+    px(g, 12, 3, GOLD)
+    px(g, 13, 5, BONE)
+
+
+def draw_inertial_control(g):
+    """向右上飞行的人形与弧形轨迹，手足维持正常比例。"""
+    draw_line(g, 2, 12, 7, 14, BIO["body"])
+    draw_line(g, 1, 9, 4, 12, BIO["energy"])
+    draw_line(g, 2, 5, 2, 7, BONE)
+    fill_rect(g, 10, 3, 3, 3, BONE)
+    draw_line(g, 6, 8, 10, 5, BIO_LIT)
+    draw_line(g, 7, 9, 11, 6, BIO["energy"])
+    draw_line(g, 8, 6, 12, 2, BONE)
+    draw_line(g, 6, 8, 3, 10, BONE)
+    draw_line(g, 7, 10, 5, 13, BIO_LIT)
+    draw_line(g, 9, 8, 11, 10, BONE)
+    px(g, 10, 3, WHITE)
+    px(g, 13, 1, WHITE)
+
+
+def draw_cellular_reconstruction(g):
+    """完整细胞膜、双链细胞核和正在愈合的边缘。"""
+    fill_circle(g, 7, 8, 6, BIO["body"])
+    fill_circle(g, 7, 8, 5, BIO["energy"])
+    ring_circle(g, 7, 8, 6, BONE)
+    for y, x in ((4, 6), (6, 8), (8, 6), (10, 8)):
+        draw_line(g, x, y, 14 - x, y + 2, WHITE)
+        draw_line(g, 14 - x, y, x, y + 2, BIO["body"])
+        draw_line(g, 6, y + 1, 8, y + 1, BONE)
+    fill_rect(g, 11, 3, 3, 4, T)
+    fill_rect(g, 12, 2, 2, 2, BIO["accent"])
+    px(g, 14, 5, BONE)
+    px(g, 12, 7, WHITE)
+
+
 def draw_arcane_shield(g):
     fill_rect(g, 3, 3, 10, 6, MAGIC["accent"])
     fill_rect(g, 4, 9, 8, 2, MAGIC["accent"])
@@ -1875,6 +2018,16 @@ DRAWS = {
     "spell_thief": draw_spell_thief,
     "mana_overload": draw_mana_overload,
     "arcane_shield": draw_arcane_shield,
+    "arcane_mantle": draw_arcane_mantle,
+    "cataclysm_conduit": draw_cataclysm_conduit,
+    "gravitic_lattice": draw_gravitic_lattice,
+    "arcane_incarnation": draw_arcane_incarnation,
+    "focused_beam_cannon": draw_focused_beam_cannon,
+    "shoulder_missile_pod": draw_shoulder_missile_pod,
+    "adaptive_epidermis": draw_adaptive_epidermis,
+    "high_density_musculature": draw_high_density_musculature,
+    "inertial_control": draw_inertial_control,
+    "cellular_reconstruction": draw_cellular_reconstruction,
 }
 
 

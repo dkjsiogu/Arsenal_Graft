@@ -14,7 +14,9 @@ allprojects {
     configurations.configureEach {
         withDependencies { dependencies ->
             dependencies.findAll { it.group == 'maven.modrinth' }.toList().each { dependency ->
-                def localJar = new File(validationWorkspace,
+                def compileJar = new File(validationWorkspace,
+                        "compile-mods/${dependency.name}-${dependency.version}.jar")
+                def localJar = compileJar.isFile() ? compileJar : new File(validationWorkspace,
                         "seed-run/mods/${dependency.name}-${dependency.version}.jar")
                 if (!localJar.isFile()) {
                     throw new GradleException("隔离环境缺少对应版本的本地依赖: ${localJar}")

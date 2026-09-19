@@ -347,6 +347,8 @@ def catalogue(pack, client, balance):
             raise ValueError(f"报价资源缺少自然来源: {dimension}/{item}")
     for item in ("cocoa_beans", "honeycomb", "honey_bottle", "milk_bucket"):
         add("overworld", item, "vanilla/ecology_harvest", 2)
+    for leaf in ("oak", "dark_oak"):
+        add("overworld", "apple", f"data/minecraft/loot_table/blocks/{leaf}_leaves.json", 2)
     enchanted[("overworld", "minecraft:enchanted_book")].setdefault("#minecraft:tradeable", set()).add(("random", 0, 0))
 
     baseline = {item: (category, stage) for item, (_, category, stage, _) in balance["resources"].items()}
@@ -455,6 +457,7 @@ def catalogue(pack, client, balance):
         for value in tag.get("values", []):
             result.update(enchant_ids(value if isinstance(value, str) else value["id"], seen))
         return result
+    enchanted_sources = set()
     for (dimension, item), options in sorted(enchanted.items()):
         resource = "arsenalgraft:enchanted/" + item.removeprefix("minecraft:").replace("enchanted_book", "book")
         allowed = []
@@ -463,8 +466,10 @@ def catalogue(pack, client, balance):
                 for mode, low, high in sorted(rules):
                     allowed.append({"id": enchantment, "mode": mode, "min": low, "max": high})
         variants.setdefault(resource, {})["minecraft:" + dimension] = allowed
-        rows.append({"dimension": "minecraft:" + dimension, "resource": resource, "category": "treasure",
-                     "stage": 4, "lost_with": [], "origin": "vanilla/enchanted_loot"})
+        if (dimension, resource) not in enchanted_sources:
+            enchanted_sources.add((dimension, resource))
+            rows.append({"dimension": "minecraft:" + dimension, "resource": resource, "category": "treasure",
+                         "stage": 4, "lost_with": [], "origin": "vanilla/enchanted_loot"})
     for (dimension, item), options in sorted(potions.items()):
         resource = "arsenalgraft:potion/" + item.removeprefix("minecraft:")
         variants.setdefault(resource, {})["minecraft:" + dimension] = sorted(options)

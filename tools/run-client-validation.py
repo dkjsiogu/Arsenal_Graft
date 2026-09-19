@@ -140,6 +140,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=300)
     parser.add_argument("--record", action="store_true")
     parser.add_argument("--fixture", type=Path)
+    parser.add_argument("--archive", type=Path, help="把本轮证据另存到持久目录，排除历史 run 和依赖 jar")
     parser.add_argument("label")
     parser.add_argument("gradle_args", nargs=argparse.REMAINDER)
     args = parser.parse_args()
@@ -255,6 +256,10 @@ def main():
                       screenshots=sorted(p.name for p in (run / "screenshots").glob("*.png")))
         shutil.move(str(run), evidence / "run")
         (evidence / "result.json").write_text(json.dumps(status, ensure_ascii=False, indent=2), encoding="utf-8")
+        if args.archive:
+            shutil.copytree(evidence, args.archive.resolve() / args.label,
+                            ignore=lambda directory, names: {"prior-run"} if Path(directory) == evidence
+                            else {"mods"} if Path(directory) == evidence / "run" else set())
         print(json.dumps({"label": args.label, "status": status["status"], "reasons": reasons,
                           "elapsed_seconds": status["elapsed_seconds"], "screenshots": len(status["screenshots"]),
                           "evidence": str(evidence)}, ensure_ascii=False), flush=True)
