@@ -177,7 +177,9 @@ public final class ConquestMultiplayerAutoShot {
 
     private static void write(String name, JsonObject value) throws Exception {
         Files.createDirectories(SHARED);
-        Path temporary = SHARED.resolve(name + ".tmp");
+        // 并发客机（3 个 idle）会同时写同一个 ack：临时文件名必须各自唯一，
+        // 否则先完成的那个会把临时文件移走，其余客机在 ATOMIC_MOVE 上抛 NoSuchFileException。
+        Path temporary = SHARED.resolve(name + "." + UUID.randomUUID() + ".tmp");
         Files.writeString(temporary, value.toString(), StandardCharsets.UTF_8);
         Files.move(temporary, SHARED.resolve(name + ".json"), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }

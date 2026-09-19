@@ -126,6 +126,7 @@ neoForge {
             systemProperty 'arsenalgraft.conquestMultiplayerShot', System.getProperty('arsenalgraft.conquestMultiplayerShot', 'false')
             systemProperty 'arsenalgraft.conquestMultiplayerPvPOnly', System.getProperty('arsenalgraft.conquestMultiplayerPvPOnly', 'false')
             systemProperty 'arsenalgraft.conquestLossPressureShot', System.getProperty('arsenalgraft.conquestLossPressureShot', 'false')
+            systemProperty 'arsenalgraft.reserveAuditShot', System.getProperty('arsenalgraft.reserveAuditShot', 'false')
             systemProperty 'arsenalgraft.conquestSurvivalShot', System.getProperty('arsenalgraft.conquestSurvivalShot', 'false')
             systemProperty 'arsenalgraft.conquestSystemsShot', System.getProperty('arsenalgraft.conquestSystemsShot', 'false')
             systemProperty 'arsenalgraft.conquestInvasionShot', System.getProperty('arsenalgraft.conquestInvasionShot', 'false')
@@ -154,7 +155,12 @@ neoForge {
             systemProperty 'arsenalgraft.conquestSpatialPerimeterOnly', System.getProperty('arsenalgraft.conquestSpatialPerimeterOnly', 'false')
             systemProperty 'arsenalgraft.conquestSurvivalResumePhase', System.getProperty('arsenalgraft.conquestSurvivalResumePhase', '0')
             systemProperty 'arsenalgraft.conquestBattleMinStage', System.getProperty('arsenalgraft.conquestBattleMinStage', '1')
-            for (String setting : ['conquestMultiplayerRole', 'conquestMultiplayerDir', 'conquestMultiplayerPort']) {
+            // 并发验收的客机身份与人数同样必须转发：漏掉 conquestMultiplayerGuest 会让多个客机
+            // 以同一个离线身份登录，互相把对方踢下线（four5 的“四端全部超时”由此而来，
+            // 日志为连续 You logged in from another location）。
+            for (String setting : ['conquestMultiplayerRole', 'conquestMultiplayerDir', 'conquestMultiplayerPort',
+                                   'conquestMultiplayerGuest', 'concurrencyGuests', 'concurrencyGuestNames',
+                                   'concurrencyConstruction']) {
                 if (System.getProperty("arsenalgraft.${setting}") != null) {
                     systemProperty "arsenalgraft.${setting}", System.getProperty("arsenalgraft.${setting}")
                 }
@@ -172,10 +178,14 @@ neoForge {
             def quickPlayWorld = System.getProperty('arsenalgraft.quickPlaySingleplayer',
                     focusedCoreVisualValidation || terminalGuiValidation ? 'devworld' : '')
             systemProperty 'arsenalgraft.quickPlaySingleplayer', quickPlayWorld
+            // 并发验收里 idle 客机只需要“在线”，小窗口能把软件渲染（llvmpipe）开销压到主机的几分之一；
+            // 主机仍用 1600x900，保证帧时间口径与既有性能证据可比。
+            def reviewWidth = System.getProperty('arsenalgraft.reviewWidth', '1600')
+            def reviewHeight = System.getProperty('arsenalgraft.reviewHeight', '900')
             if (quickPlayWorld != null && !quickPlayWorld.isBlank()) {
                 programArguments.addAll '--quickPlaySingleplayer', quickPlayWorld
-                programArguments.addAll '--width', '1600', '--height', '900'
-            } else if (Boolean.getBoolean('arsenalgraft.conquestShot') || Boolean.getBoolean('arsenalgraft.conquestLifecycleShot')
+                programArguments.addAll '--width', reviewWidth, '--height', reviewHeight
+            } else if (Boolean.getBoolean('arsenalgraft.conquestShot') || Boolean.getBoolean('arsenalgraft.reserveAuditShot') || Boolean.getBoolean('arsenalgraft.conquestLifecycleShot')
                     || Boolean.getBoolean('arsenalgraft.conquestBalanceShot') || Boolean.getBoolean('arsenalgraft.conquestBattleShot')
                     || Boolean.getBoolean('arsenalgraft.conquestSurvivalShot') || Boolean.getBoolean('arsenalgraft.conquestSystemsShot')
                     || Boolean.getBoolean('arsenalgraft.conquestInvasionShot') || Boolean.getBoolean('arsenalgraft.realmLifecycleShot')
@@ -186,7 +196,7 @@ neoForge {
                     || Boolean.getBoolean('arsenalgraft.arcaneSurvivalShot') || Boolean.getBoolean('arsenalgraft.realmFabricationShot')
                     || Boolean.getBoolean('arsenalgraft.realmShapingShot') || Boolean.getBoolean('arsenalgraft.realmEndShot')
                     || Boolean.getBoolean('arsenalgraft.realmMultiplayerShot')) {
-                programArguments.addAll '--width', '1600', '--height', '900'
+                programArguments.addAll '--width', reviewWidth, '--height', reviewHeight
             }
 
             // 无头观战/战斗模式: -Darsenalgraft.watchServer=<COMBAT_SERVER_HOST> 时直接连远程战斗服务器。
@@ -458,6 +468,7 @@ tasks.named('runClient').configure {
                 conquestBattleShot: 'conquestBattleShot',
                 conquestMultiplayerShot: 'conquestMultiplayerShot',
                 conquestLossPressureShot: 'conquestLossPressureShot',
+                reserveAuditShot: 'reserveAuditShot',
                 conquestSurvivalShot: 'conquestSurvivalShot',
                 conquestSystemsShot: 'conquestSystemsShot',
                 conquestInvasionShot: 'conquestInvasionShot',

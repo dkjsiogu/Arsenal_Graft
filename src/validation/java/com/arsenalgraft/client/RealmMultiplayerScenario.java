@@ -24,7 +24,9 @@ import java.util.UUID;
 
 /** 原样家园上的真实双客户端权限、容器撤权、异常回程与重登验证。 */
 final class RealmMultiplayerScenario {
-    static final String PREFIX = "realmMultiplayerShot", GUEST = "RealmGuest";
+    static final String PREFIX = "realmMultiplayerShot";
+    /** 客机身份可用系统属性覆盖，使并发验证里多个客机不会撞成同一个玩家。 */
+    static final String GUEST = System.getProperty("arsenalgraft.conquestMultiplayerGuest", "RealmGuest");
     static final BlockPos DIRT = new BlockPos(-6, 80, 0), PLACE = new BlockPos(-5, 80, 0), CHEST = new BlockPos(-4, 80, 0);
     static final Vec3 STAND = new Vec3(-4.5, 80, 3.5);
     static final BlockPos NATIVE = new BlockPos(200, 120, 200), FALLBACK = new BlockPos(232, 120, 200);
@@ -38,6 +40,9 @@ final class RealmMultiplayerScenario {
     private RealmMultiplayerScenario() {}
 
     static String step(ServerPlayer host, int phase) {
+        // 阶段 2 之后都依赖客机在场；未就绪就返回 WAIT 重试，
+        // 而不是让 guest(host) 返回 null 后解引用。
+        if (phase >= 2 && guest(host) == null) return "WAIT";
         return switch (phase) {
             case 0 -> setup(host);
             case 2 -> prepareGuest(host);
@@ -67,6 +72,9 @@ final class RealmMultiplayerScenario {
             case 56 -> offlineRevoked(host);
             case 58 -> restored(host);
             case 60 -> rejoined(host);
+            case 61 -> contentionOpen(host);
+            case 63 -> contentionSettle(host);
+            case 65 -> contentionFriendly(host);
             default -> throw new IllegalArgumentException("未定义多人服务端阶段 " + phase);
         };
     }
@@ -327,6 +335,95 @@ final class RealmMultiplayerScenario {
     private static void place(ServerPlayer player, ServerLevel level, Vec3 at) {
         player.teleportTo(level, at.x, at.y, at.z, 180, 0); player.setDeltaMovement(Vec3.ZERO); player.fallDistance = 0;
     }
+    private static final net.minecraft.resources.ResourceLocation CONTENTION_WORLD =
+            net.minecraft.resources.ResourceLocation.parse("arsenalgraft:realm/contention-audit");
+    private static final UUID THIRD = new UUID(0, 99);
+
+    private static UUID guestUuid(ServerPlayer host) {
+        for (ServerPlayer player : host.server.getPlayerList().getPlayers()) {
+            if (!player.getUUID().equals(host.getUUID())) return player.getUUID();
+        }
+        return null;
+    }
+
+    private static String guestName(ServerPlayer host) {
+        for (ServerPlayer player : host.server.getPlayerList().getPlayers()) {
+            if (!player.getUUID().equals(host.getUUID())) return player.getGameProfile().getName();
+        }
+        return null;
+    }
+
+    /** 5.1：夹具为主机两份、客机一份，双方均为产权人后开启产能争夺。 */
+    private static String contentionOpen(ServerPlayer host) {
+        ConquestSavedData data = ConquestSavedData.get(host.server);
+        UUID guest = guestUuid(host);
+        if (guest == null) return "争夺验证需要客机在线";
+        if (!data.victory(CONTENTION_WORLD, 1, java.util.List.of(host.getUUID(), guest, THIRD)))
+            return "争夺夹具：份额结算失败";
+        if (!data.transfer(CONTENTION_WORLD, THIRD, THIRD, host.getUUID()))
+            return "争夺夹具：接管第三份失败";
+        var dimension = data.dimension(CONTENTION_WORLD);
+        check("contention_fixture_shares",
+                dimension.heldUnits(host.getUUID()) == 2 && dimension.heldUnits(guest) == 1,
+                "夹具：主机两份、客机一份");
+        check("contention_opened",
+                data.openContention(CONTENTION_WORLD, host.getUUID(), guest, 24000, false) != null,
+                "双方均为产权人且明确参与时开启产能争夺");
+        return null;
+    }
+
+    /** 5.1：敌对击杀只转移一份，失利不没收库存，本场不重复结算。 */
+    private static String contentionSettle(ServerPlayer host) {
+        ConquestSavedData data = ConquestSavedData.get(host.server);
+        UUID guest = guestUuid(host);
+        if (guest == null) return "争夺验证需要客机在线";
+        var dimension = data.dimension(CONTENTION_WORLD);
+        long hostBefore = dimension.heldUnits(host.getUUID());
+        long guestBefore = dimension.heldUnits(guest);
+        long stock = data.account(host.getUUID()).count(net.minecraft.resources.ResourceLocation.withDefaultNamespace("iron_ingot"));
+        boolean seized = data.settleContention(CONTENTION_WORLD, host.getUUID(), guest);
+        check("contention_transfers_one_share",
+                seized && dimension.heldUnits(guest) == guestBefore + 1
+                        && dimension.heldUnits(host.getUUID()) == hostBefore - 1,
+                "敌对击杀只转移一份产权");
+        check("contention_not_transfer_all", dimension.heldUnits(host.getUUID()) > 0,
+                "失败者保留剩余份额，不是无范围的 transferAll");
+        check("contention_keeps_stock",
+                data.account(host.getUUID()).count(net.minecraft.resources.ResourceLocation.withDefaultNamespace("iron_ingot")) == stock,
+                "失利不没收既有库存与改造");
+        check("contention_once_per_match",
+                !data.settleContention(CONTENTION_WORLD, host.getUUID(), guest),
+                "同一失败者本场不再重复结算");
+        return null;
+    }
+
+    /** 5.1：统一友方判定真实识别同队，同队不能开启争夺；失利后保留资格与库存。 */
+    private static String contentionFriendly(ServerPlayer host) {
+        ConquestSavedData data = ConquestSavedData.get(host.server);
+        UUID guest = guestUuid(host);
+        if (guest == null) return "友方判定需要客机在线";
+        var source = host.createCommandSourceStack();
+        host.server.getCommands().performPrefixedCommand(source, "team add contention");
+        host.server.getCommands().performPrefixedCommand(source, "team join contention " + host.getGameProfile().getName());
+        host.server.getCommands().performPrefixedCommand(source, "team join contention " + guestName(host));
+        boolean sameTeam = com.arsenalgraft.rift.conquest.ConquestRelations.sameTeam(host.server, host.getUUID(), guest);
+        check("friendly_same_team", sameTeam, "统一友方判定真实识别同队关系");
+        check("friendly_blocks_contention",
+                data.openContention(CONTENTION_WORLD, host.getUUID(), guest, 24000, sameTeam) == null,
+                "同队不能开启争夺：误伤不能变成夺权");
+        check("post_loss_rights_kept",
+                data.dimension(CONTENTION_WORLD).heldUnits(host.getUUID()) > 0
+                        && data.dimension(CONTENTION_WORLD).qualified(host.getUUID()),
+                "失利后保留剩余份额与产权人资格，可重新起步");
+        check("contention_does_not_touch_realm_ownership",
+                RealmSavedData.get(host.server).worlds().stream()
+                        .anyMatch(record -> record.owner().equals(host.getUUID())),
+                "产能争夺不动私人世界所有权与建造权限");
+        host.server.getCommands().performPrefixedCommand(source, "team empty contention");
+        host.server.getCommands().performPrefixedCommand(source, "team remove contention");
+        return null;
+    }
+
     static void check(String name, boolean passed, String detail) {
         AutoShotSupport.check(PREFIX, name, passed, detail);
         if (!passed) throw new IllegalStateException(name + "：" + detail);

@@ -28,9 +28,11 @@ import static com.arsenalgraft.client.RealmMultiplayerScenario.*;
 public final class RealmMultiplayerAutoShot {
     private static final boolean ENABLED = Boolean.getBoolean("arsenalgraft.realmMultiplayerShot");
     private static final boolean IS_GUEST = "guest".equals(System.getProperty("arsenalgraft.conquestMultiplayerRole", "host"));
+    /** 只连接、不操作也不 ack 的并发客机；用于四人并发时把在线人数拉满而不抢控制文件。 */
+    private static final boolean IS_IDLE = "idle".equals(System.getProperty("arsenalgraft.conquestMultiplayerRole", "host"));
     private static final Set<Integer> ACK_PHASES = Set.of(2, 4, 8, 10, 14, 18, 22, 26, 28, 31, 33, 35, 37, 39, 41, 43, 46, 48, 52, 54, 60);
-    private static int ticks, phase, began, next, following, guestStep = -1, acked = -1, reconnectAt, readyFrames;
-    private static boolean configured, requested, reopening, done;
+    private static int ticks, phase, began, next, following, guestStep = -1, acked = -1, reconnectAt, readyFrames, onlineSince = -1;
+    private static boolean configured, requested, reopening, done, idleShot;
     private static CompletableFuture<String> pending;
     private RealmMultiplayerAutoShot() {}
 
@@ -43,9 +45,9 @@ public final class RealmMultiplayerAutoShot {
         var mc = Minecraft.getInstance(); ticks++;
         try {
             configure(mc);
-            if (ticks > 30000 || !IS_GUEST && ticks - began > 3600)
+            if (ticks > 30000 || !IS_GUEST && !IS_IDLE && ticks - began > 10800)
                 throw new IllegalStateException("世界权限联机超时，阶段 " + phase);
-            if (IS_GUEST) { guest(mc); return; }
+            if (IS_GUEST || IS_IDLE) { guest(mc); return; }
             var failureFile = ConquestMultiplayerAutoShot.SHARED.resolve("guest-failure.txt");
             if (Files.exists(failureFile)) throw new IllegalStateException(Files.readString(failureFile, StandardCharsets.UTF_8));
             if (mc.player == null || mc.level == null) {
@@ -100,13 +102,27 @@ public final class RealmMultiplayerAutoShot {
                     mc.level.disconnect(); mc.disconnect(new TitleScreen());
                 }
                 case 59 -> issue(59, "rejoin_revoked", true);
-                case 61 -> issue(61, "finish", false);
-                case 62 -> {
-                    if (!ConquestMultiplayerAutoShot.acknowledged(61)) return;
+                case 61 -> {
+                    following = 63;
+                    pending = AutoShotSupport.runOnServer(mc, player -> step(player, 61));
+                }
+                case 63 -> {
+                    following = 65;
+                    pending = AutoShotSupport.runOnServer(mc, player -> step(player, 63));
+                }
+                case 65 -> {
+                    following = 67;
+                    pending = AutoShotSupport.runOnServer(mc, player -> step(player, 65));
+                }
+                case 67 -> issue(67, "finish", false);
+                case 68 -> {
+                    if (!ConquestMultiplayerAutoShot.acknowledged(67)) return;
                     RealmMultiplayerClient.shot(mc, "host_permissions_complete");
                     AutoShotSupport.complete(mc, PREFIX, "真实双客户端：私人访问索引、正式访客／建设授权、实际拆建与箱子、个人掉落、"
                             + "降权关闭已有容器及拒绝旧包、撤权回程、移动与承伤中断、堵塞回程保留建筑、家园虚空救援、"
-                            + "独立双门、离线撤权与真实服务器重开重登。工具、站位、堵塞和承伤为明确夹具，不替代合作产权及有限经济。");
+                            + "独立双门、离线撤权与真实服务器重开重登；5.1 合作产权与有限争夺：同队不能开启争夺、"
+                            + "争夺中敌对击杀只转移一份、失利保留库存与产权人资格。工具、站位、堵塞和承伤为明确夹具。"
+                            + " ｜ " + PerformanceTiming.sample("门会话与权限全程（真实双客户端）"));
                     done = true; mc.stop();
                 }
                 default -> {
@@ -119,14 +135,21 @@ public final class RealmMultiplayerAutoShot {
     }
 
     private static void guest(Minecraft mc) throws Exception {
+        // 客机可能比主机先就绪：Immersive Portals 首次启动的四页说明要先点掉，
+        // 否则客机会一直停在说明页、等不到 control.json（four6 四端同时卡住的根因之一）。
+        if (RealmPortalVisualProbe.dismissIntro(mc)) return;
         var control = ConquestMultiplayerAutoShot.SHARED.resolve("control.json");
         if (!Files.exists(control)) return;
         var order = JsonParser.parseString(Files.readString(control, StandardCharsets.UTF_8)).getAsJsonObject();
         int step = order.get("step").getAsInt(); String action = order.get("action").getAsString();
         if (step == -1) { fail(mc, "主机中止权限验证"); return; }
         if (action.equals("finish")) {
+            if (IS_IDLE) AutoShotSupport.check(PREFIX, "idle_stayed_online",
+                    onlineSince >= 0 && ticks - onlineSince >= 200,
+                    "并发客机 " + GUEST + " 从连上主机起全程在线 "
+                            + (onlineSince < 0 ? 0 : ticks - onlineSince) + " tick，未被同名登录顶下线");
             AutoShotSupport.complete(mc, PREFIX, "实际 TCP 客机验证私人门、访客保护、本人掉落、建设权、已开箱降权、"
-                    + "撤返中断、堵塞与虚空回程、离线撤权和重开重登。");
+                    + (IS_IDLE ? "并发在线客机 " + GUEST + "：全程保持连接，只连接不操作。" : "撤返中断、堵塞与虚空回程、离线撤权和重开重登。"));
             ConquestMultiplayerAutoShot.ack(step); done = true; mc.stop(); return;
         }
         if (!order.get("connect").getAsBoolean()) {
@@ -150,6 +173,20 @@ public final class RealmMultiplayerAutoShot {
             return;
         }
         if (mc.getOverlay() != null || ++readyFrames < 20 || RealmPortalVisualProbe.dismissIntro(mc)) return;
+        // 并发客机：连接完成后就保持在线，不执行动作、也不写 ack（否则会抢走主机的等待）。
+        if (IS_IDLE) {
+            if (onlineSince < 0) {
+                onlineSince = ticks;
+                AutoShotSupport.check(PREFIX, "idle_tcp_connection",
+                        mc.getConnection() != null && !mc.getConnection().getConnection().isMemoryConnection(),
+                        "并发客机 " + GUEST + " 通过本机真实 TCP 连上主机（非内存连接）");
+            }
+            if (!idleShot && ticks - onlineSince >= 200) {
+                // 等区块与地形真正加载完再截图：刚进世界时画面还停在 “Loading terrain...”。
+                idleShot = true; AutoShotSupport.grab(mc, PREFIX, "idle_connected");
+            }
+            return;
+        }
         if (!mc.player.isAlive()) throw new IllegalStateException("客机意外死亡");
         if (acked == step) { ConquestPlayerPilot.release(mc); mc.options.keyUse.setDown(false); return; }
         if (guestStep != step) {
