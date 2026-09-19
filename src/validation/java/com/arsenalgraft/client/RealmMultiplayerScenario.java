@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.phys.Vec3;
 
 import java.net.InetAddress;
+import java.util.Set;
 import java.util.UUID;
 
 /** 原样家园上的真实双客户端权限、容器撤权、异常回程与重登验证。 */
@@ -39,10 +40,14 @@ final class RealmMultiplayerScenario {
     private static long savedPermission;
     private RealmMultiplayerScenario() {}
 
+    /** 客机缺席是**预期**的阶段：断线释放交通（54）、离线撤权（56）与停服重开恢复（58）。 */
+    private static final Set<Integer> GUEST_ABSENT_PHASES = Set.of(54, 56, 58);
+
     static String step(ServerPlayer host, int phase) {
-        // 阶段 2 之后都依赖客机在场；未就绪就返回 WAIT 重试，
-        // 而不是让 guest(host) 返回 null 后解引用。
-        if (phase >= 2 && guest(host) == null) return "WAIT";
+        // 阶段 2 之后大多依赖客机在场；未就绪就返回 WAIT 重试，而不是让 guest(host) 返回 null 后解引用。
+        // 但 54／56／58 恰恰要等客机离场，对它们用同一条守卫会让阶段永远无法通过
+        // （realm_host_07 实测：客机 02:58:22 已断线，主机却在阶段 54 空等到 540 秒超时）。
+        if (phase >= 2 && !GUEST_ABSENT_PHASES.contains(phase) && guest(host) == null) return "WAIT";
         return switch (phase) {
             case 0 -> setup(host);
             case 2 -> prepareGuest(host);
@@ -105,6 +110,8 @@ final class RealmMultiplayerScenario {
     }
 
     private static void listen(ServerPlayer host) {
+        // 端口被占（残留监听、另一轮运行、端口写错）要在开局报清楚，别让它伪装成产品 BindException。
+        ValidationPreflight.requireFreePort(PREFIX, ConquestMultiplayerAutoShot.PORT);
         try {
             host.server.setUsesAuthentication(false);
             host.server.getConnection().startTcpServerListener(InetAddress.getByName("127.0.0.1"), ConquestMultiplayerAutoShot.PORT);

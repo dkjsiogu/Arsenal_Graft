@@ -118,6 +118,7 @@ public final class ReserveAuditAutoShot {
                     mc.options.simulationDistance().set(5);
                     mc.options.broadcastOptions();
                     AutoShotSupport.configureGuiScale(mc);
+                    if (CONCURRENCY) preflightConcurrency();
                     phase++;
                     next = ticks + 20;
                 }
@@ -629,8 +630,33 @@ public final class ReserveAuditAutoShot {
         return null;
     }
 
+    /**
+     * 并发场景的前置断言：配置错了当场失败，不要先跑完两分钟阶梯再撞墙。
+     *
+     * <p>覆盖四类曾经真实发生的“静默降级”：属性没转发、共享目录用了相对路径、
+     * 沿用上一轮残留的控制文件、回环端口被别的进程占着。</p>
+     */
+    private static void preflightConcurrency() {
+        if (GUESTS <= 0) return;
+        ValidationPreflight.requireProperty(PREFIX, "arsenalgraft.concurrencyGuests");
+        ValidationPreflight.requireProperty(PREFIX, "arsenalgraft.concurrencyGuestNames");
+        ValidationPreflight.requireProperty(PREFIX, "arsenalgraft.conquestMultiplayerDir");
+        ValidationPreflight.requireProperty(PREFIX, "arsenalgraft.conquestMultiplayerPort");
+        ValidationPreflight.requireAbsolutePath(PREFIX, "arsenalgraft.conquestMultiplayerDir",
+                System.getProperty("arsenalgraft.conquestMultiplayerDir"));
+        ValidationPreflight.requireTrue(PREFIX, "preflight_guest_count",
+                GUEST_NAMES.length == GUESTS,
+                "并发客机名字数量 " + GUEST_NAMES.length + " 必须等于并发人数 " + GUESTS
+                        + "（实际名单 " + java.util.List.of(GUEST_NAMES) + "）");
+        ValidationPreflight.requireDistinct(PREFIX, "并发客机身份", java.util.List.of(GUEST_NAMES));
+        ValidationPreflight.requireFreshSharedDir(PREFIX, ConquestMultiplayerAutoShot.SHARED);
+        ValidationPreflight.requireFreePort(PREFIX, ConquestMultiplayerAutoShot.PORT);
+    }
+
     /** 5.3：主机显式开监听（与 RealmMultiplayerScenario 同一入口），并让并发客机连上后只保持在线。 */
     private static String openGuestListener(ServerPlayer host) {
+        // 最后一道防线：从阶段 0 到现在可能已经过了两分钟，端口要重新确认一次。
+        ValidationPreflight.requireFreePort(PREFIX, ConquestMultiplayerAutoShot.PORT);
         try {
             host.server.setUsesAuthentication(false);
             host.server.getConnection().startTcpServerListener(java.net.InetAddress.getByName("127.0.0.1"),

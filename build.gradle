@@ -155,15 +155,12 @@ neoForge {
             systemProperty 'arsenalgraft.conquestSpatialPerimeterOnly', System.getProperty('arsenalgraft.conquestSpatialPerimeterOnly', 'false')
             systemProperty 'arsenalgraft.conquestSurvivalResumePhase', System.getProperty('arsenalgraft.conquestSurvivalResumePhase', '0')
             systemProperty 'arsenalgraft.conquestBattleMinStage', System.getProperty('arsenalgraft.conquestBattleMinStage', '1')
-            // 并发验收的客机身份与人数同样必须转发：漏掉 conquestMultiplayerGuest 会让多个客机
-            // 以同一个离线身份登录，互相把对方踢下线（four5 的“四端全部超时”由此而来，
-            // 日志为连续 You logged in from another location）。
-            for (String setting : ['conquestMultiplayerRole', 'conquestMultiplayerDir', 'conquestMultiplayerPort',
-                                   'conquestMultiplayerGuest', 'concurrencyGuests', 'concurrencyGuestNames',
-                                   'concurrencyConstruction']) {
-                if (System.getProperty("arsenalgraft.${setting}") != null) {
-                    systemProperty "arsenalgraft.${setting}", System.getProperty("arsenalgraft.${setting}")
-                }
+            // 隔离验收的开关全部走 -Darsenalgraft.*：这里**统一转发**所有 arsenalgraft.* 属性，
+            // 不再维护白名单——白名单漏一项，客户端就静默退回默认值（four5 的三台并发客机因为
+            // conquestMultiplayerGuest 没被转发，全部以默认身份 RealmGuest 互相顶下线，
+            // 日志上却像“阶梯太长跑不完”）。下面的显式 systemProperty 调用仍然优先于同名转发。
+            for (String key : System.getProperties().stringPropertyNames().findAll { it.startsWith('arsenalgraft.') }.sort()) {
+                systemProperty key, System.getProperty(key)
             }
             if (System.getProperty('arsenalgraft.conquestBattleBuild') != null) {
                 systemProperty 'arsenalgraft.conquestBattleBuild', System.getProperty('arsenalgraft.conquestBattleBuild')

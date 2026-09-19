@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import socket
 import tempfile
 import time
 import unittest
@@ -75,6 +76,67 @@ class ClientValidationTest(unittest.TestCase):
             with self.subTest(checks=checks):
                 self.result(checks=checks)
                 self.assertFalse(self.verdict())
+
+    def source(self, project, text):
+        """在临时目录里造一份最小源码树（src + 四个构建文件）。"""
+        (project / "src").mkdir(parents=True, exist_ok=True)
+        (project / "src/Thing.java").write_text(text, encoding="utf-8")
+        for name in ("build.gradle", "gradle.properties", "settings.gradle", "gradlew"):
+            (project / name).write_text(name, encoding="utf-8")
+
+    def test_workspace_must_match_repo_source(self):
+        """陈旧工作区必须被拒绝：旧代码会把旧行为伪装成本轮结果。"""
+        with tempfile.TemporaryDirectory() as directory:
+            project, source = Path(directory) / "project", Path(directory) / "source"
+            self.source(project, "same"), self.source(source, "same")
+            self.assertTrue(RUNNER.workspace_is_current(project, source))
+            self.source(project, "stale")
+            self.assertFalse(RUNNER.workspace_is_current(project, source))
+
+    def test_gradle_properties_are_parsed_from_command_line(self):
+        parsed = RUNNER.parse_gradle_properties(
+            ["runClient", "-Darsenalgraft.conquestMultiplayerPort=28764", "-Dother=1",
+             "-Darsenalgraft.conquestMultiplayerRole=idle"])
+        self.assertEqual(parsed, {"arsenalgraft.conquestMultiplayerPort": "28764",
+                                  "arsenalgraft.conquestMultiplayerRole": "idle"})
+
+    def test_multiplayer_preflight_rejects_silent_downgrades(self):
+        """四类真实误诊的配置必须在启动客户端前就被拒绝。"""
+        cases = [
+            ({"arsenalgraft.conquestMultiplayerDir": "validation/multiplayer"}, "绝对路径"),
+            ({"arsenalgraft.conquestMultiplayerPort": "not-a-port"}, "不是端口号"),
+            ({"arsenalgraft.concurrencyGuests": "3",
+              "arsenalgraft.concurrencyGuestNames": "A,A,B"}, "身份重复"),
+            ({"arsenalgraft.concurrencyGuests": "3", "arsenalgraft.concurrencyGuestNames": "A,B,C",
+              "arsenalgraft.conquestMultiplayerRole": "idle"}, "必须显式提供 conquestMultiplayerGuest"),
+            ({"arsenalgraft.concurrencyGuests": "3", "arsenalgraft.concurrencyGuestNames": "A,B,C",
+              "arsenalgraft.conquestMultiplayerRole": "idle",
+              "arsenalgraft.conquestMultiplayerGuest": "D"}, "不在主机声明的并发客机名单里"),
+        ]
+        for properties, expected in cases:
+            with self.subTest(properties=properties):
+                reason = RUNNER.multiplayer_preflight(properties)
+                self.assertIsNotNone(reason)
+                self.assertIn(expected, reason)
+
+    def test_multiplayer_preflight_accepts_valid_host_and_guest(self):
+        host = {"arsenalgraft.conquestMultiplayerRole": "host",
+                "arsenalgraft.conquestMultiplayerDir": "/tmp/mp", "arsenalgraft.concurrencyGuests": "3",
+                "arsenalgraft.concurrencyGuestNames": "A,B,C"}
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+            probe.bind(("127.0.0.1", 0))
+            free_port = probe.getsockname()[1]
+        # 探测用的 socket 已关闭 → 端口空闲，主机配置应当被接受。
+        host["arsenalgraft.conquestMultiplayerPort"] = str(free_port)
+        self.assertIsNone(RUNNER.multiplayer_preflight(host))
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
+            listener.bind(("127.0.0.1", free_port))
+            listener.listen(1)
+            # 端口被占时必须拒绝主机，但客机本来就要连这个端口，不能被拒绝。
+            self.assertIn("已被占用", RUNNER.multiplayer_preflight(host))
+            self.assertIsNone(RUNNER.multiplayer_preflight(
+                {**host, "arsenalgraft.conquestMultiplayerRole": "idle",
+                 "arsenalgraft.conquestMultiplayerGuest": "A"}))
 
 
 if __name__ == "__main__":

@@ -12,7 +12,9 @@ import re
 import select
 import shutil
 import signal
+import socket
 import subprocess
+import sys
 import time
 
 
@@ -127,6 +129,97 @@ def stop_owned(process, groups):
         process.wait(timeout=5)
 
 
+def workspace_is_current(project, source):
+    """工作区源码是否与仓库当前源码一致。
+
+    陈旧工作区会让“旧代码的行为”伪装成本轮结果：four5 曾经因为 peer2 没同步，
+    两个 host 抢同一端口，日志看起来像产品 `BindException`，白查了好几轮。
+
+    Args:
+        project: 隔离工程目录。
+        source: 原工程根目录。
+
+    Returns:
+        一致返回 True，否则 False。
+    """
+    return source_manifest(project)["sha256"] == source_manifest(source)["sha256"]
+
+
+def parse_gradle_properties(gradle_args):
+    """从 Gradle 参数里取出 -Darsenalgraft.* 系统属性。
+
+    Args:
+        gradle_args: 传给 gradle 的原始参数列表。
+
+    Returns:
+        属性名到值的字典（只保留 arsenalgraft.*）。
+    """
+    properties = {}
+    for argument in gradle_args:
+        if argument.startswith("-Darsenalgraft.") and "=" in argument:
+            key, value = argument[2:].split("=", 1)
+            properties[key] = value
+    return properties
+
+
+def port_is_free(port):
+    """回环端口当前是否空闲。
+
+    Args:
+        port: 端口号。
+
+    Returns:
+        空闲返回 True。
+    """
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("127.0.0.1", port))
+        except OSError:
+            return False
+    return True
+
+
+def multiplayer_preflight(properties):
+    """并发验收的前置断言：配置错了在启动客户端之前就拒绝。
+
+    覆盖三类曾经真实发生的误诊：主机端口被占（伪装成 BindException）、
+    共享目录用相对路径（各工作区各解析一份）、并发客机身份缺失或重复（同名互踢）。
+
+    Args:
+        properties: `parse_gradle_properties` 的结果。
+
+    Returns:
+        失败原因字符串；配置可用时返回 None。
+    """
+    role = properties.get("arsenalgraft.conquestMultiplayerRole", "host")
+    shared = properties.get("arsenalgraft.conquestMultiplayerDir")
+    port = properties.get("arsenalgraft.conquestMultiplayerPort")
+    names = [name.strip() for name in properties.get("arsenalgraft.concurrencyGuestNames", "").split(",") if name.strip()]
+    if shared is not None and not os.path.isabs(shared):
+        return f"conquestMultiplayerDir 必须是绝对路径，实际为 {shared}（相对路径会按各工作区解析，两端串不到一起）"
+    if port is not None:
+        try:
+            port_number = int(port)
+        except ValueError:
+            return f"conquestMultiplayerPort 不是端口号：{port}"
+        # 只有主机需要端口空闲；客机的端口本来就应该被主机占着。
+        if role == "host" and not port_is_free(port_number):
+            return (f"回环端口 {port_number} 已被占用，无法开始本轮（残留监听、另一轮运行或端口写错？）"
+                    "；这类失败会被误读成产品缺陷，因此在这里直接拒绝")
+    if properties.get("arsenalgraft.concurrencyGuests") and names:
+        duplicates = sorted({name for name in names if names.count(name) > 1})
+        if duplicates:
+            return f"并发客机身份重复：{duplicates}（同一个离线身份会被服务端当成重复登录互踢）"
+        if role in ("guest", "idle"):
+            guest = properties.get("arsenalgraft.conquestMultiplayerGuest")
+            if not guest:
+                return "并发模式下的客机必须显式提供 conquestMultiplayerGuest（缺失会静默退回默认身份）"
+            if guest not in names:
+                return f"本机身份 {guest} 不在主机声明的并发客机名单里：{names}"
+    return None
+
+
 def main():
     """运行一项隔离验收；返回值供 CI 或批处理可靠判断失败。
 
@@ -141,6 +234,8 @@ def main():
     parser.add_argument("--record", action="store_true")
     parser.add_argument("--fixture", type=Path)
     parser.add_argument("--archive", type=Path, help="把本轮证据另存到持久目录，排除历史 run 和依赖 jar")
+    parser.add_argument("--allow-stale-source", action="store_true",
+                        help="允许工作区源码与仓库不一致（默认拒绝：陈旧工作区会把旧行为伪装成本轮结果）")
     parser.add_argument("label")
     parser.add_argument("gradle_args", nargs=argparse.REMAINDER)
     args = parser.parse_args()
@@ -154,6 +249,20 @@ def main():
     for required in (project / "gradlew", root / "seed-run/saves", root / "gradle-cache", root / "review.init.gradle"):
         if not required.exists():
             parser.error(f"隔离环境缺少 {required}")
+    gradle_args = args.gradle_args[1:] if args.gradle_args[:1] == ["--"] else args.gradle_args
+    if not args.allow_stale_source:
+        current, expected = source_manifest(project)["sha256"], source_manifest(source)["sha256"]
+        if current != expected:
+            snapshot = root.parent / "build-snapshot.py"
+            print(f"拒绝运行 {args.label}：工作区源码陈旧（旧代码会把旧行为伪装成本轮结果）。\n"
+                  f"  工作区 {current}\n  仓库   {expected}\n"
+                  f"  先同步：python3 {snapshot} {root.name} <新证据标签>\n"
+                  f"  确实要用旧源码时显式加 --allow-stale-source。", file=sys.stderr, flush=True)
+            return 1
+    reason = multiplayer_preflight(parse_gradle_properties(gradle_args))
+    if reason:
+        print(f"拒绝运行 {args.label}：并发前置断言失败。\n  {reason}", file=sys.stderr, flush=True)
+        return 1
     lock = (root / "client-validation.lock").open("a", encoding="utf-8")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     evidence = root / "evidence" / args.label
@@ -204,7 +313,6 @@ def main():
         env = dict(os.environ, DISPLAY=display, LIBGL_ALWAYS_SOFTWARE="1")
         with (evidence / "graphics.txt").open("wb") as graphics:
             subprocess.run(["glxinfo", "-B"], env=env, stdout=graphics, stderr=subprocess.STDOUT, timeout=20, check=True)
-        gradle_args = args.gradle_args[1:] if args.gradle_args[:1] == ["--"] else args.gradle_args
         command = ["bash", str(project / "gradlew"), "--gradle-user-home", str(root / "gradle-cache"),
                    "--offline", "--no-daemon", "--max-workers=2",
                    "-Dorg.gradle.jvmargs=-Xmx640m -XX:ActiveProcessorCount=2", "-Dorg.gradle.parallel=false",

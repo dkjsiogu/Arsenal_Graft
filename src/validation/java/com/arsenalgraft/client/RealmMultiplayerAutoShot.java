@@ -32,7 +32,7 @@ public final class RealmMultiplayerAutoShot {
     private static final boolean IS_IDLE = "idle".equals(System.getProperty("arsenalgraft.conquestMultiplayerRole", "host"));
     private static final Set<Integer> ACK_PHASES = Set.of(2, 4, 8, 10, 14, 18, 22, 26, 28, 31, 33, 35, 37, 39, 41, 43, 46, 48, 52, 54, 60);
     private static int ticks, phase, began, next, following, guestStep = -1, acked = -1, reconnectAt, readyFrames, onlineSince = -1;
-    private static boolean configured, requested, reopening, done, idleShot;
+    private static boolean configured, requested, reopening, done, idleShot, preflightDone;
     private static CompletableFuture<String> pending;
     private RealmMultiplayerAutoShot() {}
 
@@ -45,6 +45,7 @@ public final class RealmMultiplayerAutoShot {
         var mc = Minecraft.getInstance(); ticks++;
         try {
             configure(mc);
+            if ((IS_GUEST || IS_IDLE) && !preflightDone) { preflightDone = true; preflightClientRole(); }
             if (ticks > 30000 || !IS_GUEST && !IS_IDLE && ticks - began > 10800)
                 throw new IllegalStateException("世界权限联机超时，阶段 " + phase);
             if (IS_GUEST || IS_IDLE) { guest(mc); return; }
@@ -134,6 +135,28 @@ public final class RealmMultiplayerAutoShot {
         } catch (Throwable failure) { fail(mc, failure.toString()); }
     }
 
+    /**
+     * 客机侧前置断言：角色与共享目录必须显式给出。
+     *
+     * <p>`conquestMultiplayerRole` 缺失会静默退回 host（客机变成第二个主机），
+     * 并发模式下身份缺失会静默退回默认名（三台客机同名互踢）——两者都必须在开局就报错。</p>
+     */
+    private static void preflightClientRole() {
+        ValidationPreflight.requireProperty(PREFIX, "arsenalgraft.conquestMultiplayerRole");
+        ValidationPreflight.requireProperty(PREFIX, "arsenalgraft.conquestMultiplayerDir");
+        ValidationPreflight.requireProperty(PREFIX, "arsenalgraft.conquestMultiplayerPort");
+        ValidationPreflight.requireAbsolutePath(PREFIX, "arsenalgraft.conquestMultiplayerDir",
+                System.getProperty("arsenalgraft.conquestMultiplayerDir"));
+        String declared = System.getProperty("arsenalgraft.concurrencyGuestNames");
+        if (declared == null || declared.isBlank()) return;
+        // 主机声明了并发客机名单 → 本机必须是名单里的显式身份，且名单本身不能有重复。
+        ValidationPreflight.requireProperty(PREFIX, "arsenalgraft.conquestMultiplayerGuest");
+        var names = java.util.Arrays.stream(declared.split(",")).map(String::trim).filter(name -> !name.isBlank()).toList();
+        ValidationPreflight.requireDistinct(PREFIX, "并发客机身份", names);
+        ValidationPreflight.requireTrue(PREFIX, "preflight_guest_in_list", names.contains(GUEST),
+                "本机身份 " + GUEST + " 必须出现在主机声明的并发客机名单里：" + names);
+    }
+
     private static void guest(Minecraft mc) throws Exception {
         // 客机可能比主机先就绪：Immersive Portals 首次启动的四页说明要先点掉，
         // 否则客机会一直停在说明页、等不到 control.json（four6 四端同时卡住的根因之一）。
@@ -180,6 +203,9 @@ public final class RealmMultiplayerAutoShot {
                 AutoShotSupport.check(PREFIX, "idle_tcp_connection",
                         mc.getConnection() != null && !mc.getConnection().getConnection().isMemoryConnection(),
                         "并发客机 " + GUEST + " 通过本机真实 TCP 连上主机（非内存连接）");
+                // 身份自证：真的是配置里那个身份，而不是静默退回的默认名。
+                AutoShotSupport.check(PREFIX, "idle_identity", mc.getUser().getName().equals(GUEST),
+                        "并发客机以配置身份登录：期望 " + GUEST + "，实际 " + mc.getUser().getName());
             }
             if (!idleShot && ticks - onlineSince >= 200) {
                 // 等区块与地形真正加载完再截图：刚进世界时画面还停在 “Loading terrain...”。
