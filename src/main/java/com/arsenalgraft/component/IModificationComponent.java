@@ -58,12 +58,20 @@ public interface IModificationComponent extends INBTSerializable<CompoundTag> {
     default void tick(@Nonnull Player player) {}
 
     /**
-     * 是否激活
+     * 是否激活。
+     * <p>
+     * <b>契约</b>：组件级开关，被 {@code InstalledModification} 的安装/卸载/停用/tick 四处循环共同遵守——
+     * 返回 false 时这四类回调全部跳过（有测试锁定：{@code ModificationActionPacketTest} 的
+     * {@code toggleDeactivateSkipsInactiveComponents}、{@code ArsenalCapabilitiesRespawnTest} 的
+     * {@code reapplyActiveModificationsSkipsInactiveComponents}）。该标志随组件 NBT 持久化
+     * （{@code BaseComponent.serializeNBT} 写 {@code Active} 键），但**生产代码没有写入方**：只有
+     * 反序列化旧存档与 {@code copy()} 会携带它。不要把它当运行时开关——一旦为 false，该组件不再
+     * 收到任何生命周期回调（含清理），是单向门。
      */
     boolean isActive();
 
     /**
-     * 设置激活状态
+     * 设置激活状态。语义与单向门限制见 {@link #isActive()}。
      */
     void setActive(boolean active);
 

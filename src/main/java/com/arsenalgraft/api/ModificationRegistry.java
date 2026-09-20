@@ -211,15 +211,30 @@ public class ModificationRegistry {
     }
 
     static boolean applyInstalledModification(PlayerModificationData data, InstalledModification installed, @Nullable Player player) {
+        boolean componentsInstalled = false;
         try {
             installed.onInstall(player);
+            componentsInstalled = true;
             // 规则语言的 install 挂载点。放在这里而不是 InstalledModification.onInstall,
             // 是因为后者也被重生重应用与启用切换复用（见 RuleLifecycle 的语义边界说明）。
             com.arsenalgraft.rule.RuleLifecycle.onInstall(player, installed);
             return true;
         } catch (Exception installError) {
+            // onInstall 自身抛错时,InstalledModification.onInstall 已经回滚过组件;只有"组件已装上、
+            // 规则阶段才失败"这一种情况要在这里补回滚,否则会重复调用 onDeactivate。
+            // data.uninstallModification 只动数据层,不碰属性/效果等运行时副作用;刻意不跑规则卸载——
+            // 安装失败时规则多半没生效,跑卸载规则风险更大。
+            if (componentsInstalled) {
+                try {
+                    installed.onDeactivate(player);
+                } catch (Exception rollbackError) {
+                    LOGGER.error("玩家 {} 安装改造 {} 失败后回滚组件副作用时再次异常",
+                            player != null ? player.getName().getString() : "<unknown>",
+                            installed.getTemplateId(), rollbackError);
+                }
+            }
             data.uninstallModification(installed.getSlotId());
-            LOGGER.error("玩家 {} 安装改造 {} 时 onInstall 失败，已回滚玩家数据",
+            LOGGER.error("玩家 {} 安装改造 {} 时 onInstall 失败，已回滚组件副作用与玩家数据",
                     player != null ? player.getName().getString() : "<unknown>",
                     installed.getTemplateId(), installError);
             return false;

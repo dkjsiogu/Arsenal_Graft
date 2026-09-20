@@ -331,6 +331,9 @@ tasks.withType(JavaCompile).configureEach {
 test {
     useJUnitPlatform()
     systemProperty 'arsenalgraft.projectDir', project.projectDir.absolutePath
+    // 文档同步闸门(TemplateAuditTest.everyDeclaredComponentTypeIsRegisteredAndDocumented)读仓库里的
+    // docs/framework-api.md;不声明成输入时只改文档不会让 :test 重跑,闸门会静默恒绿。
+    inputs.file('docs/framework-api.md')
     // unitTest 启用后存在真实 bootstrap，默认开启非空 ItemStack 往返测试。
     // 仍允许显式覆盖以便在纯 JUnit 环境跳过。
     systemProperty 'arsenalgraft.enableMinecraftItemRoundTrip',

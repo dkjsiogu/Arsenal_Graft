@@ -359,6 +359,12 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     public void clearAllModifications(net.minecraft.world.entity.player.Player player) {
         for (InstalledModification mod : new ArrayList<>(installedModifications.values())) {
             try {
+                // 与 ModificationRegistry.removeInstalledModification 对齐:真实卸载入口先跑规则卸载挂载点。
+                com.arsenalgraft.rule.RuleLifecycle.onUninstall(player, mod);
+            } catch (RuntimeException e) {
+                LOGGER.error("清除玩家数据时卸载规则 {} 失败", mod.getTemplateId(), e);
+            }
+            try {
                 mod.onUninstall(player);
             } catch (Exception e) {
                 LOGGER.error("Failed to uninstall modification {} while clearing player data",

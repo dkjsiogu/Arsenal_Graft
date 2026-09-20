@@ -121,7 +121,7 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
         if (json.has("components")) {
             JsonArray components = json.getAsJsonArray("components");
             for (JsonElement element : components) {
-                IModificationComponent component = parseComponent(element.getAsJsonObject());
+                IModificationComponent component = parseComponent(id, element.getAsJsonObject());
                 if (component != null) {
                     builder.addComponent(component);
                 }
@@ -132,10 +132,14 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
     }
 
     /**
-     * 解析组件 JSON
+     * 解析组件 JSON。类型未注册时大声报错再跳过:模板里一个拼错的 type 会让组件静默消失,
+     * 只在 ComponentFactory 里 warn 一次定位不到具体模板。
      */
-    private static IModificationComponent parseComponent(JsonObject json) {
+    private static IModificationComponent parseComponent(ResourceLocation templateId, JsonObject json) {
         String type = json.get("type").getAsString();
+        if (!ComponentFactory.isRegistered(type)) {
+            ArsenalGraft.LOGGER.error("模板 {} 声明了未注册的组件类型 {},该组件被跳过", templateId, type);
+        }
         return ComponentFactory.createFromJson(type, json);
     }
 

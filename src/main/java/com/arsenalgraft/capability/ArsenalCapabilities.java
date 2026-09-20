@@ -2,7 +2,6 @@ package com.arsenalgraft.capability;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
-import com.arsenalgraft.component.impl.AttributeComponent;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
@@ -80,14 +79,12 @@ public class ArsenalCapabilities {
             if (data.getPlayerUUID() == null) {
                 data.setPlayerUUID(player.getUUID());
             }
-            for (InstalledModification modification : data.getAllModifications()) {
-                if (!modification.isActive()) continue;
-                if (modification.getComponent(AttributeComponent.TYPE) instanceof AttributeComponent attributes
-                        && attributes.isActive()) attributes.onInstall(player);
-            }
+            // 登录与克隆走同一条重应用入口:逐改造 onInstall + 逐条故障隔离。
+            // 不要在这里手写"只重放某个组件"的特例——新增组件的安装期副作用会漏掉,异常还会中断整个循环。
+            int reapplied = reapplyActiveModifications(player, data);
 
-            ArsenalGraft.LOGGER.debug("玩家 {} 登录，已安装 {} 个改造",
-                    player.getName().getString(), data.getInstalledCount());
+            ArsenalGraft.LOGGER.debug("玩家 {} 登录，已重应用 {} 个改造（共 {} 个）",
+                    player.getName().getString(), reapplied, data.getInstalledCount());
         }
 
         @SubscribeEvent(priority = EventPriority.LOW)

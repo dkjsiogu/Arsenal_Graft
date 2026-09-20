@@ -48,16 +48,15 @@ class TemplateAuditTest {
     // 契约完整性(原 ContractIntegrityTest):可发现 / 可理解 / 有反馈 / 不悬空
     // =====================================================================
 
+    /**
+     * 合并自原 everyTemplateHasDisplayName / everyTemplateHasCostOrRequirement。
+     * 方法数预算已满(TestGrowthPolicyTest.TEST_METHOD_BUDGET),两条同形断言共享一个名额,
+     * 腾出的名额给组件类型契约闸门 {@link #everyDeclaredComponentTypeIsRegisteredAndDocumented}。
+     */
     @Test
-    void everyTemplateHasDisplayName() {
+    void everyTemplateIsNamedAndPriced() {
         for (ModificationTemplate t : TemplateTestSupport.loadAllTemplates()) {
             assertFalse(t.getDisplayName().getString().isBlank(), t.getId() + " 必须有中文名");
-        }
-    }
-
-    @Test
-    void everyTemplateHasCostOrRequirement() {
-        for (ModificationTemplate t : TemplateTestSupport.loadAllTemplates()) {
             assertTrue(t.getChipCost() > 0 || !t.getRequirements().isEmpty(),
                     t.getId() + " 必须有 chipCost 或材料门槛(否则无法定价)");
         }
@@ -324,6 +323,58 @@ class TemplateAuditTest {
         assertTrue(requirementItems("neural_signal_relay").contains("minecraft:redstone"));
         assertTrue(requirementItems("heterograft_six_arms").contains("minecraft:netherite_scrap"));
         assertTrue(requirementItems("arcane_warframe").contains("minecraft:dragon_breath"));
+    }
+
+    // =====================================================================
+    // 组件类型契约闸门(2026-09 审查整改)
+    // =====================================================================
+
+    /**
+     * 组件类型两个方向都不许静默失效:模板声明了就必须已注册,已注册了就必须写进契约文档。
+     *
+     * <p>历史缺口:模板里 {@code type} 打错时 {@code ComponentFactory.createFromJson} 只 warn 并返回 null,
+     * 组件静默消失;新增组件类型时 {@code docs/framework-api.md} 的清单靠人记得改,漂移无人发现
+     * (attribute / effect 两类曾长期缺席)。</p>
+     */
+    @Test
+    void everyDeclaredComponentTypeIsRegisteredAndDocumented() {
+        TreeSet<String> declared = new TreeSet<>();
+        for (String file : templateFileNames()) {
+            JsonObject template = TemplateTestSupport.templateJson(file);
+            if (!template.has("components")) {
+                continue;
+            }
+            for (JsonElement element : template.getAsJsonArray("components")) {
+                String type = element.getAsJsonObject().get("type").getAsString();
+                declared.add(type);
+                assertTrue(com.arsenalgraft.component.ComponentFactory.isRegistered(type),
+                        "模板 " + file + " 声明了未注册的组件类型 " + type + "(装载时会被静默跳过)");
+            }
+        }
+        assertFalse(declared.isEmpty(), "没有任何模板声明组件,本闸门失去意义");
+
+        String contract;
+        try {
+            contract = java.nio.file.Files.readString(
+                    TemplateTestSupport.projectRoot().resolve("docs/framework-api.md"),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException("读不到框架契约文档", e);
+        }
+        // 只认 "## Modification Components" 章节里的顶层条目("- `type`"),不能全篇 contains:
+        // 正文别处也会出现 `attribute` / `effect`(Contract Hygiene 段与规则值说明),那会让闸门恒绿。
+        int sectionStart = contract.indexOf("## Modification Components");
+        assertTrue(sectionStart >= 0, "docs/framework-api.md 缺少 ## Modification Components 章节,本闸门失去锚点");
+        int sectionEnd = contract.indexOf("\n## ", sectionStart + 1);
+        String section = sectionEnd > sectionStart
+                ? contract.substring(sectionStart, sectionEnd) : contract.substring(sectionStart);
+        // 以模板实际发布的类型为准,不遍历 ComponentFactory.getRegisteredTypes():测试会往静态
+        // 注册表里塞临时类型(InstalledModificationSerializationTest 的 test_throwing_deserialize),
+        // 那类名字不应该被要求写进契约文档。
+        for (String type : declared) {
+            assertTrue(section.contains("\n- `" + type + "`"),
+                    "组件类型 " + type + " 已随模板发布但未写进 docs/framework-api.md 的 Modification Components 清单");
+        }
     }
 
     // ==================== 工具 ====================

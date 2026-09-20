@@ -42,6 +42,12 @@ public final class GeneticCombat {
     private static final Map<UUID, Strike> STRIKES = new HashMap<>();
     private static final Map<UUID, Motion> MOTION = new HashMap<>();
 
+    static {
+        // 玩家级瞬态表在同文件自注册:登出/重生由
+        // PlayerCleanupRegistry.runAll 统一派发,不再依赖别处的事件链记得清这两张表。
+        com.arsenalgraft.body.PlayerCleanupRegistry.register("GeneticCombat", GeneticCombat::clear);
+    }
+
     private GeneticCombat() {}
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

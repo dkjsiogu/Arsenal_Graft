@@ -56,29 +56,36 @@ public final class BodyHostModificationInventory implements INBTSerializable<Com
     }
 
     /**
-     * 按槽位 ID 移除一个已装改造。宿主也执行组件的 {@code onUninstall} 副作用
-     * (如 inventory 组件把物品吐回世界),否则带储物/法术书仓的改造被拆时物品静默丢失。
+     * 按槽位 ID 移除一个已装改造。
      *
-     * @param host 承载宿主(用于把组件物品吐到宿主位置;可为 null 时仅摘副作用)
+     * <p>组件副作用只在拿到玩家上下文时执行：{@code inventory} 组件会把仓内物品吐回该玩家位置。
+     * 非玩家宿主（{@link BodyHostEntity} 等 {@code PathfinderMob}）没有玩家上下文，这里只做数据层移除——
+     * 组件钩子的参数是 {@code @Nonnull Player}，传 null 进去只会在 {@code InventoryComponent#onUninstall}
+     * 里 NPE 并被吞掉，正是"物品静默丢失"的来源。宿主侧拆改造请走
+     * {@code HostModificationActionPacket} 的 detach + {@code onDeactivate} + {@code storeManufactured}：
+     * 实例（连同仓内物品）转移给玩家，而不是在这里吐到地上。</p>
+     *
+     * @param slotId 槽位 ID
+     * @param player 玩家上下文；为 null 时只做数据层移除，不触发组件副作用
      */
-    public boolean uninstallModification(@Nonnull java.util.UUID slotId, @Nullable net.minecraft.world.entity.LivingEntity host) {
+    public boolean uninstallModification(@Nonnull java.util.UUID slotId, @Nullable net.minecraft.world.entity.player.Player player) {
         InstalledModification mod = data.getModification(slotId);
         if (mod == null || !data.uninstallModification(slotId)) {
             return false;
         }
-        try {
-            if (host != null) {
-                mod.onUninstall(host instanceof net.minecraft.world.entity.player.Player p ? p : null);
+        if (player != null) {
+            try {
+                mod.onUninstall(player);
+            } catch (Exception e) {
+                // 组件副作用失败不阻断卸载(与玩家侧 uninstallSafely 同哲学),但记日志。
+                com.arsenalgraft.ArsenalGraft.LOGGER.warn("宿主卸载改造 {} 时组件副作用失败: {}",
+                        mod.getTemplateId(), e.toString());
             }
-        } catch (Exception e) {
-            // 组件副作用失败不阻断卸载(与玩家侧 uninstallSafely 同哲学),但记日志。
-            com.arsenalgraft.ArsenalGraft.LOGGER.warn("宿主卸载改造 {} 时组件副作用失败: {}",
-                    mod.getTemplateId(), e.toString());
         }
         return true;
     }
 
-    /** 兼容无宿主实体的调用(仅数据层移除,不触发组件副作用)。 */
+    /** 无玩家上下文的移除:只做数据层移除,不触发组件副作用。 */
     public boolean uninstallModification(@Nonnull java.util.UUID slotId) {
         return uninstallModification(slotId, null);
     }
@@ -137,6 +144,9 @@ public final class BodyHostModificationInventory implements INBTSerializable<Com
                 continue;
             }
             if (data.uninstallModification(modification.getSlotId())) {
+                // 加载期拿不到宿主位置,实例仓内物品只能随实例丢弃;至少让它在日志里可见。
+                com.arsenalgraft.ArsenalGraft.LOGGER.warn("宿主不接受槽位 {},丢弃改造实例 {}(仓内物品一并丢弃)",
+                        modification.getSlotType(), modification.getTemplateId());
                 removed++;
             }
         }
