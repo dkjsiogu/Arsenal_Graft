@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# Arsenal Graft —— 无头实机（AutoShot）唯一入口。
+#
+# 为什么必须走这里（2026-09-21 事故）：
+#   有 agent 用 `DISPLAY=:0 ./gradlew runClient` 直接把客户端开到用户真实桌面上，
+#   还连开三次，最后整机死机。项目本来就有无头跑法（Xvfb + 软件 GL），只是没有单一入口，
+#   规则埋在上百行的 skill 里，agent 漏读就会重犯。本脚本把"安全路径"变成"唯一好走的路"。
+#
+# 三条硬守卫：
+#   ① 显示：一律 xvfb-run 自建虚拟显示，并显式 unset 调用者的 DISPLAY —— 不可能落到真实桌面。
+#   ② 并发：本仓库已有客户端在跑就拒绝启动（并发客户端是死机主因）。
+#   ③ 判据：跑完读 run/validation/<场景>.json，status=PASS 且 completion=true 才算成功。
+#
+# 用法：
+#   tools/run-client-headless.sh <场景> [<场景> ...] [选项]
+#   tools/run-client-headless.sh voidAspectAutoShot
+#   tools/run-client-headless.sh terminalShot configAutoShot --world devworld
+#
+# 选项：
+#   --world <存档>     传给 -Darsenalgraft.quickPlaySingleplayer（默认 devworld）
+#   --timeout <秒>     整轮硬超时，默认 900
+#   --gui-scale <n>    -Darsenalgraft.validationGuiScale（可选，隔离运行建议 2）
+#   --log <路径>       日志文件（默认 /tmp/arsenalgraft-headless-<时间戳>.log）
+#   --no-verify        跳过结果 JSON 校验（只取日志时用；默认必须校验）
+#
+# Windows 上本脚本会明确拒绝：那边没有 Xvfb，按 .claude/skills/mcmodtest/SKILL.md
+# 用 `gradlew runClient -Darsenalgraft.<场景>=true` 直接跑（Windows 无桌面抢占问题）。
+
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SCENARIOS=()
+WORLD="devworld"
+TIMEOUT=900
+GUI_SCALE=""
+LOG=""
+VERIFY=1
+
+die() { printf '\033[31m[headless] %s\033[0m\n' "$*" >&2; exit 1; }
+say() { printf '\033[36m[headless] %s\033[0m\n' "$*"; }
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --world)     WORLD="${2:?--world 需要参数}"; shift 2 ;;
+        --timeout)   TIMEOUT="${2:?--timeout 需要参数}"; shift 2 ;;
+        --gui-scale) GUI_SCALE="${2:?--gui-scale 需要参数}"; shift 2 ;;
+        --log)       LOG="${2:?--log 需要参数}"; shift 2 ;;
+        --no-verify) VERIFY=0; shift ;;
+        -h|--help)   sed -n '2,30p' "$0"; exit 0 ;;
+        -*)          die "未知选项 $1" ;;
+        *)           SCENARIOS+=("$1"); shift ;;
+    esac
+done
+
+[ "${#SCENARIOS[@]}" -gt 0 ] || die "至少要给一个场景名，例如 voidAspectAutoShot"
+[ -n "$LOG" ] || LOG="/tmp/arsenalgraft-headless-$(date +%Y%m%d-%H%M%S).log"
+
+# ---- 平台守卫：Xvfb 只存在于 Linux/WSL 的 X 环境 -----------------------------------
+command -v xvfb-run >/dev/null 2>&1 || command -v Xvfb >/dev/null 2>&1 \
+    || die "本机没有 Xvfb/xvfb-run。Windows 请按 .claude/skills/mcmodtest/SKILL.md 直接跑 gradlew runClient（不要设 DISPLAY）。"
+
+# ---- 守卫①：显示。忽略调用者的 DISPLAY，改由 xvfb-run 自建虚拟显示 -------------------
+if [ -n "${DISPLAY:-}" ]; then
+    say "调用者的 DISPLAY=$DISPLAY 已被忽略（本脚本只跑虚拟显示，绝不落到真实桌面）"
+fi
+unset DISPLAY
+unset WAYLAND_DISPLAY
+
+# 选一个空闲显示号，便于收尾精确清理（只杀自己这一个）
+DISP=""
+for n in $(seq 90 120); do
+    if [ ! -e "/tmp/.X11-unix/X$n" ] && ! pgrep -f "Xvfb :$n " >/dev/null 2>&1; then DISP="$n"; break; fi
+done
+[ -n "$DISP" ] || die "找不到空闲显示号（:90-:120 都被占用）"
+
+# ---- 守卫②：并发。本仓库已有客户端在跑就拒绝 ---------------------------------------
+RUNNING="$(pgrep -f "$REPO.*devlaunch.Main" 2>/dev/null || true)"
+[ -z "$RUNNING" ] || die "本仓库已有客户端在跑（pid: $(echo "$RUNNING" | tr '\n' ' ')）。并发客户端会拖死机器，先等它结束或手动收尾。"
+
+# ---- 场景存在性守卫：属性名必须真在 validation 源集里被读 ---------------------------
+for s in "${SCENARIOS[@]}"; do
+    grep -rq "arsenalgraft\.$s" "$REPO/src/validation/java" \
+        || die "场景 $s 在 src/validation 里找不到对应属性（arsenalgraft.$s）；确认拼写，或见 .claude/skills/mcmodheadless/SKILL.md"
+done
+
+# ---- 清掉旧结果，防陈旧 PASS ------------------------------------------------------
+mkdir -p "$REPO/run/validation"
+for s in "${SCENARIOS[@]}"; do rm -f "$REPO/run/validation/$s.json"; done
+
+ARGS=(-Darsenalgraft.quickPlaySingleplayer="$WORLD")
+PROPS=""
+for s in "${SCENARIOS[@]}"; do
+    ARGS+=("-Darsenalgraft.$s=true")
+    PROPS="$PROPS $s"
+done
+[ -n "$GUI_SCALE" ] && ARGS+=("-Darsenalgraft.validationGuiScale=$GUI_SCALE")
+
+say "仓库: $REPO"
+say "场景:$PROPS   存档: $WORLD   虚拟显示: :$DISP   超时: ${TIMEOUT}s"
+say "日志: $LOG"
+say "命令: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n $DISP ./gradlew runClient ${ARGS[*]} --console=plain --no-configuration-cache"
+
+# ---- 跑（基础设施抖动可重试一次；场景判定绝不重试、绝不改判） ----------------------
+# 环境事实：本机访问 sessionserver.mojang.com 会随机超时（与 github.com:443 同源的网络封锁），
+# 客户端会因此以 255 退出。这类“没跑出判定”的失败重试一次；一旦产生了结果 JSON，
+# 无论 PASS/FAIL 都直接采信（参考仓库对“闸门必须真会红”的要求，不许把红重试成绿）。
+run_attempt() {
+    set +e
+    LIBGL_ALWAYS_SOFTWARE=1 nice -n 5 timeout --kill-after=30 "$TIMEOUT" \
+        xvfb-run -n "$DISP" --server-args="-screen 0 1600x900x24 +extension GLX -nolisten tcp" \
+        "$REPO/gradlew" -p "$REPO" runClient "${ARGS[@]}" --console=plain --no-configuration-cache \
+        >>"$LOG" 2>&1
+    RC=$?
+    set -e
+}
+
+verdict_count() {
+    local n=0
+    for s in "${SCENARIOS[@]}"; do [ -f "$REPO/run/validation/$s.json" ] && n=$((n + 1)); done
+    echo "$n"
+}
+
+: >"$LOG"
+run_attempt
+ATTEMPT=1
+if [ "$(verdict_count)" -eq 0 ] && [ "$RC" -ne 0 ]; then
+    if grep -qa 'sessionserver.mojang.com' "$LOG"; then
+        say "第 1 次未产生判定，且日志含 Mojang 会话服务器超时（本机网络抖动）——重试一次"
+        run_attempt
+        ATTEMPT=2
+    fi
+fi
+if grep -qa 'sessionserver.mojang.com.*timed out' "$LOG"; then
+    say "⚠ 本轮日志含 Mojang 会话服务器超时；若判定为 FAIL，需排除网络因素后再下结论"
+fi
+
+# ---- 收尾：只清自己这一个显示与本仓库的客户端 ---------------------------------------
+pgrep -f "Xvfb :$DISP " >/dev/null 2>&1 && pkill -f "Xvfb :$DISP " 2>/dev/null || true
+LEFT="$(pgrep -f "$REPO.*devlaunch.Main" 2>/dev/null || true)"
+[ -n "$LEFT" ] && { say "清理残留客户端: $LEFT"; kill $LEFT 2>/dev/null || true; }
+
+if [ "$RC" -eq 124 ] || [ "$RC" -eq 137 ]; then
+    die "超时 ${TIMEOUT}s 被强杀（日志尾部见 $LOG）"
+fi
+if [ "$RC" -ne 0 ] && [ "$(verdict_count)" -eq 0 ]; then
+    die "gradle 退出码 $RC 且没有产生任何结果 JSON（第 ${ATTEMPT} 次尝试，日志见 $LOG）"
+fi
+[ "$RC" -eq 0 ] || say "gradle 退出码 $RC，但已有结果 JSON —— 以 JSON 判定为准（尝试次数 ${ATTEMPT}）"
+
+# ---- 守卫③：结果 JSON 才是判据 ----------------------------------------------------
+FAILED=0
+for s in "${SCENARIOS[@]}"; do
+    J="$REPO/run/validation/$s.json"
+    if [ ! -f "$J" ]; then
+        say "✗ $s: 没有结果文件 $J（场景没跑到 complete()）"
+        FAILED=1
+        continue
+    fi
+    if [ "$VERIFY" -eq 0 ]; then
+        say "· $s: 已生成结果文件（--no-verify，未校验）"
+        continue
+    fi
+    OUT="$(python3 - "$J" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1], encoding='utf-8'))
+checks = d.get('checks') or []
+bad = [c for c in checks if not c.get('passed')]
+ok = d.get('status') == 'PASS' and d.get('completion') is True and not bad
+print(('PASS' if ok else 'FAIL') + ' status=%s completion=%s checks=%d/%d' % (
+    d.get('status'), d.get('completion'), len(checks) - len(bad), len(checks)))
+if bad:
+    for c in bad[:5]:
+        print('   失败断言: %s — %s' % (c.get('name'), c.get('detail')))
+PY
+)"
+    say "$([ "${OUT%% *}" = PASS ] && echo '✓' || echo '✗') $s: ${OUT#* }"
+    [ "${OUT%% *}" = PASS ] || FAILED=1
+done
+
+[ "$FAILED" -eq 0 ] || die "有场景未通过（日志: $LOG）"
+say "全部场景 PASS。日志: $LOG   截图: $REPO/run/screenshots/"
