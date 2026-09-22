@@ -105,6 +105,7 @@ public final class MechanicalArmAutoShot {
 
     private static void finish(Minecraft mc) {
         done = true;
+        AutoShotSupport.waiveChecks("autoShot", "纯视觉采样场景：只产固定调试姿态截图，本场景不对行为作断言；真实攻击链由 remediationShot 覆盖");
         AutoShotSupport.complete(mc, "autoShot", "固定调试姿态视觉样本；真实攻击由整改行为场景单独验证");
         MechanicalArmDebug.setDeploy(0.0f);
         MechanicalArmDebug.setSwing(0.0f);

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// 改造图标生成器:生成首批 26 个 16x16 RGBA 改造图标(后续新增模板的图标由 py 版补齐)。
 /*
  * 改造图标生成器:首批 26 个 16x16 RGBA 图标 → assets/arsenalgraft/textures/gui/modification/
  * 后续新增模板的图标由 tools/generate-modification-icons.py 补齐(只补缺失,不覆盖本批)。

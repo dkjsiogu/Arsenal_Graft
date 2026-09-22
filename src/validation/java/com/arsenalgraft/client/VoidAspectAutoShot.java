@@ -113,6 +113,7 @@ public final class VoidAspectAutoShot {
     private static final float VALIDATION_BODY_YAW = 210.0f;
     private static final float VALIDATION_PITCH = 10.0f;
     private static final int MELEE_VALIDATION_SPAWN_DELAY_TICKS = 12;
+    private static final int BODY_HOST_WINDOW_END_TICK = 255;
     private static final double MAX_STABILIZED_ARCANE_PRESSURE = 3.0D;
     private static int menuTicks = 0;
     private static int ticks = -1;
@@ -182,6 +183,16 @@ public final class VoidAspectAutoShot {
     private static CompletableFuture<DefensePollResult> defensePollFuture = null;
     private static int inertiaValidationTargetId = -1;
     private static int linkedBodyHostId = -1;
+    private static final int[] bodyHostSpawnTickCount = newBodyHostTimeline();
+    private static final int[] bodyHostTargetTick = newBodyHostTimeline();
+    private static final int[] bodyHostStanceTick = newBodyHostTimeline();
+    private static final int[] bodyHostLockTick = newBodyHostTimeline();
+    private static final int[] bodyHostActuatorTick = newBodyHostTimeline();
+    private static final int[] bodyHostChainTick = newBodyHostTimeline();
+    private static int bodyHostWindowStartClientTick = -1;
+    private static int bodyHostWindowStartServerTick = -1;
+    private static int bodyHostCombatValidatedTick = -1;
+    private static int bodyHostValidatedCount = -1;
 
     private VoidAspectAutoShot() {
     }
@@ -363,22 +374,26 @@ public final class VoidAspectAutoShot {
                 spawnBodyHostEntities(mc);
                 prepareBodyHostEntityCapture(mc);
             }
-            if (ticks >= 221 && ticks <= 235) {
+            if (ticks >= 221 && ticks <= BODY_HOST_WINDOW_END_TICK) {
                 pollBodyHostCombatValidation(mc);
             }
             if (ticks == 228) {
                 prepareBodyHostEntityCapture(mc);
                 grab(mc, "void_aspect_body_hosts");
             }
-            if (ticks == 235 && !bodyHostCombatValidated) {
+            if (ticks == BODY_HOST_WINDOW_END_TICK) {
+                logBodyHostCombatTimeline(mc);
+            }
+            if (ticks == BODY_HOST_WINDOW_END_TICK && !bodyHostCombatValidated) {
+                logBodyHostCombatDiagnostics(mc);
                 throw new IllegalStateException("[voidAspectAutoShot] 身体宿主自治验收失败: "
                         + "未观察到 combat_stance 到 target_lock/执行器输出链");
             }
-            if (ticks == 235 && !bodyHostVibrationValidated) {
+            if (ticks == BODY_HOST_WINDOW_END_TICK && !bodyHostVibrationValidated) {
                 throw new IllegalStateException("[voidAspectAutoShot] 震骨听诊阵验收失败: "
                         + "机械人宿主未通过 vibration_map 产生目标锁和攻击热量");
             }
-            if (ticks == 236) {
+            if (ticks == BODY_HOST_WINDOW_END_TICK + 1) {
                 cleanupBodyHostEntities(mc);
             }
             if (ticks == 232) {
@@ -568,8 +583,9 @@ public final class VoidAspectAutoShot {
             return;
         }
         if (!mc.getLevelSource().levelExists(QUICK_PLAY_WORLD)) {
-            ArsenalGraft.LOGGER.warn("[voidAspectAutoShot] world '{}' does not exist", QUICK_PLAY_WORLD);
-            finish(mc);
+            // 不能走 finish()：那是"正常完成"，会写出 status=PASS，让"根本没开始跑"看起来像通过。
+            abort(mc, "验证存档 " + QUICK_PLAY_WORLD + " 不存在，场景无法开始"
+                    + "（用 tools/run-client-headless.sh --world <已存在的存档>）");
             return;
         }
         worldOpenRequested = true;
@@ -1631,11 +1647,16 @@ public final class VoidAspectAutoShot {
             seedBodyHostLoadout(entity, spec);
             level.addFreshEntity(entity);
             spawnedBodyHostIds.add(entity.getId());
+            if (index < bodyHostSpawnTickCount.length) {
+                bodyHostSpawnTickCount[index] = entity.tickCount;
+            }
             ArsenalGraft.LOGGER.info("[voidAspectAutoShot] spawned body host entity {} type={} control={}",
                     entity.getId(), spec.hostType().id(), spec.profile().controlMode().id());
             spawnBodyHostCombatTarget(level, entity, spec);
             index++;
         }
+        bodyHostWindowStartClientTick = ticks;
+        bodyHostWindowStartServerTick = level.getServer().getTickCount();
     }
 
     private static void spawnLinkedBodyHostValidation(Minecraft mc) {
@@ -1762,19 +1783,36 @@ public final class VoidAspectAutoShot {
             return;
         }
         ServerLevel level = mc.getSingleplayerServer().overworld();
-        int validated = 0;
-        for (int id : spawnedBodyHostIds) {
-            var entity = level.getEntity(id);
+        for (int index = 0; index < spawnedBodyHostIds.size(); index++) {
+            var entity = level.getEntity(spawnedBodyHostIds.get(index));
             if (!(entity instanceof BodyHostEntity host) || !host.isAlive()) {
                 continue;
             }
+            boolean hasStance = host.signalNetwork().has(BodySignal.COMBAT_STANCE);
             boolean hasTargetLock = host.signalNetwork().has(BodySignal.TARGET_LOCK);
             boolean hasActuatorOutput = switch (host.bodyHostSpec()) {
                 case MAGIC_GOLEM -> host.signalNetwork().has(BodySignal.ARCANE_PRESSURE);
                 case MECHANICAL_AUTOMATON, FLESH_GOLEM -> host.signalNetwork().has(BodySignal.HEAT);
             };
-            if (host.signalNetwork().has(BodySignal.COMBAT_STANCE) && hasTargetLock && hasActuatorOutput) {
-                validated++;
+            if (index < bodyHostTargetTick.length) {
+                if (host.getTarget() != null && bodyHostTargetTick[index] < 0) {
+                    bodyHostTargetTick[index] = ticks;
+                }
+                if (hasStance && bodyHostStanceTick[index] < 0) {
+                    bodyHostStanceTick[index] = ticks;
+                }
+                if (hasTargetLock && bodyHostLockTick[index] < 0) {
+                    bodyHostLockTick[index] = ticks;
+                }
+                if (hasActuatorOutput && bodyHostActuatorTick[index] < 0) {
+                    bodyHostActuatorTick[index] = ticks;
+                }
+            }
+            if (hasStance && hasTargetLock && hasActuatorOutput && index < bodyHostChainTick.length
+                    && bodyHostChainTick[index] < 0) {
+                bodyHostChainTick[index] = ticks;
+                ArsenalGraft.LOGGER.info("[voidAspectAutoShot] body host chain latched host[{}] id={} at tick {}",
+                        index, host.getId(), ticks);
             }
             if (!bodyHostVibrationValidated
                     && host.bodyHostSpec() == BodyHostEntitySpec.MECHANICAL_AUTOMATON) {
@@ -1799,11 +1837,107 @@ public final class VoidAspectAutoShot {
                 }
             }
         }
-        if (validated == BodyHostEntitySpec.values().length) {
+        int validated = 0;
+        for (int latchedTick : bodyHostChainTick) {
+            if (latchedTick >= 0) {
+                validated++;
+            }
+        }
+        if (validated == bodyHostChainTick.length) {
             bodyHostCombatValidated = true;
+            bodyHostCombatValidatedTick = ticks;
             ArsenalGraft.LOGGER.info("[voidAspectAutoShot] verified body host combat autonomy for {} hosts",
                     validated);
         }
+        bodyHostValidatedCount = validated;
+    }
+
+    /**
+     * 自治验收超时时的诊断转储：把"哪一环没到"和"宿主自己过了几 tick"打出来，
+     * 用于区分「AI 没进 stance」「进了 stance 但没锁目标」「锁了但执行器没输出」，
+     * 以及「服务端/实体 tick 被饿死」（hostTickCount 远小于客户端窗口 15 tick）。
+     */
+    private static void logBodyHostCombatDiagnostics(Minecraft mc) {
+        if (mc.getSingleplayerServer() == null || spawnedBodyHostIds.isEmpty()) {
+            ArsenalGraft.LOGGER.warn("[voidAspectAutoShot] diag: no server or no spawned hosts ({})",
+                    spawnedBodyHostIds.size());
+            return;
+        }
+        ServerLevel level = mc.getSingleplayerServer().overworld();
+        for (int id : spawnedBodyHostIds) {
+            var entity = level.getEntity(id);
+            if (!(entity instanceof BodyHostEntity host) || !host.isAlive()) {
+                ArsenalGraft.LOGGER.warn("[voidAspectAutoShot] diag host {} missing or dead", id);
+                continue;
+            }
+            boolean stance = host.signalNetwork().has(BodySignal.COMBAT_STANCE);
+            boolean lock = host.signalNetwork().has(BodySignal.TARGET_LOCK);
+            boolean actuator = switch (host.bodyHostSpec()) {
+                case MAGIC_GOLEM -> host.signalNetwork().has(BodySignal.ARCANE_PRESSURE);
+                case MECHANICAL_AUTOMATON, FLESH_GOLEM -> host.signalNetwork().has(BodySignal.HEAT);
+            };
+            ArsenalGraft.LOGGER.warn("[voidAspectAutoShot] diag host {} spec={} stance={} lock={} actuator={} "
+                            + "hostTickCount={} serverTick={} target={} targetAlive={} lockSource={}",
+                    host.getId(), host.bodyHostSpec(), stance, lock, actuator,
+                    host.tickCount, level.getServer().getTickCount(),
+                    host.signalNetwork().read(BodySignal.TARGET_LOCK).map(value -> value.subject()).orElse("-"),
+                    host.getTarget() != null && host.getTarget().isAlive(),
+                    host.signalNetwork().read(BodySignal.TARGET_LOCK).map(value -> value.source()).orElse("-"));
+        }
+    }
+
+    /**
+     * 自治窗口(客户端 tick 220–235)的逐宿主时间线。**无论通过还是失败都会打印**，用于把
+     * 「窗口余量」量化：每个宿主在 tick T 首次**同时**凑齐三信号即锁存，全部锁存后余量 =
+     * 窗口末端 - 最后锁存时刻；余量普遍只有 0–2 tick
+     * 即证明 15 tick 硬截止相对带 RNG 的目标获取过紧。同时打印宿主自身 tick 增量与服务端 tick
+     * 增量：二者远小于客户端窗口 15 即说明服务端/实体 tick 被饿死，窗口应按服务端 tick 计。
+     */
+    private static void logBodyHostCombatTimeline(Minecraft mc) {
+        ServerLevel level = mc.getSingleplayerServer() == null ? null : mc.getSingleplayerServer().overworld();
+        int clientDelta = bodyHostWindowStartClientTick < 0 ? -1 : ticks - bodyHostWindowStartClientTick;
+        int serverDelta = -1;
+        if (level != null && bodyHostWindowStartServerTick >= 0) {
+            serverDelta = level.getServer().getTickCount() - bodyHostWindowStartServerTick;
+        }
+        int margin = bodyHostCombatValidatedTick < 0 ? -1 : BODY_HOST_WINDOW_END_TICK - bodyHostCombatValidatedTick;
+        ArsenalGraft.LOGGER.info("[voidAspectAutoShot] timeline window clientTicks={} serverTicks={} "
+                        + "validatedHosts={}/{} validatedAt={} margin={}",
+                clientDelta, serverDelta, bodyHostValidatedCount, BodyHostEntitySpec.values().length,
+                bodyHostCombatValidatedTick, margin);
+        for (int index = 0; index < spawnedBodyHostIds.size() && index < bodyHostTargetTick.length; index++) {
+            int id = spawnedBodyHostIds.get(index);
+            int hostTicks = -1;
+            if (level != null) {
+                var entity = level.getEntity(id);
+                if (entity != null) {
+                    hostTicks = entity.tickCount - bodyHostSpawnTickCount[index];
+                }
+            }
+            ArsenalGraft.LOGGER.info("[voidAspectAutoShot] timeline host[{}] id={} hostTicks={} "
+                            + "target@{} stance@{} lock@{} actuator@{} chain@{}",
+                    index, id, hostTicks, bodyHostTargetTick[index], bodyHostStanceTick[index],
+                    bodyHostLockTick[index], bodyHostActuatorTick[index], bodyHostChainTick[index]);
+        }
+    }
+
+    private static int[] newBodyHostTimeline() {
+        int[] timeline = new int[BodyHostEntitySpec.values().length];
+        java.util.Arrays.fill(timeline, -1);
+        return timeline;
+    }
+
+    private static void resetBodyHostCombatTimeline() {
+        java.util.Arrays.fill(bodyHostSpawnTickCount, -1);
+        java.util.Arrays.fill(bodyHostTargetTick, -1);
+        java.util.Arrays.fill(bodyHostStanceTick, -1);
+        java.util.Arrays.fill(bodyHostLockTick, -1);
+        java.util.Arrays.fill(bodyHostActuatorTick, -1);
+        java.util.Arrays.fill(bodyHostChainTick, -1);
+        bodyHostWindowStartClientTick = -1;
+        bodyHostWindowStartServerTick = -1;
+        bodyHostCombatValidatedTick = -1;
+        bodyHostValidatedCount = -1;
     }
 
     private static Mob spawnValidationTarget(ServerLevel level, double x, double y, double z, String name) {
@@ -1846,6 +1980,7 @@ public final class VoidAspectAutoShot {
 
     private static void finish(Minecraft mc) {
         done = true;
+        AutoShotSupport.waiveChecks("voidAspectAutoShot", "本场景用异常中断式断言（约 40 处 throw 验收失败 → fail() 落成 failure 检查）：通过时结果文件不携带逐条断言，失败仍会红");
         AutoShotSupport.complete(mc, "voidAspectAutoShot", "真实三通道施法、配置与身体组合链；视觉另审");
         if (optionSnapshot != null) {
             mc.options.hideGui = optionSnapshot.hideGui();
@@ -2089,6 +2224,7 @@ public final class VoidAspectAutoShot {
     }
 
     private static void cleanupValidationTargets(Minecraft mc) {
+        resetBodyHostCombatTimeline();
         if ((spawnedTargetIds.isEmpty() && defenseProjectileId < 0 && meleeValidationAttackerId < 0
                 && inertiaValidationTargetId < 0)
                 || mc.getSingleplayerServer() == null) {

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
+# 改造图标生成器(Python 版):为没有贴图的 arsenal_modifications 模板补齐 16x16 RGBA 图标。
 """
 改造图标生成器(Python 版):为没有贴图的 arsenal_modifications 模板补齐 16x16 RGBA 图标。
 输出:src/main/resources/assets/arsenalgraft/textures/gui/modification/<id>.png

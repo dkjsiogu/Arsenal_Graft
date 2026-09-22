@@ -31,6 +31,7 @@ import java.util.function.Function;
  */
 public final class AutoShotSupport {
     private static final java.util.Map<String, java.util.List<java.util.Map<String, Object>>> CHECKS = new java.util.LinkedHashMap<>();
+    private static final java.util.Map<String, String> WAIVERS = new java.util.LinkedHashMap<>();
     private AutoShotSupport() {
     }
 
@@ -73,6 +74,12 @@ public final class AutoShotSupport {
         ArsenalGraft.LOGGER.info("[{}] {} {}: {}", prefix, passed ? "PASS" : "FAIL", name, detail);
     }
 
+    /** 显式声明"本场景不逐条登记断言"及理由；未声明时空断言一律判 FAIL，声明会写进结果 JSON 的 checksWaiver。 */
+    public static synchronized void waiveChecks(String prefix, String reason) {
+        WAIVERS.put(prefix, reason);
+        ArsenalGraft.LOGGER.info("[{}] checks waiver: {}", prefix, reason);
+    }
+
     /** 仅在场景真正走到末阶段时调用；构建任务会检查这份完成标志。 */
     public static void complete(Minecraft mc, String prefix, String scope) {
         if (Boolean.getBoolean("arsenalgraft.validationForceFailure")) {
@@ -83,10 +90,22 @@ public final class AutoShotSupport {
 
     private static synchronized void writeResult(Minecraft mc, String prefix, boolean completed, String scope) {
         var checks = CHECKS.getOrDefault(prefix, java.util.List.of());
-        boolean passed = completed && checks.stream().allMatch(check -> Boolean.TRUE.equals(check.get("passed")));
-        var result = java.util.Map.of("scenario", prefix, "status", passed ? "PASS" : "FAIL",
-                "completion", completed, "scope", scope, "checks", checks,
-                "timestamp", java.time.Instant.now().toString());
+        String waiver = WAIVERS.get(prefix);
+        boolean vacuous = completed && checks.isEmpty() && waiver == null;
+        boolean passed = completed && !vacuous
+                && checks.stream().allMatch(check -> Boolean.TRUE.equals(check.get("passed")));
+        var result = new java.util.LinkedHashMap<String, Object>();
+        result.put("scenario", prefix);
+        result.put("status", passed ? "PASS" : "FAIL");
+        result.put("completion", completed);
+        result.put("scope", scope);
+        result.put("checks", checks);
+        result.put("checksWaiver", waiver);
+        if (vacuous) {
+            result.put("reason", "场景完成时没有任何断言，且未声明 checksWaiver；请登记实际断言，"
+                    + "或调用 AutoShotSupport.waiveChecks(prefix, 理由) 显式声明");
+        }
+        result.put("timestamp", java.time.Instant.now().toString());
         try {
             java.nio.file.Path directory = mc.gameDirectory.toPath().resolve("validation");
             java.nio.file.Files.createDirectories(directory);
@@ -96,8 +115,8 @@ public final class AutoShotSupport {
         } catch (java.io.IOException exception) {
             throw new java.io.UncheckedIOException("无法写入实机验收结果", exception);
         }
-        ArsenalGraft.LOGGER.info("[{}] RESULT={} completion={} scope={}", prefix,
-                passed ? "PASS" : "FAIL", completed, scope);
+        ArsenalGraft.LOGGER.info("[{}] RESULT={} completion={} checks={} waiver={} scope={}", prefix,
+                passed ? "PASS" : "FAIL", completed, checks.size(), waiver == null ? "none" : waiver, scope);
     }
 
     /** 把一段服务端断言丢到集成服务器线程串行执行;返回 null 表示通过,字符串为失败原因。 */

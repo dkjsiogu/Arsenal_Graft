@@ -131,7 +131,7 @@ GitHub Pages 自动发布 `https://dkjsiogu.github.io/Arsenal_Graft/`(`.github/w
 完整调试流程见 [验收标准](docs/validation-standards.md)：先构建及运行回归，再在复制存档中执行
 AutoShot，检查本轮结构化结果，最后实看截图和动作序列。`build` 会编译验收源集，普通发行 jar
 不包含验收驱动。构建与运行均不需要 AxiomCore。
-目录与征服同步协议为 3，联机双方应使用同版模组。旧技能存档数据会被忽略，其他已安装组件继续读取。
+目录与征服同步协议随版本递增，联机双方应使用同版模组（协议号真源 `network/ArsenalNetwork.PROTOCOL_VERSION`，本页不抄数字）。旧技能存档数据会被忽略，其他已安装组件继续读取。
 
 三核心、制造经济、产权与献祭的规则见 [游玩指南](docs/playguide.md) 和 [生存闭环](docs/rift-survival-loop.md)。本轮源码、夹具边界、实机失败与回归记录见 [可玩收敛验收](helloagents/archive/2026-09/202609110122_playable-convergence/validation.md)；长期平衡与选址问题单列在 [设计问题](helloagents/archive/2026-09/202609110122_playable-convergence/design-questions.md)。
 
