@@ -82,6 +82,8 @@ class ArsenalHudRendererTest {
         assertEquals(20, full.reservedHeight());
         assertEquals(10, VanillaHealthCompression.display(140, 70, 140, 0).health());
         assertEquals(19, VanillaHealthCompression.display(140, 139.99F, 140, 0).health());
+        assertEquals("140/140", VanillaHealthCompression.healthValue(140, 140, 0));
+        assertEquals("70/140", VanillaHealthCompression.healthValue(70, 140, 0));
         assertEquals(1, VanillaHealthCompression.display(140, 0.01F, 10, 0).health());
         assertEquals(0, VanillaHealthCompression.display(140, 0, 10, 0).health());
         assertEquals(0, VanillaHealthCompression.display(140, -1, 10, 0).health());
@@ -91,6 +93,7 @@ class ArsenalHudRendererTest {
     void absorptionIsVisibleButNeverExpandsBeyondOneExtraRow() {
         var small = VanillaHealthCompression.display(140, 70, 140, 1);
         assertEquals(1, small.absorption());
+        assertEquals("70/140 +1", VanillaHealthCompression.healthValue(70, 140, 1));
         assertEquals(2, small.rows());
         assertEquals(30, small.reservedHeight());
         var huge = VanillaHealthCompression.display(1024, 512, 1024, 100_000);

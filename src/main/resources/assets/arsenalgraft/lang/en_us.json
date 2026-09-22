@@ -199,6 +199,7 @@
   "gui.arsenalgraft.clear_slot": "Clear %s",
   "gui.arsenalgraft.unbound": "Unbound",
   "gui.arsenalgraft.hud_mods": "Active %s/%s",
+  "gui.arsenalgraft.hud_health": "Health %s",
   "gui.arsenalgraft.hud_void_aspect": "%s: %s",
   "gui.arsenalgraft.hud_void_aspect_empty": "Void: no book",
   "gui.arsenalgraft.hud_arcane_energy": "AE %s/%s",

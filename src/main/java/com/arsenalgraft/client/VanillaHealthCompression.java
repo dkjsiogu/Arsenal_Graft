@@ -10,7 +10,7 @@ import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.GuiLayerManager;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
-/** 仅为尚未被其他模组接管的原版生命层提供显示压缩。 */
+/** 仅为尚未被其他模组接管的原版生命层提供显示压缩，以及心形上方那行真实数值的文本合成。 */
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
 public final class VanillaHealthCompression {
     private static boolean vanillaHealthLayer;
@@ -40,6 +40,11 @@ public final class VanillaHealthCompression {
         int visibleAbsorption = Math.min(20, Mth.ceil(absorption * ratio));
         return new Display(visibleMaximum, scaledHealth(health, maximum), scaledHealth(previous, maximum),
                 visibleAbsorption, maximum > 20.0F || absorption > 20);
+    }
+
+    /** 压缩后心形上方的真实数值文本（不带本地化标签，标签由客户端渲染层补）。 */
+    public static String healthValue(float health, float maximum, int absorption) {
+        return Mth.ceil(health) + "/" + Mth.ceil(maximum) + (absorption > 0 ? " +" + absorption : "");
     }
 
     private static int scaledHealth(float health, float maximum) {
