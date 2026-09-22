@@ -14,7 +14,9 @@
     "GeneticFlightLimbsMixin",
     "LivingEntityRenderTimeMixin",
     "ConquestTerrainVisibilityMixin",
-    "CompactHealthMixin"
+    "CompactHealthMixin",
+    "WorldOpenFlowsWarningMixin",
+    "PrimaryLevelDataWarningMixin"
   ],
   "injectors": {
     "defaultRequire": 1
