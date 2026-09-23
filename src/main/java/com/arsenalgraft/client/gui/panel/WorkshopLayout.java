@@ -59,8 +59,14 @@ public final class WorkshopLayout {
         return detailY(y, h) - SECTION_GAP - y;
     }
 
-    /** 躯体图高度:标题下方起算,底部留出 INTERNAL 条带与呼吸空间。 */
+    /**
+     * 躯体图高度:标题下方起算,一直用到内容区底部。
+     *
+     * <p>原来是 {@code h - 44},底下空出 28px 无用的留白——左侧内框看起来像没画完。
+     * 人形与六组槽位点按这份高度重排(见 {@code BodySilhouette} 的落位表),
+     * 高度不够时点阵会自己往上收,不会探出内框。</p>
+     */
     public static int bodyH(int h) {
-        return h - 44;
+        return h - 16;
     }
 }

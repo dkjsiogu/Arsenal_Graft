@@ -302,34 +302,51 @@ class RiftLayoutAuditTest {
     }
 
     /**
-     * 躯体图的槽位点:画在哪儿就得点在哪儿。
+     * 躯体图的槽位点:画在哪儿就得点在哪儿,而且各组不许叠在一起。
      *
      * <p>"点身体部位 → 右边只剩装得进那儿的改造"是这次重写的核心联动,而截图验不了它
-     * (静态图看不出点击)。测试用的是<b>渲染同一份算式</b>({@code anchor}/{@code dotsBox}),
+     * (静态图看不出点击)。测试用的是<b>渲染同一份算式</b>({@code BodySilhouette.layout}),
      * 而不是自己再算一遍坐标——后者只能验证"我算得和我算得一样"。</p>
+     *
+     * <p>第二版把这组点从"按面板比例漂着"改成"贴着部件摆",于是多了一条不变量:
+     * 六组点 + 内置条两两不许重叠——否则点起来就分不清点到了谁。</p>
      */
     @Test
     void bodySilhouetteSlotDotsAreClickableWhereTheyAreDrawn() {
         int bodyW = WorkshopLayout.BODY_W - 8;
         int bodyH = WorkshopLayout.bodyH(workshopContentH());
 
+        // 部位名与计数分两行:英文名比中文长,按最长的 "Chest"(30px)量,中文只会更宽松。
+        java.util.List<int[]> boxes = new java.util.ArrayList<>();
         for (SlotType slot : BodySilhouette.renderedSlots()) {
-            int[] at = BodySilhouette.anchor(slot, 0, 0, bodyW, bodyH);
-            int[] box = BodySilhouette.dotsBox(at[0], at[1], 2, 4);
-            assertTrue(BodySilhouette.hit(box, box[0] + box[2] / 2.0, box[1] + box[3] / 2.0),
-                    slot + " 的槽位点中心点不中");
-            assertFalse(BodySilhouette.hit(box, box[0] - 20.0, box[1]),
-                    slot + " 的命中框漏到点外面去了");
-            assertTrue(box[0] >= 0 && box[0] + box[2] <= bodyW,
-                    slot + " 的槽位点超出躯体列: " + box[0] + ".." + (box[0] + box[2]) + " / " + bodyW);
-            assertTrue(box[1] >= 0 && box[1] + box[3] <= bodyH,
-                    slot + " 的槽位点超出躯体列高度");
+            BodySilhouette.Layout at = BodySilhouette.layout(slot, 0, 0, bodyW, bodyH, 2, 4, 30);
+                int[] box = at.dots();
+                assertTrue(BodySilhouette.hit(box, box[0] + box[2] / 2.0, box[1] + box[3] / 2.0),
+                        slot + " 的槽位点中心点不中");
+                assertFalse(BodySilhouette.hit(box, box[0] - 20.0, box[1]),
+                        slot + " 的命中框漏到点外面去了");
+                assertTrue(box[0] >= 0 && box[0] + box[2] <= bodyW,
+                        slot + " 的槽位点超出躯体列: " + box[0] + ".." + (box[0] + box[2]) + " / " + bodyW);
+                assertTrue(box[1] >= 0 && box[1] + box[3] <= bodyH,
+                        slot + " 的槽位点超出躯体列高度: " + box[1] + ".." + (box[1] + box[3]) + " / " + bodyH);
+                for (int[] other : boxes) {
+                    assertFalse(overlaps(box, other),
+                            slot + " 的点阵和别的部位叠在一起: " + java.util.Arrays.toString(box));
+                }
+                boxes.add(box);
+            int[] content = at.content();
+            assertTrue(content[0] >= 0 && content[1] >= 0
+                            && content[0] + content[2] <= bodyW && content[1] + content[3] <= bodyH,
+                    slot + " 的部位名与计数跑出躯体列: " + java.util.Arrays.toString(content));
         }
 
         // INTERNAL 容量 10,是最宽的一排;它放不下就得改布局,而不是让它探出去。
-        int[] internal = BodySilhouette.anchor(SlotType.INTERNAL, 0, 0, bodyW, bodyH);
-        int[] widest = BodySilhouette.dotsBox(internal[0], internal[1], 6, 10);
+        int[] widest = BodySilhouette.layout(SlotType.INTERNAL, 0, 0, bodyW, bodyH, 6, 10, 30).dots();
         assertTrue(widest[0] >= 0 && widest[0] + widest[2] <= bodyW,
                 "INTERNAL 十个点排不进躯体列: 宽 " + widest[2] + " / " + bodyW);
+    }
+
+    private static boolean overlaps(int[] a, int[] b) {
+        return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
     }
 }
