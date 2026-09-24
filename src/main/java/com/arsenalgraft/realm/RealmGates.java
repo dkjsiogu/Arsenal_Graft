@@ -3,6 +3,7 @@ package com.arsenalgraft.realm;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import com.arsenalgraft.entity.RealmGateEntity;
 import com.arsenalgraft.rift.conquest.ConquestRuntime;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -31,6 +32,7 @@ import java.util.concurrent.CompletableFuture;
 public final class RealmGates {
     private static final TicketType<UUID> TICKET = TicketType.create("arsenalgraft_world_gate", UUID::compareTo);
     private final MinecraftServer server;
+    private final RealmSurveyRuntime survey;
     private final Map<UUID, Session> sessions = new LinkedHashMap<>();
 
     private static final class Session {
@@ -47,7 +49,11 @@ public final class RealmGates {
         RealmGateSearch search;
         ChunkPos targetChunk;
         CompletableFuture<Void> chunks;
+        ChunkPos windowChunk;
+        CompletableFuture<Void> window;
         int ticks;
+        int readyAt;
+        int snapshotSize;
         boolean ready;
         Session(ServerPlayer player, RealmGatePlacement origin, RealmRecord target, RealmArrival arrival,
                 CompletableFuture<? extends ServerLevel> preparation) {
@@ -57,7 +63,7 @@ public final class RealmGates {
         }
     }
 
-    RealmGates(MinecraftServer server) { this.server = server; }
+    RealmGates(MinecraftServer server, RealmSurveyRuntime survey) { this.server = server; this.survey = survey; }
 
     public boolean open(ServerPlayer player, RealmRecord target) {
         if (target == null || !target.mayVisit(player.getUUID()) || target.dimension().equals(player.level().dimension().location())) return false;
@@ -103,12 +109,26 @@ public final class RealmGates {
         return record == null || record.mayVisit(player.getUUID());
     }
 
+    private static final int SNAPSHOT_INTERVAL = 40;
+    /** 首帧兜底：取样窗还没整窗勘测完时最多等这么久，之后先发当前最好的一块。 */
+    private static final int FIRST_FRAME_GRACE = 60;
+    /** 门那一侧为了沙盘取样窗保持加载的区块半径：48 格见方的窗口要跨 3 个区块。 */
+    private static final int VIEW_TICKET_RADIUS = 3;
+
     public boolean holds(ResourceLocation dimension) {
         return sessions.values().stream().anyMatch(session -> session.from.dimension().location().equals(dimension)
                 || session.to != null && session.to.dimension().location().equals(dimension));
     }
 
     public int count() { return sessions.size(); }
+
+    /** 沙盘的 {构建, 复用, 投递} 累计计数（实机共享缓存断言取两次之差）。 */
+    public int[] sandboxCounters() { return RealmSandboxView.counters(); }
+
+    /** 把同一份取样窗一次派发给多位观看者（实机多人共享断言用，返回本次增量）。 */
+    public int[] broadcastSandbox(ServerLevel level, BlockPos anchor, List<ServerPlayer> viewers) {
+        return RealmSandboxView.broadcast(level, anchor, viewers);
+    }
     public CompoundTag snapshot(UUID owner) {
         CompoundTag tag = new CompoundTag();
         Session session = sessions.get(owner);
@@ -146,7 +166,25 @@ public final class RealmGates {
             ServerPlayer owner = server.getPlayerList().getPlayer(session.owner);
             if (owner == null || !owner.isAlive() || !near(owner, session) || !mayEnter(owner, session.from.dimension().location()) || session.targetRecord != null
                     && !session.targetRecord.mayVisit(owner.getUUID())) { close(session.owner); continue; }
-            if (session.ready) continue;
+            if (session.ready) {
+                if (session.to != null && session.destination != null) {
+                    boolean due = server.getTickCount() % SNAPSHOT_INTERVAL == 0
+                            || survey.urgent(session.to.dimension().location());
+                    // 首帧还没发出去时逐刻检查：取样窗一填满就发满窗，不让门洞里先长出一小块。
+                    if (due || session.snapshotSize == 0) {
+                        if (due) survey.prime(session.to, session.destination.feet());
+                        boolean overdue = session.snapshotSize == 0
+                                && server.getTickCount() - session.readyAt >= FIRST_FRAME_GRACE;
+                        int size = RealmSandboxView.send(server, owner, session.to, session.destination.feet(),
+                                session.snapshotSize == 0, overdue);
+                        if (size > 0) session.snapshotSize = size;
+                    }
+                }
+                if (session.to != null && session.destination != null && owner.serverLevel() == session.to
+                        && server.getTickCount() % SNAPSHOT_INTERVAL == 0)
+                    RealmSandboxView.sendSource(server, owner, session.from, session.origin.feet());
+                continue;
+            }
             try {
                 advance(session);
             } catch (RuntimeException failure) {
@@ -168,7 +206,7 @@ public final class RealmGates {
             var desired = session.returnArrival == null ? session.to.getSharedSpawnPos() : session.returnArrival.feet();
             session.targetChunk = new ChunkPos(desired);
             var source = session.to.getChunkSource();
-            source.addRegionTicket(TICKET, session.targetChunk, 2, session.owner);
+            source.addRegionTicket(TICKET, session.targetChunk, VIEW_TICKET_RADIUS, session.owner);
             List<CompletableFuture<?>> chunks = new ArrayList<>();
             for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) chunks.add(source.getChunkFuture(
                     session.targetChunk.x + x, session.targetChunk.z + z, ChunkStatus.FULL, true));
@@ -192,16 +230,45 @@ public final class RealmGates {
             if (!session.search.complete()) return;
             session.destination = session.search.result();
         }
-        if (session.destination == null || !session.origin.clear(session.from))
+        if (session.destination == null) throw new IllegalStateException("界门两端没有可用净空，建筑保持原状");
+        if (!windowChunks(session)) return;
+        if (!session.origin.clear(session.from))
             throw new IllegalStateException("界门两端没有可用净空，建筑保持原状");
         RealmGateEntity back = frame(session.to, session.owner,
                 new RealmGatePlacement(session.destination.feet(), session.destination.normal().getOpposite()));
+        back.display(session.from.dimension().location());
         back.state(100, true); session.entities.add(back);
-        if (RealmPortalBridge.available()) session.entities.addAll(ImmersiveRealmPortals.openPrivate(
-                session.from, session.origin, session.to, session.destination, session.owner));
-        session.frame.state(100, true); session.ready = true;
+        session.frame.state(100, true); session.ready = true; session.readyAt = server.getTickCount();
+        session.frame.display(session.to.dimension().location());
+        survey.prime(session.to, session.destination.feet());
         session.from.playSound(null, session.origin.feet(), SoundEvents.END_PORTAL_SPAWN, SoundSource.BLOCKS, 0.55f, 1.2f);
-        RealmControl.message(server.getPlayerList().getPlayer(session.owner), RealmPortalBridge.available() ? "gate_open" : "gate_interact");
+        RealmControl.message(server.getPlayerList().getPlayer(session.owner), "gate_open");
+    }
+
+    /**
+     * 门后落脚点周围「沙盘取样窗」要用的区块全部就绪才允许开门（并持续持票）。
+     *
+     * <p>取样窗是落点周围 48 格见方，跨 3 个区块；这些区块只在开门前这一刻加载，
+     * 于是开门后的首帧就是满窗，查看期间也不会再新增区块。</p>
+     */
+    private boolean windowChunks(Session session) {
+        var source = session.to.getChunkSource();
+        if (session.window == null) {
+            session.windowChunk = new ChunkPos(session.destination.feet());
+            source.addRegionTicket(TICKET, session.windowChunk, VIEW_TICKET_RADIUS, session.owner);
+            List<CompletableFuture<?>> futures = new ArrayList<>();
+            for (int x = -VIEW_TICKET_RADIUS; x <= VIEW_TICKET_RADIUS; x++)
+                for (int z = -VIEW_TICKET_RADIUS; z <= VIEW_TICKET_RADIUS; z++)
+                    futures.add(source.getChunkFuture(session.windowChunk.x + x, session.windowChunk.z + z,
+                            ChunkStatus.FULL, true));
+            session.window = CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new));
+        }
+        if (!session.window.isDone()) return false;
+        session.window.join();
+        for (int x = -VIEW_TICKET_RADIUS; x <= VIEW_TICKET_RADIUS; x++)
+            for (int z = -VIEW_TICKET_RADIUS; z <= VIEW_TICKET_RADIUS; z++)
+                if (source.getChunkNow(session.windowChunk.x + x, session.windowChunk.z + z) == null) return false;
+        return true;
     }
 
     private static RealmGateEntity frame(ServerLevel level, UUID owner, RealmGatePlacement point) {
@@ -224,7 +291,9 @@ public final class RealmGates {
         session.entities.forEach(Entity::discard);
         session.from.getChunkSource().removeRegionTicket(TICKET, new ChunkPos(session.origin.feet()), 2, owner);
         if (session.to != null && session.targetChunk != null)
-            session.to.getChunkSource().removeRegionTicket(TICKET, session.targetChunk, 2, owner);
+            session.to.getChunkSource().removeRegionTicket(TICKET, session.targetChunk, VIEW_TICKET_RADIUS, owner);
+        if (session.to != null && session.windowChunk != null)
+            session.to.getChunkSource().removeRegionTicket(TICKET, session.windowChunk, VIEW_TICKET_RADIUS, owner);
     }
 
     void stop() { List.copyOf(sessions.keySet()).forEach(this::close); }

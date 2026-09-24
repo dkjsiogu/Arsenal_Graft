@@ -24,10 +24,6 @@ public final class RealmLifecycleAutoShot {
 
     private RealmLifecycleAutoShot() {}
 
-    @SubscribeEvent public static void rendered(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
-        if (ENABLED && RealmPortalBridge.available()) RealmPortalVisualProbe.rendered(event);
-    }
-
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if (!ENABLED || done) return;
         Minecraft mc = Minecraft.getInstance(); ticks++;
@@ -35,7 +31,6 @@ public final class RealmLifecycleAutoShot {
             if (ticks > 24000 || ticks - began > 3600) throw new IllegalStateException("维度验证超时，阶段 " + phase);
             if (mc.player == null || mc.level == null) {
                 if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc)) return;
-                if (RealmPortalBridge.available() && RealmPortalVisualProbe.dismissIntro(mc)) return;
                 if (reopening && mc.getSingleplayerServer() == null && ticks >= next) {
                     reopening = false;
                     mc.createWorldOpenFlows().openWorld(WORLD, () -> fail(mc, "重开返回菜单"));
@@ -65,18 +60,16 @@ public final class RealmLifecycleAutoShot {
             }
             if (phase == 3) {
                 ConquestSurvivalPilot.look(mc, RealmLifecycleScenario.fromOrigin);
-                boolean visible = !RealmPortalBridge.available() || RealmPortalVisualProbe.ready(RealmLifecycleScenario.homeKey);
-                if (!visible && ticks - began < 1200) return;
-                AutoShotSupport.check(PREFIX, "client_gate", visible, RealmPortalBridge.available()
-                        ? "门后标记区段实际绘制：" + RealmPortalVisualProbe.detail() : "普通维度访问基线，本轮未安装透视门");
-                AutoShotSupport.grab(mc, PREFIX, RealmPortalBridge.available() ? "realm_live_portal" : "realm_departure");
+                AutoShotSupport.check(PREFIX, "client_departure", mc.level.dimension().equals(Level.OVERWORLD),
+                        "出发前站在原世界入口；门外沙盘视图由造界／沙盘场景验收");
+                AutoShotSupport.grab(mc, PREFIX, "realm_departure");
             } else if (phase == 5) {
                 if (!mc.level.dimension().equals(RealmLifecycleScenario.homeKey)) return;
                 ConquestSurvivalPilot.look(mc, RealmLifecycleScenario.homeOrigin.add(2, -1, -6));
                 AutoShotSupport.grab(mc, PREFIX, "realm_inside_home");
-            } else if (phase == 8 && RealmPortalBridge.available()) {
-                if (!RealmPortalVisualProbe.released(RealmLifecycleScenario.homeKey)) return;
-                AutoShotSupport.check(PREFIX, "client_released", true, "休眠后客户端世界、地形渲染器及维度登记均已移除");
+            } else if (phase == 8) {
+                if (!com.arsenalgraft.client.SandboxClientCache.isEmpty()) return;
+                AutoShotSupport.check(PREFIX, "client_released", true, "休眠后客户端不再持有该界域的沙盘快照");
             } else if (phase == 13) {
                 if (!mc.level.dimension().equals(RealmLifecycleScenario.homeKey)) return;
                 AutoShotSupport.grab(mc, PREFIX, "realm_bed_respawn");
@@ -84,7 +77,7 @@ public final class RealmLifecycleAutoShot {
                 AutoShotSupport.grab(mc, PREFIX, "realm_login_restored");
                 AutoShotSupport.complete(mc, PREFIX, "隔离场地夹具：独立种子与生成器、异步入口、时间天气、真实容器与实体保存、存储关闭、"
                         + "休眠重访、真实死亡后的床位恢复、世界内退出重登；"
-                        + (RealmPortalBridge.available() ? "Immersive Portals 实时画面与真实双向步行穿越" : "普通传送基线，未验证透视门")
+                        + "普通传送基线（门外沙盘视图由造界场景验收）"
                         + "；造界费用、玩家入口、替代献祭和第三方生态另行验收");
                 done = true; mc.stop(); return;
             }
@@ -93,15 +86,7 @@ public final class RealmLifecycleAutoShot {
     }
 
     private static void steer(Minecraft mc) {
-        if (phase == 4 && RealmPortalBridge.available() && mc.level.dimension().equals(Level.OVERWORLD)) {
-            if (mc.screen != null) mc.setScreen(null);
-            mc.mouseHandler.grabMouse();
-            ConquestSurvivalPilot.move(mc, new Vec3(RealmLifecycleScenario.fromOrigin.x, 110, 0));
-        } else if (phase == 6 && RealmPortalBridge.available() && mc.level.dimension().equals(RealmLifecycleScenario.homeKey)) {
-            if (mc.screen != null) mc.setScreen(null);
-            mc.mouseHandler.grabMouse();
-            ConquestSurvivalPilot.move(mc, new Vec3(0, 80, 8));
-        } else ConquestPlayerPilot.release(mc);
+        ConquestPlayerPilot.release(mc);
     }
 
     static void require(String name, boolean passed, String detail) {

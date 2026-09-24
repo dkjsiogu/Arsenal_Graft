@@ -9,6 +9,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -41,40 +42,86 @@ final class RealmFabricationScenario {
     private static final Map<UUID, Long> seeds = new LinkedHashMap<>();
     private static RealmArrival nativeReturn;
     private static long recallAt;
+    private static volatile BlockPos churnAt;
+    private static volatile int churnBefore = -1;
+    private static boolean naturalChosen;
+    private static long naturalSampleAt;
+
 
     private RealmFabricationScenario() {}
 
+    /** 从门这一侧挖掉界域入口旁一块已勘测的地表：按真实玩家身份触发方块破坏事件，再挖掉它。 */
+    static String churn(ServerPlayer player) {
+        var level = player.server.getLevel(to);
+        if (level == null) return "门后的界域没有加载，无法验证新鲜度";
+        var runtime = RealmRuntime.get(player.server);
+        BlockPos base = BlockPos.containing(destination);
+        BlockPos pos = runtime.surveyedNear(to, base.getX() + 4, base.getZ(), 12);
+        if (pos == null) return "门后那片还没有已勘测的格，无法验证新鲜度";
+        churnBefore = runtime.surveyCell(to, pos.getX(), pos.getZ());
+        BlockState state = level.getBlockState(pos);
+        if (net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
+                new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, pos, state, player)).isCanceled())
+            return "沙盘新鲜度夹具：破坏事件被保护规则拒绝";
+        if (!level.destroyBlock(pos, false)) return "沙盘新鲜度夹具：目标格没有挖掉 " + pos;
+        churnAt = pos;
+        return null;
+    }
+
+    /** 客户端缓存里对应格现在的值（新鲜度断言的判据就是它）。 */
+    static int churnCellOnClient() {
+        if (churnAt == null) return churnBefore;
+        var snapshot = SandboxClientCache.get(to.location());
+        return snapshot == null ? churnBefore : snapshot.grid().cellAt(churnAt.getX(), churnAt.getZ());
+    }
+
+    static int churnBeforeValue() { return churnBefore; }
+
     static String setup(ServerPlayer player) {
-        require("real_portal_dependency", !Boolean.getBoolean("arsenalgraft.realmRequirePortal") || RealmPortalBridge.available(),
-                "请求真实门时必须加载 Immersive Portals 6.0.7");
         var level = player.serverLevel();
         level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(0, player.server);
         level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, player.server);
         level.setDayTime(6000);
         player.setGameMode(GameType.SURVIVAL);
         player.getInventory().clearContent(); player.getInventory().setItem(0, new ItemStack(Items.GOLD_BLOCK, 8));
-        BlockPos start = player.blockPosition();
-        boolean found = false;
-        for (int ring = 0; ring <= 24 && !found; ring++) for (int x = -ring; x <= ring && !found; x++)
-            for (int z = -ring; z <= ring && !found; z++) {
-                if (Math.max(Math.abs(x), Math.abs(z)) != ring) continue;
-                BlockPos column = start.offset(x * 4, 0, z * 4);
-                if (!level.hasChunkAt(column)) continue;
-                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ());
-                BlockPos feet = new BlockPos(column.getX(), y, column.getZ());
-                var place = new RealmGatePlacement(feet.north(5), Direction.SOUTH);
-                if (!place.clear(level) || !level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), Direction.UP)
-                        || !level.noCollision(player.getDimensions(player.getPose()).makeBoundingBox(Vec3.atBottomCenterOf(feet)))) continue;
-                player.teleportTo(level, feet.getX() + 0.5, y, feet.getZ() + 0.5, 180, 0);
-                nativeGate = place.center();
-                found = true;
-            }
-        require("natural_gate_site", found, "仅在已加载的自然地形寻找小块平地，没有预清理或铺设原世界地面");
+        if (!naturalChosen && !chooseNaturalSite(player, level)) return "WAIT";
+        if (!naturalSampleReady(player, level)) return "WAIT";
         for (BlockPos pos : BlockPos.betweenClosed(player.blockPosition().offset(-10, -2, -12), player.blockPosition().offset(10, 7, 6)))
             natural.put(pos.immutable(), level.getBlockState(pos));
         player.getInventory().setChanged(); player.containerMenu.broadcastChanges(); ConquestRuntime.sync(player);
         require("fixture_scope", true, "后续 S1 资格和付款材料为显式夹具；所有造界、门、研究、放置和撤返由正式客户端操作完成");
         return null;
+    }
+
+    private static boolean chooseNaturalSite(ServerPlayer player, ServerLevel level) {
+        BlockPos start = player.blockPosition();
+        for (int ring = 0; ring <= 24; ring++) for (int x = -ring; x <= ring; x++) for (int z = -ring; z <= ring; z++) {
+            if (Math.max(Math.abs(x), Math.abs(z)) != ring) continue;
+            BlockPos column = start.offset(x * 4, 0, z * 4);
+            if (!level.hasChunkAt(column)) continue;
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ());
+            BlockPos feet = new BlockPos(column.getX(), y, column.getZ());
+            var place = new RealmGatePlacement(feet.north(5), Direction.SOUTH);
+            if (!place.clear(level) || !level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), Direction.UP)
+                    || !level.noCollision(player.getDimensions(player.getPose()).makeBoundingBox(Vec3.atBottomCenterOf(feet)))) continue;
+            player.teleportTo(level, feet.getX() + 0.5, y, feet.getZ() + 0.5, 180, 0);
+            nativeGate = place.center();
+            naturalChosen = true;
+            naturalSampleAt = 0;
+            require("natural_gate_site", true, "仅在已加载的自然地形寻找小块平地，没有预清理或铺设原世界地面");
+            return true;
+        }
+        require("natural_gate_site", false, "仅在已加载的自然地形寻找小块平地，没有预清理或铺设原世界地面");
+        return false;
+    }
+
+    private static boolean naturalSampleReady(ServerPlayer player, ServerLevel level) {
+        BlockPos min = player.blockPosition().offset(-10, -2, -12), max = player.blockPosition().offset(10, 7, 6);
+        for (int cx = min.getX() >> 4; cx <= max.getX() >> 4; cx++)
+            for (int cz = min.getZ() >> 4; cz <= max.getZ() >> 4; cz++)
+                if (level.getChunkSource().getChunkNow(cx, cz) == null) return false;
+        if (naturalSampleAt == 0) naturalSampleAt = player.server.getTickCount() + 20;
+        return player.server.getTickCount() >= naturalSampleAt;
     }
 
     static String qualify(ServerPlayer player) {
@@ -209,8 +256,16 @@ final class RealmFabricationScenario {
         if (!player.level().dimension().equals(Level.OVERWORLD)) return "WAIT";
         require("safe_recall", player.blockPosition().distSqr(nativeReturn.feet()) < 12 * 12 && player.server.getTickCount() - recallAt >= 100
                 && !RealmRuntime.get(player.server).returns().pending(player.getUUID()), "持续撤返抵达已保存的原生锚点，没有陷入家园与幻化的循环");
-        require("native_terrain_unchanged", natural.entrySet().stream().allMatch(entry -> player.server.overworld().getBlockState(entry.getKey()).equals(entry.getValue())),
-                "原世界选址区域的全部采样方块与开门前一致");
+        List<String> drift = new java.util.ArrayList<>();
+        int driftCount = 0;
+        for (var entry : natural.entrySet()) {
+            BlockState now = player.server.overworld().getBlockState(entry.getKey());
+            if (now.equals(entry.getValue())) continue;
+            driftCount++;
+            if (drift.size() < 4) drift.add(entry.getKey().toShortString() + " " + entry.getValue() + "→" + now);
+        }
+        require("native_terrain_unchanged", driftCount == 0, "原世界选址区域的全部采样方块与开门前一致（共采样 "
+                + natural.size() + " 格，实测 " + driftCount + " 处不同：" + String.join("；", drift) + "）");
         var data = ConquestSavedData.get(player.server);
         require("native_conquest_unchanged", data.dimension(Level.OVERWORLD.location()).stage() == 1
                 && data.dimension(Level.NETHER.location()).stage() == 0 && data.dimension(Level.OVERWORLD.location()).losses().isEmpty()

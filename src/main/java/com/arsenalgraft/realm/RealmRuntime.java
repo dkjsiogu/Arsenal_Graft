@@ -2,10 +2,12 @@ package com.arsenalgraft.realm;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.rift.conquest.ConquestRuntime;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.PrimaryLevelData;
 import net.neoforged.neoforge.common.NeoForge;
@@ -33,6 +35,7 @@ public final class RealmRuntime {
     private final RealmReturns returns;
     private final RealmControl control;
     private final RealmShaping shaping;
+    private final RealmSurveyRuntime survey = new RealmSurveyRuntime();
     private long clock;
 
     private record Active(RealmRecord record, RealmServerLevel level, long lastUse) {
@@ -40,7 +43,7 @@ public final class RealmRuntime {
     }
 
     private RealmRuntime(MinecraftServer server) {
-        this.server = server; fabrication = new RealmFabrication(server); gates = new RealmGates(server);
+        this.server = server; fabrication = new RealmFabrication(server); gates = new RealmGates(server, survey);
         returns = new RealmReturns(server);
         control = new RealmControl(server);
         shaping = new RealmShaping(server);
@@ -50,6 +53,7 @@ public final class RealmRuntime {
     public RealmReturns returns() { return returns; }
     public RealmControl control() { return control; }
     public RealmShaping shaping() { return shaping; }
+    RealmSurveyRuntime survey() { return survey; }
 
     public static RealmRuntime get(MinecraftServer server) {
         return SERVERS.computeIfAbsent(server, RealmRuntime::new);
@@ -95,6 +99,71 @@ public final class RealmRuntime {
         return record == null ? null : get(server).wake(record, true);
     }
 
+    /** 只读查询：某维度快照网格里对应格的内容（未勘测、世界不存在都返回 0）；实机新鲜度断言用。 */
+    public int surveyCell(ResourceKey<Level> key, int x, int z) {
+        ServerLevel level = server.getLevel(key);
+        if (level == null) return 0;
+        return RealmSurveyRuntime.gridFor(RealmSurveyStore.get(server), level).cellAt(x, z);
+    }
+
+    /** 只读查询：直接读存档里的快照网格（不要求世界处于加载状态，休眠／崩溃重启后都能读）。 */
+    public int surveyStoredCell(ResourceLocation dimension, int x, int z) {
+        RealmSurvey.Grid grid = RealmSurveyStore.get(server).lastKnown(dimension);
+        return grid == null ? 0 : grid.cellAt(x, z);
+    }
+
+    /** 只读查询：存档里该维度快照的 {步长, 边长, 原点X, 原点Z, 已勘测格数, 换网格次数}；没有则 null。 */
+    public int[] surveySignature(ResourceLocation dimension) {
+        RealmSurveyStore store = RealmSurveyStore.get(server);
+        RealmSurvey.Grid grid = store.lastKnown(dimension);
+        if (grid == null) return null;
+        return new int[]{grid.step(), grid.size(), grid.originX(), grid.originZ(), (int) grid.surveyed(),
+                store.regrids(dimension)};
+    }
+
+    /** 只读查询：存档里该维度快照内容的抽样校验和（硬崩后比对用的是同一份数据）。 */
+    public long surveyDigest(ResourceLocation dimension) {
+        RealmSurvey.Grid grid = RealmSurveyStore.get(server).lastKnown(dimension);
+        if (grid == null) return 0L;
+        long hash = 1125899906842597L;
+        for (int gz = 0; gz < grid.size(); gz++)
+            for (int gx = 0; gx < grid.size(); gx += 7) hash = hash * 31L + grid.cell(gx, gz);
+        return hash;
+    }
+
+    /** 载入时丢弃的损坏快照行数与扩张时搬过去的采样格数（崩溃一致性断言用）。 */
+    public int[] surveyMaintenance() {
+        RealmSurveyStore store = RealmSurveyStore.get(server);
+        return new int[]{store.droppedRows(), store.migratedCells()};
+    }
+
+    /** 实机验收用：沙盘的 {构建, 复用, 投递} 累计计数，共享缓存断言取两次之差。 */
+    public int[] sandboxCounters() { return gates.sandboxCounters(); }
+
+    /** 实机验收用：把同一扇门的取样窗一次性派发给多位观看者（含假玩家替身），返回这次派发的计数。 */
+    public int[] broadcastSandbox(ResourceKey<Level> target, BlockPos anchor, List<ServerPlayer> viewers) {
+        ServerLevel level = server.getLevel(target);
+        return level == null ? new int[]{0, 0, 0} : gates.broadcastSandbox(level, anchor, viewers);
+    }
+
+    /** 只读查询：离给定点最近的已勘测格，返回那一列地表方块的位置；找不到返回 null。 */
+    public BlockPos surveyedNear(ResourceKey<Level> key, int x, int z, int radiusCells) {
+        ServerLevel level = server.getLevel(key);
+        if (level == null) return null;
+        RealmSurvey.Grid grid = RealmSurveyRuntime.gridFor(RealmSurveyStore.get(server), level);
+        int centreX = Math.floorDiv(x - grid.originX(), grid.step());
+        int centreZ = Math.floorDiv(z - grid.originZ(), grid.step());
+        for (int ring = 0; ring <= Math.max(0, radiusCells); ring++)
+            for (int gx = centreX - ring; gx <= centreX + ring; gx++)
+                for (int gz = centreZ - ring; gz <= centreZ + ring; gz++) {
+                    if (Math.max(Math.abs(gx - centreX), Math.abs(gz - centreZ)) != ring) continue;
+                    int cell = grid.cell(gx, gz);
+                    if (!RealmSurvey.sampled(cell)) continue;
+                    return new BlockPos(grid.worldX(gx), RealmSurvey.height(cell), grid.worldZ(gz));
+                }
+        return null;
+    }
+
     public int activeCount() { return active.size(); }
     public boolean active(ResourceLocation dimension) { return active.containsKey(dimension); }
     public CompletableFuture<RealmServerLevel> prepare(RealmRecord record) {
@@ -115,7 +184,7 @@ public final class RealmRuntime {
         ((PrimaryLevelData) level.getLevelData()).setWorldBorder(level.getWorldBorder().createSettings());
         level.save(null, true, false);
         RealmSavedData.get(server).flush(server);
-        RealmPortalBridge.beforeRemoving(server, level);
+        RealmSurveyStore.get(server).flush(server);
         NeoForge.EVENT_BUS.post(new LevelEvent.Unload(level));
         try {
             level.close();
@@ -133,8 +202,7 @@ public final class RealmRuntime {
     }
 
     private boolean busy(ServerLevel level) {
-        return !level.players().isEmpty() || RealmPortalBridge.observed(level.dimension())
-                || gates.holds(level.dimension().location())
+        return !level.players().isEmpty() || gates.holds(level.dimension().location())
                 || returns.holds(level.dimension().location())
                 || warmup.holds(RealmSavedData.get(server).get(level.dimension().location()))
                 || shaping.holds(RealmSavedData.get(server).get(level.dimension().location()))
@@ -145,6 +213,7 @@ public final class RealmRuntime {
         clock++;
         fabrication.tick();
         warmup.tick(server, this);
+        survey.tick(server);
         gates.tick();
         returns.tick();
         shaping.tick();

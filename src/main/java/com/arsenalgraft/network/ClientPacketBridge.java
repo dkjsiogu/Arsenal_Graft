@@ -27,6 +27,10 @@ public final class ClientPacketBridge {
     public static void handleRealmDimensions(SyncRealmDimensionsPacket packet) {
         invoke("handleRealmDimensions", SyncRealmDimensionsPacket.class, packet);
     }
+
+    public static void handleRealmSandbox(RealmSandboxPacket packet) {
+        invoke("handleRealmSandbox", RealmSandboxPacket.class, packet);
+    }
     public static void handleRealmState(RealmStatePacket packet) {
         invoke("handleRealmState", RealmStatePacket.class, packet);
     }

@@ -18,16 +18,18 @@ import net.minecraft.world.phys.AABB;
 import java.util.Optional;
 import java.util.UUID;
 
-/** 私人界门的改造轮廓；真实门视图由可选透视门实现，缺少依赖时提供明确的交互入口。 */
+/** 私人界门的改造轮廓；沙盘显示哪张快照由服务端同步，客户端据此在门框内绘制世界模型。 */
 public final class RealmGateEntity extends Entity {
     private static final EntityDataAccessor<Optional<UUID>> OWNER = SynchedEntityData.defineId(RealmGateEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<Integer> PROGRESS = SynchedEntityData.defineId(RealmGateEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> READY = SynchedEntityData.defineId(RealmGateEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<String> DISPLAY = SynchedEntityData.defineId(RealmGateEntity.class, EntityDataSerializers.STRING);
 
     public RealmGateEntity(EntityType<? extends RealmGateEntity> type, Level level) { super(type, level); noPhysics = true; }
 
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(OWNER, Optional.empty()); builder.define(PROGRESS, 0); builder.define(READY, false);
+        builder.define(DISPLAY, "");
     }
 
     public void configure(UUID owner, RealmGatePlacement at) {
@@ -37,6 +39,11 @@ public final class RealmGateEntity extends Entity {
     public boolean visibleTo(UUID player) { return entityData.get(OWNER).filter(player::equals).isPresent(); }
     public int progress() { return entityData.get(PROGRESS); }
     public boolean ready() { return entityData.get(READY); }
+    /** 沙盘要显示的世界；空串表示这张快照还没有（准备中或另一端没有勘测数据）。 */
+    public String display() { return entityData.get(DISPLAY); }
+    public void display(net.minecraft.resources.ResourceLocation dimension) {
+        entityData.set(DISPLAY, dimension == null ? "" : dimension.toString());
+    }
     public void state(int progress, boolean ready) {
         entityData.set(PROGRESS, progress); entityData.set(READY, ready);
     }

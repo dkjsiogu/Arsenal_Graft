@@ -64,7 +64,7 @@ public final class RealmShapingAutoShot {
         try {
             if (ticks > 30000 || ticks - began > 2600) throw new IllegalStateException("家园塑形验收超时，阶段 " + phase);
             if (mc.player == null || mc.level == null) {
-                if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc) || RealmPortalVisualProbe.dismissIntro(mc)) return;
+                if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc)) return;
                 if ((reopening || !requested) && mc.getSingleplayerServer() == null && mc.screen instanceof TitleScreen && ticks >= next) {
                     requested = true; reopening = false; AutoShotSupport.configureGuiScale(mc);
                     mc.createWorldOpenFlows().openWorld(WORLD, () -> fail(mc, "原样家园存档未能打开"));

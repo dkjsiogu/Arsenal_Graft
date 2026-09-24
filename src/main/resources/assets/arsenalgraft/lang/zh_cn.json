@@ -849,8 +849,8 @@
   "realm.arsenalgraft.gate_landing_blocked": "门后的落脚点被阻挡，可以重新展开或紧急撤返。",
   "realm.arsenalgraft.gate_retry": "界门暂未准备完成，世界身份与已付款材料保留，可重新展开。",
   "realm.arsenalgraft.gate_search": "旧落脚区受阻，正在附近寻找现成空地；已有建筑保持原状。",
-  "realm.arsenalgraft.gate_open": "界门已展开，门后是真实世界；走入即可抵达。",
-  "realm.arsenalgraft.gate_interact": "界门已就绪；当前未启用透视门，右键轮廓进入同一世界。",
+  "realm.arsenalgraft.gate_open": "界门已展开，门内是界域全貌的微缩沙盘；走入即可抵达。",
+  "realm.arsenalgraft.gate_interact": "界门已就绪；右键轮廓走入界域。",
   "realm.arsenalgraft.source.overworld": "主世界",
   "realm.arsenalgraft.source.the_nether": "下界",
   "realm.arsenalgraft.source.the_end": "末地",
@@ -978,5 +978,7 @@
   "gui.arsenalgraft.realm.cost": "%s ×%s（持有 %s）",
   "modification.arsenalgraft.arcane_incarnation": "法身",
   "modification.arsenalgraft.arcane_incarnation.desc": "以 60 魔能展开自身的奥术投影，自动寻路并优先镇守敌人。法身与本体共用当前原生术式、魔能和恢复期；无法释放时改用光枪，消耗 12 魔能，基础伤害 64，每级 ×7。每秒维护 6 魔能。Shift + R / G 下达跟随、守点、集火或回归；再次释放法身也会召回。法身不能携带物品，不会代放外部法术书；本体死亡、离线或换维度时消散。",
-  "realm.arsenalgraft.source.the_aether": "天堂"
+  "realm.arsenalgraft.source.the_aether": "天堂",
+  "gui.arsenalgraft.realm.preview_sleeping": "休眠 · 最后快照",
+  "gui.arsenalgraft.realm.preview_active": "当前全貌"
 }

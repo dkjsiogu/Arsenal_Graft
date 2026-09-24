@@ -21,6 +21,13 @@ import java.util.UUID;
 public final class RealmScreen extends ArsenalBaseScreen {
     private static final UUID NONE = new UUID(0, 0);
     private final Screen parent;
+    /** 右侧缩略图边长：休眠世界也能看最后一份沙盘快照。 */
+    private static final int PREVIEW = 64;
+    /** 这一帧画出去的缩略图格数：实机断言「缩略图真的画在世界列表里」用。 */
+    private static int previewCells;
+
+    /** 最近一次渲染画出的缩略图格数（0 表示这一刻没有可显示的沙盘快照）。 */
+    public static int previewCells() { return previewCells; }
     private String view = "worlds", source = "";
     private UUID selected = NONE, member = NONE;
     private String memberName = "";
@@ -188,12 +195,21 @@ public final class RealmScreen extends ArsenalBaseScreen {
             line(g, text(!choice.getBoolean("Manifestation") ? "unsupported" : state.getBoolean("InHome") ? "independent" : "need_home"),
                     right, primary.getY() - 11, columnW, ArsenalScreenStyle.TEXT_DIM);
         } else {
-            line(g, choice.isEmpty() ? text("start_home") : worldName(choice), right, top + 55, columnW, ArsenalScreenStyle.ACCENT);
+            var preview = choice.isEmpty() ? null : com.arsenalgraft.client.SandboxClientCache.get(
+                    ResourceLocation.tryParse(choice.getString("Dimension")));
+            int textWidth = preview == null ? columnW : columnW - PREVIEW - 8;
+            line(g, choice.isEmpty() ? text("start_home") : worldName(choice), right, top + 55, textWidth, ArsenalScreenStyle.ACCENT);
             line(g, choice.isEmpty() ? text(state.getBoolean("Unlocked") ? "home_cost" : "locked")
-                    : text("owner", choice.getString("OwnerName")), right, top + 72, columnW, ArsenalScreenStyle.TEXT_DIM);
+                    : text("owner", choice.getString("OwnerName")), right, top + 72, textWidth, ArsenalScreenStyle.TEXT_DIM);
+            if (preview != null) {
+                int px = right + columnW - PREVIEW;
+                drawPreview(g, preview, px, top + 52);
+                line(g, text(preview.dormant() ? "preview_sleeping" : "preview_active"), px, top + 52 + PREVIEW + 3,
+                        PREVIEW, ArsenalScreenStyle.TEXT_DIM);
+            }
             if (!choice.isEmpty()) {
                 int y = top + 86;
-                for (var row : font.split(text(choice.getBoolean("CanBuild") ? "builder_hint" : "guest_hint"), columnW)) {
+                for (var row : font.split(text(choice.getBoolean("CanBuild") ? "builder_hint" : "guest_hint"), textWidth)) {
                     if (y + 9 > (shaping.visible ? shaping.getY() : primary.getY()) - 6) break;
                     g.drawString(font, row, right, y, ArsenalScreenStyle.TEXT_DIM, false); y += 11;
                 }
@@ -219,6 +235,39 @@ public final class RealmScreen extends ArsenalBaseScreen {
         return row.getString("Kind").equals("HOME") ? text("home_name", row.getString("OwnerName"))
                 : text("manifest_name", Component.translatable(row.getString("Name")));
     }
+    /** 选中世界的俯视缩略图：直接读客户端缓存里那一份沙盘快照（休眠时就是从存档直读的最后一份）。 */
+    private void drawPreview(GuiGraphics g, com.arsenalgraft.client.SandboxClientCache.Snapshot snapshot, int x, int y) {
+        var grid = snapshot.grid();
+        int cells = grid.size();
+        if (cells <= 0) return;
+        previewCells = 0;
+        g.fill(x - 1, y - 1, x + PREVIEW + 1, y + PREVIEW + 1, 0xC0101418);
+        var palette = snapshot.palette();
+        for (int gz = 0; gz < cells; gz++) for (int gx = 0; gx < cells; gx++) {
+            int x0 = x + gx * PREVIEW / cells, x1 = Math.max(x0 + 1, x + (gx + 1) * PREVIEW / cells);
+            int y0 = y + gz * PREVIEW / cells, y1 = Math.max(y0 + 1, y + (gz + 1) * PREVIEW / cells);
+            int cell = grid.cell(gx, gz);
+            int rgb;
+            if (cell == 0) rgb = 0x1B2028;
+            else if (com.arsenalgraft.realm.RealmSurvey.empty(cell)) rgb = 0x262C36;
+            else {
+                int id = com.arsenalgraft.realm.RealmSurvey.material(cell);
+                var state = id >= 0 && id < palette.size() ? palette.get(id) : null;
+                boolean colored = state != null && (state.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)
+                        || state.is(net.minecraft.tags.BlockTags.LEAVES)
+                        || state.is(net.minecraft.world.level.block.Blocks.SHORT_GRASS));
+                if (com.arsenalgraft.realm.RealmSurvey.marked(cell, com.arsenalgraft.realm.RealmSurvey.WATER))
+                    rgb = 0x3F76E4;
+                else if (colored) rgb = com.arsenalgraft.realm.RealmSurvey.BIOME_TINTS[
+                        com.arsenalgraft.realm.RealmSurvey.tint(cell) & 15];
+                else rgb = state == null || minecraft.level == null ? 0x4A4A4A
+                        : state.getMapColor(minecraft.level, net.minecraft.core.BlockPos.ZERO).col;
+            }
+            g.fill(x0, y0, x1, y1, 0xFF000000 | rgb);
+            previewCells++;
+        }
+    }
+
     private Component costLine(CompoundTag row) {
         var id = ResourceLocation.tryParse(row.getString("Item"));
         return text("cost", id == null ? row.getString("Item") : ConquestStorageScreen.name(id), row.getLong("Count"), row.getLong("Available"));

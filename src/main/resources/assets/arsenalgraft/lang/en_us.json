@@ -849,8 +849,8 @@
   "realm.arsenalgraft.gate_landing_blocked": "The landing beyond the gate is blocked. Reopen the gate or use Recall.",
   "realm.arsenalgraft.gate_retry": "The gate is not ready. Your world and paid materials are retained; you may reopen it.",
   "realm.arsenalgraft.gate_search": "The old landing is blocked. Searching nearby for open ground; your buildings are preserved.",
-  "realm.arsenalgraft.gate_open": "The gate is open. Walk through to enter the world you can see.",
-  "realm.arsenalgraft.gate_interact": "The gate is ready. Without a portal view, right-click its frame to enter the same world.",
+  "realm.arsenalgraft.gate_open": "The gate is open, showing a miniature model of the realm. Walk through to arrive.",
+  "realm.arsenalgraft.gate_interact": "The gate is ready. Right-click its frame to enter the realm.",
   "realm.arsenalgraft.source.overworld": "Overworld",
   "realm.arsenalgraft.source.the_nether": "Nether",
   "realm.arsenalgraft.source.the_end": "End",
@@ -978,5 +978,7 @@
   "gui.arsenalgraft.realm.cost": "%s ×%s (have %s)",
   "modification.arsenalgraft.arcane_incarnation": "Arcane Incarnation",
   "modification.arsenalgraft.arcane_incarnation.desc": "Spend 60 arcane energy to project your own form. It navigates and prioritizes conquest enemies, sharing your selected native art, energy and recovery. Otherwise it fires a lance for 12 energy and 64 base damage, x7 per level. Upkeep is 6 energy per second. Shift + R / G commands follow, guard, focus or return; recasting also recalls it. It carries no items and cannot cast external spell books. Owner death, logout or dimension change dissolves it.",
-  "realm.arsenalgraft.source.the_aether": "The Aether"
+  "realm.arsenalgraft.source.the_aether": "The Aether",
+  "gui.arsenalgraft.realm.preview_sleeping": "Last view",
+  "gui.arsenalgraft.realm.preview_active": "Current"
 }

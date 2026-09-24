@@ -47,9 +47,10 @@ public final class ClientPayloadHandlers {
         connection.levels().clear();
         packet.dimensions().forEach(id -> connection.levels().add(
                 net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, id)));
-        if (com.arsenalgraft.realm.RealmPortalBridge.available()) {
-            ImmersiveRealmClient.dimensionsChanged(connection.levels());
-        }
+    }
+
+    public static void handleRealmSandbox(com.arsenalgraft.network.RealmSandboxPacket packet) {
+        SandboxClientCache.accept(packet);
     }
     private ClientPayloadHandlers() {
     }

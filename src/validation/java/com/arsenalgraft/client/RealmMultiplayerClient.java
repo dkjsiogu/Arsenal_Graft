@@ -93,12 +93,7 @@ final class RealmMultiplayerClient {
         ConquestSurvivalPilot.look(mc, at.add(0, 2, 0));
         if (!gate.getBoolean("Ready")) return false;
         if (!portalSeen) {
-            if (RealmPortalBridge.available()) {
-                var remote = qouteall.imm_ptl.core.ClientWorldLoader.getOptionalWorld(world);
-                BlockPos floor = BlockPos.of(gate.getLong("Destination")).below();
-                if (remote == null || remote.getBlockState(floor).isAir()
-                        || !RealmPortalVisualProbe.ready(world, floor, remote.getBlockState(floor).getBlock())) return false;
-            }
+            if (!RealmSandboxProbe.ready(world)) return false;
             shot(mc, label + "_gate"); portalSeen = true;
         }
         ConquestSurvivalPilot.move(mc, at.subtract(Vec3.atLowerCornerOf(normal.getNormal()).scale(2)));

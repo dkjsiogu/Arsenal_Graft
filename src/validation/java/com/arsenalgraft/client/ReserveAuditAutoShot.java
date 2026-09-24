@@ -97,7 +97,6 @@ public final class ReserveAuditAutoShot {
                 if (AutoShotSupport.confirmProceedButton(mc)) return;
                 // peer 工作区会加载 Immersive Portals：首次启动的四页说明必须先点掉，
                 // 否则驱动永远停在说明页（four6／four6b 的“卡在加载画面”根因）。
-                if (RealmPortalVisualProbe.dismissIntro(mc)) return;
                 if (!requested && mc.screen instanceof TitleScreen) {
                     requested = true;
                     AutoShotSupport.createFreshWorld(mc, WORLD);

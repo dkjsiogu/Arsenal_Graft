@@ -109,8 +109,6 @@ final class RealmEndScenario {
         homeId = data.realmCreations().home(player.getUUID()); homeKey = worlds.get(homeId).key();
         require("original_fixture", player.level().dimension().equals(homeKey) && worlds.worlds().size() == 3,
                 "原样续接已造家园、主世界与下界幻化的存档");
-        require("portal_dependency", !Boolean.getBoolean("arsenalgraft.realmRequirePortal") || RealmPortalBridge.available(),
-                "明确要求透视时必须有真实 Immersive Portals 依赖");
         worlds.worlds().forEach(record -> seeds.put(record.id(), record.seed()));
         var nether = worlds.worlds().stream().filter(record -> record.kind() == RealmRecord.Kind.MANIFESTATION
                 && record.source().equals(Level.NETHER.location())).findFirst().orElseThrow();

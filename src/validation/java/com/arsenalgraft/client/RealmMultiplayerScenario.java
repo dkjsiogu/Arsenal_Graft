@@ -99,7 +99,6 @@ final class RealmMultiplayerScenario {
         otherId = worlds.worlds().stream().filter(world -> world.kind() == RealmRecord.Kind.MANIFESTATION).findFirst().orElseThrow().id();
         check("original_home", worlds.worlds().size() == 3 && host.level().dimension().equals(homeKey),
                 "沿用正式造界原样存档的家园和两个幻化世界");
-        check("portal_dependency", RealmPortalBridge.available(), "双客户端使用真实 Immersive Portals 依赖");
         listen(host); plaza(host.server.overworld(), NATIVE); plaza(host.server.overworld(), FALLBACK);
         host.server.overworld().setDefaultSpawnPos(FALLBACK, 180);
         host.setGameMode(GameType.SURVIVAL); host.setInvulnerable(true);

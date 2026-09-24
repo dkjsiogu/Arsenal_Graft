@@ -14,7 +14,7 @@ import java.util.Objects;
  */
 public class ArsenalNetwork {
 
-    public static final String PROTOCOL_VERSION = "11";
+    public static final String PROTOCOL_VERSION = "14";
 
     /**
      * 注册网络处理器
@@ -35,6 +35,7 @@ public class ArsenalNetwork {
 
         registrar.playToClient(SyncConquestPacket.TYPE, SyncConquestPacket.STREAM_CODEC, SyncConquestPacket::handle);
         registrar.playToClient(SyncRealmDimensionsPacket.TYPE, SyncRealmDimensionsPacket.STREAM_CODEC, SyncRealmDimensionsPacket::handle);
+        registrar.playToClient(RealmSandboxPacket.TYPE, RealmSandboxPacket.STREAM_CODEC, RealmSandboxPacket::handle);
         registrar.playToClient(RealmStatePacket.TYPE, RealmStatePacket.STREAM_CODEC, RealmStatePacket::handle);
         registrar.playToClient(RangedWeaponStatePacket.TYPE, RangedWeaponStatePacket.STREAM_CODEC, RangedWeaponStatePacket::handle);
         registrar.playToClient(GeneticStatePacket.TYPE, GeneticStatePacket.STREAM_CODEC, GeneticStatePacket::handle);

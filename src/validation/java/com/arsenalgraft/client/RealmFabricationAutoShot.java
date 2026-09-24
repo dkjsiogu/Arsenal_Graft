@@ -47,14 +47,11 @@ public final class RealmFabricationAutoShot {
     private static final String WORLD = "realm-fabrication";
     private static boolean requested, reopening, done;
     private static int ticks, phase, began, next, following;
-    private static CompletableFuture<String> pending;
+    private static CompletableFuture<String> pending, churnFuture;
+    private static int churnStart;
     private static final Set<UUID> windups = new HashSet<>();
 
     private RealmFabricationAutoShot() {}
-    @SubscribeEvent public static void rendered(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
-        if (ENABLED && RealmPortalBridge.available()) RealmPortalVisualProbe.rendered(event);
-    }
-
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if (!ENABLED || done) return;
         var mc = Minecraft.getInstance(); ticks++;
@@ -62,7 +59,6 @@ public final class RealmFabricationAutoShot {
             if (ticks > 24000 || ticks - began > 2400) throw new IllegalStateException("造界验收超时，阶段 " + phase);
             if (mc.player == null || mc.level == null) {
                 if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc)) return;
-                if (RealmPortalBridge.available() && RealmPortalVisualProbe.dismissIntro(mc)) return;
                 if (reopening && mc.getSingleplayerServer() == null && ticks >= next) {
                     reopening = false; mc.createWorldOpenFlows().openWorld(WORLD, () -> fail(mc, "造界世界重开返回菜单"));
                 } else if (!requested && mc.screen instanceof TitleScreen) {
@@ -130,12 +126,32 @@ public final class RealmFabricationAutoShot {
                 }
                 case 14, 27, 40, 54 -> {
                     ConquestSurvivalPilot.look(mc, origin.add(0, 2, 0));
-                    boolean visible = !RealmPortalBridge.available() || RealmPortalVisualProbe.ready(to,
-                            BlockPos.containing(destination).below(), destinationFloor);
-                    if (!visible) return;
-                    require("live_gate_view_" + phase, true, RealmPortalBridge.available() ? RealmPortalVisualProbe.detail() : "未安装 IP 的普通交互通行模式");
-                    shot(mc, "realm_gate_" + phase); go(phase + 1);
+                    if (!RealmSandboxProbe.ready(to)) return;
+                    if (RealmSandboxProbe.coverage(to) < 0.6 && ticks - began < 200) return;
+                    require("sandbox_view_" + phase, RealmSandboxProbe.cells(to) > 0, RealmSandboxProbe.detail(to));
+                    shot(mc, "realm_gate_" + phase); go(phase == 54 ? 541 : phase + 1);
                 }
+                case 541 -> {
+                    if (churnStart == 0) {
+                        churnStart = ticks;
+                        churnFuture = AutoShotSupport.runOnServer(mc, RealmFabricationScenario::churn);
+                        return;
+                    }
+                    if (churnFuture != null) {
+                        if (!churnFuture.isDone()) return;
+                        String failure = churnFuture.join(); churnFuture = null;
+                        if (failure != null) throw new IllegalStateException(failure);
+                        return;
+                    }
+                    if (RealmFabricationScenario.churnCellOnClient() != RealmFabricationScenario.churnBeforeValue()) {
+                        require("sandbox_fresh_2s", ticks - churnStart <= 40,
+                                "门这一侧挖掉界域地表后，客户端沙盘在 " + (ticks - churnStart) + " 刻内更新（上限 40 刻）");
+                        go(542);
+                        return;
+                    }
+                    if (ticks - churnStart > 40) throw new IllegalStateException("沙盘新鲜度超时：挖掉方块后 40 刻内客户端沙盘没有变化");
+                }
+                case 542 -> { shot(mc, "realm_gate_after_churn"); go(55); }
                 case 15, 28, 41, 55 -> server(mc, player -> entered(player, true), phase + 1);
                 case 16 -> { shot(mc, "realm_first_home"); menu(mc); go(17); }
                 case 17 -> { if (clickKey(mc, "close_gate")) go(18); }
@@ -161,7 +177,19 @@ public final class RealmFabricationAutoShot {
                     UUID selected = phase == 25 ? earthId : netherId;
                     if (select(mc, row -> row.hasUUID("Id") && row.getUUID("Id").equals(selected)) && clickKey(mc, "open")) go(phase + 1);
                 }
-                case 29 -> { shot(mc, "realm_inside_overworld"); go(30); }
+                case 29 -> {
+                    shot(mc, "realm_inside_overworld");
+                    require("sandbox_back_snapshot", RealmSandboxProbe.cached(from), "界域一侧收到源世界入口那片的沙盘快照");
+                    RealmSandboxProbe.forget();
+                    ConquestSurvivalPilot.look(mc, destination.add(0, 2.5, 0));
+                    go(291);
+                }
+                case 291 -> {
+                    if (ticks - began < 20) return;
+                    if (!RealmSandboxProbe.ready(from) && ticks - began < 80) return;
+                    require("sandbox_back_view", RealmSandboxProbe.cells(from) > 0, RealmSandboxProbe.detail(from));
+                    shot(mc, "realm_gate_back"); go(30);
+                }
                 case 30, 43 -> server(mc, player -> entered(player, false), phase + 1);
                 case 31 -> server(mc, RealmFabricationScenario::prepareResearch, 32);
                 case 32 -> { menu(mc); if (clickKey(mc, "sources")) go(33); }
@@ -213,7 +241,7 @@ public final class RealmFabricationAutoShot {
                     AutoShotSupport.complete(mc, PREFIX, "自然地形选址，J终端与正式分页按钮；资格／缺料拒绝、账户付款、订单重发、"
                             + "印记研究、主世界／下界独立幻化、真实双向步行穿门、家园实物建设、门关闭与世界休眠、"
                             + "持续撤返、原生世界地形／进度不变、关闭重开与同身份重访。资格与费用材料是显式夹具；"
-                            + "世界编辑、多人权限、有限经济与替代献祭另行验收。" + (RealmPortalBridge.available() ? "使用真实透视门。" : "普通交互通行，未验证透视门。"));
+                            + "世界编辑、多人权限、有限经济与替代献祭另行验收。门外视图为本模组界域沙盘。");
                     done = true; mc.stop();
                 }
                 default -> throw new IllegalStateException("未知造界阶段 " + phase);
@@ -228,11 +256,7 @@ public final class RealmFabricationAutoShot {
         if ((forward || reverse) && mc.level.dimension().equals(forward ? from : to)) {
             if (mc.screen != null) mc.setScreen(null);
             mc.mouseHandler.grabMouse();
-            if (RealmPortalBridge.available()) {
-                Vec3 target = forward ? origin.subtract(Vec3.atLowerCornerOf(normal.getNormal()).scale(2))
-                        : destination.add(Vec3.atLowerCornerOf(destinationNormal.getNormal()).scale(2));
-                ConquestSurvivalPilot.move(mc, target);
-            } else for (var entity : mc.level.entitiesForRendering()) if (entity instanceof RealmGateEntity gate
+            for (var entity : mc.level.entitiesForRendering()) if (entity instanceof RealmGateEntity gate
                     && gate.visibleTo(mc.player.getUUID()) && gate.ready()) {
                 mc.gameMode.interact(mc.player, gate, InteractionHand.MAIN_HAND); break;
             }

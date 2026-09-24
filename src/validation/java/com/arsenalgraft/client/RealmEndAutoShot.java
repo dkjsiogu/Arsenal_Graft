@@ -41,10 +41,6 @@ public final class RealmEndAutoShot {
 
     private RealmEndAutoShot() {}
 
-    @SubscribeEvent public static void rendered(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
-        if (ENABLED && RealmPortalBridge.available()) RealmPortalVisualProbe.rendered(event);
-    }
-
     @SubscribeEvent public static void loaded(net.neoforged.neoforge.event.level.LevelEvent.Load event) {
         if (ENABLED && phase == 57 && event.getLevel() instanceof com.arsenalgraft.realm.RealmServerLevel level
                 && level.dimension().equals(endKey)) require("respawn_loaded_from_disk",
@@ -57,7 +53,7 @@ public final class RealmEndAutoShot {
         try {
             if (ticks > 55000 || ticks - began > 6000) throw new IllegalStateException("末地生态验收超时，阶段 " + phase);
             if (mc.player == null || mc.level == null) {
-                if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc) || RealmPortalVisualProbe.dismissIntro(mc)) return;
+                if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc)) return;
                 if ((reopening || !requested) && mc.getSingleplayerServer() == null && mc.screen instanceof TitleScreen && ticks >= next) {
                     requested = true; reopening = false; AutoShotSupport.configureGuiScale(mc);
                     mc.createWorldOpenFlows().openWorld("realm-fabrication", () -> fail(mc, "原样家园存档未能打开"));
@@ -104,9 +100,8 @@ public final class RealmEndAutoShot {
                 }
                 case 9, 34, 42, 69 -> {
                     ConquestSurvivalPilot.look(mc, gateOrigin.add(0, 2, 0));
-                    if (RealmPortalBridge.available() && !RealmPortalVisualProbe.ready(gateTo,
-                            BlockPos.containing(gateDestination).below(), gateFloor)) return;
-                    require("portal_view_" + phase, true, RealmPortalBridge.available() ? RealmPortalVisualProbe.detail() : "普通过渡模式");
+                    if (!RealmSandboxProbe.ready(gateTo)) return;
+                    require("sandbox_view_" + phase, RealmSandboxProbe.cells(gateTo) > 0, RealmSandboxProbe.detail(gateTo));
                     shot(mc, "end_gate_" + phase); go(phase + 1);
                 }
                 case 10, 35, 43, 70 -> {
@@ -147,7 +142,6 @@ public final class RealmEndAutoShot {
                 }
                 case 48 -> {
                     ConquestSurvivalPilot.look(mc, Vec3.atCenterOf(outerGround));
-                    if (RealmPortalBridge.available() && !RealmPortalVisualProbe.landscapeReady(endKey, outerGround)) return;
                     shot(mc, "end_outer_islands"); go(49);
                 }
                 case 53 -> {

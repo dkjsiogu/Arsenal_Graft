@@ -48,8 +48,6 @@ final class RealmLifecycleScenario {
         var ledger = RealmSavedData.get(server);
         switch (phase) {
             case 0 -> {
-                require("portal_requirement", !Boolean.getBoolean("arsenalgraft.realmRequirePortal") || RealmPortalBridge.available(),
-                        "请求透视门时必须加载真实 Immersive Portals");
                 RealmRecord home = runtime.create(player.getUUID(), Level.OVERWORLD.location(), RealmRecord.Kind.HOME);
                 RealmRecord earth = runtime.create(player.getUUID(), Level.OVERWORLD.location(), RealmRecord.Kind.MANIFESTATION);
                 RealmRecord second = runtime.create(player.getUUID(), Level.OVERWORLD.location(), RealmRecord.Kind.MANIFESTATION);
@@ -104,13 +102,12 @@ final class RealmLifecycleScenario {
                     home.setBlockAndUpdate(PORTAL_MARKER.offset(x, y, 0),
                             (x == 0 && y == 0 ? Blocks.SEA_LANTERN : Math.abs(y) == 2
                                     ? Blocks.GOLD_BLOCK : Blocks.LAPIS_BLOCK).defaultBlockState());
-                if (RealmPortalBridge.available()) gates = ImmersiveRealmPortals.open(from, fromOrigin, home, homeOrigin, player.getUUID());
                 player.teleportTo(from, 8, 110, 15, 180, 0);
             }
             case 3 -> { }
             case 4 -> {
                 if (!player.level().dimension().equals(homeKey)) {
-                    if (!RealmPortalBridge.available()) player.teleportTo(homeReady.join(), 0, 80, -4, 0, 0);
+                    player.teleportTo(homeReady.join(), 0, 80, -4, 0, 0);
                     return "WAIT";
                 }
                 require("entered_world", player.getY() >= 79 && player.getY() <= 82, "真实玩家跨维度后站在家园地面");
@@ -119,7 +116,7 @@ final class RealmLifecycleScenario {
             case 5 -> { }
             case 6 -> {
                 if (!player.level().dimension().equals(Level.OVERWORLD)) {
-                    if (!RealmPortalBridge.available()) player.teleportTo(server.overworld(), 8, 110, 15, 180, 0);
+                    player.teleportTo(server.overworld(), 8, 110, 15, 180, 0);
                     return "WAIT";
                 }
                 require("returned_world", player.getY() > 109, "玩家沿反向门返回原入口");

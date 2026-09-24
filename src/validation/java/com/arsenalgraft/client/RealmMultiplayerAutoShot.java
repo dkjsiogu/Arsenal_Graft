@@ -36,9 +36,6 @@ public final class RealmMultiplayerAutoShot {
     private static CompletableFuture<String> pending;
     private RealmMultiplayerAutoShot() {}
 
-    @SubscribeEvent public static void rendered(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
-        if (ENABLED && RealmPortalBridge.available()) RealmPortalVisualProbe.rendered(event);
-    }
 
     @SubscribeEvent public static void tick(ClientTickEvent.Post event) {
         if (!ENABLED || done) return;
@@ -52,7 +49,7 @@ public final class RealmMultiplayerAutoShot {
             var failureFile = ConquestMultiplayerAutoShot.SHARED.resolve("guest-failure.txt");
             if (Files.exists(failureFile)) throw new IllegalStateException(Files.readString(failureFile, StandardCharsets.UTF_8));
             if (mc.player == null || mc.level == null) {
-                if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc) || RealmPortalVisualProbe.dismissIntro(mc)) return;
+                if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc)) return;
                 if ((!requested || reopening) && mc.getSingleplayerServer() == null && mc.screen instanceof TitleScreen && ticks >= next) {
                     requested = true; reopening = false;
                     mc.createWorldOpenFlows().openWorld("realm-fabrication", () -> fail(mc, "原样家园存档未能打开"));
@@ -160,7 +157,6 @@ public final class RealmMultiplayerAutoShot {
     private static void guest(Minecraft mc) throws Exception {
         // 客机可能比主机先就绪：Immersive Portals 首次启动的四页说明要先点掉，
         // 否则客机会一直停在说明页、等不到 control.json（four6 四端同时卡住的根因之一）。
-        if (RealmPortalVisualProbe.dismissIntro(mc)) return;
         var control = ConquestMultiplayerAutoShot.SHARED.resolve("control.json");
         if (!Files.exists(control)) return;
         var order = JsonParser.parseString(Files.readString(control, StandardCharsets.UTF_8)).getAsJsonObject();
@@ -187,7 +183,7 @@ public final class RealmMultiplayerAutoShot {
         }
         if (mc.level == null || mc.player == null) {
             readyFrames = 0;
-            if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc) || RealmPortalVisualProbe.dismissIntro(mc)) return;
+            if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc)) return;
             if (ticks >= reconnectAt && !(mc.screen instanceof ConnectScreen)) {
                 reconnectAt = ticks + 100; String address = "127.0.0.1:" + ConquestMultiplayerAutoShot.PORT;
                 ConnectScreen.startConnecting(new TitleScreen(), mc, ServerAddress.parseString(address),
@@ -195,7 +191,7 @@ public final class RealmMultiplayerAutoShot {
             }
             return;
         }
-        if (mc.getOverlay() != null || ++readyFrames < 20 || RealmPortalVisualProbe.dismissIntro(mc)) return;
+        if (mc.getOverlay() != null || ++readyFrames < 20) return;
         // 并发客机：连接完成后就保持在线，不执行动作、也不写 ack（否则会抢走主机的等待）。
         if (IS_IDLE) {
             if (onlineSince < 0) {

@@ -1,0 +1,393 @@
+package com.arsenalgraft.client;
+
+import com.arsenalgraft.client.render.RealmSandboxMesh;
+import com.arsenalgraft.realm.RealmGatePlacement;
+import com.arsenalgraft.realm.RealmRecord;
+import com.arsenalgraft.realm.RealmRuntime;
+import com.arsenalgraft.realm.RealmSafeArrival;
+import com.arsenalgraft.realm.RealmSavedData;
+import com.arsenalgraft.rift.RiftRitualRoute;
+import com.arsenalgraft.rift.conquest.ConquestSavedData;
+import com.arsenalgraft.rift.conquest.CoreLayout;
+import com.arsenalgraft.rift.conquest.CoreRecord;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
+
+import java.nio.charset.StandardCharsets;
+import java.util.UUID;
+
+/**
+ * 界门沙盘的独立验收夹具：一扇地形界域的门（真实地形）＋一扇空世界家园的门（只有入口平台），
+ * 两个机位、查看期间的区块加载账、门内挖放的新鲜度。
+ */
+final class RealmSandboxScenario {
+    static final String PREFIX = "realmSandboxShot";
+    /** 每个机位停多久再抓帧：等服务端传送后相机跟随到位。 */
+    static final int VIEW_TICKS = 12;
+    /** 两个机位至少拉开这么远，视差才是真的换了机位。 */
+    static final double MIN_VIEWPOINT_GAP = 1.5;
+    /** 与生产侧同一口径：门内取样窗 24×24 格。 */
+    static final int WINDOW = 24;
+
+    static volatile UUID realmId, homeId, frame;
+    static volatile ResourceKey<Level> from, to;
+    static volatile Vec3 origin, destination, viewpointA, viewpointB;
+    static volatile Direction normal;
+    static volatile boolean gateReady;
+    static volatile boolean markersPlaced;
+    static volatile double selfX, selfY, selfZ, otherX, otherY, otherZ, structureX, structureY, structureZ;
+    private static ServerPlayer visitor;
+    private static BlockPos coreSeed;
+    private static double[] poseA;
+    private static boolean siteReady;
+    private static boolean homeRequested;
+    private static volatile long viewStart;
+    private static BlockPos siteFeet;
+    private static float siteYaw;
+    private static volatile int loadedBefore = -1, loadedAfter = -1;
+    private static volatile BlockPos churnAt;
+    private static volatile int churnBefore = -1;
+
+    private RealmSandboxScenario() {}
+
+    /** 固定白天、关随机刻：两个机位的截图之间不能有别的变化，像素差才归因得到沙盘。 */
+    static String setup(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        level.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(0, player.server);
+        level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, player.server);
+        level.setDayTime(6000);
+        if (!siteReady && !chooseSite(player, level)) return "WAIT";
+        if (realmId == null) {
+            var record = RealmRuntime.get(player.server).create(player.getUUID(), Level.OVERWORLD.location(),
+                    RealmRecord.Kind.MANIFESTATION);
+            realmId = record.id();
+            require("sandbox_realm_created", RealmSavedData.get(player.server).get(realmId) != null,
+                    "夹具凝聚一个主世界来源的幻化界域：真实地形，用来验证满窗与视差");
+        }
+        return null;
+    }
+
+    /** 界门只占用现有净空、不会替我们清场，所以先在已加载的自然地形里站到一小块平地上。 */
+    private static boolean chooseSite(ServerPlayer player, ServerLevel level) {
+        BlockPos start = player.blockPosition();
+        for (int ring = 0; ring <= 24; ring++) for (int x = -ring; x <= ring; x++) for (int z = -ring; z <= ring; z++) {
+            if (Math.max(Math.abs(x), Math.abs(z)) != ring) continue;
+            BlockPos column = start.offset(x * 4, 0, z * 4);
+            if (!level.hasChunkAt(column)) continue;
+            int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ());
+            BlockPos feet = new BlockPos(column.getX(), y, column.getZ());
+            var place = new RealmGatePlacement(feet.north(5), Direction.SOUTH);
+            if (!place.clear(level) || !level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), Direction.UP)
+                    || !level.noCollision(player.getDimensions(player.getPose()).makeBoundingBox(Vec3.atBottomCenterOf(feet)))) continue;
+            player.teleportTo(level, feet.getX() + 0.5, y, feet.getZ() + 0.5, 180, 0);
+            siteReady = true;
+            siteFeet = feet;
+            siteYaw = 180f;
+            require("sandbox_gate_site", true, "只在已加载的自然地形里挑一小块平地，没有清场或铺地");
+            return true;
+        }
+        return false;
+    }
+
+    /** 开第一扇门（地形界域）：门就绪后把两端坐标记进夹具状态。 */
+    static String openTerrain(ServerPlayer player) {
+        var runtime = RealmRuntime.get(player.server);
+        if (runtime.gates().snapshot(player.getUUID()).isEmpty()) {
+            var record = RealmSavedData.get(player.server).get(realmId);
+            if (record == null) return "地形界域的描述还没落盘";
+            if (!runtime.gates().open(player, record)) return "开门被拒：门前净空不足（沙盘夹具需要一小块平地）";
+        }
+        return await(player, "地形界域");
+    }
+
+    /** 换开第二扇门（空世界家园）：同一个玩家只展开一组门，打开新的会关掉旧的。 */
+    static String openHome(ServerPlayer player) {
+        var runtime = RealmRuntime.get(player.server);
+        if (homeId == null) {
+            var home = runtime.create(player.getUUID(), Level.OVERWORLD.location(), RealmRecord.Kind.HOME);
+            homeId = home.id();
+            require("sandbox_home_created", RealmSavedData.get(player.server).get(homeId) != null,
+                    "夹具再凝聚一个空世界家园：除了半径 12 的入口平台，整片都是空的");
+        }
+        if (!homeRequested) {
+            homeRequested = true;
+            runtime.gates().close(player.getUUID());
+            // 站回当初挑好的那块平地：新门会开在同一个净空里，不另找场地。
+            if (siteFeet != null) player.teleportTo(player.serverLevel(), siteFeet.getX() + 0.5, siteFeet.getY(),
+                    siteFeet.getZ() + 0.5, siteYaw, 0);
+            if (!runtime.gates().open(player, RealmSavedData.get(player.server).get(homeId))) return "家园开门被拒：门前净空不足";
+        }
+        String pending = await(player, "空世界家园");
+        ResourceLocation expected = RealmSavedData.get(player.server).get(homeId).dimension();
+        if (pending == null && !to.location().equals(expected)) return "WAIT";
+        return pending;
+    }
+
+    private static String await(ServerPlayer player, String label) {
+        CompoundTag state = RealmRuntime.get(player.server).gates().snapshot(player.getUUID());
+        if (state.isEmpty()) return "WAIT";
+        from = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(state.getString("From")));
+        to = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(state.getString("To")));
+        origin = Vec3.atBottomCenterOf(BlockPos.of(state.getLong("Feet")));
+        normal = Direction.byName(state.getString("Normal"));
+        frame = state.getUUID("Frame");
+        gateReady = state.getBoolean("Ready");
+        if (!gateReady) return "WAIT";
+        destination = Vec3.atBottomCenterOf(BlockPos.of(state.getLong("Destination")));
+        require("sandbox_gate_ready_" + label, player.server.getLevel(to) != null && state.getInt("Progress") == 100,
+                label + " 加载完成、门才就绪：" + to.location());
+        return null;
+    }
+
+    /** 门洞正中的世界坐标：机位与「看全门洞」判据共用，尺寸取渲染侧的门洞常量而不是写死的数字。 */
+    static Vec3 openingCentre() {
+        return origin.add(0, RealmSandboxMesh.OPENING_HEIGHT * 0.5, 0);
+    }
+
+    /** 站到门面一侧的两个机位：同一扇门、两个斜角，用来证明门内是真三维浮雕而不是贴图。 */
+    static String stand(ServerPlayer player, int index) {
+        if (index == 0 && poseA != null) return reuse(player, poseA, "机位 1");
+        Direction side = normal.getClockWise();
+        double depth = index == 0 ? 3.0 : 2.0;
+        double across = index == 0 ? -1.8 : 1.8;
+        Vec3 desired = origin.add(normal.getStepX() * depth, 0, normal.getStepZ() * depth)
+                .add(side.getStepX() * across, 0, side.getStepZ() * across);
+        if (!aim(player, desired)) return "机位 " + index + " 找不到安全落脚点（" + fmt(desired) + "）";
+        Vec3 eye = player.getEyePosition();
+        if (index == 0) { viewpointA = eye; poseA = new double[]{player.getX(), player.getY(), player.getZ(),
+                player.getYRot(), player.getXRot()}; } else viewpointB = eye;
+        AutoShotSupport.check(PREFIX, "sandbox_viewpoint_" + index, true,
+                "机位 " + (index + 1) + "：" + fmt(player.position()) + "，看向门中心 " + fmt(openingCentre()));
+        return null;
+    }
+
+    /** 回到同一个机位时必须落回同一串姿态：否则「同一机位重拍」的像素噪声会把视差判据冲掉。 */
+    private static String reuse(ServerPlayer player, double[] pose, String label) {
+        player.teleportTo(player.serverLevel(), pose[0], pose[1], pose[2], (float) pose[3], (float) pose[4]);
+        viewpointA = player.getEyePosition();
+        AutoShotSupport.check(PREFIX, "sandbox_viewpoint_reuse", true,
+                label + "回到原姿态：" + fmt(player.position()));
+        return null;
+    }
+
+    /** 正对门面、退开一段距离的机位：留一张能看清整扇门长什么样的验收图（只挑落脚点，不动方块）。 */
+    static String standFront(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        Vec3 centre = openingCentre();
+        for (double depth : new double[]{6.0, 7.0, 5.0, 8.0, 4.5}) {
+            Vec3 desired = origin.add(normal.getStepX() * depth, 0, normal.getStepZ() * depth);
+            Vec3 safe = RealmSafeArrival.find(level, BlockPos.containing(desired), player);
+            if (safe == null) continue;
+            Vec3 eye = safe.add(0, player.getEyeHeight(), 0);
+            Vec3 diff = centre.subtract(eye);
+            float yaw = (float) (Mth.atan2(diff.z, diff.x) * (180.0 / Math.PI)) - 90.0f;
+            float pitch = (float) (-(Mth.atan2(diff.y, Math.sqrt(diff.x * diff.x + diff.z * diff.z))
+                    * (180.0 / Math.PI)));
+            player.teleportTo(level, safe.x, safe.y, safe.z, yaw, pitch);
+            AutoShotSupport.check(PREFIX, "sandbox_front_site", true,
+                    "正对门面机位：" + fmt(player.position()) + "，离门 " + String.format("%.2f", depth) + " 格");
+            return null;
+        }
+        return "正对门面的定妆机位找不到落脚点";
+    }
+
+    /**
+     * 退到门外找一个能看全整扇门的位置：本机随机选址（密林／坡地）时「九点全通视」常常一个都不成立，
+     * 所以候选机位加密，并允许九点里最多两点被枝叶挡住——判据仍是「门洞主体在视野里」，
+     * 只是不再要求零遮挡，免得验收因为选址运气而红。
+     */
+    static String standFar(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        Vec3 centre = openingCentre();
+        Direction side = normal.getClockWise();
+        double[] depths = {5.5, 6.5, 7.5, 8.5, 4.5, 9.5, 10.5, 3.5};
+        double[] offsets = {0.0, 2.2, -2.2, 3.4, -3.4, 4.6, -4.6, 5.8, -5.8};
+        for (double depth : depths) {
+            for (double across : offsets) {
+                Vec3 desired = origin.add(normal.getStepX() * depth, 0, normal.getStepZ() * depth)
+                        .add(side.getStepX() * across, 0, side.getStepZ() * across);
+                Vec3 safe = RealmSafeArrival.find(level, BlockPos.containing(desired), player);
+                if (safe == null) continue;
+                Vec3 eye = safe.add(0, player.getEyeHeight(), 0);
+                if (openingVisible(level, eye, centre) < 7) continue;
+                Vec3 diff = centre.subtract(eye);
+                float yaw = (float) (Mth.atan2(diff.z, diff.x) * (180.0 / Math.PI)) - 90.0f;
+                float pitch = (float) (-(Mth.atan2(diff.y, Math.sqrt(diff.x * diff.x + diff.z * diff.z))
+                        * (180.0 / Math.PI)));
+                player.teleportTo(level, safe.x, safe.y, safe.z, yaw, pitch);
+                return null;
+            }
+        }
+        return "退后机位找不到能看全门的落脚点";
+    }
+
+    /** 从机位能看到门洞里几个采样点（三列三行共九点，按门洞真实尺寸内缩，门改高改矮都不用改这里）。 */
+    private static int openingVisible(ServerLevel level, Vec3 eye, Vec3 centre) {
+        Direction side = normal.getClockWise();
+        double across = RealmSandboxMesh.OPENING_WIDTH * 0.5 - 0.35;
+        double up = RealmSandboxMesh.OPENING_HEIGHT * 0.5 - 0.35;
+        int seen = 0;
+        for (double dx : new double[]{-across, 0.0, across}) for (double dy : new double[]{-up, 0.0, up}) {
+            Vec3 target = centre.add(side.getStepX() * dx, dy, side.getStepZ() * dx);
+            if (level.clip(new net.minecraft.world.level.ClipContext(eye, target,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    net.minecraft.world.phys.shapes.CollisionContext.empty())).getType()
+                    == net.minecraft.world.phys.HitResult.Type.MISS) seen++;
+        }
+        return seen;
+    }
+
+    /** 把玩家放到指定落脚点并让视线对准门中心；净空不够就返回 false，不改任何方块。 */
+    private static boolean aim(ServerPlayer player, Vec3 desired) {
+        Vec3 safe = RealmSafeArrival.find(player.serverLevel(), BlockPos.containing(desired), player);
+        if (safe == null) return false;
+        Vec3 eye = safe.add(0, player.getEyeHeight(), 0);
+        Vec3 centre = openingCentre();
+        double dx = centre.x - eye.x, dy = centre.y - eye.y, dz = centre.z - eye.z;
+        double flat = Math.sqrt(dx * dx + dz * dz);
+        float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0f;
+        float pitch = (float) (-(Mth.atan2(dy, flat) * (180.0 / Math.PI)));
+        player.teleportTo(player.serverLevel(), safe.x, safe.y, safe.z, yaw, pitch);
+        return true;
+    }
+
+    static String viewpointsReady(ServerPlayer player) {
+        double gap = viewpointA == null || viewpointB == null ? -1 : viewpointA.distanceTo(viewpointB);
+        require("sandbox_viewpoint_gap", gap >= MIN_VIEWPOINT_GAP,
+                "两个机位真的换了位置：视线点相距 " + String.format("%.2f", gap) + " 格（下限 " + MIN_VIEWPOINT_GAP + "）");
+        return null;
+    }
+
+    /** 开始统计「查看沙盘期间目标世界新增区块数」；只认界域那一侧，同时关掉那边的随机刻让沙盘内容在对照期间稳定。 */
+    static String armChunks(ServerPlayer player) {
+        ServerLevel realm = player.server.getLevel(to);
+        if (realm == null) return "界域没有加载，无法统计区块";
+        realm.getGameRules().getRule(GameRules.RULE_RANDOMTICKING).set(0, player.server);
+        loadedBefore = realm.getChunkSource().getLoadedChunksCount();
+        viewStart = player.server.getTickCount();
+        return null;
+    }
+
+    static String checkChunks(ServerPlayer player) {
+        ServerLevel realm = player.server.getLevel(to);
+        if (realm == null) return "界域没有加载，无法统计区块";
+        loadedAfter = realm.getChunkSource().getLoadedChunksCount();
+        long ticks = player.server.getTickCount() - viewStart;
+        require("sandbox_no_new_chunks", loadedAfter <= loadedBefore,
+                "查看沙盘期间目标世界没有新增区块（已加载 " + loadedBefore + " → " + loadedAfter + "，观测 " + ticks + " 刻）");
+        return null;
+    }
+
+    /** 从门这一侧挖掉界域入口旁一块已勘测的地表：按真实玩家身份触发方块破坏事件，再挖掉它。 */
+    static String churn(ServerPlayer player) {
+        ServerLevel level = player.server.getLevel(to);
+        if (level == null) return "门后的界域没有加载，无法验证新鲜度";
+        BlockPos base = BlockPos.containing(destination);
+        BlockPos pos = RealmRuntime.get(player.server).surveyedNear(to, base.getX() + 4, base.getZ(), 12);
+        if (pos == null) return "门后那片还没有已勘测的格，无法验证新鲜度";
+        churnBefore = RealmRuntime.get(player.server).surveyCell(to, pos.getX(), pos.getZ());
+        BlockState state = level.getBlockState(pos);
+        if (net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
+                new net.neoforged.neoforge.event.level.BlockEvent.BreakEvent(level, pos, state, player)).isCanceled())
+            return "沙盘新鲜度夹具：破坏事件被保护规则拒绝";
+        if (!level.destroyBlock(pos, false)) return "沙盘新鲜度夹具：目标格没有挖掉 " + pos;
+        churnAt = pos;
+        return null;
+    }
+
+    /** 客户端缓存里对应格现在的值（新鲜度断言的判据就是它）。 */
+    static int churnCellOnClient() {
+        if (churnAt == null) return churnBefore;
+        var snapshot = SandboxClientCache.get(to.location());
+        return snapshot == null ? churnBefore : snapshot.grid().cellAt(churnAt.getX(), churnAt.getZ());
+    }
+
+    static int churnBeforeValue() { return churnBefore; }
+
+    /**
+     * 在门后这片界域里放齐三类光点：其他玩家（无头环境只有一台客户端，用一个真实进入该世界的假玩家替身）、
+     * 重要结构（按主线同一种记录登记一个核心）、自己（门外看沙盘时是自己在这一侧的落点＝界门脚下）。
+     */
+    static String placeMarkers(ServerPlayer player) {
+        if (markersPlaced) return null;
+        ServerLevel realm = player.server.getLevel(to);
+        if (realm == null) return "门后的界域没有加载，光点放不进去";
+        BlockPos anchor = BlockPos.containing(destination);
+        if (visitor == null) {
+            BlockPos playerFloor = markerSpot(player, realm, anchor.offset(13, 0, 5));
+            if (playerFloor == null) return "界域里找不到第二个人站得下的采样格";
+            visitor = new FakePlayer(realm, new GameProfile(UUID.nameUUIDFromBytes(
+                    "arsenalgraft-sandbox-visitor".getBytes(StandardCharsets.UTF_8)), "SandboxVisitor"));
+            visitor.moveTo(playerFloor.getX() + 0.5, playerFloor.getY() + 1, playerFloor.getZ() + 0.5, 0, 0);
+            realm.addNewPlayer(visitor);
+        }
+        if (coreSeed == null) {
+            CoreRecord existing = ConquestSavedData.get(player.server).core(player.getUUID(), to.location());
+            if (existing != null) coreSeed = existing.seed();
+            else {
+                coreSeed = markerSpot(player, realm, anchor.offset(-11, 0, 11));
+                if (coreSeed == null) return "界域里找不到放核心的采样格";
+                ConquestSavedData.get(player.server).addCore(new CoreRecord(player.getUUID(), to.location(), coreSeed,
+                        new CoreLayout(coreSeed, RiftRitualRoute.MECHANICAL, 1, false, 0)));
+            }
+        }
+        selfX = anchor.getX() + 0.5; selfY = anchor.getY(); selfZ = anchor.getZ() + 0.5;
+        otherX = visitor.getX(); otherY = visitor.getY(); otherZ = visitor.getZ();
+        structureX = coreSeed.getX() + 0.5; structureY = coreSeed.getY(); structureZ = coreSeed.getZ() + 0.5;
+        markersPlaced = true;
+        require("sandbox_markers_placed", true, "门后界域里就位三类光点：自己 " + fmt(new Vec3(selfX, selfY, selfZ))
+                + "、其他玩家 " + fmt(new Vec3(otherX, otherY, otherZ)) + "、重要结构 "
+                + fmt(new Vec3(structureX, structureY, structureZ)));
+        return null;
+    }
+
+    /**
+     * 找一个「沙盘记的高度就是脚下地面高度」的落脚点：沙盘 4 格 1 采样，站在采样列上光点的高度才与真实一致。
+     * 先按最近、最严的匹配找（先要求完全一致，再放宽 1 格），宁可让光点落在离门近一点的采样列上。
+     */
+    private static BlockPos markerSpot(ServerPlayer player, ServerLevel level, BlockPos centre) {
+        for (int ring = 0; ring <= 12; ring++) {
+            int tolerance = ring <= 6 ? 0 : 1;
+            for (int x = -ring; x <= ring; x++) for (int z = -ring; z <= ring; z++) {
+                if (Math.max(Math.abs(x), Math.abs(z)) != ring) continue;
+                BlockPos column = centre.offset(x, 0, z);
+                if (!level.hasChunkAt(column)) continue;
+                int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ()) - 1;
+                if (ground <= level.getMinBuildHeight() + 1) continue;
+                BlockPos floor = new BlockPos(column.getX(), ground, column.getZ());
+                if (!level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)) continue;
+                if (!level.getBlockState(floor.above()).getFluidState().isEmpty()) continue;
+                int cell = RealmRuntime.get(player.server).surveyCell(to, floor.getX(), floor.getZ());
+                if (!com.arsenalgraft.realm.RealmSurvey.sampled(cell)) continue;
+                if (Math.abs(com.arsenalgraft.realm.RealmSurvey.height(cell) - ground) > tolerance) continue;
+                return floor;
+            }
+        }
+        return null;
+    }
+
+    static void require(String name, boolean passed, String detail) {
+        AutoShotSupport.check(PREFIX, name, passed, detail);
+        if (!passed) throw new IllegalStateException(name + "：" + detail);
+    }
+
+    private static String fmt(Vec3 point) {
+        return "(" + String.format("%.1f", point.x) + ", " + String.format("%.1f", point.y)
+                + ", " + String.format("%.1f", point.z) + ")";
+    }
+}

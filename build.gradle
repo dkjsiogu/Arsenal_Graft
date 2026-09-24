@@ -132,6 +132,8 @@ neoForge {
             systemProperty 'arsenalgraft.conquestInvasionShot', System.getProperty('arsenalgraft.conquestInvasionShot', 'false')
             systemProperty 'arsenalgraft.realmLifecycleShot', System.getProperty('arsenalgraft.realmLifecycleShot', 'false')
             systemProperty 'arsenalgraft.realmFabricationShot', System.getProperty('arsenalgraft.realmFabricationShot', 'false')
+            systemProperty 'arsenalgraft.realmSandboxShot', System.getProperty('arsenalgraft.realmSandboxShot', 'false')
+            systemProperty 'arsenalgraft.realmEdgesShot', System.getProperty('arsenalgraft.realmEdgesShot', 'false')
             systemProperty 'arsenalgraft.realmShapingShot', System.getProperty('arsenalgraft.realmShapingShot', 'false')
             systemProperty 'arsenalgraft.realmEndShot', System.getProperty('arsenalgraft.realmEndShot', 'false')
             systemProperty 'arsenalgraft.realmMultiplayerShot', System.getProperty('arsenalgraft.realmMultiplayerShot', 'false')
@@ -144,7 +146,6 @@ neoForge {
             systemProperty 'arsenalgraft.arcaneArtsShot', System.getProperty('arsenalgraft.arcaneArtsShot', 'false')
             systemProperty 'arsenalgraft.arcaneMultiplayerShot', System.getProperty('arsenalgraft.arcaneMultiplayerShot', 'false')
             systemProperty 'arsenalgraft.arcaneSurvivalShot', System.getProperty('arsenalgraft.arcaneSurvivalShot', 'false')
-            systemProperty 'arsenalgraft.realmRequirePortal', System.getProperty('arsenalgraft.realmRequirePortal', 'false')
             systemProperty 'arsenalgraft.conquestInvasionDimension', System.getProperty('arsenalgraft.conquestInvasionDimension', 'overworld')
             systemProperty 'arsenalgraft.conquestSystemsMechanicsOnly', System.getProperty('arsenalgraft.conquestSystemsMechanicsOnly', 'false')
             systemProperty 'arsenalgraft.conquestSystemsFirstExample', System.getProperty('arsenalgraft.conquestSystemsFirstExample', '0')
@@ -191,6 +192,8 @@ neoForge {
                     || Boolean.getBoolean('arsenalgraft.geneticSurvivalShot') || Boolean.getBoolean('arsenalgraft.geneticMultiplayerShot')
                     || Boolean.getBoolean('arsenalgraft.arcaneArtsShot') || Boolean.getBoolean('arsenalgraft.arcaneMultiplayerShot')
                     || Boolean.getBoolean('arsenalgraft.arcaneSurvivalShot') || Boolean.getBoolean('arsenalgraft.realmFabricationShot')
+                    || Boolean.getBoolean('arsenalgraft.realmSandboxShot')
+                    || Boolean.getBoolean('arsenalgraft.realmEdgesShot')
                     || Boolean.getBoolean('arsenalgraft.realmShapingShot') || Boolean.getBoolean('arsenalgraft.realmEndShot')
                     || Boolean.getBoolean('arsenalgraft.realmMultiplayerShot')) {
                 programArguments.addAll '--width', reviewWidth, '--height', reviewHeight
@@ -276,7 +279,6 @@ dependencies {
 
     // Curios - 编译依赖（决斗平台需要它编译；运行时由 localRuntime 提供）
     compileOnly "maven.modrinth:curios:${curios_version}"
-    compileOnly 'maven.modrinth:immersive-portals-neoforge:6.0.7'
 
     // 真实 VoidAspect 运行验证环境
     localRuntime "maven.modrinth:irons-spells-n-spellbooks:${irons_spellbooks_version}"
@@ -474,6 +476,8 @@ tasks.named('runClient').configure {
                 conquestInvasionShot: 'conquestInvasionShot',
                 realmLifecycleShot: 'realmLifecycleShot',
                 realmFabricationShot: 'realmFabricationShot',
+                realmSandboxShot: 'realmSandboxShot',
+                realmEdgesShot: 'realmEdgesShot',
                 realmShapingShot: 'realmShapingShot',
                 realmEndShot: 'realmEndShot',
                 realmMultiplayerShot: 'realmMultiplayerShot',

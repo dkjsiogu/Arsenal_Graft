@@ -26,8 +26,11 @@ import java.util.UUID;
 public final class RealmControl {
     private static final UUID NONE = new UUID(0, 0);
     private final MinecraftServer server;
+    /** 休眠世界的缩略图两次下发之间至少隔这么久（刻）。 */
+    private static final int PREVIEW_INTERVAL = 100;
     private final Map<UUID, Query> viewers = new HashMap<>();
     private final Map<UUID, Integer> lastActions = new HashMap<>();
+    private final Map<UUID, Integer> previews = new HashMap<>();
 
     private record Query(String view, int page, int size, UUID selected, int until) {
         Query select(UUID world) { return new Query(view, page, size, world, until); }
@@ -101,19 +104,40 @@ public final class RealmControl {
         return RealmSavedData.get(server).changeAccess(server, player.getUUID(), world, member, builder);
     }
 
-    public void clear(UUID player) { viewers.remove(player); lastActions.remove(player); RealmRuntime.get(server).shaping().clear(player); }
+    public void clear(UUID player) {
+        viewers.remove(player);
+        lastActions.remove(player);
+        previews.remove(player);
+        RealmRuntime.get(server).shaping().clear(player);
+    }
     void tick() {
         if (server.getTickCount() % 20 != 0) return;
         viewers.entrySet().removeIf(entry -> entry.getValue().until() < server.getTickCount()
                 || server.getPlayerList().getPlayer(entry.getKey()) == null);
         lastActions.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
+        previews.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
         List.copyOf(viewers.keySet()).forEach(id -> send(server.getPlayerList().getPlayer(id)));
     }
 
     private void send(ServerPlayer player) {
         if (player == null) return;
         Query query = viewers.get(player.getUUID());
-        if (query != null) PacketDistributor.sendToPlayer(player, new RealmStatePacket(snapshot(player, query)));
+        if (query == null) return;
+        PacketDistributor.sendToPlayer(player, new RealmStatePacket(snapshot(player, query)));
+        RealmRecord selected = RealmSavedData.get(server).get(query.selected());
+        if (selected != null && selected.mayVisit(player.getUUID())) preview(player, selected.dimension());
+    }
+
+    /**
+     * 列表里点到的是休眠世界时，直读存档里最后一份沙盘快照发给客户端当缩略图。
+     * 这条路径不取 {@code ServerLevel}、不准备世界、不发票据，因此看这一眼不会把界域唤醒。
+     */
+    private void preview(ServerPlayer player, ResourceLocation dimension) {
+        if (RealmRuntime.get(server).active(dimension)) return;
+        int now = server.getTickCount();
+        Integer last = previews.get(player.getUUID());
+        if (last != null && now - last < PREVIEW_INTERVAL) return;
+        if (RealmSandboxView.sendStored(server, player, dimension) > 0) previews.put(player.getUUID(), now);
     }
 
     private CompoundTag snapshot(ServerPlayer player, Query query) {
