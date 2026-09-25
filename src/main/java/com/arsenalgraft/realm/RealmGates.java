@@ -59,7 +59,7 @@ public final class RealmGates {
                 CompletableFuture<? extends ServerLevel> preparation) {
             owner = player.getUUID(); from = player.serverLevel(); this.origin = origin;
             targetRecord = target; returnArrival = arrival; this.preparation = preparation;
-            frame = frame(from, owner, origin); entities.add(frame);
+            frame = frame(from, owner, origin); frame.style(GateStyle.of(player)); entities.add(frame);
         }
     }
 
@@ -166,6 +166,7 @@ public final class RealmGates {
             ServerPlayer owner = server.getPlayerList().getPlayer(session.owner);
             if (owner == null || !owner.isAlive() || !near(owner, session) || !mayEnter(owner, session.from.dimension().location()) || session.targetRecord != null
                     && !session.targetRecord.mayVisit(owner.getUUID())) { close(session.owner); continue; }
+            if (server.getTickCount() % SNAPSHOT_INTERVAL == 0) restyle(session, owner);
             if (session.ready) {
                 if (session.to != null && session.destination != null) {
                     boolean due = server.getTickCount() % SNAPSHOT_INTERVAL == 0
@@ -237,7 +238,7 @@ public final class RealmGates {
         RealmGateEntity back = frame(session.to, session.owner,
                 new RealmGatePlacement(session.destination.feet(), session.destination.normal().getOpposite()));
         back.display(session.from.dimension().location());
-        back.state(100, true); session.entities.add(back);
+        back.state(100, true); back.style(session.frame.style()); session.entities.add(back);
         session.frame.state(100, true); session.ready = true; session.readyAt = server.getTickCount();
         session.frame.display(session.to.dimension().location());
         survey.prime(session.to, session.destination.feet());
@@ -276,6 +277,12 @@ public final class RealmGates {
         frame.configure(owner, point);
         if (!level.addFreshEntity(frame)) throw new IllegalStateException("界门轮廓未能生成");
         return frame;
+    }
+
+    /** 门框跟着身体变：每两秒按业主当前全部已启用改造重算流派配比，门的两端一起更新。 */
+    private void restyle(Session session, ServerPlayer owner) {
+        int style = GateStyle.of(owner);
+        for (Entity entity : session.entities) if (entity instanceof RealmGateEntity gate) gate.style(style);
     }
 
     private boolean near(ServerPlayer player, Session session) {

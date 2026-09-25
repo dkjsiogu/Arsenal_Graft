@@ -13,10 +13,12 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** 客户端持有的界域沙盘快照；按维度取用，供界门渲染读取。 */
 public final class SandboxClientCache {
-    /** {@code dormant}＝界域休眠时从存档直读的最后一份快照（世界没有被唤醒）。 */
+    /** {@code dormant}＝界域休眠时从存档直读的最后一份快照（世界没有被唤醒）；
+     * {@code sky}＝被画的那个世界此刻的天空（时刻／雨／雷），门里那片天照它画。 */
     public record Snapshot(int step, int size, int originX, int originZ, List<BlockState> palette,
                            com.arsenalgraft.realm.RealmSurvey.Grid grid,
-                           List<com.arsenalgraft.realm.RealmMarker> markers, boolean dormant) {}
+                           List<com.arsenalgraft.realm.RealmMarker> markers,
+                           com.arsenalgraft.network.RealmSandboxPacket.Sky sky, boolean dormant) {}
 
     private static final Map<ResourceLocation, Snapshot> SNAPSHOTS = new ConcurrentHashMap<>();
 
@@ -33,9 +35,11 @@ public final class SandboxClientCache {
         for (int i = 0; i < packet.cells().length; i++) grid.putAt(i, packet.cells()[i]);
         List<com.arsenalgraft.realm.RealmMarker> markers = com.arsenalgraft.realm.RealmMarker.decode(packet.markers());
         SNAPSHOTS.put(packet.dimension(), new Snapshot(packet.step(), packet.size(), packet.originX(),
-                packet.originZ(), List.copyOf(palette), grid, markers, packet.dormant()));
-        ArsenalGraft.LOGGER.info("[realm] 收到沙盘快照 {}：{} 格已勘测，材质 {} 种，{} 枚光点{}", packet.dimension(),
-                grid.surveyed(), palette.size(), markers.size(), packet.dormant() ? "（休眠直读）" : "");
+                packet.originZ(), List.copyOf(palette), grid, markers, packet.sky(), packet.dormant()));
+        ArsenalGraft.LOGGER.info("[realm] 收到沙盘快照 {}：{} 格已勘测，材质 {} 种，{} 枚光点，门里天色 时刻 {}／雨 {}／雷 {}{}",
+                packet.dimension(), grid.surveyed(), palette.size(), markers.size(), packet.sky().timeOfDay(),
+                String.format("%.2f", packet.sky().rain()), String.format("%.2f", packet.sky().thunder()),
+                packet.dormant() ? "（休眠直读）" : "");
     }
 
     public static Snapshot get(ResourceLocation dimension) { return SNAPSHOTS.get(dimension); }

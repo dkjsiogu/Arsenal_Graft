@@ -55,6 +55,13 @@ public final class RealmRuntime {
     public RealmShaping shaping() { return shaping; }
     RealmSurveyRuntime survey() { return survey; }
 
+    /** 验收夹具用：把一个方块变化补记进沙盘采集器（等价于玩家放置事件），否则要等整轮重扫才反映。 */
+    public void remeasure(ResourceKey<Level> key, BlockPos pos) {
+        ServerLevel level = server.getLevel(key);
+        if (level == null) return;
+        survey.mark(level, pos);
+    }
+
     public static RealmRuntime get(MinecraftServer server) {
         return SERVERS.computeIfAbsent(server, RealmRuntime::new);
     }

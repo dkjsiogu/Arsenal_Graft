@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -15,6 +16,11 @@ import net.minecraft.world.level.material.FluidState;
  *
  * <p>地表取「第一个有完整碰撞面的方块」：草、花、雪层这类装饰没有碰撞面、贴图还是镂空的，
  * 画进沙盘就是一个个透出天幕的洞；水面照旧算地表（湖面就是那一格），找不到实心方块才退回第一个非空气方块。</p>
+ *
+ * <p><b>树叶也算地表</b>：先前起点用 {@code MOTION_BLOCKING_NO_LEAVES}、判定又只认 {@code canOcclude()}，
+ * 而树叶是 {@code noOcclusion()} 的，两道过滤叠在一起 ⇒ 整片森林在沙盘里只剩「起伏的草地」。
+ * 现在起点用含树叶的高度图、判定放行树叶，取样报告最上面那一层（树冠），
+ * 客户端再把树叶单独拆成离地的树冠层——森林这才读得出树。</p>
  */
 final class RealmSurveySource {
     private static final int DROP_SCAN = 8;
@@ -39,7 +45,8 @@ final class RealmSurveySource {
                 first = candidate;
                 firstState = candidateState;
             }
-            if (candidateState.canOcclude() || !candidateState.getFluidState().isEmpty()) {
+            if (candidateState.canOcclude() || !candidateState.getFluidState().isEmpty()
+                    || candidateState.is(BlockTags.LEAVES)) {
                 pos = candidate;
                 state = candidateState;
                 break;
@@ -68,10 +75,11 @@ final class RealmSurveySource {
         int fallback = Integer.MIN_VALUE;
         for (var entry : chunk.getHeightmaps()) {
             Heightmap.Types type = entry.getKey();
-            if (type != Heightmap.Types.MOTION_BLOCKING_NO_LEAVES && type != Heightmap.Types.MOTION_BLOCKING) continue;
+            if (type != Heightmap.Types.MOTION_BLOCKING && type != Heightmap.Types.MOTION_BLOCKING_NO_LEAVES) continue;
             int top = entry.getValue().getFirstAvailable(x & 15, z & 15);
             if (top <= chunk.getMinBuildHeight()) continue;
-            if (type == Heightmap.Types.MOTION_BLOCKING_NO_LEAVES) return top;
+            // 先用「含树叶」的图：叶片也是能站人的一层，采样报告最上面那层，渲染再把它单独成树冠层。
+            if (type == Heightmap.Types.MOTION_BLOCKING) return top;
             fallback = top;
         }
         return fallback == Integer.MIN_VALUE ? chunk.getMaxBuildHeight() - 1 : fallback;

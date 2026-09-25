@@ -5,7 +5,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.RenderType;
 
 /**
- * 无贴图的纯色渲染状态，供「不需要方块图集」的界面级几何使用（沙盘的天幕、暗格网格、门框的能量帘）。
+ * 无贴图的纯色渲染状态，供「不需要方块图集」的界面级几何使用（沙盘的天空幕布、暗格网格、门框的能量帘）。
  *
  * <p>它们都是 {@code POSITION_COLOR} 四边形：顶点只写位置与颜色，因此不能调用 setUv/setLight/setNormal。
  * 与 {@code client/rift/RiftVfxRenderTypes} 的分工一致：那边是裂隙特效的专用状态，这里是跨特性共享的一小套。</p>
@@ -17,17 +17,6 @@ public final class EnergyRenderTypes extends RenderType {
             CompositeState.builder()
                     .setShaderState(POSITION_COLOR_SHADER)
                     .setTransparencyState(LIGHTNING_TRANSPARENCY)
-                    .setDepthTestState(LEQUAL_DEPTH_TEST)
-                    .setWriteMaskState(COLOR_WRITE)
-                    .setCullState(NO_CULL)
-                    .createCompositeState(false));
-
-    /** 背景天幕：不写深度，只填色，因此无论观察者在门的哪一侧，后面的地形都还能画在它上面。 */
-    public static final RenderType SKY = create("arsenalgraft_energy_sky",
-            DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 4096, false, true,
-            CompositeState.builder()
-                    .setShaderState(POSITION_COLOR_SHADER)
-                    .setTransparencyState(NO_TRANSPARENCY)
                     .setDepthTestState(LEQUAL_DEPTH_TEST)
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
@@ -45,7 +34,7 @@ public final class EnergyRenderTypes extends RenderType {
                     .setCullState(NO_CULL)
                     .createCompositeState(true));
 
-    /** 不透明纯色：用于暗格底板这类要被后面几何正常遮挡的实心面。 */
+    /** 不透明纯色：用于沙盘的天空幕布（要写深度，把门后真实世界整幅挡住）与暗格底板这类实心面。 */
     public static final RenderType FLAT = create("arsenalgraft_energy_flat",
             DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 4096, false, true,
             CompositeState.builder()

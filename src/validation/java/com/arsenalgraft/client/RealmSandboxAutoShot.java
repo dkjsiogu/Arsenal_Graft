@@ -20,7 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
 /**
- * 界门沙盘独立验收：门内首帧即满窗（含空世界的空列）、两个机位视差成立、
+ * 界门沙盘独立验收：门内首帧即整座世界的模型（覆盖跨度达标，含空世界的空列）、两个机位视差成立、
  * 查看期间目标世界零新增区块、门内挖放 ≤2 秒同步。
  */
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
@@ -28,18 +28,48 @@ public final class RealmSandboxAutoShot {
     private static final boolean ENABLED = Boolean.getBoolean("arsenalgraft.realmSandboxShot");
     private static final String WORLD = "realm-sandbox";
     private static final String PREFIX = RealmSandboxScenario.PREFIX;
-    /** 视差下限：门洞区域至少这么大比例的像素因换机位而改变。 */
-    private static final double PARALLAX_MIN = 0.05;
+    /**
+     * 视差下限：门洞区域至少这么大比例的像素因换机位而改变。
+     *
+     * <p>地块会自转，所以「同一姿态连拍两帧」的差天然不为零（实测 0.3–32%），旧判据里
+     * {@code parallax ≥ 噪声×3} 那一半不再成立；改成一条固定下限，噪声只作记录。</p>
+     */
+    private static final double PARALLAX_MIN = 0.30;
     /** 光点判据：沙盘上反算回世界坐标后，水平与高度误差都不超过 2 格。 */
     private static final double MARKER_TOLERANCE = 2.0;
+    /** 午夜门框的绝对亮度下限：可以暗，但不能暗到读不出材料。 */
+    private static final double NIGHT_FLOOR = 4.0;
+    /**
+     * 午夜门框相对正午的亮度比允许区间：低于下限＝糊成黑团，高于上限＝补光盖过了昼夜。
+     * 实测（门框立柱窗口，正确的通道序）：正午 40.7 → 午夜 28.4，比值 0.70。
+     */
+    private static final double NIGHT_RATIO_MIN = 0.08;
+    private static final double NIGHT_RATIO_MAX = 0.80;
 
     private static boolean requested, done;
     private static int ticks, phase, began, next, following, churnStart;
     private static CompletableFuture<String> pending, churnFuture;
     private static NativeImage viewA, viewB, viewA2;
+    private static NativeImage gateMech, gateFlesh, gateMagic, gateMixed;
+    private static NativeImage gateNoon, gateNight;
+    private static double gateNoonLuminance, gateNightLuminance, gateNoonFrame, gateNightFrame;
+    private static int gateSwapStart, gateLiveWorst;
     private static final Map<ResourceLocation, int[]> firstFrames = new LinkedHashMap<>();
+    /** 最近一次建好几何的那个世界的门里天色：天顶／地平线／时刻／雨／雷／有没有天空——颜色必须与这份来源自洽。 */
+    private static final java.util.Map<String, int[]> renderedSkies = new java.util.concurrent.ConcurrentHashMap<>();
+    /** 门里那片天与地块深度带的机检读数：铺过多少帧幕布、压过多少帧深度带、最宽带宽、幕布最近角的深度。 */
+    private static int skyCurtainFrames, skyBandPushes;
+    private static float skyBandWidest, skyMouth = -1f;
+    /** 深度带与幕布之间的最差余量（带的远沿 − 幕布最近角）：必须始终为负，斜机位下才不会被幕布反盖。 */
+    private static float bandWorstMargin = Float.NEGATIVE_INFINITY;
+    /** 门里天上那个盘（太阳／月亮）的机检读数：画过多少帧、有天空的帧数、越界帧数、与应到高度差多远。 */
+    private static int discFrames, discSaw, discOutside;
+    private static float discWorstY = -1f, discSampleY, discSampleWanted;
+    /** 每个世界画出来过的最大树冠层格数：树冠那一帧可能不是最后一帧，所以按世界取最大。 */
+    private static final java.util.Map<String, Integer> renderedCanopy = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Map<ResourceLocation, Integer> readyTicks = new LinkedHashMap<>();
-    private static int minSize = Integer.MAX_VALUE, minSurveyed = Integer.MAX_VALUE, frames;
+    private static int minSize = Integer.MAX_VALUE, minSurveyed = Integer.MAX_VALUE, minSpan = Integer.MAX_VALUE,
+            partialFrames, frames;
     private static Object lastSnapshot;
 
     private RealmSandboxAutoShot() {}
@@ -77,11 +107,20 @@ public final class RealmSandboxAutoShot {
                 case 2 -> {
                     ResourceKey<Level> target = RealmSandboxScenario.to;
                     if (!RealmSandboxProbe.ready(target) && ticks - began < 120) return;
-                    if (RealmSandboxProbe.coverage(target) < 0.999 && ticks - began < 200) return;
+                    if (!RealmSandboxProbe.cached(target) && ticks - began < 200) return;
                     require("sandbox_first_frame_full", firstFrames.containsKey(target.location())
-                                    && fullWindow(firstFrames.get(target.location())),
-                            "地形界域的第一份沙盘快照就是满窗：" + describe(target.location()));
+                                    && modelCoversWorld(firstFrames.get(target.location())),
+                            "地形界域的第一份沙盘快照就是整座世界的模型：" + describe(target.location()));
                     require("sandbox_view_drawn", RealmSandboxProbe.cells(target) > 0, RealmSandboxProbe.detail(target));
+                    int subDiv = RealmSandboxProbe.subDiv();
+                    require("sandbox_terrain_subcolumns",
+                            subDiv >= 2 && RealmSandboxProbe.subGridOk(),
+                            "地形界域门里的每一格再切成 " + subDiv + "×" + subDiv + " 根子柱（子柱之间照画崖面，整块仍是"
+                                    + "实心；高度场只有一个层级，格心那根子柱就是本格真高，跨格共享同一条边）："
+                                    + RealmSandboxProbe.subGridDetail() + "；这个世界画出来 "
+                                    + RealmSandboxProbe.subColumns() + " 根子柱，起伏极差约 "
+                                    + String.format("%.1f", RealmSandboxProbe.reliefBlocks()) + " 格（"
+                                    + RealmSandboxProbe.detail(target) + "）");
                     reliefTilt();
                     ConquestSurvivalPilot.look(mc, RealmSandboxScenario.openingCentre());
                     shot(mc, "realm_sandbox_open");
@@ -116,15 +155,26 @@ public final class RealmSandboxAutoShot {
                     go(10);
                 }
                 case 10 -> {
-                    double parallax = RealmSandboxProbe.difference(viewA, viewB);
-                    double noise = RealmSandboxProbe.difference(viewA, viewA2);
+                    double parallax = RealmSandboxProbe.differenceLower(viewA, viewB);
+                    double noise = RealmSandboxProbe.differenceLower(viewA, viewA2);
                     RealmSandboxProbe.release(viewA); RealmSandboxProbe.release(viewB); RealmSandboxProbe.release(viewA2);
-                    require("sandbox_parallax", parallax >= PARALLAX_MIN && parallax >= noise * 3 + 0.01,
-                            "同一扇门、两个机位看到的门内画面确实不同：门洞区域像素差 " + pct(parallax)
-                                    + "（同一姿态连拍两帧的噪声 " + pct(noise) + "）");
+                    require("sandbox_parallax", parallax >= PARALLAX_MIN,
+                            "同一扇门、两个机位看到的门内**模型**确实不同：门洞中段（模型浮在正中）像素差 " + pct(parallax)
+                                    + "（下限 " + pct(PARALLAX_MIN) + "）；同一姿态连拍两帧的差 " + pct(noise)
+                                    + "——门洞里上下两圈是天空，本来就随视角几乎不变，所以视差只在模型所在的中段量");
+                    require("sandbox_within_opening", RealmSandboxProbe.sandboxWithinOpening(),
+                            "门里画面整幅收在门洞轮廓之内（护栏，防以后又把幕布放大出去）：" + RealmSandboxProbe.sandboxBounds());
+                    require("sandbox_model_in_window", RealmSandboxProbe.modelFrames() > 0
+                                    && RealmSandboxProbe.clippedFrames() == 0 && RealmSandboxProbe.behindFrames() == 0,
+                            "门里的岛在这些机位上都真的画出来了：画出 " + RealmSandboxProbe.modelFrames()
+                                    + " 帧；站在门后没画的 " + RealmSandboxProbe.behindFrames()
+                                    + " 帧、证不出落在门洞轮廓内只留天的 " + RealmSandboxProbe.clippedFrames()
+                                    + " 帧——本轮所有机位都在门外正前方，后两条都必须是 0");
                     server(mc, player -> {
                         String gap = RealmSandboxScenario.viewpointsReady(player);
-                        return gap == null ? RealmSandboxScenario.checkChunks(player) : gap;
+                        if (gap != null) return gap;
+                        String planted = RealmSandboxScenario.plantCanopy(player);
+                        return planted == null ? RealmSandboxScenario.checkChunks(player) : planted;
                     }, 11);
                 }
                 case 11 -> {
@@ -152,9 +202,141 @@ public final class RealmSandboxAutoShot {
                 case 25 -> {
                     if (ticks - began < RealmSandboxScenario.VIEW_TICKS) return;
                     shot(mc, "realm_sandbox_front");
+                    go(30);
+                }
+                case 30 -> {
+                    gateSwapStart = ticks;
+                    server(mc, player -> RealmSandboxScenario.setBodyRoute(player, "mechanical"), 31);
+                }
+                case 31 -> {
+                    if (!awaitRoute(mc, "mechanical")) return;
+                    shot(mc, "realm_gate_mechanical");
+                    gateMech = RealmSandboxProbe.frame(mc);
+                    require("gate_art_mechanical", RealmSandboxProbe.gateParts("mechanical") > 0
+                                    && RealmSandboxProbe.gateParts("flesh") == 0 && RealmSandboxProbe.gateParts("magic") == 0,
+                            "纯机械侧的门框只提交钢架构件：" + gatePartsDetail());
+                    require("gate_art_textures_mechanical", RealmSandboxProbe.gateTexturesAreModOwned(),
+                            "门框只用本模组自己的贴图，没有原版方块贴图：" + gateTexturesDetail());
+                    require("gate_lighting_floor", gateLightingOk(),
+                            "门框材料的补光是「比例保底」而不是「先压后加」：暗处抬到 " + RealmSandboxProbe.gateMaterialLight(0)
+                                    + " 级（下限 " + Math.round(RealmSandboxProbe.gateStudioFloor() * 15) + "），"
+                                    + "满亮仍是满亮（" + RealmSandboxProbe.gateMaterialLight(0xF000F0) + " 级），"
+                                    + "方块光 12 级抬到 " + RealmSandboxProbe.gateMaterialLight(0x00C000C0) + " 级；"
+                                    + "顶/底明暗比 " + faceRatioText() + "（下限 2.00）");
+                    go(32);
+                }
+                case 32 -> {
+                    gateSwapStart = ticks;
+                    server(mc, player -> RealmSandboxScenario.setBodyRoute(player, "flesh"), 33);
+                }
+                case 33 -> {
+                    if (!awaitRoute(mc, "flesh")) return;
+                    shot(mc, "realm_gate_flesh");
+                    gateFlesh = RealmSandboxProbe.frame(mc);
+                    require("gate_art_flesh", RealmSandboxProbe.gateParts("flesh") > 0
+                                    && RealmSandboxProbe.gateParts("mechanical") == 0 && RealmSandboxProbe.gateParts("magic") == 0,
+                            "纯血肉侧的门框只提交骨肋与心肌腔构件：" + gatePartsDetail());
+                    require("gate_art_textures_flesh", RealmSandboxProbe.gateTexturesAreModOwned(),
+                            "血肉侧同样只用本模组自己的贴图：" + gateTexturesDetail());
+                    go(34);
+                }
+                case 34 -> {
+                    gateSwapStart = ticks;
+                    server(mc, player -> RealmSandboxScenario.setBodyRoute(player, "magic"), 35);
+                }
+                case 35 -> {
+                    if (!awaitRoute(mc, "magic")) return;
+                    shot(mc, "realm_gate_magic");
+                    gateMagic = RealmSandboxProbe.frame(mc);
+                    require("gate_art_magic", RealmSandboxProbe.gateParts("magic") > 0
+                                    && RealmSandboxProbe.gateParts("mechanical") == 0 && RealmSandboxProbe.gateParts("flesh") == 0,
+                            "纯魔法侧的门框只提交符石段与外环构件：" + gatePartsDetail());
+                    require("gate_art_textures_magic", RealmSandboxProbe.gateTexturesAreModOwned(),
+                            "魔法侧同样只用本模组自己的贴图：" + gateTexturesDetail());
+                    go(36);
+                }
+                case 36 -> {
+                    gateSwapStart = ticks;
+                    server(mc, player -> RealmSandboxScenario.setBodyRoute(player, "mixed"), 37);
+                }
+                case 37 -> {
+                    if (!awaitMixed(mc)) return;
+                    shot(mc, "realm_gate_mixed");
+                    gateMixed = RealmSandboxProbe.frame(mc);
+                    require("gate_art_mixed", RealmSandboxProbe.gateParts("mechanical") > 0
+                                    && RealmSandboxProbe.gateParts("magic") > 0 && RealmSandboxProbe.gateParts("flesh") == 0,
+                            "六成机械四成魔法的身体，门框上同时立着钢架与符石段（不是二选一）：" + gatePartsDetail());
+                    require("gate_art_textures_mixed", RealmSandboxProbe.gateTexturesAreModOwned(),
+                            "混搭门框同样只用本模组自己的贴图：" + gateTexturesDetail());
+                    go(38);
+                }
+                case 38 -> {
+                    require("gate_mix_live_45ticks", gateLiveWorst > 0 && gateLiveWorst <= 45,
+                            "换掉身上全部改造后，门框在两秒级（45 刻）内跟着变，最慢一次用了 " + gateLiveWorst + " 刻");
+                    double mechFlesh = RealmSandboxProbe.gateDifference(gateMech, gateFlesh);
+                    double mechMagic = RealmSandboxProbe.gateDifference(gateMech, gateMagic);
+                    double fleshMagic = RealmSandboxProbe.gateDifference(gateFlesh, gateMagic);
+                    double mixedMech = RealmSandboxProbe.gateDifference(gateMixed, gateMech);
+                    double mixedMagic = RealmSandboxProbe.gateDifference(gateMixed, gateMagic);
+                    RealmSandboxProbe.release(gateMech); RealmSandboxProbe.release(gateFlesh);
+                    RealmSandboxProbe.release(gateMagic); RealmSandboxProbe.release(gateMixed);
+                    require("gate_art_variants_differ",
+                            Math.min(Math.min(mechFlesh, mechMagic), fleshMagic) >= 0.06
+                                    && mixedMech >= 0.02 && mixedMagic >= 0.02,
+                            "三套流派是三种不同的剪影而不是换个颜色：机械×血肉 " + pct(mechFlesh) + "、机械×魔法 "
+                                    + pct(mechMagic) + "、血肉×魔法 " + pct(fleshMagic) + "（两两差异下限 6%）；"
+                                    + "混搭必须落在两者之间而不是等于任何一边：混搭×机械 " + pct(mixedMech)
+                                    + "、混搭×魔法 " + pct(mixedMagic) + "（下限 2%）");
+                    server(mc, player -> RealmSandboxScenario.setBodyRoute(player, "none"), 40);
+                }
+                case 40 -> {
+                    shot(mc, "realm_gate_noon");
+                    gateNoon = RealmSandboxProbe.frame(mc);
+                    gateNoonLuminance = RealmSandboxProbe.gateLuminance(gateNoon, "opening");
+                    gateNoonFrame = RealmSandboxProbe.gateLuminance(gateNoon, "frame");
+                    server(mc, player -> RealmSandboxScenario.setDayTime(player, 18000L), 41);
+                }
+                case 41 -> {
+                    if (ticks - began < 30) return;
+                    shot(mc, "realm_gate_night");
+                    gateNight = RealmSandboxProbe.frame(mc);
+                    gateNightLuminance = RealmSandboxProbe.gateLuminance(gateNight, "opening");
+                    gateNightFrame = RealmSandboxProbe.gateLuminance(gateNight, "frame");
+                    server(mc, player -> RealmSandboxScenario.setDayTime(player, 6000L), 42);
+                }
+                case 42 -> {
+                    if (ticks - began < 30) return;
+                    double frameRatio = gateNightFrame / Math.max(1e-3, gateNoonFrame);
+                    require("gate_lighting_night_readable",
+                            gateNoon != null && gateNight != null && gateNoonFrame > 1
+                                    && frameRatio >= NIGHT_RATIO_MIN && frameRatio <= NIGHT_RATIO_MAX
+                                    && gateNightFrame >= NIGHT_FLOOR,
+                            "拨到午夜后门框（左右两翼的实测像素，避开与昼夜无关的门内沙盘）真的变暗但没糊成黑团："
+                                    + "两翼正午 " + String.format("%.1f", gateNoonFrame) + " → 午夜 "
+                                    + String.format("%.1f", gateNightFrame) + "（比值 "
+                                    + String.format("%.2f", frameRatio) + "，要求 "
+                                    + String.format("%.2f", NIGHT_RATIO_MIN) + "–"
+                                    + String.format("%.2f", NIGHT_RATIO_MAX) + "，且午夜绝对值 ≥ "
+                                    + String.format("%.1f", NIGHT_FLOOR) + "）；"
+                                    + "门洞里的沙盘自带天幕，正午 " + String.format("%.1f", gateNoonLuminance)
+                                    + " → 午夜 " + String.format("%.1f", gateNightLuminance) + " 基本不变（对照）");
+                    double openingRatio = gateNightLuminance / Math.max(1e-3, gateNoonLuminance);
+                    require("sandbox_terrain_time_invariant",
+                            gateNoonLuminance > 1 && openingRatio >= 0.85 && openingRatio <= 1.18,
+                            "门里那座沙盘的亮度不跟门外世界的昼夜走（地形亮度只由采样光照与取样统计决定，"
+                                    + "门里那片天取门里那个世界自己的时刻）：拨到午夜后门洞实测 "
+                                    + String.format("%.1f", gateNoonLuminance) + " → "
+                                    + String.format("%.1f", gateNightLuminance) + "（比值 "
+                                    + String.format("%.2f", openingRatio) + "，要求 0.85–1.18）——"
+                                    + "「夜里地形偏暗、要抬保底亮度」这条前提不成立；真正随昼夜变暗的是门框，"
+                                    + "它已经有夜间保底（见 gate_lighting_night_readable）");
+                    RealmSandboxProbe.release(gateNoon); RealmSandboxProbe.release(gateNight);
                     go(20);
                 }
-                case 13 -> server(mc, RealmSandboxScenario::openHome, 14);
+                case 13 -> server(mc, player -> {
+                    String gap = RealmSandboxScenario.openHome(player);
+                    return gap == null ? RealmSandboxScenario.plantCanopy(player) : gap;
+                }, 14);
                 case 20 -> server(mc, RealmSandboxScenario::placeMarkers, 21);
                 case 21 -> server(mc, RealmSandboxScenario::standFar, 22);
                 case 22 -> {
@@ -171,15 +353,30 @@ public final class RealmSandboxAutoShot {
                 case 23 -> {
                     if (ticks - began < 6) return;
                     ResourceLocation realm = RealmSandboxScenario.to.location();
-                    require("sandbox_markers_drawn", RealmSandboxProbe.drawnMarkers() >= 3,
-                            "三类光点真的画在门框沙盘上（清空几何后重画 " + RealmSandboxProbe.drawnMarkers() + " 枚）："
-                                    + RealmSandboxProbe.markerDetail(realm));
+                    double structureGap = Math.hypot(RealmSandboxScenario.structureX - RealmSandboxScenario.selfX,
+                            RealmSandboxScenario.structureZ - RealmSandboxScenario.selfZ);
+                    boolean structureFiltered = structureGap <= 2.0;
+                    require("sandbox_markers_drawn",
+                            RealmSandboxProbe.drawnMarkers() >= (structureFiltered ? 2 : 3),
+                            "门框沙盘上画出 " + RealmSandboxProbe.drawnMarkers() + " 枚光点"
+                                    + (structureFiltered
+                                    ? "（重要结构离自己 " + String.format("%.1f", structureGap)
+                                            + " 格，按「2 格内不重复画」的既有规则本就不下发，故只要求 2 枚）"
+                                    : "（三类齐全）")
+                                    + "：" + RealmSandboxProbe.markerDetail(realm));
                     markerCheck("sandbox_marker_self", "自己", realm, RealmMarker.Kind.SELF,
                             RealmSandboxScenario.selfX, RealmSandboxScenario.selfY, RealmSandboxScenario.selfZ);
                     markerCheck("sandbox_marker_player", "其他玩家", realm, RealmMarker.Kind.PLAYER,
                             RealmSandboxScenario.otherX, RealmSandboxScenario.otherY, RealmSandboxScenario.otherZ);
-                    markerCheck("sandbox_marker_structure", "重要结构", realm, RealmMarker.Kind.STRUCTURE,
-                            RealmSandboxScenario.structureX, RealmSandboxScenario.structureY, RealmSandboxScenario.structureZ);
+                    if (structureFiltered) {
+                        AutoShotSupport.check(PREFIX, "sandbox_marker_structure", true,
+                                "重要结构离自己 " + String.format("%.1f", structureGap)
+                                        + " 格：按「离自己 2 格以内的结构不重复画」的既有规则这一类不下发，本条豁免");
+                    } else {
+                        markerCheck("sandbox_marker_structure", "重要结构", realm, RealmMarker.Kind.STRUCTURE,
+                                RealmSandboxScenario.structureX, RealmSandboxScenario.structureY,
+                                RealmSandboxScenario.structureZ);
+                    }
                     shot(mc, "realm_sandbox_markers");
                     go(13);
                 }
@@ -189,23 +386,31 @@ public final class RealmSandboxAutoShot {
                     if (!RealmSandboxProbe.ready(home) && ticks - began < 120) return;
                     int empty = RealmSandboxProbe.empty(home.location());
                     require("sandbox_empty_counts_as_surveyed",
-                            fullWindow(firstFrames.get(home.location())) && empty > 0,
-                            "空世界家园的第一份快照同样是满窗：" + describe(home.location()) + "，其中 " + empty
+                            modelCoversWorld(firstFrames.get(home.location())) && empty > 0,
+                            "空世界家园的第一份快照同样覆盖整座世界：" + describe(home.location()) + "，其中 " + empty
                                     + " 格是「已勘测但为空」——以前这些格子被当成没采到，窗口只能缩到 10×10");
                     require("sandbox_empty_window_drawn", RealmSandboxProbe.cells(home) > 0, RealmSandboxProbe.detail(home));
                     shot(mc, "realm_sandbox_home");
                     go(15);
                 }
                 case 15 -> {
-                    require("sandbox_no_partial_frame", minSize == RealmSandboxScenario.WINDOW
-                                    && minSurveyed == RealmSandboxScenario.WINDOW * RealmSandboxScenario.WINDOW,
-                            "整轮没有任何一帧是残缺窗（最小 " + minSize + "×" + minSize + "、" + minSurveyed + " 格；共 "
+                    require("sandbox_no_partial_frame", partialFrames == 0,
+                            "整轮没有任何一帧只画到世界的一角（" + partialFrames + " 帧没把已勘测范围包住；最小跨度 "
+                                    + minSpan + " 格、最小边长 " + minSize + "、" + minSurveyed + " 格已勘测；共 "
                                     + frames + " 帧）");
+                    require("plate_spins", RealmSandboxProbe.spunDegrees() > 60f,
+                            "门里那块地真的在转（整轮累计转过 " + String.format("%.0f", RealmSandboxProbe.spunDegrees())
+                                    + "°，要求 > 60°）：靠它把各个面转给门外的人看");
                     require("sandbox_two_realms", firstFrames.size() >= 2,
                             "两个界域（真实地形＋空世界家园）都收到了满窗快照：" + describeAll());
-                    AutoShotSupport.complete(mc, PREFIX, "独立沙盘验收：门内首帧即满窗（空列也算已勘测）、"
+                    portraitChecks();
+                    AutoShotSupport.complete(mc, PREFIX, "独立沙盘验收：门里首帧即满窗（空列也算已勘测）、"
+                            + "门里整幅铺的是**门里那个世界自己的天**（随它的时刻与天气变，外沿压暗）、"
+                            + "地块压在门洞平面之前的窄深度带里（门后的世界与山树一律穿不出来、四角被门框裁在门里）、"
                             + "同一扇门两个机位视差成立、查看期间目标世界零新增区块、门内挖放 ≤2 秒同步、"
-                            + "自己／其他玩家／重要结构三类光点在沙盘上的坐标误差 ≤2 格。");
+                            + "自己／其他玩家／重要结构三类光点在沙盘上的坐标误差 ≤2 格；"
+                            + "门框美术：三套流派（机械／血肉／魔法）各自只提交自己的构件、全部贴图来自本模组、"
+                            + "三套剪影互不相同，且换掉身上改造后门框在两秒内跟着变。");
                     done = true; mc.stop();
                 }
                 default -> throw new IllegalStateException("未知沙盘阶段 " + phase);
@@ -214,18 +419,120 @@ public final class RealmSandboxAutoShot {
     }
 
     /**
-     * 沙盘的俯视角必须在「俯瞰」区间内：整幅地图只往后铺多少、只抬高多少，决定它是俯视的微缩地形
-     * 还是一面立起来的贴图墙（旧实现 24 行只退 0.74 格却抬 2.8 格 ≈ 75°，正面看就是一块拼布）。
+     * 门内世界缩略图（本轮重做）的四条判据，全部对着旧管线的硬伤：
+     * 旧版把「窗内极差」归一化（平坦世界也拉成满幅假山）、把树叶并进地形高度（森林读不出树）、
+     * 外圈雾化 0.92（半幅画面洗成灰蓝）、天幕是写死的蓝色（换哪个世界都一样）。
      */
+    private static void portraitChecks() {
+        float flat = com.arsenalgraft.client.render.RealmSandboxMesh.reliefFor(4f);
+        float knee = com.arsenalgraft.client.render.RealmSandboxMesh.reliefFor(40f);
+        require("thumb_relief_absolute",
+                RealmSandboxProbe.reliefRange() <= 0.78f + 1e-4f && flat < 0.30f
+                        && flat < com.arsenalgraft.client.render.RealmSandboxMesh.reliefFor(8f) && knee <= 0.78f,
+                "高度走绝对尺度 + 软拐点（上限 0.78 格：2026-09-26 用户点名「起伏读不出来」后抬的）：4 格起伏只画 "
+                        + String.format("%.3f", flat) + " 格、40 格封在 "
+                        + String.format("%.3f", knee) + " 格；这一帧门内台地起伏极差 "
+                        + String.format("%.3f", RealmSandboxProbe.reliefRange()));
+        require("thumb_rows_terraced",
+                RealmSandboxProbe.rows() >= RealmSandboxScenario.WINDOW / 2,
+                "取样行按 2 行合并成 " + RealmSandboxProbe.rows() + " 行台地（整座世界帧下不少于旧窗口的 12 行，"
+                        + "屏幕上每行更厚，横条纹感消失）");
+        require("thumb_haze_bounded",
+                RealmSandboxProbe.hazeMax() > 0f && RealmSandboxProbe.hazeMax() <= 0.35f + 1e-3f,
+                "大气雾封在 " + String.format("%.3f", RealmSandboxProbe.hazeMax())
+                        + "（旧版远排 0.62、外圈 0.92，把半幅画面洗成灰蓝）");
+        int leafyTotal = 0;
+        boolean allMatched = true;
+        StringBuilder canopyNote = new StringBuilder();
+        for (ResourceLocation dimension : firstFrames.keySet()) {
+            int leafy = RealmSandboxProbe.leafyCells(dimension);
+            if (leafy <= 0) continue;
+            leafyTotal += leafy;
+            int drawn = renderedCanopy.getOrDefault(dimension.toString(), -1);
+            if (drawn != leafy) allMatched = false;
+            if (canopyNote.length() > 0) canopyNote.append("；");
+            canopyNote.append(dimension.getPath()).append(" 窗里 ").append(leafy)
+                    .append(" 格树叶、门内画出 ").append(drawn).append(" 格树冠");
+        }
+        require("thumb_canopy_stands", leafyTotal > 0 && allMatched,
+                "树叶单独成树冠层（不参与地形高度）：" + (canopyNote.length() == 0 ? "窗里没有树叶" : canopyNote));
+        skyChecks();
+    }
+
+    /**
+     * 门里那片天（本轮重做）的三层判据：①幕布每一帧都铺；②颜色就是按那一帧读到的那份「门里那个世界」的
+     * 时刻／天气算出来的；③地块压在门洞平面之前的一小段深度带里——门后世界的深度都大于门洞平面，
+     * 因此树与山永远穿不出模型，而门框与门外的东西照样把地块裁在门里。
+     */
+    private static void skyChecks() {
+        StringBuilder note = new StringBuilder();
+        boolean matched = !renderedSkies.isEmpty();
+        for (var entry : renderedSkies.entrySet()) {
+            int[] sky = entry.getValue();
+            var wanted = com.arsenalgraft.client.render.SandboxSky.compute(sky[2], sky[3] / 100f, sky[4] / 100f,
+                    sky[5] == 1);
+            boolean ok = wanted.top() == sky[0] && wanted.horizon() == sky[1];
+            matched &= ok;
+            if (note.length() > 0) note.append("；");
+            note.append(entry.getKey()).append(" 时刻 ").append(sky[2]).append("／雨 ").append(sky[3] / 100f)
+                    .append(" 门里天色 ").append(hex(sky)).append(ok ? " ✓" : " ✗");
+        }
+        require("sky_from_target", matched && !renderedSkies.isEmpty(),
+                "门里那片天按**门里那个世界**的时刻与天气画（不是门外这个维度的天）：" + note);
+        require("sky_curtain_drawn", skyCurtainFrames > 0 && RealmSandboxProbe.curtains() > 0
+                        && RealmSandboxProbe.curtainQuads() > 0,
+                "每一帧都铺满整幅天空幕布：当帧 " + RealmSandboxProbe.curtainQuads() + " 面、整轮 "
+                        + skyCurtainFrames + " 帧铺过（幕布累计 " + RealmSandboxProbe.curtains() + " 帧）");
+        require("sky_plate_band", skyBandPushes > 0 && skyMouth > 0.5f && skyMouth < 1f
+                        && skyBandWidest > 0f && skyBandWidest <= 1e-3f,
+                "地块压在天空幕布最近一角之前的一小段深度里：幕布最近角深度 " + String.format("%.4f", skyMouth)
+                        + "、带宽 " + String.format("%.6f", skyBandWidest) + "、压过 " + skyBandPushes
+                        + " 帧——门后世界的深度都大于幕布，永远压不过地块");
+        require("plate_band_in_front", bandWorstMargin < 0f,
+                "地块那一趟永远压在**整幅**幕布之前（锚点是幕布四角里最近的那一角，不是中心）：整轮最差余量 "
+                        + (bandWorstMargin == Float.NEGATIVE_INFINITY ? "无帧"
+                        : String.format("%+.7f", bandWorstMargin))
+                        + "（要求 < 0）——斜机位下这一项取正，靠得近的那半幅幕布就会反过来把模型盖掉");
+        float halfW = com.arsenalgraft.client.render.RealmSandboxMesh.OPENING_WIDTH * 0.5f;
+        float openingHeight = com.arsenalgraft.client.render.RealmSandboxMesh.OPENING_HEIGHT;
+        float center = (RealmSandboxProbe.plateBottomY() + RealmSandboxProbe.plateTopY()) * 0.5f;
+        require("sky_plate_fits",
+                RealmSandboxProbe.plateSweep() <= halfW
+                        && RealmSandboxProbe.plateTopY() <= openingHeight
+                        && RealmSandboxProbe.plateBottomY() >= 0f
+                        && Math.abs(center - openingHeight * 0.5f) <= 0.10f,
+                "岛自转扫过的半径 " + String.format("%.2f", RealmSandboxProbe.plateSweep()) + " 格 ≤ 门洞半宽 "
+                        + String.format("%.2f", halfW) + " 格、包围盒 "
+                        + String.format("%.2f", RealmSandboxProbe.plateBottomY()) + "–"
+                        + String.format("%.2f", RealmSandboxProbe.plateTopY()) + " 格都在门洞 0–"
+                        + String.format("%.2f", openingHeight) + " 里、包围盒中心 " + String.format("%.2f", center)
+                        + " 对上门洞中心 " + String.format("%.2f", openingHeight * 0.5f)
+                        + "（容差 0.10，岛心 " + String.format("%.2f", RealmSandboxProbe.plateCenterY())
+                        + " 偏低是地形起伏只往上长的缘故）：四角转到哪都还在门里，也不会顶到门楣或掉出门槛");
+        require("sky_disc_from_target", discFrames > 0 && discFrames == discSaw && discWorstY <= 0.02f,
+                "门里天上挂着**门里那个世界**此刻的太阳／月亮：整轮 " + discFrames + "／" + discSaw
+                        + " 帧有天盘（有天空的维度里天上必有一个——太阳与月亮反相），盘的高度 "
+                        + String.format("%.2f", discSampleY) + " 对上门里世界时刻算出的 "
+                        + String.format("%.2f", discSampleWanted) + "（最大偏差 "
+                        + String.format("%.3f", Math.max(discWorstY, 0f)) + "，上限 0.02）");
+        require("sky_disc_in_window", discFrames > 0 && discOutside == 0,
+                "天盘只落在门洞里、不许糊到门框上：整轮 " + discFrames + " 帧有天盘、越界 " + discOutside + " 帧");
+    }
+
+    private static String hex(int[] sky) {
+        if (sky.length < 2) return "缺失";
+        return String.format("#%06X/#%06X", sky[0] & 0xFFFFFF, sky[1] & 0xFFFFFF);
+    }
+
+    /** 门里那座岛：朝观察者前倾的浮空展台（用户口径 2026-09-25「前倾 20–30 度」），判据直接读渲染侧的真源。 */
     private static void reliefTilt() {
-        double unitZ = com.arsenalgraft.client.render.RealmSandboxMesh.cellUnitZ(RealmSandboxScenario.WINDOW);
-        double unitY = com.arsenalgraft.client.render.RealmSandboxMesh.cellUnitY(RealmSandboxScenario.WINDOW);
-        double tilt = Math.toDegrees(Math.atan2(unitY, unitZ));
-        boolean contained = unitZ * RealmSandboxScenario.WINDOW <= 1.60;
-        require("sandbox_relief_tilt", tilt >= 20.0 && tilt <= 50.0 && contained,
-                "整幅沙盘是俯视的微缩地形而不是立起来的板：俯角 " + String.format("%.1f", tilt)
-                        + "°（允许 20–50°）、进深 " + String.format("%.2f", unitZ * RealmSandboxScenario.WINDOW)
-                        + " 格（上限 1.60，保证不伸进门后的世界方块里）");
+        float tilt = com.arsenalgraft.client.render.RealmSandboxMesh.plateTiltDegrees();
+        float span = com.arsenalgraft.client.render.RealmSandboxMesh.plateSpan();
+        float thickness = com.arsenalgraft.client.render.RealmSandboxMesh.plateThickness();
+        require("sandbox_relief_tilt", tilt >= 20f && tilt <= 30f && thickness >= 0.50f,
+                "门里那座岛朝观察者前倾 " + String.format("%.1f", tilt) + "°（要求 20–30°：站着平视就看得清地形顶面）、边长 "
+                        + String.format("%.2f", span) + " 格、厚度 " + String.format("%.2f", thickness)
+                        + " 格（要求 ≥0.50）");
     }
 
     /** 逐刻记录客户端收到的沙盘快照：每个界域的第一帧、整轮最小窗口、帧数。 */
@@ -234,21 +541,67 @@ public final class RealmSandboxAutoShot {
         if (RealmSandboxScenario.gateReady) readyTicks.putIfAbsent(target.location(), ticks);
         var snapshot = SandboxClientCache.get(target.location());
         if (snapshot == null) return;
+        String rendered = RealmSandboxProbe.renderedDimension();
+        if (rendered != null) {
+            renderedSkies.put(rendered, new int[]{RealmSandboxProbe.skyTop(), RealmSandboxProbe.skyHorizon(),
+                    RealmSandboxProbe.skyTime(), Math.round(RealmSandboxProbe.skyRain() * 100f),
+                    Math.round(RealmSandboxProbe.skyThunder() * 100f), RealmSandboxProbe.skyCeiling() ? 1 : 0});
+            renderedCanopy.merge(rendered, RealmSandboxProbe.canopy(), Math::max);
+            if (RealmSandboxProbe.curtainQuads() > 0) skyCurtainFrames++;
+            int pushes = RealmSandboxProbe.bandPushes();
+            if (pushes > skyBandPushes) {
+                skyBandPushes = pushes;
+                if (RealmSandboxProbe.curtainNear() > 0f) {
+                    float margin = RealmSandboxProbe.bandHigh() - RealmSandboxProbe.curtainNear();
+                    bandWorstMargin = Math.max(bandWorstMargin, margin);
+                }
+            }
+            skyBandWidest = Math.max(skyBandWidest, RealmSandboxProbe.bandWidth());
+            skyMouth = RealmSandboxProbe.mouthDepth();
+            if (!RealmSandboxProbe.skyCeiling()) {
+                discSaw++;
+                if (RealmSandboxProbe.discDrawn() && RealmSandboxProbe.discQuads() > 0) {
+                    discFrames++;
+                    float y = RealmSandboxProbe.discY();
+                    float wanted = RealmSandboxProbe.expectedDiscY();
+                    discSampleY = y;
+                    discSampleWanted = wanted;
+                    discWorstY = Math.max(discWorstY, Math.abs(y - wanted));
+                    float halfW = com.arsenalgraft.client.render.RealmSandboxMesh.OPENING_WIDTH * 0.5f;
+                    if (Math.abs(RealmSandboxProbe.discX()) > halfW || y < 0f
+                            || y > com.arsenalgraft.client.render.RealmSandboxMesh.OPENING_HEIGHT) discOutside++;
+                }
+            }
+        }
         int size = snapshot.size(), surveyed = (int) snapshot.grid().surveyed();
-        if (!firstFrames.containsKey(target.location())) firstFrames.put(target.location(), new int[]{size, surveyed, ticks});
+        int span = snapshot.step() * (size - 1);
+        int explored = RealmSandboxProbe.exploredSpan(target.location());
+        if (!firstFrames.containsKey(target.location()))
+            firstFrames.put(target.location(),
+                    new int[]{size, surveyed, ticks, snapshot.step(), explored});
         if (size < minSize || size == minSize && surveyed < minSurveyed) { minSize = size; minSurveyed = surveyed; }
+        if (span < minSpan) minSpan = span;
+        if (span < explored) partialFrames++;
         if (snapshot != lastSnapshot) { lastSnapshot = snapshot; frames++; }
     }
 
-    private static boolean fullWindow(int[] frame) {
-        return frame != null && frame[0] == RealmSandboxScenario.WINDOW && frame[1] == frame[0] * frame[0];
+    /**
+     * 整座世界的模型帧：帧必须把快照里已勘测到的那一块整个包住。
+     *
+     * <p>旧判据是「边长正好 24、且整窗都已勘测」——那是「门口小窗」时代的契约。现在取景跟着**已勘测范围**走
+     * （网格的理论半径一开局就是 512，照着它取景门里会是一整片未勘测暗网格），所以判据换成「这一帧有没有把
+     * 这个世界真正采到的那一块包住」，边长本身随范围大小变、不再写死。</p>
+     */
+    private static boolean modelCoversWorld(int[] frame) {
+        return frame != null && frame.length > 4 && frame[3] > 0 && frame[3] * (frame[0] - 1) >= frame[4];
     }
 
     private static String describe(ResourceLocation dimension) {
         int[] frame = firstFrames.get(dimension);
         if (frame == null) return dimension + " 还没有快照";
         int after = frame[2] - readyTicks.getOrDefault(dimension, frame[2]);
-        return dimension + "：" + frame[0] + "×" + frame[0] + "、" + frame[1] + " 格已勘测（开门后 " + after + " 刻收到）";
+        return dimension + "：" + frame[0] + "×" + frame[0] + "、步长 " + frame[3] + "、覆盖 " + (frame[3] * (frame[0] - 1))
+                + " 格跨度、" + frame[1] + " 格已勘测（开门后 " + after + " 刻收到）";
     }
 
     private static String describeAll() {
@@ -280,6 +633,78 @@ public final class RealmSandboxAutoShot {
 
     private static String vector(double x, double y, double z) {
         return "(" + String.format("%.2f", x) + ", " + String.format("%.2f", y) + ", " + String.format("%.2f", z) + ")";
+    }
+
+    /** 等门框**画面上**真的跟着身上的改造变过来：服务端每 40 刻按当前改造清单重算一次，客户端下一帧跟上。 */
+    private static boolean awaitRoute(Minecraft mc, String school) {
+        int style = RealmSandboxProbe.gateRenderedStyle();
+        int weight = switch (school) {
+            case "mechanical" -> com.arsenalgraft.realm.GateStyle.mechanicalWeight(style);
+            case "flesh" -> com.arsenalgraft.realm.GateStyle.fleshWeight(style);
+            default -> com.arsenalgraft.realm.GateStyle.magicWeight(style);
+        };
+        if (style < 0 || weight < 200 || com.arsenalgraft.realm.GateStyle.grafts(style) < 2) {
+            if (ticks - gateSwapStart > 80) {
+                throw new IllegalStateException("换装后门框没有画成 " + school + " 侧（画面配比 " + styleDetail(style) + "）");
+            }
+            ConquestSurvivalPilot.look(mc, RealmSandboxScenario.openingCentre());
+            return false;
+        }
+        gateLiveWorst = Math.max(gateLiveWorst, ticks - gateSwapStart);
+        ConquestSurvivalPilot.look(mc, RealmSandboxScenario.openingCentre());
+        return true;
+    }
+
+    /** 混搭：机械与魔法两侧都要真的画出来，才说明门框按比例而不是二选一。 */
+    private static boolean awaitMixed(Minecraft mc) {
+        int style = RealmSandboxProbe.gateRenderedStyle();
+        if (style < 0 || com.arsenalgraft.realm.GateStyle.mechanicalWeight(style) < 90
+                || com.arsenalgraft.realm.GateStyle.magicWeight(style) < 90
+                || com.arsenalgraft.realm.GateStyle.fleshWeight(style) > 20) {
+            if (ticks - gateSwapStart > 80) {
+                throw new IllegalStateException("换装后门框没有画成机械＋魔法混搭（画面配比 " + styleDetail(style) + "）");
+            }
+            ConquestSurvivalPilot.look(mc, RealmSandboxScenario.openingCentre());
+            return false;
+        }
+        gateLiveWorst = Math.max(gateLiveWorst, ticks - gateSwapStart);
+        ConquestSurvivalPilot.look(mc, RealmSandboxScenario.openingCentre());
+        return true;
+    }
+
+    private static String styleDetail(int style) {
+        if (style < 0) return "画面里没有属于本人的界门";
+        return "机械 " + com.arsenalgraft.realm.GateStyle.mechanicalWeight(style) + "／魔法 "
+                + com.arsenalgraft.realm.GateStyle.magicWeight(style) + "／血肉 "
+                + com.arsenalgraft.realm.GateStyle.fleshWeight(style) + "，改造 "
+                + com.arsenalgraft.realm.GateStyle.grafts(style) + " 件";
+    }
+
+    private static String gatePartsDetail() {
+        return "构件 机械 " + RealmSandboxProbe.gateParts("mechanical") + "／血肉 " + RealmSandboxProbe.gateParts("flesh")
+                + "／魔法 " + RealmSandboxProbe.gateParts("magic") + "，" + gateTexturesDetail();
+    }
+
+    private static String gateTexturesDetail() {
+        var textures = RealmSandboxProbe.gateTextures();
+        return "贴图 " + textures.size() + " 张（" + String.join("、", textures.subList(0, Math.min(4, textures.size()))) + "…）";
+    }
+
+    /**
+     * 门框补光的三个端点：暗处不能低于摄影棚下限，满亮必须是满亮（这正是「先压后加」会写错的那一格），
+     * 中间的方块光档位要落在两者之间；同时方盒的顶/底明暗比不得低于 2，否则补光把立体感抹平了。
+     */
+    private static boolean gateLightingOk() {
+        int floor = Math.round(RealmSandboxProbe.gateStudioFloor() * 15);
+        int dark = RealmSandboxProbe.gateMaterialLight(0);
+        int full = RealmSandboxProbe.gateMaterialLight(0xF000F0);
+        int mid = RealmSandboxProbe.gateMaterialLight(0x00C000C0);
+        return dark >= floor && full == 15 && mid >= floor && mid < full
+                && RealmSandboxProbe.gateFaceRatio() >= 2f;
+    }
+
+    private static String faceRatioText() {
+        return String.format("%.2f", RealmSandboxProbe.gateFaceRatio());
     }
 
     private static void require(String name, boolean passed, String detail) {

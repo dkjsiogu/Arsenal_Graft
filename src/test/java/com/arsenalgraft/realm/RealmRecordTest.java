@@ -143,6 +143,48 @@ class RealmRecordTest {
         for (int gz = 0; gz < 8; gz++) for (int gx = 0; gx < 8; gx++)
             fine.putAt(gz * 8 + gx, RealmSurvey.pack(64 + gx + gz, gx % 4, gz % 4, 10, 0));
         assertEquals(14, RealmSurvey.exploredRadius(fine, 0, 0), "最远的采样格决定开拓半径");
+        var merged = RealmSurvey.merge(fine, 4);
+        assertEquals(4, merged.step(), "合并后步长＝原步长 2 × 块宽 2");
+        assertEquals(4, merged.size(), "8 格、上限 4 ⇒ 模型格边长 4");
+        assertEquals(0, merged.originX(), "合并不移动网格原点");
+        assertEquals(65, RealmSurvey.height(merged.cell(0, 0)), "块内高度取中位数，抗单点尖刺");
+        assertEquals(fine, RealmSurvey.merge(fine, 8), "上限不小于原边长时原样返回，不再复制");
+        var mixed = RealmSurvey.createGrid(1, 2, 0, 0);
+        mixed.putAt(0, RealmSurvey.pack(64, 1, 0, 10, 0));
+        mixed.putAt(1, RealmSurvey.pack(80, 1, 0, 10, 0));
+        mixed.putAt(2, RealmSurvey.pack(64, 2, 0, 10, RealmSurvey.WATER));
+        mixed.putAt(3, RealmSurvey.pack(64, 2, 0, 10, RealmSurvey.WATER));
+        var modelBlock = RealmSurvey.merge(mixed, 1);
+        assertEquals(1, modelBlock.size(), "2 格、上限 1 ⇒ 模型格边长 1");
+        assertEquals(1, RealmSurvey.material(modelBlock.cell(0, 0)), "材质取出现最多者（并列取先出现的）");
+        assertTrue(RealmSurvey.marked(modelBlock.cell(0, 0), RealmSurvey.WATER), "水过半才把整格判成水");
+        var untouchedBlock = RealmSurvey.merge(RealmSurvey.createGrid(1, 2, 0, 0), 1);
+        assertEquals(0, untouchedBlock.cell(0, 0), "整块未勘测仍是未勘测");
+        assertFalse(RealmSurvey.marked(untouchedBlock.cell(0, 0), RealmSurvey.WATER), "未勘测不冒充水面");
+        var emptyBlock = RealmSurvey.createGrid(1, 2, 0, 0);
+        for (int i = 0; i < 4; i++) emptyBlock.putAt(i, RealmSurvey.EMPTY);
+        assertEquals(RealmSurvey.EMPTY, RealmSurvey.merge(emptyBlock, 1).cell(0, 0), "整块已勘测且为空仍是空列");
+        assertThrows(IllegalArgumentException.class, () -> RealmSurvey.merge(null, 4));
+        assertThrows(IllegalArgumentException.class, () -> RealmSurvey.merge(mixed, 0));
+        var wooded = RealmSurvey.createGrid(1, 2, 0, 0);
+        wooded.putAt(0, RealmSurvey.pack(70, 5, 0, 10, RealmSurvey.FOREST));
+        wooded.putAt(1, RealmSurvey.pack(64, 1, 0, 10, 0));
+        wooded.putAt(2, RealmSurvey.pack(64, 1, 0, 10, 0));
+        wooded.putAt(3, RealmSurvey.pack(64, 1, 0, 10, 0));
+        int woodedBlock = RealmSurvey.merge(wooded, 1).cell(0, 0);
+        assertEquals(5, RealmSurvey.material(woodedBlock), "四分之一的列有树叶 ⇒ 整格材质保成树叶，森林不被草压掉");
+        assertTrue(RealmSurvey.marked(woodedBlock, RealmSurvey.FOREST), "森林标记同样保留");
+        var patchy = RealmSurvey.createGrid(4, 9, 0, 0);
+        patchy.putAt(2 * 9 + 2, RealmSurvey.pack(70, 1, 0, 10, 0));
+        patchy.putAt(4 * 9 + 5, RealmSurvey.pack(70, 1, 0, 10, 0));
+        var view = RealmSurvey.exploredWindow(patchy, 1);
+        assertEquals(5, view.size(), "已勘测跨度 3 格 + 两侧各 1 格余量 ⇒ 取样窗边长 5");
+        assertEquals(patchy.worldX(1), view.worldX(0), "取样窗以已勘测范围为中心");
+        assertTrue(RealmSurvey.sampled(view.cell(1, 1)) && RealmSurvey.sampled(view.cell(4, 3)),
+                "两个已勘测格都落在窗里");
+        assertEquals(9, RealmSurvey.exploredWindow(patchy, 40).size(), "余量超过网格时退回整张网格");
+        assertTrue(RealmSurvey.exploredWindow(RealmSurvey.createGrid(4, 4, 0, 0), 1) == null,
+                "一格都没勘测时没有可取的景");
         var coarse = RealmSurvey.createGrid(4, 4, 0, 0);
         int moved = RealmSurvey.migrate(fine, coarse);
         assertEquals(16, moved, "换网格时旧采样格必须成片搬过去");
@@ -189,13 +231,52 @@ class RealmRecordTest {
         var structureMarker = new com.arsenalgraft.realm.RealmMarker(4, 64, 8, com.arsenalgraft.realm.RealmMarker.Kind.STRUCTURE);
         int[] sandboxMarkers = com.arsenalgraft.realm.RealmMarker.encode(
                 java.util.List.of(selfMarker, playerMarker, structureMarker));
+        var sandboxSky = new com.arsenalgraft.network.RealmSandboxPacket.Sky(17500, 0.75f, 0.25f, false);
         var sandbox = new com.arsenalgraft.network.RealmSandboxPacket(surveyDimension, 4, 3, -8, -8,
-                sandboxPalette, sandboxCells, sandboxMarkers, true);
+                sandboxPalette, sandboxCells, sandboxMarkers, sandboxSky, true);
         FriendlyByteBuf wire = new FriendlyByteBuf(Unpooled.buffer());
         com.arsenalgraft.network.RealmSandboxPacket.STREAM_CODEC.encode(wire, sandbox);
         var receivedSandbox = com.arsenalgraft.network.RealmSandboxPacket.STREAM_CODEC.decode(wire);
         assertEquals(surveyDimension, receivedSandbox.dimension());
         assertTrue(receivedSandbox.dormant(), "休眠直读的标记要随包往返");
+        assertEquals(sandboxSky, receivedSandbox.sky(), "门里那片天的来源（时刻／雨／雷／有没有天空）必须原样过线");
+        assertEquals(17500, receivedSandbox.sky().timeOfDay());
+        assertEquals(0.75f, receivedSandbox.sky().rain(), 1e-6f);
+        assertEquals(0.25f, receivedSandbox.sky().thunder(), 1e-6f);
+        assertFalse(receivedSandbox.sky().ceiling());
+        var day = com.arsenalgraft.client.render.SandboxSky.compute(6000, 0f, 0f, false);
+        var night = com.arsenalgraft.client.render.SandboxSky.compute(18000, 0f, 0f, false);
+        var rain = com.arsenalgraft.client.render.SandboxSky.compute(6000, 1f, 0f, false);
+        var storm = com.arsenalgraft.client.render.SandboxSky.compute(6000, 1f, 1f, false);
+        var ceiling = com.arsenalgraft.client.render.SandboxSky.compute(6000, 0f, 0f, true);
+        assertTrue(com.arsenalgraft.client.render.SandboxSky.luminance(day.top())
+                        > com.arsenalgraft.client.render.SandboxSky.luminance(night.top()),
+                "门里那片天跟着门里那个世界的昼夜走：正午必须比午夜亮");
+        assertTrue(com.arsenalgraft.client.render.SandboxSky.luminance(rain.horizon())
+                        < com.arsenalgraft.client.render.SandboxSky.luminance(day.horizon()),
+                "那个世界下雨时，门里的天要跟着灰暗");
+        assertTrue(com.arsenalgraft.client.render.SandboxSky.luminance(storm.horizon())
+                        <= com.arsenalgraft.client.render.SandboxSky.luminance(rain.horizon()),
+                "雷雨再压一档，不能比普通雨天更亮");
+        assertTrue(com.arsenalgraft.client.render.SandboxSky.luminance(ceiling.horizon())
+                        < com.arsenalgraft.client.render.SandboxSky.luminance(night.horizon()),
+                "没有天空的维度整幅是暗底，不该冒充星空");
+        assertTrue(com.arsenalgraft.client.render.SandboxSky.sunHeight(6000) > 0.99f
+                        && Math.abs(com.arsenalgraft.client.render.SandboxSky.sunHeight(0)) < 1e-4f
+                        && com.arsenalgraft.client.render.SandboxSky.sunHeight(18000) < -0.99f,
+                "时刻到太阳高度的相位：0=日出、6000=正午、18000=午夜");
+        float[] east = com.arsenalgraft.client.render.SandboxSky.sunDirection(0);
+        float[] overhead = com.arsenalgraft.client.render.SandboxSky.sunDirection(6000);
+        float[] west = com.arsenalgraft.client.render.SandboxSky.sunDirection(12000);
+        assertTrue(east[0] > 0.99f && Math.abs(east[1]) < 1e-4f && overhead[1] > 0.99f && west[0] < -0.99f,
+                "门里那颗太阳的方向跟着门里那个世界的时刻走：0 刻正东、6000 刻天顶、12000 刻正西");
+        assertTrue(com.arsenalgraft.client.render.SandboxSky.sunAltitude(6000) > 89f
+                        && Math.abs(com.arsenalgraft.client.render.SandboxSky.sunAltitude(0)) < 1e-3f
+                        && com.arsenalgraft.client.render.SandboxSky.sunAltitude(18000) < -89f,
+                "高度角与太阳高度同相：正午近天顶、日出日落压地平线、午夜在地平线以下（那时天上挂的是月亮）");
+        assertTrue(com.arsenalgraft.client.render.SandboxSky.daylight(6000) > 0.99f
+                        && com.arsenalgraft.client.render.SandboxSky.daylight(18000) < 1e-4f,
+                "白昼系数：正午 1、午夜 0——星星只在夜里出");
         assertEquals(4, receivedSandbox.step());
         assertEquals(3, receivedSandbox.size());
         assertEquals(-8, receivedSandbox.originX());
@@ -369,6 +450,33 @@ class RealmRecordTest {
         assertThrows(IllegalArgumentException.class, () -> RealmSurvey.stepFor(-1));
         assertThrows(IllegalArgumentException.class, () ->
                 new RealmSurvey.Sampler(RealmSurvey.createGrid(4, 2, 0, 0), (x, z) -> 0, 0));
+
+        java.util.Map<com.arsenalgraft.rift.RiftRitualRoute, Double> tallies =
+                new java.util.EnumMap<>(com.arsenalgraft.rift.RiftRitualRoute.class);
+        assertEquals(0, GateStyle.of(tallies, 0), "身上一件改造都没有时，门框停在素体配比");
+        tallies.put(com.arsenalgraft.rift.RiftRitualRoute.MECHANICAL, 2d);
+        tallies.put(com.arsenalgraft.rift.RiftRitualRoute.MAGIC, 2d);
+        int even = GateStyle.of(tallies, 4);
+        assertTrue(Math.abs(GateStyle.mechanicalWeight(even) - 128) <= 1, "五五开的身体，门框两侧各占一半");
+        assertTrue(Math.abs(GateStyle.magicWeight(even) - 128) <= 1);
+        assertEquals(0, GateStyle.fleshWeight(even));
+        assertEquals(4, GateStyle.grafts(even));
+        assertEquals(170, GateStyle.degree(even), "四件改造按六件答满折算改造度");
+        tallies.clear();
+        tallies.put(com.arsenalgraft.rift.RiftRitualRoute.FLESH, 3d);
+        int flesh = GateStyle.of(tallies, 3);
+        assertEquals(255, GateStyle.fleshWeight(flesh), "纯血肉的身体，门框整副挂在血肉侧");
+        assertEquals(0, GateStyle.mechanicalWeight(flesh));
+        assertEquals(0, GateStyle.magicWeight(flesh));
+        assertEquals(127, GateStyle.degree(flesh));
+        assertEquals(255, GateStyle.mechanicalWeight(flesh) + GateStyle.magicWeight(flesh) + GateStyle.fleshWeight(flesh),
+                "三个权重之和恒为 255");
+        assertEquals(255, GateStyle.mechanicalWeight(even) + GateStyle.magicWeight(even) + GateStyle.fleshWeight(even));
+        assertEquals(0, GateStyle.grafts(GateStyle.pack(0, 0, 0, -3)), "负件数收成零");
+        assertEquals(255, GateStyle.degree(GateStyle.pack(0, 255, 0, 400)), "件数与权重都封顶，不会溢出成别的流派");
+        assertEquals(255, GateStyle.magicWeight(GateStyle.pack(0, 255, 0, 400)));
+        assertEquals(0, GateStyle.mechanicalWeight(GateStyle.pack(-9, 999, 300, 1)));
+        assertEquals(255, GateStyle.fleshWeight(GateStyle.pack(-9, 999, 300, 1)));
     }
 
     private RealmRecord record() {

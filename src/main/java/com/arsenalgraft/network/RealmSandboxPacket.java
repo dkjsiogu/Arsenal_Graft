@@ -12,9 +12,24 @@ import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
 /** 界域俯视快照下发：调色板只发方块状态号，格数据先压缩再上线，光点标记按世界坐标随帧带上。
- * {@code dormant} 表示这一份是界域休眠时从存档直读的最后快照（世界没有被唤醒）。 */
+ * {@code dormant} 表示这一份是界域休眠时从存档直读的最后快照（世界没有被唤醒）。
+ * {@code sky} 是**被画的那个世界**此刻的天空（时刻／雨／雷），门里那片天照它画——与沉浸式传送门一致。 */
 public record RealmSandboxPacket(ResourceLocation dimension, int step, int size, int originX, int originZ,
-                                 int[] palette, int[] cells, int[] markers, boolean dormant) implements CustomPacketPayload {
+                                 int[] palette, int[] cells, int[] markers, Sky sky, boolean dormant) implements CustomPacketPayload {
+    /** 被画的那个世界此刻的天空：时刻取当天第几刻，雨／雷取当时强度，{@code ceiling}＝该维度没有天空。 */
+    public record Sky(int timeOfDay, float rain, float thunder, boolean ceiling) {
+        /** 没有世界可读时（休眠直读）兜底用的白天晴空。 */
+        public static final Sky DAY = new Sky(6000, 0f, 0f, false);
+        public static final StreamCodec<FriendlyByteBuf, Sky> STREAM_CODEC = StreamCodec.of(
+                (buf, sky) -> {
+                    buf.writeVarInt(sky.timeOfDay);
+                    buf.writeFloat(sky.rain);
+                    buf.writeFloat(sky.thunder);
+                    buf.writeBoolean(sky.ceiling);
+                },
+                buf -> new Sky(buf.readVarInt(), buf.readFloat(), buf.readFloat(), buf.readBoolean()));
+    }
+
     public static final Type<RealmSandboxPacket> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "realm_sandbox"));
     public static final StreamCodec<FriendlyByteBuf, RealmSandboxPacket> STREAM_CODEC = StreamCodec.of(
@@ -27,11 +42,12 @@ public record RealmSandboxPacket(ResourceLocation dimension, int step, int size,
                 buf.writeVarIntArray(packet.palette);
                 buf.writeByteArray(packCells(packet.cells));
                 buf.writeVarIntArray(packet.markers);
+                Sky.STREAM_CODEC.encode(buf, packet.sky);
                 buf.writeBoolean(packet.dormant);
             },
             buf -> new RealmSandboxPacket(buf.readResourceLocation(), buf.readVarInt(), buf.readVarInt(),
                     buf.readVarInt(), buf.readVarInt(), buf.readVarIntArray(), unpackCells(buf.readByteArray()),
-                    buf.readVarIntArray(), buf.readBoolean()));
+                    buf.readVarIntArray(), Sky.STREAM_CODEC.decode(buf), buf.readBoolean()));;
 
     public RealmSandboxPacket {
         palette = palette.clone();

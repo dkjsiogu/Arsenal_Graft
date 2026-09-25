@@ -21,7 +21,7 @@ public final class RealmSandboxMarkers {
     private static final int SELF_RGB = 0x9FF7FF;
     private static final int PLAYER_RGB = 0xFFC766;
     private static final int STRUCTURE_RGB = 0xC490FF;
-    private static final float CORE_WIDTH = 0.011f;
+    private static final float CORE_WIDTH = 0.013f;
     private static final Vector3f DOT_A = new Vector3f();
     private static final Vector3f DOT_B = new Vector3f();
     private static final Vector3f DOT_C = new Vector3f();
@@ -46,12 +46,12 @@ public final class RealmSandboxMarkers {
     }
 
     static void render(PoseStack pose, MultiBufferSource buffers, SandboxClientCache.Snapshot snapshot,
-                       RealmSandboxMesh.Mesh mesh) {
+                       RealmSandboxMesh.Mesh mesh, float time) {
         List<RealmMarker> markers = snapshot.markers();
         if (markers.isEmpty()) return;
         Matrix4f matrix = pose.last().pose();
         VertexConsumer glow = buffers.getBuffer(EnergyRenderTypes.GLOW);
-        float pulse = 1f + 0.12f * (float) Math.sin(System.nanoTime() / 4.5e8);
+        float pulse = 1f + 0.10f * (float) Math.sin(time * 0.12f);
         for (RealmMarker marker : markers) {
             int cellX = Math.floorDiv(marker.x() - snapshot.originX(), snapshot.step());
             int cellZ = Math.floorDiv(marker.z() - snapshot.originZ(), snapshot.step());
@@ -66,17 +66,51 @@ public final class RealmSandboxMarkers {
                 case STRUCTURE -> 0.042f;
             } * pulse;
             float top = Math.max(ground + 0.34f, mesh.relief() + dot + 0.06f);
-            EnergyVfxPrimitives.crossSegment(matrix, glow, x, ground, z, x, top - dot * 0.6f, z, color,
-                    marker.kind() == RealmMarker.Kind.SELF ? 0.40f : 0.32f, CORE_WIDTH);
+            float lift = top - 0.04f - ground;
+            column(matrix, glow, x, ground, z, lift, dot, color,
+                    marker.kind() == RealmMarker.Kind.SELF ? 0.46f : 0.36f);
             EnergyVfxPrimitives.quad(matrix, glow,
                     DOT_A.set(x - dot, top, z), DOT_B.set(x, top + dot, z),
-                    DOT_C.set(x + dot, top, z), DOT_D.set(x, top - dot, z), color, 0.72f);
+                    DOT_C.set(x + dot, top, z), DOT_D.set(x, top - dot, z), color, 0.78f);
+            halo(matrix, glow, x, top, z, dot * 2.4f, color, 0.20f);
             EnergyVfxPrimitives.quad(matrix, glow,
-                    DOT_A.set(x - dot * 2.1f, ground, z), DOT_B.set(x, ground + dot * 0.5f, z),
-                    DOT_C.set(x + dot * 2.1f, ground, z), DOT_D.set(x, ground - dot * 0.5f, z),
-                    color, 0.14f);
+                    DOT_A.set(x - dot * 2.3f, ground, z), DOT_B.set(x, ground + dot * 0.55f, z),
+                    DOT_C.set(x + dot * 2.3f, ground, z), DOT_D.set(x, ground - dot * 0.55f, z),
+                    color, 0.16f);
             drawn++;
         }
+    }
+
+    /** 上细下粗的锥形光柱：底宽顶窄，读起来像从地面往上打的能量，而不是一根等宽的棍子。 */
+    private static void column(Matrix4f matrix, VertexConsumer glow, float x, float ground, float z, float lift,
+                               float dot, EnergyVfxPrimitives.GlowColor color, float alpha) {
+        float base = CORE_WIDTH * 1.9f;
+        float tip = CORE_WIDTH * 0.55f;
+        float top = ground + lift;
+        EnergyVfxPrimitives.quad(matrix, glow,
+                new Vector3f(x - base, ground, z), new Vector3f(x + base, ground, z),
+                new Vector3f(x + tip, top, z), new Vector3f(x - tip, top, z), color, alpha * 0.55f);
+        EnergyVfxPrimitives.quad(matrix, glow,
+                new Vector3f(x, ground, z - base), new Vector3f(x, ground, z + base),
+                new Vector3f(x, top, z + tip), new Vector3f(x, top, z - tip), color, alpha * 0.55f);
+        EnergyVfxPrimitives.quad(matrix, glow,
+                new Vector3f(x - tip, ground, z), new Vector3f(x + tip, ground, z),
+                new Vector3f(x + tip * 0.4f, top, z), new Vector3f(x - tip * 0.4f, top, z), color, alpha);
+        EnergyVfxPrimitives.quad(matrix, glow,
+                new Vector3f(x, ground, z - tip), new Vector3f(x, ground, z + tip),
+                new Vector3f(x, top, z + tip * 0.4f), new Vector3f(x, top, z - tip * 0.4f), color, alpha);
+        EnergyVfxPrimitives.spark(matrix, glow, x, ground + dot * 0.6f, z, color, alpha * 0.5f, dot * 1.6f);
+    }
+
+    /** 柱顶光点外面的一圈菱形光晕：正面看是四片薄光，让光点在远处也能被一眼找到。 */
+    private static void halo(Matrix4f matrix, VertexConsumer glow, float x, float y, float z, float radius,
+                             EnergyVfxPrimitives.GlowColor color, float alpha) {
+        EnergyVfxPrimitives.quad(matrix, glow,
+                new Vector3f(x - radius, y, z), new Vector3f(x, y + radius, z),
+                new Vector3f(x + radius, y, z), new Vector3f(x, y - radius, z), color, alpha);
+        EnergyVfxPrimitives.quad(matrix, glow,
+                new Vector3f(x, y, z - radius), new Vector3f(x, y + radius, z),
+                new Vector3f(x, y, z + radius), new Vector3f(x, y - radius, z), color, alpha);
     }
 
     private static int rgb(RealmMarker.Kind kind) {

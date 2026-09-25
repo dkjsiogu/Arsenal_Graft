@@ -2,6 +2,7 @@ package com.arsenalgraft.realm;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -133,6 +134,127 @@ public final class RealmSurvey {
             if (distance > best) best = distance;
         }
         return (int) best;
+    }
+
+    /**
+     * 已勘测范围的方形取样窗：以已勘测格的中心为中心、把最远的已勘测格都包进来，再留 {@code margin} 格余量。
+     *
+     * <p>门里要画的是「这个世界的样子」，所以取景得跟着**已勘测到哪**走，而不是跟着网格的理论边界走：
+     * 网格一开局就是基准半径 512，可那时真正采到的只有入口附近一小块——照着网格边界取景，门里会是一整片
+     * 未勘测暗网格（实机症状：52×52 的帧里只有 36 格有内容）。一格都没勘测时返回 {@code null}（没有可取的景）。</p>
+     */
+    public static Grid exploredWindow(Grid grid, int margin) {
+        if (grid == null) throw new IllegalArgumentException("网格不能为空");
+        if (margin < 0) throw new IllegalArgumentException("余量不能为负: " + margin);
+        int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = -1, maxZ = -1;
+        for (int gz = 0; gz < grid.size(); gz++) {
+            for (int gx = 0; gx < grid.size(); gx++) {
+                if (grid.cell(gx, gz) == 0) continue;
+                if (gx < minX) minX = gx;
+                if (gx > maxX) maxX = gx;
+                if (gz < minZ) minZ = gz;
+                if (gz > maxZ) maxZ = gz;
+            }
+        }
+        if (maxX < 0) return null;
+        int half = Math.max(maxX - minX, maxZ - minZ) / 2 + margin;
+        int size = Math.min(grid.size(), half * 2 + 1);
+        int left = Math.max(0, Math.min(grid.size() - size, (minX + maxX) / 2 - size / 2));
+        int top = Math.max(0, Math.min(grid.size() - size, (minZ + maxZ) / 2 - size / 2));
+        int[] cells = new int[size * size];
+        for (int gz = 0; gz < size; gz++)
+            for (int gx = 0; gx < size; gx++)
+                cells[gz * size + gx] = grid.cell(left + gx, top + gz);
+        return new Grid(grid.step(), size, grid.worldX(left), grid.worldZ(top), cells);
+    }
+
+    /** 模型格判水的占比门槛：降采样会把小块水面稀释掉，所以按「块内主导」而不是「块内存在」。 */
+    private static final float MODEL_SHARE = 0.4f;
+    /** 森林的门槛更低：树一旦被草方块压成主导材质，门里就只剩「起伏的草地」，森林再也读不出来。 */
+    private static final float MODEL_FOREST_SHARE = 0.25f;
+    /** 发光更稀有：占比到这个程度就保留，免得降采样把岩浆、灯这类点状光源整片抹掉。 */
+    private static final float MODEL_GLOW_SHARE = 0.1f;
+
+    /**
+     * 把全范围网格合并成「门里那份世界的模型」：边长不超过 {@code maxSide}，一格代表原网格 factor×factor 格。
+     *
+     * <p>块内取代表值：高度取中位数（抗单点树冠尖刺）、材质与染色取出现最多者、水／林／发光按占比、
+     * 光照取均值。整块未勘测仍是 0、整块已勘测且为空仍是 {@link #EMPTY}，两者都不冒充地形；
+     * 合并只发生在上线前，落盘的原网格一格不动，{@code maxSide} 不小于原边长时原样返回。</p>
+     */
+    public static Grid merge(Grid grid, int maxSide) {
+        if (grid == null) throw new IllegalArgumentException("网格不能为空");
+        if (maxSide < 1) throw new IllegalArgumentException("模型格边长至少 1: " + maxSide);
+        int factor = (grid.size() + maxSide - 1) / maxSide;
+        if (factor <= 1) return grid;
+        int side = (grid.size() + factor - 1) / factor;
+        int[] cells = new int[side * side];
+        int[] heights = new int[factor * factor];
+        int[] materials = new int[factor * factor];
+        int[] tints = new int[factor * factor];
+        int[] forestMaterials = new int[factor * factor];
+        int[] tally = new int[MAX_MATERIAL + 1];
+        int[] touched = new int[factor * factor];
+        int[] tintTally = new int[16];
+        int[] tintTouched = new int[16];
+        for (int mz = 0; mz < side; mz++) {
+            for (int mx = 0; mx < side; mx++) {
+                int surveyed = 0, solid = 0, water = 0, forest = 0, glow = 0, light = 0;
+                for (int dz = 0; dz < factor; dz++) {
+                    for (int dx = 0; dx < factor; dx++) {
+                        int cell = grid.cell(mx * factor + dx, mz * factor + dz);
+                        if (cell == 0) continue;
+                        surveyed++;
+                        if (empty(cell)) continue;
+                        heights[solid] = height(cell);
+                        materials[solid] = material(cell);
+                        tints[solid] = tint(cell);
+                        light += light(cell);
+                        int flags = flags(cell);
+                        if ((flags & WATER) != 0) water++;
+                        if ((flags & FOREST) != 0) forestMaterials[forest++] = materials[solid];
+                        if ((flags & GLOW) != 0) glow++;
+                        solid++;
+                    }
+                }
+                if (surveyed == 0) continue;
+                if (solid == 0) {
+                    cells[mz * side + mx] = EMPTY;
+                    continue;
+                }
+                Arrays.sort(heights, 0, solid);
+                boolean wooded = forest >= solid * MODEL_FOREST_SHARE;
+                int material = wooded ? dominant(forestMaterials, forest, tally, touched)
+                        : dominant(materials, solid, tally, touched);
+                int flags = 0;
+                if (water >= solid * MODEL_SHARE) flags |= WATER;
+                if (wooded) flags |= FOREST;
+                if (glow >= solid * MODEL_GLOW_SHARE) flags |= GLOW;
+                cells[mz * side + mx] = pack(heights[solid / 2], material,
+                        dominant(tints, solid, tintTally, tintTouched), light / solid, flags);
+            }
+        }
+        return new Grid(grid.step() * factor, side, grid.originX(), grid.originZ(), cells);
+    }
+
+    /** 块内出现最多的值（并列取先出现的）；计数表用完即清零，因此在块与块之间复用。 */
+    private static int dominant(int[] values, int length, int[] tally, int[] touched) {
+        int kinds = 0;
+        for (int i = 0; i < length; i++) {
+            int value = values[i];
+            if (tally[value] == 0) touched[kinds++] = value;
+            tally[value]++;
+        }
+        int best = values[0], bestCount = 0;
+        for (int i = 0; i < kinds; i++) {
+            int value = touched[i];
+            if (tally[value] > bestCount) {
+                bestCount = tally[value];
+                best = value;
+            }
+            tally[value] = 0;
+        }
+        return best;
     }
 
     public static Grid createGrid(int step, int size, int originX, int originZ) {

@@ -6,10 +6,13 @@ import com.arsenalgraft.network.RealmSandboxPacket;
 import com.arsenalgraft.rift.conquest.ConquestSavedData;
 import com.arsenalgraft.rift.conquest.CoreRecord;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayList;
@@ -18,17 +21,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 把门那一侧的取样窗下发给正在看门的业主；窗口以门后落点为中心，首帧要么满窗、要么等（有兜底时限）。
+ * 把门那一侧「整座世界的模型」下发给正在看门的业主：全范围快照网格先合并到 {@link #MODEL_MAX} 以内再上线，
+ * 一格代表原网格若干格，因此门里画的是这个世界已开拓范围的全貌，而不是门前那一小片。
  *
- * <p>同一份取样窗（同一维度、同一版本、同一格窗）只构建一次：多位观看者共用同一份格数据与调色板，
- * 只有光点按人各算一份，缓存命中计入「复用」计数，实机据此断言多人共享。首帧之后窗口固定为整窗，
- * 还没勘测到的格照样下发（客户端画成暗网格），不再为了凑满窗而越缩越小。</p>
+ * <p>同一份模型帧（同一维度、同一版本）只构建一次：多位观看者共用同一份格数据与调色板，
+ * 只有光点按人各算一份，缓存命中计入「复用」计数，实机据此断言多人共享。还没勘测到的格照样下发
+ * （客户端画成暗网格），界域休眠时直读存档里的最后一份网格，不唤醒世界。</p>
  */
 final class RealmSandboxView {
-    /** 门洞里的沙盘取样窗边长上限（格）：窗口多大，门框里就显示多大一片世界。 */
-    private static final int WINDOW = 24;
-    /** 首帧取样窗最小半径：还没采完时宁可把窗口缩小，也不把没勘测的格铺在门洞里。 */
-    private static final int MIN_HALF = 5;
+    /** 门里那份「整座世界的模型」的边长上限（模型格）：全范围网格先合并到这个尺寸再下发。 */
+    private static final int MODEL_MAX = 64;
+    /** 回看源世界入口那片的取样窗边长（格）：1 格 1 样本。 */
+    private static final int SOURCE_WINDOW = 24;
     /** 回看源世界入口那片的采样步长：1 格 1 样本。 */
     private static final int SOURCE_STEP = 1;
 
@@ -62,10 +66,10 @@ final class RealmSandboxView {
     static int[] counters() { return new int[]{built, reused, delivered}; }
 
     /**
-     * 下发门那一侧的取样窗；返回这次真正下发的边长，0 表示没发。
+     * 下发门那一侧的模型帧；返回这次真正下发的边长，0 表示没发（这个世界还一格都没勘测到）。
      *
-     * <p>{@code firstFrame}＝这份会话还没发过帧：整窗没勘测完就不发（除非 {@code overdue}，那时先发居中最好的一块）。
-     * 首帧之后窗口固定，未勘测的格作为暗网格下发，门洞不会因为勘测边界而忽大忽小。</p>
+     * <p>{@code firstFrame}／{@code overdue} 是旧「门口小窗」时代的凑窗参数，改用全范围模型后不再参与取景，
+     * 只保留形参以免惊动调用方；未勘测的格始终按暗网格下发，门洞不会因为勘测边界而忽大忽小。</p>
      */
     static int send(MinecraftServer server, ServerPlayer player, ServerLevel realm, BlockPos anchor,
                     boolean firstFrame, boolean overdue) {
@@ -73,7 +77,7 @@ final class RealmSandboxView {
         RealmSurvey.Grid grid = RealmSurveyRuntime.gridFor(store, realm);
         if (grid.surveyed() == 0) return 0;
         ResourceLocation dimension = realm.dimension().location();
-        Frame frame = frame(server, store, dimension, grid, anchor, firstFrame, overdue);
+        Frame frame = modelFrame(store, dimension, grid, surveyVersion(server));
         if (frame == null) return 0;
         dispatch(server, player, dimension, frame, markers(server, realm, player, anchor), false);
         return frame.size;
@@ -87,9 +91,7 @@ final class RealmSandboxView {
         RealmSurveyStore store = RealmSurveyStore.get(server);
         RealmSurvey.Grid grid = store.lastKnown(dimension);
         if (grid == null || grid.surveyed() == 0) return 0;
-        int centre = (grid.size() - 1) / 2;
-        Frame frame = windowAtWorld(store, dimension, grid, grid.worldX(centre), grid.worldZ(centre), WINDOW / 2,
-                server.getTickCount());
+        Frame frame = modelFrame(store, dimension, grid, 0L);
         if (frame == null) return 0;
         dispatch(server, player, dimension, frame, List.of(), true);
         return frame.size;
@@ -98,16 +100,16 @@ final class RealmSandboxView {
     /** 从门内回看源世界入口：落点周围 1 格 1 样本，只读已加载区块（源世界的方块会变，缓存只在本刻内复用）。 */
     static void sendSource(MinecraftServer server, ServerPlayer player, ServerLevel source, BlockPos anchor) {
         RealmSurveyStore store = RealmSurveyStore.get(server);
-        int half = WINDOW / 2;
+        int half = SOURCE_WINDOW / 2;
         int originX = anchor.getX() - half * SOURCE_STEP, originZ = anchor.getZ() - half * SOURCE_STEP;
         ResourceLocation dimension = source.dimension().location();
-        Key key = new Key(dimension, server.getTickCount(), SOURCE_STEP, WINDOW, originX, originZ);
+        Key key = new Key(dimension, server.getTickCount(), SOURCE_STEP, SOURCE_WINDOW, originX, originZ);
         Frame frame = FRAMES.get(key);
         if (frame == null) {
-            int[] cells = new int[WINDOW * WINDOW];
-            for (int gz = 0; gz < WINDOW; gz++) for (int gx = 0; gx < WINDOW; gx++)
-                cells[gz * WINDOW + gx] = RealmSurveySource.column(source, originX + gx, originZ + gz, store.materials());
-            frame = new Frame(SOURCE_STEP, WINDOW, originX, originZ, palette(store), cells);
+            int[] cells = new int[SOURCE_WINDOW * SOURCE_WINDOW];
+            for (int gz = 0; gz < SOURCE_WINDOW; gz++) for (int gx = 0; gx < SOURCE_WINDOW; gx++)
+                cells[gz * SOURCE_WINDOW + gx] = RealmSurveySource.column(source, originX + gx, originZ + gz, store.materials());
+            frame = new Frame(SOURCE_STEP, SOURCE_WINDOW, originX, originZ, palette(store), cells);
             FRAMES.put(key, frame);
             built++;
         } else {
@@ -127,65 +129,43 @@ final class RealmSandboxView {
         RealmSurvey.Grid grid = RealmSurveyRuntime.gridFor(store, level);
         if (grid.surveyed() == 0) return new int[]{0, 0, 0};
         ResourceLocation dimension = level.dimension().location();
-        Frame frame = frame(server, store, dimension, grid, anchor, false, true);
+        Frame frame = modelFrame(store, dimension, grid, surveyVersion(server));
         if (frame != null) for (ServerPlayer viewer : viewers)
             dispatch(server, viewer, dimension, frame, markers(server, level, viewer, anchor), false);
         return new int[]{built - beforeBuilt, reused - beforeReused, delivered - beforeDelivered};
     }
 
-    private static Frame frame(MinecraftServer server, RealmSurveyStore store, ResourceLocation dimension,
-                               RealmSurvey.Grid grid, BlockPos anchor, boolean firstFrame, boolean overdue) {
-        int step = grid.step(), half = WINDOW / 2;
-        int cx = Math.floorDiv(anchor.getX() - grid.originX(), step);
-        int cz = Math.floorDiv(anchor.getZ() - grid.originZ(), step);
-        if (firstFrame) {
-            if (filledAround(grid, cx, cz, half))
-                return windowAtCell(store, dimension, grid, cx, cz, half, server.getTickCount());
-            if (!overdue) return null;
-            int filled = MIN_HALF;
-            for (int candidate = half; candidate >= MIN_HALF; candidate--)
-                if (filledAround(grid, cx, cz, candidate)) { filled = candidate; break; }
-            return windowAtCell(store, dimension, grid, cx, cz, filled, server.getTickCount());
-        }
-        return windowAtCell(store, dimension, grid, cx, cz, half, surveyVersion(server));
-    }
-
-    /** 同维度、同版本、同格窗的取样窗只建一次：看同一扇门的第二个人直接复用。 */
-    private static Frame windowAtCell(RealmSurveyStore store, ResourceLocation dimension, RealmSurvey.Grid grid,
-                                      int cx, int cz, int half, long version) {
-        int side = half * 2;
-        int originX = grid.worldX(cx - half), originZ = grid.worldZ(cz - half);
-        Key key = new Key(dimension, version, grid.step(), side, originX, originZ);
+    /**
+     * 整座世界的模型帧：把全范围网格合并到 {@link #MODEL_MAX} 以内再下发，同一维度、同一版本只建一次，
+     * 同一扇门的第二位观看者直接复用。合并只读快照，不加载也不生成任何区块。
+     */
+    private static Frame modelFrame(RealmSurveyStore store, ResourceLocation dimension, RealmSurvey.Grid full, long version) {
+        RealmSurvey.Grid view = RealmSurvey.exploredWindow(full, 1);
+        if (view == null) return null;
+        RealmSurvey.Grid model = RealmSurvey.merge(view, MODEL_MAX);
+        int size = model.size();
+        Key key = new Key(dimension, version, model.step(), size, model.originX(), model.originZ());
         Frame cached = FRAMES.get(key);
-        if (cached != null) { reused++; return cached; }
-        int[] cells = new int[side * side];
-        for (int gz = 0; gz < side; gz++) for (int gx = 0; gx < side; gx++)
-            cells[gz * side + gx] = grid.cell(cx - half + gx, cz - half + gz);
-        int surveyed = 0;
-        for (int cell : cells) if (cell != 0) surveyed++;
-        if (surveyed == 0) return null;
-        Frame frame = new Frame(grid.step(), side, originX, originZ, palette(store), cells);
+        if (cached != null) {
+            reused++;
+            return cached;
+        }
+        int[] cells = new int[size * size];
+        boolean any = false;
+        for (int gz = 0; gz < size; gz++) for (int gx = 0; gx < size; gx++) {
+            int cell = model.cell(gx, gz);
+            cells[gz * size + gx] = cell;
+            any |= cell != 0;
+        }
+        if (!any) return null;
+        Frame frame = new Frame(model.step(), size, model.originX(), model.originZ(), palette(store), cells);
         FRAMES.put(key, frame);
         built++;
         return frame;
     }
 
-    private static Frame windowAtWorld(RealmSurveyStore store, ResourceLocation dimension, RealmSurvey.Grid grid,
-                                       int worldX, int worldZ, int half, long version) {
-        return windowAtCell(store, dimension, grid,
-                Math.floorDiv(worldX - grid.originX(), grid.step()),
-                Math.floorDiv(worldZ - grid.originZ(), grid.step()), half, version);
-    }
-
     private static long surveyVersion(MinecraftServer server) {
         return RealmRuntime.get(server).survey().version();
-    }
-
-    private static boolean filledAround(RealmSurvey.Grid grid, int cx, int cz, int half) {
-        for (int gz = cz - half; gz < cz + half; gz++)
-            for (int gx = cx - half; gx < cx + half; gx++)
-                if (grid.cell(gx, gz) == 0) return false;
-        return true;
     }
 
     private static int[] palette(RealmSurveyStore store) {
@@ -225,11 +205,28 @@ final class RealmSandboxView {
 
     private static void dispatch(MinecraftServer server, ServerPlayer player, ResourceLocation dimension,
                                  Frame frame, List<RealmMarker> markers, boolean dormant) {
+        RealmSandboxPacket.Sky sky = skyOf(server, dimension);
         player.connection.send(new RealmSandboxPacket(dimension, frame.step, frame.size,
-                frame.originX, frame.originZ, frame.palette, frame.cells, RealmMarker.encode(markers), dormant));
+                frame.originX, frame.originZ, frame.palette, frame.cells, RealmMarker.encode(markers), sky, dormant));
         delivered++;
-        com.arsenalgraft.ArsenalGraft.LOGGER.info("[realm] 下发沙盘快照 {}：取样窗 {}×{}、步长 {}，{} 格已勘测，{} 枚光点{}",
-                dimension, frame.size, frame.size, frame.step, surveyed(frame), markers.size(), dormant ? "（休眠直读）" : "");
+        com.arsenalgraft.ArsenalGraft.LOGGER.info("[realm] 下发沙盘快照 {}：取样窗 {}×{}、步长 {}，{} 格已勘测，{} 枚光点，"
+                        + "门里天色 时刻 {}／雨 {}／雷 {}{}",
+                dimension, frame.size, frame.size, frame.step, surveyed(frame), markers.size(), sky.timeOfDay(),
+                String.format("%.2f", sky.rain()), String.format("%.2f", sky.thunder()),
+                dormant ? "（休眠直读）" : "");
+    }
+
+    /**
+     * 门里那片天的来源：**被画的那个世界**此刻的时刻与天气（口径见 {@link RealmSandboxPacket.Sky}）。
+     *
+     * <p>用 {@code getLevel} 查已加载的世界：它不会唤醒休眠的界域，所以休眠直读那一份只会退回白天晴空——
+     * 拿不到世界的时候不该编一个假天色。</p>
+     */
+    private static RealmSandboxPacket.Sky skyOf(MinecraftServer server, ResourceLocation dimension) {
+        ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, dimension));
+        if (level == null) return RealmSandboxPacket.Sky.DAY;
+        return new RealmSandboxPacket.Sky((int) Math.floorMod(level.getDayTime(), 24000L),
+                level.getRainLevel(1f), level.getThunderLevel(1f), level.dimensionType().hasCeiling());
     }
 
     private static int surveyed(Frame frame) {

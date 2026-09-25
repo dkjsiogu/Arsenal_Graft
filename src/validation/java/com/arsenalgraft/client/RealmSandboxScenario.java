@@ -60,6 +60,8 @@ final class RealmSandboxScenario {
     private static float siteYaw;
     private static volatile int loadedBefore = -1, loadedAfter = -1;
     private static volatile BlockPos churnAt;
+    /** 树冠夹具只种一次。 */
+    private static boolean canopyPlanted;
     private static volatile int churnBefore = -1;
 
     private RealmSandboxScenario() {}
@@ -104,8 +106,7 @@ final class RealmSandboxScenario {
     }
 
     /** 开第一扇门（地形界域）：门就绪后把两端坐标记进夹具状态。 */
-    static String openTerrain(ServerPlayer player) {
-        var runtime = RealmRuntime.get(player.server);
+    static String openTerrain(ServerPlayer player) {        var runtime = RealmRuntime.get(player.server);
         if (runtime.gates().snapshot(player.getUUID()).isEmpty()) {
             var record = RealmSavedData.get(player.server).get(realmId);
             if (record == null) return "地形界域的描述还没落盘";
@@ -135,6 +136,45 @@ final class RealmSandboxScenario {
         ResourceLocation expected = RealmSavedData.get(player.server).get(homeId).dimension();
         if (pending == null && !to.location().equals(expected)) return "WAIT";
         return pending;
+    }
+
+    /**
+     * 换掉业主身上的改造：先卸掉当前全部，再装上指定流派的几件（走数据层，与工坊安装是同一张清单）。
+     *
+     * <p>门框每两秒按这张清单重算流派配比，所以这一步同时是「门跟着身体实时变」的输入端。</p>
+     */
+    static String setBodyRoute(ServerPlayer player, String route) {
+        var data = player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        for (var installed : new java.util.ArrayList<>(data.getAllModifications())) {
+            data.uninstallModification(installed.getSlotId());
+        }
+        int wanted = route.equals("mixed") ? 4 : 3;
+        int installedCount = 0;
+        for (String name : templatesFor(route)) {
+            if (installedCount >= wanted) break;
+            var template = com.arsenalgraft.api.ModificationRegistry.getTemplate(
+                    ResourceLocation.fromNamespaceAndPath("arsenalgraft", name));
+            if (template != null && data.installModification(template) != null) installedCount++;
+        }
+        if (route.equals("none")) return null;
+        return installedCount >= 2 ? null : "只装上了 " + installedCount + " 件 " + route + " 侧改造";
+    }
+
+    /** 把源世界的时间拨到分刻：昼夜对照要用同一扇门、同一机位，只换光照。 */
+    static String setDayTime(ServerPlayer player, long timeOfDay) {
+        ServerLevel level = player.serverLevel();
+        level.setDayTime(timeOfDay);
+        return null;
+    }
+
+    private static String[] templatesFor(String route) {
+        return switch (route) {
+            case "mechanical" -> new String[]{"mechanical_arm", "ironhide_plating", "hydraulic_compressor", "kinetic_reservoir"};
+            case "magic" -> new String[]{"arcane_wings", "void_aspect", "cascade_lens", "arcane_sprint"};
+            case "flesh" -> new String[]{"predator_marking", "blood_rage_gland", "vengeful_suture", "necrotic_feeder"};
+            case "mixed" -> new String[]{"mechanical_arm", "ironhide_plating", "arcane_wings", "void_aspect"};
+            default -> new String[0];
+        };
     }
 
     private static String await(ServerPlayer player, String label) {
@@ -310,6 +350,53 @@ final class RealmSandboxScenario {
         return null;
     }
 
+    /**
+     * 在门后落点旁种一片树冠：本轮「树叶单独成层」的判据需要窗里真的有树叶。
+     *
+     * <p>这不是装饰：只断言「画出的树冠格数 == 窗里树叶格数」在树叶为 0 时是空转的，
+     * 所以夹具种一棵 9×9 的树，断言才可以要求 leafy &gt; 0。</p>
+     */
+    static String plantCanopy(ServerPlayer player) {
+        if (canopyPlanted) return null;
+        ServerLevel level = player.server.getLevel(to);
+        if (level == null) return "门后的界域没有加载，种不了树（树冠层判据需要一片树叶）";
+        BlockPos ground = groundAt(level, BlockPos.containing(destination));
+        if (ground == null) return "落点那一列找不到陆地，种不了树（树冠层判据需要一片树叶）";
+        BlockState leaves = net.minecraft.world.level.block.Blocks.OAK_LEAVES.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true);
+        level.setBlockAndUpdate(ground.offset(6, 0, 6), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState());
+        level.setBlockAndUpdate(ground.offset(6, 1, 6), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState());
+        var runtime = RealmRuntime.get(player.server);
+        // 落点周围留出 7×7 空地：光点的高度判据量的是「脚下地面」，树冠压上去会把既有断言顶红。
+        for (int dx = -7; dx <= 7; dx++) for (int dz = -7; dz <= 7; dz++) {
+            int radius = Math.max(Math.abs(dx), Math.abs(dz));
+            if (radius < 4 || radius > 6) continue;
+            level.setBlockAndUpdate(ground.offset(dx, 3, dz), leaves);
+            if (radius <= 5) level.setBlockAndUpdate(ground.offset(dx, 4, dz), leaves);
+            runtime.remeasure(to, ground.offset(dx, 3, dz));
+        }
+        canopyPlanted = true;
+        com.arsenalgraft.ArsenalGraft.LOGGER.info("[realmSandboxShot] 树冠夹具：落点 {} 上方铺 9×9 树冠，世界 {}",
+                ground, level.dimension().location());
+        return null;
+    }
+
+    /**
+     * 找一块能站的陆地：自己自上而下扫，不用高度图。
+     *
+     * <p>踩过的坑：{@code getHeightmapPos} 返回的是地表上方那一格（空气），拿它当方块位置会被空气判定全部跳过；
+     * 而服务端区块的高度图又常常没填过，返回的是世界底部——两头都会把树种种到地底下去。</p>
+     */
+    private static BlockPos groundAt(ServerLevel level, BlockPos column) {
+        for (int y = level.getMaxBuildHeight() - 1; y > level.getMinBuildHeight(); y--) {
+            BlockPos candidate = new BlockPos(column.getX(), y, column.getZ());
+            BlockState state = level.getBlockState(candidate);
+            if (state.isAir() || !state.getFluidState().isEmpty() || !state.canOcclude()) continue;
+            return candidate;
+        }
+        return null;
+    }
+
     /** 客户端缓存里对应格现在的值（新鲜度断言的判据就是它）。 */
     static int churnCellOnClient() {
         if (churnAt == null) return churnBefore;
@@ -340,7 +427,7 @@ final class RealmSandboxScenario {
             CoreRecord existing = ConquestSavedData.get(player.server).core(player.getUUID(), to.location());
             if (existing != null) coreSeed = existing.seed();
             else {
-                coreSeed = markerSpot(player, realm, anchor.offset(-11, 0, 11));
+                coreSeed = farthestCoreSpot(player, realm, anchor);
                 if (coreSeed == null) return "界域里找不到放核心的采样格";
                 ConquestSavedData.get(player.server).addCore(new CoreRecord(player.getUUID(), to.location(), coreSeed,
                         new CoreLayout(coreSeed, RiftRitualRoute.MECHANICAL, 1, false, 0)));
@@ -354,6 +441,25 @@ final class RealmSandboxScenario {
                 + "、其他玩家 " + fmt(new Vec3(otherX, otherY, otherZ)) + "、重要结构 "
                 + fmt(new Vec3(structureX, structureY, structureZ)));
         return null;
+    }
+
+    /**
+     * 核心光点的落脚点：在几个方向的候选里挑**离观察者落点够远**的一个。
+     *
+     * <p>服务端有一条既有规则——离「自己」2 格以内的结构不重复画；选址撞到落点脚下时，重要结构那枚光点
+     * 会被这条规则吃掉，画面上只剩两枚（实机两跑红在这条上）。所以这里优先挑离落点 2.5 格以上的候选；
+     * 但**挑不到就退而求其次用最远的那个**——落脚点全靠自然地形，硬门槛会在没有合适地块时把整个场景打崩，
+     * 而「结构离得太近」本身有豁免通道（验收侧会如实写明理由），不该升级成夹具失败。</p>
+     */
+    private static BlockPos farthestCoreSpot(ServerPlayer player, ServerLevel level, BlockPos anchor) {
+        BlockPos best = null;
+        for (int[] offset : new int[][]{{-11, 11}, {-16, 16}, {14, -13}, {-20, 8}, {8, 20}, {18, 14}}) {
+            BlockPos spot = markerSpot(player, level, anchor.offset(offset[0], 0, offset[1]));
+            if (spot == null) continue;
+            if (best == null || spot.distSqr(anchor) > best.distSqr(anchor)) best = spot;
+            if (best.distSqr(anchor) >= 100) break;
+        }
+        return best;
     }
 
     /**
