@@ -142,10 +142,12 @@ neoForge {
             systemProperty 'arsenalgraft.rangedWeaponMultiplayerShot', System.getProperty('arsenalgraft.rangedWeaponMultiplayerShot', 'false')
             systemProperty 'arsenalgraft.geneticShot', System.getProperty('arsenalgraft.geneticShot', 'false')
             systemProperty 'arsenalgraft.geneticSurvivalShot', System.getProperty('arsenalgraft.geneticSurvivalShot', 'false')
+            systemProperty 'arsenalgraft.geneticOpeningShot', System.getProperty('arsenalgraft.geneticOpeningShot', 'false')
             systemProperty 'arsenalgraft.geneticMultiplayerShot', System.getProperty('arsenalgraft.geneticMultiplayerShot', 'false')
             systemProperty 'arsenalgraft.arcaneArtsShot', System.getProperty('arsenalgraft.arcaneArtsShot', 'false')
             systemProperty 'arsenalgraft.arcaneMultiplayerShot', System.getProperty('arsenalgraft.arcaneMultiplayerShot', 'false')
             systemProperty 'arsenalgraft.arcaneSurvivalShot', System.getProperty('arsenalgraft.arcaneSurvivalShot', 'false')
+            systemProperty 'arsenalgraft.arcaneOpeningShot', System.getProperty('arsenalgraft.arcaneOpeningShot', 'false')
             systemProperty 'arsenalgraft.conquestInvasionDimension', System.getProperty('arsenalgraft.conquestInvasionDimension', 'overworld')
             systemProperty 'arsenalgraft.conquestSystemsMechanicsOnly', System.getProperty('arsenalgraft.conquestSystemsMechanicsOnly', 'false')
             systemProperty 'arsenalgraft.conquestSystemsFirstExample', System.getProperty('arsenalgraft.conquestSystemsFirstExample', '0')
@@ -189,9 +191,11 @@ neoForge {
                     || Boolean.getBoolean('arsenalgraft.conquestInvasionShot') || Boolean.getBoolean('arsenalgraft.realmLifecycleShot')
                     || Boolean.getBoolean('arsenalgraft.equipmentGraftShot') || Boolean.getBoolean('arsenalgraft.rangedWeaponShot')
                     || Boolean.getBoolean('arsenalgraft.rangedWeaponMultiplayerShot') || Boolean.getBoolean('arsenalgraft.geneticShot')
-                    || Boolean.getBoolean('arsenalgraft.geneticSurvivalShot') || Boolean.getBoolean('arsenalgraft.geneticMultiplayerShot')
+                    || Boolean.getBoolean('arsenalgraft.geneticSurvivalShot') || Boolean.getBoolean('arsenalgraft.geneticOpeningShot')
+                    || Boolean.getBoolean('arsenalgraft.geneticMultiplayerShot')
                     || Boolean.getBoolean('arsenalgraft.arcaneArtsShot') || Boolean.getBoolean('arsenalgraft.arcaneMultiplayerShot')
-                    || Boolean.getBoolean('arsenalgraft.arcaneSurvivalShot') || Boolean.getBoolean('arsenalgraft.realmFabricationShot')
+                    || Boolean.getBoolean('arsenalgraft.arcaneSurvivalShot') || Boolean.getBoolean('arsenalgraft.arcaneOpeningShot')
+                    || Boolean.getBoolean('arsenalgraft.realmFabricationShot')
                     || Boolean.getBoolean('arsenalgraft.realmSandboxShot')
                     || Boolean.getBoolean('arsenalgraft.realmEdgesShot')
                     || Boolean.getBoolean('arsenalgraft.realmShapingShot') || Boolean.getBoolean('arsenalgraft.realmEndShot')
@@ -486,10 +490,12 @@ tasks.named('runClient').configure {
                 rangedWeaponMultiplayerShot: 'rangedWeaponMultiplayerShot',
                 geneticShot: 'geneticShot',
                 geneticSurvivalShot: 'geneticSurvivalShot',
+                geneticOpeningShot: 'geneticOpeningShot',
                 geneticMultiplayerShot: 'geneticMultiplayerShot',
                 arcaneArtsShot: 'arcaneArtsShot',
                 arcaneMultiplayerShot: 'arcaneMultiplayerShot',
                 arcaneSurvivalShot: 'arcaneSurvivalShot',
+                arcaneOpeningShot: 'arcaneOpeningShot',
                 modelSoakShot: 'modelSoakShot', modularResourcePreview: 'modularResourcePreview']
         scenarios.each { flag, scenario ->
             def enabled = [terminalShot: terminalGuiValidation,

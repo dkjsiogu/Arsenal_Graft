@@ -3,12 +3,17 @@ package com.arsenalgraft.client;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.component.impl.ArcaneArtComponent;
 import com.arsenalgraft.component.impl.InventoryComponent;
+import com.arsenalgraft.energy.ArcaneEnergy;
+import com.arsenalgraft.magic.ArcaneArts;
 import com.arsenalgraft.menu.ModificationComponentMenu;
+import com.arsenalgraft.network.ArcaneCommandPacket;
 import com.arsenalgraft.network.ConquestActionPacket;
 import com.arsenalgraft.network.ModificationActionPacket;
 import com.arsenalgraft.network.OpenModificationConfigPacket;
 import com.arsenalgraft.rift.conquest.*;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
@@ -50,12 +55,30 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/** 普通生存新世界、真实采掘与 C2S 加工；不设置库存、进度、时钟、伤害或玩家位置。 */
+/** 自然生存新世界、真实采掘与 C2S 加工；按机械／血肉／魔法三条改造路线参数化，不设置库存、进度、时钟、伤害或玩家位置。 */
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
 public final class ConquestSurvivalAutoShot {
-    private static final boolean ENABLED = Boolean.getBoolean("arsenalgraft.conquestSurvivalShot");
-    private static final String PREFIX = "conquestSurvivalShot";
-    private static final int RESUME_PHASE = Integer.getInteger("arsenalgraft.conquestSurvivalResumePhase", 0);
+    enum Route { MECHANICAL, FLESH, ARCANE }
+    private static final boolean MECHANICAL_SHOT = Boolean.getBoolean("arsenalgraft.conquestSurvivalShot");
+    private static final boolean FLESH_SHOT = Boolean.getBoolean("arsenalgraft.geneticOpeningShot");
+    private static final boolean ARCANE_SHOT = Boolean.getBoolean("arsenalgraft.arcaneOpeningShot");
+    private static final boolean ENABLED = MECHANICAL_SHOT || FLESH_SHOT || ARCANE_SHOT;
+    static final Route ROUTE = FLESH_SHOT ? Route.FLESH : ARCANE_SHOT ? Route.ARCANE : Route.MECHANICAL;
+    static final String PREFIX = switch (ROUTE) {
+        case MECHANICAL -> "conquestSurvivalShot";
+        case FLESH -> "geneticOpeningShot";
+        case ARCANE -> "arcaneOpeningShot";
+    };
+    private static final String WORLD = switch (ROUTE) {
+        case MECHANICAL -> "conquest-natural-survival";
+        case FLESH -> "genetic-natural-survival";
+        case ARCANE -> "arcane-natural-survival";
+    };
+    private static final int RESUME_PHASE = ROUTE == Route.MECHANICAL
+            ? Integer.getInteger("arsenalgraft.conquestSurvivalResumePhase", 0) : 0;
+    private static final int WATCHDOG_TICKS = ROUTE == Route.MECHANICAL ? 72000 : 180000;
+    private static final int PHASE_TICKS = ROUTE == Route.MECHANICAL ? 24000 : 42000;
+    private static final int ROUTE_ROAM_LEGS = 24;
     private static final ConquestSurvivalPilot MINER = new ConquestSurvivalPilot();
     private static final ConquestPlayerPilot FIGHTER = new ConquestPlayerPilot();
     private static int ticks, phase = RESUME_PHASE, next, phaseBegan, actionAt = -100, huntId = -1;
@@ -75,6 +98,13 @@ public final class ConquestSurvivalAutoShot {
     private static Set<Block> logBlocks;
     private static Set<Item> logDrops, plankDrops;
     private static int lastPlayerTick = -1, playerStall;
+    private static final Set<Item> LAPIS_DROPS = Set.of(Items.LAPIS_LAZULI);
+    private static final Set<Item> AMETHYST_DROPS = Set.of(Items.AMETHYST_SHARD);
+    private static final Direction[] ROAM = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+    private static Set<Block> lapisBlocks, amethystBlocks;
+    private static int roamLegs, roamDirection;
+    private static String castSelection = "";
+    private static int castAt;
 
     private ConquestSurvivalAutoShot() {}
 
@@ -82,7 +112,7 @@ public final class ConquestSurvivalAutoShot {
         if (!ENABLED || done) return;
         Minecraft mc = Minecraft.getInstance(); ticks++;
         try {
-            if (ticks > 72000) throw new IllegalStateException("自然生存超时，阶段 " + phase);
+            if (ticks > WATCHDOG_TICKS) throw new IllegalStateException("自然生存超时，阶段 " + phase);
             if (mc.player == null || mc.level == null) {
                 if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc)) return;
                 if (!requested && mc.screen instanceof TitleScreen) {
@@ -94,11 +124,11 @@ public final class ConquestSurvivalAutoShot {
                         mc.options.pauseOnLostFocus = false; AutoShotSupport.configureGuiScale(mc);
                         AutoShotSupport.check(PREFIX, "resume_scope", true, "续接此前自然生存存档的阶段 " + RESUME_PHASE
                                 + "；本次不单独证明空背包起步，需与原始证据联合解读");
-                        mc.createWorldOpenFlows().openWorld("conquest-natural-survival", () -> mc.setScreen(new TitleScreen()));
+                        mc.createWorldOpenFlows().openWorld(WORLD, () -> mc.setScreen(new TitleScreen()));
                         return;
                     }
-                    mc.createWorldOpenFlows().createFreshLevel("conquest-natural-survival",
-                            new LevelSettings("conquest-natural-survival", GameType.SURVIVAL, false, Difficulty.NORMAL,
+                    mc.createWorldOpenFlows().createFreshLevel(WORLD,
+                            new LevelSettings(WORLD, GameType.SURVIVAL, false, Difficulty.NORMAL,
                                     false, new GameRules(), WorldDataConfiguration.DEFAULT),
                             new WorldOptions(0, true, false), WorldPresets::createNormalWorldDimensions, new TitleScreen());
                 }
@@ -120,10 +150,10 @@ public final class ConquestSurvivalAutoShot {
             if (ticks % 400 == 0) ArsenalGraft.LOGGER.info("[{}] phase {} position {} health {}/{} inventory {}", PREFIX,
                     phase, mc.player.blockPosition(), mc.player.getHealth(), mc.player.getMaxHealth(), mc.player.getInventory().items.stream().filter(item -> !item.isEmpty()).toList());
             if (ticks % 400 == 0) ArsenalGraft.LOGGER.info("[{}] pilot {}", PREFIX, MINER.describe(mc));
-            if (walk != null) { MINER.accept(walk); walk = null; }
+            if (walk != null && !(mc.player.isUnderWater() && mc.player.getAirSupply() <= 100)) { MINER.accept(walk); walk = null; }
             if (configure != null) configureWeapon(mc);
             else if (eat(mc)) { /* 正常使用食物，等吃完再继续。 */ }
-            else if (phase == 27 || phase == 28) FIGHTER.play(mc, layout, front, prelude);
+            else if (phase == 27 || phase == 28) { FIGHTER.play(mc, layout, front, prelude); castConduit(mc); }
             else if (phase >= 32) ConquestSurvivalProgression.play(mc);
             else if (phase >= 23 && phase <= 25 && defend(mc)) { /* 放核时仍处理贴身敌人，避免被推离柱顶。 */ }
             else if (phase == 24) pillar(mc);
@@ -149,10 +179,13 @@ public final class ConquestSurvivalAutoShot {
             if (ticks < next || mc.getOverlay() != null) return;
             if (phase == 36) {
                 AutoShotSupport.grab(mc, PREFIX, "natural_second_victory");
-                AutoShotSupport.complete(mc, PREFIX, "普通生存、种子 0、结构与昼夜正常：" + (RESUME_PHASE > 0 ? "从保留的自然生存存档阶段 " + RESUME_PHASE + " 续接；" : "空背包起步；")
-                        + (RESUME_PHASE == 35 ? "本轮只证明 S2 已获胜存档的成长撤离；采集、付款、S1／S2 战斗需与来源轮次联合解读；"
-                        : "与此前采集、付费安装和 S1 首胜证据联合解读；回投动力链正常供能，机械臂武器正常加工装入，S2 实战获胜；")
-                        + "最低生命比例 " + worstHealth);
+                if (ROUTE == Route.MECHANICAL) AutoShotSupport.complete(mc, PREFIX,
+                        "普通生存、种子 0、结构与昼夜正常：" + (RESUME_PHASE > 0 ? "从保留的自然生存存档阶段 " + RESUME_PHASE + " 续接；" : "空背包起步；")
+                                + (RESUME_PHASE == 35 ? "本轮只证明 S2 已获胜存档的成长撤离；采集、付款、S1／S2 战斗需与来源轮次联合解读；"
+                                : "与此前采集、付费安装和 S1 首胜证据联合解读；回投动力链正常供能，机械臂武器正常加工装入，S2 实战获胜；")
+                                + "最低生命比例 " + worstHealth);
+                else AutoShotSupport.complete(mc, PREFIX, "自然生存、种子 0、结构与昼夜正常、空背包零改造起步；"
+                        + routeSummary() + "；最低生命比例 " + worstHealth);
                 done = true; mc.stop(); return;
             }
             pending = AutoShotSupport.runOnServer(mc, ConquestSurvivalAutoShot::advance);
@@ -166,7 +199,7 @@ public final class ConquestSurvivalAutoShot {
     private static String advance(ServerPlayer player) {
         if (!player.gameMode.isSurvival() || player.getAbilities().instabuild || player.getAbilities().flying)
             return "自然生存模式不成立";
-        int phaseBudget = phase == 24 || phase == 25 ? 2400 : 24000;
+        int phaseBudget = phase == 24 || phase == 25 ? 2400 : PHASE_TICKS;
         if (ticks - phaseBegan > phaseBudget) return "自然步骤停滞 " + phase;
         if (phase >= 11 && phase <= 24) {
             if (inventory(player, Items.IRON_PICKAXE) + inventory(player, Items.STONE_PICKAXE) == 0) {
@@ -183,6 +216,9 @@ public final class ConquestSurvivalAutoShot {
                     if (player.serverLevel().getChunkSource().getChunkNow(player.chunkPosition().x + dx,
                             player.chunkPosition().z + dz) == null) return "WAIT";
                 require(player.getInventory().isEmpty() && own(player).isEmpty(), "空背包、无改造起步");
+                if (ROUTE != Route.MECHANICAL) AutoShotSupport.check(PREFIX, "natural_empty_start", true,
+                        "起步写死检查通过：背包非空格 " + player.getInventory().items.stream().filter(stack -> !stack.isEmpty()).count()
+                                + "，已装改造 " + own(player).size() + "；新建存档，无夹具库存或注入进度");
                 Minecraft.getInstance().execute(() -> {
                     var mc = Minecraft.getInstance(); mc.options.renderDistance().set(6); mc.options.simulationDistance().set(5);
                     mc.options.pauseOnLostFocus = false; mc.options.broadcastOptions(); AutoShotSupport.configureGuiScale(mc);
@@ -214,9 +250,14 @@ public final class ConquestSurvivalAutoShot {
             case 11 -> {
                 if (!gather(player, 54, Set.of(Blocks.IRON_ORE), Set.of(Items.RAW_IRON))) return "WAIT";
             }
-            case 12 -> { if (!gather(player, 18, Set.of(Blocks.COPPER_ORE), Set.of(Items.RAW_COPPER))) return "WAIT"; }
+            case 12 -> {
+                if (ROUTE == Route.ARCANE) {
+                    if (gatherRoute(player, Set.of(Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE),
+                            Set.of(Items.RAW_COPPER), 36) != null) return "WAIT";
+                } else if (!gather(player, 18, Set.of(Blocks.COPPER_ORE), Set.of(Items.RAW_COPPER))) return "WAIT";
+            }
             case 13 -> { if (!craft(player, "iron_ingot_from_smelting_raw_iron", "iron_ingot", 54)) return "WAIT"; }
-            case 14 -> { if (!craft(player, "copper_ingot_from_smelting_raw_copper", "copper_ingot", 18)) return "WAIT"; }
+            case 14 -> { if (!craft(player, "copper_ingot_from_smelting_raw_copper", "copper_ingot", ROUTE == Route.ARCANE ? 36 : 18)) return "WAIT"; }
             case 15 -> {
                 for (var entry : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)) {
                     if (!player.getItemBySlot(entry).isEmpty()) continue;
@@ -231,15 +272,44 @@ public final class ConquestSurvivalAutoShot {
             }
             case 17 -> { if (!craft(player, "arsenalgraft:graft", "arsenalgraft:graft", 7)) return "WAIT"; }
             case 18 -> {
-                if (!install(player, "reinforced_arm", 2) || !install(player, "ironhide_plating", 1)) return "WAIT";
+                if (ROUTE == Route.FLESH) {
+                    if (available(player, "rotten_flesh") < 8) return huntDrops(player, Set.of(Items.ROTTEN_FLESH),
+                            Set.of(EntityType.ZOMBIE, EntityType.HUSK, EntityType.DROWNED));
+                    if (available(player, "string") < 2) return huntDrops(player, Set.of(Items.STRING),
+                            Set.of(EntityType.SPIDER, EntityType.CAVE_SPIDER));
+                    if (available(player, "bone") < 8) return huntDrops(player, Set.of(Items.BONE),
+                            Set.of(EntityType.SKELETON, EntityType.STRAY, EntityType.BOGGED));
+                    if (!install(player, "subdermal_pressure_membrane", 1) || !install(player, "scarred_bone_graft", 1)) return "WAIT";
+                } else if (ROUTE == Route.ARCANE) {
+                    if (gatherRoute(player, lapisBlocks(), LAPIS_DROPS, 8) != null) return "WAIT";
+                    if (!install(player, "arcane_mantle", 1)) return "WAIT";
+                } else if (!install(player, "reinforced_arm", 2) || !install(player, "ironhide_plating", 1)) return "WAIT";
             }
             case 19 -> {
-                require(own(player).size() == 3, "开荒先完成两件强化手臂和铁皮镀装，建核前再补防御");
+                if (ROUTE == Route.MECHANICAL) {
+                    require(own(player).size() == 3, "开荒先完成两件强化手臂和铁皮镀装，建核前再补防御");
+                } else {
+                    if (!install(player, "reinforced_arm", 2) || !install(player, "ironhide_plating", 1)) return "WAIT";
+                    if (ROUTE == Route.FLESH) require(own(player).size() == 5,
+                            "血肉首件改造（皮下压觉膜、疤骨移植）与两件强化臂、铁皮镀装生存底座均为实际付款");
+                    else require(own(player).size() == 4, "魔法首件改造（法衣）与两件强化臂、铁皮镀装生存底座均为实际付款");
+                }
+                if (ROUTE != Route.MECHANICAL) AutoShotSupport.check(PREFIX, "natural_first_build", true,
+                        "首件改造全部由自然材料实际付款：" + own(player).stream().map(mod -> mod.getTemplateId().getPath()).toList());
             }
             case 20 -> { if (!weaponsReady(player)) return "WAIT"; }
-            case 21 -> { if (!tool(player, "arsenalgraft:rift_mechanical_altar")) return "WAIT"; }
+            case 21 -> {
+                if (!tool(player, "arsenalgraft:rift_mechanical_altar")) return "WAIT";
+                if (ROUTE == Route.ARCANE) {
+                    if (gatherRoute(player, lapisBlocks(), LAPIS_DROPS, 40) != null) return "WAIT";
+                    if (gatherRoute(player, amethystBlocks(), AMETHYST_DROPS, 16) != null) return "WAIT";
+                    AutoShotSupport.check(PREFIX, "natural_arcane_ore_stock", true,
+                            "S1 前自然采矿备料：青金石 " + available(player, "lapis_lazuli") + "，紫水晶 " + available(player, "amethyst_shard")
+                                    + "；供首件法衣与首胜回投天坠术式，全部来自实际开采");
+                }
+            }
             case 22 -> {
-                if (own(player).stream().noneMatch(mod -> mod.getTemplateId().equals(id("arsenalgraft:scarred_bone_graft")))) {
+                if (ROUTE != Route.ARCANE && own(player).stream().noneMatch(mod -> mod.getTemplateId().equals(id("arsenalgraft:scarred_bone_graft")))) {
                     if (available(player, "bone") < 8) return huntDrops(player, Set.of(Items.BONE), Set.of(EntityType.SKELETON, EntityType.STRAY, EntityType.BOGGED));
                     if (available(player, "rotten_flesh") < 4) return huntDrops(player, Set.of(Items.ROTTEN_FLESH), Set.of(EntityType.ZOMBIE, EntityType.HUSK, EntityType.DROWNED));
                     if (!craft(player, "arsenalgraft:graft", "arsenalgraft:graft", 2) || !install(player, "scarred_bone_graft", 1)) return "WAIT";
@@ -316,6 +386,8 @@ public final class ConquestSurvivalAutoShot {
                 firstIron = available(player, "iron_ingot");
             }
             case 27 -> {
+                if (battle == null && ROUTE != Route.MECHANICAL
+                        && (player.getHealth() < player.getMaxHealth() * 0.9 || player.getFoodData().getFoodLevel() < 18)) return "WAIT";
                 battle = ConquestRuntime.battle(player.getUUID());
                 if (battle == null) { action("CHALLENGE", "", 0, 1); return "WAIT"; }
                 front = battle.fronts()[0]; prelude = battle.prelude();
@@ -330,12 +402,34 @@ public final class ConquestSurvivalAutoShot {
             }
             case 29 -> { if (!craft(player, "arsenalgraft:graft", "arsenalgraft:graft", 12)) return "WAIT"; }
             case 30 -> {
-                if (!install(player, "aether_phase_engine", 1) || !install(player, "thermal_boiler_core", 1)
+                if (ROUTE == Route.FLESH) {
+                    if (available(player, "bone") < 16) return huntDrops(player, Set.of(Items.BONE),
+                            Set.of(EntityType.SKELETON, EntityType.STRAY, EntityType.BOGGED));
+                    if (available(player, "feather") < 16) return huntDrops(player, Set.of(Items.FEATHER),
+                            Set.of(EntityType.CHICKEN));
+                    if (!install(player, "inertial_control", 1) || !install(player, "mechanical_arm", 1)) return "WAIT";
+                } else if (ROUTE == Route.ARCANE) {
+                    if (!install(player, "cataclysm_conduit", 1) || !install(player, "mechanical_arm", 1)) return "WAIT";
+                } else if (!install(player, "aether_phase_engine", 1) || !install(player, "thermal_boiler_core", 1)
                         || !install(player, "mechanical_arm", 1)) return "WAIT";
             }
             case 31 -> {
-                require(own(player).size() == 7 && ConquestSavedData.get(player.server).dimension(player.level().dimension().location()).stage() == 1,
-                        "三件机械开荒、疤骨防御和三件首胜动力链都来自实际付款；无需重复首胜");
+                if (ROUTE == Route.MECHANICAL) {
+                    require(own(player).size() == 7 && stage(player) == 1,
+                            "三件机械开荒、疤骨防御和三件首胜动力链都来自实际付款；无需重复首胜");
+                } else if (ROUTE == Route.FLESH) {
+                    require(own(player).size() == 7 && stage(player) == 1 && has(player, "inertial_control")
+                                    && has(player, "mechanical_arm") && has(player, "subdermal_pressure_membrane")
+                                    && has(player, "scarred_bone_graft"),
+                            "血肉线：两件血肉首件改造、首胜回投的惯性控制、机械生存底座（强化臂×2、铁皮镀装、机械臂）均来自实际付款");
+                } else {
+                    require(own(player).size() == 6 && stage(player) == 1 && has(player, "arcane_mantle")
+                                    && has(player, "cataclysm_conduit") && has(player, "mechanical_arm"),
+                            "魔法线：法衣与首胜回投的天坠术式均来自实际付款，机械生存底座为强化臂×2＋铁皮镀装＋机械臂");
+                }
+                if (ROUTE != Route.MECHANICAL) AutoShotSupport.check(PREFIX, "natural_reinvest", true,
+                        "首胜回投后共 " + own(player).size() + " 件：" + own(player).stream().map(mod -> mod.getTemplateId().getPath()).toList()
+                                + "；可用铁锭 " + available(player, "iron_ingot") + "，芯片 " + available(player, "arsenalgraft:graft"));
             }
             default -> { return ConquestSurvivalProgression.advance(player, phase); }
         }
@@ -346,6 +440,91 @@ public final class ConquestSurvivalAutoShot {
         if (drops.stream().mapToLong(item -> ConquestCrafting.available(player, BuiltInRegistries.ITEM.getKey(item))).sum() >= count) return true;
         if (MINER.idle() && walk == null) walk = ConquestSurvivalPilot.gather(player, blocks, drops);
         return false;
+    }
+
+    /** 路线矿料巡找：先捡掉落、再扫当前 7×7 区块，都没有就开凿一段再扫；绝不抛「没有可到达的采集目标」。 */
+    static String gatherRoute(ServerPlayer player, Set<Block> blocks, Set<Item> drops, long count) {
+        if (drops.stream().mapToLong(item -> ConquestCrafting.available(player, BuiltInRegistries.ITEM.getKey(item))).sum() >= count) {
+            roamLegs = 0;
+            return null;
+        }
+        if (!MINER.idle() || walk != null) return "WAIT";
+        var plan = ConquestSurvivalPilot.pickUp(player, drops);
+        if (plan == null) plan = ConquestSurvivalPilot.find(player, blocks);
+        if (plan != null) { walk = plan; return "WAIT"; }
+        if (roamLegs >= ROUTE_ROAM_LEGS)
+            throw new IllegalStateException("路线矿料巡找 " + blocks + " 走满 " + ROUTE_ROAM_LEGS + " 段仍未找到；位置 " + player.blockPosition());
+        roamLegs++;
+        BlockPos from = player.blockPosition();
+        int shallower = from.getY();
+        int deeper = Math.max(-48, shallower - 6);
+        for (int attempt = 0; attempt < 4; attempt++) {
+            Direction side = ROAM[roamDirection++ & 3];
+            int x = from.getX() + side.getStepX() * 40, z = from.getZ() + side.getStepZ() * 40;
+            var steps = ConquestSurvivalPilot.path(player.serverLevel(), from, new BlockPos(x, deeper, z), true);
+            if (steps == null) steps = ConquestSurvivalPilot.path(player.serverLevel(), from, new BlockPos(x, shallower, z), true);
+            if (steps != null) {
+                ArsenalGraft.LOGGER.info("[{}] 路线矿料巡找第 {} 段 {} → {}", PREFIX, roamLegs, from, new BlockPos(x, deeper, z));
+                walk = new ConquestSurvivalPilot.Plan(steps, null);
+                return "WAIT";
+            }
+        }
+        return "WAIT";
+    }
+
+    private static Set<Block> lapisBlocks() {
+        if (lapisBlocks == null) lapisBlocks = Set.of(Blocks.LAPIS_ORE, Blocks.DEEPSLATE_LAPIS_ORE);
+        return lapisBlocks;
+    }
+
+    private static Set<Block> amethystBlocks() {
+        if (amethystBlocks == null) amethystBlocks = Set.of(Blocks.AMETHYST_BLOCK, Blocks.AMETHYST_CLUSTER,
+                Blocks.LARGE_AMETHYST_BUD, Blocks.MEDIUM_AMETHYST_BUD, Blocks.SMALL_AMETHYST_BUD);
+        return amethystBlocks;
+    }
+
+    private static boolean has(ServerPlayer player, String template) {
+        return own(player).stream().anyMatch(mod -> mod.getTemplateId().equals(id("arsenalgraft:" + template)));
+    }
+
+    private static int stage(ServerPlayer player) {
+        return ConquestSavedData.get(player.server).dimension(player.level().dimension().location()).stage();
+    }
+
+    private static String routeSummary() {
+        if (ROUTE == Route.FLESH) return "血肉路线：首件改造＝皮下压觉膜＋疤骨移植（骨／腐肉／蛛丝手采），"
+                + "机械生存底座＝强化臂×2＋铁皮镀装＋首胜回投的机械臂，首胜回投＝惯性控制（骨／羽毛手采＋首胜铁锭）；"
+                + "表皮／肌骨／细胞重建三件需要小麦（阶段 2 资源，S1 前只能耕种或村庄），本轮未纳入";
+        return "魔法路线：首件改造＝法衣（青金石 8＋铜锭 4，自然开采），机械生存底座＝强化臂×2＋铁皮镀装＋首胜回投的机械臂，"
+                + "首胜回投＝天坠术式（青金石 32＋铜锭 32＋紫水晶 16，晶洞自然开采）并在第二档镇守实际按键施放";
+    }
+
+    /** 魔法路线第二档镇守里选择已装的天坠／引力术式并对最近镇守单位实际按键施放。 */
+    static void castConduit(Minecraft mc) {
+        if (mc.player == null || mc.level == null || mc.screen != null) return;
+        var entry = ArcaneArts.entries(mc.player).stream()
+                .filter(value -> value.art().kind() == ArcaneArtComponent.Kind.CATACLYSM
+                        || value.art().kind() == ArcaneArtComponent.Kind.GRAVITY)
+                .findFirst().orElse(null);
+        if (entry == null) return;
+        if (!castSelection.equals(entry.key())) {
+            castSelection = entry.key();
+            PacketDistributor.sendToServer(new ArcaneCommandPacket(ArcaneCommandPacket.Action.SELECT, castSelection));
+            castAt = ticks + 6; return;
+        }
+        LivingEntity target = null;
+        for (var entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof LivingEntity living) || !living.isAlive() || !living.hasCustomName()
+                    || !mc.player.hasLineOfSight(living) || mc.player.distanceToSqr(living) > 40 * 40) continue;
+            String name = living.getCustomName().getString();
+            if (!name.startsWith("维度反抗") && !name.startsWith("反抗精英") && !name.startsWith("维度首领")) continue;
+            if (target == null || mc.player.distanceToSqr(living) < mc.player.distanceToSqr(target)) target = living;
+        }
+        if (target == null) return;
+        ConquestSurvivalPilot.look(mc, target.getBoundingBox().getCenter());
+        if (ticks < castAt || !entry.art().ready()) return;
+        mc.options.keyShift.setDown(false);
+        KeyMapping.click(ArsenalKeyBindings.CAST_VOID_ASPECT.getKey()); castAt = ticks + 20;
     }
 
     private static Set<Block> naturalLogs() {

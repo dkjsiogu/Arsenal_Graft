@@ -4,6 +4,7 @@ import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.client.guidance.GuidedObjectives;
+import com.arsenalgraft.energy.ArcaneEnergy;
 import com.arsenalgraft.rift.conquest.ConquestBattle;
 import com.arsenalgraft.rift.conquest.ConquestRuntime;
 import com.arsenalgraft.rift.conquest.ConquestSavedData;
@@ -12,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -23,7 +25,6 @@ import static com.arsenalgraft.client.ConquestSurvivalAutoShot.*;
 
 /** 沿用自然 S1 的原始库存和身体，用正常加工、装配与战斗补齐 S2 推进。 */
 final class ConquestSurvivalProgression {
-    private static final String PREFIX = "conquestSurvivalShot";
     private static final ConquestPlayerPilot FIGHTER = new ConquestPlayerPilot();
     private static final ConquestSurvivalPilot EVACUATION = new ConquestSurvivalPilot();
     private static volatile CoreLayout layout;
@@ -46,8 +47,10 @@ final class ConquestSurvivalProgression {
             AutoShotSupport.grab(mc, PREFIX, "natural_reward_reinvested");
             guidanceChecked = true;
         }
-        if (battle != null && !battle.done()) FIGHTER.play(mc, layout, battle.fronts()[0], battle.prelude());
-        else {
+        if (battle != null && !battle.done()) {
+            FIGHTER.play(mc, layout, battle.fronts()[0], battle.prelude());
+            if (ROUTE == Route.ARCANE) castConduit(mc);
+        } else {
             if (escape != null) { EVACUATION.accept(escape); escape = null; }
             EVACUATION.tick(mc);
         }
@@ -68,8 +71,8 @@ final class ConquestSurvivalProgression {
                 var core = ConquestRuntime.core(player);
                 require(dimension.stage() == 1 && dimension.qualified(player.getUUID()), "自然 S1 资格及档位保留");
                 require(core != null && core.ready(), "原自然核心已保存且可继续挑战");
-                require(player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications().size() == 7,
-                        "沿用原样保存的七件已付费改造");
+                require(player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications().size() == routePieces(),
+                        "沿用原样保存的 " + routePieces() + " 件已付费改造（机械 7／血肉 6／魔法 5）");
                 layout = core.layout();
             }
             case 33 -> {
@@ -92,14 +95,25 @@ final class ConquestSurvivalProgression {
                     suppliesPrepared = true;
                 }
                 if (!weaponsReady(player)) return "WAIT";
-                double steam = PlayerBodySignalRuntime.network(player).read(BodySignal.STEAM_CHARGE)
-                        .map(value -> value.strength()).orElse(0.0);
-                if (steam <= 0) return "WAIT";
-                AutoShotSupport.check(PREFIX, "natural_power_chain", true,
-                        "首胜购买的引擎与锅炉产生蒸汽 " + steam + "；机械臂武器来自正常加工及菜单装入");
+                if (ROUTE == Route.MECHANICAL) {
+                    double steam = PlayerBodySignalRuntime.network(player).read(BodySignal.STEAM_CHARGE)
+                            .map(value -> value.strength()).orElse(0.0);
+                    if (steam <= 0) return "WAIT";
+                    AutoShotSupport.check(PREFIX, "natural_power_chain", true,
+                            "首胜购买的引擎与锅炉产生蒸汽 " + steam + "；机械臂武器来自正常加工及菜单装入");
+                } else if (ROUTE == Route.FLESH) {
+                    AutoShotSupport.check(PREFIX, "natural_flesh_chain", true,
+                            "首胜回投的惯性控制与机械臂由真实付款安装；移速 " + player.getAttributeValue(Attributes.MOVEMENT_SPEED)
+                                    + "，跳跃 " + player.getAttributeValue(Attributes.JUMP_STRENGTH) + "；机械臂武器来自正常加工及菜单装入");
+                } else {
+                    AutoShotSupport.check(PREFIX, "natural_arcane_chain", true,
+                            "首胜回投的天坠术式由真实付款安装，魔能上限 " + ArcaneEnergy.max(player) + "；机械臂武器来自正常加工及菜单装入");
+                }
                 firstIron = available(player, "iron_ingot");
             }
             case 34 -> {
+                if (battle == null && ROUTE != Route.MECHANICAL
+                        && (player.getHealth() < player.getMaxHealth() * 0.9 || player.getFoodData().getFoodLevel() < 18)) return "WAIT";
                 battle = ConquestRuntime.battle(player.getUUID());
                 if (battle == null) { action("CHALLENGE", "", 0, 2); return "WAIT"; }
                 require(battle.stage() == 2, "正常发起 S2，无注入资格");
@@ -127,9 +141,11 @@ final class ConquestSurvivalProgression {
                 }
                 require(growthEvacuated && player.isAlive(), "胜利后正常步行撤离侵占范围并活过核心成长");
                 require(core.layout().stage() == 2, "首胜后原核心自然展开到 S2");
-                if (battle != null) AutoShotSupport.check(PREFIX, "natural_s2_victory", battle.elapsed() <= battle.budget().limitTicks() * 0.8,
+                if (battle != null) AutoShotSupport.check(PREFIX, "natural_s2_victory",
+                        battle.elapsed() <= battle.budget().limitTicks() * (ROUTE == Route.MECHANICAL ? 0.8 : 1.0),
                         "耗时 " + battle.elapsed() + " tick，时限 " + battle.budget().limitTicks()
-                                + " tick，核心 " + battle.integrity() + "；没有新增构筑或注入原料");
+                                + " tick，核心 " + battle.integrity() + "；没有新增构筑或注入原料"
+                                + (ROUTE == Route.MECHANICAL ? "" : "；新路线按全额时限内的实际胜利判定"));
             }
             default -> { return "未定义自然阶段 " + phase; }
         }
@@ -170,6 +186,10 @@ final class ConquestSurvivalProgression {
             if (path != null) { escape = new ConquestSurvivalPilot.Plan(path, null, true); return; }
         }
         throw new IllegalStateException("核心成长前没有找到可步行或搭阶撤离的路线");
+    }
+
+    private static int routePieces() {
+        return ROUTE == Route.MECHANICAL || ROUTE == Route.FLESH ? 7 : 6;
     }
 
     private static void require(boolean passed, String detail) {

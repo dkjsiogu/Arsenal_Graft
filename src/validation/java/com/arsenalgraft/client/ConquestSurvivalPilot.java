@@ -54,10 +54,8 @@ final class ConquestSurvivalPilot {
 
     void tick(Minecraft mc) {
         if (mc.player == null || mc.level == null) return;
-        if (plan == null) { ConquestPlayerPilot.release(mc); return; }
-        if (mc.screen != null) mc.setScreen(null);
-        if (!mc.mouseHandler.isMouseGrabbed()) mc.mouseHandler.grabMouse();
         if (mc.player.isUnderWater() && mc.player.getAirSupply() <= 100) resurfacing = true;
+        if (mc.screen != null) mc.setScreen(null);
         if (resurfacing) {
             ConquestPlayerPilot.release(mc); stalled = 0;
             // 在水面补满空气后才继续，避免在同一阈值附近反复浮沉并打断挖掘。
@@ -75,6 +73,8 @@ final class ConquestSurvivalPilot {
             }
             return;
         }
+        if (plan == null) { ConquestPlayerPilot.release(mc); return; }
+        if (!mc.mouseHandler.isMouseGrabbed()) mc.mouseHandler.grabMouse();
         if (lastPosition != null && mc.player.position().distanceToSqr(lastPosition) < 0.0001) stalled++;
         else stalled = 0;
         lastPosition = mc.player.position();
@@ -95,7 +95,7 @@ final class ConquestSurvivalPilot {
         while (step < plan.steps().size()) {
             BlockPos next = plan.steps().get(step);
             if (legOrigin == null) legOrigin = mc.player.blockPosition();
-            if (next.getY() > legOrigin.getY() + 1
+            if (next.getY() > legOrigin.getY() + 1 || next.getY() > mc.player.blockPosition().getY() + 1
                     || mc.player.isInWater() && next.getY() < mc.player.getY() - 2) {
                 plan = null; breaking = null; ConquestPlayerPilot.release(mc); return;
             }
@@ -177,8 +177,14 @@ final class ConquestSurvivalPilot {
         }
         if (best >= 0) select(mc, best);
         look(mc, Vec3.atCenterOf(pos));
+        // 斜下台阶时准星常先打到目标上方那格；打实际命中的方块才会推进，否则会原地挖不动。
+        BlockPos aim = pos;
+        var ray = mc.level.clip(new ClipContext(mc.player.getEyePosition(), Vec3.atCenterOf(pos),
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
+        if (ray.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && !ray.getBlockPos().equals(pos))
+            aim = ray.getBlockPos();
         mc.options.keyAttack.setDown(true);
-        breaking = pos.immutable();
+        breaking = aim.immutable();
         // 原版每 tick 按当前准星推进破坏；不要再用第二次 start/stop 重置同一方块的进度。
     }
 
@@ -267,6 +273,22 @@ final class ConquestSurvivalPilot {
     }
 
     static Plan gather(ServerPlayer player, Set<Block> blocks, Set<Item> drops) {
+        Plan picked = pickUp(player, drops);
+        if (picked != null) return picked;
+        List<BlockPos> targets = scan(player, blocks);
+        Plan plan = reach(player, targets);
+        if (plan != null) return plan;
+        throw new IllegalStateException("当前自然地形没有可到达的采集目标 " + blocks + "，候选 " + targets.size()
+                + "，位置 " + player.blockPosition());
+    }
+
+    /** 与 {@link #gather} 同一套地形扫描，但找不到可达目标时返回 null，供路线矿料巡找使用。 */
+    static Plan find(ServerPlayer player, Set<Block> blocks) {
+        return reach(player, scan(player, blocks));
+    }
+
+    /** 先走到附近已掉落的同类物品，再谈挖掘；掉落不存在时返回 null。 */
+    static Plan pickUp(ServerPlayer player, Set<Item> drops) {
         var level = player.serverLevel();
         var loose = level.getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(8),
                 item -> drops.contains(item.getItem().getItem()));
@@ -275,6 +297,11 @@ final class ConquestSurvivalPilot {
             var walk = path(level, player.blockPosition(), item.blockPosition(), false);
             if (walk != null) return new Plan(walk, null);
         }
+        return null;
+    }
+
+    private static List<BlockPos> scan(ServerPlayer player, Set<Block> blocks) {
+        var level = player.serverLevel();
         List<BlockPos> targets = new ArrayList<>();
         int cx = player.chunkPosition().x, cz = player.chunkPosition().z;
         for (int x = cx - 3; x <= cx + 3; x++) for (int z = cz - 3; z <= cz + 3; z++) {
@@ -291,12 +318,16 @@ final class ConquestSurvivalPilot {
             }
         }
         targets.sort(Comparator.comparingDouble(pos -> pos.distSqr(player.blockPosition())));
+        return targets;
+    }
+
+    private static Plan reach(ServerPlayer player, List<BlockPos> targets) {
+        var level = player.serverLevel();
         for (BlockPos target : targets.stream().limit(48).toList()) {
             var walk = path(level, player.blockPosition(), target, true);
             if (walk != null) return new Plan(walk, target);
         }
-        throw new IllegalStateException("当前自然地形没有可到达的采集目标 " + blocks + "，候选 " + targets.size()
-                + "，位置 " + player.blockPosition());
+        return null;
     }
 
     /** 搜索普通台阶和水中升降；必要时先挖脚部和头部方块，不生成道路或传送。 */
@@ -396,7 +427,7 @@ final class ConquestSurvivalPilot {
                     if (!state.getFluidState().isEmpty() && !state.getFluidState().is(FluidTags.WATER)
                             || state.is(Blocks.BEDROCK) || state.hasBlockEntity()
                             || state.getDestroySpeed(level, body) < 0) { clear = false; break; }
-                    if (state.getFluidState().is(FluidTags.WATER)) weight += 8;
+                    if (state.getFluidState().is(FluidTags.WATER)) weight += 64;
                     if (!state.getCollisionShape(level, body).isEmpty()) weight += state.getDestroySpeed(level, body) * 3 + 20;
                 }
                 if (!clear) continue;
