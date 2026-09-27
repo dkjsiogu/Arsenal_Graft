@@ -16,6 +16,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -42,6 +44,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -69,6 +72,9 @@ public final class ConquestSurvivalAutoShot {
     private static volatile UUID configure;
     private static long firstIron;
     private static float worstHealth = 1;
+    private static Set<Block> logBlocks;
+    private static Set<Item> logDrops, plankDrops;
+    private static int lastPlayerTick = -1, playerStall;
 
     private ConquestSurvivalAutoShot() {}
 
@@ -98,6 +104,13 @@ public final class ConquestSurvivalAutoShot {
                 }
                 return;
             }
+            if (mc.isPaused()) { mc.options.pauseOnLostFocus = false; mc.setScreen(null); }
+            if (mc.player.tickCount == lastPlayerTick) playerStall++;
+            else { playerStall = 0; lastPlayerTick = mc.player.tickCount; }
+            if (playerStall == 60 || playerStall == 200) ArsenalGraft.LOGGER.warn("[{}] 客户端玩家 {} tick 未推进：paused={} screen={} usingItem={} 位置 {} 准星 {}",
+                    PREFIX, playerStall, mc.isPaused(), mc.screen, mc.player.isUsingItem(), mc.player.blockPosition(), mc.hitResult);
+            if (playerStall > 400) throw new IllegalStateException("客户端玩家停摆 " + playerStall + " tick，paused=" + mc.isPaused()
+                    + "，screen=" + mc.screen + "，usingItem=" + mc.player.isUsingItem() + "，位置 " + mc.player.blockPosition());
             if (mc.getOverlay() != null || mc.screen instanceof net.minecraft.client.gui.screens.ReceivingLevelScreen
                     || !mc.level.hasChunkAt(mc.player.blockPosition())) return;
             if (readyFrames++ < 20) return;
@@ -175,13 +188,20 @@ public final class ConquestSurvivalAutoShot {
                     mc.options.pauseOnLostFocus = false; mc.options.broadcastOptions(); AutoShotSupport.configureGuiScale(mc);
                 });
             }
-            case 1 -> { if (!gather(player, 8, Set.of(Blocks.OAK_LOG, Blocks.BIRCH_LOG), Set.of(Items.OAK_LOG, Items.BIRCH_LOG))) return "WAIT"; }
+            case 1 -> { if (!gather(player, 8, naturalLogs(), naturalLogDrops())) return "WAIT"; }
             case 2 -> {
-                for (String wood : List.of("oak", "birch")) {
-                    long logs = available(player, wood + "_log");
-                    if (logs > 0) { action("CRAFT", "minecraft:" + wood + "_planks", logs); return "WAIT"; }
+                for (Item plank : naturalPlankDrops()) {
+                    var recipe = ConquestCrafting.recipe(BuiltInRegistries.ITEM.getKey(plank));
+                    if (recipe == null) continue;
+                    long batches = Long.MAX_VALUE;
+                    for (var ingredient : recipe.ingredients())
+                        batches = Math.min(batches, ingredient.options().stream().distinct()
+                                .mapToLong(option -> available(player, option.toString())).sum() / ingredient.count());
+                    if (batches < 1) continue;
+                    action("CRAFT", recipe.id().toString(), batches); return "WAIT";
                 }
-                require(available(player, "oak_planks") + available(player, "birch_planks") >= 32, "木材加工正常扣料");
+                require(naturalPlankDrops().stream().mapToLong(plank ->
+                        available(player, BuiltInRegistries.ITEM.getKey(plank).toString())).sum() >= 32, "木材加工正常扣料");
             }
             case 3 -> { if (!craft(player, "stick", "stick", 16)) return "WAIT"; }
             case 4 -> { if (!tool(player, "wooden_pickaxe")) return "WAIT"; }
@@ -326,6 +346,36 @@ public final class ConquestSurvivalAutoShot {
         if (drops.stream().mapToLong(item -> ConquestCrafting.available(player, BuiltInRegistries.ITEM.getKey(item))).sum() >= count) return true;
         if (MINER.idle() && walk == null) walk = ConquestSurvivalPilot.gather(player, blocks, drops);
         return false;
+    }
+
+    private static Set<Block> naturalLogs() {
+        if (logBlocks == null) logBlocks = tagBlocks(BlockTags.LOGS);
+        return logBlocks;
+    }
+
+    private static Set<Item> naturalLogDrops() {
+        if (logDrops == null) logDrops = tagDrops(BlockTags.LOGS);
+        return logDrops;
+    }
+
+    private static Set<Item> naturalPlankDrops() {
+        if (plankDrops == null) plankDrops = tagDrops(BlockTags.PLANKS);
+        return plankDrops;
+    }
+
+    private static Set<Block> tagBlocks(TagKey<Block> tag) {
+        Set<Block> result = new LinkedHashSet<>();
+        BuiltInRegistries.BLOCK.getTag(tag).ifPresent(holders -> holders.forEach(holder -> result.add(holder.value())));
+        return Set.copyOf(result);
+    }
+
+    private static Set<Item> tagDrops(TagKey<Block> tag) {
+        Set<Item> result = new LinkedHashSet<>();
+        for (Block block : tagBlocks(tag)) {
+            Item item = block.asItem();
+            if (item != Items.AIR) result.add(item);
+        }
+        return Set.copyOf(result);
     }
 
     private static List<BlockPos> requirePath(ServerPlayer player, BlockPos target) {

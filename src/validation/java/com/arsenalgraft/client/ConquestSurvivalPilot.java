@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.InteractionHand;
@@ -38,6 +39,8 @@ final class ConquestSurvivalPilot {
     private Vec3 lastPosition;
     private Vec3 lastProgressPosition;
     private BlockPos breaking;
+    private BlockPos lastBreaking;
+    private int breakingTicks;
     private BlockPos legOrigin;
     private boolean resurfacing;
     private int repathAttempts;
@@ -56,10 +59,20 @@ final class ConquestSurvivalPilot {
         if (!mc.mouseHandler.isMouseGrabbed()) mc.mouseHandler.grabMouse();
         if (mc.player.isUnderWater() && mc.player.getAirSupply() <= 100) resurfacing = true;
         if (resurfacing) {
-            ConquestPlayerPilot.release(mc); stalled = 0; breaking = null;
+            ConquestPlayerPilot.release(mc); stalled = 0;
             // 在水面补满空气后才继续，避免在同一阈值附近反复浮沉并打断挖掘。
-            if (mc.player.getAirSupply() >= 280) { resurfacing = false; plan = null; }
-            else mc.options.keyJump.setDown(true);
+            if (mc.player.getAirSupply() >= 280) { resurfacing = false; plan = null; breaking = null; }
+            else {
+                BlockPos head = mc.player.blockPosition().above(2);
+                if (mc.level.getBlockState(head).getCollisionShape(mc.level, head).isEmpty()
+                        || mc.level.getFluidState(head).is(FluidTags.WATER)) {
+                    breaking = null;
+                } else {
+                    mine(mc, head);
+                    mc.options.keyShift.setDown(false);
+                }
+                mc.options.keyJump.setDown(true);
+            }
             return;
         }
         if (lastPosition != null && mc.player.position().distanceToSqr(lastPosition) < 0.0001) stalled++;
@@ -73,10 +86,16 @@ final class ConquestSurvivalPilot {
         }
         if (stalled > (mc.player.isInWater() && mc.options.keyAttack.isDown() ? 800 : 200))
             throw new IllegalStateException("开荒寻路停滞：" + describe(mc));
+        if (breaking != null && breaking.equals(lastBreaking) && !mc.level.getBlockState(breaking).isAir()) breakingTicks++;
+        else { lastBreaking = breaking == null ? null : breaking.immutable(); breakingTicks = 0; }
+        if (breakingTicks > 400 && repathAttempts++ < 3) {
+            plan = null; breaking = null; breakingTicks = 0; ConquestPlayerPilot.release(mc); return;
+        }
+        if (breakingTicks > 800) throw new IllegalStateException("同一方块久挖不破：" + describe(mc));
         while (step < plan.steps().size()) {
             BlockPos next = plan.steps().get(step);
             if (legOrigin == null) legOrigin = mc.player.blockPosition();
-            if (next.getY() > mc.player.getBlockY() + 1
+            if (next.getY() > legOrigin.getY() + 1
                     || mc.player.isInWater() && next.getY() < mc.player.getY() - 2) {
                 plan = null; breaking = null; ConquestPlayerPilot.release(mc); return;
             }
@@ -101,7 +120,7 @@ final class ConquestSurvivalPilot {
                 }
             }
             // 先挖出脚部与头部净空，否则上层岩石会挡住补台阶时对下方支撑面的射线。
-            if (!mc.level.getBlockState(next.below()).isFaceSturdy(mc.level, next.below(), Direction.UP)
+            if (!canStandOn(mc.level, next.below())
                     && !mc.level.getFluidState(next).is(FluidTags.WATER)) {
                 if (plan.scaffolding()) {
                     if (placeSupport(mc, next.below())) { scaffoldFailures = 0; return; }
@@ -285,6 +304,11 @@ final class ConquestSurvivalPilot {
         return path(level, start, target, mining, false);
     }
 
+    private static boolean canStandOn(Level level, BlockPos pos) {
+        var state = level.getBlockState(pos);
+        return state.isFaceSturdy(level, pos, Direction.UP) || state.is(BlockTags.LEAVES);
+    }
+
     static Plan surfaceExit(ServerPlayer player) {
         Level level = player.level();
         List<BlockPos> best = null;
@@ -349,7 +373,7 @@ final class ConquestSurvivalPilot {
                         || Math.abs(next.getZ() - start.getZ()) > 64 || Math.abs(next.getY() - start.getY()) > 56
                         || !level.hasChunkAt(next)) continue;
                 double weight = 1 + Math.abs(dy) * 0.2;
-                if (!level.getBlockState(next.below()).isFaceSturdy(level, next.below(), Direction.UP)
+                if (!canStandOn(level, next.below())
                         && !level.getFluidState(next).is(FluidTags.WATER)) {
                     if (!scaffolding || !level.getBlockState(next.below()).canBeReplaced()) continue;
                     // 水面上方不能悬空站立；搭阶也不能在未跳起时把方块放进自身脚下。
