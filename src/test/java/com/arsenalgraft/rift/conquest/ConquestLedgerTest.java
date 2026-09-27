@@ -138,6 +138,51 @@ class ConquestLedgerTest {
         assertEquals(common.delivered(), restoredPool.delivered(), "已交付量持久化");
         assertEquals(common.conserved(), restoredPool.conserved(), "重载后恒等式仍然成立");
 
+        // R3 抽取通道：单一世界绑定、显式上限、本窗额度、切换先结算与幂等。
+        var channelId = ResourceLocation.parse("arsenalgraft:realm/" + UUID.randomUUID());
+        var channelDim = data.dimension(channelId);
+        channelDim.bindSource(OVERWORLD, ConquestDimensions.get(OVERWORLD));
+        for (int stage = 1; stage <= 3; stage++) assertTrue(data.victory(channelId, stage, List.of(A)));
+        var channelPool = channelDim.reserve().pool(ConquestCatalog.Category.COMMON);
+        assertEquals(0, data.pull(channelId, A, IRON, 64), "未绑定抽取通道时拒绝抽取");
+        assertEquals("unbound", data.channelState(A).refusal(), "未绑定理由可读");
+        assertTrue(data.bindChannel(A, channelId), "抽取通道绑定到该世界");
+        long channelAccount = data.account(A).count(IRON);
+        assertEquals(ConquestSavedData.EXTRACT_LIMIT, data.pull(channelId, A, IRON, ConquestSavedData.EXTRACT_LIMIT),
+                "上限内一次抽取按请求量交付");
+        assertEquals(channelAccount + ConquestSavedData.EXTRACT_LIMIT, data.account(A).count(IRON), "交付进入账户");
+        long channelDelivered = channelPool.delivered();
+        long channelHeld = data.account(A).count(IRON);
+        assertEquals(0, data.pull(channelId, A, IRON, ConquestSavedData.EXTRACT_LIMIT + 1), "超上限整单拒绝");
+        assertEquals(channelDelivered, channelPool.delivered(), "超上限不发一部分");
+        assertEquals(channelHeld, data.account(A).count(IRON), "超上限不动账户");
+        assertEquals("over_limit", data.channelState(A).refusal(), "超上限理由可读");
+        assertTrue(data.pull(channelId, A, IRON, 64) > 0, "同世界上限内仍可交付");
+        for (int i = 0; i < 8 && data.channelState(A).used() < ConquestSavedData.EXTRACT_WINDOW_QUOTA; i++) {
+            data.pull(channelId, A, IRON, Math.min(ConquestSavedData.EXTRACT_WINDOW_QUOTA - data.channelState(A).used(),
+                    ConquestSavedData.EXTRACT_LIMIT));
+        }
+        assertEquals(ConquestSavedData.EXTRACT_WINDOW_QUOTA, data.channelState(A).used(), "本窗额度用满");
+        assertEquals(0, data.pull(channelId, A, IRON, 64), "超本窗额度拒绝");
+        assertEquals("quota", data.channelState(A).refusal(), "超额理由可读");
+        long beforeSwitch = channelPool.delivered();
+        for (int i = 0; i < 100; i++) data.tick(Set.of(A));
+        var otherId = ResourceLocation.parse("arsenalgraft:realm/" + UUID.randomUUID());
+        data.dimension(otherId).bindSource(OVERWORLD, ConquestDimensions.get(OVERWORLD));
+        assertTrue(data.victory(otherId, 1, List.of(A)));
+        assertTrue(data.bindChannel(A, otherId), "改绑抽取通道到另一座世界");
+        assertEquals(data.clock(), channelDim.lastSettlement(), "改绑前先结清旧世界未结算分段");
+        assertTrue(channelPool.delivered() > beforeSwitch, "旧世界分段真的交付，不被吞");
+        long afterSwitch = channelPool.delivered();
+        data.bindChannel(A, otherId);
+        data.settle(channelDim);
+        assertEquals(afterSwitch, channelPool.delivered(), "重复改绑与重复结算不再发奖");
+        assertEquals(otherId, data.channel(A), "通道已指向新世界");
+        assertEquals(channelPool.initial(), channelPool.conserved(), "抽取通道操作后恒等式成立");
+        var channelReload = ConquestSavedData.load(data.save(new CompoundTag(), null), null);
+        assertEquals(otherId, channelReload.channel(A), "抽取通道绑定随存档往返");
+        assertTrue(channelReload.channelState(A).delivered() > 0, "最近交付量随存档往返");
+
         // 4.4 幻化成果凝结与一次性替代献祭：原维度不受影响，订单凭据可重放。
         var realmId = ResourceLocation.parse("arsenalgraft:realm/" + UUID.randomUUID());
         data.dimension(realmId).bindSource(OVERWORLD, ConquestDimensions.get(OVERWORLD));
@@ -243,10 +288,25 @@ class ConquestLedgerTest {
     void noPlayersMeansNoProductionClock() {
         ConquestSavedData data = new ConquestSavedData();
         data.victory(OVERWORLD, 1, List.of(A));
+        var pool = data.dimension(OVERWORLD).reserve().pool(ConquestCatalog.Category.COMMON);
+        long delivered = pool.delivered();
         for (int i = 0; i < 1200; i++) data.tick(Set.of());
         data.settleAll();
         assertEquals(0, data.clock());
         assertEquals(640, data.account(A).count(IRON));
+        assertEquals(1, data.offlineWindows(), "无人在线的窗口记入账本");
+        assertEquals(1200, data.offlineTicks(), "暂停刻数记入账本");
+        assertTrue(data.offlineOpen(), "窗口仍在进行中");
+        assertEquals(delivered, pool.delivered(), "离线窗口内储量零差异");
+        assertEquals(0, data.closeOfflineWindow(), "停机前没有未结算分段时边界零交付");
+        assertEquals(0, data.closeOfflineWindow(), "同一窗口重复结清不再发奖（幂等）");
+        assertEquals(pool.initial(), pool.conserved(), "离线窗口后恒等式成立");
+        data.tick(Set.of(A));
+        assertEquals(1, data.clock(), "恢复后从冻结处只走一刻，不补算停机期间");
+        assertFalse(data.offlineOpen(), "恢复即视为窗口结束");
+        var offlineReload = ConquestSavedData.load(data.save(new CompoundTag(), null), null);
+        assertEquals(1, offlineReload.offlineWindows(), "离线窗口记账随存档往返");
+        assertEquals(1200, offlineReload.offlineTicks(), "暂停刻数随存档往返");
     }
 
     @Test

@@ -19,10 +19,12 @@ import java.util.Map;
 public final class WorldReserve {
     /**
      * 每个池的初始储量 = 该池最高档（S6）有效速率（八分之一份/分钟）× 本常数 ÷ 8，
-     * 即相当于最高档约 8 小时的产出。按最高档取尺寸是为了不软锁：按首档取尺寸会让
-     * 高阶世界在几秒内耗尽。可调常量：调小更快见到耗尽压力。
+     * 即最高档满份额满产权下恰好 {@code 本常数} 分钟取空。取值依据见仓库的《有限储量调优》记录：
+     * 九次终局献祭各需完整 S6 产能 128 分钟，共 1152 分钟，384 = 1152 ÷ 3，让一份世界的储量
+     * 正好承担终局账单的三分之一，开拓新世界仍是资源出路，同时低档世界（S4 约 17 天、S3 约 137 天）
+     * 不会在拿到造界能力前被误抽空。按最高档取尺寸是为了不软锁：按首档取尺寸会让高阶世界在几秒内耗尽。
      */
-    public static final long MINUTES_AT_FIRST_RATE = 480L;
+    public static final long MINUTES_AT_FIRST_RATE = 384L;
 
     /** 单个池的有限储量。 */
     public static final class Pool {

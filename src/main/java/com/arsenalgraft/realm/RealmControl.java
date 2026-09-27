@@ -3,9 +3,13 @@ package com.arsenalgraft.realm;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.network.ConquestActionPacket;
 import com.arsenalgraft.network.RealmStatePacket;
+import com.arsenalgraft.rift.conquest.ConquestCatalog;
 import com.arsenalgraft.rift.conquest.ConquestDimensions;
 import com.arsenalgraft.rift.conquest.ConquestRuntime;
 import com.arsenalgraft.rift.conquest.ConquestSavedData;
+import com.arsenalgraft.rift.conquest.DimensionConquest;
+import com.arsenalgraft.rift.conquest.WorldReserve;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -82,6 +86,8 @@ public final class RealmControl {
                 case REALM_CONDENSE_APPROVE -> { RealmCondensation.approve(player, selected, packet.value() == 1); yield true; }
                 case REALM_CONDENSE_ARM -> { RealmCondensation.arm(player, selected, packet.value() == 1); yield true; }
                 case REALM_CONDENSE_COMMIT -> condense(player, selected);
+                case REALM_CHANNEL_BIND -> bindChannel(player, selected);
+                case REALM_EXTRACT -> extract(player, selected, packet);
                 default -> false;
             };
             if (!success) RealmFeedback.send(player, "realm.arsenalgraft.action_failed");
@@ -113,6 +119,46 @@ public final class RealmControl {
         if (outcome.ok()) RealmControl.message(player, "condense.done", outcome.detail());
         else RealmControl.message(player, "condense." + outcome.key(), outcome.detail());
         return outcome.ok();
+    }
+
+    /** 切换抽取通道：先结清旧世界尚未结算的时间分段，再改绑到这个世界。 */
+    private boolean bindChannel(ServerPlayer player, RealmRecord record) {
+        if (record == null) { message(player, "channel.no_world"); return true; }
+        ConquestSavedData data = ConquestSavedData.get(server);
+        boolean bound = data.bindChannel(player.getUUID(), record.dimension());
+        if (bound) message(player, "channel.bound", worldName(record),
+                data.channelState(player.getUUID()).quotaRemaining());
+        else message(player, "channel.refused");
+        return true;
+    }
+
+    /** 一次主动抽取：上限、窗口额度与世界身份都由账本判定，被拒时给出可读理由。 */
+    private boolean extract(ServerPlayer player, RealmRecord record, ConquestActionPacket packet) {
+        ResourceLocation resource = ResourceLocation.tryParse(packet.key());
+        ConquestSavedData data = ConquestSavedData.get(server);
+        if (record == null || resource == null) { message(player, "extract.unbound", ""); return true; }
+        long granted = data.pull(record.dimension(), player.getUUID(), resource, packet.amount());
+        ConquestSavedData.Channel state = data.channelState(player.getUUID());
+        if (granted > 0L) message(player, "extract.done", granted, material(resource), state.quotaRemaining());
+        else message(player, "extract." + refusal(state.refusal()), state.detail());
+        return true;
+    }
+
+    private static String refusal(String reason) {
+        return switch (reason) {
+            case "over_limit", "quota", "unbound", "condensed", "unknown", "empty", "site", "share" -> reason;
+            default -> "failed";
+        };
+    }
+
+    private static Component worldName(RealmRecord record) {
+        return Component.translatable(record.conquestProfile().getString("Name"));
+    }
+
+    private static Component material(ResourceLocation resource) {
+        var item = BuiltInRegistries.ITEM.get(resource);
+        return item == net.minecraft.world.item.Items.AIR
+                ? Component.literal(resource.toString()) : Component.translatable(item.getDescriptionId());
     }
 
     public void clear(UUID player) {
@@ -169,10 +215,19 @@ public final class RealmControl {
         state.put("Gate", runtime.gates().snapshot(player.getUUID()));
         state.putBoolean("Returning", runtime.returns().pending(player.getUUID()));
         state.putBoolean("RecoveryPending", runtime.fabrication().recoveryPending());
+        CompoundTag offline = new CompoundTag();
+        offline.putLong("Ticks", data.offlineTicks());
+        offline.putLong("Windows", data.offlineWindows());
+        offline.putBoolean("Open", data.offlineOpen());
+        state.put("Offline", offline);
         if (current != null) state.put("Current", world(player, current));
         if (query.view().equals("shaping")) state.put("Shaping", runtime.shaping().snapshot(player, query.page(), query.size()));
         RealmRecord selected = worlds.get(query.selected());
-        if (selected != null && selected.mayVisit(player.getUUID())) state.put("Selected", world(player, selected));
+        if (selected != null && selected.mayVisit(player.getUUID())) {
+            CompoundTag row = world(player, selected);
+            row.put("Extract", extractState(player, selected));
+            state.put("Selected", row);
+        }
         if (query.view().equals("condense") && selected != null && selected.mayVisit(player.getUUID()))
             state.put("Condense", RealmCondensation.snapshot(player, selected));
         ListTag entries = new ListTag();
@@ -218,8 +273,86 @@ public final class RealmControl {
         row.putBoolean("Discovered", data.realmCreations().discovered().contains(profile.source()));
         row.putBoolean("CanResearch", !learned && row.getBoolean("Discovered") && data.account(player.getUUID()).canPay(RealmFabrication.RESEARCH_COST));
         row.putBoolean("CanCreate", home && learned && profile.manifestation() && data.account(player.getUUID()).canPay(profile.seedCost()));
-        row.put("Costs", costs(player, profile.seedCost())); return row;
+        row.put("Costs", costs(player, profile.seedCost()));
+        CompoundTag reserve = sourceReserve(player, profile.source());
+        if (reserve != null) row.put("Reserve", reserve);
+        return row;
     }
+
+    /** 来源行上的储量：玩家自己在这个来源下的一座世界（优先抽取通道绑定的那一座）。 */
+    private CompoundTag sourceReserve(ServerPlayer player, ResourceLocation source) {
+        ConquestSavedData data = ConquestSavedData.get(server);
+        ResourceLocation channel = data.channel(player.getUUID());
+        ResourceLocation found = null;
+        for (RealmRecord record : RealmSavedData.get(server).worlds()) {
+            if (!record.source().equals(source) || !record.owner().equals(player.getUUID())) continue;
+            if (record.dimension().equals(channel)) { found = record.dimension(); break; }
+            if (found == null) found = record.dimension();
+        }
+        DimensionConquest dimension = found == null ? null : data.known(found);
+        return dimension == null ? null : reserve(dimension);
+    }
+
+    /** 世界行上的储量读数：剩余／已交付／永久失效（各原料池合计，明细见抽取界面）。 */
+    private CompoundTag reserve(DimensionConquest dimension) {
+        CompoundTag tag = new CompoundTag();
+        long remaining = 0L, delivered = 0L, voided = 0L;
+        ListTag pools = new ListTag();
+        for (Map.Entry<String, WorldReserve.Pool> entry : dimension.reserve().pools().entrySet()) {
+            WorldReserve.Pool pool = entry.getValue();
+            remaining = Math.addExact(remaining, pool.remaining());
+            delivered = Math.addExact(delivered, pool.delivered());
+            voided = Math.addExact(voided, pool.voided());
+            CompoundTag poolTag = new CompoundTag();
+            poolTag.putString("Pool", entry.getKey());
+            poolTag.putLong("Initial", pool.initial());
+            poolTag.putLong("Remaining", pool.remaining());
+            poolTag.putLong("Delivered", pool.delivered());
+            poolTag.putLong("Voided", pool.voided());
+            pools.add(poolTag);
+        }
+        tag.putBoolean("Registered", !pools.isEmpty());
+        tag.putLong("Remaining", remaining);
+        tag.putLong("Delivered", delivered);
+        tag.putLong("Voided", voided);
+        tag.put("Pools", pools);
+        return tag;
+    }
+
+    /** 选中世界的抽取通道读数：显式上限、本窗额度、最近交付与拒绝理由。 */
+    private CompoundTag extractState(ServerPlayer player, RealmRecord record) {
+        ConquestSavedData data = ConquestSavedData.get(server);
+        DimensionConquest dimension = data.known(record.dimension());
+        ConquestSavedData.Channel state = data.channelState(player.getUUID());
+        CompoundTag tag = new CompoundTag();
+        tag.putLong("Limit", ConquestSavedData.EXTRACT_LIMIT);
+        tag.putLong("Quota", ConquestSavedData.EXTRACT_WINDOW_QUOTA);
+        tag.putLong("Window", ConquestSavedData.EXTRACT_WINDOW_TICKS);
+        tag.putLong("Used", state.used());
+        tag.putLong("Left", state.quotaRemaining());
+        tag.putLong("Last", state.delivered());
+        tag.putString("Refusal", state.refusal());
+        tag.putString("Detail", state.detail());
+        tag.putBoolean("Bound", record.dimension().equals(state.world()));
+        tag.putBoolean("Own", dimension != null && dimension.heldUnits(player.getUUID()) > 0);
+        tag.putBoolean("Condensed", dimension != null && dimension.condensed());
+        ListTag resources = new ListTag();
+        if (dimension != null) {
+            java.util.LinkedHashSet<ResourceLocation> seen = new java.util.LinkedHashSet<>();
+            for (ConquestCatalog.Source source : dimension.sources()) {
+                if (!seen.add(source.resource())) continue;
+                WorldReserve.Pool pool = dimension.reserve().pools().get(source.category().name());
+                CompoundTag row = new CompoundTag();
+                row.putString("Resource", source.resource().toString());
+                row.putString("Category", source.category().name());
+                row.putLong("Remaining", pool == null ? 0L : pool.remaining());
+                resources.add(row);
+            }
+        }
+        tag.put("Resources", resources);
+        return tag;
+    }
+
     private CompoundTag world(ServerPlayer player, RealmRecord record) {
         CompoundTag row = new CompoundTag(); row.putUUID("Id", record.id()); row.putUUID("Owner", record.owner());
         row.putString("OwnerName", name(record.owner())); row.putString("Kind", record.kind().name());
@@ -232,6 +365,8 @@ public final class RealmControl {
         row.putInt("Stage", record.kind() == RealmRecord.Kind.HOME ? 0 : ConquestSavedData.get(server).dimension(record.dimension()).stage());
         row.putBoolean("Unit", ConquestSavedData.get(server).dimension(record.dimension()).units().containsValue(player.getUUID()));
         row.putBoolean("Condensed", ConquestSavedData.get(server).manifestations().condensed(record.dimension()));
+        DimensionConquest dimension = ConquestSavedData.get(server).known(record.dimension());
+        if (dimension != null) row.put("Reserve", reserve(dimension));
         return row;
     }
     private String name(UUID id) {

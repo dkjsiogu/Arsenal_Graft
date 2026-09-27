@@ -6,6 +6,7 @@ import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.client.gui.RealmCondenseScreen;
+import com.arsenalgraft.client.gui.RealmReserveScreen;
 import com.arsenalgraft.client.gui.RealmScreen;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import com.arsenalgraft.entity.BodyHostEntity;
@@ -25,6 +26,7 @@ import com.arsenalgraft.rift.conquest.ConquestCatalog;
 import com.arsenalgraft.rift.conquest.ConquestDimensions;
 import com.arsenalgraft.rift.conquest.ConquestRuntime;
 import com.arsenalgraft.rift.conquest.ConquestSavedData;
+import com.arsenalgraft.network.ConquestActionPacket;
 import com.arsenalgraft.rift.conquest.CoreClearance;
 import com.arsenalgraft.rift.conquest.CoreLayout;
 import com.arsenalgraft.rift.conquest.CoreRecord;
@@ -48,6 +50,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 import java.util.Set;
@@ -94,6 +97,11 @@ public final class ReserveAuditAutoShot {
     private static String ritualHostSnapshot = "";
     /** 托管实例的期望归属：凝结后逐件核对身份与数量用。 */
     private static final java.util.Map<UUID, UUID> ritualExpected = new java.util.LinkedHashMap<>();
+
+    // R3 抽取通道夹具：A 在世界改造界面里可选可点，B 只做「切换通道先结算」的对照世界。
+    private static UUID channelWorld;
+    private static ResourceLocation channelA, channelB;
+    private static long pullBaseline, usedBaseline;
 
     // 5.3 并发短阶梯：主机跑负载并采样，并发客机只连接在线（realmMultiplayerShot 的 idle 角色）。
     // 完整权限阶梯 + 四并发在 1100 秒内跑不完（four5 已实测），因此并发测量不重跑阶梯。
@@ -363,7 +371,76 @@ public final class ReserveAuditAutoShot {
                 }
                 case 52 -> { phase++; next = ticks + 40; }
                 case 53 -> pending = AutoShotSupport.runOnServer(mc, player -> ritualVerify(player));
-                case 54 -> {
+                // R3 抽取通道：账本侧上限／额度／切换先结算／离线窗口，再由界面真点击走一遍。
+                case 54 -> pending = AutoShotSupport.runOnServer(mc, player -> channelFixture(player));
+                case 55 -> pending = AutoShotSupport.runOnServer(mc, player -> extractCap(player));
+                case 56 -> pending = AutoShotSupport.runOnServer(mc, player -> channelSwitch(player));
+                case 57 -> pending = AutoShotSupport.runOnServer(mc, player -> offlineWindow(player));
+                case 58 -> { mc.setScreen(new RealmScreen(null)); phase++; next = ticks + 40; }
+                case 59 -> {
+                    AutoShotSupport.check(PREFIX, "reserve_ui_screen_open", mc.screen instanceof RealmScreen,
+                            "世界改造界面已打开");
+                    if (mc.screen instanceof RealmScreen screen && channelWorld != null) screen.select(channelWorld);
+                    phase++; next = ticks + 30;
+                }
+                case 60 -> {
+                    AutoShotSupport.grab(mc, PREFIX, "realm_reserve_entry");
+                    AutoShotSupport.check(PREFIX, "reserve_ui_entry_clicked",
+                            clickTranslatable(mc, "gui.arsenalgraft.realm.reserve"), "从世界改造界面真实点到抽取通道入口");
+                    phase++; next = ticks + 30;
+                }
+                case 61 -> {
+                    AutoShotSupport.check(PREFIX, "reserve_ui_panel_open", mc.screen instanceof RealmReserveScreen,
+                            "抽取通道界面已打开");
+                    AutoShotSupport.grab(mc, PREFIX, "realm_reserve_panel");
+                    AutoShotSupport.check(PREFIX, "reserve_ui_readings_visible",
+                            reserveState().getBoolean("Registered") && extractState().getLong("Limit") > 0L
+                                    && extractState().getLong("Quota") > 0L
+                                    && !extractState().getList("Resources", Tag.TAG_COMPOUND).isEmpty(),
+                            "界面显示剩余／已交付／永久失效、单次上限 " + extractState().getLong("Limit")
+                                    + " 份、本窗额度 " + extractState().getLong("Quota") + " 份");
+                    AutoShotSupport.check(PREFIX, "reserve_ui_pool_pager_visible",
+                            visibleTranslatable(mc, "gui.arsenalgraft.realm.reserve.pool_page"),
+                            "原料池多于一屏时出现翻页按钮");
+                    AutoShotSupport.check(PREFIX, "reserve_ui_pool_pager_clicked",
+                            clickTranslatable(mc, "gui.arsenalgraft.realm.reserve.pool_page"), "原料池翻页按钮真实可点");
+                    phase++; next = ticks + 20;
+                }
+                case 62 -> {
+                    AutoShotSupport.grab(mc, PREFIX, "realm_reserve_pools");
+                    AutoShotSupport.check(PREFIX, "reserve_ui_bind_clicked",
+                            clickTranslatable(mc, "gui.arsenalgraft.realm.reserve.bind"), "抽取通道绑定按钮真实可点");
+                    phase++; next = ticks + 30;
+                }
+                case 63 -> {
+                    AutoShotSupport.check(PREFIX, "reserve_ui_bound", extractState().getBoolean("Bound"),
+                            "界面显示抽取通道已绑定到这个世界");
+                    pullBaseline = extractState().getLong("Last");
+                    usedBaseline = extractState().getLong("Used");
+                    clickTranslatable(mc, "gui.arsenalgraft.realm.reserve.amount");
+                    AutoShotSupport.check(PREFIX, "reserve_ui_pull_clicked",
+                            clickTranslatable(mc, "gui.arsenalgraft.realm.reserve.pull"), "抽取按钮真实可点");
+                    phase++; next = ticks + 30;
+                }
+                case 64 -> {
+                    AutoShotSupport.grab(mc, PREFIX, "realm_reserve_delivered");
+                    long last = extractState().getLong("Last"), used = extractState().getLong("Used");
+                    AutoShotSupport.check(PREFIX, "reserve_ui_delivered",
+                            last > 0L && last != pullBaseline && (used == usedBaseline + last || used == last),
+                            "界面点出真实交付 " + last + " 份（本窗已用 " + usedBaseline + " → " + used + "）");
+                    PacketDistributor.sendToServer(new ConquestActionPacket(ConquestActionPacket.Action.REALM_EXTRACT, 0,
+                            channelWorld, IRON.toString(), ConquestSavedData.EXTRACT_LIMIT + 1L, UUID.randomUUID()));
+                    phase++; next = ticks + 40;
+                }
+                case 65 -> {
+                    AutoShotSupport.grab(mc, PREFIX, "realm_reserve_refusal");
+                    AutoShotSupport.check(PREFIX, "reserve_ui_over_limit_reason",
+                            "over_limit".equals(extractState().getString("Refusal"))
+                                    && !extractState().getString("Detail").isEmpty(),
+                            "超上限请求在界面上给出可读理由：" + extractState().getString("Detail"));
+                    pending = AutoShotSupport.runOnServer(mc, player -> extractOverLimitNoPayout(player));
+                }
+                case 66 -> {
                     AutoShotSupport.complete(mc, PREFIX,
                             "真实集成服务端账本：有限原料池守恒恒等式、首胜与扫荡同源扣除、"
                                     + "主动提取地点唯一结算、取空停机与存档往返；4.4 凝结为唯一成果、"
@@ -373,7 +450,11 @@ public final class ReserveAuditAutoShot {
                                     + "A1 凝结仪式：世界改造界面真实入口与二次确认、界域内有人／进行中订单／"
                                     + "非全体共有人同意／托管实例无法逐件核对四条负向真红，"
                                     + "撤离与关门户由仪式执行，宿主实例逐件返还并把收益绑定到具体实例，"
-                                    + "重复请求返回同一成果 ID。" + String.join(" ｜ ", PERFORMANCE));
+                                    + "重复请求返回同一成果 ID。"
+                                    + "A2 抽取通道：世界改造界面真实入口与真点击交付、剩余／已交付／永久失效随分页快照下发；"
+                                    + "单次上限与每模拟分钟额度在账本判定，超上限／超额度整单拒绝并给可读理由；"
+                                    + "换世界前先结清旧世界未结算分段且重复切换不重复发奖；"
+                                    + "无人在线时不推进时钟、窗口记入账本、边界只结清停机前分段一次（幂等）。" + String.join(" ｜ ", PERFORMANCE));
                     done = true; mc.stop();
                 }
                 default -> fail(mc, "未知阶段 " + phase);
@@ -1275,6 +1356,179 @@ public final class ReserveAuditAutoShot {
         return inbox == null ? 0 : inbox.size();
     }
 
+    /** R3 夹具：两座可抽取世界（A 进世界改造界面，B 只做切换通道的对照）。 */
+    private static String channelFixture(ServerPlayer player) {
+        ConquestSavedData data = ledger();
+        if (data == null) return "缺少服务端账本";
+        RealmRecord record = RealmRuntime.get(player.server).create(player.getUUID(), OVERWORLD, RealmRecord.Kind.MANIFESTATION);
+        channelWorld = record.id();
+        channelA = record.dimension();
+        channelB = ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "realm/reserve-channel-b");
+        for (ResourceLocation id : List.of(channelA, channelB)) {
+            DimensionConquest dimension = data.dimension(id);
+            dimension.bindSource(OVERWORLD, ConquestDimensions.get(OVERWORLD));
+            dimension.registerReserves();
+            for (int stage = 1; stage <= 3; stage++)
+                if (!data.victory(id, stage, List.of(player.getUUID()))) return "抽取通道世界登记失败 " + id + " S" + stage;
+        }
+        WorldReserve.Pool pool = data.dimension(channelA).reserve().pool(ConquestCatalog.Category.COMMON);
+        AutoShotSupport.check(PREFIX, "channel_fixture_ready",
+                pool.initial() > 0 && data.dimension(channelA).heldUnits(player.getUUID()) == 1
+                        && data.dimension(channelB).heldUnits(player.getUUID()) == 1,
+                "抽取通道夹具：COMMON 初始 " + pool.initial() + "，两座世界各一份产权份额");
+        return null;
+    }
+
+    /** 显式上限与窗口额度：上限内交付、超上限与超额度两条负向各自零发奖。 */
+    private static String extractCap(ServerPlayer player) {
+        UUID owner = player.getUUID();
+        ConquestSavedData data = ledger();
+        DimensionConquest dimension = data.known(channelA);
+        WorldReserve.Pool pool = dimension.reserve().pool(ConquestCatalog.Category.COMMON);
+        long deliveredBefore = pool.delivered();
+        AutoShotSupport.check(PREFIX, "extract_requires_channel",
+                data.pull(channelA, owner, IRON, 64L) == 0L && pool.delivered() == deliveredBefore
+                        && "unbound".equals(data.channelState(owner).refusal()),
+                "未绑定抽取通道时拒绝抽取：" + data.channelState(owner).detail());
+        AutoShotSupport.check(PREFIX, "channel_bind_first",
+                data.bindChannel(owner, channelA) && channelA.equals(data.channel(owner)),
+                "抽取通道先绑定到夹具世界");
+        long accountBefore = data.account(owner).count(IRON);
+        long granted = data.pull(channelA, owner, IRON, ConquestSavedData.EXTRACT_LIMIT);
+        AutoShotSupport.check(PREFIX, "extract_within_limit_delivers",
+                granted == ConquestSavedData.EXTRACT_LIMIT
+                        && data.account(owner).count(IRON) == accountBefore + granted,
+                "上限内抽取交付 " + granted + " 份并进入账户");
+        long delivered = pool.delivered(), account = data.account(owner).count(IRON);
+        long over = data.pull(channelA, owner, IRON, ConquestSavedData.EXTRACT_LIMIT + 1L);
+        AutoShotSupport.check(PREFIX, "extract_over_limit_rejected",
+                over == 0L && pool.delivered() == delivered && data.account(owner).count(IRON) == account
+                        && "over_limit".equals(data.channelState(owner).refusal())
+                        && !data.channelState(owner).detail().isEmpty(),
+                "超上限请求（" + (ConquestSavedData.EXTRACT_LIMIT + 1L) + " > " + ConquestSavedData.EXTRACT_LIMIT
+                        + "）整单拒绝、零发奖：理由 " + data.channelState(owner).detail());
+        long control = data.pull(channelA, owner, IRON, 64L);
+        AutoShotSupport.check(PREFIX, "extract_within_limit_still_delivers",
+                control == 64L, "同世界同材料的上限内请求仍交付 " + control + " 份（拒绝来自上限，不是空池）");
+        for (int i = 0; i < 8 && data.channelState(owner).used() < ConquestSavedData.EXTRACT_WINDOW_QUOTA; i++) {
+            long need = ConquestSavedData.EXTRACT_WINDOW_QUOTA - data.channelState(owner).used();
+            data.pull(channelA, owner, IRON, Math.min(need, ConquestSavedData.EXTRACT_LIMIT));
+        }
+        long quotaDelivered = pool.delivered(), quotaAccount = data.account(owner).count(IRON);
+        long quotaRefusal = data.pull(channelA, owner, IRON, 64L);
+        AutoShotSupport.check(PREFIX, "extract_quota_rejected",
+                data.channelState(owner).used() == ConquestSavedData.EXTRACT_WINDOW_QUOTA
+                        && quotaRefusal == 0L && pool.delivered() == quotaDelivered
+                        && data.account(owner).count(IRON) == quotaAccount
+                        && "quota".equals(data.channelState(owner).refusal()),
+                "本窗额度用满后拒绝：" + data.channelState(owner).detail());
+        for (int i = 0; i < ConquestSavedData.EXTRACT_WINDOW_TICKS + 20; i++) data.tick(Set.of(owner));
+        long refreshed = data.pull(channelA, owner, IRON, 64L);
+        AutoShotSupport.check(PREFIX, "extract_quota_refreshes",
+                refreshed == 64L, "模拟时钟走完一窗后额度恢复，交付 " + refreshed + " 份");
+        AutoShotSupport.check(PREFIX, "conserved_after_channel_extract", pool.conserved() == pool.initial(),
+                "抽取通道交付与额度拒绝之后恒等式成立");
+        return null;
+    }
+
+    /** 切换通道：先结清旧世界未结算的分段，重复切换与重复结算都不再发奖。 */
+    private static String channelSwitch(ServerPlayer player) {
+        UUID owner = player.getUUID();
+        ConquestSavedData data = ledger();
+        DimensionConquest a = data.known(channelA);
+        WorldReserve.Pool pool = a.reserve().pool(ConquestCatalog.Category.COMMON);
+        data.settleAll();
+        long deliveredPre = pool.delivered(), accountPre = data.account(owner).count(IRON);
+        long pulled = data.pull(channelA, owner, IRON, 64L);
+        long deliveredPostPull = pool.delivered(), accountPostPull = data.account(owner).count(IRON);
+        AutoShotSupport.check(PREFIX, "channel_switch_keeps_pulled_share",
+                pulled == 64L && pulled == deliveredPostPull - deliveredPre && accountPostPull == accountPre + pulled,
+                "已抽的 " + pulled + " 份在储量里只记一次并进入账户");
+        long pending = advancePending(data, owner, a, 90);
+        long deliveredBeforeSwitch = pool.delivered(), accountBeforeSwitch = data.account(owner).count(IRON);
+        boolean switched = data.bindChannel(owner, channelB);
+        long settled = pool.delivered() - deliveredBeforeSwitch;
+        long credited = data.account(owner).count(IRON) - accountBeforeSwitch;
+        AutoShotSupport.check(PREFIX, "channel_switch_settles_before_switch",
+                switched && pending > 0L && settled > 0L && credited > 0L && a.lastSettlement() == data.clock()
+                        && channelB.equals(data.channel(owner)),
+                "换世界前先结清旧世界 " + settled + " 份（账户 +" + credited + "），lastSettlement 追平时钟");
+        long deliveredAfterSwitch = pool.delivered();
+        data.settle(a);
+        data.bindChannel(owner, channelB);
+        AutoShotSupport.check(PREFIX, "channel_switch_no_double_award",
+                pool.delivered() == deliveredAfterSwitch && a.lastSettlement() == data.clock(),
+                "重复切换与重复结算不再发奖，已交付停在 " + deliveredAfterSwitch);
+        AutoShotSupport.check(PREFIX, "channel_switch_keeps_pulled_share_after",
+                data.account(owner).count(IRON) >= accountPostPull,
+                "已抽的 " + pulled + " 份在切换后仍留在账户，不被吞回");
+        return null;
+    }
+
+    /** 无人在线的窗口：时钟冻结、读数零差异、边界只结清停机前分段一次且不补算墙钟。 */
+    private static String offlineWindow(ServerPlayer player) {
+        UUID owner = player.getUUID();
+        ConquestSavedData data = ledger();
+        DimensionConquest a = data.known(channelA);
+        WorldReserve.Pool pool = a.reserve().pool(ConquestCatalog.Category.COMMON);
+        data.settleAll();
+        long pending = advancePending(data, owner, a, 70);
+        long clockBefore = data.clock(), deliveredBefore = pool.delivered(), remainingBefore = pool.remaining();
+        long conservedBefore = pool.conserved(), windowsBefore = data.offlineWindows(), ticksBefore = data.offlineTicks();
+        for (int i = 0; i < 37; i++) data.tick(Set.of());
+        AutoShotSupport.check(PREFIX, "offline_window_zero_difference",
+                pending > 0L && data.clock() == clockBefore && pool.delivered() == deliveredBefore
+                        && pool.remaining() == remainingBefore && pool.conserved() == conservedBefore,
+                "离线窗口内模拟时钟与储量零差异：clock 停在 " + clockBefore + "，剩余 " + remainingBefore);
+        AutoShotSupport.check(PREFIX, "offline_window_recorded",
+                data.offlineWindows() == windowsBefore + 1 && data.offlineTicks() == ticksBefore + 37
+                        && data.offlineOpen(),
+                "窗口记入账本：第 " + data.offlineWindows() + " 个窗口、暂停 " + data.offlineTicks() + " 刻");
+        long banked = data.closeOfflineWindow(), settledA = pool.delivered() - deliveredBefore;
+        AutoShotSupport.check(PREFIX, "offline_boundary_settles_pending_once",
+                settledA > 0L && banked >= settledA && a.lastSettlement() == data.clock()
+                        && pool.conserved() == pool.initial(),
+                "窗口边界结清停机前未结算的分段：世界 A +" + settledA + " 份，全账本 +" + banked + " 份");
+        long afterClose = pool.delivered();
+        AutoShotSupport.check(PREFIX, "offline_settle_idempotent",
+                data.closeOfflineWindow() == 0L && pool.delivered() == afterClose,
+                "同一离线窗口重复结算不再发奖（幂等）");
+        data.tick(Set.of(owner));
+        AutoShotSupport.check(PREFIX, "offline_resumes_without_catch_up",
+                data.clock() == clockBefore + 1L && !data.offlineOpen(),
+                "恢复后只走 1 刻、不补算停机期间：时钟 " + clockBefore + " → " + data.clock());
+        return null;
+    }
+
+    /** 推进模拟时钟直到该世界留下未结算分段，返回该分段长度。 */
+    private static long advancePending(ConquestSavedData data, UUID owner, DimensionConquest dimension, int ticks) {
+        for (int i = 0; i < ticks; i++) data.tick(Set.of(owner));
+        for (int i = 0; i < 260 && data.clock() - dimension.lastSettlement() <= 0L; i++) data.tick(Set.of(owner));
+        return data.clock() - dimension.lastSettlement();
+    }
+
+    /** 界面真点击之后再用原始包发一次超上限请求：账本零发奖、理由已留在快照里。 */
+    private static String extractOverLimitNoPayout(ServerPlayer player) {
+        ConquestSavedData data = ledger();
+        DimensionConquest dimension = data.known(channelA);
+        WorldReserve.Pool pool = dimension.reserve().pool(ConquestCatalog.Category.COMMON);
+        long delivered = pool.delivered(), account = data.account(player.getUUID()).count(IRON);
+        long refused = data.pull(channelA, player.getUUID(), IRON, ConquestSavedData.EXTRACT_LIMIT + 1L);
+        AutoShotSupport.check(PREFIX, "extract_over_limit_no_payout",
+                refused == 0L && pool.delivered() == delivered && data.account(player.getUUID()).count(IRON) == account
+                        && pool.conserved() == pool.initial(),
+                "原始包超上限请求零发奖、储量与账户不变，恒等式成立");
+        return null;
+    }
+
+    private static CompoundTag reserveState() {
+        return ClientRealmState.get().getCompound("Selected").getCompound("Reserve");
+    }
+
+    private static CompoundTag extractState() {
+        return ClientRealmState.get().getCompound("Selected").getCompound("Extract");
+    }
+
     private static CompoundTag condenseState() { return ClientRealmState.get().getCompound("Condense"); }
 
     private static boolean checkOk(CompoundTag state, String key) {
@@ -1304,6 +1558,17 @@ public final class ReserveAuditAutoShot {
                         button.getY() + button.getHeight() / 2.0, 0);
                 return true;
             }
+        }
+        return false;
+    }
+
+    /** 只查控件是否真的可见可点（用于「只在池多于一屏时才出现」这类按钮）。 */
+    private static boolean visibleTranslatable(Minecraft mc, String key) {
+        if (mc.screen == null) return false;
+        for (var child : mc.screen.children()) {
+            if (child instanceof Button button
+                    && button.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
+                    && text.getKey().equals(key)) return button.visible && button.active;
         }
         return false;
     }

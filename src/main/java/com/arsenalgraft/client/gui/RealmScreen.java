@@ -34,7 +34,7 @@ public final class RealmScreen extends ArsenalBaseScreen {
     private UUID selected = NONE, member = NONE;
     private String memberName = "";
     private int left, top, panelW, panelH, columnW, rows, page, ticks;
-    private ArsenalButton home, primary, secondary, guest, shaping, condense, previous, next, returnGate, escape, closeGate;
+    private ArsenalButton home, primary, secondary, guest, shaping, condense, reserve, previous, next, returnGate, escape, closeGate;
     private EditBox memberInput;
     private ResourceLocation dimension;
 
@@ -58,6 +58,7 @@ public final class RealmScreen extends ArsenalBaseScreen {
         guest = button(right, top + panelH - 118, columnW, "guest", b -> send(Action.REALM_GUEST, selected, memberKey(), false));
         shaping = button(right, top + panelH - 118, columnW, "shape", b -> minecraft.setScreen(new RealmShapingScreen(this)));
         condense = button(right, top + panelH - 118, columnW, "condense", b -> minecraft.setScreen(new RealmCondenseScreen(this, selected)));
+        reserve = button(right, top + panelH - 140, columnW, "reserve", b -> minecraft.setScreen(new RealmReserveScreen(this, selected)));
         memberInput = addRenderableWidget(new EditBox(font, right, top + 68, columnW, 18, text("member_name")));
         memberInput.setMaxLength(36); memberInput.setHint(text("member_name"));
         previous = button(left + 8, top + panelH - 74, 28, "previous", b -> { page = Math.max(0, page - 1); query(); });
@@ -110,9 +111,11 @@ public final class RealmScreen extends ArsenalBaseScreen {
         var state = ClientRealmState.get();
         shaping.visible = view.equals("worlds") && state.getBoolean("InHome");
         condense.visible = view.equals("worlds") && !shaping.visible;
+        reserve.visible = view.equals("worlds") && !shaping.visible;
         if (state.isEmpty()) {
             home.active = primary.active = secondary.active = returnGate.active = escape.active = closeGate.active = false;
-            previous.active = next.active = false; condense.active = false; condense.visible = false; return;
+            previous.active = next.active = false; condense.active = false; condense.visible = false;
+            reserve.active = false; reserve.visible = false; return;
         }
         if (view.equals("worlds") && selected.equals(NONE)) {
             if (state.getCompound("Selected").hasUUID("Id")) selected = state.getCompound("Selected").getUUID("Id");
@@ -137,6 +140,9 @@ public final class RealmScreen extends ArsenalBaseScreen {
         condense.active = condense.visible && selectedRow.getBoolean("Unit");
         condense.setMessage(text(selectedRow.getBoolean("Condensed") ? "condense_view" : "condense"));
         condense.setTooltip(Tooltip.create(text(selectedRow.getBoolean("Condensed") ? "condense_view_hint" : "condense_hint")));
+        reserve.visible = reserve.visible && selectedRow.hasUUID("Id");
+        reserve.active = reserve.visible && selectedRow.getBoolean("Unit") && !selectedRow.getBoolean("Condensed");
+        reserve.setTooltip(Tooltip.create(text("reserve_hint")));
         returnGate.active = escape.active = !state.getCompound("Current").isEmpty() && !state.getBoolean("Returning");
         closeGate.active = !state.getCompound("Gate").isEmpty();
         previous.active = state.getInt("Page") > 0; next.active = state.getInt("Page") + 1 < state.getInt("Pages");
@@ -176,8 +182,9 @@ public final class RealmScreen extends ArsenalBaseScreen {
             Component detail = view.equals("sources") ? text(row.getBoolean("Learned") ? "known" : row.getBoolean("Discovered") ? "researchable" : "unknown")
                     : view.equals("access") ? text(row.getBoolean("Builder") ? "builder_role" : "guest_role")
                     : text("world_status", row.getInt("Stage"), text(row.getBoolean("Active") ? "active" : "sleeping"), row.getUUID("Id").toString().substring(0, 4));
-            line(g, name, left + 11, y + 3, columnW - 10, ArsenalScreenStyle.TEXT);
-            line(g, detail, left + 11, y + 15, columnW - 10, ArsenalScreenStyle.TEXT_DIM);
+            line(g, name, left + 11, y + 1, columnW - 10, ArsenalScreenStyle.TEXT);
+            line(g, detail, left + 11, y + 10, columnW - 10, ArsenalScreenStyle.TEXT_DIM);
+            if (!view.equals("access")) line(g, reserveLine(row), left + 11, y + 19, columnW - 10, ArsenalScreenStyle.ACCENT);
         }
         if (entries.isEmpty()) {
             var empty = text(state.isEmpty() ? "loading" : view.equals("access") ? "no_guests" : "no_worlds");
@@ -193,6 +200,10 @@ public final class RealmScreen extends ArsenalBaseScreen {
         else if (view.equals("sources")) {
             line(g, Component.translatable(choice.getString("Name")), right, top + 55, columnW, ArsenalScreenStyle.ACCENT);
             int y = top + 71;
+            if (registered(choice.getCompound("Reserve"))) {
+                line(g, reserveText(choice.getCompound("Reserve")), right, y, columnW, ArsenalScreenStyle.ACCENT);
+                y += 11;
+            }
             for (Tag entry : choice.getList("Costs", Tag.TAG_COMPOUND)) {
                 if (y + 9 > primary.getY() - 14) break;
                 var cost = (CompoundTag) entry;
@@ -216,8 +227,12 @@ public final class RealmScreen extends ArsenalBaseScreen {
             }
             if (!choice.isEmpty()) {
                 int y = top + 86;
+                if (choice.contains("Reserve") && choice.getCompound("Reserve").getBoolean("Registered")) {
+                    line(g, reserveText(choice.getCompound("Reserve")), right, y, textWidth, ArsenalScreenStyle.ACCENT);
+                    y += 11;
+                }
                 for (var row : font.split(text(choice.getBoolean("CanBuild") ? "builder_hint" : "guest_hint"), textWidth)) {
-                    if (y + 9 > (shaping.visible ? shaping.getY() : primary.getY()) - 6) break;
+                    if (y + 9 > Math.min(reserve.getY(), primary.getY()) - 4) break;
                     g.drawString(font, row, right, y, ArsenalScreenStyle.TEXT_DIM, false); y += 11;
                 }
             }
@@ -241,6 +256,34 @@ public final class RealmScreen extends ArsenalBaseScreen {
     public static Component worldName(CompoundTag row) {
         return row.getString("Kind").equals("HOME") ? text("home_name", row.getString("OwnerName"))
                 : text("manifest_name", Component.translatable(row.getString("Name")));
+    }
+
+    /** 世界／来源行的储量读数：剩余／已交付／永久失效（各原料池合计，明细见抽取通道界面）。 */
+    private Component reserveLine(CompoundTag row) {
+        CompoundTag reserve = row.getCompound("Reserve");
+        return registered(reserve) ? reserveText(reserve) : text("reserve_unregistered");
+    }
+
+    private static boolean registered(CompoundTag reserve) {
+        return reserve != null && reserve.getBoolean("Registered");
+    }
+
+    private Component reserveText(CompoundTag reserve) {
+        return text("reserve_row", compact(reserve.getLong("Remaining")),
+                compact(reserve.getLong("Delivered")), compact(reserve.getLong("Voided")));
+    }
+
+    /** 大数缩写：104.9k／8.05b，避免长数字把整行挤掉。 */
+    public static String compact(long value) {
+        long magnitude = Math.abs(value);
+        if (magnitude < 10_000L) return Long.toString(value);
+        if (magnitude < 10_000_000L) return oneDecimal(value, 1_000L, "k");
+        if (magnitude < 10_000_000_000L) return oneDecimal(value, 1_000_000L, "m");
+        return oneDecimal(value, 1_000_000_000L, "b");
+    }
+
+    private static String oneDecimal(long value, long unit, String suffix) {
+        return (value / unit) + "." + Math.abs(value % unit) * 10L / unit + suffix;
     }
     /** 选中世界的俯视缩略图：直接读客户端缓存里那一份沙盘快照（休眠时就是从存档直读的最后一份）。 */
     private void drawPreview(GuiGraphics g, com.arsenalgraft.client.SandboxClientCache.Snapshot snapshot, int x, int y) {
