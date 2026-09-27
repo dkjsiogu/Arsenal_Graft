@@ -46,7 +46,8 @@ public record ConquestActionPacket(Action action, int value, UUID target, String
             switch (packet.action) {
                 case SYNC -> { ConquestRuntime.invalidateSources(player.getUUID()); ConquestRuntime.sync(player); }
                 case REALM_SYNC, REALM_HOME, REALM_MANIFEST, REALM_RESEARCH, REALM_OPEN, REALM_RETURN, REALM_CLOSE,
-                        REALM_ESCAPE, REALM_GUEST, REALM_BUILDER, REALM_REVOKE, REALM_WORK_QUOTE, REALM_WORK_CONFIRM ->
+                        REALM_ESCAPE, REALM_GUEST, REALM_BUILDER, REALM_REVOKE, REALM_WORK_QUOTE, REALM_WORK_CONFIRM,
+                        REALM_CONDENSE_TARGET, REALM_CONDENSE_APPROVE, REALM_CONDENSE_ARM, REALM_CONDENSE_COMMIT ->
                         com.arsenalgraft.realm.RealmRuntime.get(player.server).control().handle(player, packet);
                 case PREVIEW_MECHANICAL -> ConquestRuntime.preview(player, RiftRitualRoute.MECHANICAL);
                 case PREVIEW_FLESH -> ConquestRuntime.preview(player, RiftRitualRoute.FLESH);
@@ -130,6 +131,7 @@ public record ConquestActionPacket(Action action, int value, UUID target, String
         SACRIFICE_PROPOSE, SACRIFICE_APPROVE, SACRIFICE_PLEDGE, SACRIFICE_ARM, SACRIFICE_COMMIT,
         GIVE_RESOURCE, GIVE_UNIT, BUILD_ARM,
         REALM_SYNC, REALM_HOME, REALM_MANIFEST, REALM_RESEARCH, REALM_OPEN, REALM_RETURN, REALM_CLOSE,
-        REALM_ESCAPE, REALM_GUEST, REALM_BUILDER, REALM_REVOKE, REALM_WORK_QUOTE, REALM_WORK_CONFIRM
+        REALM_ESCAPE, REALM_GUEST, REALM_BUILDER, REALM_REVOKE, REALM_WORK_QUOTE, REALM_WORK_CONFIRM,
+        REALM_CONDENSE_TARGET, REALM_CONDENSE_APPROVE, REALM_CONDENSE_ARM, REALM_CONDENSE_COMMIT
     }
 }

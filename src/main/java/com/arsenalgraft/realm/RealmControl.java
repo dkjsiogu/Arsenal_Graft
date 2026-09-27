@@ -45,7 +45,7 @@ public final class RealmControl {
     public void handle(ServerPlayer player, ConquestActionPacket packet) {
         int now = server.getTickCount();
         if (packet.action() == ConquestActionPacket.Action.REALM_SYNC) {
-            String view = switch (packet.key()) { case "sources", "access", "shaping" -> packet.key(); default -> "worlds"; };
+            String view = switch (packet.key()) { case "sources", "access", "shaping", "condense" -> packet.key(); default -> "worlds"; };
             viewers.put(player.getUUID(), new Query(view, Math.max(0, packet.value()),
                     (int) Math.max(1, Math.min(6, packet.amount())), packet.target(), now + 100));
             send(player); return;
@@ -78,6 +78,10 @@ public final class RealmControl {
                 case REALM_WORK_QUOTE -> runtime.shaping().quote(player, packet.target(), packet.key());
                 case REALM_WORK_CONFIRM -> runtime.shaping().confirm(player, packet.target(), packet.key(), packet.order());
                 case REALM_GUEST, REALM_BUILDER, REALM_REVOKE -> access(player, selected, packet);
+                case REALM_CONDENSE_TARGET -> RealmCondensation.propose(player, selected, packet.key(), packet.order());
+                case REALM_CONDENSE_APPROVE -> { RealmCondensation.approve(player, selected, packet.value() == 1); yield true; }
+                case REALM_CONDENSE_ARM -> { RealmCondensation.arm(player, selected, packet.value() == 1); yield true; }
+                case REALM_CONDENSE_COMMIT -> condense(player, selected);
                 default -> false;
             };
             if (!success) RealmFeedback.send(player, "realm.arsenalgraft.action_failed");
@@ -102,6 +106,13 @@ public final class RealmControl {
         Boolean builder = packet.action() == ConquestActionPacket.Action.REALM_REVOKE ? null
                 : packet.action() == ConquestActionPacket.Action.REALM_BUILDER;
         return RealmSavedData.get(server).changeAccess(server, player.getUUID(), world, member, builder);
+    }
+
+    private boolean condense(ServerPlayer player, RealmRecord record) {
+        RealmCondensation.Outcome outcome = RealmCondensation.commit(player, record);
+        if (outcome.ok()) RealmControl.message(player, "condense.done", outcome.detail());
+        else RealmControl.message(player, "condense." + outcome.key(), outcome.detail());
+        return outcome.ok();
     }
 
     public void clear(UUID player) {
@@ -162,6 +173,8 @@ public final class RealmControl {
         if (query.view().equals("shaping")) state.put("Shaping", runtime.shaping().snapshot(player, query.page(), query.size()));
         RealmRecord selected = worlds.get(query.selected());
         if (selected != null && selected.mayVisit(player.getUUID())) state.put("Selected", world(player, selected));
+        if (query.view().equals("condense") && selected != null && selected.mayVisit(player.getUUID()))
+            state.put("Condense", RealmCondensation.snapshot(player, selected));
         ListTag entries = new ListTag();
         int total;
         if (query.view().equals("shaping")) {
@@ -217,6 +230,8 @@ public final class RealmControl {
         row.putBoolean("CanBuild", record.mayBuild(player.getUUID())); row.putBoolean("Own", record.owner().equals(player.getUUID()));
         row.putLong("PermissionVersion", record.permissionVersion());
         row.putInt("Stage", record.kind() == RealmRecord.Kind.HOME ? 0 : ConquestSavedData.get(server).dimension(record.dimension()).stage());
+        row.putBoolean("Unit", ConquestSavedData.get(server).dimension(record.dimension()).units().containsValue(player.getUUID()));
+        row.putBoolean("Condensed", ConquestSavedData.get(server).manifestations().condensed(record.dimension()));
         return row;
     }
     private String name(UUID id) {

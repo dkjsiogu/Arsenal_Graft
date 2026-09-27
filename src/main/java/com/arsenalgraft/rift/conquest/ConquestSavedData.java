@@ -60,6 +60,14 @@ public final class ConquestSavedData extends SavedData {
 
     public ManifestationLedger manifestations() { return manifestations; }
 
+    /** 宿主返还收件箱（只读）：凝结仪式逐件核对实例身份与数量用。 */
+    public Map<UUID, Map<UUID, CompoundTag>> returnedInstances() {
+        return java.util.Collections.unmodifiableMap(returnedInstances);
+    }
+
+    /** 已返还后报废的宿主（只读）：用来区分「宿主死亡返还」与「凝结仪式返还」。 */
+    public Set<UUID> retiredHosts() { return java.util.Collections.unmodifiableSet(retiredHosts); }
+
     /**
      * 凝结一个幻化世界：先结清产能、关闭产出，再登记唯一成果。
      *

@@ -1,6 +1,24 @@
 package com.arsenalgraft.client;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.ModificationRegistry;
+import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.client.gui.RealmCondenseScreen;
+import com.arsenalgraft.client.gui.RealmScreen;
+import com.arsenalgraft.entity.ArsenalEntityTypes;
+import com.arsenalgraft.entity.BodyHostEntity;
+import com.arsenalgraft.entity.BodyHostEntitySpec;
+import com.arsenalgraft.realm.RealmCondensation;
+import com.arsenalgraft.realm.RealmGates;
+import com.arsenalgraft.realm.RealmRecord;
+import com.arsenalgraft.realm.RealmRuntime;
+import com.arsenalgraft.realm.RealmSavedData;
+import com.arsenalgraft.realm.RealmWorkLedger;
+import com.arsenalgraft.rift.conquest.ConquestHostRecovery;
+import com.arsenalgraft.rift.conquest.ManifestationLedger;
+import com.arsenalgraft.rift.conquest.WorldPart;
 import com.arsenalgraft.block.ArsenalBlocks;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.conquest.ConquestCatalog;
@@ -13,12 +31,18 @@ import com.arsenalgraft.rift.conquest.CoreRecord;
 import com.arsenalgraft.rift.conquest.DimensionConquest;
 import com.arsenalgraft.rift.conquest.WorldReserve;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -58,6 +82,18 @@ public final class ReserveAuditAutoShot {
     private static UUID resultId, orderId, instanceId;
     private static long originStage;
     private static int originUnits, originLosses;
+
+    // A1 凝结仪式夹具：真实界域世界、受益实例、宿主托管实例与一扇真实门户。
+    private static final ResourceLocation RITUAL_SOURCE = ResourceLocation.withDefaultNamespace("the_end");
+    private static final ResourceLocation RITUAL_TEMPLATE =
+            ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "arcane_warframe");
+    private static UUID ritualWorld, ritualInstance, ritualResult;
+    private static BodyHostEntity ritualHostA, ritualHostB;
+    private static int ritualHosted;
+    private static boolean ritualSlept;
+    private static String ritualHostSnapshot = "";
+    /** 托管实例的期望归属：凝结后逐件核对身份与数量用。 */
+    private static final java.util.Map<UUID, UUID> ritualExpected = new java.util.LinkedHashMap<>();
 
     // 5.3 并发短阶梯：主机跑负载并采样，并发客机只连接在线（realmMultiplayerShot 的 idle 角色）。
     // 完整权限阶梯 + 四并发在 1100 秒内跑不完（four5 已实测），因此并发测量不重跑阶梯。
@@ -188,13 +224,7 @@ public final class ReserveAuditAutoShot {
                 case 24 -> {
                     AutoShotSupport.grab(mc, PREFIX, "aether_dimension");
                     if (!CONCURRENCY) {
-                        AutoShotSupport.complete(mc, PREFIX,
-                                "真实集成服务端账本：有限原料池守恒恒等式、首胜与扫荡同源扣除、"
-                                        + "主动提取地点唯一结算、取空停机与存档往返；4.4 凝结为唯一成果、"
-                                        + "共有人同意、订单凭据可重放、原维度不受影响；5.2 第三方维度接入："
-                                        + "天堂维度已注册、明确资源目录已声明、真实来源产出与维度可达；"
-                                        + "5.3 性能与规模：真实服务端 tick 与已保存世界数量增长。" + String.join(" ｜ ", PERFORMANCE));
-                        done = true; mc.stop();
+                        phase = 42; next = ticks + 20;
                     } else if (GUESTS > 0 && GUEST_NAMES.length != GUESTS) {
                         fail(mc, "并发客机名字数量 " + GUEST_NAMES.length + " 与并发人数 " + GUESTS + " 不一致");
                     } else {
@@ -278,6 +308,73 @@ public final class ReserveAuditAutoShot {
                                         + String.join(" ｜ ", PERFORMANCE));
                         done = true; mc.stop();
                     }
+                }
+                // A1 凝结仪式：真实界域世界＋宿主托管实例＋真实门户；负向先行，正向走界面真点击。
+                case 42 -> pending = AutoShotSupport.runOnServer(mc, player -> ritualFixture(player));
+                case 43 -> pending = AutoShotSupport.runOnServer(mc, player -> ritualNegatives(player));
+                case 44 -> { mc.setScreen(new RealmScreen(null)); phase++; next = ticks + 40; }
+                case 45 -> {
+                    AutoShotSupport.check(PREFIX, "ritual_ui_screen_open", mc.screen instanceof RealmScreen,
+                            "世界改造界面已打开");
+                    if (mc.screen instanceof RealmScreen screen) screen.select(ritualWorld);
+                    phase++; next = ticks + 40;
+                }
+                case 46 -> {
+                    AutoShotSupport.grab(mc, PREFIX, "realm_condense_entry");
+                    AutoShotSupport.check(PREFIX, "ritual_ui_entry_clicked",
+                            clickTranslatable(mc, "gui.arsenalgraft.realm.condense"), "从世界改造界面真实点到凝结入口");
+                    phase++; next = ticks + 40;
+                }
+                case 47 -> {
+                    AutoShotSupport.check(PREFIX, "ritual_ui_condense_screen", mc.screen instanceof RealmCondenseScreen,
+                            "凝结界面已打开");
+                    clickTranslatable(mc, "gui.arsenalgraft.realm.condense.pick_instance");
+                    clickTranslatable(mc, "gui.arsenalgraft.realm.condense.apply");
+                    phase++; next = ticks + 60;
+                }
+                case 48 -> {
+                    AutoShotSupport.grab(mc, PREFIX, "realm_condense_checklist");
+                    AutoShotSupport.check(PREFIX, "ritual_ui_blocking_reason_visible",
+                            !checkOk(condenseState(), "consent") && !checkDetail(condenseState(), "consent").isEmpty(),
+                            "界面把非全体同意列为红项：" + checkDetail(condenseState(), "consent"));
+                    pending = AutoShotSupport.runOnServer(mc, player -> ritualApproveCoOwner(player));
+                }
+                case 49 -> {
+                    AutoShotSupport.check(PREFIX, "ritual_ui_ready",
+                            checkOk(condenseState(), "consent") && checkOk(condenseState(), "orders")
+                                    && checkOk(condenseState(), "hosts"),
+                            "同意取齐后界面清单全部转绿");
+                    clickTranslatable(mc, "gui.arsenalgraft.realm.condense.confirm");
+                    phase++; next = ticks + 40;
+                }
+                case 50 -> {
+                    AutoShotSupport.check(PREFIX, "ritual_ui_second_confirm",
+                            clickTranslatable(mc, "gui.arsenalgraft.realm.condense.confirm_again"),
+                            "二次确认按钮真实可点并提交");
+                    phase++; next = ticks + 100;
+                }
+                case 51 -> {
+                    AutoShotSupport.grab(mc, PREFIX, "realm_condense_done");
+                    AutoShotSupport.check(PREFIX, "ritual_ui_condensed",
+                            condenseState().getBoolean("Condensed") && condenseState().hasUUID("Bound")
+                                    && condenseState().getUUID("Bound").equals(ritualInstance),
+                            "界面显示成果已绑定到具体实例");
+                    pending = AutoShotSupport.runOnServer(mc, player -> ritualWake(player));
+                }
+                case 52 -> { phase++; next = ticks + 40; }
+                case 53 -> pending = AutoShotSupport.runOnServer(mc, player -> ritualVerify(player));
+                case 54 -> {
+                    AutoShotSupport.complete(mc, PREFIX,
+                            "真实集成服务端账本：有限原料池守恒恒等式、首胜与扫荡同源扣除、"
+                                    + "主动提取地点唯一结算、取空停机与存档往返；4.4 凝结为唯一成果、"
+                                    + "共有人同意、订单凭据可重放、原维度不受影响；5.2 第三方维度接入："
+                                    + "天堂维度已注册、明确资源目录已声明、真实来源产出与维度可达；"
+                                    + "5.3 性能与规模：真实服务端 tick 与已保存世界数量增长。"
+                                    + "A1 凝结仪式：世界改造界面真实入口与二次确认、界域内有人／进行中订单／"
+                                    + "非全体共有人同意／托管实例无法逐件核对四条负向真红，"
+                                    + "撤离与关门户由仪式执行，宿主实例逐件返还并把收益绑定到具体实例，"
+                                    + "重复请求返回同一成果 ID。" + String.join(" ｜ ", PERFORMANCE));
+                    done = true; mc.stop();
                 }
                 default -> fail(mc, "未知阶段 " + phase);
             }
@@ -914,6 +1011,301 @@ public final class ReserveAuditAutoShot {
     private static ConquestSavedData ledger() {
         var server = Minecraft.getInstance().getSingleplayerServer();
         return server == null ? null : ConquestSavedData.get(server);
+    }
+
+    /** A1：真实界域世界、S6 产权、受益实例、宿主托管实例与一扇真实门户。 */
+    private static String ritualFixture(ServerPlayer player) {
+        ConquestSavedData data = ledger();
+        if (data == null) return "缺少服务端账本";
+        var runtime = RealmRuntime.get(player.server);
+        RealmRecord record = runtime.create(player.getUUID(), RITUAL_SOURCE, RealmRecord.Kind.MANIFESTATION);
+        ritualWorld = record.id();
+        DimensionConquest realm = data.dimension(record.dimension());
+        realm.bindSource(RITUAL_SOURCE, ConquestDimensions.get(RITUAL_SOURCE));
+        for (int stage = 1; stage <= 6; stage++)
+            if (!data.victory(record.dimension(), stage, List.of(player.getUUID(), CO_OWNER)))
+                return "界域阶段登记失败 stage=" + stage;
+        ServerLevel level = runtime.wake(record, true);
+        if (level == null) return "界域世界未加载";
+        ModificationTemplate template = ModificationRegistry.getTemplate(RITUAL_TEMPLATE);
+        if (template == null) return "缺少模板 " + RITUAL_TEMPLATE;
+        var own = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        InstalledModification beneficiary = own.installModification(template);
+        if (beneficiary == null) return "受益实例安装失败";
+        beneficiary.setManufacturedBy(player.getUUID());
+        ritualInstance = beneficiary.getSlotId();
+        BlockPos ground = level.getSharedSpawnPos();
+        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
+            level.setBlockAndUpdate(ground.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+            for (int dy = 0; dy <= 3; dy++)
+                level.setBlockAndUpdate(ground.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+        }
+        ritualHostA = ritualHost(level, template, java.util.Arrays.asList(player.getUUID(), CO_OWNER), ground.offset(1, 0, 1));
+        ritualHostB = ritualHost(level, template, java.util.Collections.singletonList(null), ground.offset(3, 0, 3));
+        if (ritualHostA == null || ritualHostB == null) return "宿主生成失败";
+        ritualExpected.clear();
+        for (BodyHostEntity host : List.of(ritualHostA, ritualHostB))
+            for (InstalledModification mod : host.modificationInventory().getAllModifications())
+                ritualExpected.put(mod.getSlotId(), mod.manufacturedBy());
+        ritualHosted = hosted(ritualHostA) + hosted(ritualHostB);
+        List<BodyHostEntity> visible = hostsIn(level);
+        ritualHostSnapshot = visible.size() + " 个可见宿主 @" + visible.stream()
+                .map(host -> host.blockPosition().toShortString() + "/区块" + host.chunkPosition().toString()).toList();
+        AutoShotSupport.check(PREFIX, "ritual_hosts_visible_in_level", visible.size() >= 2,
+                "界域加载区里的宿主：" + ritualHostSnapshot);
+        AutoShotSupport.check(PREFIX, "ritual_fixture_ready",
+                data.dimension(record.dimension()).stage() == 6 && data.dimension(record.dimension()).units().size() == 2
+                        && ritualHosted == 3 && runtime.active(record.dimension())
+                        && ritualHostA.isAlive() && ritualHostB.isAlive(),
+                "界域 S6、产权人 2 位、世界已唤醒、宿主存活且托管实例 " + ritualHosted + " 件");
+        AutoShotSupport.check(PREFIX, "ritual_before_condense",
+                !data.manifestations().condensed(record.dimension())
+                        && data.manifestations().resultFor(record.dimension()) == null, "凝结前没有成果");
+        ServerLevel overworld = player.server.overworld();
+        BlockPos base = overworld.getSharedSpawnPos().offset(24, 4, 0);
+        for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) {
+            overworld.setBlockAndUpdate(base.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+            for (int dy = 0; dy <= 6; dy++)
+                overworld.setBlockAndUpdate(base.offset(dx, dy, dz), Blocks.AIR.defaultBlockState());
+        }
+        player.teleportTo(overworld, base.getX() - 4.5, base.getY(), base.getZ() + 0.5, -90f, 0f);
+        boolean opened = runtime.gates().open(player, record);
+        AutoShotSupport.check(PREFIX, "ritual_gate_opened", opened && runtime.gates().count() > 0,
+                "真实门户会话已建立，等待仪式在提交时关闭");
+        if (!RealmCondensation.propose(player, record, "end_stone", ritualInstance)) return "凝结仪式发起失败";
+        RealmCondensation.arm(player, record, true);
+        return null;
+    }
+
+    private static BodyHostEntity ritualHost(ServerLevel level, ModificationTemplate template, List<UUID> owners, BlockPos at) {
+        level.getChunkAt(at);
+        for (BodyHostEntitySpec spec : BodyHostEntitySpec.values()) {
+            BodyHostEntity host = ArsenalEntityTypes.type(spec).get().create(level);
+            if (host == null || !host.modificationInventory().canInstall(template)) continue;
+            host.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+            host.setPersistenceRequired();
+            host.setNoAi(true);
+            level.addFreshEntity(host);
+            for (UUID owner : owners) {
+                InstalledModification mod = host.modificationInventory().installModification(template);
+                if (mod == null) mod = installOther(host, template);
+                if (mod != null && owner != null) mod.setManufacturedBy(owner);
+            }
+            return host;
+        }
+        return null;
+    }
+
+    /** 同一模板每宿主有安装上限：第二件托管实例改用宿主接受的其它模板承载（返还只认实例身份与主人）。 */
+    private static InstalledModification installOther(BodyHostEntity host, ModificationTemplate template) {
+        for (ModificationTemplate other : ModificationRegistry.getAllTemplates()) {
+            if (other.getId().equals(template.getId()) || !host.modificationInventory().canInstall(other)) continue;
+            InstalledModification mod = host.modificationInventory().installModification(other);
+            if (mod != null) return mod;
+        }
+        return null;
+    }
+
+    private static List<BodyHostEntity> hostsIn(ServerLevel level) {
+        if (level == null) return List.of();
+        return level.getEntitiesOfClass(BodyHostEntity.class, new net.minecraft.world.phys.AABB(
+                -3.0E7D, level.getMinBuildHeight(), -3.0E7D, 3.0E7D, level.getMaxBuildHeight(), 3.0E7D));
+    }
+
+    private static int hosted(BodyHostEntity host) {
+        return host == null ? 0 : host.modificationInventory().getAllModifications().size();
+    }
+
+    /** 负向验证：界域内有人、托管实例归属不明、进行中订单、非全体同意都必须真红。 */
+    private static String ritualNegatives(ServerPlayer player) {
+        ConquestSavedData data = ledger();
+        if (data == null) return "缺少服务端账本";
+        RealmRecord record = RealmSavedData.get(player.server).get(ritualWorld);
+        if (record == null) return "界域记录丢失";
+        var runtime = RealmRuntime.get(player.server);
+        if (WorldPart.ALL.get("end_stone") == null) return "缺少末地石世界部分";
+        AutoShotSupport.check(PREFIX, "ritual_gate_open_before",
+                runtime.gates().holds(record.dimension()), "提交前存在真实门户会话");
+        ServerLevel realm = player.server.getLevel(record.key());
+        if (realm == null) return "界域世界未加载";
+        player.teleportTo(realm, 8.5, realm.getSharedSpawnPos().getY() + 1, 8.5, 0f, 0f);
+        boolean inside = !realm.players().isEmpty();
+        RealmCondensation.Outcome blocked = RealmCondensation.commit(player, record);
+        AutoShotSupport.check(PREFIX, "ritual_refuses_players_inside",
+                inside && !blocked.ok() && "players_inside".equals(blocked.key()),
+                "界域内还站着人时被拒：" + blocked.key());
+        ServerLevel overworld = player.server.overworld();
+        BlockPos back = overworld.getSharedSpawnPos().offset(24, 4, 0);
+        player.teleportTo(overworld, back.getX() - 4.5, back.getY(), back.getZ() + 0.5, -90f, 0f);
+        RealmCondensation.Outcome unowned = RealmCondensation.commit(player, record);
+        AutoShotSupport.check(PREFIX, "ritual_refuses_unowned_host",
+                !unowned.ok() && "hosts".equals(unowned.key()), "宿主实例归属不明时被拒：" + unowned.key());
+        int inboxBefore = inboxTotal(data);
+        BodyHostEntity unownedHost = null;
+        for (BodyHostEntity host : hostsIn(realm))
+            for (InstalledModification mod : host.modificationInventory().getAllModifications())
+                if (mod.manufacturedBy() == null && host.controller() == null) unownedHost = host;
+        int partial = unownedHost == null ? 0 : ConquestHostRecovery.returnAll(unownedHost);
+        AutoShotSupport.check(PREFIX, "ritual_return_refuses_partial",
+                partial < 0 && inboxTotal(data) == inboxBefore,
+                "返还必须先整体核对：返回 " + partial + "，收件箱仍是 " + inboxBefore + " 件");
+        for (BodyHostEntity host : hostsIn(realm))
+            for (InstalledModification mod : host.modificationInventory().getAllModifications())
+                if (mod.manufacturedBy() == null) {
+                    mod.setManufacturedBy(player.getUUID());
+                    ritualExpected.put(mod.getSlotId(), player.getUUID());
+                }
+        UUID order = UUID.randomUUID();
+        data.realmWorks().add(new RealmWorkLedger.Work(order, record.id(), player.getUUID(), 1L, "terrain",
+                new BlockPos(0, 64, 0), Direction.NORTH, new int[]{0, 1, 2},
+                java.util.Map.of(ResourceLocation.withDefaultNamespace("cobblestone"), 8L)));
+        RealmCondensation.Outcome pendingOrder = RealmCondensation.commit(player, record);
+        data.realmWorks().rollback(order);
+        AutoShotSupport.check(PREFIX, "ritual_refuses_pending_order",
+                !pendingOrder.ok() && "orders".equals(pendingOrder.key()),
+                "存在进行中订单时被拒：" + pendingOrder.key());
+        RealmCondensation.Outcome consent = RealmCondensation.commit(player, record);
+        AutoShotSupport.check(PREFIX, "ritual_refuses_partial_consent",
+                !consent.ok() && "consent".equals(consent.key()), "非全体共有人同意时被拒：" + consent.key());
+        AutoShotSupport.check(PREFIX, "ritual_negative_leaves_no_result",
+                !data.manifestations().condensed(record.dimension()), "负向路径没有产生成果");
+        return null;
+    }
+
+    private static String ritualApproveCoOwner(ServerPlayer player) {
+        RealmRecord record = RealmSavedData.get(player.server).get(ritualWorld);
+        if (record == null) return "界域记录丢失";
+        return RealmCondensation.approveFor(player.server, record, CO_OWNER, true) ? null : "共有人同意夹具注入失败";
+    }
+
+    /** 凝结终态核对前先把界域拉回内存：实体要等区块加载后的下一个 tick 才进入世界。 */
+    private static String ritualWake(ServerPlayer player) {
+        RealmRecord record = RealmSavedData.get(player.server).get(ritualWorld);
+        if (record == null) return "界域记录丢失";
+        var runtime = RealmRuntime.get(player.server);
+        ritualSlept = !runtime.active(record.dimension());
+        runtime.wake(record, true);
+        RealmCondensation.hostedIn(player.server, record);
+        return null;
+    }
+
+    /** 凝结终态：成果唯一、重复请求同一 ID、收益绑定具体实例、托管实例逐件返还、世界冻结。 */
+    private static String ritualVerify(ServerPlayer player) {
+        ConquestSavedData data = ledger();
+        if (data == null) return "缺少服务端账本";
+        RealmRecord record = RealmSavedData.get(player.server).get(ritualWorld);
+        if (record == null) return "界域记录丢失";
+        var runtime = RealmRuntime.get(player.server);
+        ManifestationLedger.Result result = data.manifestations().resultFor(record.dimension());
+        ManifestationLedger.Receipt receipt = data.manifestations().receipt(ritualWorld);
+        long results = data.manifestations().results().stream().filter(row -> row.realm().equals(record.dimension())).count();
+        long receipts = data.manifestations().receipts().stream().filter(row -> row.order().equals(ritualWorld)).count();
+        AutoShotSupport.check(PREFIX, "ritual_result_unique",
+                result != null && receipt != null && results == 1 && receipts == 1 && receipt.result().equals(result.id()),
+                "成果与凭据各只有一份：" + (result == null ? "无" : result.id().toString().substring(0, 8)));
+        if (result == null || receipt == null) return "缺少成果或凭据";
+        ritualResult = result.id();
+        RealmCondensation.Outcome repeat = RealmCondensation.commit(player, record);
+        AutoShotSupport.check(PREFIX, "ritual_repeat_same_result",
+                repeat.ok() && result.id().equals(repeat.result()) && receipt.order().equals(repeat.receipt()),
+                "重复请求返回同一成果 ID 与同一张凭据");
+        var own = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        InstalledModification bound = own.getOwnedModification(ritualInstance);
+        AutoShotSupport.check(PREFIX, "ritual_benefit_bound_instance",
+                bound != null && "end_stone".equals(bound.worldPart()) && receipt.instance().equals(ritualInstance)
+                        && receipt.beneficiary().equals(player.getUUID()) && receipt.ruleVersion() >= 1,
+                "收益绑定到实例 " + ritualInstance.toString().substring(0, 8) + "（世界部分 "
+                        + (bound == null ? "无" : bound.worldPart()) + "）");
+        boolean slept = ritualSlept;
+        runtime.wake(record, true);
+        int remaining = RealmCondensation.hostedIn(player.server, record);
+        ServerLevel realm = player.server.getLevel(record.key());
+        java.util.Set<UUID> present = new java.util.HashSet<>();
+        StringBuilder found = new StringBuilder();
+        for (BodyHostEntity host : hostsIn(realm)) {
+            present.add(host.getUUID());
+            found.append(host.getUUID().toString(), 0, 4).append("@").append(host.blockPosition().toShortString()).append(" ");
+        }
+        boolean hostsPresent = ritualHostA != null && ritualHostB != null
+                && present.contains(ritualHostA.getUUID()) && present.contains(ritualHostB.getUUID());
+        boolean notRetired = ritualHostA != null && ritualHostB != null
+                && !data.retiredHosts().contains(ritualHostA.getUUID())
+                && !data.retiredHosts().contains(ritualHostB.getUUID());
+        StringBuilder where = new StringBuilder();
+        int accounted = 0;
+        for (var entry : ritualExpected.entrySet()) {
+            UUID slot = entry.getKey(), want = entry.getValue();
+            boolean ok = want != null && (inboxHas(data, want, slot) || own.getOwnedModification(slot) != null);
+            if (ok) accounted++;
+            where.append(slot.toString(), 0, 4).append(ok ? "→已返还 " : "→未返还 ");
+        }
+        String report = RealmCondensation.lastReturn(record);
+        boolean ritualReturned = ritualHostA != null && ritualHostB != null
+                && report.contains(ritualHostA.getUUID().toString().substring(0, 8))
+                && report.contains(ritualHostB.getUUID().toString().substring(0, 8))
+                && report.contains(ritualExpected.size() + " 件实例");
+        AutoShotSupport.check(PREFIX, "ritual_hosts_returned",
+                accounted == ritualExpected.size() && ritualExpected.size() == ritualHosted
+                        && inboxOf(data, player.getUUID()) == 2 && inboxOf(data, CO_OWNER) == 1
+                        && notRetired && ritualReturned,
+                "逐件核对 " + accounted + "／" + ritualExpected.size() + "；发起者收件箱 " + inboxOf(data, player.getUUID())
+                        + "、共有人收件箱 " + inboxOf(data, CO_OWNER) + "；仪式回执[" + report + "]、未走死亡返还=" + notRetired
+                        + "；提交后重载可见宿主 " + present.size() + " 个／剩余 " + remaining + " 件：" + where);
+        AutoShotSupport.check(PREFIX, "ritual_world_frozen",
+                data.dimension(record.dimension()).condensed() && !RealmGates.mayEnter(player, record.dimension())
+                        && slept && data.extract(record.dimension(), player.getUUID(), IRON, "ritual-post", 64) == 0L,
+                "凝结后禁止进入、停止产出，提交时已休眠=" + slept);
+        AutoShotSupport.check(PREFIX, "ritual_gate_closed",
+                !runtime.gates().holds(record.dimension()) && !runtime.returns().holds(record.dimension()),
+                "仪式提交时关闭了界域门户");
+        return null;
+    }
+
+    private static boolean inboxHas(ConquestSavedData data, UUID owner, UUID slot) {
+        var inbox = data.returnedInstances().get(owner);
+        return inbox != null && inbox.containsKey(slot);
+    }
+
+    private static int inboxTotal(ConquestSavedData data) {
+        return data.returnedInstances().values().stream().mapToInt(java.util.Map::size).sum();
+    }
+
+    private static int inboxOf(ConquestSavedData data, UUID owner) {
+        var inbox = data.returnedInstances().get(owner);
+        return inbox == null ? 0 : inbox.size();
+    }
+
+    private static CompoundTag condenseState() { return ClientRealmState.get().getCompound("Condense"); }
+
+    private static boolean checkOk(CompoundTag state, String key) {
+        for (Tag entry : state.getList("Checks", Tag.TAG_COMPOUND)) {
+            CompoundTag row = (CompoundTag) entry;
+            if (row.getString("Key").equals(key)) return row.getBoolean("Ok");
+        }
+        return false;
+    }
+
+    private static String checkDetail(CompoundTag state, String key) {
+        for (Tag entry : state.getList("Checks", Tag.TAG_COMPOUND)) {
+            CompoundTag row = (CompoundTag) entry;
+            if (row.getString("Key").equals(key)) return row.getString("Detail");
+        }
+        return "";
+    }
+
+    /** 真实点击：按可翻译键找到界面控件，把这一击交给界面的输入分发。 */
+    private static boolean clickTranslatable(Minecraft mc, String key) {
+        if (mc.screen == null) return false;
+        for (var child : mc.screen.children()) {
+            if (child instanceof Button button
+                    && button.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
+                    && text.getKey().equals(key)) {
+                mc.screen.mouseClicked(button.getX() + button.getWidth() / 2.0,
+                        button.getY() + button.getHeight() / 2.0, 0);
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void fail(Minecraft mc, String message) {

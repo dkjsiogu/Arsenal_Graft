@@ -303,5 +303,15 @@ public final class RealmGates {
             session.to.getChunkSource().removeRegionTicket(TICKET, session.windowChunk, VIEW_TICKET_RADIUS, owner);
     }
 
+    /** 凝结前关掉通往该世界的全部门户（含从该世界开出的门），返回关闭数。 */
+    public int closeDimension(ResourceLocation dimension) {
+        List<UUID> owners = sessions.entrySet().stream()
+                .filter(entry -> entry.getValue().from.dimension().location().equals(dimension)
+                        || entry.getValue().to != null && entry.getValue().to.dimension().location().equals(dimension))
+                .map(Map.Entry::getKey).toList();
+        owners.forEach(this::close);
+        return owners.size();
+    }
+
     void stop() { List.copyOf(sessions.keySet()).forEach(this::close); }
 }

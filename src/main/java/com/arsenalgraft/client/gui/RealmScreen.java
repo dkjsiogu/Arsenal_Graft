@@ -28,11 +28,13 @@ public final class RealmScreen extends ArsenalBaseScreen {
 
     /** 最近一次渲染画出的缩略图格数（0 表示这一刻没有可显示的沙盘快照）。 */
     public static int previewCells() { return previewCells; }
+    /** 验收夹具用：等价于玩家在世界列表里点中某一行，供实机脚本走到指定世界的入口。 */
+    public void select(UUID world) { selected = world; query(); update(); }
     private String view = "worlds", source = "";
     private UUID selected = NONE, member = NONE;
     private String memberName = "";
     private int left, top, panelW, panelH, columnW, rows, page, ticks;
-    private ArsenalButton home, primary, secondary, guest, shaping, previous, next, returnGate, escape, closeGate;
+    private ArsenalButton home, primary, secondary, guest, shaping, condense, previous, next, returnGate, escape, closeGate;
     private EditBox memberInput;
     private ResourceLocation dimension;
 
@@ -55,6 +57,7 @@ public final class RealmScreen extends ArsenalBaseScreen {
         secondary = button(right, top + panelH - 74, columnW, "access", b -> secondary());
         guest = button(right, top + panelH - 118, columnW, "guest", b -> send(Action.REALM_GUEST, selected, memberKey(), false));
         shaping = button(right, top + panelH - 118, columnW, "shape", b -> minecraft.setScreen(new RealmShapingScreen(this)));
+        condense = button(right, top + panelH - 118, columnW, "condense", b -> minecraft.setScreen(new RealmCondenseScreen(this, selected)));
         memberInput = addRenderableWidget(new EditBox(font, right, top + 68, columnW, 18, text("member_name")));
         memberInput.setMaxLength(36); memberInput.setHint(text("member_name"));
         previous = button(left + 8, top + panelH - 74, 28, "previous", b -> { page = Math.max(0, page - 1); query(); });
@@ -106,9 +109,10 @@ public final class RealmScreen extends ArsenalBaseScreen {
         memberInput.visible = guest.visible = view.equals("access");
         var state = ClientRealmState.get();
         shaping.visible = view.equals("worlds") && state.getBoolean("InHome");
+        condense.visible = view.equals("worlds") && !shaping.visible;
         if (state.isEmpty()) {
             home.active = primary.active = secondary.active = returnGate.active = escape.active = closeGate.active = false;
-            previous.active = next.active = false; return;
+            previous.active = next.active = false; condense.active = false; condense.visible = false; return;
         }
         if (view.equals("worlds") && selected.equals(NONE)) {
             if (state.getCompound("Selected").hasUUID("Id")) selected = state.getCompound("Selected").getUUID("Id");
@@ -130,6 +134,9 @@ public final class RealmScreen extends ArsenalBaseScreen {
                 : !selectedRow.isEmpty() && !selectedRow.getString("Dimension").equals(state.getString("Dimension"));
         secondary.active = access ? !memberKey().isBlank() : sources ? selectedRow.getBoolean("CanResearch") : selectedRow.getBoolean("Own");
         guest.active = !memberKey().isBlank();
+        condense.active = condense.visible && selectedRow.getBoolean("Unit");
+        condense.setMessage(text(selectedRow.getBoolean("Condensed") ? "condense_view" : "condense"));
+        condense.setTooltip(Tooltip.create(text(selectedRow.getBoolean("Condensed") ? "condense_view_hint" : "condense_hint")));
         returnGate.active = escape.active = !state.getCompound("Current").isEmpty() && !state.getBoolean("Returning");
         closeGate.active = !state.getCompound("Gate").isEmpty();
         previous.active = state.getInt("Page") > 0; next.active = state.getInt("Page") + 1 < state.getInt("Pages");

@@ -33,6 +33,30 @@ public final class ConquestHostRecovery {
         level.getServer().getPlayerList().getPlayers().forEach(ConquestHostRecovery::claim);
     }
 
+    /** 凝结仪式：把宿主上的实例逐件返还给主人；任一件无法确定归属时返回 -1 且不改动任何数据。 */
+    public static int returnAll(BodyHostEntity host) {
+        if (!(host.level() instanceof ServerLevel level)) return -1;
+        var instances = List.copyOf(host.modificationInventory().getAllModifications());
+        for (InstalledModification mod : instances) if (ownerOf(host, mod) == null) return -1;
+        if (instances.isEmpty()) return 0;
+        var data = ConquestSavedData.get(level.getServer());
+        for (InstalledModification mod : instances) {
+            var returned = mod.serializeNBT(level.registryAccess());
+            returned.putUUID("ReturnReceipt", java.util.UUID.randomUUID());
+            data.returnedInstances.computeIfAbsent(ownerOf(host, mod), ignored -> new LinkedHashMap<>())
+                    .put(mod.getSlotId(), returned);
+            ConquestSacrifices.moveInstance(level.getServer(), mod, null);
+            host.modificationInventory().detach(mod.getSlotId());
+        }
+        data.setDirty();
+        level.getServer().getPlayerList().getPlayers().forEach(ConquestHostRecovery::claim);
+        return instances.size();
+    }
+
+    private static java.util.UUID ownerOf(BodyHostEntity host, InstalledModification mod) {
+        return mod.manufacturedBy() == null ? host.controller() : mod.manufacturedBy();
+    }
+
     public static void claim(ServerPlayer player) {
         var data = ConquestSavedData.get(player.server);
         var returned = data.returnedInstances.get(player.getUUID());

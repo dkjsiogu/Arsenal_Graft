@@ -67,6 +67,7 @@ public final class ConquestRuntime {
         CoreBuilder.reset();
         CoreBuildConfirmation.reset();
         ConquestSacrifices.stop();
+        com.arsenalgraft.realm.RealmCondensation.stop();
     }
 
     public static ConquestBattle battle(UUID player) {
