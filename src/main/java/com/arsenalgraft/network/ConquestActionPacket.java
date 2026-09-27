@@ -6,6 +6,7 @@ import com.arsenalgraft.rift.conquest.ConquestRuntime;
 import com.arsenalgraft.rift.conquest.ConquestInventory;
 import com.arsenalgraft.rift.conquest.ConquestCrafting;
 import com.arsenalgraft.rift.conquest.ConquestDelivery;
+import com.arsenalgraft.rift.conquest.ConquestPvP;
 import com.arsenalgraft.rift.conquest.ConquestSavedData;
 import com.arsenalgraft.rift.conquest.ConquestSacrifices;
 import net.minecraft.network.FriendlyByteBuf;
@@ -61,6 +62,7 @@ public record ConquestActionPacket(Action action, int value, UUID target, String
                 case BUILD -> ConquestRuntime.build(player, packet.target, packet.order);
                 case DISMANTLE -> ConquestRuntime.dismantle(player);
                 case CHALLENGE -> ConquestRuntime.challenge(player, packet.value);
+                case CONTEST_OPEN -> ConquestPvP.declare(player, packet.target);
                 case ABORT -> ConquestRuntime.abort(player);
                 case TRAVEL -> ConquestRuntime.travel(player, packet.value);
                 case JOIN -> ConquestRuntime.join(player, packet.target);
@@ -134,6 +136,6 @@ public record ConquestActionPacket(Action action, int value, UUID target, String
         REALM_SYNC, REALM_HOME, REALM_MANIFEST, REALM_RESEARCH, REALM_OPEN, REALM_RETURN, REALM_CLOSE,
         REALM_ESCAPE, REALM_GUEST, REALM_BUILDER, REALM_REVOKE, REALM_WORK_QUOTE, REALM_WORK_CONFIRM,
         REALM_CONDENSE_TARGET, REALM_CONDENSE_APPROVE, REALM_CONDENSE_ARM, REALM_CONDENSE_COMMIT,
-        REALM_CHANNEL_BIND, REALM_EXTRACT
+        REALM_CHANNEL_BIND, REALM_EXTRACT, CONTEST_OPEN
     }
 }

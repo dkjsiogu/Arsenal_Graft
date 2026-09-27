@@ -19,6 +19,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LanguageCoverageTest {
@@ -28,6 +29,8 @@ class LanguageCoverageTest {
     private static final Pattern ARSENAL_KEY = Pattern.compile(
             "\"((?:gui|message|slot_filter|skill|modification|item|realm)\\.arsenalgraft\\.[^\"]+)\""
     );
+    private static final Pattern STRING_LITERAL = Pattern.compile("\"([^\"\\\\]|\\\\.)*\"");
+    private static final Pattern HAN = Pattern.compile("[\\u4e00-\\u9fff]");
 
     @Test
     void zhAndEnLanguageFilesExposeTheSameKeys() throws IOException {
@@ -46,6 +49,17 @@ class LanguageCoverageTest {
 
         assertTrue(zh.containsAll(usedKeys), () -> "zh_cn missing: " + missing(usedKeys, zh));
         assertTrue(en.containsAll(usedKeys), () -> "en_us missing: " + missing(usedKeys, en));
+        assertOwnershipScreenKeepsCopyInLanguageFiles();
+    }
+
+    /** 产权界面是英文端必须能读的玩家面：字符串字面量不得写死中文，文案只能走语言键。 */
+    private static void assertOwnershipScreenKeepsCopyInLanguageFiles() throws IOException {
+        Path screen = ROOT.resolve("src/main/java/com/arsenalgraft/client/gui/ConquestOwnershipScreen.java");
+        Matcher literals = STRING_LITERAL.matcher(Files.readString(screen, StandardCharsets.UTF_8));
+        while (literals.find()) {
+            assertFalse(HAN.matcher(literals.group()).find(),
+                    "产权界面的玩家文案写死了中文（英文端会直接看到），请收进 zh_cn.json + en_us.json：" + literals.group());
+        }
     }
 
     @Test

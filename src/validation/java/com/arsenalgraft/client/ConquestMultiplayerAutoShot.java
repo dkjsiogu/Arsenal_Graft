@@ -39,7 +39,7 @@ public final class ConquestMultiplayerAutoShot {
     private static final boolean GUEST = "guest".equals(System.getProperty("arsenalgraft.conquestMultiplayerRole", "host"));
     private static final ConquestPlayerPilot PILOT = new ConquestPlayerPilot();
     private static int ticks, phase, next, guestCommand = -1, reconnectAt;
-    private static boolean requested, done, reopening;
+    private static boolean requested, done, reopening, guestTcp;
     private static CompletableFuture<String> pending;
 
     private ConquestMultiplayerAutoShot() {}
@@ -64,6 +64,7 @@ public final class ConquestMultiplayerAutoShot {
             configure(mc);
             playBattle(mc, false);
             attack(mc, ConquestMultiplayerScenarios.attackId);
+            ConquestMultiplayerScenarios.clientTick(mc);
             if (pending != null) {
                 if (!pending.isDone()) return;
                 String result = pending.join(); pending = null;
@@ -103,6 +104,8 @@ public final class ConquestMultiplayerAutoShot {
         String name = order.get("name").getAsString(), action = order.get("action").getAsString();
         if (action.equals("abort")) throw new IllegalStateException("主机验收失败，第二客户端同步退出");
         if (action.equals("finish")) {
+            AutoShotSupport.check(PREFIX, "guest_connected_over_tcp", guestTcp,
+                    "第二客户端全程通过回环 TCP 连接（非内存连接），并完成四身份中的三个角色");
             AutoShotSupport.complete(mc, PREFIX, "真实第二客户端完成四身份中的三个角色，全部网络只连接 127.0.0.1");
             done = true; mc.stop(); return;
         }
@@ -127,6 +130,7 @@ public final class ConquestMultiplayerAutoShot {
             return;
         }
         configure(mc);
+        guestTcp = mc.getConnection() != null && !mc.getConnection().getConnection().isMemoryConnection();
         if (!mc.player.isAlive()) { mc.player.respawn(); return; }
         if (action.equals("fight")) playBattle(mc, true); else ConquestPlayerPilot.release(mc);
         if (guestCommand == id) return;

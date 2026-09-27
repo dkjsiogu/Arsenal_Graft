@@ -486,6 +486,16 @@ public final class ConquestSavedData extends SavedData {
 
     private final Map<String, Contention> contentions = new LinkedHashMap<>();
 
+    /** 与该玩家有关的争夺（无论他是发起方还是被挑战方）。 */
+    public List<Contention> contentions(UUID player) {
+        List<Contention> rows = new ArrayList<>();
+        if (player == null) return rows;
+        for (Contention contention : contentions.values()) {
+            if (contention.a().equals(player) || contention.b().equals(player)) rows.add(contention);
+        }
+        return rows;
+    }
+
     private static String contentionKey(ResourceLocation dimension, UUID a, UUID b) {
         String first = a.toString(); String second = b.toString();
         if (first.compareTo(second) > 0) { String swap = first; first = second; second = swap; }

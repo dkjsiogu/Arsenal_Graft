@@ -52,7 +52,8 @@ public final class RiftPanel extends ArsenalPanel {
                 b -> Minecraft.getInstance().setScreen(new com.arsenalgraft.client.gui.RealmScreen(screen))));
         screen.addWidget(ArsenalButton.of(x + 144, screen.footerY(), 68, 18, Component.literal("世界献祭"),
                 b -> Minecraft.getInstance().setScreen(new com.arsenalgraft.client.gui.ConquestSacrificeScreen(screen))));
-        screen.addWidget(ArsenalButton.of(x + 216, screen.footerY(), 68, 18, Component.literal("产权出资"),
+        screen.addWidget(ArsenalButton.of(x + 216, screen.footerY(), 68, 18,
+                Component.translatable("gui.arsenalgraft.conquest.entry"),
                 b -> Minecraft.getInstance().setScreen(new com.arsenalgraft.client.gui.ConquestOwnershipScreen(screen))));
     }
 
@@ -70,7 +71,14 @@ public final class RiftPanel extends ArsenalPanel {
         int cy = line(g, "维度征服 · S" + (dimension == null ? 0 : dimension.stage()), y + 6, ArsenalScreenStyle.ACCENT);
         if (dimension != null && Minecraft.getInstance().player != null) {
             int held = dimension.heldUnits(Minecraft.getInstance().player.getUUID());
-            cy = line(g, "有效份额 " + held + "/" + dimension.activeUnits(), cy, ArsenalScreenStyle.TEXT);
+            cy = line(g, Component.translatable("gui.arsenalgraft.conquest.rift_share", held, dimension.activeUnits()), cy, ArsenalScreenStyle.TEXT);
+            for (var contention : ClientConquestState.contentions()) {
+                if (!contention.dimension().equals(dimension.dimension())) continue;
+                cy = contention.resolved()
+                        ? line(g, Component.translatable("gui.arsenalgraft.conquest.rift_contest_settled", contention.opponentName()), cy, ArsenalScreenStyle.OK)
+                        : line(g, Component.translatable("gui.arsenalgraft.conquest.rift_contest", contention.opponentName(),
+                                (contention.remainingTicks() + 19) / 20), cy, ArsenalScreenStyle.DANGER);
+            }
         }
         if (!core.isEmpty()) {
             var layout = CoreRecord.loadLayout(core.getCompound("Requested"));
@@ -99,6 +107,15 @@ public final class RiftPanel extends ArsenalPanel {
 
     private int line(GuiGraphics g, String text, int cy, int color) {
         for (var row : font.split(Component.literal(text), 142)) {
+            if (cy + 9 > y + h - 3) return cy;
+            g.drawString(font, row, x + 6, cy, color, false);
+            cy += 11;
+        }
+        return cy;
+    }
+
+    private int line(GuiGraphics g, Component text, int cy, int color) {
+        for (var row : font.split(text, 142)) {
             if (cy + 9 > y + h - 3) return cy;
             g.drawString(font, row, x + 6, cy, color, false);
             cy += 11;

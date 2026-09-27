@@ -1,7 +1,10 @@
 package com.arsenalgraft.client.rift;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+
+import java.util.UUID;
 
 /** 终端使用的个人库存和公共维度快照，不在客户端推算余额。 */
 public final class ClientConquestState {
@@ -37,6 +40,30 @@ public final class ClientConquestState {
         ConquestTerrainVisibility.clear();
     }
     public static long count(ResourceLocation item) { return snapshot.getCompound("Stock").getLong(item.toString()); }
+
+    /** 服务端下发的本人争夺行；剩余时间用客户端时钟推进，不在客户端推算归属。 */
+    public record ActiveContention(ResourceLocation dimension, UUID opponent, String opponentName,
+                                   long until, boolean settled, boolean resolved, boolean issued) {
+        public long remainingTicks() { return Math.max(0L, until - clock()); }
+    }
+
+    public static java.util.List<ActiveContention> contentions() {
+        return snapshot.getList("Contentions", net.minecraft.nbt.Tag.TAG_COMPOUND).stream()
+                .map(CompoundTag.class::cast)
+                .map(row -> new ActiveContention(ResourceLocation.parse(row.getString("Dimension")),
+                        row.getUUID("Opponent"), row.getString("OpponentName"), row.getLong("Until"),
+                        row.getBoolean("Settled"), row.getBoolean("Resolved"), row.getBoolean("Issued")))
+                .toList();
+    }
+
+    /** 维度显示名：已知三维度走语言键，其余退回路径名。 */
+    public static Component dimensionName(ResourceLocation dimension) {
+        String path = dimension.getPath();
+        if (path.equals("overworld") || path.equals("the_nether") || path.equals("the_end")) {
+            return Component.translatable("gui.arsenalgraft.conquest.dimension." + path);
+        }
+        return Component.literal(path);
+    }
 
     static boolean ownsSeed(net.minecraft.core.BlockPos pos) {
         for (var entry : snapshot.getList("NearbyCores", net.minecraft.nbt.Tag.TAG_COMPOUND)) {

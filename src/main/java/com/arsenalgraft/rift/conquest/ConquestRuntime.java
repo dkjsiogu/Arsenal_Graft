@@ -373,11 +373,29 @@ public final class ConquestRuntime {
             row.putString("Name", member.getName().getString()); players.add(row);
         });
         snapshot.put("Players", players);
+        ListTag contentions = new ListTag();
+        for (ConquestSavedData.Contention contention : data.contentions(player.getUUID())) {
+            CompoundTag row = new CompoundTag();
+            UUID other = contention.a().equals(player.getUUID()) ? contention.b() : contention.a();
+            ServerPlayer opponent = player.server.getPlayerList().getPlayer(other);
+            row.putString("Dimension", contention.dimension().toString());
+            row.putUUID("Opponent", other);
+            row.putString("OpponentName", opponent == null ? other.toString().substring(0, 8) : opponent.getName().getString());
+            row.putLong("Until", contention.until());
+            row.putBoolean("Settled", contention.settled().contains(player.getUUID()));
+            row.putBoolean("Resolved", !contention.settled().isEmpty());
+            row.putBoolean("Issued", contention.a().equals(player.getUUID()));
+            contentions.add(row);
+        }
+        snapshot.put("Contentions", contentions);
         snapshot.putBoolean("PvP", player.server.isPvpAllowed());
         PacketDistributor.sendToPlayer(player, new SyncConquestPacket(snapshot));
     }
 
     public static void tell(ServerPlayer player, String message) { player.sendSystemMessage(Component.literal(message)); }
+
+    /** 语言键提示：文案进 zh_cn.json + en_us.json，客户端按自己的语言渲染。 */
+    public static void tell(ServerPlayer player, Component message) { player.sendSystemMessage(message); }
 
     private record Travel(CoreRecord core, ServerLevel level, int node, long arrival, UUID player) {
         void release() { level.getChunkSource().removeRegionTicket(TRAVEL_TICKET, new ChunkPos(core.layout().node(node)), 1, player); }

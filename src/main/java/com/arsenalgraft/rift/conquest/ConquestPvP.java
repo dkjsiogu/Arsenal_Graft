@@ -11,6 +11,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
 import net.minecraft.resources.ResourceKey;
@@ -87,14 +88,24 @@ public final class ConquestPvP {
         Hit hit = HITS.remove(owner);
         UUID direct = attacker(source.getEntity());
         if (direct != null && !direct.equals(owner)) hit = new Hit(direct, victim.level().dimension().location(), data.clock() + WINDOW_TICKS);
-        // 误伤不能变成夺权：先做统一友方判定；且只有事先明确参与的争夺才转移产权。
+        // 误伤不能变成夺权：只有事先明确参与的争夺才转移产权（账本里必须存在未过期的那一场）。
+        // 队伍与私人世界权限是硬否决；共同镇守关系则由这场明确争夺本身让位——否则双方都是
+        // 同维度产权人时争夺永远开不起来，玩家面入口也就没有意义。
         if (victim.server.isPvpAllowed() && hit != null && hit.until >= data.clock()
                 && hit.dimension.equals(victim.level().dimension().location())
-                && !ConquestRelations.friendly(victim.server, owner, hit.attacker)) {
+                && !ConquestRelations.sameTeam(victim.server, owner, hit.attacker)
+                && !ConquestRelations.sharesRealmAccess(victim.server, owner, hit.attacker)) {
             ServerPlayer killer = victim.server.getPlayerList().getPlayer(hit.attacker);
-            if (data.settleContention(hit.dimension, owner, hit.attacker) && killer != null) {
-                ConquestRuntime.tell(killer, "夺取 1 份维度产权；仅未来产能转移，既有库存和改造保留");
-                ConquestRuntime.sync(killer);
+            if (data.settleContention(hit.dimension, owner, hit.attacker)) {
+                if (killer != null) {
+                    ConquestRuntime.tell(killer, Component.translatable("message.arsenalgraft.conquest.seized",
+                            dimensionName(hit.dimension)));
+                    ConquestRuntime.sync(killer);
+                }
+                if (!(victim instanceof CombatBody)) {
+                    ConquestRuntime.tell(victim, Component.translatable("message.arsenalgraft.conquest.lost",
+                            dimensionName(hit.dimension)));
+                }
             }
         }
         if (victim instanceof CombatBody body) {
@@ -106,6 +117,43 @@ public final class ConquestPvP {
             victim.server.overworld().getDataStorage().save();
             removeBody(body);
         }
+    }
+
+    /** 玩家面发起产能争夺：双方须在同一维度都持有份额、非同队且无世界权限关系；窗口与击杀归因共用 WINDOW_TICKS。 */
+    public static void declare(ServerPlayer player, UUID target) {
+        if (player == null || target == null) return;
+        ServerPlayer opponent = player.server.getPlayerList().getPlayer(target);
+        if (opponent == null || opponent == player) return;
+        ResourceLocation dimension = player.level().dimension().location();
+        var data = ConquestSavedData.get(player.server);
+        ConquestSavedData.Contention live = data.contention(dimension, player.getUUID(), target);
+        // 只有“尚未结算”的场次才挡住重开：本场已结算的旧窗口不能把新一场拖到过期。
+        if (live != null && live.until() >= data.clock() && live.settled().isEmpty()) {
+            ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.already",
+                    (live.until() - data.clock() + 19) / 20));
+            return;
+        }
+        boolean friendly = ConquestRelations.sameTeam(player.server, player.getUUID(), target)
+                || ConquestRelations.sharesRealmAccess(player.server, player.getUUID(), target);
+        if (data.openContention(dimension, player.getUUID(), target, WINDOW_TICKS, friendly) == null) {
+            ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.rejected"));
+            return;
+        }
+        Component world = dimensionName(dimension);
+        ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.opened",
+                opponent.getName(), world, WINDOW_TICKS / 20));
+        ConquestRuntime.tell(opponent, Component.translatable("message.arsenalgraft.conquest.challenged",
+                player.getName(), world, WINDOW_TICKS / 20));
+        ConquestRuntime.sync(player);
+        ConquestRuntime.sync(opponent);
+    }
+
+    private static Component dimensionName(ResourceLocation dimension) {
+        String path = dimension.getPath();
+        if (path.equals("overworld") || path.equals("the_nether") || path.equals("the_end")) {
+            return Component.translatable("gui.arsenalgraft.conquest.dimension." + path);
+        }
+        return Component.literal(path);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
