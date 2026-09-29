@@ -1,5 +1,6 @@
 package com.arsenalgraft.client;
 
+import com.arsenalgraft.ArsenalGraft;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -38,6 +39,10 @@ final class ConquestSurvivalPilot {
     private int step, stalled;
     private Vec3 lastPosition;
     private Vec3 lastProgressPosition;
+    private int progressTicks;
+    private static final List<BlockPos> STUCK = new ArrayList<>();
+    private static final int MAX_STEP_UP = 1;
+    private static int climbs;
     private BlockPos breaking;
     private BlockPos lastBreaking;
     private int breakingTicks;
@@ -52,9 +57,51 @@ final class ConquestSurvivalPilot {
     void accept(Plan value) { plan = value; step = stalled = 0; breaking = null; legOrigin = null; }
     boolean idle() { return plan == null; }
 
+    /** 当前计划的下一步（诊断用）；没有计划或已走完时返回 null。 */
+    BlockPos planStep() {
+        Plan current = plan;
+        return current == null || step >= current.steps().size() ? null : current.steps().get(step);
+    }
+
+    /** 卡在窄井底时的直上脱困：凿开头顶再原地起跳；做不了就返回 false，交回计划推进。 */
+    private boolean climb(Minecraft mc) {
+        BlockPos here = mc.player.blockPosition();
+        if (mc.player.getY() - here.getY() > 0.5) return false;
+        if (pathsThrough(mc, here.west()) || pathsThrough(mc, here.east())
+                || pathsThrough(mc, here.north()) || pathsThrough(mc, here.south())) return false;
+        if (!canStandOn(mc.level, here.below())) return false;
+        for (int i = 1; i <= MAX_STEP_UP + 1; i++) {
+            var state = mc.level.getBlockState(here.above(i));
+            if (state.getCollisionShape(mc.level, here.above(i)).isEmpty()) {
+                if (i <= MAX_STEP_UP) return false;
+                mc.options.keyUp.setDown(false);
+                mc.options.keyShift.setDown(false);
+                mc.options.keyJump.setDown(true);
+                return true;
+            }
+            if (i > MAX_STEP_UP + 1) return false;
+        }
+        for (int i = 1; i <= MAX_STEP_UP + 1; i++) {
+            BlockPos head = here.above(i);
+            if (!mc.level.getBlockState(head).getCollisionShape(mc.level, head).isEmpty()) {
+                if (climbs++ % 40 == 0) {
+                    ArsenalGraft.LOGGER.warn("[pilot] 窄井直上脱困第 {} 次：位置 {}，凿 {}，计划 {}",
+                            climbs, here, head, planStep());
+                }
+                mine(mc, head);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean pathsThrough(Minecraft mc, BlockPos pos) {
+        return mc.level.getBlockState(pos).getCollisionShape(mc.level, pos).isEmpty()
+                && mc.level.getBlockState(pos.above()).getCollisionShape(mc.level, pos.above()).isEmpty();
+    }
     void tick(Minecraft mc) {
         if (mc.player == null || mc.level == null) return;
-        if (mc.player.isUnderWater() && mc.player.getAirSupply() <= 100) resurfacing = true;
+        if (mc.player.isUnderWater() && mc.player.getAirSupply() <= 250) resurfacing = true;
         if (mc.screen != null) mc.setScreen(null);
         if (resurfacing) {
             ConquestPlayerPilot.release(mc); stalled = 0;
@@ -78,23 +125,41 @@ final class ConquestSurvivalPilot {
         if (lastPosition != null && mc.player.position().distanceToSqr(lastPosition) < 0.0001) stalled++;
         else stalled = 0;
         lastPosition = mc.player.position();
-        if (lastProgressPosition == null || mc.player.position().distanceToSqr(lastProgressPosition) > 0.25) {
-            lastProgressPosition = mc.player.position(); repathAttempts = 0;
+        if (lastProgressPosition == null || mc.player.position().subtract(lastProgressPosition).horizontalDistanceSqr() > 0.25
+                || Math.abs(mc.player.getY() - lastProgressPosition.y) > 3) {
+            lastProgressPosition = mc.player.position(); repathAttempts = 0; progressTicks = 0;
+        } else progressTicks++;
+        // 计划可能是在别处算的、也可能被卡住的水流／墙体顶住：一小段时间内没走出半格就重新规划（原地起跳不算进展）。
+        if (progressTicks > 600 && repathAttempts++ < 30) {
+            // 这一趟走不通／挖不动：把该目标拉黑，下一次规划换一处，否则会一直在同一个坑里重规划。
+            if (plan != null && plan.mine() != null) markStuck(plan.mine());
+            plan = null; breaking = null; stalled = 0; progressTicks = 0; ConquestPlayerPilot.release(mc); return;
         }
+        if (progressTicks > 12000) throw new IllegalStateException("开荒寻路停滞：" + describe(mc));
         if (stalled > 40 && !mc.options.keyAttack.isDown() && repathAttempts++ < 6) {
             plan = null; breaking = null; stalled = 0; ConquestPlayerPilot.release(mc); return;
         }
-        if (stalled > (mc.player.isInWater() && mc.options.keyAttack.isDown() ? 800 : 200))
-            throw new IllegalStateException("开荒寻路停滞：" + describe(mc));
+        // 只按「站着不动」判定会误伤原地凿竖井／清头顶：交给上面的进度看门狗与阶段预算兜底。
+        if (stalled > 2400) throw new IllegalStateException("开荒寻路停滞：" + describe(mc));
         if (breaking != null && breaking.equals(lastBreaking) && !mc.level.getBlockState(breaking).isAir()) breakingTicks++;
         else { lastBreaking = breaking == null ? null : breaking.immutable(); breakingTicks = 0; }
-        if (breakingTicks > 400 && repathAttempts++ < 3) {
-            plan = null; breaking = null; breakingTicks = 0; ConquestPlayerPilot.release(mc); return;
+        if (breakingTicks > 400) {
+            // 这一格挖不动（幽灵方块／被卡位）：拉黑附近目标，下一次规划换一格，别死磕。
+            if (breaking != null) markStuck(breaking);
+            if (repathAttempts++ < 30) { plan = null; breaking = null; breakingTicks = 0; ConquestPlayerPilot.release(mc); return; }
         }
-        if (breakingTicks > 800) throw new IllegalStateException("同一方块久挖不破：" + describe(mc));
+        if (breakingTicks > 2000) throw new IllegalStateException("同一方块久挖不破：" + describe(mc));
+        // 计划是一格一格斜着爬的：人卡在窄井底时每一步都被井壁挡回，斜着永远出不来，改成凿头顶原地起跳。
+        if (progressTicks > 60 && climb(mc)) return;
         while (step < plan.steps().size()) {
             BlockPos next = plan.steps().get(step);
-            if (legOrigin == null) legOrigin = mc.player.blockPosition();
+            BlockPos here = mc.player.blockPosition();
+            // 计划可能是在别处算的，或被击退／水流漂移后已不连续：先重规划，别对着墙一直走。
+            if (Math.abs(next.getX() - here.getX()) > 1 || Math.abs(next.getY() - here.getY()) > 1
+                    || Math.abs(next.getZ() - here.getZ()) > 1) {
+                plan = null; breaking = null; ConquestPlayerPilot.release(mc); return;
+            }
+            if (legOrigin == null) legOrigin = here;
             if (next.getY() > legOrigin.getY() + 1 || next.getY() > mc.player.blockPosition().getY() + 1
                     || mc.player.isInWater() && next.getY() < mc.player.getY() - 2) {
                 plan = null; breaking = null; ConquestPlayerPilot.release(mc); return;
@@ -176,10 +241,15 @@ final class ConquestSurvivalPilot {
             if (value > speed) { speed = value; best = i; }
         }
         if (best >= 0) select(mc, best);
-        look(mc, Vec3.atCenterOf(pos));
+        // 按真实几何中心瞄准（紫水晶簇／台阶这类小判定盒只有这样才能打中），再朝玩家一侧偏一点点防擦角。
+        var shape = mc.level.getBlockState(pos).getShape(mc.level, pos);
+        Vec3 center = shape.isEmpty() ? Vec3.atCenterOf(pos) : shape.bounds().move(pos).getCenter();
+        Vec3 eye = mc.player.getEyePosition();
+        Vec3 toward = eye.subtract(center);
+        look(mc, toward.lengthSqr() < 1.0E-4 ? center : center.add(toward.normalize().scale(0.1)));
         // 斜下台阶时准星常先打到目标上方那格；打实际命中的方块才会推进，否则会原地挖不动。
         BlockPos aim = pos;
-        var ray = mc.level.clip(new ClipContext(mc.player.getEyePosition(), Vec3.atCenterOf(pos),
+        var ray = mc.level.clip(new ClipContext(mc.player.getEyePosition(), center,
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
         if (ray.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && !ray.getBlockPos().equals(pos))
             aim = ray.getBlockPos();
@@ -255,6 +325,11 @@ final class ConquestSurvivalPilot {
         return false;
     }
 
+    /** 优先铁剑，其次石剑／木剑：没有剑时近战会拿着镐子打，早期野外极易被打死。 */
+    static boolean selectSword(Minecraft mc) {
+        return select(mc, Items.IRON_SWORD) || select(mc, Items.STONE_SWORD) || select(mc, Items.WOODEN_SWORD);
+    }
+
     static void look(Minecraft mc, Vec3 at) {
         Vec3 delta = at.subtract(mc.player.getEyePosition());
         mc.player.setYRot((float) (Math.toDegrees(Math.atan2(delta.z, delta.x)) - 90));
@@ -312,20 +387,41 @@ final class ConquestSurvivalPilot {
                 if (baseY > player.getY() + 40 || baseY + 16 < player.getY() - 48) continue;
                 var section = chunk.getSections()[sectionId];
                 if (!section.maybeHas(state -> blocks.contains(state.getBlock()))) continue;
-                for (int dx = 0; dx < 16; dx++) for (int dy = 0; dy < 16; dy++) for (int dz = 0; dz < 16; dz++)
-                    if (blocks.contains(section.getBlockState(dx, dy, dz).getBlock()))
-                        targets.add(new BlockPos(x * 16 + dx, baseY + dy, z * 16 + dz));
+                for (int dx = 0; dx < 16; dx++) for (int dy = 0; dy < 16; dy++) for (int dz = 0; dz < 16; dz++) {
+                    if (!blocks.contains(section.getBlockState(dx, dy, dz).getBlock())) continue;
+                    BlockPos at = new BlockPos(x * 16 + dx, baseY + dy, z * 16 + dz);
+                    if (stuckNear(at, 3)) continue;
+                    targets.add(at);
+                }
             }
         }
         targets.sort(Comparator.comparingDouble(pos -> pos.distSqr(player.blockPosition())));
         return targets;
     }
 
+    /** 挖不动的目标（幽灵方块／卡位）不再重复选，否则每次重新规划都会回到同一格。 */
+    private static boolean stuckNear(BlockPos at, int radius) {
+        int limit = radius * radius;
+        for (BlockPos stuck : STUCK) if (stuck.distSqr(at) <= limit) return true;
+        return false;
+    }
+
+    static void markStuck(BlockPos at) {
+        STUCK.add(at.immutable());
+        if (STUCK.size() > 64) STUCK.remove(0);
+    }
+
     private static Plan reach(ServerPlayer player, List<BlockPos> targets) {
         var level = player.serverLevel();
-        for (BlockPos target : targets.stream().limit(48).toList()) {
+        // 每次最多试最近的 10 个候选：48 个候选各跑一次 A* 会把服务端拖住，巡找因此慢到 1 格／分钟。
+        for (BlockPos target : targets.stream().limit(10).toList()) {
             var walk = path(level, player.blockPosition(), target, true);
-            if (walk != null) return new Plan(walk, target);
+            if (walk == null) continue;
+            // 路线上还会撞上挖不动的那几格时换目标：让调用方去巡找，而不是原地反复重规划。
+            boolean blocked = false;
+            for (BlockPos step : walk) if (stuckNear(step, 1)) { blocked = true; break; }
+            if (blocked) continue;
+            return new Plan(walk, target);
         }
         return null;
     }
@@ -381,6 +477,9 @@ final class ConquestSurvivalPilot {
         Map<BlockPos, BlockPos> parent = new HashMap<>();
         Set<BlockPos> closed = new HashSet<>();
         queue.add(new Visit(start, 0)); costs.put(start, 0.0);
+        // 已在水中时不额外罚含水层：先出水，别把退路算贵。
+        boolean submerged = level.getFluidState(start).is(FluidTags.WATER)
+                || level.getFluidState(start.above()).is(FluidTags.WATER);
         while (!queue.isEmpty() && closed.size() < 50000) {
             BlockPos at = queue.remove().at();
             if (!closed.add(at)) continue;
@@ -427,8 +526,16 @@ final class ConquestSurvivalPilot {
                     if (!state.getFluidState().isEmpty() && !state.getFluidState().is(FluidTags.WATER)
                             || state.is(Blocks.BEDROCK) || state.hasBlockEntity()
                             || state.getDestroySpeed(level, body) < 0) { clear = false; break; }
-                    if (state.getFluidState().is(FluidTags.WATER)) weight += 64;
-                    if (!state.getCollisionShape(level, body).isEmpty()) weight += state.getDestroySpeed(level, body) * 3 + 20;
+                    if (state.getFluidState().is(FluidTags.WATER)) {
+                        // 干燥时把水路算得很贵（能绕就绕），但不禁止：种子 0 出生点附近有水区域里若一律禁水，会连矿都找不到。
+                        weight += submerged ? 8 : 600;
+                    }
+                    if (!state.getCollisionShape(level, body).isEmpty()) {
+                        weight += state.getDestroySpeed(level, body) * 3 + 20;
+                        // 挖开贴着水的实心块等于把水引进通道；不在水里时几乎当成挖不通，宁可绕路。
+                        if (!submerged) for (Direction side : Direction.values())
+                            if (level.getFluidState(body.relative(side)).is(FluidTags.WATER)) { weight += 2000; break; }
+                    }
                 }
                 if (!clear) continue;
                 double cost = costs.get(at) + weight;

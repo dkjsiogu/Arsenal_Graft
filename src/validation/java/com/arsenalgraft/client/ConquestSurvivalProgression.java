@@ -1,5 +1,6 @@
 package com.arsenalgraft.client;
 
+import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.capability.ArsenalCapabilities;
@@ -31,6 +32,10 @@ final class ConquestSurvivalProgression {
     private static volatile ConquestBattle battle;
     private static volatile ConquestSurvivalPilot.Plan escape;
     private static boolean guidanceChecked, suppliesPrepared, growthEvacuated, growthResumeChecked;
+    private static BlockPos walkStallAt;
+    private static int walkStallTicks;
+    private static BlockPos approachAt;
+    private static int approachTicks, approachDumps, probeTicks;
     private static long firstIron;
 
     private ConquestSurvivalProgression() {}
@@ -51,8 +56,37 @@ final class ConquestSurvivalProgression {
             FIGHTER.play(mc, layout, battle.fronts()[0], battle.prelude());
             if (ROUTE == Route.ARCANE) castConduit(mc);
         } else {
-            if (escape != null) { EVACUATION.accept(escape); escape = null; }
-            EVACUATION.tick(mc);
+            if (escape != null) { EVACUATION.accept(escape); escape = null; MINER.accept(null); }
+            // 阶段 32 之后由本方法驱动：主循环把「发起第二档前走回核心」的计划交给了 MINER，
+            // 这里必须真的执行它，否则人会拿着计划原地站住（实测阶段 34 卡死 5 分钟以上）。
+            if (MINER.idle()) { walkStallAt = null; walkStallTicks = 0; EVACUATION.tick(mc); return; }
+            if (mc.player.blockPosition().equals(walkStallAt)) {
+                if (++walkStallTicks > 1200) {
+                    ArsenalGraft.LOGGER.warn("[{}] 走回核心的计划 1200 tick 零位移，丢弃后重规划：{}", PREFIX, walkStallAt);
+                    MINER.accept(null); walkStallAt = null; walkStallTicks = 0;
+                }
+            } else {
+                walkStallAt = mc.player.blockPosition(); walkStallTicks = 0;
+            }
+            // 阶段 32 以后换由这里执行「走回核心」的计划：有人拿计划却整分钟零位移时，
+            // 多半是计划与当前落点已经对不上（计划在别处算的），这里按位移自纠并留诊断。
+            if (approachAt != null && approachAt.equals(mc.player.blockPosition())) approachTicks++;
+            else { approachAt = mc.player.blockPosition(); approachTicks = 0; }
+            if (approachTicks > 0 && approachTicks % 300 == 0 && approachDumps < 8) {
+                approachDumps++;
+                ArsenalGraft.LOGGER.warn("[{}] 走回核心零位移 {} tick：位置 {}，计划 {}，下一步 {}，脚下方块 {}，头顶方块 {}",
+                        PREFIX, approachTicks, mc.player.blockPosition(), MINER.idle() ? "无" : "有",
+                        MINER.idle() ? "无" : String.valueOf(MINER.planStep()), mc.level.getBlockState(mc.player.blockPosition()),
+                        mc.level.getBlockState(mc.player.blockPosition().above(2)));
+            }
+            if (approachTicks > 600) {
+                var server = mc.getSingleplayerServer();
+                var self = server == null ? null : server.getPlayerList().getPlayer(mc.player.getUUID());
+                ArsenalGraft.LOGGER.warn("[{}] 走回核心零位移 {} tick，丢弃计划并改走地表出口：{}", PREFIX, approachTicks, approachAt);
+                MINER.accept(self == null ? null : ConquestSurvivalPilot.surfaceExit(self));
+                approachAt = null; approachTicks = 0;
+            }
+            MINER.tick(mc);
         }
     }
 
@@ -115,6 +149,39 @@ final class ConquestSurvivalProgression {
                 if (battle == null && ROUTE != Route.MECHANICAL
                         && (player.getHealth() < player.getMaxHealth() * 0.9 || player.getFoodData().getFoodLevel() < 18)) return "WAIT";
                 battle = ConquestRuntime.battle(player.getUUID());
+                // 复核记录：挑战被服务端静默拒绝时（核心未就绪／不在镇守区域／资格不足），
+                // 结果 JSON 里必须能看到是哪一条，而不是只看到阶段停摆。
+                if (battle == null && ++probeTicks % 100 == 0) {
+                    var probe = ConquestRuntime.core(player);
+                    var saved = ConquestSavedData.get(player.server).dimension(player.level().dimension().location());
+                    ArsenalGraft.LOGGER.info("[{}] 第二档挑战复核：核心 {}，就绪 {}，落脚点 {}，到落脚点距离 {}，区域命中 {}，档位 {}，资格 {}，位置 {}",
+                            PREFIX, probe == null ? "无" : probe.layout().center() + "/" + probe.status(),
+                            probe != null && probe.ready(),
+                            probe == null ? "无" : probe.layout().node(0),
+                            probe == null ? -1 : Math.sqrt(player.position().distanceToSqr(probe.layout().arrival(0))),
+                            probe != null && probe.layout().challengeBounds().contains(player.position()),
+                            saved.stage(), saved.qualified(player.getUUID()), player.blockPosition());
+                }
+                // 备料阶段跑远了（补青金石／紫水晶要下矿）：发起第二档前先走回核心身边。
+                // 只查镇守区域不够——区域是 outward 24 格，实测人在地下 14 格仍算「在区域内」，
+                // 结果首波重击无人拦截，核心 17 秒失守；这里按到核心落脚点的距离收敛。
+                if (battle == null) {
+                    var core = ConquestRuntime.core(player);
+                    if (core != null && player.position().distanceToSqr(core.layout().arrival(0)) > 36) {
+                        if (MINER.idle() && walk == null) {
+                            var path = ConquestSurvivalPilot.path(player.serverLevel(), player.blockPosition(),
+                                    core.layout().node(0), false);
+                            if (path != null) walk = new ConquestSurvivalPilot.Plan(path, null);
+                            else {
+                                path = ConquestSurvivalPilot.path(player.serverLevel(), player.blockPosition(),
+                                        core.layout().node(0), false, true);
+                                walk = path != null ? new ConquestSurvivalPilot.Plan(path, null, true)
+                                        : ConquestSurvivalPilot.surfaceExit(player);
+                            }
+                        }
+                        return "WAIT";
+                    }
+                }
                 if (battle == null) { action("CHALLENGE", "", 0, 2); return "WAIT"; }
                 require(battle.stage() == 2, "正常发起 S2，无注入资格");
             }
@@ -135,11 +202,17 @@ final class ConquestSurvivalProgression {
                             "S2 解锁且二十分钟铁锭首胜奖励完整到账");
                 }
                 var core = ConquestRuntime.core(player);
-                if (!core.ready()) {
-                    evacuate(player, core.requested());
+                // 侵占倒计时只有 20 秒、随后立刻完成展开：不能只在「还没 ready」时撤离，
+                // 否则展开一完成就按「没撤离」判失败（实测核心开始侵占 6 秒后误判）；改成走到最终范围外为止。
+                if (!growthEvacuated) {
+                    evacuate(player, core.ready() ? core.layout() : core.requested());
                     return "WAIT";
                 }
                 require(growthEvacuated && player.isAlive(), "胜利后正常步行撤离侵占范围并活过核心成长");
+                // 撤离与展开是并行的：人一走出范围就满足撤离条件，此时核心往往还停在 EXPANDING
+                // 且不再随处境推进（实测 S2 首胜后 1 秒就判「核心展开尚未完成」）。等它自己走完，别当成失败。
+                if (!core.ready()) return "WAIT";
+                require(core.ready(), "核心展开尚未完成");
                 require(core.layout().stage() == 2, "首胜后原核心自然展开到 S2");
                 if (battle != null) AutoShotSupport.check(PREFIX, "natural_s2_victory",
                         battle.elapsed() <= battle.budget().limitTicks() * (ROUTE == Route.MECHANICAL ? 0.8 : 1.0),
@@ -189,7 +262,7 @@ final class ConquestSurvivalProgression {
     }
 
     private static int routePieces() {
-        return ROUTE == Route.MECHANICAL || ROUTE == Route.FLESH ? 7 : 6;
+        return ROUTE == Route.MECHANICAL ? 7 : ROUTE == Route.FLESH ? 9 : 8;
     }
 
     private static void require(boolean passed, String detail) {
