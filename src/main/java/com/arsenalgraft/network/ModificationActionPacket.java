@@ -194,7 +194,8 @@ public record ModificationActionPacket(
         var payment = com.arsenalgraft.rift.conquest.MaterialPayment.prepare(player, template.getRequirements(),
                 GraftTier.requiredFor(template, 1), template.getChipCost());
         if (payment == null) {
-            player.sendSystemMessage(Component.translatable("message.arsenalgraft.missing_template_requirements"));
+            player.sendSystemMessage(com.arsenalgraft.rift.conquest.MaterialPayment.shortfallReport(
+                    player, template.getRequirements(), GraftTier.requiredFor(template, 1), template.getChipCost()));
             return;
         }
         var installed = payment.execute(() -> ModificationRegistry.grantModification(player, templateId));

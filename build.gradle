@@ -115,6 +115,7 @@ neoForge {
                     System.getProperty('arsenalgraft.voidAspectAutoShot', 'false')
             systemProperty 'arsenalgraft.terminalShot',
                     String.valueOf(terminalGuiValidation)
+            systemProperty 'arsenalgraft.guidanceShot', System.getProperty('arsenalgraft.guidanceShot', 'false')
             systemProperty 'arsenalgraft.conquestShot', System.getProperty('arsenalgraft.conquestShot', 'false')
             systemProperty 'arsenalgraft.conquestStage', System.getProperty('arsenalgraft.conquestStage', '1')
             systemProperty 'arsenalgraft.conquestRoute', System.getProperty('arsenalgraft.conquestRoute', 'mechanical')

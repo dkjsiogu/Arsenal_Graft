@@ -1,6 +1,7 @@
 package com.arsenalgraft.client.guidance;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.MaterialSources;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
@@ -31,6 +32,7 @@ public final class GuidedObjectives {
 
     private static boolean[] done = new boolean[MAX_OBJECTIVES];
     private static boolean seeded = false;
+    private static boolean openingToastPending = false;
     private static boolean modificationsReady;
 
     private GuidedObjectives() {
@@ -48,21 +50,45 @@ public final class GuidedObjectives {
             done = new boolean[MAX_OBJECTIVES];
             for (int i = 0; i < MAX_OBJECTIVES; i++) done[i] = isComplete(player, i);
             ArsenalGuidance.seed(player);
-            return;
-        }
-        for (int i = 0; i < MAX_OBJECTIVES; i++) {
-            if (!done[i] && isComplete(player, i)) {
-                done[i] = true;
-                Minecraft mc = Minecraft.getInstance();
-                // 终端开着时不弹 toast:原版 toast 固定在右上角且盖在界面之上,会压住面板文字
-                // (实机反馈的"很多文字重叠")。此时引导由 GuidanceSidebar 与终端同层绘制。
-                if (mc.screen == null) {
-                    mc.getToasts().addToast(new ArsenalGuidanceToast(
-                            Component.translatable(PREFIX + i + ".title"),
-                            Component.translatable(PREFIX + i + ".body")));
+            openingToastPending = true;
+        } else {
+            for (int i = 0; i < MAX_OBJECTIVES; i++) {
+                if (!done[i] && isComplete(player, i)) {
+                    done[i] = true;
+                    Minecraft mc = Minecraft.getInstance();
+                    // 终端开着时不弹 toast:原版 toast 固定在右上角且盖在界面之上,会压住面板文字
+                    // (实机反馈的"很多文字重叠")。此时引导由 GuidanceSidebar 与终端同层绘制。
+                    if (mc.screen == null) {
+                        mc.getToasts().addToast(new ArsenalGuidanceToast(
+                                Component.translatable(PREFIX + i + ".title"),
+                                Component.translatable(PREFIX + i + ".body")));
+                    }
                 }
             }
         }
+        pushOpeningToast();
+    }
+
+    /**
+     * 开局进世界就把"下一步"推给玩家,而不是等他做完了才弹。
+     *
+     * <p>原来引导只在目标<b>完成</b>时弹 toast,第一个目标因此永远不出现——试玩实测"前 30 分钟
+     * 纯原版"就是这么来的。这里在引导就绪的那一 tick 补上首个目标;若此刻还压着加载/暂停界面,
+     * 就先攒着等画面交回玩家再弹,免得提示落在看不见的地方白白浪费。</p>
+     *
+     * <p>正文用专门的一句短文案,不挂目标长正文:toast 高 48、只画得下两行正文,
+     * 目标正文实测会被截在半句话上("…按 J" 就没了),而这条恰好是玩家看到的第一句话。</p>
+     */
+    private static void pushOpeningToast() {
+        if (!openingToastPending) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen != null) return;
+        openingToastPending = false;
+        int idx = currentObjective();
+        if (idx == -1) return;
+        mc.getToasts().addToast(new ArsenalGuidanceToast(
+                Component.translatable(PREFIX + idx + ".title"),
+                Component.translatable("toast.arsenalgraft.opening.body")));
     }
 
     private static boolean isComplete(LocalPlayer player, int objective) {
@@ -167,6 +193,7 @@ public final class GuidedObjectives {
     public static void resetSession() {
         seeded = false;
         modificationsReady = false;
+        openingToastPending = false;
         done = new boolean[MAX_OBJECTIVES];
     }
 
@@ -177,11 +204,17 @@ public final class GuidedObjectives {
     /** 侧栏一次显示几条:当前目标 + 后面两条预告。再多就变成任务列表了。 */
     private static final int SIDEBAR_LOOKAHEAD = 2;
 
+    /** 采集指引挂到哪一步为止:0=凑芯片、1=装首件,两段都在教"材料从哪来"。 */
+    private static final int GATHERING_HINT_UNTIL = 1;
+
     /**
      * 供 {@code GuidanceSidebar} 用的短列表:当前目标(带标题+正文)加上后续两条的标题预告。
      *
      * <p>只给"下一步 + 看得见的前方",不列全链——引导的作用是让人知道现在干嘛,
      * 不是做任务清单。全部完成时返回收尾语。</p>
+     *
+     * <p>首个改造之前额外挂一段采集指引:试玩实测的卡点不是"不知道要铜煤铁",
+     * 而是"不知道去哪挖",所以这几行要挂在玩家真在凑料的那两步上,装完首件就收起来。</p>
      */
     public static java.util.List<Component> currentSteps() {
         int idx = currentObjective();
@@ -192,6 +225,10 @@ public final class GuidedObjectives {
         }
         out.add(Component.translatable(PREFIX + idx + ".title"));
         out.add(Component.translatable(PREFIX + idx + ".body"));
+        if (idx <= GATHERING_HINT_UNTIL) {
+            out.add(Component.translatable("gui.arsenalgraft.gathering_hints"));
+            MaterialSources.OPENING_KEYS.forEach(key -> out.add(Component.translatable(key)));
+        }
         for (int i = idx + 1; i < Math.min(MAX_OBJECTIVES, idx + 1 + SIDEBAR_LOOKAHEAD); i++) {
             out.add(Component.translatable(PREFIX + i + ".title"));
         }

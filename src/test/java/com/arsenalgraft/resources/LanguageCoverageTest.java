@@ -44,6 +44,9 @@ class LanguageCoverageTest {
     void javaReferencedTranslationKeysExistInBothLanguages() throws IOException {
         Set<String> usedKeys = javaReferencedKeys();
         com.arsenalgraft.rift.conquest.ConquestDimensions.all().forEach(profile -> usedKeys.add(profile.nameKey()));
+        // 缺料理由与开局引导面板共用一张「材料从哪来」的表，键由物品注册 ID 现拼，
+        // 静态扫描看不到，只能在这里显式枚举——否则英文端会直接显示缺键占位符。
+        usedKeys.addAll(com.arsenalgraft.api.MaterialSources.allKeys());
         Set<String> zh = languageKeys("zh_cn");
         Set<String> en = languageKeys("en_us");
 

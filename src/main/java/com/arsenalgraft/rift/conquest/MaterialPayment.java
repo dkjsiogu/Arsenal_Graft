@@ -1,14 +1,18 @@
 package com.arsenalgraft.rift.conquest;
 
 import com.arsenalgraft.api.GraftTier;
+import com.arsenalgraft.api.MaterialSources;
 import com.arsenalgraft.api.TemplateRequirement;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,6 +72,64 @@ public final class MaterialPayment {
         Map<ResourceLocation, Long> costs = new LinkedHashMap<>();
         requirements.forEach(requirement -> costs.merge(requirement.itemId(), requirement.count(), Math::addExact));
         return costs;
+    }
+
+    /** 一次报价的缺口:缺哪一样、要多少、现在有多少。 */
+    public record Shortfall(ResourceLocation item, long needed, long have) {
+    }
+
+    /**
+     * 只读列出这次报价凑不齐的条目。
+     *
+     * <p>与 {@link #prepare} 走同一套规划循环,只把"第一次失败就返回 null"换成逐条记账,
+     * 所以报出来的缺口必然就是刚才拒绝的真实原因。它跑在 {@code prepare} 已经返回 null 之后,
+     * 账户那一步已经结算过,这里不再触发结算——诊断只读,不改结算语义。</p>
+     */
+    public static List<Shortfall> shortfall(Player player, Collection<TemplateRequirement> materials,
+                                            GraftTier required, int chips) {
+        List<Shortfall> gaps = new ArrayList<>();
+        if (player.isCreative()) return gaps;
+        ConquestSavedData data = player instanceof ServerPlayer serverPlayer
+                ? ConquestSavedData.get(serverPlayer.server) : null;
+        ResourceAccount account = data == null ? new ResourceAccount() : data.account(player.getUUID()).copy();
+        List<ItemStack> inventory = player.getInventory().items;
+        int[] debits = new int[inventory.size()];
+        for (var cost : sum(materials).entrySet()) {
+            long have = available(account, inventory, debits, cost.getKey());
+            if (have < cost.getValue()) {
+                gaps.add(new Shortfall(cost.getKey(), cost.getValue(), have));
+                continue;
+            }
+            allocate(account, inventory, debits, cost.getKey(), cost.getValue());
+        }
+        long remaining = chips;
+        for (GraftTier tier : GraftTier.values()) {
+            if (!tier.satisfies(required)) continue;
+            long take = Math.min(remaining, available(account, inventory, debits,
+                    BuiltInRegistries.ITEM.getKey(tier.item())));
+            if (take > 0) allocate(account, inventory, debits, BuiltInRegistries.ITEM.getKey(tier.item()), take);
+            remaining -= take;
+        }
+        if (remaining > 0) gaps.add(new Shortfall(BuiltInRegistries.ITEM.getKey(required.item()), chips, chips - remaining));
+        return gaps;
+    }
+
+    /**
+     * 缺料的可读理由:标题 + 逐条「缺什么、要多少、现在有多少、这类材料从哪来」。
+     *
+     * <p>原来只有一句"缺少此改造所需的路线材料",玩家既不知道缺哪一样也不知道去哪找,
+     * 实测直接把开荒链卡死在这里。产地提示与开局引导面板共用 {@link MaterialSources} 一张表。</p>
+     */
+    public static Component shortfallReport(Player player, Collection<TemplateRequirement> materials,
+                                            GraftTier required, int chips) {
+        MutableComponent report = Component.translatable("message.arsenalgraft.missing_template_requirements");
+        for (Shortfall gap : shortfall(player, materials, required, chips)) {
+            report.append("\n").append(Component.translatable("message.arsenalgraft.missing_material_line",
+                    Component.translatable(BuiltInRegistries.ITEM.get(gap.item()).getDescriptionId()),
+                    gap.needed(), gap.have(),
+                    Component.translatable(MaterialSources.keyFor(gap.item()))));
+        }
+        return report;
     }
 
     public static boolean fungible(ItemStack stack) {

@@ -20,8 +20,14 @@ import java.util.List;
  */
 public final class GuidanceSidebar {
 
-    /** 侧栏宽度。窄到不喧宾夺主，宽到能放下一行短句。 */
-    public static final int WIDTH = 92;
+    /**
+     * 侧栏宽度。窄到不喧宾夺主,宽到能放下一行短句。
+     *
+     * <p>从 92 放到 120:侧栏现在还挂着采集指引("铜:地下 Y0~112 的洞穴与石层"),
+     * 92 宽在默认字体下每行只放得下 8 个汉字,指引会被折成锯齿状读不成句。
+     * 120 仍只有终端(360)的三分之一,并且 GUI 缩放 2 下 1280×720 也还塞得下。</p>
+     */
+    public static final int WIDTH = 120;
     /** 侧栏与主窗口之间的缝隙。 */
     public static final int GAP = 6;
 
@@ -36,7 +42,7 @@ public final class GuidanceSidebar {
      * {@link #NO_ROOM}，此时整块不画。
      *
      * <p>必须做这个回退：GUI 缩放 3 下 1280×720 的有效界面宽度只有 427，而终端就占 360，
-     * 两侧各只剩 33——放不下 92 宽的侧栏。硬画的结果就是压在面板上，
+     * 两侧各只剩 33——放不下 {@link #WIDTH} 宽的侧栏。硬画的结果就是压在面板上，
      * 正是这个类本来要消掉的那个重叠。</p>
      */
     public static int x(int terminalLeft, int terminalRightEdge, int screenWidth) {
@@ -53,6 +59,25 @@ public final class GuidanceSidebar {
 
     /** 两侧都放不下的哨兵值。 */
     public static final int NO_ROOM = Integer.MIN_VALUE;
+
+    /**
+     * 内容换行后的总行数。
+     *
+     * <p>渲染与实机验证共用同一份换行口径：侧栏一旦被 maxHeight 截掉尾巴，
+     * 玩家看到的就是"下一步写了一半"，而这件事只有量过才知道。</p>
+     */
+    public static int lineCount(List<Component> steps, Font font) {
+        int lines = 0;
+        for (Component step : steps) {
+            lines += font.split(step, WIDTH - PADDING * 2).size();
+        }
+        return lines;
+    }
+
+    /** 给定高度下画得下的最大行数。 */
+    public static int maxLines(int maxHeight) {
+        return Math.max(0, (maxHeight - PADDING * 2 - LINE_H - 2) / LINE_H);
+    }
 
     /**
      * 画侧栏。没有引导内容时整块不画——空面板比没有面板更碍眼。
@@ -77,10 +102,7 @@ public final class GuidanceSidebar {
         int innerW = WIDTH - PADDING * 2;
 
         // 先量高度再画底板：底板高度必须跟内容走，否则要么截断要么留一大片空白。
-        int lines = 0;
-        for (Component step : steps) {
-            lines += font.split(step, innerW).size();
-        }
+        int lines = lineCount(steps, font);
         int height = Math.min(maxHeight, PADDING * 2 + LINE_H + lines * LINE_H + 2);
 
         ArsenalScreenStyle.drawPanel(g, px, top, WIDTH, height);

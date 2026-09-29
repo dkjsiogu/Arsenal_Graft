@@ -9,8 +9,12 @@ import net.minecraft.network.chat.Component;
 
 public class ArsenalGuidanceToast implements Toast {
 
-    private static final int WIDTH = 180;
-    private static final int HEIGHT = 48;
+    public static final int WIDTH = 180;
+    public static final int HEIGHT = 48;
+    /** 标题与正文距左右边缘的留白。 */
+    public static final int PADDING = 8;
+    private static final int BODY_TOP = 20;
+    private static final int BODY_LINE_H = 10;
     private static final long DISPLAY_TIME_MS = 5000L;
 
     private final Component title;
@@ -19,6 +23,16 @@ public class ArsenalGuidanceToast implements Toast {
     public ArsenalGuidanceToast(Component title, Component body) {
         this.title = title;
         this.body = body;
+    }
+
+    /**
+     * 正文最多画得下几行。
+     *
+     * <p>渲染到超出高度就停,所以超出的正文会被静默截断。开局那条提示是一句话正文,
+     * 挑文案时必须先量一下——实测目标长正文会被截在"…按 J"这种半句话上。</p>
+     */
+    public static int bodyLineCapacity() {
+        return (HEIGHT - 10 - BODY_TOP) / BODY_LINE_H + 1;
     }
 
     /**
@@ -42,13 +56,13 @@ public class ArsenalGuidanceToast implements Toast {
         Font font = toastComponent.getMinecraft().font;
 
         ArsenalScreenStyle.drawPanel(graphics, 0, 0, width(), height());
-        graphics.drawString(font, title, 8, 7, ArsenalScreenStyle.TEXT, false);
+        graphics.drawString(font, title, PADDING, 7, ArsenalScreenStyle.TEXT, false);
 
-        int y = 20;
-        for (var line : font.split(body, width() - 16)) {
-            graphics.drawString(font, line, 8, y, ArsenalScreenStyle.TEXT_DIM, false);
-            y += 10;
-            if (y > height() - 10) {
+        int y = BODY_TOP;
+        for (var line : font.split(body, width() - PADDING * 2)) {
+            graphics.drawString(font, line, PADDING, y, ArsenalScreenStyle.TEXT_DIM, false);
+            y += BODY_LINE_H;
+            if (y > height() - BODY_LINE_H) {
                 break;
             }
         }
