@@ -17,10 +17,22 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 /** 制造、升级和宿主装配共用的服务端付款事务。 */
 public final class MaterialPayment {
+    /** 同一份缺料报告的最小重复间隔（服务端 tick）。 */
+    public static final long REPEAT_TICKS = 100;
+
+    private static final class Sent {
+        private String text;
+        private long tick;
+    }
+
+    private static final Map<UUID, Sent> LAST_SHORTFALL = new ConcurrentHashMap<>();
+
     private final Player player;
     private final ConquestSavedData data;
     private final ResourceAccount before;
@@ -130,6 +142,27 @@ public final class MaterialPayment {
                     Component.translatable(MaterialSources.keyFor(gap.item()))));
         }
         return report;
+    }
+
+    /**
+     * 发一份缺料报告：内容与上一次完全相同且在窗口内的，直接丢弃。
+     *
+     * <p>报告是「标题 ＋ 逐条明细」的多行块，玩家连点两次按钮就会把同一段刷两遍，
+     * 聊天区被同一提示占满。材料一旦变化，报告文本随之变化，会照常显示；
+     * 窗口过期后重试也照常显示。</p>
+     */
+    public static void reportShortfall(Player player, Collection<TemplateRequirement> materials,
+                                       GraftTier required, int chips) {
+        Component report = shortfallReport(player, materials, required, chips);
+        if (player instanceof ServerPlayer server) {
+            String text = report.getString();
+            long now = server.server.getTickCount();
+            Sent last = LAST_SHORTFALL.computeIfAbsent(server.getUUID(), ignored -> new Sent());
+            if (text.equals(last.text) && now - last.tick < REPEAT_TICKS) return;
+            last.text = text;
+            last.tick = now;
+        }
+        player.sendSystemMessage(report);
     }
 
     public static boolean fungible(ItemStack stack) {

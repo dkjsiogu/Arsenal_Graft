@@ -116,8 +116,8 @@ public record HostModificationActionPacket(Action action, int hostId, ResourceLo
             var payment = com.arsenalgraft.rift.conquest.MaterialPayment.prepare(player, template.getRequirements(),
                     GraftTier.requiredFor(template, 1), template.getChipCost());
             if (payment == null) {
-                player.sendSystemMessage(com.arsenalgraft.rift.conquest.MaterialPayment.shortfallReport(
-                        player, template.getRequirements(), GraftTier.requiredFor(template, 1), template.getChipCost()));
+                com.arsenalgraft.rift.conquest.MaterialPayment.reportShortfall(
+                        player, template.getRequirements(), GraftTier.requiredFor(template, 1), template.getChipCost());
                 return;
             }
             installed = payment.execute(() -> host.installModification(template));

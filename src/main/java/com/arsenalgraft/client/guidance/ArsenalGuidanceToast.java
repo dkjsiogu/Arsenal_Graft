@@ -25,6 +25,11 @@ public class ArsenalGuidanceToast implements Toast {
         this.body = body;
     }
 
+    /** 只读访问器：验收侧要确认这条提示点名的是哪一个目标，不改变显示。 */
+    public Component title() {
+        return title;
+    }
+
     /**
      * 正文最多画得下几行。
      *
