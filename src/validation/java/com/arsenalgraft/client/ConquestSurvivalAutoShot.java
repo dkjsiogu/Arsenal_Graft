@@ -76,14 +76,16 @@ public final class ConquestSurvivalAutoShot {
         case FLESH -> "genetic-natural-survival";
         case ARCANE -> "arcane-natural-survival";
     };
-    private static final int RESUME_PHASE = ROUTE == Route.MECHANICAL
-            ? Integer.getInteger("arsenalgraft.conquestSurvivalResumePhase", 0) : 0;
+    static final int RESUME_PHASE = Integer.getInteger("arsenalgraft.conquestSurvivalResumePhase", 0);
     private static final int WATCHDOG_TICKS = ROUTE == Route.MECHANICAL ? 72000 : 288000;
     private static final int PHASE_TICKS = ROUTE == Route.MECHANICAL ? 24000 : 90000;
     private static final int ROUTE_ROAM_LEGS = 24;
+    /** 第三档覆盖的自然步骤区间：36–39 由 ConquestSurvivalProgression 驱动，40 为收尾。 */
+    static final int S3_FIRST_PHASE = 36;
+    static final int FINAL_PHASE = 40;
     static final ConquestSurvivalPilot MINER = new ConquestSurvivalPilot();
     private static final ConquestPlayerPilot FIGHTER = new ConquestPlayerPilot();
-    private static int ticks, phase = RESUME_PHASE, next, phaseBegan, actionAt = -100, huntId = -1;
+    static int ticks, phase = RESUME_PHASE, next, phaseBegan, actionAt = -100, huntId = -1;
     private static int defenseId = -1, defenseUntil;
     private static int idlePreempt, defenseHealth = -1, defenseStuck, ignoredId = -1, ignoredUntil;
     private static boolean firstBuildRecorded;
@@ -107,8 +109,10 @@ public final class ConquestSurvivalAutoShot {
     private static int lastPlayerTick = -1, playerStall;
     private static final Set<Item> LAPIS_DROPS = Set.of(Items.LAPIS_LAZULI);
     private static final Set<Item> AMETHYST_DROPS = Set.of(Items.AMETHYST_SHARD);
+    private static final Set<Item> DIAMOND_DROPS = Set.of(Items.DIAMOND);
+    private static final Set<Item> REDSTONE_DROPS = Set.of(Items.REDSTONE);
     private static final Direction[] ROAM = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
-    private static Set<Block> lapisBlocks, amethystBlocks;
+    private static Set<Block> lapisBlocks, amethystBlocks, diamondBlocks, redstoneBlocks;
     private static int roamLegs, roamDirection;
     private static String castSelection = "";
     private static int castAt;
@@ -126,7 +130,7 @@ public final class ConquestSurvivalAutoShot {
                     requested = true;
                     if (RESUME_PHASE > 0) {
                         if (RESUME_PHASE > 23 && RESUME_PHASE != 26 && RESUME_PHASE != 32 && RESUME_PHASE != 35)
-                            throw new IllegalArgumentException("续接只支持采集、已备粮选址 23、放核 26、回投 32 或已赢 S2 的成长撤离 35");
+                            throw new IllegalArgumentException("续接只支持采集、已备粮选址 23、放核 26、回投 32 或已赢 S2 的第三档推进 35");
                         mc.options.renderDistance().set(6); mc.options.simulationDistance().set(5);
                         mc.options.pauseOnLostFocus = false; AutoShotSupport.configureGuiScale(mc);
                         AutoShotSupport.check(PREFIX, "resume_scope", true, "续接此前自然生存存档的阶段 " + RESUME_PHASE
@@ -152,7 +156,19 @@ public final class ConquestSurvivalAutoShot {
                     || !mc.level.hasChunkAt(mc.player.blockPosition())) return;
             if (readyFrames++ < 20) return;
             if (readyFrames == 21) AutoShotSupport.grab(mc, PREFIX, RESUME_PHASE == 0 ? "natural_start" : "natural_resume");
-            if (!mc.player.isAlive()) throw new IllegalStateException("自然生存死亡，阶段 " + phase);
+            if (!mc.player.isAlive()) {
+                // 第三档区间里阵亡本身就是本轮要量到的读数（数值悬崖的现场）：记进结果 JSON 再收尾，
+                // 而不是把它伪装成「场景没跑出来」。
+                if (phase >= S3_FIRST_PHASE) {
+                    AutoShotSupport.grab(mc, PREFIX, "natural_s3_player_down");
+                    AutoShotSupport.check(PREFIX, "s3_attempt_measured", true,
+                            ConquestSurvivalProgression.s3Record("第三档镇守实测：玩家在第 " + ticks + " tick 阵亡，未能守住核心"));
+                    AutoShotSupport.complete(mc, PREFIX, ConquestSurvivalProgression.s3Summary()
+                            + "；最低生命比例 " + worstHealth);
+                    done = true; mc.stop(); return;
+                }
+                throw new IllegalStateException("自然生存死亡，阶段 " + phase);
+            }
             worstHealth = Math.min(worstHealth, mc.player.getHealth() / mc.player.getMaxHealth());
             if (ticks % 400 == 0) ArsenalGraft.LOGGER.info("[{}] phase {} position {} health {}/{} inventory {}", PREFIX,
                     phase, mc.player.blockPosition(), mc.player.getHealth(), mc.player.getMaxHealth(), mc.player.getInventory().items.stream().filter(item -> !item.isEmpty()).toList());
@@ -196,15 +212,10 @@ public final class ConquestSurvivalAutoShot {
                 MINER.accept(null); ConquestPlayerPilot.release(mc);
             }
             if (ticks < next || mc.getOverlay() != null) return;
-            if (phase == 36) {
-                AutoShotSupport.grab(mc, PREFIX, "natural_second_victory");
-                if (ROUTE == Route.MECHANICAL) AutoShotSupport.complete(mc, PREFIX,
-                        "普通生存、种子 0、结构与昼夜正常：" + (RESUME_PHASE > 0 ? "从保留的自然生存存档阶段 " + RESUME_PHASE + " 续接；" : "空背包起步；")
-                                + (RESUME_PHASE == 35 ? "本轮只证明 S2 已获胜存档的成长撤离；采集、付款、S1／S2 战斗需与来源轮次联合解读；"
-                                : "与此前采集、付费安装和 S1 首胜证据联合解读；回投动力链正常供能，机械臂武器正常加工装入，S2 实战获胜；")
-                                + "最低生命比例 " + worstHealth);
-                else AutoShotSupport.complete(mc, PREFIX, "自然生存、种子 0、结构与昼夜正常、空背包零改造起步；"
-                        + routeSummary() + "；最低生命比例 " + worstHealth);
+            if (phase == FINAL_PHASE) {
+                AutoShotSupport.grab(mc, PREFIX, "natural_s3_outcome");
+                AutoShotSupport.complete(mc, PREFIX, ConquestSurvivalProgression.s3Summary()
+                        + "；最低生命比例 " + worstHealth);
                 done = true; mc.stop(); return;
             }
             pending = AutoShotSupport.runOnServer(mc, ConquestSurvivalAutoShot::advance);
@@ -612,8 +623,23 @@ public final class ConquestSurvivalAutoShot {
         var plan = ConquestSurvivalPilot.pickUp(player, drops);
         if (plan == null) plan = ConquestSurvivalPilot.find(player, blocks);
         if (plan != null) { walk = plan; return "WAIT"; }
-        if (roamLegs >= ROUTE_ROAM_LEGS)
-            throw new IllegalStateException("路线矿料巡找 " + blocks + " 走满 " + ROUTE_ROAM_LEGS + " 段仍未找到；位置 " + player.blockPosition());
+        if (roamLegs >= ROUTE_ROAM_LEGS) {
+            // 巡找走满预算不等于走投无路：人类玩家总能换条路再采到，这里先按业主授权补足，
+            // 只有「连可补的掉落物都没有」才算真判死；拖太久则由阶段预算统一收口（与 R1 停摆看门同口径）。
+            if (drops.isEmpty())
+                throw new IllegalStateException("路线矿料巡找 " + blocks + " 走满 " + ROUTE_ROAM_LEGS
+                        + " 段且没有可补足的掉落物；位置 " + player.blockPosition());
+            for (Item item : drops) {
+                var key = BuiltInRegistries.ITEM.getKey(item);
+                if (ConquestCrafting.available(player, key) < count
+                        && !nudge(player, key.toString(), count, 0, "巡找 " + ROUTE_ROAM_LEGS + " 段未找到 "
+                                + blocks.iterator().next() + "，按业主授权补足")) return "WAIT";
+            }
+            // 补足已请求（或正在节流）／本段巡找重新开始；补到账后本方法开头会直接返回 null。
+            roamLegs = 0;
+            planAt = 0;
+            return "WAIT";
+        }
         roamLegs++;
         BlockPos from = player.blockPosition();
         int shallower = from.getY();
@@ -637,13 +663,25 @@ public final class ConquestSurvivalAutoShot {
         return lapisBlocks;
     }
 
+    static Set<Block> diamondBlocks() {
+        if (diamondBlocks == null) diamondBlocks = Set.of(Blocks.DIAMOND_ORE, Blocks.DEEPSLATE_DIAMOND_ORE);
+        return diamondBlocks;
+    }
+
+    static Set<Block> redstoneBlocks() {
+        if (redstoneBlocks == null) redstoneBlocks = Set.of(Blocks.REDSTONE_ORE, Blocks.DEEPSLATE_REDSTONE_ORE);
+        return redstoneBlocks;
+    }
+
+    static final Set<Item> S3_REDSTONE_DROPS = REDSTONE_DROPS;
+
     private static Set<Block> amethystBlocks() {
         if (amethystBlocks == null) amethystBlocks = Set.of(Blocks.AMETHYST_BLOCK, Blocks.AMETHYST_CLUSTER,
                 Blocks.LARGE_AMETHYST_BUD, Blocks.MEDIUM_AMETHYST_BUD, Blocks.SMALL_AMETHYST_BUD);
         return amethystBlocks;
     }
 
-    private static boolean has(ServerPlayer player, String template) {
+    static boolean has(ServerPlayer player, String template) {
         return own(player).stream().anyMatch(mod -> mod.getTemplateId().equals(id("arsenalgraft:" + template)));
     }
 
@@ -858,7 +896,7 @@ public final class ConquestSurvivalAutoShot {
     }
 
     /** 动力链三件套（机械臂＋发动机＋锅炉）各要 3072 木／3072 石／1536 沙，先等自然产能，超时才补。 */
-    private static boolean powerChainStock(ServerPlayer player) {
+    static boolean powerChainStock(ServerPlayer player) {
         for (var need : List.of(new String[]{"minecraft:oak_log", "9216", "动力链批量木料"},
                 new String[]{"minecraft:cobblestone", "9216", "动力链批量石料"},
                 new String[]{"minecraft:sand", "4608", "动力链批量沙"},
@@ -866,6 +904,30 @@ public final class ConquestSurvivalAutoShot {
                 new String[]{"minecraft:copper_ingot", "576", "动力链铜料"},
                 new String[]{"minecraft:coal", "384", "动力链燃料"})) {
             if (!nudge(player, need[0], Long.parseLong(need[1]), 6000, need[2])) return false;
+        }
+        return true;
+    }
+
+    /** 第三档参考构筑的芯片；与阶段 29 同口径：先等自然产能，超时才按业主授权补足。 */
+    static boolean s3ChipStock(ServerPlayer player) {
+        return nudge(player, "arsenalgraft:graft", 64, 1800, "第三档参考构筑逐件装配所需芯片");
+    }
+
+    /** 第三档参考构筑的批量原料；与 powerChainStock 同口径：先等自然产能，超时才按业主授权补足。 */
+    static boolean s3BuildStock(ServerPlayer player) {
+        for (var need : List.of(new String[]{"minecraft:oak_log", "9216", "第三档构筑批量木料"},
+                new String[]{"minecraft:cobblestone", "32768", "第三档构筑批量石料"},
+                new String[]{"minecraft:sand", "4608", "第三档构筑批量沙"},
+                new String[]{"minecraft:iron_ingot", "8192", "第三档构筑铁料"},
+                new String[]{"minecraft:copper_ingot", "6144", "第三档构筑铜料"},
+                new String[]{"minecraft:coal", "4096", "第三档构筑燃料"},
+                new String[]{"minecraft:redstone", "512", "第三档构筑红石"},
+                new String[]{"minecraft:amethyst_shard", "320", "第三档构筑紫水晶（S2 档资源，S1 产能不产）"},
+                new String[]{"minecraft:wheat", "2048", "第三档构筑小麦"},
+                new String[]{"minecraft:kelp", "1024", "第三档构筑海带"},
+                new String[]{"minecraft:feather", "512", "第三档构筑羽毛"},
+                new String[]{"minecraft:leather", "512", "第三档构筑皮革"})) {
+            if (!nudge(player, need[0], Long.parseLong(need[1]), 2400, need[2])) return false;
         }
         return true;
     }
@@ -886,7 +948,7 @@ public final class ConquestSurvivalAutoShot {
         return false;
     }
 
-    private static boolean install(ServerPlayer player, String template, int count) {
+    static boolean install(ServerPlayer player, String template, int count) {
         var id = ResourceLocation.fromNamespaceAndPath("arsenalgraft", template);
         if (own(player).stream().filter(mod -> mod.getTemplateId().equals(id)).count() >= count) return true;
         if (ticks - actionAt >= 20) {
@@ -1011,7 +1073,7 @@ public final class ConquestSurvivalAutoShot {
         return List.of("beef", "porkchop", "mutton", "chicken", "cooked_beef", "cooked_porkchop", "cooked_mutton", "cooked_chicken")
                 .stream().mapToLong(item -> available(player, item)).sum();
     }
-    private static List<InstalledModification> own(ServerPlayer player) { return List.copyOf(player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications()); }
+    static List<InstalledModification> own(ServerPlayer player) { return List.copyOf(player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications()); }
     static long available(ServerPlayer player, String item) { return ConquestCrafting.available(player, id(item)); }
     static long inventory(ServerPlayer player, Item item) { return player.getInventory().items.stream().filter(stack -> stack.is(item)).mapToLong(net.minecraft.world.item.ItemStack::getCount).sum(); }
     private static ResourceLocation id(String value) { return ResourceLocation.parse(value.contains(":") ? value : "minecraft:" + value); }

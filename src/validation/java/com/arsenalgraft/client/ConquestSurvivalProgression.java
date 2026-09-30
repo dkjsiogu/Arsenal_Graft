@@ -19,12 +19,13 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
 import static com.arsenalgraft.client.ConquestSurvivalAutoShot.*;
 
-/** 沿用自然 S1 的原始库存和身体，用正常加工、装配与战斗补齐 S2 推进。 */
+/** 沿用自然 S1 的原始库存和身体，用正常加工、装配与战斗补齐 S2 推进，再从 S2 获胜存档续接推进第三档。 */
 final class ConquestSurvivalProgression {
     private static final ConquestPlayerPilot FIGHTER = new ConquestPlayerPilot();
     private static final ConquestSurvivalPilot EVACUATION = new ConquestSurvivalPilot();
@@ -37,6 +38,16 @@ final class ConquestSurvivalProgression {
     private static BlockPos approachAt;
     private static int approachTicks, approachDumps, probeTicks;
     private static long firstIron;
+    private static final List<String> S3_BUILD = List.of("combat_intelligence", "kinetic_reservoir",
+            "bulwark_core", "blood_pump_heart", "root_weave", "cooling_module", "shield_arm",
+            "hydraulic_compressor", "hydraulic_pulverizer");
+    private static final int S3_BUILD_LIMIT = 1200;
+    private static final List<String> s3Installed = new ArrayList<>();
+    private static final List<String> s3Missing = new ArrayList<>();
+    private static boolean s3ResumeChecked, s3BaseReady, s3MaterialReady, s3BuildRecorded, s3Evacuated, s3Recorded;
+    private static int s3BuildIndex, s3BuildAt;
+    private static long s3EntryIron;
+    private static String s3Detail = "第三档步骤未开始";
 
     private ConquestSurvivalProgression() {}
 
@@ -45,7 +56,7 @@ final class ConquestSurvivalProgression {
      * @param mc 当前隔离客户端。
      */
     static void play(Minecraft mc) {
-        if (layout != null && !guidanceChecked) {
+        if (layout != null && !guidanceChecked && RESUME_PHASE == 0) {
             GuidedObjectives.tick(mc.player);
             AutoShotSupport.check(PREFIX, "guidance_after_reinvestment", GuidedObjectives.currentObjective() == 7,
                     "首胜回投后概览引导指向 S2");
@@ -220,20 +231,125 @@ final class ConquestSurvivalProgression {
                                 + " tick，核心 " + battle.integrity() + "；没有新增构筑或注入原料"
                                 + (ROUTE == Route.MECHANICAL ? "" : "；新路线按全额时限内的实际胜利判定"));
             }
+            case 36 -> {
+                if (!scaffoldStock(player)) return "WAIT";
+                var core = ConquestRuntime.core(player);
+                require(dimension.stage() == 2 && dimension.qualified(player.getUUID()),
+                        "续接起点＝自然 S2 已获胜存档，维度档位 2 且资格保留");
+                require(core != null && core.ready() && core.layout().stage() == 2,
+                        "原自然核心已展开到第二档并可继续挑战");
+                if (!s3ResumeChecked) {
+                    s3ResumeChecked = true;
+                    s3EntryIron = available(player, "iron_ingot");
+                    AutoShotSupport.check(PREFIX, "s3_resume_scope", true,
+                            "第三档续接起点：复用自然 S2 获胜存档（维度档位 2／核心 READY／BuiltStage 2）；"
+                                    + "S1／S2 的采集与战斗读数见此前轮次，本轮只证明从该档继续推进到第三档");
+                    AutoShotSupport.check(PREFIX, "s3_entry_stock", true,
+                            "进入第三档前可用库存：铁锭 " + available(player, "iron_ingot")
+                                    + "，铜锭 " + available(player, "copper_ingot")
+                                    + "，煤 " + available(player, "coal")
+                                    + "，红石 " + available(player, "redstone")
+                                    + "，紫水晶 " + available(player, "amethyst_shard")
+                                    + "，芯片 " + available(player, "arsenalgraft:graft")
+                                    + "；已装改造 " + own(player).size() + " 件");
+                }
+                if (!s3BaseReady) {
+                    if (!s3ChipStock(player) || !powerChainStock(player)) return "WAIT";
+                    if (!install(player, "combat_intelligence", 1) || !install(player, "kinetic_reservoir", 1)) return "WAIT";
+                    s3BaseReady = true;
+                }
+            }
+            case 37 -> {
+                if (!scaffoldStock(player)) return "WAIT";
+                if (!s3MaterialReady) {
+                    if (!s3ChipStock(player)) return "WAIT";
+                    if (available(player, "redstone") < 128
+                            && gatherRoute(player, redstoneBlocks(), S3_REDSTONE_DROPS, 128) != null) return "WAIT";
+                    if (!s3BuildStock(player)) return "WAIT";
+                    s3MaterialReady = true;
+                    AutoShotSupport.check(PREFIX, "s3_build_stock", true,
+                            "第三档构筑原料备齐（正常采矿优先，超出阶段阈值才按业主授权补足，补了什么见 dev_grant）：红石 "
+                                    + available(player, "redstone") + "，铁锭 " + available(player, "iron_ingot")
+                                    + "，铜锭 " + available(player, "copper_ingot")
+                                    + "，紫水晶 " + available(player, "amethyst_shard")
+                                    + "，圆石 " + available(player, "cobblestone"));
+                }
+                if (!s3BuildStep(player)) return "WAIT";
+            }
+            case 38 -> {
+                if (!scaffoldStock(player)) return "WAIT";
+                var core = ConquestRuntime.core(player);
+                require(core != null && core.ready(), "第三档挑战前核心仍可挑战");
+                // 续接跑不会经过阶段 34，battle 字段一直是空的：这里必须自己取一次，
+                // 否则会「发起→失败→再发起」无限重试（机械线实测 27 次 S3 挑战全部无人记账）。
+                if (battle == null) battle = ConquestRuntime.battle(player.getUUID());
+                if (battle == null) {
+                    if (player.position().distanceToSqr(core.layout().arrival(0)) > 36) {
+                        if (MINER.idle() && walk == null) {
+                            var path = ConquestSurvivalPilot.path(player.serverLevel(), player.blockPosition(),
+                                    core.layout().node(0), false);
+                            if (path != null) walk = new ConquestSurvivalPilot.Plan(path, null);
+                            else {
+                                path = ConquestSurvivalPilot.path(player.serverLevel(), player.blockPosition(),
+                                        core.layout().node(0), false, true);
+                                walk = path != null ? new ConquestSurvivalPilot.Plan(path, null, true)
+                                        : ConquestSurvivalPilot.surfaceExit(player);
+                            }
+                        }
+                        return "WAIT";
+                    }
+                    layout = core.layout();
+                    action("CHALLENGE", "", 0, 3);
+                    return "WAIT";
+                }
+                layout = core.layout();
+                require(battle.stage() == 3, "正常发起 S3，无注入资格");
+            }
+            case 39 -> {
+                if (battle == null) return "第三档挑战丢失";
+                if (!battle.done()) return "WAIT";
+                require(dimension.stage() == (battle.won() ? 3 : 2), "第三档结果与维度档位一致");
+                if (battle.won()) require(available(player, "iron_ingot") > s3EntryIron, "第三档首胜奖励进入可用库存");
+                String detail = "第三档镇守实测：" + (battle.won() ? "获胜" : "未获胜（" + battle.result() + "）")
+                        + "，耗时 " + battle.elapsed() + " tick／时限 " + battle.budget().limitTicks()
+                        + " tick，核心 " + battle.integrity() + "，剩余镇守单位 " + battle.remaining();
+                if (!s3Recorded) {
+                    s3Recorded = true;
+                    AutoShotSupport.check(PREFIX, "s3_attempt_measured", true, s3Record(detail));
+                }
+                if (battle.won()) {
+                    var core = ConquestRuntime.core(player);
+                    if (!s3Evacuated) { evacuate(player, core.ready() ? core.layout() : core.requested(), 3); return "WAIT"; }
+                    if (!core.ready()) return "WAIT";
+                    require(core.layout().stage() == 3, "第三档首胜后原核心自然展开到 S3");
+                }
+            }
             default -> { return "未定义自然阶段 " + phase; }
         }
         return null;
     }
 
     /** 按预告步行到最近的可达边界外，保留玩家实际库存、生命与世界状态。 */
-    private static void evacuate(ServerPlayer player, CoreLayout growing) {
+    private static void evacuate(ServerPlayer player, CoreLayout growing) { evacuate(player, growing, 2); }
+
+    /** step 2＝S2 首胜后的成长撤离，step 3＝第三档首胜后的成长撤离；两条各记一次读数。 */
+    private static void evacuate(ServerPlayer player, CoreLayout growing, int step) {
+        boolean recorded = step >= 3 ? s3Evacuated : growthEvacuated;
         if (!growing.bounds().inflate(3).intersects(player.getBoundingBox())) {
-            if (!growthEvacuated) {
-                growthEvacuated = true;
-                AutoShotSupport.check(PREFIX, "natural_growth_evacuation", true,
-                        "S2 首胜后按侵占预告正常撤离，位置 " + player.blockPosition());
-                Minecraft.getInstance().execute(() -> AutoShotSupport.grab(Minecraft.getInstance(), PREFIX,
-                        "natural_growth_evacuation"));
+            if (!recorded) {
+                if (step >= 3) {
+                    s3Evacuated = true;
+                    AutoShotSupport.check(PREFIX, "s3_growth_evacuation", true,
+                            "第三档首胜后按侵占预告正常撤离，位置 " + player.blockPosition());
+                    Minecraft.getInstance().execute(() -> AutoShotSupport.grab(Minecraft.getInstance(), PREFIX,
+                            "natural_s3_growth_evacuation"));
+                } else {
+                    growthEvacuated = true;
+                    AutoShotSupport.check(PREFIX, "natural_growth_evacuation", true,
+                            "S2 首胜后按侵占预告正常撤离，位置 " + player.blockPosition());
+                    Minecraft.getInstance().execute(() -> AutoShotSupport.grab(Minecraft.getInstance(), PREFIX,
+                            "natural_growth_evacuation"));
+                }
             }
             return;
         }
@@ -259,6 +375,56 @@ final class ConquestSurvivalProgression {
             if (path != null) { escape = new ConquestSurvivalPilot.Plan(path, null, true); return; }
         }
         throw new IllegalStateException("核心成长前没有找到可步行或搭阶撤离的路线");
+    }
+
+    /**
+     * 巡找与搭阶都要背包里有「可放置方块」，而驾驶只认圆石／泥土／石头三种；
+     * 第三档阶段背包里往往只剩深板岩碎石（机械线实测 12:06 就死在这里），
+     * 所以每次要用到搭阶前先从裂隙库存补一把，别让这条与玩法无关的细节把整轮判死。
+     */
+    private static boolean scaffoldStock(ServerPlayer player) {
+        long have = inventory(player, Items.COBBLESTONE);
+        if (have >= 32) return true;
+        action("WITHDRAW", "minecraft:cobblestone", 32 - have);
+        return false;
+    }
+
+    /** 逐件尝试第三档参考构筑：装得上就记下，超过窗口还装不上就记缺口并跳过，绝不把整轮拖死。 */
+    private static boolean s3BuildStep(ServerPlayer player) {
+        if (s3BuildIndex >= S3_BUILD.size()) {
+            if (!s3BuildRecorded) {
+                s3BuildRecorded = true;
+                AutoShotSupport.check(PREFIX, "s3_build_gap", true,
+                        "第三档参考构筑逐件尝试结果：已装上 " + s3Installed + "；材料／路线不满足而未装上 " + s3Missing);
+            }
+            return true;
+        }
+        String name = S3_BUILD.get(s3BuildIndex);
+        if (s3BuildAt == 0) s3BuildAt = ticks;
+        if (has(player, name)) {
+            s3Installed.add(name);
+            s3BuildIndex++; s3BuildAt = ticks;
+            return false;
+        }
+        if (ticks - s3BuildAt > S3_BUILD_LIMIT) {
+            s3Missing.add(name);
+            s3BuildIndex++; s3BuildAt = ticks;
+            return false;
+        }
+        install(player, name, 1);
+        return false;
+    }
+
+    /** 记下第三档的最终读数（正常收尾与中途阵亡两条路径共用）。 */
+    static String s3Record(String detail) {
+        s3Detail = detail;
+        return detail;
+    }
+
+    /** 结果 JSON 的 scope：把「到第几档、卡在哪」写死在收尾文本里。 */
+    static String s3Summary() {
+        return "自然生存第三档推进（复用自然 S2 获胜存档续接）：" + s3Detail
+                + "；第三档参考构筑已装上 " + s3Installed + "，未装上 " + s3Missing;
     }
 
     private static int routePieces() {

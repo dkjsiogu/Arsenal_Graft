@@ -22,6 +22,8 @@
 #   --gui-scale <n>    -Darsenalgraft.validationGuiScale（可选，隔离运行建议 2）
 #   --log <路径>       日志文件（默认 /tmp/arsenalgraft-headless-<时间戳>.log）
 #   --no-verify        跳过结果 JSON 校验（只取日志时用；默认必须校验）
+#   --prop <k=v>       额外转发一个 -D 系统属性到客户端（可重复；续接场景用它传
+#                      arsenalgraft.conquestSurvivalResumePhase=<阶段>）
 #
 # Windows 上本脚本会明确拒绝：那边没有 Xvfb，按 .claude/skills/mcmodtest/SKILL.md
 # 用 `gradlew runClient -Darsenalgraft.<场景>=true` 直接跑（Windows 无桌面抢占问题）。
@@ -35,6 +37,7 @@ TIMEOUT=900
 GUI_SCALE=""
 LOG=""
 VERIFY=1
+PROPS_EXTRA=()
 
 die() { printf '\033[31m[headless] %s\033[0m\n' "$*" >&2; exit 1; }
 say() { printf '\033[36m[headless] %s\033[0m\n' "$*"; }
@@ -46,6 +49,7 @@ while [ $# -gt 0 ]; do
         --gui-scale) GUI_SCALE="${2:?--gui-scale 需要参数}"; shift 2 ;;
         --log)       LOG="${2:?--log 需要参数}"; shift 2 ;;
         --no-verify) VERIFY=0; shift ;;
+        --prop)      PROPS_EXTRA+=("-D${2:?--prop 需要 k=v}"); shift 2 ;;
         -h|--help)   sed -n '2,30p' "$0"; exit 0 ;;
         -*)          die "未知选项 $1" ;;
         *)           SCENARIOS+=("$1"); shift ;;
@@ -94,6 +98,7 @@ for s in "${SCENARIOS[@]}"; do
     PROPS="$PROPS $s"
 done
 [ -n "$GUI_SCALE" ] && ARGS+=("-Darsenalgraft.validationGuiScale=$GUI_SCALE")
+[ "${#PROPS_EXTRA[@]}" -gt 0 ] && ARGS+=("${PROPS_EXTRA[@]}")
 
 say "仓库: $REPO"
 say "场景:$PROPS   存档: $WORLD   虚拟显示: :$DISP   超时: ${TIMEOUT}s"
