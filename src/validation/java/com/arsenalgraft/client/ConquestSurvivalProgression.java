@@ -1,6 +1,8 @@
 package com.arsenalgraft.client;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.GraftTier;
+import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.capability.ArsenalCapabilities;
@@ -10,9 +12,11 @@ import com.arsenalgraft.rift.conquest.ConquestBattle;
 import com.arsenalgraft.rift.conquest.ConquestRuntime;
 import com.arsenalgraft.rift.conquest.ConquestSavedData;
 import com.arsenalgraft.rift.conquest.CoreLayout;
+import com.arsenalgraft.rift.conquest.MaterialPayment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Items;
@@ -38,18 +42,33 @@ final class ConquestSurvivalProgression {
     private static BlockPos approachAt;
     private static int approachTicks, approachDumps, probeTicks;
     private static long firstIron;
-    private static final List<String> S3_BUILD = List.of("combat_intelligence", "kinetic_reservoir",
-            "bulwark_core", "blood_pump_heart", "root_weave", "cooling_module", "shield_arm",
-            "hydraulic_compressor", "hydraulic_pulverizer");
     private static final int S3_BUILD_LIMIT = 1200;
     private static final List<String> s3Installed = new ArrayList<>();
     private static final List<String> s3Missing = new ArrayList<>();
-    private static boolean s3ResumeChecked, s3BaseReady, s3MaterialReady, s3BuildRecorded, s3Evacuated, s3Recorded;
+    private static boolean s3ResumeChecked, s3BaseReady, s3MaterialReady, s3BuildRecorded, s3Evacuated, s3Recorded, s3GearRecorded;
     private static int s3BuildIndex, s3BuildAt;
     private static long s3EntryIron;
     private static String s3Detail = "第三档步骤未开始";
+    private static List<String> s3BuildList;
 
     private ConquestSurvivalProgression() {}
+
+    /** 第三档参考构筑在本路线上的追加件；按路线取件，与 {@link ConquestLoadouts#templates(String, int)} 的专属追加一致（三条线共用一张通用清单会让专属输出件一件都装不上）。 */
+    static List<String> s3Build() {
+        if (s3BuildList == null) {
+            List<String> mods = new ArrayList<>(List.of("combat_intelligence", "kinetic_reservoir",
+                    "bulwark_core", "blood_pump_heart", "root_weave", "cooling_module", "shield_arm"));
+            switch (ROUTE) {
+                case MECHANICAL -> mods.addAll(List.of("hydraulic_compressor", "hydraulic_pulverizer"));
+                case FLESH -> mods.addAll(List.of("heterograft_combat", "heterograft_combat", "predator_marking",
+                        "necrotic_feeder", "wound_opener", "grudge_spine", "vengeful_suture", "blood_rage_gland"));
+                case ARCANE -> mods.addAll(List.of("heterograft_combat", "predator_marking", "necrotic_feeder",
+                        "vengeful_suture"));
+            }
+            s3BuildList = List.copyOf(mods);
+        }
+        return s3BuildList;
+    }
 
     /**
      * 检查公开引导并执行正常客户端守核操作。
@@ -250,11 +269,12 @@ final class ConquestSurvivalProgression {
                                     + "，煤 " + available(player, "coal")
                                     + "，红石 " + available(player, "redstone")
                                     + "，紫水晶 " + available(player, "amethyst_shard")
+                                    + "，钻石 " + available(player, "diamond")
                                     + "，芯片 " + available(player, "arsenalgraft:graft")
                                     + "；已装改造 " + own(player).size() + " 件");
                 }
                 if (!s3BaseReady) {
-                    if (!s3ChipStock(player) || !powerChainStock(player)) return "WAIT";
+                    if (!s3ChipStock(player, s3Build()) || !powerChainStock(player)) return "WAIT";
                     if (!install(player, "combat_intelligence", 1) || !install(player, "kinetic_reservoir", 1)) return "WAIT";
                     s3BaseReady = true;
                 }
@@ -262,22 +282,27 @@ final class ConquestSurvivalProgression {
             case 37 -> {
                 if (!scaffoldStock(player)) return "WAIT";
                 if (!s3MaterialReady) {
-                    if (!s3ChipStock(player)) return "WAIT";
+                    if (!s3ChipStock(player, s3Build())) return "WAIT";
                     if (available(player, "redstone") < 128
                             && gatherRoute(player, redstoneBlocks(), S3_REDSTONE_DROPS, 128) != null) return "WAIT";
-                    if (!s3BuildStock(player)) return "WAIT";
+                    if (!s3BuildStock(player, s3Build())) return "WAIT";
                     s3MaterialReady = true;
                     AutoShotSupport.check(PREFIX, "s3_build_stock", true,
-                            "第三档构筑原料备齐（正常采矿优先，超出阶段阈值才按业主授权补足，补了什么见 dev_grant）：红石 "
-                                    + available(player, "redstone") + "，铁锭 " + available(player, "iron_ingot")
-                                    + "，铜锭 " + available(player, "copper_ingot")
-                                    + "，紫水晶 " + available(player, "amethyst_shard")
-                                    + "，圆石 " + available(player, "cobblestone"));
+                            "第三档构筑原料备齐（需求＝本路线清单各件配方求和，正常采矿优先，超出阶段阈值才按业主授权补足，补了什么见 dev_grant）："
+                                    + s3StockSummary(player, s3Build()));
                 }
                 if (!s3BuildStep(player)) return "WAIT";
             }
             case 38 -> {
                 if (!scaffoldStock(player)) return "WAIT";
+                if (!s3GearStock(player)) return "WAIT";
+                if (!s3GearRecorded) {
+                    s3GearRecorded = true;
+                    AutoShotSupport.check(PREFIX, "s3_battle_gear", true,
+                            "第三档开战前的装备核对：续接跑的主手与护甲可能因上一轮阵亡掉落，按常规做法补回后再开打"
+                                    + "（不补会空手打完，读数失真）；背包铁剑 " + inventory(player, Items.IRON_SWORD)
+                                    + " 把，已装改造 " + own(player).size() + " 件");
+                }
                 var core = ConquestRuntime.core(player);
                 require(core != null && core.ready(), "第三档挑战前核心仍可挑战");
                 // 续接跑不会经过阶段 34，battle 字段一直是空的：这里必须自己取一次，
@@ -385,21 +410,28 @@ final class ConquestSurvivalProgression {
     private static boolean scaffoldStock(ServerPlayer player) {
         long have = inventory(player, Items.COBBLESTONE);
         if (have >= 32) return true;
-        action("WITHDRAW", "minecraft:cobblestone", 32 - have);
+        if (depositBulk(player, 2)) return false;
+        if (available(player, "minecraft:cobblestone") >= 32 - have) {
+            action("WITHDRAW", "minecraft:cobblestone", 32 - have);
+            return false;
+        }
+        nudge(player, "minecraft:cobblestone", 32, 1200, "搭阶方块（续接跑背包里只剩食物，裂隙库存也没圆石）");
         return false;
     }
 
     /** 逐件尝试第三档参考构筑：装得上就记下，超过窗口还装不上就记缺口并跳过，绝不把整轮拖死。 */
     private static boolean s3BuildStep(ServerPlayer player) {
-        if (s3BuildIndex >= S3_BUILD.size()) {
+        List<String> build = s3Build();
+        if (s3BuildIndex >= build.size()) {
             if (!s3BuildRecorded) {
                 s3BuildRecorded = true;
                 AutoShotSupport.check(PREFIX, "s3_build_gap", true,
-                        "第三档参考构筑逐件尝试结果：已装上 " + s3Installed + "；材料／路线不满足而未装上 " + s3Missing);
+                        "第三档参考构筑（本路线清单 " + build + "）逐件尝试结果：已装上 " + s3Installed
+                                + "；未装上（附报价缺口原文） " + s3Missing);
             }
             return true;
         }
-        String name = S3_BUILD.get(s3BuildIndex);
+        String name = build.get(s3BuildIndex);
         if (s3BuildAt == 0) s3BuildAt = ticks;
         if (has(player, name)) {
             s3Installed.add(name);
@@ -407,12 +439,33 @@ final class ConquestSurvivalProgression {
             return false;
         }
         if (ticks - s3BuildAt > S3_BUILD_LIMIT) {
-            s3Missing.add(name);
+            s3Missing.add(name + "（" + shortfall(player, name) + "）");
             s3BuildIndex++; s3BuildAt = ticks;
             return false;
         }
         install(player, name, 1);
         return false;
+    }
+
+    /** 装不上的真实原因：走 MaterialPayment 与安装同源的只读缺口诊断，别只写一句「材料不满足」。 */
+    private static String shortfall(ServerPlayer player, String name) {
+        var template = ModificationRegistry.getTemplate(ResourceLocation.fromNamespaceAndPath("arsenalgraft", name));
+        if (template == null) return "模板不可用";
+        var gaps = MaterialPayment.shortfall(player, template.getRequirements(),
+                GraftTier.requiredFor(template, 1), template.getChipCost());
+        if (gaps.isEmpty()) return "报价凑得齐但安装窗口内未生效（多半是身体资源或槽位限制）";
+        StringBuilder detail = new StringBuilder();
+        for (var gap : gaps) detail.append(gap.item().getPath()).append(" 需要 ").append(gap.needed())
+                .append("，现有 ").append(gap.have()).append("；");
+        return detail.toString();
+    }
+
+    /** 阵亡时的战况读数：核心完整度、剩余镇守单位与已打 tick，作为输出折算的原始依据。 */
+    static String s3DownDetail(int ticks) {
+        if (battle == null) return "第三档镇守实测：玩家在第 " + ticks + " tick 阵亡（战斗对象未建立）";
+        return "第三档镇守实测：玩家在第 " + ticks + " tick 阵亡，未能守住核心；阵亡时核心 " + battle.integrity()
+                + "/100，第 " + battle.wave() + " 波剩余镇守单位 " + battle.remaining()
+                + "，战斗已进行 " + battle.elapsed() + " tick";
     }
 
     /** 记下第三档的最终读数（正常收尾与中途阵亡两条路径共用）。 */

@@ -1,7 +1,9 @@
 package com.arsenalgraft.client;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.GraftTier;
 import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.component.impl.ArcaneArtComponent;
 import com.arsenalgraft.component.impl.InventoryComponent;
@@ -54,6 +56,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -92,7 +95,7 @@ public final class ConquestSurvivalAutoShot {
     private static boolean arcaneStockRecorded;
     private static boolean conduitStockRecorded;
     private static int planAt;
-    private static boolean requested, done, foodPrepared;
+    private static boolean requested, done, foodPrepared, resumeRespawned;
     private static int foodSearchDirection, readyFrames;
     private static CompletableFuture<String> pending;
     static volatile ConquestSurvivalPilot.Plan walk;
@@ -157,12 +160,22 @@ public final class ConquestSurvivalAutoShot {
             if (readyFrames++ < 20) return;
             if (readyFrames == 21) AutoShotSupport.grab(mc, PREFIX, RESUME_PHASE == 0 ? "natural_start" : "natural_resume");
             if (!mc.player.isAlive()) {
+                // 续接起点可能正是上一轮「打到阵亡」的存档：进世界时人还是死的，重生一次再继续，
+                // 否则这条路线永远无法复测。裂隙账户不随死亡丢失，所以产能与库存口径不变。
+                if (RESUME_PHASE > 0 && !resumeRespawned && phase < S3_FIRST_PHASE) {
+                    resumeRespawned = true;
+                    AutoShotSupport.check(PREFIX, "resume_from_death_save", true,
+                            "续接起点是上一轮阵亡后的存档：进世界时玩家处于死亡状态，按玩家常规操作重生一次再继续"
+                                    + "（裂隙账户库存不因死亡丢失，产能口径不变）");
+                    mc.player.respawn();
+                    return;
+                }
                 // 第三档区间里阵亡本身就是本轮要量到的读数（数值悬崖的现场）：记进结果 JSON 再收尾，
                 // 而不是把它伪装成「场景没跑出来」。
                 if (phase >= S3_FIRST_PHASE) {
                     AutoShotSupport.grab(mc, PREFIX, "natural_s3_player_down");
                     AutoShotSupport.check(PREFIX, "s3_attempt_measured", true,
-                            ConquestSurvivalProgression.s3Record("第三档镇守实测：玩家在第 " + ticks + " tick 阵亡，未能守住核心"));
+                            ConquestSurvivalProgression.s3Record(ConquestSurvivalProgression.s3DownDetail(ticks)));
                     AutoShotSupport.complete(mc, PREFIX, ConquestSurvivalProgression.s3Summary()
                             + "；最低生命比例 " + worstHealth);
                     done = true; mc.stop(); return;
@@ -875,7 +888,7 @@ public final class ConquestSurvivalAutoShot {
     private static final Map<String, Long> granted = new LinkedHashMap<>();
     private static final Map<String, String> grantedWhy = new LinkedHashMap<>();
 
-    private static boolean nudge(ServerPlayer player, String item, long count, int limit, String why) {
+    static boolean nudge(ServerPlayer player, String item, long count, int limit, String why) {
         long have = ConquestCrafting.available(player, id(item));
         if (have >= count) {
             Long added = granted.remove(item);
@@ -908,28 +921,86 @@ public final class ConquestSurvivalAutoShot {
         return true;
     }
 
-    /** 第三档参考构筑的芯片；与阶段 29 同口径：先等自然产能，超时才按业主授权补足。 */
-    static boolean s3ChipStock(ServerPlayer player) {
-        return nudge(player, "arsenalgraft:graft", 64, 1800, "第三档参考构筑逐件装配所需芯片");
+    /** 第三档参考构筑的芯片：按本路线清单逐件的真实品级与芯片价求和，先用自然材料按配方补做，材料真不够才等授权补足。 */
+    static boolean s3ChipStock(ServerPlayer player, List<String> build) {
+        Map<String, Long> chips = new TreeMap<>();
+        for (String name : build) {
+            var template = ModificationRegistry.getTemplate(id("arsenalgraft:" + name));
+            if (template == null) continue;
+            var tier = GraftTier.requiredFor(template, 1);
+            chips.merge(BuiltInRegistries.ITEM.getKey(tier.item()).toString(), (long) template.getChipCost(), Long::sum);
+        }
+        boolean ready = true;
+        for (var need : chips.entrySet()) {
+            long target = need.getValue() + 8;
+            if (available(player, need.getKey()) >= target) continue;
+            ready = false;
+            if (inventory(player, BuiltInRegistries.ITEM.get(id(need.getKey()))) >= 64) { action("DEPOSIT", need.getKey(), 0); return false; }
+            if (depositBulk(player, 2)) return false;
+            if (need.getKey().equals("arsenalgraft:graft")
+                    && canCraft(player, "arsenalgraft:graft", "arsenalgraft:graft", target)) {
+                craft(player, "arsenalgraft:graft", "arsenalgraft:graft", target);
+                continue;
+            }
+            nudge(player, need.getKey(), target, 1800, "第三档参考构筑逐件装配所需芯片");
+        }
+        return ready;
     }
 
-    /** 第三档参考构筑的批量原料；与 powerChainStock 同口径：先等自然产能，超时才按业主授权补足。 */
-    static boolean s3BuildStock(ServerPlayer player) {
-        for (var need : List.of(new String[]{"minecraft:oak_log", "9216", "第三档构筑批量木料"},
-                new String[]{"minecraft:cobblestone", "32768", "第三档构筑批量石料"},
-                new String[]{"minecraft:sand", "4608", "第三档构筑批量沙"},
-                new String[]{"minecraft:iron_ingot", "8192", "第三档构筑铁料"},
-                new String[]{"minecraft:copper_ingot", "6144", "第三档构筑铜料"},
-                new String[]{"minecraft:coal", "4096", "第三档构筑燃料"},
-                new String[]{"minecraft:redstone", "512", "第三档构筑红石"},
-                new String[]{"minecraft:amethyst_shard", "320", "第三档构筑紫水晶（S2 档资源，S1 产能不产）"},
-                new String[]{"minecraft:wheat", "2048", "第三档构筑小麦"},
-                new String[]{"minecraft:kelp", "1024", "第三档构筑海带"},
-                new String[]{"minecraft:feather", "512", "第三档构筑羽毛"},
-                new String[]{"minecraft:leather", "512", "第三档构筑皮革"})) {
-            if (!nudge(player, need[0], Long.parseLong(need[1]), 2400, need[2])) return false;
+    /** 只读判断这批材料能不能按配方做出来；与 craft 同一套成本检查，避免「先抛异常再判死」。 */
+    private static boolean canCraft(ServerPlayer player, String recipe, String output, long target) {
+        var value = ConquestCrafting.recipe(id(recipe));
+        if (value == null) return false;
+        long have = available(player, output);
+        long batches = (target - have + value.count() - 1) / value.count();
+        return value.costs(player, batches) != null;
+    }
+
+    /** 第三档构筑的批量原料：需求按本路线清单各件配方求和，只有真的备齐才算 ready（等待期内按正常玩法攒，超时才按业主授权补足）。 */
+    static boolean s3BuildStock(ServerPlayer player, List<String> build) {
+        boolean ready = true;
+        for (var need : s3Needs(build).entrySet()) {
+            if (available(player, need.getKey()) >= need.getValue()) continue;
+            ready = false;
+            String item = need.getKey();
+            // 补到的东西先存进裂隙库存：/give 的余量会掉在地上（等于没补），而且会把背包撑满。
+            if (inventory(player, BuiltInRegistries.ITEM.get(id(item))) > 0) { action("DEPOSIT", item, 0); return false; }
+            if (depositBulk(player, 1)) return false;
+            nudge(player, item, need.getValue(), 2400, "第三档参考构筑（本路线清单）批量原料");
         }
-        return true;
+        return ready;
+    }
+
+    /** 背包格子不够就先往裂隙库存存一箱批量材料：补足走 /give 进背包，背包满时余量会掉在地上，等于没补。 */
+    static boolean depositBulk(ServerPlayer player, int wantFree) {
+        if (player.getInventory().getFreeSlot() >= wantFree) return false;
+        for (String bulk : List.of("iron_ingot", "copper_ingot", "coal", "cobblestone", "sand", "oak_log", "redstone",
+                "amethyst_shard", "wheat", "kelp", "feather", "leather", "bone", "string", "beef", "cooked_beef",
+                "porkchop", "chicken", "mutton", "bread", "carrot", "potato"))
+            if (inventory(player, BuiltInRegistries.ITEM.get(id(bulk))) >= 32) {
+                action("DEPOSIT", id(bulk).toString(), 64);
+                return true;
+            }
+        return false;
+    }
+
+    /** 第三档备料读数：每样材料「现有／需求」，需求由清单配方求和，便于结果 JSON 直接对照。 */
+    static String s3StockSummary(ServerPlayer player, List<String> build) {
+        StringBuilder detail = new StringBuilder();
+        for (var need : s3Needs(build).entrySet())
+            detail.append(need.getKey().substring(need.getKey().indexOf(':') + 1)).append(' ')
+                    .append(available(player, need.getKey())).append('/').append(need.getValue()).append("；");
+        return detail.toString();
+    }
+
+    private static Map<String, Long> s3Needs(List<String> build) {
+        Map<String, Long> needs = new TreeMap<>();
+        for (String name : build) {
+            var template = ModificationRegistry.getTemplate(id("arsenalgraft:" + name));
+            if (template == null) throw new IllegalStateException("第三档清单里的模板不可用：" + name);
+            for (var cost : template.getRequirements()) needs.merge(cost.itemId().toString(), cost.count(), Long::sum);
+        }
+        return needs;
     }
 
     /** 背包没有空位时先把采矿杂物存进裂隙库存，否则掉落物捡不进来、制作出来的工具／铠甲也无处可取。 */
@@ -957,6 +1028,17 @@ public final class ConquestSurvivalAutoShot {
                     ModificationActionPacket.Action.INSTALL, id, null, UUID.randomUUID())));
         }
         return false;
+    }
+
+    /** 阵亡重生的续接跑里主手与护甲都会随死亡掉光：打第三档前按常规做法补回铁剑与整套铁甲（材料从裂隙账户出）。 */
+    static boolean s3GearStock(ServerPlayer player) {
+        if (depositBulk(player, 4)) return false;
+        if (inventory(player, Items.IRON_SWORD) < 1) {
+            if (available(player, "minecraft:iron_sword") >= 1) { action("WITHDRAW", "minecraft:iron_sword", 1); return false; }
+            if (canCraft(player, "iron_sword", "iron_sword", 1)) { craft(player, "iron_sword", "iron_sword", 1); return false; }
+            return false;
+        }
+        return !craftArmor(player);
     }
 
     static boolean weaponsReady(ServerPlayer player) {
