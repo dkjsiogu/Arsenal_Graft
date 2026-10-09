@@ -91,7 +91,7 @@ public final class AutoShotSupport {
     private static synchronized void writeResult(Minecraft mc, String prefix, boolean completed, String scope) {
         var checks = CHECKS.getOrDefault(prefix, java.util.List.of());
         String waiver = WAIVERS.get(prefix);
-        boolean vacuous = completed && checks.isEmpty() && waiver == null;
+        boolean vacuous = completed && checks.isEmpty() && (waiver == null || waiver.isBlank());
         boolean passed = completed && !vacuous
                 && checks.stream().allMatch(check -> Boolean.TRUE.equals(check.get("passed")));
         var result = new java.util.LinkedHashMap<String, Object>();

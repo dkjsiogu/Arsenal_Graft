@@ -170,9 +170,16 @@ import json, sys
 d = json.load(open(sys.argv[1], encoding='utf-8'))
 checks = d.get('checks') or []
 bad = [c for c in checks if not c.get('passed')]
-ok = d.get('status') == 'PASS' and d.get('completion') is True and not bad
-print(('PASS' if ok else 'FAIL') + ' status=%s completion=%s checks=%d/%d' % (
-    d.get('status'), d.get('completion'), len(checks) - len(bad), len(checks)))
+waiver = d.get('checksWaiver')
+# 与 build.gradle 的结果契约同口径：空断言必须配非空豁免理由，否则本脚本会给出
+# 比构建层更松的"假绿"（2026-10-09 加严只做在 build 层，这里补齐）。
+vacuous = not checks and (waiver is None or str(waiver).strip() == '')
+ok = d.get('status') == 'PASS' and d.get('completion') is True and not bad and not vacuous
+print(('PASS' if ok else 'FAIL') + ' status=%s completion=%s checks=%d/%d%s' % (
+    d.get('status'), d.get('completion'), len(checks) - len(bad), len(checks),
+    ' waiver=空' if vacuous else ''))
+if vacuous:
+    print('   空断言且没写 checksWaiver 理由：本场景等于什么都没验')
 if bad:
     for c in bad[:5]:
         print('   失败断言: %s — %s' % (c.get('name'), c.get('detail')))

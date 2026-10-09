@@ -119,6 +119,34 @@ public final class RealmRuntime {
         return grid == null ? 0 : grid.cellAt(x, z);
     }
 
+    /**
+     * 实机验收用：往存档快照里声明一格「已勘测」，返回是否真的写进去了。
+     *
+     * <p>夹具用它造出「业主已经远行数百格」的已勘测范围：取景（exploredWindow）、合并（merge）与下发
+     * 读的都是这一份格数据，所以造出来的范围和真跑一趟等价，却不必让客户端真的跑图加载几百格区块
+     * （那既慢又受地形生成影响）。</p>
+     */
+    public boolean declareSurveyed(ResourceLocation dimension, int x, int z, int height, int material, int tint,
+                                   int light, int flags) {
+        RealmSurvey.Grid grid = RealmSurveyStore.get(server).lastKnown(dimension);
+        return grid != null && grid.put(x, z, RealmSurvey.pack(height, material, tint, light, flags));
+    }
+
+    /** 只读查询：该维度快照里已勘测格的真实世界跨度（格）——实机取景判据拿它跟帧跨度对照。 */
+    public int surveyExploredSpan(ResourceLocation dimension) {
+        RealmSurvey.Grid grid = RealmSurveyStore.get(server).lastKnown(dimension);
+        if (grid == null) return 0;
+        int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = -1, maxZ = -1;
+        for (int gz = 0; gz < grid.size(); gz++) for (int gx = 0; gx < grid.size(); gx++) {
+            if (grid.cell(gx, gz) == 0) continue;
+            if (gx < minX) minX = gx;
+            if (gx > maxX) maxX = gx;
+            if (gz < minZ) minZ = gz;
+            if (gz > maxZ) maxZ = gz;
+        }
+        return maxX < 0 ? 0 : Math.max(maxX - minX, maxZ - minZ) * grid.step();
+    }
+
     /** 只读查询：存档里该维度快照的 {步长, 边长, 原点X, 原点Z, 已勘测格数, 换网格次数}；没有则 null。 */
     public int[] surveySignature(ResourceLocation dimension) {
         RealmSurveyStore store = RealmSurveyStore.get(server);

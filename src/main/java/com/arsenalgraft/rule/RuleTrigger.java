@@ -18,7 +18,8 @@ import java.util.Objects;
  *       角色即派发顺序,省略时默认 REACTOR("这件事发生之后,我做点什么")。</li>
  *   <li>{@link Kind#TICK} —— 每 tick 流水线的某个相位。</li>
  *   <li>{@link Kind#LIFECYCLE} —— 安装 / 卸载。</li>
- *   <li>{@link Kind#DAMAGE} —— 造成伤害 / 承受伤害(带真实 {@code DamageSource},阶段 3 接入)。</li>
+ *   <li>{@link Kind#DAMAGE} —— 造成伤害 / 承受伤害。入口 {@link RuleDamageHandler}
+ *       (LivingIncomingDamageEvent,排在招架之后),带真实 {@code DamageSource}。</li>
  * </ul>
  *
  * <p>JSON 写法:</p>

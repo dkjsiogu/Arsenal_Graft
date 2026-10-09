@@ -44,6 +44,56 @@ def focusedCoreVisualValidation = modularResourcePreviewValidation
 def useRunModsValidation = focusedCoreVisualValidation ||
         Boolean.parseBoolean(System.getProperty('arsenalgraft.useRunMods', 'false'))
 
+// 验收场景的**单一来源**：每个场景只在这里出现一次（2026-10-09 收敛）。
+//   contract=true → 跑完必须校验 run/validation/<名>.json：缺文件、status 非 PASS、
+//                   completion 非 true、任一条断言 passed!=true、空断言且没写豁免理由，一律 BUILD FAILED。
+//   window=true   → 未指定 quickPlay 存档时也按 1600x900 开窗（保证帧时间口径与既有证据可比）。
+// 新增场景：只在这里加一行即可；下面的结果契约表与宽高表都从这里派生，不再各抄一份。
+def VALIDATION_SCENARIOS = [
+        autoShot                     : [contract: true, window: false],
+        remoteArmShot                : [contract: true, window: false],
+        miningAutoShot               : [contract: true, window: false],
+        configAutoShot               : [contract: true, window: false],
+        arcaneAutoShot               : [contract: true, window: false],
+        workshopGuiShot              : [contract: true, window: false],
+        aetherPhaseAutoShot          : [contract: true, window: false],
+        voidAspectAutoShot           : [contract: true, window: false],
+        terminalShot                 : [contract: true, window: false],
+        remediationShot              : [contract: true, window: false],
+        conquestShot                 : [contract: true, window: true],
+        conquestLifecycleShot        : [contract: true, window: true],
+        conquestBalanceShot          : [contract: true, window: true],
+        conquestBattleShot           : [contract: true, window: true],
+        conquestMultiplayerShot      : [contract: true, window: false],
+        conquestLossPressureShot     : [contract: true, window: false],
+        reserveAuditShot             : [contract: true, window: true],
+        conquestSurvivalShot         : [contract: true, window: true],
+        conquestSystemsShot          : [contract: true, window: true],
+        conquestInvasionShot         : [contract: true, window: true],
+        realmLifecycleShot           : [contract: true, window: true],
+        realmFabricationShot         : [contract: true, window: true],
+        realmSandboxShot             : [contract: true, window: true],
+        realmEdgesShot               : [contract: true, window: true],
+        realmShapingShot             : [contract: true, window: true],
+        realmEndShot                 : [contract: true, window: true],
+        realmMultiplayerShot         : [contract: true, window: true],
+        equipmentGraftShot           : [contract: true, window: true],
+        rangedWeaponShot             : [contract: true, window: true],
+        rangedWeaponMultiplayerShot  : [contract: true, window: true],
+        geneticShot                  : [contract: true, window: true],
+        geneticSurvivalShot          : [contract: true, window: true],
+        geneticOpeningShot           : [contract: true, window: true],
+        geneticMultiplayerShot       : [contract: true, window: true],
+        arcaneArtsShot               : [contract: true, window: true],
+        arcaneMultiplayerShot        : [contract: true, window: true],
+        arcaneSurvivalShot           : [contract: true, window: true],
+        arcaneOpeningShot            : [contract: true, window: true],
+        guidanceShot                 : [contract: true, window: true],
+        r7Shot                       : [contract: true, window: true],
+        modelSoakShot                : [contract: true, window: false],
+        modularResourcePreview       : [contract: true, window: false],
+]
+
 // 离线验收 AutoShot 脚本的独立 source set:只在 runClient 验证时编译进 classpath,
 // 不进发行 jar。package 名保持 com.arsenalgraft.client(同包访问 production 的
 // package-private 成员,如 VoidAspectPreviewItems.spellBook)。
@@ -187,21 +237,7 @@ neoForge {
             if (quickPlayWorld != null && !quickPlayWorld.isBlank()) {
                 programArguments.addAll '--quickPlaySingleplayer', quickPlayWorld
                 programArguments.addAll '--width', reviewWidth, '--height', reviewHeight
-            } else if (Boolean.getBoolean('arsenalgraft.conquestShot') || Boolean.getBoolean('arsenalgraft.reserveAuditShot') || Boolean.getBoolean('arsenalgraft.conquestLifecycleShot')
-                    || Boolean.getBoolean('arsenalgraft.conquestBalanceShot') || Boolean.getBoolean('arsenalgraft.conquestBattleShot')
-                    || Boolean.getBoolean('arsenalgraft.conquestSurvivalShot') || Boolean.getBoolean('arsenalgraft.conquestSystemsShot')
-                    || Boolean.getBoolean('arsenalgraft.conquestInvasionShot') || Boolean.getBoolean('arsenalgraft.realmLifecycleShot')
-                    || Boolean.getBoolean('arsenalgraft.equipmentGraftShot') || Boolean.getBoolean('arsenalgraft.rangedWeaponShot')
-                    || Boolean.getBoolean('arsenalgraft.rangedWeaponMultiplayerShot') || Boolean.getBoolean('arsenalgraft.geneticShot')
-                    || Boolean.getBoolean('arsenalgraft.geneticSurvivalShot') || Boolean.getBoolean('arsenalgraft.geneticOpeningShot')
-                    || Boolean.getBoolean('arsenalgraft.geneticMultiplayerShot')
-                    || Boolean.getBoolean('arsenalgraft.arcaneArtsShot') || Boolean.getBoolean('arsenalgraft.arcaneMultiplayerShot')
-                    || Boolean.getBoolean('arsenalgraft.arcaneSurvivalShot') || Boolean.getBoolean('arsenalgraft.arcaneOpeningShot')
-                    || Boolean.getBoolean('arsenalgraft.realmFabricationShot')
-                    || Boolean.getBoolean('arsenalgraft.realmSandboxShot')
-                    || Boolean.getBoolean('arsenalgraft.realmEdgesShot')
-                    || Boolean.getBoolean('arsenalgraft.realmShapingShot') || Boolean.getBoolean('arsenalgraft.realmEndShot')
-                    || Boolean.getBoolean('arsenalgraft.realmMultiplayerShot')) {
+            } else if (VALIDATION_SCENARIOS.findAll { it.value.window }.any { Boolean.getBoolean("arsenalgraft.${it.key}") }) {
                 programArguments.addAll '--width', reviewWidth, '--height', reviewHeight
             }
 
@@ -464,41 +500,9 @@ tasks.named('runClient').configure {
     def validationStartedAt = 0L
     doFirst { validationStartedAt = System.currentTimeMillis() }
     doLast {
-        def scenarios = [
-                autoShot: 'autoShot', remoteArmShot: 'remoteArmShot', miningAutoShot: 'miningAutoShot',
-                configAutoShot: 'configAutoShot', arcaneAutoShot: 'arcaneAutoShot',
-                workshopGuiShot: 'workshopGuiShot', aetherPhaseAutoShot: 'aetherPhaseAutoShot',
-                voidAspectAutoShot: 'voidAspectAutoShot',
-                terminalShot: 'terminalShot',
-                remediationShot: 'remediationShot', conquestShot: 'conquestShot',
-                conquestLifecycleShot: 'conquestLifecycleShot',
-                conquestBalanceShot: 'conquestBalanceShot',
-                conquestBattleShot: 'conquestBattleShot',
-                conquestMultiplayerShot: 'conquestMultiplayerShot',
-                conquestLossPressureShot: 'conquestLossPressureShot',
-                reserveAuditShot: 'reserveAuditShot',
-                conquestSurvivalShot: 'conquestSurvivalShot',
-                conquestSystemsShot: 'conquestSystemsShot',
-                conquestInvasionShot: 'conquestInvasionShot',
-                realmLifecycleShot: 'realmLifecycleShot',
-                realmFabricationShot: 'realmFabricationShot',
-                realmSandboxShot: 'realmSandboxShot',
-                realmEdgesShot: 'realmEdgesShot',
-                realmShapingShot: 'realmShapingShot',
-                realmEndShot: 'realmEndShot',
-                realmMultiplayerShot: 'realmMultiplayerShot',
-                equipmentGraftShot: 'equipmentGraftShot',
-                rangedWeaponShot: 'rangedWeaponShot',
-                rangedWeaponMultiplayerShot: 'rangedWeaponMultiplayerShot',
-                geneticShot: 'geneticShot',
-                geneticSurvivalShot: 'geneticSurvivalShot',
-                geneticOpeningShot: 'geneticOpeningShot',
-                geneticMultiplayerShot: 'geneticMultiplayerShot',
-                arcaneArtsShot: 'arcaneArtsShot',
-                arcaneMultiplayerShot: 'arcaneMultiplayerShot',
-                arcaneSurvivalShot: 'arcaneSurvivalShot',
-                arcaneOpeningShot: 'arcaneOpeningShot',
-                modelSoakShot: 'modelSoakShot', modularResourcePreview: 'modularResourcePreview']
+        // 2026-10-09 收敛：场景清单的单一来源在脚本顶部 VALIDATION_SCENARIOS；
+        // 这里只按 contract 标记取名字（属性名与 run/validation/<名>.json 同名）。
+        def scenarios = VALIDATION_SCENARIOS.findAll { it.value.contract }.collectEntries { [it.key, it.key] }
         scenarios.each { flag, scenario ->
             def enabled = [terminalShot: terminalGuiValidation,
                     modularResourcePreview: modularResourcePreviewValidation].getOrDefault(flag,
@@ -509,10 +513,16 @@ tasks.named('runClient').configure {
                     throw new GradleException("实机验收未完成或没有本轮结果: ${scenario}")
                 }
                 def result = new groovy.json.JsonSlurper().parse(resultFile)
+                // 2026-10-09 框架审查:空 checks 必须配一份非空的 checksWaiver(场景自报豁免的理由)。
+                // 此前 checks.every{} 对空数组恒真 ⇒ 只写 waiveChecks(prefix, "") 就能凑出 PASS。
+                boolean emptyChecks = result.checks instanceof List && result.checks.isEmpty()
+                boolean blankWaiver = result.checksWaiver == null || result.checksWaiver.toString().isBlank()
                 if (result.scenario != scenario || result.status != 'PASS' || result.completion != true
                         || !(result.checks instanceof List) || !result.checks.every { it.passed == true }
+                        || (emptyChecks && blankWaiver)
                         || java.time.Instant.parse(result.timestamp as String).toEpochMilli() < validationStartedAt) {
-                    throw new GradleException("实机验收失败: ${scenario}: ${result.scope}")
+                    throw new GradleException("实机验收失败: ${scenario}: ${result.scope}"
+                            + (emptyChecks ? "（本场景没有任何断言，且未写明 checksWaiver 理由）" : ""))
                 }
             }
         }

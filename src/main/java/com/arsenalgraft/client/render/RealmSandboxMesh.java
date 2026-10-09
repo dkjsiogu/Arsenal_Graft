@@ -250,8 +250,16 @@ public final class RealmSandboxMesh {
     private static SandboxClientCache.Snapshot cachedSnapshot;
     private static Mesh cachedMesh;
     private static ResourceLocation cachedDimension;
-    private static float cachedOpen = -1f;
+    private static Plan pending;
+    private static int pendingFrames;
     private static int builds;
+    private static int lastSliceCells;
+    private static int maxSliceCells;
+    private static int maxRebuildFrames;
+    /** 一帧里最多铺多少绘制格：整块重建按它分片推进，开门动画与数据更新都不会把重建压进一帧。 */
+    private static final int REBUILD_CELLS_PER_FRAME = 256;
+    /** 当帧各层的几何计数：实机验收用「层数阈值」盯住崖面／水面／树冠／地台侧面有没有悄悄不画。 */
+    private static int cliffFaces, waterSurfaces, canopyBoxes, hullQuads;
     private static int renders;
     private static float spin;
     private static float spinTotal, lastSpinTime;
@@ -398,6 +406,39 @@ public final class RealmSandboxMesh {
 
     /** 几何重建次数与提交次数：同一份快照被多扇门共用时，重建次数不随门数增长（实机共享缓存断言用）。 */
     public static int builds() { return builds; }
+
+    /** 一次重建每帧最多铺多少绘制格（分片预算）：实机断言「重建没有整块压进一帧」。 */
+    public static int rebuildCellBudget() { return REBUILD_CELLS_PER_FRAME; }
+
+    /** 还在分片重建中（此刻画的是上一份网格）：实机断言先等它落定再读几何。 */
+    public static boolean rebuildPending() { return pending != null; }
+
+    /** 单次重建跨过的最大帧数（>1 即证明重建真的被切成了几帧）。 */
+    public static int maxRebuildFrames() { return maxRebuildFrames; }
+
+    /** 单帧最多铺过多少绘制格：超过 {@link #rebuildCellBudget()} 就是分片被绕过了。 */
+    public static int maxSliceCells() { return maxSliceCells; }
+
+    /** 当帧铺了多少绘制格。 */
+    public static int lastSliceCells() { return lastSliceCells; }
+
+    /** 当帧画出的崖面（子柱落差面）数：0 说明地形起伏一层都没立起来。 */
+    public static int cliffFaces() { return cliffFaces; }
+
+    /** 当帧画出的水面数：模型里有水却为 0，说明水面那一趟没画。 */
+    public static int waterSurfaces() { return waterSurfaces; }
+
+    /** 当帧画出的树冠层数：模型里有树冠却为 0，说明树冠那一层掉了。 */
+    public static int canopyBoxes() { return canopyBoxes; }
+
+    /** 当前这份网格自己的窗里有多少格树叶／原木（与 {@link #cachedCanopy()} 同源成对）。 */
+    public static int cachedLeafyCells() { return cachedMesh == null ? 0 : cachedMesh.leafyCells; }
+
+    /** 当前这份网格里带水标记的绘制格数（与 {@link #waterSurfaces()} 同源成对）。 */
+    public static int cachedWaterCells() { return cachedMesh == null ? 0 : cachedMesh.waterCells; }
+
+    /** 当帧画出的地台侧面（岩壁）数：0 说明岛的身子没包出来。 */
+    public static int hullQuads() { return hullQuads; }
 
     public static int renders() { return renders; }
 
@@ -627,7 +668,7 @@ public final class RealmSandboxMesh {
     }
 
     /** 丢掉缓存几何，强制下一次渲染重建（实机断言「此刻真的画在门框里」用）。 */
-    public static void forget() { cachedMesh = null; cachedSnapshot = null; cachedDimension = null; cachedOpen = -1f; }
+    public static void forget() { cachedMesh = null; cachedSnapshot = null; cachedDimension = null; pending = null; }
 
     public static void render(PoseStack pose, MultiBufferSource buffers, String dimension, float unfold, float time) {
         if (dimension == null || dimension.isEmpty()) return;
@@ -638,7 +679,8 @@ public final class RealmSandboxMesh {
         float open = Mth.clamp(unfold, 0f, 1f);
         sky = snapshot.sky();
         grade = SandboxSky.compute(sky.timeOfDay(), sky.rain(), sky.thunder(), sky.ceiling());
-        Mesh mesh = mesh(snapshot, id, open);
+        Mesh mesh = mesh(snapshot, id);
+        if (mesh == null) return;
         RealmSandboxMarkers.reset();
         if (mesh.cells == 0 && mesh.dark == 0) return;
         if (!cameraInFront(pose)) { behindFrames++; return; }
@@ -863,6 +905,7 @@ public final class RealmSandboxMesh {
     private static void plateHull(PoseStack pose, MultiBufferSource buffers, Mesh mesh) {
         VertexConsumer out = buffers.getBuffer(EnergyRenderTypes.FLAT);
         PoseStack.Pose entry = pose.last();
+        hullQuads = 0;
         float[] ring = islandRing();
         int rockTop = mix(SKIRT_SHADE, mesh.grade.haze(), 0.38f);
         int rockMid = mix(SKIRT_SHADE, mesh.grade.haze(), 0.20f);
@@ -896,6 +939,7 @@ public final class RealmSandboxMesh {
             int next = (k + 1) % count;
             float around = 1f + 0.05f * (float) Math.sin(k * 0.9f + 1.2f);
             for (int b = 0; b < bands; b++) {
+                hullQuads++;
                 float t0 = (float) b / bands, t1 = (float) (b + 1) / bands;
                 float s0 = bottomScale + (topScale - bottomScale) * t0;
                 float s1 = bottomScale + (topScale - bottomScale) * t1;
@@ -924,6 +968,7 @@ public final class RealmSandboxMesh {
                                 float y, int rgb) {
         int count = ring.length / 2;
         for (int k = 0; k < count; k++) {
+            hullQuads++;
             int next = (k + 1) % count;
             float ax = ring[k * 2] * scale, az = ring[k * 2 + 1] * scale;
             float bx = ring[next * 2] * scale, bz = ring[next * 2 + 1] * scale;
@@ -942,6 +987,7 @@ public final class RealmSandboxMesh {
                                 float y, int rgb) {
         int count = inner.length / 2;
         for (int k = 0; k < count; k++) {
+            hullQuads++;
             int next = (k + 1) % count;
             flatQuad(out, entry, inner[k * 2], y, SPIN_CENTER_Z - inner[k * 2 + 1],
                     inner[next * 2], y, SPIN_CENTER_Z - inner[next * 2 + 1],
@@ -1019,6 +1065,9 @@ public final class RealmSandboxMesh {
      */
     private static void terrain(PoseStack pose, MultiBufferSource buffers, Mesh mesh, float open, float time) {
         VertexConsumer solid = buffers.getBuffer(EnergyRenderTypes.TERRAIN);
+        cliffFaces = 0;
+        waterSurfaces = 0;
+        canopyBoxes = 0;
         boolean water = false;
         for (int i = 0; i < mesh.cells; i++) {
             boolean fluid = (mesh.flags[i] & RealmSurvey.WATER) != 0;
@@ -1042,6 +1091,7 @@ public final class RealmSandboxMesh {
      *  同一处重叠、朝向还不一样，起伏大的世界直接炸成一堆乱插的板子。水面只走整格平板这条路，图的是「水是平的」。</p>
      */
     private static void cellTop(VertexConsumer out, PoseStack.Pose entry, Mesh mesh, int i, float open, float time) {
+        waterSurfaces++;
         TextureAtlasSprite cap = mesh.sprites[mesh.sprite[i]];
         TextureAtlasSprite side = mesh.sprites[mesh.sideSprite[i]];
         if (cap == null) cap = side;
@@ -1148,24 +1198,28 @@ public final class RealmSandboxMesh {
             boolean nearEdge = sz - 1 < 0;
             float yNear = nearEdge ? FLOOR_Y : mesh.subAt(sx, sz - 1) * open;
             if (nearEdge || y > yNear + edge) {
+                cliffFaces++;
                 riser(out, entry, side, light, nearEdge ? skirtRgb : rgb, x0, x1, zn,
                         nearEdge ? FLOOR_Y : yNear, y, 0f, 0f, 1f);
             }
             boolean farEdge = sz + 1 >= mesh.subRows;
             float yFar = farEdge ? FLOOR_Y : mesh.subAt(sx, sz + 1) * open;
             if (farEdge || y > yFar + edge) {
+                cliffFaces++;
                 riser(out, entry, side, light, farEdge ? skirtRgb : rgb, x0, x1, zf,
                         farEdge ? FLOOR_Y : yFar, y, 0f, 0f, -1f);
             }
             boolean leftEdge = sx - 1 < 0;
             float yLeft = leftEdge ? FLOOR_Y : mesh.subAt(sx - 1, sz) * open;
             if (leftEdge || y > yLeft + edge) {
+                cliffFaces++;
                 riserSpan(out, entry, side, light, leftEdge ? skirtRgb : rgb, x0, zn, zf,
                         yLeft, yLeft, y, y, -1f, 0f, 0f);
             }
             boolean rightEdge = sx + 1 >= mesh.subCols;
             float yRight = rightEdge ? FLOOR_Y : mesh.subAt(sx + 1, sz) * open;
             if (rightEdge || y > yRight + edge) {
+                cliffFaces++;
                 riserSpan(out, entry, side, light, rightEdge ? skirtRgb : rgb, x1, zn, zf,
                         yRight, yRight, y, y, 1f, 0f, 0f);
             }
@@ -1208,6 +1262,7 @@ public final class RealmSandboxMesh {
      * 光走的仍是地形那一趟（同一个 TERRAIN 渲染类型），跨类型会让共享缓冲被提前收口。</p>
      */
     private static void canopyBox(VertexConsumer out, PoseStack.Pose entry, Mesh mesh, int i, float open) {
+        canopyBoxes++;
         TextureAtlasSprite cap = mesh.sprites[mesh.sprite[i]];
         TextureAtlasSprite side = mesh.sprites[mesh.sideSprite[i]];
         if (cap == null) cap = side;
@@ -1361,17 +1416,43 @@ public final class RealmSandboxMesh {
         return mix(shade(rgb, factor), grade.haze(), amount);
     }
 
-    private static Mesh mesh(SandboxClientCache.Snapshot snapshot, ResourceLocation dimension, float open) {
-        if (snapshot == cachedSnapshot && cachedMesh != null && Math.abs(open - cachedOpen) < 0.002f) return cachedMesh;
-        cachedMesh = build(snapshot, open);
-        cachedSnapshot = snapshot;
-        cachedDimension = dimension;
-        cachedOpen = open;
-        builds++;
+    /**
+     * 取当前该画的网格：**数据没变就一格不重铺**，数据变了也**不在一帧里整块重铺**——按
+     * {@link #REBUILD_CELLS_PER_FRAME} 每帧推进若干行（分片限时），建好之前先接着画上一份。
+     *
+     * <p>首帧还没有上一份可顶：这时返回 null（调用方跳过这一帧），**不画半份网格**——半份网格的子柱
+     * 高度场还没铺（{@code subdivide} 只在收尾跑），照着画会越界。</p>
+     */
+    private static Mesh mesh(SandboxClientCache.Snapshot snapshot, ResourceLocation dimension) {
+        if (snapshot == cachedSnapshot && cachedMesh != null) return cachedMesh;
+        if (pending == null || pending.snapshot != snapshot) {
+            pending = prepare(snapshot);
+            pendingFrames = 0;
+        }
+        int visited = 0;
+        while (pending.row < pending.size
+                && (visited == 0 || visited + pending.size <= REBUILD_CELLS_PER_FRAME)) {
+            emit(pending, pending.row, pending.row + 1);
+            pending.row++;
+            visited += pending.size;
+        }
+        lastSliceCells = visited;
+        maxSliceCells = Math.max(maxSliceCells, visited);
+        pendingFrames++;
+        maxRebuildFrames = Math.max(maxRebuildFrames, pendingFrames);
+        if (pending.row >= pending.size) {
+            finish(pending);
+            cachedMesh = pending.mesh;
+            cachedSnapshot = pending.snapshot;
+            cachedDimension = dimension;
+            builds++;
+            pending = null;
+        }
         return cachedMesh;
     }
 
-    private static Mesh build(SandboxClientCache.Snapshot snapshot, float open) {
+    /** 重建的准备阶段（分类／台地／降噪／岛缘掩膜）：逐帧往前推的是后面的逐格铺面，见 {@link #emit}。 */
+    private static Plan prepare(SandboxClientCache.Snapshot snapshot) {
         RealmSurvey.Grid grid = snapshot.grid();
         List<BlockState> palette = snapshot.palette();
         int size = grid.size(), step = snapshot.step();
@@ -1387,6 +1468,7 @@ public final class RealmSandboxMesh {
         int[] tints = new int[16];
         float water = 0f, snow = 0f, sand = 0f, tree = 0f, lightSum = 0f;
         int total = 0;
+        int leafy = 0;
         for (int gz = 0; gz < size; gz++) for (int gx = 0; gx < size; gx++) {
             int at = gz * size + gx;
             int cell = grid.cell(gx, gz);
@@ -1396,6 +1478,7 @@ public final class RealmSandboxMesh {
             BlockState state = material < 0 || material >= palette.size() ? null : palette.get(material);
             boolean leaves = state != null && (state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS));
             canopy[at] = leaves;
+            if (leaves) leafy++;
             ground[at] = leaves ? Float.NaN : RealmSurvey.height(cell);
             tints[RealmSurvey.tint(cell) & 15]++;
             lightSum += Math.max(MIN_LIGHT, Math.min(15, RealmSurvey.light(cell))) / 15f;
@@ -1428,6 +1511,7 @@ public final class RealmSandboxMesh {
         int[] appearance = voteAppearance(grid, palette, canopy, size);
 
         Mesh mesh = new Mesh(unitU, unitZ, unitY, terrace, size, grade);
+        mesh.leafyCells = leafy;
         mesh.sprites = new TextureAtlasSprite[Math.max(1, palette.size()) * 2 + 1];
         mesh.canopy = new float[size * size];
         // ③ 岛缘（用户 2026-09-26 点名「太丑」的第二条）：四角收进去的有机轮廓。掩掉的绘制格按暗格画，
@@ -1437,7 +1521,26 @@ public final class RealmSandboxMesh {
         float[] cellHeights = new float[size * mesh.rows];
         Arrays.fill(cellHeights, Float.NaN);
         boolean[] flatCell = new boolean[size * mesh.rows];
-        for (int gz = 0; gz < size; gz++) for (int gx = 0; gx < size; gx++) {
+        return new Plan(snapshot, grid, palette, size, unitZ, unitY, canopy, appearance, island,
+                cellHeights, flatCell, terrace, ground, mesh);
+    }
+
+    /** 铺绘制格：分片重建每帧只推若干行（{@link #REBUILD_CELLS_PER_FRAME}），建好之前接着画上一份。 */
+    private static void emit(Plan plan, int fromRow, int toRow) {
+        RealmSurvey.Grid grid = plan.grid;
+        List<BlockState> palette = plan.palette;
+        int size = plan.size;
+        float unitZ = plan.unitZ;
+        float unitY = plan.unitY;
+        boolean[] canopy = plan.canopy;
+        int[] appearance = plan.appearance;
+        boolean[] island = plan.island;
+        float[] cellHeights = plan.cellHeights;
+        boolean[] flatCell = plan.flatCell;
+        float[] terrace = plan.terrace;
+        float[] ground = plan.ground;
+        Mesh mesh = plan.mesh;
+        for (int gz = fromRow; gz < toRow; gz++) for (int gx = 0; gx < size; gx++) {
             int cell = grid.cell(gx, gz);
             int at = gz * size + gx;
             int row = size - 1 - gz;
@@ -1484,9 +1587,50 @@ public final class RealmSandboxMesh {
             mesh.add(x, zN, zF, baseN, baseF, relief, packed, rgb, flags, stored / 15f, air,
                     capSprite, sideSprite, gx, gz);
         }
-        mesh.subdivide(cellHeights, flatCell);
-        mesh.reliefRange = mesh.maxLift - mesh.minLift;
-        return mesh;
+    }
+
+    /** 重建收尾：子柱高度场与起伏读数只在整个网格铺完之后算一次。 */
+    private static void finish(Plan plan) {
+        plan.mesh.subdivide(plan.cellHeights, plan.flatCell);
+        plan.mesh.reliefRange = plan.mesh.maxLift - plan.mesh.minLift;
+    }
+
+    /** 一次重建的中间状态：准备阶段算好的取样／分类结果，加上一个逐帧往前推的行游标。 */
+    private static final class Plan {
+        private final SandboxClientCache.Snapshot snapshot;
+        private final RealmSurvey.Grid grid;
+        private final List<BlockState> palette;
+        private final int size;
+        private final float unitZ;
+        private final float unitY;
+        private final boolean[] canopy;
+        private final int[] appearance;
+        private final boolean[] island;
+        private final float[] cellHeights;
+        private final boolean[] flatCell;
+        private final float[] terrace;
+        private final float[] ground;
+        private final Mesh mesh;
+        private int row;
+
+        private Plan(SandboxClientCache.Snapshot snapshot, RealmSurvey.Grid grid, List<BlockState> palette, int size,
+                     float unitZ, float unitY, boolean[] canopy, int[] appearance, boolean[] island,
+                     float[] cellHeights, boolean[] flatCell, float[] terrace, float[] ground, Mesh mesh) {
+            this.snapshot = snapshot;
+            this.grid = grid;
+            this.palette = palette;
+            this.size = size;
+            this.unitZ = unitZ;
+            this.unitY = unitY;
+            this.canopy = canopy;
+            this.appearance = appearance;
+            this.island = island;
+            this.cellHeights = cellHeights;
+            this.flatCell = flatCell;
+            this.terrace = terrace;
+            this.ground = ground;
+            this.mesh = mesh;
+        }
     }
 
     /**
@@ -1746,6 +1890,11 @@ public final class RealmSandboxMesh {
         private float subMax = -Float.MAX_VALUE;
 
         private int canopyCount;
+        /** 这份网格自己的取样窗里有多少格树叶／原木：与 {@link #canopyCount} **同一份网格**成对读数，
+         *  免得判据拿"当前快照的树叶数"去比"上一份网格画出的树冠数"（那中间隔着一次数据更新，会假红）。 */
+        private int leafyCells;
+        /** 这份网格里带水标记的绘制格数：与当帧画出的水面数成对（同一份网格），判据据此判"该画的水画了没"。 */
+        private int waterCells;
         private float hazeMax;
         private float minLift = Float.MAX_VALUE;
         private float maxLift = -Float.MAX_VALUE;
@@ -1781,6 +1930,7 @@ public final class RealmSandboxMesh {
             minLift = Math.min(minLift, relief);
             maxLift = Math.max(maxLift, relief);
             color[cells] = rgb; flags[cells] = cellFlags;
+            if ((cellFlags & RealmSurvey.WATER) != 0) waterCells++;
             sprite[cells] = capSprite; sideSprite[cells] = side;
             gx[cells] = cellX; gz[cells] = cellZ;
             cells++;

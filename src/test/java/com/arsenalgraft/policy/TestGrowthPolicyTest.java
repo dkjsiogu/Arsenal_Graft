@@ -315,8 +315,11 @@ class TestGrowthPolicyTest {
 
     // MULTILINE 必不可少:不带时 ^…$ 锚定整个文件字符串,对真实源文件永远匹配不到,
     // 计数恒为 0、断言恒绿——2026-08-17 审查发现该闸门已静默失效一段时间(实际 727 已超 710)。
+    // 2026-10-09 框架审查:原写作 "\s",而 Java 15 起 \s 是合法转义=一个空格字符(不是正则空白类),
+    // 于是这条正则实际是 "^ *@Test *$"——只认空格缩进,制表符缩进与行尾注释都数不到。
+    // 与上面那次同属"静默削弱":当时靠所有测试都用 4 空格缩进侥幸成立。改回正则空白类 \\s。
     private static final Pattern TEST_ANNOTATION = Pattern.compile(
-            "^\s*@(Test|ParameterizedTest|RepeatedTest)\s*$", Pattern.MULTILINE);
+            "^\\s*@(Test|ParameterizedTest|RepeatedTest)\\s*$", Pattern.MULTILINE);
 
     /** 全部测试类简单名(按文件命名,不含目录)。 */
     private static List<String> testClasses() {

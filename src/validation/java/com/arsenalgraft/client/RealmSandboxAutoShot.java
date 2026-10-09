@@ -66,7 +66,9 @@ public final class RealmSandboxAutoShot {
     private static int discFrames, discSaw, discOutside;
     private static float discWorstY = -1f, discSampleY, discSampleWanted;
     /** 每个世界画出来过的最大树冠层格数：树冠那一帧可能不是最后一帧，所以按世界取最大。 */
-    private static final java.util.Map<String, Integer> renderedCanopy = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final java.util.Map<String, int[]> renderedCanopyPair = new java.util.concurrent.ConcurrentHashMap<>();
+    /** 整轮各层几何画出来过的最大数量：分层判据读它（模型换取景／换世界也不会把「画过」抹掉）。 */
+    private static int layerCliffFaces, layerHullQuads;
     private static final Map<ResourceLocation, Integer> readyTicks = new LinkedHashMap<>();
     private static int minSize = Integer.MAX_VALUE, minSurveyed = Integer.MAX_VALUE, minSpan = Integer.MAX_VALUE,
             partialFrames, frames;
@@ -404,13 +406,70 @@ public final class RealmSandboxAutoShot {
                     require("sandbox_two_realms", firstFrames.size() >= 2,
                             "两个界域（真实地形＋空世界家园）都收到了满窗快照：" + describeAll());
                     portraitChecks();
+                    go(16);
+                }
+                case 16 -> server(mc, RealmSandboxScenario::declareFarSurvey, 17);
+                case 17 -> {
+                    ResourceKey<Level> realm = RealmSandboxScenario.to;
+                    if (realm == null) throw new IllegalStateException("界域维度丢了");
+                    ResourceLocation id = realm.location();
+                    var snapshot = SandboxClientCache.get(id);
+                    int explored = RealmSandboxScenario.declaredExploredSpan;
+                    int gridStep = RealmSandboxScenario.declaredGridStep;
+                    int step = snapshot == null ? -1 : snapshot.step();
+                    int size = snapshot == null ? -1 : snapshot.size();
+                    int span = step * (size - 1);
+                    boolean arrived = step > gridStep && gridStep > 0;
+                    if (!arrived && ticks - began < 300) return;
+                    if (!RealmSandboxProbe.rebuildSettled() && ticks - began < 300) return;
+                    AutoShotSupport.check(PREFIX, "model_frame_follows_exploration",
+                            explored >= RealmSandboxScenario.DECLARED_FAR * 2 - 24 && span >= explored,
+                            "取景跟着已勘测范围长大：夹具在门口 ±" + RealmSandboxScenario.declaredFar + " 格处声明了 "
+                                    + RealmSandboxScenario.declaredCells + " 格已勘测，快照里已勘测跨度 " + explored
+                                    + " 格；门里那一帧 " + size + "×" + size + "、步长 " + step + "、跨度 " + span
+                                    + " 格——旧「门口 24×24」窗口只有 92 格跨度，取景退回旧窗口这条就红");
+                    AutoShotSupport.check(PREFIX, "model_coarse_step", arrived,
+                            "已勘测范围超过模型格上限（64）之后，整座世界的模型要合并变粗：快照网格步长 " + gridStep
+                                    + " → 模型步长 " + step + "（合并系数 " + (gridStep > 0 ? step / gridStep : -1)
+                                    + "）；合并系数写死为 1 这条就红");
+                    AutoShotSupport.check(PREFIX, "model_size_capped", size > 0 && size <= 64,
+                            "模型格边长封顶 64（否则门里的格子会细到画不出来）：实测 " + size + "×" + size);
+                    int[] layers = null;
+                    for (int[] candidate : renderedCanopyPair.values())
+                        if (layers == null || candidate[0] + candidate[2] > layers[0] + layers[2]) layers = candidate;
+                    int leafyModel = layers == null ? 0 : layers[0], canopyDrawn = layers == null ? 0 : layers[1];
+                    int waterModel = layers == null ? 0 : layers[2], waterDrawn = layers == null ? 0 : layers[3];
+                    AutoShotSupport.check(PREFIX, "model_volume_layers",
+                            layerCliffFaces > 0 && layerHullQuads > 0
+                                    && canopyDrawn == leafyModel && waterDrawn == waterModel,
+                            "模型里有的每一层都真的画出来了（同一份网格里成对读数，不跨数据更新）：崖面 "
+                                    + layerCliffFaces + " 面（整轮最多）、地台侧面 " + layerHullQuads + " 面（整轮最多）、"
+                                    + "树冠 模型 " + leafyModel + " 格／画出 " + canopyDrawn + " 层、水面 模型 "
+                                    + waterModel + " 格／画出 " + waterDrawn + " 块（夹具在门口旁声明了一小块水）");
+                    go(18);
+                }
+                case 18 -> {
+                    AutoShotSupport.check(PREFIX, "model_rebuild_bounded",
+                            RealmSandboxProbe.maxRebuildFrames() >= 2
+                                    && RealmSandboxProbe.maxSliceCells() <= RealmSandboxProbe.rebuildCellBudget(),
+                            "整块重建按分片限时推进、不压进一帧：单次重建最多跨 " + RealmSandboxProbe.maxRebuildFrames()
+                                    + " 帧、单帧最多铺 " + RealmSandboxProbe.maxSliceCells() + " 格（预算 "
+                                    + RealmSandboxProbe.rebuildCellBudget() + " 格）");
+                    AutoShotSupport.check(PREFIX, "model_rebuild_only_on_data",
+                            RealmSandboxProbe.renders() >= 200
+                                    && RealmSandboxProbe.rebuilds() * 3 <= RealmSandboxProbe.renders(),
+                            "网格只在数据变化时重建、不跟着开门动画每帧重铺：整轮渲染 " + RealmSandboxProbe.renders()
+                                    + " 帧、重建 " + RealmSandboxProbe.rebuilds() + " 次");
                     AutoShotSupport.complete(mc, PREFIX, "独立沙盘验收：门里首帧即满窗（空列也算已勘测）、"
                             + "门里整幅铺的是**门里那个世界自己的天**（随它的时刻与天气变，外沿压暗）、"
                             + "地块压在门洞平面之前的窄深度带里（门后的世界与山树一律穿不出来、四角被门框裁在门里）、"
                             + "同一扇门两个机位视差成立、查看期间目标世界零新增区块、门内挖放 ≤2 秒同步、"
                             + "自己／其他玩家／重要结构三类光点在沙盘上的坐标误差 ≤2 格；"
                             + "门框美术：三套流派（机械／血肉／魔法）各自只提交自己的构件、全部贴图来自本模组、"
-                            + "三套剪影互不相同，且换掉身上改造后门框在两秒内跟着变。");
+                            + "三套剪影互不相同，且换掉身上改造后门框在两秒内跟着变；"
+                            + "取景与合并跟着已勘测范围走（夹具声明远行后模型变粗、边长封顶、跨度仍包住已勘测范围），"
+                            + "崖面／水面／树冠／地台侧面四层几何都有计数；"
+                            + "整块重建按分片限时推进，且只在数据变化时重建。");
                     done = true; mc.stop();
                 }
                 default -> throw new IllegalStateException("未知沙盘阶段 " + phase);
@@ -445,10 +504,11 @@ public final class RealmSandboxAutoShot {
         boolean allMatched = true;
         StringBuilder canopyNote = new StringBuilder();
         for (ResourceLocation dimension : firstFrames.keySet()) {
-            int leafy = RealmSandboxProbe.leafyCells(dimension);
-            if (leafy <= 0) continue;
+            int[] pair = renderedCanopyPair.get(dimension.toString());
+            if (pair == null || pair[0] <= 0) continue;
+            int leafy = pair[0];
             leafyTotal += leafy;
-            int drawn = renderedCanopy.getOrDefault(dimension.toString(), -1);
+            int drawn = pair[1];
             if (drawn != leafy) allMatched = false;
             if (canopyNote.length() > 0) canopyNote.append("；");
             canopyNote.append(dimension.getPath()).append(" 窗里 ").append(leafy)
@@ -546,7 +606,12 @@ public final class RealmSandboxAutoShot {
             renderedSkies.put(rendered, new int[]{RealmSandboxProbe.skyTop(), RealmSandboxProbe.skyHorizon(),
                     RealmSandboxProbe.skyTime(), Math.round(RealmSandboxProbe.skyRain() * 100f),
                     Math.round(RealmSandboxProbe.skyThunder() * 100f), RealmSandboxProbe.skyCeiling() ? 1 : 0});
-            renderedCanopy.merge(rendered, RealmSandboxProbe.canopy(), Math::max);
+            int[] pair = new int[]{RealmSandboxProbe.cachedLeafyCells(), RealmSandboxProbe.canopy(),
+                    RealmSandboxProbe.cachedWaterCells(), RealmSandboxProbe.waterSurfaces()};
+            int[] seen = renderedCanopyPair.get(rendered);
+            if (seen == null || pair[0] + pair[2] > seen[0] + seen[2]) renderedCanopyPair.put(rendered, pair);
+            layerCliffFaces = Math.max(layerCliffFaces, RealmSandboxProbe.cliffFaces());
+            layerHullQuads = Math.max(layerHullQuads, RealmSandboxProbe.hullQuads());
             if (RealmSandboxProbe.curtainQuads() > 0) skyCurtainFrames++;
             int pushes = RealmSandboxProbe.bandPushes();
             if (pushes > skyBandPushes) {

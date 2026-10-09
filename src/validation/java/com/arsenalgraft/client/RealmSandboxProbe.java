@@ -15,7 +15,8 @@ final class RealmSandboxProbe {
 
     static boolean ready(ResourceLocation dimension) {
         var snapshot = SandboxClientCache.get(dimension);
-        return snapshot != null && snapshot.grid().surveyed() > 0 && RealmSandboxMesh.cachedCells(dimension) > 0;
+        return snapshot != null && snapshot.grid().surveyed() > 0 && RealmSandboxMesh.cachedCells(dimension) > 0
+                && !com.arsenalgraft.client.render.RealmSandboxMesh.rebuildPending();
     }
 
     /** 丢掉已渲染的沙盘几何：之后只有真的把门框画进画面，ready 才会再次为真。 */
@@ -339,6 +340,42 @@ final class RealmSandboxProbe {
     /** 门内那一帧画出来的树冠层格数。 */
     static int canopy() { return com.arsenalgraft.client.render.RealmSandboxMesh.cachedCanopy(); }
 
+    /** 当前这份网格自己的窗里有多少格树叶／原木（与 {@link #canopy()} 同源成对，不会跨数据更新比较）。 */
+    static int cachedLeafyCells() { return com.arsenalgraft.client.render.RealmSandboxMesh.cachedLeafyCells(); }
+
+    /** 当前这份网格里带水标记的绘制格数（与 {@link #waterSurfaces()} 同源成对）。 */
+    static int cachedWaterCells() { return com.arsenalgraft.client.render.RealmSandboxMesh.cachedWaterCells(); }
+
+    /** 分片重建是否已落定：先等它落定再读几何，免得读到半份网格。 */
+    static boolean rebuildSettled() { return !com.arsenalgraft.client.render.RealmSandboxMesh.rebuildPending(); }
+
+    /** 整轮累计重建次数：数据没变就不该重建，所以它应当远小于渲染帧数。 */
+    static int rebuilds() { return com.arsenalgraft.client.render.RealmSandboxMesh.builds(); }
+
+    /** 整轮渲染帧数：与重建次数对照用。 */
+    static int renders() { return com.arsenalgraft.client.render.RealmSandboxMesh.renders(); }
+
+    /** 一次重建每帧最多铺多少绘制格（分片预算）。 */
+    static int rebuildCellBudget() { return com.arsenalgraft.client.render.RealmSandboxMesh.rebuildCellBudget(); }
+
+    /** 单次重建跨过的最大帧数（>1 即证明重建真的被切成了几帧）。 */
+    static int maxRebuildFrames() { return com.arsenalgraft.client.render.RealmSandboxMesh.maxRebuildFrames(); }
+
+    /** 单帧最多铺过多少绘制格：超过预算就是分片被绕过了。 */
+    static int maxSliceCells() { return com.arsenalgraft.client.render.RealmSandboxMesh.maxSliceCells(); }
+
+    /** 当帧画出的崖面（子柱落差面）数。 */
+    static int cliffFaces() { return com.arsenalgraft.client.render.RealmSandboxMesh.cliffFaces(); }
+
+    /** 当帧画出的水面数。 */
+    static int waterSurfaces() { return com.arsenalgraft.client.render.RealmSandboxMesh.waterSurfaces(); }
+
+    /** 当帧画出的树冠层数。 */
+    static int canopyBoxes() { return com.arsenalgraft.client.render.RealmSandboxMesh.canopyBoxes(); }
+
+    /** 当帧画出的地台侧面（岩壁）数。 */
+    static int hullQuads() { return com.arsenalgraft.client.render.RealmSandboxMesh.hullQuads(); }
+
     /** 门里那片天（由**门里那个世界**的时刻与天气算出来）的天顶色／地平线色／外沿暗边色。 */
     static int skyTop() { return com.arsenalgraft.client.render.RealmSandboxMesh.cachedSkyTop(); }
     static int skyHorizon() { return com.arsenalgraft.client.render.RealmSandboxMesh.cachedSkyHorizon(); }
@@ -404,19 +441,6 @@ final class RealmSandboxProbe {
 
     /** 门里那块地累计转过的角度（度）：断言「它真的在转」。 */
     static float spunDegrees() { return com.arsenalgraft.client.render.RealmSandboxMesh.spunDegrees(); }
-
-    /** 该世界窗里带树叶／原木的格数：与「画出来的树冠层格数」对照，证明森林里真的有树。 */
-    static int leafyCells(ResourceLocation dimension) {
-        var snapshot = SandboxClientCache.get(dimension);
-        if (snapshot == null) return -1;
-        int count = 0;
-        for (int gz = 0; gz < snapshot.size(); gz++) for (int gx = 0; gx < snapshot.size(); gx++) {
-            var state = materialState(snapshot, gx, gz);
-            if (state != null && (state.is(net.minecraft.tags.BlockTags.LEAVES)
-                    || state.is(net.minecraft.tags.BlockTags.LOGS))) count++;
-        }
-        return count;
-    }
 
     /** 该世界的天与雾由哪些统计推出来（水／雪／沙／树占比 + 平均光照）。 */
     static float[] skyStats(ResourceLocation dimension) {

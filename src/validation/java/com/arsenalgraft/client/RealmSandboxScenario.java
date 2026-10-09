@@ -6,6 +6,7 @@ import com.arsenalgraft.realm.RealmRecord;
 import com.arsenalgraft.realm.RealmRuntime;
 import com.arsenalgraft.realm.RealmSafeArrival;
 import com.arsenalgraft.realm.RealmSavedData;
+import com.arsenalgraft.realm.RealmSurvey;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.conquest.ConquestSavedData;
 import com.arsenalgraft.rift.conquest.CoreLayout;
@@ -42,6 +43,8 @@ final class RealmSandboxScenario {
     static final double MIN_VIEWPOINT_GAP = 1.5;
     /** 与生产侧同一口径：门内取样窗 24×24 格。 */
     static final int WINDOW = 24;
+    /** 夹具声明「已远行」的格距（格）：比旧「门口 24×24」窗口（96 格跨度）大一倍以上，取景退回旧窗口才会红。 */
+    static final int DECLARED_FAR = 176;
 
     static volatile UUID realmId, homeId, frame;
     static volatile ResourceKey<Level> from, to;
@@ -50,6 +53,10 @@ final class RealmSandboxScenario {
     static volatile boolean gateReady;
     static volatile boolean markersPlaced;
     static volatile double selfX, selfY, selfZ, otherX, otherY, otherZ, structureX, structureY, structureZ;
+    /** 声明远行时实际铺开的格距与格数（越界会自动收小，读数要如实记下来）。 */
+    static volatile int declaredFar = -1, declaredCells = 0;
+    /** 声明之后快照网格的步长与已勘测跨度（格）：客户端判「模型有没有跟着变粗、取景有没有包住」。 */
+    static volatile int declaredGridStep = -1, declaredExploredSpan = -1;
     private static ServerPlayer visitor;
     private static BlockPos coreSeed;
     private static double[] poseA;
@@ -490,6 +497,58 @@ final class RealmSandboxScenario {
     static void require(String name, boolean passed, String detail) {
         AutoShotSupport.check(PREFIX, name, passed, detail);
         if (!passed) throw new IllegalStateException(name + "：" + detail);
+    }
+
+    /**
+     * 夹具用**真格数据**声明「业主已经远行数百格」：在门口落点四周各铺一串已勘测格，并在落点旁边挖一小块水面。
+     *
+     * <p>为什么要这么做：取景（{@code RealmSurvey.exploredWindow}）／合并（{@code merge}）／下发读的都是这一份格数据，
+     * 所以「声明一片远处的已勘测格」与「真的跑过去几百格」对被测代码是同一件事，却不必让客户端真的加载几百格区块
+     * （那既慢又受地形生成影响）。{@link #DECLARED_FAR} 取得比旧「门口 24×24」窗口（96 格跨度）大一倍以上，
+     * 取景一旦退回旧窗口这条判据就会红。</p>
+     */
+    static String declareFarSurvey(ServerPlayer player) {
+        ServerLevel realm = player.server.getLevel(to);
+        if (realm == null) return "界域没有加载";
+        ResourceLocation dimension = to.location();
+        RealmRuntime runtime = RealmRuntime.get(player.server);
+        int[] bounds = runtime.surveySignature(dimension);
+        if (bounds == null) return "这个界域还没有快照网格";
+        int y = Mth.clamp(Mth.floor(destination.y), -60, 440);
+        int far = DECLARED_FAR;
+        // 把声明中心收进快照网格内部（四周各留 far 的余量）：网格是「spawn ± 512」，
+        // 落点若偏在一侧，直接按落点铺会有一半落在网格外、已勘测跨度只长一半。
+        int minX = bounds[2], minZ = bounds[3];
+        int maxX = minX + (bounds[1] - 1) * bounds[0], maxZ = minZ + (bounds[1] - 1) * bounds[0];
+        int centreX = Mth.clamp(Mth.floor(destination.x), minX + far, maxX - far);
+        int centreZ = Mth.clamp(Mth.floor(destination.z), minZ + far, maxZ - far);
+        int placed = 0;
+        for (int offset = -far; offset <= far; offset += 8) {
+            placed += declare(runtime, dimension, centreX + offset, centreZ, y);
+            placed += declare(runtime, dimension, centreX, centreZ + offset, y);
+        }
+        if (placed == 0) return "声明的远行格全落在快照网格之外（网格太小）";
+        // 门口旁边挖一小块水（3×3 格）：合并成模型格之后这一块仍是「整块水」，水面那一层才留得住。
+        // 位置要挑在**采样器够不到、又还在岛内**的地方：采样器只采已加载区块，落在玩家附近会被真列覆盖掉
+        // （实测过一次水面读数变 0），所以沿一个轴放到 4/5 个声明半径处（≈141 格 > 渲染距离 96 格 ⇒ 未加载），
+        // 同时还在模型板面 80% 以内（不会被岛缘掩膜吃掉）。
+        int dirX = Integer.compare(centreX, Mth.floor(destination.x));
+        int dirZ = Integer.compare(centreZ, Mth.floor(destination.z));
+        int pondX = centreX, pondZ = centreZ;
+        if (dirX != 0) pondX += dirX * (far * 4 / 5);
+        else pondZ += (dirZ != 0 ? dirZ : 1) * (far * 4 / 5);
+        for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++)
+                runtime.declareSurveyed(dimension, pondX + dx, pondZ + dz, y - 1, 0, 0, 15, RealmSurvey.WATER);
+        declaredFar = far;
+        declaredCells = placed;
+        declaredGridStep = bounds[0];
+        declaredExploredSpan = runtime.surveyExploredSpan(dimension);
+        return null;
+    }
+
+    private static int declare(RealmRuntime runtime, ResourceLocation dimension, int x, int z, int y) {
+        return runtime.declareSurveyed(dimension, x, z, y, 0, 0, 15, 0) ? 1 : 0;
     }
 
     private static String fmt(Vec3 point) {

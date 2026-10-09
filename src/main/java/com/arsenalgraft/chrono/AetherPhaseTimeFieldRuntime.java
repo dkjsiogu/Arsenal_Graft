@@ -197,11 +197,6 @@ public final class AetherPhaseTimeFieldRuntime {
         return entity.position().distanceTo(best.center);
     }
 
-    /** 客户端渲染用:某实体是否在时间场内(客户端由同步状态驱动,见后续包)。 */
-    public static boolean isInFieldClient(Entity entity) {
-        return false; // 占位:后续由客户端同步状态实现;服务端不用这个。
-    }
-
     /**
      * 取在该点<b>实际减速最强</b>的领域,而不是中心最近的领域。
      *
