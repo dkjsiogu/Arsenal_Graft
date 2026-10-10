@@ -48,6 +48,9 @@ public class InstalledModification {
     /** 是否激活 */
     private boolean active = true;
 
+    /** 是否已同化进基线:规则永久生效、不再占用槽位、不可卸载。 */
+    private boolean assimilated;
+
     /**
      * 器官等级(Lv1 起)。深度构筑等级化(框架 §1.3):喂材料升级,Lv→Lv+1,
      * 速率按 growth^(L-1) 增长(amplifies 声明生效于身体层;组件侧行为由模板决定)。
@@ -245,6 +248,15 @@ public class InstalledModification {
         this.active = active;
     }
 
+    public boolean isAssimilated() {
+        return assimilated;
+    }
+
+    /** 同化不可逆:只由 PlayerModificationData#assimilate 在付款成功后调用一次。 */
+    public void setAssimilated(boolean assimilated) {
+        this.assimilated = assimilated;
+    }
+
     /** 器官等级,默认 1(未升级)。 */
     public int getLevel() {
         return level;
@@ -269,6 +281,7 @@ public class InstalledModification {
         tag.putString("SlotType", getSlotType().name());
         tag.putLong("InstalledTime", installedTime);
         tag.putBoolean("Active", active);
+        tag.putBoolean("Assimilated", assimilated);
         tag.putInt("Level", level);
         tag.putString("WorldPart", worldPart);
         if (manufacturedBy != null) tag.putUUID("ManufacturedBy", manufacturedBy);
@@ -308,6 +321,8 @@ public class InstalledModification {
         InstalledModification installed = new InstalledModification(slotId, templateId);
         installed.installedTime = tag.getLong("InstalledTime");
         installed.active = !tag.contains("Active") || tag.getBoolean("Active");
+        // Assimilated 键缺失 = 同化上线前的旧存档,默认未同化。
+        installed.assimilated = tag.getBoolean("Assimilated");
         // Level 键缺失 = 旧存档,默认 1(等级化后写入)
         installed.level = Math.max(1, tag.getInt("Level"));
         installed.worldPart = tag.getString("WorldPart");

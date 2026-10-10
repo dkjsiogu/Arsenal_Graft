@@ -53,7 +53,8 @@ public record ModificationActionPacket(
         UNINSTALL,  // 卸载改造
         TOGGLE,     // 启用/停用改造
         EQUIP,
-        UPGRADE
+        UPGRADE,
+        ASSIMILATE  // 同化进基线（内腔器官的终局出口，不可逆）
     }
 
     public static final CustomPacketPayload.Type<ModificationActionPacket> TYPE =
@@ -100,6 +101,7 @@ public record ModificationActionPacket(
                     case INSTALL -> handleInstall(player, packet.templateId);
                     case UNINSTALL -> handleUninstall(player, packet.modificationId);
                     case TOGGLE -> handleToggle(player, packet.modificationId);
+                    case ASSIMILATE -> handleAssimilate(player, packet.modificationId);
                     case EQUIP, UPGRADE -> {
                         try {
                             java.util.UUID id = java.util.UUID.fromString(packet.modificationId);
@@ -252,6 +254,46 @@ public record ModificationActionPacket(
     }
 
     /**
+     * 同化进基线：把一个已装的内腔器官的规则永久化进基线生理并释放它的槽位（不可逆）。
+     *
+     * <p>与安装/卸载同一条链：校验归网络层，付款与置标志收口在
+     * {@link ModificationRegistry#assimilate}，失败时按同一套 {@code MaterialPayment} 口径报缺口。</p>
+     */
+    private static void handleAssimilate(ServerPlayer player, String modificationId) {
+        if (modificationId == null) {
+            ArsenalGraft.LOGGER.warn("同化改造失败：modificationId 为空");
+            return;
+        }
+        if (!ownsModification(player, modificationId)) {
+            ArsenalGraft.LOGGER.warn("玩家 {} 尝试同化不属于自己的改造: {}",
+                    player.getName().getString(), modificationId);
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.not_your_modification"));
+            return;
+        }
+
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        InstalledModification mod = data.getModification(java.util.UUID.fromString(modificationId));
+        if (mod == null || mod.isAssimilated() || !mod.isActive() || mod.getSlotType() != SlotType.INTERNAL) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.assimilate_failed"));
+            return;
+        }
+
+        ModificationTemplate template = mod.getTemplate();
+        if (ModificationRegistry.assimilate(player, modificationId)) {
+            ArsenalGraft.LOGGER.info("玩家 {} 同化改造 {}", player.getName().getString(), modificationId);
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.modification_assimilated",
+                    template != null ? template.getDisplayName() : Component.literal(modificationId)));
+            return;
+        }
+        if (template != null) {
+            com.arsenalgraft.rift.conquest.MaterialPayment.reportShortfall(player, template.getRequirements(),
+                    PlayerModificationData.assimilationTier(template),
+                    PlayerModificationData.assimilationChipCost(template));
+        }
+        player.sendSystemMessage(Component.translatable("message.arsenalgraft.assimilate_failed"));
+    }
+
+    /**
      * 启用/停用已安装改造
      */
     private static void handleToggle(ServerPlayer player, String modificationId) {
@@ -266,6 +308,10 @@ public record ModificationActionPacket(
             PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
             var mod = data.getModification(slotId);
             if (mod != null) {
+                if (mod.isAssimilated()) {
+                    player.sendSystemMessage(Component.translatable("message.arsenalgraft.assimilate_irreversible"));
+                    return;
+                }
                 if (!toggleModification(player, mod)) {
                     player.sendSystemMessage(Component.translatable("message.arsenalgraft.toggle_failed"));
                     return;
@@ -366,6 +412,13 @@ public record ModificationActionPacket(
 
     public static ModificationActionPacket upgrade(String modificationId) {
         return new ModificationActionPacket(Action.UPGRADE, null, modificationId, java.util.UUID.randomUUID());
+    }
+
+    /**
+     * 创建同化请求
+     */
+    public static ModificationActionPacket assimilate(String modificationId) {
+        return new ModificationActionPacket(Action.ASSIMILATE, null, modificationId, java.util.UUID.randomUUID());
     }
 
 

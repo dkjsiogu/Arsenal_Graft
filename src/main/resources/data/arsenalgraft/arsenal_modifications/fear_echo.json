@@ -36,7 +36,8 @@
       "neural_capacity": 1
     },
     "listens": [
-      "danger_memory"
+      "danger_memory",
+      "environment_anchor"
     ],
     "outputs": [
       "combat_stance"

@@ -90,6 +90,7 @@ def VALIDATION_SCENARIOS = [
         arcaneOpeningShot            : [contract: true, window: true],
         guidanceShot                 : [contract: true, window: true],
         r7Shot                       : [contract: true, window: true],
+        internalOrganShot            : [contract: true, window: true],
         modelSoakShot                : [contract: true, window: false],
         modularResourcePreview       : [contract: true, window: false],
 ]
@@ -167,6 +168,8 @@ neoForge {
                     String.valueOf(terminalGuiValidation)
             systemProperty 'arsenalgraft.guidanceShot', System.getProperty('arsenalgraft.guidanceShot', 'false')
             systemProperty 'arsenalgraft.r7Shot', System.getProperty('arsenalgraft.r7Shot', 'false')
+            systemProperty 'arsenalgraft.internalOrganShot',
+                    System.getProperty('arsenalgraft.internalOrganShot', 'false')
             systemProperty 'arsenalgraft.conquestShot', System.getProperty('arsenalgraft.conquestShot', 'false')
             systemProperty 'arsenalgraft.conquestStage', System.getProperty('arsenalgraft.conquestStage', '1')
             systemProperty 'arsenalgraft.conquestRoute', System.getProperty('arsenalgraft.conquestRoute', 'mechanical')

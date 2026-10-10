@@ -323,6 +323,33 @@ public class ModificationRegistry {
     }
 
     /**
+     * 把一个已装的内腔器官同化进基线生理:付既有经济里的代价,规则永久生效、释放槽位、不可逆。
+     *
+     * <p>与安装/卸载同一条链——付款、置标志、同步都在这里收口,命令与 C2S 包共用本入口。</p>
+     *
+     * @param player 玩家
+     * @param modificationId 改造实例ID（字符串形式的UUID）
+     * @return 是否成功同化
+     */
+    public static boolean assimilate(@Nonnull Player player, @Nonnull String modificationId) {
+        UUID slotId;
+        try {
+            slotId = UUID.fromString(modificationId);
+        } catch (IllegalArgumentException e) {
+            LOGGER.warn("无效的改造ID: {}", modificationId);
+            return false;
+        }
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        InstalledModification assimilated = data.assimilate(player, slotId);
+        if (assimilated == null) {
+            return false;
+        }
+        LOGGER.info("玩家 {} 同化改造: {}", player.getName().getString(), assimilated.getTemplateId());
+        syncAfterMutation(player, "Registry 同化 " + assimilated.getTemplateId());
+        return true;
+    }
+
+    /**
      * 检查玩家是否拥有改造
      */
     public static boolean hasModification(@Nonnull Player player, @Nonnull ResourceLocation templateId) {

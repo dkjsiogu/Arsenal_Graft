@@ -75,8 +75,10 @@ public final class RootWeaveAnchorBehavior implements OrganBehavior {
     @Override
     public void tick(@Nonnull BodyContext context) {
         BodySignalNetwork network = context.network();
-        long last = LAST_SCAN_TICK.getOrDefault(context.player().getUUID(), Long.MIN_VALUE);
-        if (context.gameTime() - last < SCAN_INTERVAL_TICKS) {
+        // 哨兵不能用 Long.MIN_VALUE:gameTime - Long.MIN_VALUE 溢出成负数,判据恒真 ⇒ 一次都不扫,
+        // 环境锚永远是 0(2026-10-10 实机场景 internalOrganShot 抓到的真缺陷)。缺键 = 没扫过。
+        Long last = LAST_SCAN_TICK.get(context.player().getUUID());
+        if (last != null && context.gameTime() - last < SCAN_INTERVAL_TICKS) {
             return;
         }
         LAST_SCAN_TICK.put(context.player().getUUID(), context.gameTime());

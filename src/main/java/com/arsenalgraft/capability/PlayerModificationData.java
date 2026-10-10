@@ -173,6 +173,10 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         if (mod == null) {
             return false;
         }
+        // 同化进基线是不可逆的终局出口:已同化的器官既不能卸载也不能退回工坊。
+        if (mod.isAssimilated()) {
+            return false;
+        }
         ModificationTemplate template = mod.getTemplate();
         return template == null || template.getExpandsSlots().isEmpty() || canUninstallWithoutOverflow(slotId);
     }
@@ -185,11 +189,15 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
             if (mod.getSlotId().equals(excludedSlotId)) {
                 continue;
             }
-            usage.merge(mod.getSlotType(), 1, Integer::sum);
             ModificationTemplate template = mod.getTemplate();
             if (template != null) {
                 remainingTemplates.add(template);
             }
+            // 已同化的器官仍授予 expandsSlots,但不再占用槽位。
+            if (mod.isAssimilated()) {
+                continue;
+            }
+            usage.merge(mod.getSlotType(), 1, Integer::sum);
         }
         for (var entry : usage.entrySet()) {
             if (entry.getValue() > SlotCapacity.effectiveCapacity(entry.getKey(), remainingTemplates)) {
@@ -247,10 +255,67 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         });
     }
 
-    /** 某槽位当前已装改造数。 */
+    /** 同化的芯片数量口径:模板 chipCost × 本系数(与升级链「第 2 级」同量级)。 */
+    private static final int ASSIMILATION_CHIP_MULTIPLIER = 2;
+
+    /** 同化收的芯片品级:与升级链同口径(目标等级 2)。 */
+    @Nonnull
+    public static com.arsenalgraft.api.GraftTier assimilationTier(@Nonnull ModificationTemplate template) {
+        return com.arsenalgraft.api.GraftTier.requiredFor(template, 2);
+    }
+
+    /** 同化收的芯片数量。 */
+    public static int assimilationChipCost(@Nonnull ModificationTemplate template) {
+        return template.getChipCost() * ASSIMILATION_CHIP_MULTIPLIER;
+    }
+
+    /**
+     * 把一个已装的内腔器官同化进基线生理:付既有经济里的代价后规则永久生效、释放槽位,不可逆。
+     *
+     * <p>只收仍启用的 {@link SlotType#INTERNAL} 实例;代价走与安装/升级同一套
+     * {@code MaterialPayment} 事务(材料 = 模板自身 requirements,芯片 = chipCost×2、同品级),
+     * 不新增任何货币。实例本身留在身体上(组件与规则照旧生效),只是不再占用槽位、不可卸载。</p>
+     *
+     * @param player 付款的玩家
+     * @param slotId 目标改造实例
+     * @return 同化后的实例;失败返回 null
+     */
+    @Nullable
+    public InstalledModification assimilate(@Nonnull net.minecraft.world.entity.player.Player player,
+                                            @Nonnull UUID slotId) {
+        InstalledModification mod = installedModifications.get(slotId);
+        if (mod == null || mod.isAssimilated() || !mod.isActive() || mod.getSlotType() != SlotType.INTERNAL) {
+            return null;
+        }
+        ModificationTemplate template = mod.getTemplate();
+        if (template == null) {
+            return null;
+        }
+        var payment = com.arsenalgraft.rift.conquest.MaterialPayment.prepare(player, template.getRequirements(),
+                assimilationTier(template), assimilationChipCost(template));
+        if (payment == null) {
+            return null;
+        }
+        return payment.execute(() -> {
+            mod.setAssimilated(true);
+            return mod;
+        });
+    }
+
+    /** 某槽位当前占用的槽位数:已同化进基线的器官不再占用(规则已长在身体上,实例仍在)。 */
     public int slotUsage(SlotType slot) {
         Set<UUID> ids = slotTypeIndex.get(slot);
-        return ids == null ? 0 : ids.size();
+        if (ids == null) {
+            return 0;
+        }
+        int used = 0;
+        for (UUID id : ids) {
+            InstalledModification mod = installedModifications.get(id);
+            if (mod != null && !mod.isAssimilated()) {
+                used++;
+            }
+        }
+        return used;
     }
 
     /** 某槽位有效容量(基础 + 已装模板授予)。 */

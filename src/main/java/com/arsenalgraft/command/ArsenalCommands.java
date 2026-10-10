@@ -79,6 +79,10 @@ public class ArsenalCommands {
                 .then(Commands.literal("clear")
                         .then(Commands.argument("player", EntityArgument.player())
                                 .executes(ArsenalCommands::clearModifications)))
+                .then(Commands.literal("assimilate")
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .then(Commands.argument("modificationId", StringArgumentType.string())
+                                        .executes(ArsenalCommands::assimilateModification))))
                 .then(Commands.literal("reload")
                         .executes(ArsenalCommands::reloadData))
                 .then(Commands.literal("rift")
@@ -220,6 +224,31 @@ public class ArsenalCommands {
             }
 
             source.sendFailure(colored("移除改造失败，改造不存在", ChatFormatting.RED));
+            return 0;
+        } catch (Exception e) {
+            source.sendFailure(colored("命令执行失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int assimilateModification(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+
+        try {
+            ServerPlayer player = EntityArgument.getPlayer(context, "player");
+            String modificationId = StringArgumentType.getString(context, "modificationId");
+            boolean success = ModificationRegistry.assimilate(player, modificationId);
+
+            if (success) {
+                source.sendSuccess(() -> colored(
+                        "成功把玩家 " + player.getName().getString() + " 的改造 " + modificationId
+                                + " 同化进基线生理（槽位已释放，不可逆）",
+                        ChatFormatting.GREEN), true);
+                return 1;
+            }
+
+            source.sendFailure(colored("同化失败（非内腔器官 / 已同化 / 未启用 / 材料或芯片不足）",
+                    ChatFormatting.RED));
             return 0;
         } catch (Exception e) {
             source.sendFailure(colored("命令执行失败: " + e.getMessage(), ChatFormatting.RED));

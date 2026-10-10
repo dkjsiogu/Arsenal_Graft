@@ -550,14 +550,14 @@ class TemplateAuditTest {
      * 这批是本次收敛之前就存在的存量债,不是新引入的:2026-08-21 补闸门时如实记录,
      * 并由下面的"已修复必须删条目"断言保证它只能变短。</p>
      *
-     * <p>各条现状:{@code environment_anchor} / {@code tidal_flow} / {@code sealed_terrain} /
+     * <p>各条现状:{@code tidal_flow} / {@code sealed_terrain} /
      * {@code diagnostic_trace} 只被写入方自己写,没有任何别的器官读;{@code phase_charge}
      * 由奥术摄取环与压力熔炉产出却无人读。({@code kinetic_output} 不在此列——它虽然只有
      * 一个消费者,但那是追风晶格,与产它的液压破碎机不是同一个器官,属于"接线偏薄"
-     * 而不是自环。)</p>
+     * 而不是自环。{@code environment_anchor} 已于 2026-10 由地脉根网的第二条消费者
+     * ——恐惧回声(危险 + 锚定的姿态翻转)兑现,从这份债里删掉。)</p>
      */
     private static final java.util.Set<String> KNOWN_SELF_LOOP_SIGNALS = java.util.Set.of(
-            "environment_anchor",
             "tidal_flow",
             "sealed_terrain",
             "phase_charge",

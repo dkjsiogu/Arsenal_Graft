@@ -47,6 +47,7 @@ public class WorkshopPanel extends ArsenalPanel {
     private Button installBtn;
     private Button toggleBtn;
     private Button uninstallBtn;
+    private Button assimilateBtn;
     private Button manufactureBtn;
     private Button upgradeBtn;
     private Button instanceBtn;
@@ -59,7 +60,7 @@ public class WorkshopPanel extends ArsenalPanel {
     public void init() {
         int rightX = WorkshopLayout.libX(x);
         int rightW = WorkshopLayout.libW(w);
-        int btnW = (rightW - 8) / 3;
+        int btnW = (rightW - 12) / 4;
         int btnY = WorkshopLayout.actionRowY(y, h);
         installBtn = screen.addWidget(ArsenalButton.of(rightX, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.install"), b -> primaryAction(),
@@ -68,6 +69,9 @@ public class WorkshopPanel extends ArsenalPanel {
                 Component.translatable("gui.arsenalgraft.activate"), b -> toggleSelected()));
         uninstallBtn = screen.addWidget(ArsenalButton.of(rightX + (btnW + 4) * 2, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.uninstall"), b -> uninstallSelected(),
+                ArsenalScreenStyle.DANGER));
+        assimilateBtn = screen.addWidget(ArsenalButton.of(rightX + (btnW + 4) * 3, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
+                Component.translatable("gui.arsenalgraft.assimilate"), b -> assimilateSelected(),
                 ArsenalScreenStyle.DANGER));
         manufactureBtn = screen.addWidget(ArsenalButton.of(x, screen.footerY(), 68, 18,
                 Component.literal("制造新件"), b -> review(false)));
@@ -152,7 +156,10 @@ public class WorkshopPanel extends ArsenalPanel {
                 ? Component.translatable("gui.arsenalgraft.configure")
                 : Component.literal(hasOwned && !hasInstalled ? "免费装备" : "制造"));
         toggleBtn.visible = hasInstalled;
-        toggleBtn.active = hasInstalled;
+        toggleBtn.active = hasInstalled && !installed.isAssimilated();
+        assimilateBtn.visible = hasInstalled;
+        assimilateBtn.active = hasInstalled && installed.getSlotType() == SlotType.INTERNAL
+                && !installed.isAssimilated();
         if (hasInstalled) {
             toggleBtn.setMessage(Component.translatable(installed.isActive()
                     ? "gui.arsenalgraft.deactivate" : "gui.arsenalgraft.activate"));
@@ -195,6 +202,14 @@ public class WorkshopPanel extends ArsenalPanel {
         if (installed != null) {
             PacketDistributor.sendToServer(ModificationActionPacket.uninstall(installed.getId()));
             selectedInstalledId = null;
+        }
+    }
+
+    /** 同化:实例留在身上(规则与组件照旧),只是不再占槽位;故不像卸载那样清选中。 */
+    private void assimilateSelected() {
+        InstalledModification installed = selectedInstalled();
+        if (installed != null) {
+            PacketDistributor.sendToServer(ModificationActionPacket.assimilate(installed.getId()));
         }
     }
 
@@ -379,6 +394,21 @@ public class WorkshopPanel extends ArsenalPanel {
     public int[] uninstallCenterForValidation() {
         return new int[]{uninstallBtn.getX() + uninstallBtn.getWidth() / 2,
                 uninstallBtn.getY() + uninstallBtn.getHeight() / 2};
+    }
+
+    /** 同化按钮当前是否真的可点(只对内腔器官、且尚未同化)。 */
+    public boolean assimilateEnabledForValidation() {
+        return assimilateBtn != null && assimilateBtn.visible && assimilateBtn.active;
+    }
+
+    public int[] assimilateCenterForValidation() {
+        return new int[]{assimilateBtn.getX() + assimilateBtn.getWidth() / 2,
+                assimilateBtn.getY() + assimilateBtn.getHeight() / 2};
+    }
+
+    /** 实机验收：按真实滚动路径把库往下滚（负值向下），好让目标格子进入已布局范围。 */
+    public void scrollLibraryForValidation(double notches) {
+        library.scroll(notches);
     }
 
     /** 详情卡片当前显示的改造名;空选时为空串。 */
