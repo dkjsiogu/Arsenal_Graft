@@ -51,9 +51,13 @@ final class InternalOrganScenario {
 
     private static final BlockPos PLATFORM_A = new BlockPos(8, 100, 8);
     private static final BlockPos PLATFORM_B = new BlockPos(32, 100, 8);
-    private static final int WINDOW_TICKS = 3;
-    /** 注入量要盖过 governor 的每 tick 泄压(契约 governor 2/tick + 根网自己 0.5/tick),否则两窗口都被抹平。 */
-    private static final double PRESSURE_INJECTION = 30.0D;
+    /** 差分窗口长度(client tick):比「每 tick 泄压速率」而不是比绝对值——绝对值会被 ±1 tick 抖动翻转。 */
+    private static final int WINDOW_TICKS = 10;
+    /** 注入量要盖过 governor 的每 tick 泄压(契约 governor 2/tick)并撑满整个窗口。 */
+    private static final double PRESSURE_INJECTION = 60.0D;
+    /** 根网的减压是「每次扫描 0.5」、10 刻扫一次 ＝ 0.05/刻,比免疫膜小一个量级 ⇒ 窗口拉长到 100 刻。 */
+    private static final int ANCHOR_WINDOW_TICKS = 100;
+    private static final double ANCHOR_INJECTION = 300.0D;
 
     private static Map<ResourceLocation, Long> fixtureBalance;
     private static Map<ResourceLocation, Long> afterInstallBalance;
@@ -63,12 +67,12 @@ final class InternalOrganScenario {
     private static double bloodReservePeak;
     private static double dangerNear;
     private static double dangerFar;
-    private static double immuneActiveLeft;
-    private static double immuneInactiveLeft;
+    private static Window immuneActive;
+    private static Window immuneInactive;
     private static double anchorNourishing;
     private static double anchorStone;
-    private static double rejectionAnchored;
-    private static double rejectionStone;
+    private static Window rejectionAnchored;
+    private static Window rejectionStone;
     private static double stanceStone;
     private static double stanceRooted;
 
@@ -251,39 +255,38 @@ final class InternalOrganScenario {
         return null;
     }
 
-    /** 刻痕免疫膜：同一份奥术压力，器官启用 vs 停用两个窗口的剩余量差分。 */
+    /** 刻痕免疫膜：同一份奥术压力、同一窗口长度，比「每 tick 泄压速率」。 */
     static String immuneWindowActive(ServerPlayer player) {
-        InstalledModification mod = installed(player, IMMUNE_PLATE);
-        if (mod == null) {
+        if (installed(player, IMMUNE_PLATE) == null) {
             return "找不到刻痕免疫膜";
         }
         setActive(player, IMMUNE_PLATE, true);
-        inject(player, BodySignal.ARCANE_PRESSURE, PRESSURE_INJECTION);
+        immuneActive = injectAndStamp(player, BodySignal.ARCANE_PRESSURE, PRESSURE_INJECTION);
         return null;
     }
 
     static String immuneWindowActiveRead(ServerPlayer player) {
-        immuneActiveLeft = signal(player, BodySignal.ARCANE_PRESSURE);
+        immuneActive = drainRate(player, BodySignal.ARCANE_PRESSURE, immuneActive);
         return null;
     }
 
     static String immuneWindowInactive(ServerPlayer player) {
-        InstalledModification mod = installed(player, IMMUNE_PLATE);
-        if (mod == null) {
+        if (installed(player, IMMUNE_PLATE) == null) {
             return "找不到刻痕免疫膜";
         }
         setActive(player, IMMUNE_PLATE, false);
-        inject(player, BodySignal.ARCANE_PRESSURE, PRESSURE_INJECTION);
+        immuneInactive = injectAndStamp(player, BodySignal.ARCANE_PRESSURE, PRESSURE_INJECTION);
         return null;
     }
 
     static String immuneWindowInactiveRead(ServerPlayer player) {
-        immuneInactiveLeft = signal(player, BodySignal.ARCANE_PRESSURE);
+        immuneInactive = drainRate(player, BodySignal.ARCANE_PRESSURE, immuneInactive);
         setActive(player, IMMUNE_PLATE, true);
         require("immune_memory_passive",
-                immuneActiveLeft < immuneInactiveLeft && immuneInactiveLeft > 0.0D,
-                "同一份奥术压力 " + WINDOW_TICKS + " 刻后：器官启用剩 " + round(immuneActiveLeft)
-                        + "，停用剩 " + round(immuneInactiveLeft) + "（差值只能来自刻痕免疫膜的治理）");
+                immuneActive.rate() > immuneInactive.rate() + 0.2D,
+                "同一份奥术压力、同样 " + WINDOW_TICKS + " 刻：器官启用泄压 " + round(immuneActive.rate())
+                        + "/刻，停用泄压 " + round(immuneInactive.rate())
+                        + "/刻（差值只能来自刻痕免疫膜的治理）");
         return null;
     }
 
@@ -300,12 +303,12 @@ final class InternalOrganScenario {
         require("environment_anchor_passive", anchorNourishing >= 0.85D,
                 "站在滋养地面上锚定值拉满：environment_anchor=" + round(anchorNourishing)
                         + "（3×3×3 扫描，绝大多数格是草／苔毯）");
-        inject(player, BodySignal.REJECTION, PRESSURE_INJECTION);
+        rejectionAnchored = injectAndStamp(player, BodySignal.REJECTION, ANCHOR_INJECTION);
         return null;
     }
 
     static String anchorReliefRead(ServerPlayer player) {
-        rejectionAnchored = signal(player, BodySignal.REJECTION);
+        rejectionAnchored = drainRate(player, BodySignal.REJECTION, rejectionAnchored);
         return null;
     }
 
@@ -319,17 +322,18 @@ final class InternalOrganScenario {
         require("environment_anchor_stone_zero", anchorStone <= 0.01D,
                 "换成石面后锚定值归零：environment_anchor=" + round(anchorNourishing)
                         + "→" + round(anchorStone));
-        inject(player, BodySignal.REJECTION, PRESSURE_INJECTION);
+        rejectionStone = injectAndStamp(player, BodySignal.REJECTION, ANCHOR_INJECTION);
         return null;
     }
 
     static String anchorReliefStoneRead(ServerPlayer player) {
-        rejectionStone = signal(player, BodySignal.REJECTION);
+        rejectionStone = drainRate(player, BodySignal.REJECTION, rejectionStone);
         setActive(player, IMMUNE_PLATE, true);
         require("environment_anchor_relief_link",
-                rejectionAnchored < rejectionStone && rejectionStone > 0.0D,
-                "同一份排异压力 " + WINDOW_TICKS + " 刻后：锚定剩 " + round(rejectionAnchored)
-                        + "，石面剩 " + round(rejectionStone) + "（差值只能来自地脉根网的锚定减压）");
+                rejectionAnchored.rate() > rejectionStone.rate() + 0.02D,
+                "同一份排异压力、同样 " + ANCHOR_WINDOW_TICKS + " 刻：锚定地面泄压 " + round(rejectionAnchored.rate())
+                        + "/刻，石面泄压 " + round(rejectionStone.rate())
+                        + "/刻（差值只能来自地脉根网的锚定减压）");
         return null;
     }
 
@@ -380,6 +384,31 @@ final class InternalOrganScenario {
         } else {
             network.setState(signal, strength, "fixture", null);
         }
+    }
+
+    /** 一段差分窗口:起点压力/起点服务端刻,结算后带每 tick 泄压速率。 */
+    private static final class Window {
+        private double startPressure;
+        private long startTick;
+        private double rate;
+
+        double rate() {
+            return rate;
+        }
+    }
+
+    private static Window injectAndStamp(ServerPlayer player, BodySignal signal, double amount) {
+        Window window = new Window();
+        inject(player, signal, amount);
+        window.startPressure = signal(player, signal);
+        window.startTick = player.serverLevel().getGameTime();
+        return window;
+    }
+
+    private static Window drainRate(ServerPlayer player, BodySignal signal, Window window) {
+        long ticks = Math.max(1L, player.serverLevel().getGameTime() - window.startTick);
+        window.rate = (window.startPressure - signal(player, signal)) / ticks;
+        return window;
     }
 
     static void setActive(ServerPlayer player, String name, boolean active) {
