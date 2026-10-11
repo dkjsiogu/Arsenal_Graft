@@ -72,11 +72,18 @@ public final class RealmEdgesAutoShot {
                 case 1 -> server(mc, RealmEdgesScenario::openGate, 2);
                 case 2 -> {
                     ResourceLocation target = RealmEdgesScenario.target;
+                    if (RealmEdgesScenario.frameEpoch < 1) { server(mc, RealmEdgesScenario::measureFrame, 2); return; }
                     var snapshot = target == null ? null : com.arsenalgraft.client.SandboxClientCache.get(target);
-                    if (snapshot == null || snapshot.size() < 24) return;
-                    require("edges_window_arrived", snapshot.size() == 24 && snapshot.grid().surveyed() > 0,
-                            "门外第一个沙盘窗到达：取样窗 " + snapshot.size() + "×" + snapshot.size() + "、步长 "
-                                    + snapshot.step() + "、" + snapshot.grid().surveyed() + " 格已勘测");
+                    if (snapshot == null || snapshot.grid().surveyed() == 0) return;
+                    int frameSpan = (snapshot.size() - 1) * snapshot.step();
+                    require("edges_window_arrived",
+                            RealmEdgesScenario.fullWindow(snapshot.size(), frameSpan,
+                                    RealmEdgesScenario.exploredSpan, RealmEdgesScenario.gridStep),
+                            "门外第一个沙盘窗到达：门里下发的是整座世界的模型帧 " + snapshot.size() + "×" + snapshot.size()
+                                    + "、步长 " + snapshot.step() + "、覆盖 " + frameSpan + " 格跨度（已勘测跨度 "
+                                    + RealmEdgesScenario.exploredSpan + " 格、网格步长 " + RealmEdgesScenario.gridStep
+                                    + "、边长上限 " + RealmEdgesScenario.FRAME_MAX + "），" + snapshot.grid().surveyed()
+                                    + " 格已勘测");
                     ConquestSurvivalPilot.look(mc, RealmEdgesScenario.origin.add(0, 2.0, 0));
                     shot(mc, "realm_edges_gate_open");
                     go(3);
@@ -88,16 +95,23 @@ public final class RealmEdgesAutoShot {
                 case 7 -> server(mc, RealmEdgesScenario::returnAndReopen, 8);
                 case 8 -> {
                     ResourceLocation target = RealmEdgesScenario.target;
+                    if (RealmEdgesScenario.frameEpoch < 2) { server(mc, RealmEdgesScenario::measureFrame, 8); return; }
                     ConquestSurvivalPilot.look(mc, RealmEdgesScenario.origin.add(0, 2.5, 0));
                     var snapshot = target == null ? null : com.arsenalgraft.client.SandboxClientCache.get(target);
                     int step = RealmEdgesScenario.baseline == null ? -1 : RealmEdgesScenario.baseline[0];
-                    boolean coarse = snapshot != null && snapshot.step() > step && snapshot.size() == 24;
+                    boolean coarse = snapshot != null && snapshot.step() > step
+                            && RealmEdgesScenario.fullWindow(snapshot.size(), (snapshot.size() - 1) * snapshot.step(),
+                                    RealmEdgesScenario.exploredSpan, RealmEdgesScenario.gridStep);
                     if (!coarse) {
                         if (ticks - began < 400) return;
                     }
                     require("edges_coarse_window", coarse,
                             "开拓之后门外收到的还是整窗、但采样更粗：" + (snapshot == null ? "没有快照"
-                                    : "步长 " + snapshot.step() + "（基准 " + step + "）、边长 " + snapshot.size()));
+                                    : "步长 " + snapshot.step() + "（基准 " + step + "）、边长 " + snapshot.size()
+                                            + "、覆盖 " + (snapshot.size() - 1) * snapshot.step() + " 格跨度（已勘测跨度 "
+                                            + RealmEdgesScenario.exploredSpan + " 格、网格步长 "
+                                            + RealmEdgesScenario.gridStep + "、边长上限 "
+                                            + RealmEdgesScenario.FRAME_MAX + "）"));
                     int dark = RealmSandboxProbe.dark(target);
                     require("edges_dark_grid", dark > 0,
                             "没勘测到的边界画成暗网格而不是缩到更小的窗：" + dark + " 格未勘测（窗仍为 "
@@ -134,11 +148,21 @@ public final class RealmEdgesAutoShot {
                     require("edges_dormant_thumbnail", RealmScreen.previewCells() > 0,
                             "世界列表里真的把休眠界域的最后一份快照画成了缩略图：这一帧画了 "
                                     + RealmScreen.previewCells() + " 格");
-                    require("edges_dormant_window", snapshot != null && stored != null && snapshot.step() == stored[0]
-                                    && snapshot.size() == 24 && snapshot.grid().surveyed() > 0,
-                            "休眠缩略图用同一套取样步长且仍是整窗：" + (snapshot == null || stored == null ? "缺失"
-                                    : "步长 " + snapshot.step() + "=" + stored[0] + "、窗 " + snapshot.size() + "×"
-                                            + snapshot.size() + "、" + snapshot.grid().surveyed() + " 格已勘测"));
+                    require("edges_dormant_window", snapshot != null && stored != null
+                                    && snapshot.grid().surveyed() > 0
+                                    && snapshot.step() >= stored[0] && snapshot.step() % stored[0] == 0
+                                    && RealmEdgesScenario.fullWindow(snapshot.size(),
+                                            (snapshot.size() - 1) * snapshot.step(),
+                                            RealmEdgesScenario.exploredSpan, RealmEdgesScenario.gridStep),
+                            "休眠缩略图仍是整窗、且用的是存档网格步长的整数倍（合并出来的模型步长）："
+                                    + (snapshot == null || stored == null ? "缺失"
+                                            : "步长 " + snapshot.step() + "（存档网格步长 " + stored[0]
+                                                    + "、休眠前那一帧 " + RealmEdgesScenario.liveFrameStep + "）、边长 "
+                                                    + snapshot.size() + "（上限 " + RealmEdgesScenario.FRAME_MAX
+                                                    + "、休眠前那一帧 " + RealmEdgesScenario.liveFrameSize + "）、覆盖 "
+                                                    + (snapshot.size() - 1) * snapshot.step() + " 格跨度（已勘测跨度 "
+                                                    + RealmEdgesScenario.exploredSpan + " 格）、"
+                                                    + snapshot.grid().surveyed() + " 格已勘测"));
                     RealmEdgesScenario.clientSamples = samples(snapshot, RealmEdgesScenario.destination);
                     mc.setScreen(null);
                     server(mc, RealmEdgesScenario::dormantNoWake, 30);

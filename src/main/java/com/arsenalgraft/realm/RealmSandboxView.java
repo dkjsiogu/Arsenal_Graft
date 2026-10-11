@@ -66,6 +66,17 @@ final class RealmSandboxView {
     static int[] counters() { return new int[]{built, reused, delivered}; }
 
     /**
+     * 实机验收用：按门内那份模型帧的**同一套折算**（已勘测窗＋合并封顶）把一份网格折出来。
+     *
+     * <p>客户端收到的就是折算过的格数据；判据要跟它逐格比对，直接比原始网格会在「一格代表原网格若干格」
+     * 之后必然对不上。折算规则与 {@link #modelFrame} 共用同一份常量，不会各写一套。没有可取的景返回 null。</p>
+     */
+    static RealmSurvey.Grid storedModelFrame(RealmSurvey.Grid full) {
+        RealmSurvey.Grid view = RealmSurvey.exploredWindow(full, 1);
+        return view == null ? null : RealmSurvey.merge(view, MODEL_MAX);
+    }
+
+    /**
      * 下发门那一侧的模型帧；返回这次真正下发的边长，0 表示没发（这个世界还一格都没勘测到）。
      *
      * <p>{@code firstFrame}／{@code overdue} 是旧「门口小窗」时代的凑窗参数，改用全范围模型后不再参与取景，

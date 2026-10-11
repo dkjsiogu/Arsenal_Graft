@@ -185,6 +185,47 @@ final class RealmSandboxProbe {
         return total == 0 ? -1 : changed / (double) total;
     }
 
+    /**
+     * 两帧在**门洞轮廓之外**的像素差占比：轮廓用渲染侧当帧投到屏幕上的那个四边形
+     * （{@code RealmSandboxMesh.probeOpeningQuad()}，NDC），{@code margin} 是外放比例当容差。
+     *
+     * <p>轮廓之内是门里那套画面该在的地方；轮廓之外一格都不该被它改到——这就是「门洞不漏」的牙。
+     * 两条都缺失时返回 -1。</p>
+     */
+    static double differenceOutsideOpening(com.mojang.blaze3d.platform.NativeImage a,
+                                           com.mojang.blaze3d.platform.NativeImage b,
+                                           float[] quad, float margin) {
+        if (a == null || b == null || quad == null || quad.length < 8) return -1;
+        int width = Math.min(a.getWidth(), b.getWidth()), height = Math.min(a.getHeight(), b.getHeight());
+        int changed = 0, total = 0;
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++) {
+                if (insideQuad(quad, x, y, width, height, margin)) continue;
+                int pa = a.getPixelRGBA(x, y), pb = b.getPixelRGBA(x, y);
+                total++;
+                if (Math.abs((pa & 255) - (pb & 255)) > 24
+                        || Math.abs(((pa >> 8) & 255) - ((pb >> 8) & 255)) > 24
+                        || Math.abs(((pa >> 16) & 255) - ((pb >> 16) & 255)) > 24) changed++;
+            }
+        return total == 0 ? -1 : changed / (double) total;
+    }
+
+    /** NDC 四边形（左下→右下→右上→左上，逆时针）内的判定；{@code margin} 以形心为中心外放当容差。 */
+    private static boolean insideQuad(float[] quad, int x, int y, int width, int height, float margin) {
+        float px = (x + 0.5f) / width * 2f - 1f;
+        float py = 1f - (y + 0.5f) / height * 2f;
+        float cx = 0f, cy = 0f;
+        for (int i = 0; i < 8; i += 2) { cx += quad[i]; cy += quad[i + 1]; }
+        cx *= 0.25f; cy *= 0.25f;
+        for (int i = 0; i < 8; i += 2) {
+            int j = (i + 2) % 8;
+            float ax = cx + (quad[i] - cx) * margin, ay = cy + (quad[i + 1] - cy) * margin;
+            float bx = cx + (quad[j] - cx) * margin, by = cy + (quad[j + 1] - cy) * margin;
+            if ((bx - ax) * (py - ay) - (by - ay) * (px - ax) < 0f) return false;
+        }
+        return true;
+    }
+
     static String detail(ResourceLocation dimension) {
         var snapshot = SandboxClientCache.get(dimension);
         if (snapshot == null) return "尚未收到 " + dimension + " 的沙盘快照";

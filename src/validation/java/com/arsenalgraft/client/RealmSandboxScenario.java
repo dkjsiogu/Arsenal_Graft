@@ -23,12 +23,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -41,7 +44,14 @@ final class RealmSandboxScenario {
     static final int VIEW_TICKS = 12;
     /** 两个机位至少拉开这么远，视差才是真的换了机位。 */
     static final double MIN_VIEWPOINT_GAP = 1.5;
-    /** 与生产侧同一口径：门内取样窗 24×24 格。 */
+    /**
+     * 旧「门口小窗」的边长（格）。生产侧的取景早已不是这个口径：门里下发的是「跟着已勘测范围走、边长封顶」
+     * 的整座世界模型，窗长由生产侧的 exploredWindow ＋ MODEL_MAX 决定，与这里无关。
+     *
+     * <p>这里只剩一个用途：当一条地板——整座世界帧至少要铺出旧窗口一半的取样行
+     * （调用者见 {@code RealmSandboxAutoShot} 的 {@code thumb_rows_terraced}：{@code rows() >= WINDOW / 2}）。
+     * 它不代表任何取样窗口径，别再拿它当窗长断言。</p>
+     */
     static final int WINDOW = 24;
     /** 夹具声明「已远行」的格距（格）：比旧「门口 24×24」窗口（96 格跨度）大一倍以上，取景退回旧窗口才会红。 */
     static final int DECLARED_FAR = 176;
@@ -70,6 +80,15 @@ final class RealmSandboxScenario {
     /** 树冠夹具只种一次。 */
     private static boolean canopyPlanted;
     private static volatile int churnBefore = -1;
+    /** 门框剪影取样机位上的通视点数（门洞九点里看到几点）：环境前提判据读它。 */
+    static volatile int gateArtVisible = -1;
+    /** 上面那个机位的读数说明（位置＋通视点数），给环境前提判据的 detail 用。 */
+    static volatile String gateArtSite = "";
+    /** 遮挡对照的两次通视读数：铺上树叶墙之后、撤掉之后。 */
+    static volatile int occludedVisible = -1, clearedVisible = -1;
+    /** 门框剪影对照用的「故意遮挡」：铺过哪几格树叶，撤的时候照单清掉。 */
+    private static boolean gateOccluded;
+    private static final List<BlockPos> gateOccluders = new ArrayList<>();
 
     private RealmSandboxScenario() {}
 
@@ -303,14 +322,112 @@ final class RealmSandboxScenario {
     private static boolean aim(ServerPlayer player, Vec3 desired) {
         Vec3 safe = RealmSafeArrival.find(player.serverLevel(), BlockPos.containing(desired), player);
         if (safe == null) return false;
-        Vec3 eye = safe.add(0, player.getEyeHeight(), 0);
+        aimAt(player, player.serverLevel(), safe);
+        return true;
+    }
+
+    /** 站到落脚点上、视线对准门洞中心。 */
+    private static void aimAt(ServerPlayer player, ServerLevel level, Vec3 safe) {
         Vec3 centre = openingCentre();
+        Vec3 eye = safe.add(0, player.getEyeHeight(), 0);
         double dx = centre.x - eye.x, dy = centre.y - eye.y, dz = centre.z - eye.z;
         double flat = Math.sqrt(dx * dx + dz * dz);
         float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0f;
         float pitch = (float) (-(Mth.atan2(dy, flat) * (180.0 / Math.PI)));
-        player.teleportTo(player.serverLevel(), safe.x, safe.y, safe.z, yaw, pitch);
-        return true;
+        player.teleportTo(level, safe.x, safe.y, safe.z, yaw, pitch);
+    }
+
+    /** 门洞九点里至少看到几点才算「门口没被挡」：低于它就是遮挡，不是三套流派长得一样。 */
+    static final int OPENING_VISIBLE_MIN = 7;
+
+    /**
+     * 门框剪影取样机位：候选里挑门洞通视点数最多的落脚点（九点至少 {@link #OPENING_VISIBLE_MIN} 点才算
+     * 环境前提成立），并把通视点数记下来给判据读。遮挡会把三套流派的剪影差摊薄成假红（R12 实测 2%，
+     * 正常 17–20%），所以取样前先把机位挪到没被挡的地方。
+     */
+    static String standGateArt(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        Vec3 centre = openingCentre();
+        Direction side = normal.getClockWise();
+        double[] depths = {6.0, 7.0, 5.0, 8.0, 4.5, 9.0, 10.0};
+        double[] offsets = {0.0, 1.5, -1.5, 3.0, -3.0};
+        Vec3 bestSpot = null;
+        int best = -1;
+        for (double depth : depths) {
+            for (double across : offsets) {
+                Vec3 desired = origin.add(normal.getStepX() * depth, 0, normal.getStepZ() * depth)
+                        .add(side.getStepX() * across, 0, side.getStepZ() * across);
+                Vec3 safe = RealmSafeArrival.find(level, BlockPos.containing(desired), player);
+                if (safe == null) continue;
+                int seen = openingVisible(level, safe.add(0, player.getEyeHeight(), 0), centre);
+                if (seen > best) { best = seen; bestSpot = safe; }
+                if (best >= OPENING_VISIBLE_MIN) break;
+            }
+            if (best >= OPENING_VISIBLE_MIN) break;
+        }
+        if (bestSpot == null) return "门框剪影取样找不到落脚点";
+        aimAt(player, level, bestSpot);
+        gateArtVisible = best;
+        gateArtSite = "机位 " + fmt(player.position()) + "、门洞九点通视 " + best + "/9";
+        return null;
+    }
+
+    /** 门框剪影的环境前提对照：在门口正前方铺一道树叶墙，把门框挡在树冠下（R12 的假红就是这个形状）。 */
+    static String occludeGate(ServerPlayer player) {
+        if (gateOccluded) return null;
+        ServerLevel level = player.serverLevel();
+        Vec3 centre = openingCentre();
+        Direction side = normal.getClockWise();
+        for (int across = -2; across <= 2; across++) {
+            for (int up = -1; up <= 2; up++) {
+                Vec3 at = centre.add(normal.getStepX() * 2.5, up, normal.getStepZ() * 2.5)
+                        .add(side.getStepX() * across, 0, side.getStepZ() * across);
+                BlockPos pos = BlockPos.containing(at);
+                if (!level.getBlockState(pos).isAir()) continue;
+                level.setBlock(pos, Blocks.OAK_LEAVES.defaultBlockState(), 3);
+                gateOccluders.add(pos);
+            }
+        }
+        gateOccluded = true;
+        occludedVisible = openingVisibleNow(player);
+        return null;
+    }
+
+    /** 撤掉上面那道树叶墙，把门口还原。 */
+    static String clearGateOcclusion(ServerPlayer player) {
+        if (!gateOccluded) return null;
+        ServerLevel level = player.serverLevel();
+        for (BlockPos pos : gateOccluders) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        gateOccluders.clear();
+        gateOccluded = false;
+        clearedVisible = openingVisibleNow(player);
+        return null;
+    }
+
+    /** 当前机位上门洞九点的通视点数（遮挡对照前后各读一次）。 */
+    static int openingVisibleNow(ServerPlayer player) {
+        return openingVisible(player.serverLevel(), player.getEyePosition(), openingCentre());
+    }
+
+    /**
+     * C3 的两个探针机位：0＝正对（退开 6 格，模型证得出落在门洞轮廓内、照画）；1＝斜视/贴近（贴着门框
+     * 侧前方，历史上「门里画面渲染到门框外」漏得最厉害的角度）。
+     */
+    static String standProbe(ServerPlayer player, int index) {
+        Direction side = normal.getClockWise();
+        double[][] candidates = index == 0
+                ? new double[][]{{6.0, 0.0}, {5.5, 0.0}, {7.0, 0.0}}
+                : new double[][]{{1.2, 3.4}, {1.6, 3.0}, {1.0, 2.8}, {2.0, 3.6}};
+        for (double[] candidate : candidates) {
+            Vec3 desired = origin.add(normal.getStepX() * candidate[0], 0, normal.getStepZ() * candidate[0])
+                    .add(side.getStepX() * candidate[1], 0, side.getStepZ() * candidate[1]);
+            if (!aim(player, desired)) continue;
+            AutoShotSupport.check(PREFIX, "sandbox_probe_viewpoint_" + index, true,
+                    "门洞不漏探针机位 " + (index + 1) + "：" + fmt(player.position()) + "（门前 " + candidate[0]
+                            + " 格、侧移 " + candidate[1] + " 格），看向门中心 " + fmt(openingCentre()));
+            return null;
+        }
+        return "门洞不漏探针机位 " + index + " 找不到安全落脚点";
     }
 
     static String viewpointsReady(ServerPlayer player) {

@@ -265,6 +265,10 @@ public final class RealmSandboxMesh {
     private static float spinTotal, lastSpinTime;
     /** 可见性闸门的计帐（实机断言用）：正常画出来的帧、站在门后没画的帧、被洞口矩形判掉模型只留天的帧。 */
     private static int modelFrames, behindFrames, clippedFrames;
+    /** 实机验收的「门洞不漏」像素探针：临时整幅不画（造「不画门内模型」那一态）。 */
+    private static boolean probeHidden;
+    /** 上一帧门洞轮廓投到屏幕上的四边形（NDC，左下→右下→右上→左上）：探针按它判「轮廓之外」。 */
+    private static float[] probeQuad;
     /** 本帧门里那片天的颜色：由**门里那个世界**发下来的时刻／雨／雷算出来（{@link SandboxSky}）。 */
     private static SandboxSky.Grade grade = SandboxSky.compute(6000, 0f, 0f, false);
     /** 本帧读到的那份天色原文（实机断言「天的来源就是门里那个世界」用）。 */
@@ -389,6 +393,17 @@ public final class RealmSandboxMesh {
                 + "；岛 扫过半径 " + PLATE_SWEEP + "≤" + (OPENING_WIDTH * 0.5f)
                 + "、包围盒 y " + (PLATE_CENTER_Y - PLATE_BOTTOM_BELOW) + "–" + (PLATE_CENTER_Y + PLATE_TOP_ABOVE);
     }
+
+    /**
+     * 实机验收用：临时把门里这一整幅画面（幕布＋岛＋暗网格＋光点）停掉，一帧都不画。
+     *
+     * <p>「门洞不漏」的像素探针拿它造「不画门内模型」那一态：门洞轮廓之外的像素在这两态之间不该有
+     * 任何可见差异。它只改画不画，不动几何、取景与任何计数口径。</p>
+     */
+    public static void probeHidden(boolean hidden) { probeHidden = hidden; }
+
+    /** 实机验收用：上一帧门洞轮廓投到屏幕上的四边形（NDC，左下→右下→右上→左上）；还没画过则为 null。 */
+    public static float[] probeOpeningQuad() { return probeQuad == null ? null : probeQuad.clone(); }
 
     /** 本帧门洞平面在深度缓冲里的值（0=近、1=远）：地块那一段是以它为基准压出来的。 */
     public static float cachedMouthDepth() { return mouthDepth; }
@@ -671,6 +686,7 @@ public final class RealmSandboxMesh {
     public static void forget() { cachedMesh = null; cachedSnapshot = null; cachedDimension = null; pending = null; }
 
     public static void render(PoseStack pose, MultiBufferSource buffers, String dimension, float unfold, float time) {
+        if (probeHidden) return;
         if (dimension == null || dimension.isEmpty()) return;
         ResourceLocation id = ResourceLocation.tryParse(dimension);
         if (id == null) return;
@@ -691,6 +707,8 @@ public final class RealmSandboxMesh {
         lastSpinTime = time;
         curtain(pose, buffers, mesh, time, id);
         Matrix4f mvp = mouthMvp(pose);
+        probeQuad = openingQuad(mvp);
+        // 注入（R10 C3 必红对照）：临时关掉「包围盒证不出落在门洞轮廓内就不画」这道可见性闸门
         if (!modelInsideOpening(mvp)) { clippedFrames++; return; }
         modelFrames++;
         float[] band = nearBand(mvp);

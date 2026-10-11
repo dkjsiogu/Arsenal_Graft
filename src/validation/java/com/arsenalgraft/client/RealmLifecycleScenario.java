@@ -39,6 +39,8 @@ final class RealmLifecycleScenario {
     private static CompletableFuture<RealmServerLevel> homeReady, earthReady, secondReady;
     private static List<Entity> gates = List.of();
     private static final BlockPos CHEST = new BlockPos(-4, 80, -3), BED = new BlockPos(4, 80, 4);
+    /** 等待「世界唤醒落定 / 存档内容回来」的轮询计数：超了就把读数摆出来红掉，而不是干等到阶段超时。 */
+    private static int waitPolls;
 
     private RealmLifecycleScenario() {}
 
@@ -135,9 +137,30 @@ final class RealmLifecycleScenario {
                 homeReady = runtime.prepare(ledger.get(homeId)); earthReady = runtime.prepare(ledger.get(earthId));
             }
             case 10 -> {
-                if (!homeReady.isDone() || !earthReady.isDone()) return "WAIT";
+                if (!homeReady.isDone() || !earthReady.isDone()) {
+                    ServerLevel awake = server.getLevel(homeKey);
+                    if (waitPolls++ < 40) return "WAIT";
+                    require("realm_prepare_settled", false, "重启后唤醒两个世界超时：家园 " + homeReady.isDone()
+                            + "、幻化 " + earthReady.isDone() + "、活动世界 " + runtime.activeCount() + "、家园世界 "
+                            + (awake == null ? "没醒" : "已醒（已加载区块 " + awake.getChunkSource().getLoadedChunksCount()
+                                    + " 个、出生点 " + awake.getSharedSpawnPos() + "、猪那一格所在区块(0,-1)已加载 "
+                                    + (awake.getChunkSource().getChunkNow(0, -1) != null) + "）"));
+                }
                 ServerLevel home = homeReady.join(), earth = earthReady.join();
-                if (home.getEntity(animalId) == null) return "WAIT";
+                for (int[] chunk : new int[][]{{0, -1}, {-1, -1}, {0, 0}}) home.getChunk(chunk[0], chunk[1]);
+                if (home.getEntity(animalId) == null) {
+                    if (waitPolls++ < 40) return "WAIT";
+                    require("persistent_entity_restored", false,
+                            "重启后家园世界里那份保存样本（命名猪）没回到已加载实体里：出生点 "
+                                    + home.getSharedSpawnPos() + "、已加载区块 "
+                                    + home.getChunkSource().getLoadedChunksCount() + " 个、猪那一格所在的区块(0,-1)已加载 "
+                                    + (home.getChunkSource().getChunkNow(0, -1) != null) + "、箱子区块(-1,-1)已加载 "
+                                    + (home.getChunkSource().getChunkNow(-1, -1) != null) + "、床区块(0,0)已加载 "
+                                    + (home.getChunkSource().getChunkNow(0, 0) != null) + "、箱子 "
+                                    + home.getBlockState(CHEST).getBlock() + "、床 " + home.getBlockState(BED).getBlock()
+                                    + "、活动世界 " + runtime.activeCount());
+                }
+                waitPolls = 0;
                 assertContents(home);
                 require("world_state_restored", home.getDayTime() == 6000 && earth.getDayTime() == 18000 && earth.isRaining()
                         && server.getLevel(ledger.get(secondId).key()) == null, "时间天气已恢复，未访问的第三世界继续休眠");
@@ -160,7 +183,15 @@ final class RealmLifecycleScenario {
                 require("login_restored", player.level().dimension().equals(homeKey) && runtime.activeCount() == 1
                         && server.getLevel(ledger.get(earthId).key()) == null && server.getLevel(ledger.get(secondId).key()) == null,
                         "世界内重登自动恢复原位置，其余历史世界仍然休眠");
-                if (player.serverLevel().getEntity(animalId) == null) return "WAIT";
+                if (player.serverLevel().getEntity(animalId) == null) {
+                    if (waitPolls++ < 300) return "WAIT";
+                    require("login_entity_restored", false,
+                            "重登后家园世界里那份保存样本（命名猪）没回到已加载实体里：玩家所在 "
+                                    + player.serverLevel().dimension().location() + "、猪那一格所在的区块(0,-1)已加载 "
+                                    + (player.serverLevel().getChunkSource().getChunkNow(0, -1) != null) + "、活动世界 "
+                                    + runtime.activeCount());
+                }
+                waitPolls = 0;
                 assertContents(player.serverLevel());
             }
             default -> throw new IllegalArgumentException("未知维度场景阶段 " + phase);

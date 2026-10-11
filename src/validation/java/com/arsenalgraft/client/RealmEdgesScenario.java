@@ -39,6 +39,12 @@ final class RealmEdgesScenario {
     /** 开拓用的远点：越过基准覆盖半径（512）一倍以上，逼出「边长封顶、步长变粗」。 */
     static final int FAR = 1152;
     static final int MAX_GRID = RealmSurvey.MAX_GRID;
+    /** 当前契约里「门内那份整座世界模型」的边长上限（格）：判据按契约写死，才抓得住「把它改小/写死」。 */
+    static final int FRAME_MAX = 64;
+    /** 服务器侧读数：已勘测跨度（格）、当前网格步长、读数代数（{@link #measureFrame} 每刷一次加一）。 */
+    static volatile int exploredSpan, gridStep, frameEpoch;
+    /** 睡下那一刻客户端手里的模型帧（休眠缩略图的对照读数）。 */
+    static volatile int liveFrameSize = -1, liveFrameStep = -1;
     /** 校验点与「人为损坏」标记都放在实机结果同一个目录里（gameDirectory/validation）。 */
     static Path checkpointPath() {
         return net.minecraft.client.Minecraft.getInstance().gameDirectory.toPath().resolve("validation")
@@ -134,6 +140,35 @@ final class RealmEdgesScenario {
         return null;
     }
 
+    /**
+     * 只读：把「已勘测跨度」与当前网格步长记下来，当客户端取景判据的锚点。
+     *
+     * <p>门内下发的是「跟着已勘测范围走、边长封顶」的整座世界模型，所以判「满窗」要有一个跟帧无关的
+     * 锚——已勘测跨度就是它；判「窗口有没有被写死/写小」还要知道当前网格步长。</p>
+     */
+    static String measureFrame(ServerPlayer player) {
+        RealmRuntime runtime = RealmRuntime.get(player.server);
+        int[] signature = runtime.surveySignature(target);
+        if (signature == null) return "WAIT";
+        exploredSpan = runtime.surveyExploredSpan(target);
+        gridStep = signature[0];
+        frameEpoch++;
+        return null;
+    }
+
+    /**
+     * 当前契约下的取景自洽（不再断言「边长正好 24」）：
+     * ① 满窗：帧覆盖的跨度不小于已勘测跨度（留 20% 余量吸收一两次下发的时差）；
+     * ② 封顶：边长不超过 {@link #FRAME_MAX}；
+     * ③ 不写死/写小：帧跨度已经超过 {@link #FRAME_MAX} 个网格步长时，边长必须过半封顶值——
+     * 把取景写死成小边长（或把上限改小）在这里必红。
+     */
+    static boolean fullWindow(int size, int frameSpan, int surveyedSpan, int step) {
+        if (size < 3 || size > FRAME_MAX) return false;
+        if (frameSpan < surveyedSpan * 0.8) return false;
+        return size > FRAME_MAX / 2 || frameSpan <= (long) FRAME_MAX * step;
+    }
+
     /** 基准：界域侧刚打开时的取样窗与快照签名（后面每一步都跟它比）。 */
     static String recordBaseline(ServerPlayer player) {
         baseline = RealmRuntime.get(player.server).surveySignature(target);
@@ -165,8 +200,11 @@ final class RealmEdgesScenario {
     }
 
     /**
-     * 多人共享：同一份取样窗一次派发给两位观看者（本机客户端＋服务器侧假玩家替身）。
-     * 内容刚变过，所以这一发应当是「新建一份」；紧接着再发一次，同一份内容应当直接命中缓存。
+     * 多人共享：同一份取样窗一次派发给两位观看者（本机客户端＋服务器侧假玩家替身），紧接着再发一次。
+     *
+     * <p>判据口径按现在的缓存语义写：同一份内容**只建一份**——已经建过就直接复用，所以第一发允许
+     * 「新建 0 份、复用 1 份」（缓存里已有这份内容）或「新建 1 份」；两发都必须给两位观看者各投递一次。
+     * 旧口径写死「第一发必须新建 1 份」，那是缓存键里还带着开门动画值的年代（每帧都重建）的事。</p>
      */
     static String shareFrame(ServerPlayer player) {
         ServerLevel realm = player.server.getLevel(to);
@@ -180,9 +218,11 @@ final class RealmEdgesScenario {
         BlockPos anchor = BlockPos.containing(destination).offset(8, 0, 0);
         shareDelta = runtime.broadcastSandbox(to, anchor, List.of(player, visitor));
         shareReuse = runtime.broadcastSandbox(to, anchor, List.of(player, visitor));
-        require("edges_shared_frame", shareDelta[0] == 1 && shareDelta[2] == 2,
-                "两位观看者（本机＋服务器侧假玩家替身）共用同一份取样窗：只新建 " + shareDelta[0] + " 份、投递 "
-                        + shareDelta[2] + " 次");
+        require("edges_shared_frame",
+                shareDelta[0] <= 1 && shareDelta[0] + shareDelta[1] >= 1 && shareDelta[2] == 2,
+                "两位观看者（本机＋服务器侧假玩家替身）共用同一份取样窗：新建 " + shareDelta[0] + " 份、复用 "
+                        + shareDelta[1] + " 份、投递 " + shareDelta[2] + " 次（同一份内容只建一份：新建最多 1 份，"
+                        + "已经建过就直接复用；两位观看者各收一次）");
         require("edges_shared_cache_hit", shareReuse[0] == 0 && shareReuse[1] == 1 && shareReuse[2] == 2,
                 "内容没变时再派发一次不再重建：新建 " + shareReuse[0] + " 份、复用 " + shareReuse[1] + " 份、投递 "
                         + shareReuse[2] + " 次");
@@ -254,6 +294,8 @@ final class RealmEdgesScenario {
 
     /** 休眠：关掉门，直接把界域睡下去；存档直读的缩略图必须在这一刻之后才可能到达。 */
     static String sleep(ServerPlayer player) {
+        var live = SandboxClientCache.get(target);
+        if (live != null) { liveFrameSize = live.size(); liveFrameStep = live.step(); }
         var runtime = RealmRuntime.get(player.server);
         runtime.gates().close(player.getUUID());
         visitor = null;
@@ -289,7 +331,7 @@ final class RealmEdgesScenario {
         if (samples == null || samples.length == 0) return "客户端没有抽到可比对的格";
         int compared = 0;
         for (int[] sample : samples) {
-            int cell = runtime.surveyStoredCell(target, sample[0], sample[1]);
+            int cell = runtime.surveyStoredModelCell(target, sample[0], sample[1]);
             if (cell != sample[2]) return "客户端缩略图与存档不一致：(" + sample[0] + "," + sample[1] + ") 客户端 "
                     + sample[2] + " ≠ 存档 " + cell;
             compared++;

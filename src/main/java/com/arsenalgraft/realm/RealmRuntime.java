@@ -120,6 +120,19 @@ public final class RealmRuntime {
     }
 
     /**
+     * 只读查询：存档快照按**门内那份模型帧**（已勘测窗＋合并封顶）折算之后，某个世界坐标上的格值。
+     *
+     * <p>客户端收到的就是折算过的格数据，所以实机判据要拿它逐格比对；直接比原始网格会在「一格代表原网格
+     * 若干格」之后必然对不上（休眠缩略图那条判据以前就是这么红的）。</p>
+     */
+    public int surveyStoredModelCell(ResourceLocation dimension, int x, int z) {
+        RealmSurvey.Grid full = RealmSurveyStore.get(server).lastKnown(dimension);
+        if (full == null) return 0;
+        RealmSurvey.Grid model = RealmSandboxView.storedModelFrame(full);
+        return model == null ? 0 : model.cellAt(x, z);
+    }
+
+    /**
      * 实机验收用：往存档快照里声明一格「已勘测」，返回是否真的写进去了。
      *
      * <p>夹具用它造出「业主已经远行数百格」的已勘测范围：取景（exploredWindow）、合并（merge）与下发

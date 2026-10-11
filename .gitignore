@@ -53,6 +53,12 @@ bin/
 # SSH 私钥副本（仅本地使用）
 .ssh_keys/
 
+# 测试实例连接参数（含主机与私钥路径，仅本地使用）
+tools/remote/ag-remote.conf
+
+# 实例回收到本机的结果与截图
+run/remote/
+
 # 目录页运行产物
 .web-catalog/index.html
 .web-catalog/*.log
