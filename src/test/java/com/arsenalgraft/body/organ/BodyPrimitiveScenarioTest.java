@@ -15,8 +15,15 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -787,7 +794,7 @@ class BodyPrimitiveScenarioTest {
     }
 
     @Test
-    void earthVeinDrillSpineContractOnlyMatchesItsOwnUniqueSignature() {
+    void earthVeinDrillSpineContractGateAndThrottleSentinels() {
         ModificationBodyProfile drill = profile(BodyRoute.MECHANICAL, BodyStage.ENDGAME,
                 BodyOrganRole.CONVERTER, List.of(BodySignal.STORED_IMPACT), List.of(BodySignal.REJECTION));
         // 六臂移植体:也听 stored_impact 且输出 rejection —— 旧门槛会误命中。
@@ -800,5 +807,46 @@ class BodyPrimitiveScenarioTest {
         assertTrue(EarthVeinDrillSpineBehavior.matchesContract(List.of(drill)));
         assertFalse(EarthVeinDrillSpineBehavior.matchesContract(List.of(six)));
         assertFalse(EarthVeinDrillSpineBehavior.matchesContract(List.of()));
+
+        // 节流:缺键=从未钻过 ⇒ 第一次必须放行。哨兵若用 Long.MIN_VALUE,gameTime - Long.MIN_VALUE
+        // 溢出成负数、判据恒真 ⇒ 遁地一次都不触发(2026-10-14 修;同款缺陷 2026-10-10 在 RootWeaveAnchorBehavior)。
+        assertTrue(EarthVeinDrillSpineBehavior.burrowReady(1000L, null),
+                "从未钻过时必须放行第一次");
+        assertFalse(EarthVeinDrillSpineBehavior.burrowReady(1000L, 998L));
+        assertTrue(EarthVeinDrillSpineBehavior.burrowReady(1000L, 996L));
+        assertTrue(EarthVeinDrillSpineBehavior.burrowReady(1000L, 1L));
+
+        assertNoMinValueThrottleSentinels();
+    }
+
+    /** 复发闸门:身体包内禁止用 Long.MIN_VALUE 当 getOrDefault 缺省值——它与 gameTime 相减必然溢出。 */
+    private static void assertNoMinValueThrottleSentinels() {
+        Path bodyRoot = Path.of(System.getProperty("arsenalgraft.projectDir", ""))
+                .toAbsolutePath()
+                .resolve("src/main/java/com/arsenalgraft/body");
+        List<String> violations = new ArrayList<>();
+        int scanned = 0;
+        try (Stream<Path> files = Files.walk(bodyRoot)) {
+            for (Path file : files.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().endsWith(".java")).toList()) {
+                scanned++;
+                String relative = bodyRoot.relativize(file).toString();
+                for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                    String trimmed = line.trim();
+                    if (trimmed.startsWith("//") || trimmed.startsWith("*")) {
+                        continue;
+                    }
+                    if (trimmed.contains("getOrDefault") && trimmed.contains("Long.MIN_VALUE")) {
+                        violations.add(relative + ": " + trimmed);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("扫不到身体源码目录: " + bodyRoot, e);
+        }
+        assertTrue(scanned > 50, "身体源码扫描面过小,闸门可能空跑: " + scanned + " 个文件");
+        assertTrue(violations.isEmpty(),
+                "身体节流哨兵用了 Long.MIN_VALUE(gameTime 相减溢出、判据恒真):\n"
+                        + String.join("\n", violations));
     }
 }

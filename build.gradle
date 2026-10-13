@@ -91,6 +91,7 @@ def VALIDATION_SCENARIOS = [
         guidanceShot                 : [contract: true, window: true],
         r7Shot                       : [contract: true, window: true],
         internalOrganShot            : [contract: true, window: true],
+        drillSpineShot               : [contract: true, window: true],
         modelSoakShot                : [contract: true, window: false],
         modularResourcePreview       : [contract: true, window: false],
 ]
@@ -170,6 +171,8 @@ neoForge {
             systemProperty 'arsenalgraft.r7Shot', System.getProperty('arsenalgraft.r7Shot', 'false')
             systemProperty 'arsenalgraft.internalOrganShot',
                     System.getProperty('arsenalgraft.internalOrganShot', 'false')
+            systemProperty 'arsenalgraft.drillSpineShot',
+                    System.getProperty('arsenalgraft.drillSpineShot', 'false')
             systemProperty 'arsenalgraft.conquestShot', System.getProperty('arsenalgraft.conquestShot', 'false')
             systemProperty 'arsenalgraft.conquestStage', System.getProperty('arsenalgraft.conquestStage', '1')
             systemProperty 'arsenalgraft.conquestRoute', System.getProperty('arsenalgraft.conquestRoute', 'mechanical')

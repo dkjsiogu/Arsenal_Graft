@@ -12,6 +12,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -20,12 +21,13 @@ import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * SENSE：地脉钻脊(遁地,机动维终局动词)——疾跑撞进地形(水平位移被碰撞阻挡)且蓄能冲击
+ * SENSE：地脉钻脊(遁地,机动维终局动词)——疾跑且正前方一格有可钻方块、蓄能冲击
  * 充足时,身体钻进前方方块:方块瞬时消失无掉落,隧道留在世界里,每格扣蓄能并积少量排异。
  * 矿石/黑曜石/基岩/容器拒钻;滑翔/坠落/游泳/鞘翅中不能钻(禁飞遁同开)。
  */
@@ -40,6 +42,10 @@ public final class EarthVeinDrillSpineBehavior implements OrganBehavior {
     private static final double MAX_DESCENT_SPEED = -0.1D;
     private static final double LUNGE_HORIZONTAL = 0.4D;
     private static final int SET_BLOCK_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    private static final List<TagKey<Block>> ORE_TAGS = List.of(
+            BlockTags.COAL_ORES, BlockTags.IRON_ORES, BlockTags.COPPER_ORES, BlockTags.GOLD_ORES,
+            BlockTags.REDSTONE_ORES, BlockTags.EMERALD_ORES, BlockTags.LAPIS_ORES, BlockTags.DIAMOND_ORES);
 
     private static final Map<UUID, Long> LAST_BURROW_TICK = new ConcurrentHashMap<>();
 
@@ -72,6 +78,13 @@ public final class EarthVeinDrillSpineBehavior implements OrganBehavior {
                         && profile.outputs().contains(BodySignal.REJECTION));
     }
 
+    /** 节流判定:缺键=从未钻过,必须允许第一次。哨兵不能用 Long.MIN_VALUE ——
+     *  gameTime - Long.MIN_VALUE 溢出成负数、判据恒真 ⇒ 一次都不钻(同款缺陷 2026-10-10 在
+     *  RootWeaveAnchorBehavior 被实机抓到,本处 2026-10-14 修)。 */
+    static boolean burrowReady(long gameTime, Long lastBurrowTick) {
+        return lastBurrowTick == null || gameTime - lastBurrowTick >= BURROW_INTERVAL_TICKS;
+    }
+
     @Override
     public void tick(@Nonnull BodyContext context) {
         BodySignalNetwork network = context.network();
@@ -82,7 +95,11 @@ public final class EarthVeinDrillSpineBehavior implements OrganBehavior {
             return;
         }
         ServerPlayer player = context.player();
-        if (!player.isSprinting() || !player.horizontalCollision) {
+        // 撞墙判据不能用 player.horizontalCollision:服务端回放的是客户端已经夹好的位移,
+        // collide() 结果与输入相同 ⇒ 该标志对客户端驱动的移动恒为假;而且客户端一撞墙就取消疾跑。
+        // 2026-10-14 drillSpineShot 实测:疾跑 15 tick、水平碰撞 0 tick、方块一次都没钻掉。
+        // 服务端看得见的等价判据 = 疾跑 + 正前方一格确有可钻方块(见下方 burrowFront)。
+        if (!player.isSprinting()) {
             return;
         }
         // 禁飞遁同开:垂直速度过低 = 滑翔/坠落中,不能钻;游泳/鞘翅同理。
@@ -92,7 +109,7 @@ public final class EarthVeinDrillSpineBehavior implements OrganBehavior {
         }
         UUID playerId = player.getUUID();
         long gameTime = context.gameTime();
-        if (gameTime - LAST_BURROW_TICK.getOrDefault(playerId, Long.MIN_VALUE) < BURROW_INTERVAL_TICKS) {
+        if (!burrowReady(gameTime, LAST_BURROW_TICK.get(playerId))) {
             return;
         }
         Direction heading = Direction.getNearest(
@@ -131,8 +148,7 @@ public final class EarthVeinDrillSpineBehavior implements OrganBehavior {
         if (state.getDestroySpeed(level, pos) < 0.0F) {
             return false;
         }
-        if (state.is(net.minecraft.tags.BlockTags.create(
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "ores")))) {
+        if (isOre(state)) {
             return false;
         }
         Block block = state.getBlock();
@@ -141,6 +157,17 @@ public final class EarthVeinDrillSpineBehavior implements OrganBehavior {
             return false;
         }
         return !(level.getBlockEntity(pos) instanceof Container);
+    }
+
+    /** 分材质矿石标签:1.21.1 **没有** 通用的 {@code minecraft:ores} 方块标签(2026-10-14 drillSpineShot
+     *  实测铁矿墙被直接钻穿),只有 iron_ores/coal_ores 这类分材质标签;石英矿原版无标签,单独点名。 */
+    private static boolean isOre(BlockState state) {
+        for (TagKey<Block> tag : ORE_TAGS) {
+            if (state.is(tag)) {
+                return true;
+            }
+        }
+        return state.is(Blocks.NETHER_QUARTZ_ORE);
     }
 
     /** 消耗:每格蓄能 + 少量排异(封顶),蓄能烧尽即停。 */
