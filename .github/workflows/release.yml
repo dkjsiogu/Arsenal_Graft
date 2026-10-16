@@ -15,6 +15,8 @@ on:
       - 'TOOLS.md'
       - 'LICENSE'
       - 'LICENSE.*'
+      # 纯仓库卫生提交（只动忽略规则）不参与构建，也不该触发一次 patch 升版发布。
+      - '.gitignore'
   workflow_dispatch:
     inputs:
       publish:

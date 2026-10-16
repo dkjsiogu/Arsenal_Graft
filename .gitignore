@@ -28,7 +28,8 @@ Thumbs.db
 # Local
 local.properties
 archive/
-# 知识库归档随代码保留，避免收尾报告与验证证据被通用 archive 规则排除。
+# 知识库归档（tasks / validation / iteration-log 等报告）随代码保留，避免被通用 archive 规则排除；
+# 归档里的 evidence/ 证据仍由文件末尾的规则排除。
 !/helloagents/archive/
 !/helloagents/archive/**
 .reasonix/
@@ -59,8 +60,9 @@ tools/remote/ag-remote.conf
 # 实例回收到本机的结果与截图
 run/remote/
 
-# 目录页运行产物
+# 目录页运行产物（CI 由 .duel-platform/tools/build-mod-catalog.cjs 重建）
 .web-catalog/index.html
+.web-catalog/mod-catalog.html
 .web-catalog/*.log
 .duel-platform/catalog-server/*-amd64
 .duel-platform/catalog-server/*-arm64
@@ -68,3 +70,9 @@ run/remote/
 # Python 运行时残留
 __pycache__/
 *.pyc
+
+# 实机验收证据（截图 / 日志 / 夹具 / 结果 JSON）：只留本地，不入库。
+# 定位方式：ls helloagents/*/*/evidence/ 或按场景名 rg，不必逐个读。
+# ⚠️ 这些文件已不被 git 跟踪 ⇒ 禁止用 `git clean -xfd` / `git stash -u` 清理工作区。
+# 注意：本规则放在文件末尾，才会盖过上面的 `!/helloagents/archive/**` 反否定。
+helloagents/**/evidence/
