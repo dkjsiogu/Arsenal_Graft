@@ -94,6 +94,14 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
 
+      - name: Require changelog entry
+        if: env.PUBLISH_RELEASE == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # 发布必须有说明：根目录 CHANGELOG.md 的 [Unreleased] 段为空就拒绝发布。
+          node tools/release-notes.cjs --check
+
       - name: Generate release notes
         if: env.PUBLISH_RELEASE == 'true'
         id: notes
@@ -109,6 +117,11 @@ jobs:
 
           {
             echo "Arsenal Graft ${RELEASE_VERSION} 自动构建。"
+            echo
+            echo "## 本次更新"
+            echo
+            # 说明正文取自根目录 CHANGELOG.md 的 [Unreleased] 段（上一步已校验非空）。
+            node tools/release-notes.cjs --unreleased
             echo
 
             if [[ -n "${previous_tag}" ]]; then
@@ -187,7 +200,10 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add gradle.properties
+          # 根目录 CHANGELOG.md 的 [Unreleased] 段折成 "## [x.y.z] - 日期"，随版本提交与标签一起入库；
+          # 发布说明正文在更早的步骤已经取走，所以这里是"把说明归档到版本号下"。
+          node tools/release-notes.cjs --apply "${RELEASE_VERSION}"
+          git add gradle.properties CHANGELOG.md
           git commit -m "release: bump to ${RELEASE_VERSION} [skip ci] [skip release]"
           git tag -a "$RELEASE_TAG" -m "Arsenal Graft ${RELEASE_VERSION}"
           git push --atomic origin HEAD:refs/heads/main "refs/tags/${RELEASE_TAG}"

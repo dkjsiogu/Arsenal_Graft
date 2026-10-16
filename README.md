@@ -7,6 +7,8 @@
 
 Arsenal Graft 是一个 Minecraft NeoForge 模组，把机械、生物与奥术改造直接植入玩家身体。核心方向是用身体构筑参加裂隙镇守，再把镇守产物投入下一阶段改造。
 
+版本变更见[更新日志](CHANGELOG.md)；当前版本号以 `gradle.properties` 的 `mod_version` 为准，本页不抄数字。
+
 ## 当前方向与完成度
 
 | 内容 | 当前状态 |
@@ -98,7 +100,7 @@ printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/
 
 ## 改造目录网页
 
-当前 131 件改造的贴图与效果展示页,本机 `http://127.0.0.1:8099/`;
+当前 141 件改造的贴图与效果展示页,本机 `http://127.0.0.1:8099/`;
 GitHub Pages 自动发布 `https://dkjsiogu.github.io/Arsenal_Graft/`(`.github/workflows/pages.yml`
 监听模板/贴图/语言文件变更自动重建)。
 见 [docs/mod-catalog-web.md](docs/mod-catalog-web.md)。
@@ -199,7 +201,9 @@ data/arsenalgraft/arsenal_modifications/
 
 手动触发（`workflow_dispatch`）仍支持纯构建：`publish` 默认为 `false`，不升版，jar 同样可以从 Actions Artifacts 下载；设为 `true` 时从 `main` 发布。
 
-仅涉及 Markdown、`docs/` 或许可证的改动不会触发此流程；`.github/` 下工作流的改动会触发。提交信息里包含 `[skip release]` 或 `[skip ci]` 也会跳过。若构建期间 `main` 已前进，本次保留构建产物并跳过发布，避免给未经过本次构建的提交打标签。
+**发布说明来自[更新日志](CHANGELOG.md)**：`main` 上根目录 `CHANGELOG.md` 的 `## [Unreleased]` 段就是 Release 说明的正文；该段为空时发布会被拒绝（`tools/release-notes.cjs --check`），发布成功后该段自动折成 `## [x.y.z] - 日期` 并随版本提交入库。所以**改完东西记得在 `[Unreleased]` 里写一条**。
+
+仅涉及 Markdown、`docs/`、`helloagents/**/evidence/**`、`.gitignore` 或许可证的改动不会触发此流程；`.github/` 下工作流的改动会触发。提交信息里包含 `[skip release]` 或 `[skip ci]` 也会跳过。若构建期间 `main` 已前进，本次保留构建产物并跳过发布，避免给未经过本次构建的提交打标签。
 
 ## 许可证
 
