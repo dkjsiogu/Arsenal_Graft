@@ -47,6 +47,7 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
         ModificationRegistry.clearAll();
 
         int loaded = 0;
+        int skipped = 0;
         for (Map.Entry<ResourceLocation, JsonElement> entry : data.entrySet()) {
             ResourceLocation id = entry.getKey();
             JsonElement json = entry.getValue();
@@ -59,11 +60,19 @@ public class ModificationDataLoader extends SimpleJsonResourceReloadListener {
                     ArsenalGraft.LOGGER.debug("加载改造模板: {}", id);
                 }
             } catch (Exception e) {
-                ArsenalGraft.LOGGER.error("解析改造模板 {} 失败: {}", id, e.getMessage());
+                skipped++;
+                // 一个坏文件不该让整包改造消失，但**必须吵**：带栈、带 id、最后给一条汇总，
+                // 否则线上表现是「某件改造凭空没了」，而日志里只有一句没有栈的 message。
+                ArsenalGraft.LOGGER.error("解析改造模板 {} 失败，已跳过该文件（其余模板继续加载）", id, e);
             }
         }
 
-        ArsenalGraft.LOGGER.info("改造数据包加载完成: {} 个模板", loaded);
+        if (skipped > 0) {
+            ArsenalGraft.LOGGER.error("改造数据包加载完成: {} 个模板，**{} 个文件解析失败被跳过** —— "
+                    + "这些模板对应的改造在本局不存在，先修数据包再排查玩法问题", loaded, skipped);
+        } else {
+            ArsenalGraft.LOGGER.info("改造数据包加载完成: {} 个模板", loaded);
+        }
     }
 
     /**

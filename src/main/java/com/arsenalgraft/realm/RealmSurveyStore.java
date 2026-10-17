@@ -61,13 +61,21 @@ final class RealmSurveyStore extends SavedData {
     int migratedCells() { return migrated; }
     int droppedRows() { return dropped; }
 
-    /** 立刻把快照写盘：世界休眠时调用，崩溃后重启仍能读到这一份，而不是丢掉整轮开拓。 */
-    void flush(MinecraftServer server) {
+    /**
+     * 立刻把快照写盘：世界休眠时调用，崩溃后重启仍能读到这一份，而不是丢掉整轮开拓。
+     *
+     * @return 是否真的写进磁盘；false 时调用方要知道「门内缩略图可能回到未勘测状态」，
+     *         不要把它当成一条无害日志（内存副本会留着，并保持脏标记等下一次保存重试）。
+     */
+    boolean flush(MinecraftServer server) {
         setDirty();
         try {
             server.overworld().getDataStorage().save();
+            return true;
         } catch (RuntimeException failure) {
-            ArsenalGraft.LOGGER.error("[realm] 沙盘快照落盘失败，保留内存中的副本", failure);
+            setDirty();
+            ArsenalGraft.LOGGER.error("[realm] 沙盘快照落盘失败，保留内存副本并保持脏标记（下次保存会重试）", failure);
+            return false;
         }
     }
 

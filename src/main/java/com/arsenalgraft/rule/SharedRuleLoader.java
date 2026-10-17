@@ -56,6 +56,7 @@ public final class SharedRuleLoader extends SimpleJsonResourceReloadListener {
                          ProfilerFiller profiler) {
         List<BodyRule> parsed = new ArrayList<>();
         int files = 0;
+        int skipped = 0;
         for (Map.Entry<ResourceLocation, JsonElement> entry : data.entrySet()) {
             ResourceLocation id = entry.getKey();
             try {
@@ -66,12 +67,19 @@ public final class SharedRuleLoader extends SimpleJsonResourceReloadListener {
                 parsed.addAll(RuleParser.parseRules(id, json));
                 files++;
             } catch (Exception e) {
-                // 一个坏文件不该让其它共享规则也失效。
-                ArsenalGraft.LOGGER.error("解析共享规则 {} 失败: {}", id, e.getMessage());
+                // 一个坏文件不该让其它共享规则也失效，但必须吵（带栈 + 汇总），
+                // 否则表现是「某条机制静默失效」而日志里查不出是哪个文件。
+                skipped++;
+                ArsenalGraft.LOGGER.error("解析共享规则 {} 失败，已跳过该文件（其余规则继续加载）", id, e);
             }
         }
         loaded = BodyRule.sorted(parsed);
-        ArsenalGraft.LOGGER.info("共享规则加载完成: {} 个文件 / {} 条规则", files, parsed.size());
+        if (skipped > 0) {
+            ArsenalGraft.LOGGER.error("共享规则加载完成: {} 个文件 / {} 条规则，**{} 个文件解析失败被跳过** —— "
+                    + "依赖这些规则的动作/被动在本局不生效", files, parsed.size(), skipped);
+        } else {
+            ArsenalGraft.LOGGER.info("共享规则加载完成: {} 个文件 / {} 条规则", files, parsed.size());
+        }
     }
 
     /** 仅供单测:直接注入一批共享规则(同样按全局定序排好,与运行时一致)。 */

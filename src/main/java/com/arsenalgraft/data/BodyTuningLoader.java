@@ -43,6 +43,7 @@ public final class BodyTuningLoader extends SimpleJsonResourceReloadListener {
         MineTuning.reset();
 
         int loaded = 0;
+        int skipped = 0;
         for (Map.Entry<ResourceLocation, JsonElement> entry : data.entrySet()) {
             if (!ArsenalGraft.MODID.equals(entry.getKey().getNamespace())) {
                 continue;
@@ -65,10 +66,18 @@ public final class BodyTuningLoader extends SimpleJsonResourceReloadListener {
                     loaded++;
                 }
             } catch (RuntimeException e) {
-                ArsenalGraft.LOGGER.error("Failed to parse body tuning {}: {}", entry.getKey(), e.getMessage());
+                skipped++;
+                // tuning 解析失败会退回默认值：默认值不会报错，只是「数值悄悄变了」。
+                // 带栈 + 汇总，避免把它当成一条无害的 warning 略过。
+                ArsenalGraft.LOGGER.error("解析身体调校 {} 失败，该文件退回默认值", entry.getKey(), e);
             }
         }
-        ArsenalGraft.LOGGER.info("Body tuning loaded: {} file(s)", loaded);
+        if (skipped > 0) {
+            ArsenalGraft.LOGGER.error("Body tuning loaded: {} file(s), **{} failed and fell back to defaults**",
+                    loaded, skipped);
+        } else {
+            ArsenalGraft.LOGGER.info("Body tuning loaded: {} file(s)", loaded);
+        }
     }
 
     private static Map<BodySignal, Double> parseDecayRates(JsonObject root) {

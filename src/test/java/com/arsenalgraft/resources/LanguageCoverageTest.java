@@ -117,6 +117,32 @@ class LanguageCoverageTest {
         }
     }
 
+    @Test
+    void guideCopyMustUseTheRealItemDisplayNames() throws IOException {
+        // 引导说「改造芯片／种核」而物品实名是「改造／机械裂隙祭坛」时，玩家按引导的字去资源仓库搜
+        // 搜不到任何东西（仓库按显示名匹配）。这里把「引导必须喊对名字」钉成断言：以后改物品名，
+        // 引导会一起红，而不是再靠人眼发现。
+        for (String language : new String[]{"zh_cn", "en_us"}) {
+            String chip = languageValue(language, "item.arsenalgraft.graft");
+            assertTrue(languageValue(language, "objective.arsenalgraft.0.body").contains(chip),
+                    () -> language + " 的目标 0 没写物品显示名「" + chip + "」，玩家照引导搜不到");
+            assertTrue(languageValue(language, "objective.arsenalgraft.3.body").contains(chip),
+                    () -> language + " 的目标 3 没写物品显示名「" + chip + "」，玩家照引导搜不到");
+            String seed = languageValue(language, "block.arsenalgraft.rift_mechanical_altar");
+            assertTrue(languageValue(language, "objective.arsenalgraft.3.body").contains(seed),
+                    () -> language + " 的目标 3 没写种核的物品显示名「" + seed + "」，玩家照引导搜不到");
+        }
+    }
+
+    private static String languageValue(String language, String key) throws IOException {
+        Path file = ROOT.resolve("src/main/resources/assets/arsenalgraft/lang/" + language + ".json");
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+            assertTrue(root.has(key), () -> language + " 缺少语言键 " + key);
+            return root.get(key).getAsString();
+        }
+    }
+
     private static Set<String> javaReferencedKeys() throws IOException {
         Set<String> keys = new TreeSet<>();
         Path javaRoot = ROOT.resolve("src/main/java");

@@ -558,18 +558,36 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
         // 序列化已安装改造
         ListTag modList = new ListTag();
+        int dropped = 0;
         for (InstalledModification mod : installedModifications.values()) {
             try {
                 modList.add(mod.serializeNBT(provider));
-            } catch (Exception e) {
-                LOGGER.error("Failed to serialize modification {}", mod.getTemplateId(), e);
+            } catch (RuntimeException e) {
+                dropped++;
+                // 单件失败只跳过它（否则整份玩家数据都存不下去），但**必须留痕**：
+                // 一件改造凭空消失是最难复现的一类 bug，所以在存档里记下缺失数量。
+                LOGGER.error("已安装改造序列化失败，本次存档会少这一件: player={} template={}",
+                        playerUUID, mod.getTemplateId(), e);
             }
         }
         tag.put("InstalledModifications", modList);
 
         ListTag stored = new ListTag();
-        storedModifications.values().forEach(mod -> stored.add(mod.serializeNBT(provider)));
+        for (InstalledModification mod : storedModifications.values()) {
+            try {
+                stored.add(mod.serializeNBT(provider));
+            } catch (RuntimeException e) {
+                dropped++;
+                LOGGER.error("仓库改造序列化失败，本次存档会少这一件: player={} template={}",
+                        playerUUID, mod.getTemplateId(), e);
+            }
+        }
         tag.put("StoredModifications", stored);
+        if (dropped > 0) {
+            tag.putInt("DroppedModifications", dropped);
+            LOGGER.error("本次存档缺失 {} 件改造（序列化失败），已在玩家数据里写入 DroppedModifications 计数: player={}",
+                    dropped, playerUUID);
+        }
         ListTag orders = new ListTag();
         completedOrders.forEach(order -> orders.add(net.minecraft.nbt.NbtUtils.createUUID(order)));
         tag.put("CompletedOrders", orders);
@@ -581,6 +599,11 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     public void deserializeNBT(@Nonnull HolderLookup.Provider provider, @Nonnull CompoundTag tag) {
         if (tag.hasUUID("PlayerUUID")) {
             playerUUID = tag.getUUID("PlayerUUID");
+        }
+        if (tag.contains("DroppedModifications", Tag.TAG_ANY_NUMERIC) && tag.getInt("DroppedModifications") > 0) {
+            // 上一次存档里有改造没序列化成功：在读档时再喊一次，避免玩家只看到「装备没了」。
+            LOGGER.warn("上次存档有 {} 件改造未能序列化、已从数据里丢失: player={}（查上一次关服前的 ERROR 日志找 template id）",
+                    tag.getInt("DroppedModifications"), playerUUID);
         }
 
         maxModifications = tag.getInt("MaxModifications");

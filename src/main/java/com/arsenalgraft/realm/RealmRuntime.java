@@ -232,7 +232,11 @@ public final class RealmRuntime {
         ((PrimaryLevelData) level.getLevelData()).setWorldBorder(level.getWorldBorder().createSettings());
         level.save(null, true, false);
         RealmSavedData.get(server).flush(server);
-        RealmSurveyStore.get(server).flush(server);
+        if (!RealmSurveyStore.get(server).flush(server)) {
+            // 不阻断休眠（世界本身已保存），但要让管理员知道：这一份沙盘快照没落盘，
+            // 下次开门时门内缩略图可能回到「未勘测」。
+            ArsenalGraft.LOGGER.warn("[realm] {} 的沙盘快照未能写盘：门内缩略图可能回到未勘测状态", dimension);
+        }
         NeoForge.EVENT_BUS.post(new LevelEvent.Unload(level));
         try {
             level.close();
