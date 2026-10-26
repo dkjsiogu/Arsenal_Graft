@@ -3,6 +3,9 @@ package com.arsenalgraft.client;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.body.genetic.GeneticMovement;
 import com.arsenalgraft.body.genetic.GeneticRuntime;
+import com.arsenalgraft.client.gui.ClientTextUtil;
+import com.arsenalgraft.client.hud.HudLayout;
+import com.arsenalgraft.client.hud.HudSkin;
 import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.arsenalgraft.client.rift.RiftVfxRenderTypes;
 import com.arsenalgraft.component.impl.GeneticComponent;
@@ -130,7 +133,20 @@ public final class GeneticClient {
         buffers.endBatch(RiftVfxRenderTypes.VORTEX_GLOW);
     }
 
+    /** 是否已收到任一基因改造的状态；右侧状态栈用它决定是否给基因面板留位。 */
+    public static boolean present(Player player) {
+        for (var kind : GeneticComponent.Kind.values()) {
+            if (frame(player, kind) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void hud(GuiGraphics graphics, Minecraft mc) {
+        if (mc.player == null) {
+            return;
+        }
         float debt = 0;
         boolean present = false, fatigued = false, repairing = false, flying = false, recovering = false;
         for (var kind : GeneticComponent.Kind.values()) {
@@ -145,17 +161,29 @@ public final class GeneticClient {
             recovering |= state.cooldown() > 0;
         }
         if (!present) return;
-        int weapons = 0;
-        for (var kind : RangedWeaponComponent.Kind.values()) if (RangedWeaponClient.frame(mc.player, kind) != null) weapons++;
-        int x = graphics.guiWidth() - 166, y = graphics.guiHeight() - 97 - weapons * 46;
+        int weapons = RangedWeaponClient.activeCount(mc.player);
+        int x = HudLayout.rightX(graphics.guiWidth());
+        int w = HudLayout.RIGHT_W;
+        int y = HudLayout.geneticY(graphics.guiHeight(), weapons);
         String status = mc.player.getFoodData().getFoodLevel() <= 6 ? "hungry" : fatigued ? "fatigued"
                 : flying ? "flying" : repairing ? "repairing" : recovering ? "recovering" : "ready";
-        graphics.fill(x - 4, y - 4, x + 160, y + 39, 0xAA201D17);
-        graphics.drawString(mc.font, Component.translatable("hud.arsenalgraft.genetic.body"), x, y, 0xFFE2AC, false);
-        graphics.drawString(mc.font, Component.translatable("hud.arsenalgraft.genetic." + status), x, y + 11, 0xE9D6BB, false);
-        graphics.drawString(mc.font, Component.translatable("hud.arsenalgraft.genetic.debt", Math.round(debt)), x, y + 22, 0xC1C7CE, false);
-        graphics.fill(x, y + 34, x + 155, y + 36, 0xFF453D30);
-        graphics.fill(x, y + 34, x + Math.round(155 * debt / 100), y + 36, fatigued ? 0xFFD37954 : 0xFFE6C68A);
+        int statusColor = switch (status) {
+            case "hungry", "fatigued" -> 0xFFE27842;
+            case "flying", "repairing" -> 0xFF5BE1F0;
+            default -> 0xFF8FB98C;
+        };
+        HudSkin.panel(graphics, x, y, w, HudLayout.RAIL_PANEL_H);
+        HudSkin.icon(graphics, HudSkin.ICON_GENE, x + 6, y + 7, 16);
+        graphics.drawString(mc.font, Component.translatable("hud.arsenalgraft.genetic.body"),
+                x + 27, y + 5, 0xFFD99A9A, false);
+        graphics.drawString(mc.font,
+                ClientTextUtil.trimToWidth(mc.font,
+                        Component.translatable("hud.arsenalgraft.genetic." + status).getString(), w - 34),
+                x + 27, y + 15, statusColor, false);
+        graphics.drawString(mc.font, Component.translatable("hud.arsenalgraft.genetic.debt", Math.round(debt)),
+                x + 8, y + 26, 0xFFB8C4C6, false);
+        HudSkin.bar(graphics, x + 6, y + 34, w - 12, 8, debt / 100.0F,
+                fatigued ? 0xFFD37954 : 0xFFE6C68A);
     }
 
     private record Key(ResourceLocation dimension, int player, GeneticComponent.Kind kind) {}

@@ -31,7 +31,8 @@ public final class HealthMixinCompatibility implements IMixinConfigPlugin {
             method.maxStack = 1;
             method.maxLocals = 1;
         }
-        System.getLogger("ArsenalGraft").log(System.Logger.Level.INFO, "检测到第三方血条 Mixin，停用原版血条压缩兜底");
+        com.arsenalgraft.client.VanillaHealthCompression.disableCustomVitals();
+        System.getLogger("ArsenalGraft").log(System.Logger.Level.INFO, "检测到第三方血条 Mixin，停用自绘血条");
     }
 
     /** 覆盖、注入及参数修改都在合并后的方法或被调用的 handler 上携带所有权。 */

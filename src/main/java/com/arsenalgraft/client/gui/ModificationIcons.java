@@ -59,6 +59,20 @@ public final class ModificationIcons {
         return true;
     }
 
+    /** 只画图标本身，不加浅色方框；HUD 里用这个，避免一排小方块像工具栏。 */
+    public static boolean drawBare(GuiGraphics g, ResourceLocation templateId, int x, int y, int size) {
+        if (templateId == null) {
+            return false;
+        }
+        ResourceLocation texture = resolve(templateId);
+        if (texture == null) {
+            return false;
+        }
+        RenderSystem.enableBlend();
+        g.blit(texture, x, y, size, size, 0.0F, 0.0F, SIZE, SIZE, SIZE, SIZE);
+        return true;
+    }
+
     private static ResourceLocation resolve(ResourceLocation templateId) {
         if (RESOLVED.containsKey(templateId)) {
             return RESOLVED.get(templateId);

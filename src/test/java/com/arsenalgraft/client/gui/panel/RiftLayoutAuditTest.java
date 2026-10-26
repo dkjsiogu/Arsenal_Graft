@@ -67,6 +67,9 @@ class RiftLayoutAuditTest {
     void hudGeometryKeepsWarningPanelAwayFromVanillaAndArsenalHud() {
         assertDoesNotThrow(() -> RiftHudLayoutValidation.requireHudGeometry(1600, 900));
         assertDoesNotThrow(() -> RiftHudLayoutValidation.requireHudGeometry(480, 276));
+        // 两把武器 + 基因 + 镇守全在场时，右侧四块从下往上叠，仍须让开动作栏。
+        assertDoesNotThrow(() -> RiftHudLayoutValidation.requireHudGeometry(640, 360, 2, true));
+        assertDoesNotThrow(() -> RiftHudLayoutValidation.requireHudGeometry(853, 480, 2, true));
     }
 
     @Test

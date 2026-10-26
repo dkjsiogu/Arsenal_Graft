@@ -6,18 +6,22 @@ import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ClientTextUtil;
+import com.arsenalgraft.client.gui.ModificationIcons;
+import com.arsenalgraft.client.hud.HudLayout;
+import com.arsenalgraft.client.hud.HudSkin;
 import com.arsenalgraft.client.rift.RiftEnvironmentVisuals;
-import com.arsenalgraft.client.rift.RiftHudRenderer;
 import com.arsenalgraft.component.VoidAspectAccess;
 import com.arsenalgraft.component.impl.VoidAspectComponent;
 import com.arsenalgraft.data.VoidAspectColorLoader;
 import com.arsenalgraft.integration.spell.IronsSpellsCompat;
 import com.arsenalgraft.integration.spell.SpellBridge;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -28,26 +32,33 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * 左下角“移植体”状态板。
+ *
+ * <p>旧版是 150×64 的四行文本框，窄屏还会为了避开中心安全区整块上跳到屏幕中间——玩家
+ * 反馈“左边一个状态栏很挡视野”说的就是它。现在缩成 128×42：标题一行、激活改造图标一行、
+ * 魔能/以太两条细仪表各一行；宽度随快捷栏左侧空间收缩，永不跳到画面中部。闲置 4 秒后
+ * 淡到 62%，仍然可读，但不再像一块盖在世界上的黑板。</p>
+ */
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
 public class ArsenalHudRenderer {
 
-    // 公开为布局单一来源:RiftHudLayoutValidation 直接引用,避免两份坐标漂移。
-    public static final int HUD_X = 10;
-    public static final int HUD_W = 150;
-    public static final int HUD_H = 64;
-    public static final int ARCANE_ROW_Y = 26;
-    public static final int AETHER_ROW_Y = 37;
-    public static final int SPELL_ROW_Y = 48;
+    // 布局常量仍公开：RiftHudLayoutValidation 直接引用，避免验证坐标与渲染漂移。
+    public static final int HUD_X = HudLayout.MARGIN;
+    public static final int HUD_W = HudLayout.LEFT_W;
+    public static final int HUD_H = HudLayout.LEFT_H;
+    public static final int HEADER_Y = 3;
+    public static final int ICON_ROW_Y = 14;
+    public static final int ARCANE_ROW_Y = 24;
+    public static final int AETHER_ROW_Y = 34;
+    /** 法术槽并入标题行右侧，用 2px 冷却线表示就绪，不再单独占一行。 */
+    public static final int SPELL_ROW_Y = HEADER_Y;
 
-    /**
-     * HUD 图标边长，见 {@link com.arsenalgraft.client.gui.ModificationIcons#COMPACT}
-     * （16 的整数分之一，避免 NEAREST 采样丢行把像素画糊掉）。
-     */
-    private static final int HUD_ICON = com.arsenalgraft.client.gui.ModificationIcons.COMPACT;
-    /** 图标行的水平步进（图标 8px + 4px 间隔）。 */
-    private static final int HUD_ICON_STRIDE = 12;
-    private static final int CENTER_SAFE_W = 340;
-    private static final int BOTTOM_MARGIN = 22;
+    private static final int HUD_ICON = ModificationIcons.COMPACT;
+    private static final int HUD_ICON_STRIDE = 10;
+    private static final float IDLE_ALPHA = 0.72F;
+    private static final long ACTIVE_WINDOW_MS = 4000L;
+    private static final long FADE_MS = 6000L;
 
     private static VoidAspectHudEntry cachedVoidAspect = new VoidAspectHudEntry(
             null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
@@ -60,9 +71,17 @@ public class ArsenalHudRenderer {
     private static double cachedArcaneMax = 0;
     private static double cachedAetherCurrent = -1;
     private static double cachedAetherMax = 0;
+    private static long lastActivityMillis = 0L;
+    private static long lastSignature = 0L;
+
+    private static final ResourceLocation VOID_ASPECT_ICON =
+            ResourceLocation.fromNamespaceAndPath("arsenalgraft", "void_aspect");
+    private static final int ARCANE_COLOR = 0xFF5BE1F0;
+    private static final int AETHER_COLOR = 0xFFB8A2FF;
 
     private record VoidAspectHudEntry(@Nullable ResourceLocation spellId, ItemStack bookStack, boolean ready,
-                                      int bookIndex, int spellIndex, VoidAspectColorLoader.Color color) {}
+                                      int bookIndex, int spellIndex, VoidAspectColorLoader.Color color) {
+    }
 
     public static void invalidateCache() {
         cachedVoidAspect = new VoidAspectHudEntry(
@@ -76,6 +95,7 @@ public class ArsenalHudRenderer {
         cachedArcaneMax = 0;
         cachedAetherCurrent = -1;
         cachedAetherMax = 0;
+        lastSignature = 0L;
     }
 
     /** 客户端收到魔能同步包后写入 HUD 缓存。 */
@@ -155,6 +175,23 @@ public class ArsenalHudRenderer {
                             : VoidAspectColorLoader.colorFor(null, null)
             );
         }
+
+        long signature = signature(player);
+        if (signature != lastSignature) {
+            lastSignature = signature;
+            lastActivityMillis = Util.getMillis();
+        }
+    }
+
+    /** 只用于“最近有没有变化”的廉价指纹，不参与渲染。 */
+    private static long signature(LocalPlayer player) {
+        long s = cachedActiveMods * 31L + cachedTotalMods;
+        s = s * 31L + Math.round(cachedArcaneCurrent) * 17L + Math.round(cachedArcaneMax);
+        s = s * 31L + Math.round(cachedAetherCurrent) * 17L + Math.round(cachedAetherMax);
+        s = s * 31L + (cachedNativeArt != null ? cachedNativeArt.name().hashCode() : 0);
+        s = s * 31L + (cachedVoidAspect.spellId() != null ? cachedVoidAspect.spellId().hashCode() : 0);
+        s = s * 31L + player.hurtTime + (player.swinging ? 7 : 0);
+        return s;
     }
 
     static boolean shouldRefreshCache(long tick) {
@@ -165,85 +202,130 @@ public class ArsenalHudRenderer {
         lastCacheUpdate = tick;
     }
 
+    /** 闲置淡出系数；HUD 可见但让出世界对比度。 */
+    static float idleAlpha() {
+        long idle = Util.getMillis() - lastActivityMillis;
+        if (idle <= ACTIVE_WINDOW_MS) {
+            return 1.0F;
+        }
+        float t = Math.min(1.0F, (idle - ACTIVE_WINDOW_MS) / (float) FADE_MS);
+        return 1.0F - (1.0F - IDLE_ALPHA) * t;
+    }
+
+    static void markActivityForTest() {
+        lastActivityMillis = Util.getMillis();
+    }
+
     private static void renderHud(GuiGraphics graphics, Minecraft mc) {
         if (cachedTotalMods <= 0) {
             return;
         }
+        int screenW = mc.getWindow().getGuiScaledWidth();
+        if (!HudLayout.leftVisible(screenW)) {
+            return;
+        }
+        float alpha = idleAlpha();
+        int x = HUD_X;
+        int y = hudY(screenW, mc.getWindow().getGuiScaledHeight());
+        int w = hudWidth(screenW);
 
-        int y = hudY(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
-        ArsenalScreenStyle.drawInset(graphics, HUD_X, y, HUD_W, HUD_H);
+        HudSkin.panel(graphics, x, y, w, HUD_H, alpha);
 
-        graphics.drawString(mc.font,
-                Component.translatable("gui.arsenalgraft.hud_mods", cachedActiveMods, cachedTotalMods),
-                HUD_X + 6, y + 5, ArsenalScreenStyle.TEXT_DIM, false);
+        // 标题行：移植核心图标 + “移植体 7/12”；法术槽缩到右端，只留图标和冷却线。
+        HudSkin.icon(graphics, HudSkin.ICON_GRAFT, x + 5, y + HEADER_Y, 8, alpha);
+        int spellReserve = hasSpellChip() ? 12 : 0;
+        String header = Component.translatable("gui.arsenalgraft.hud_mods",
+                cachedActiveMods, cachedTotalMods).getString();
+        graphics.drawString(mc.font, ClientTextUtil.trimToWidth(mc.font, header, w - 20 - spellReserve),
+                x + 16, y + HEADER_Y, HudSkin.alphaColor(ArsenalScreenStyle.TEXT, alpha), false);
+        graphics.fill(x + 5, y + 13, x + w - 5, y + 14,
+                HudSkin.alphaColor(0x662A363C, alpha));
 
-        renderActiveModIcons(graphics, y);
-        renderArcaneEnergyLine(graphics, mc, y + ARCANE_ROW_Y);
-        renderVoidAspectLine(graphics, mc, y + SPELL_ROW_Y);
-        renderVoidAspectBook(graphics, y);
-        renderAetherPhaseMarker(graphics, mc, y + AETHER_ROW_Y);
+        renderActiveModIcons(graphics, x, y, w, alpha);
+        renderEnergyRow(graphics, mc, x, y + ARCANE_ROW_Y, w, HudSkin.ICON_ARCANE,
+                cachedArcaneCurrent, cachedArcaneMax, ARCANE_COLOR, alpha, "gui.arsenalgraft.hud_arcane");
+        renderEnergyRow(graphics, mc, x, y + AETHER_ROW_Y, w, HudSkin.ICON_AETHER,
+                cachedAetherCurrent, cachedAetherMax, AETHER_COLOR, alpha, "gui.arsenalgraft.hud_aether");
+        renderSpellChip(graphics, mc, x, y, w, alpha);
     }
 
-    /** 已激活改造的紧凑图标行(最多 5 枚,8px),让 HUD 一眼能认出装了哪些身体件。 */
-    private static void renderActiveModIcons(GuiGraphics graphics, int hudTop) {
-        int x = HUD_X + 6;
-        int y = hudTop + 15;
-        for (ResourceLocation id : cachedActiveIconIds) {
-            if (com.arsenalgraft.client.gui.ModificationIcons.draw(graphics, id, x, y, HUD_ICON)) {
+    /** 已激活改造的紧凑图标行(最多 5 枚,8px)。 */
+    private static void renderActiveModIcons(GuiGraphics graphics, int hudX, int hudY, int width, float alpha) {
+        if (cachedActiveIconIds.isEmpty()) {
+            return;
+        }
+        int x = hudX + 5;
+        int y = hudY + ICON_ROW_Y;
+        int limit = Math.max(0, (width - 10) / HUD_ICON_STRIDE);
+        graphics.setColor(1.0F, 1.0F, 1.0F, alpha);
+        for (int i = 0; i < cachedActiveIconIds.size() && i < limit; i++) {
+            if (ModificationIcons.drawBare(graphics, cachedActiveIconIds.get(i), x, y, HUD_ICON)) {
                 x += HUD_ICON_STRIDE;
             }
         }
+        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
     }
 
-    private static void renderArcaneEnergyLine(GuiGraphics graphics, Minecraft mc, int y) {
-        if (cachedArcaneCurrent < 0 || cachedArcaneMax <= 0) {
-            return;
-        }
-        String text = Component.translatable("gui.arsenalgraft.hud_arcane_energy",
-                compactEnergy(cachedArcaneCurrent), compactEnergy(cachedArcaneMax)).getString();
-        graphics.drawString(mc.font, ClientTextUtil.trimToWidth(mc.font, text, hudTextWidth(false)),
-                HUD_X + 6, y, ArsenalScreenStyle.OK, false);
+    private static void renderEnergyRow(GuiGraphics graphics, Minecraft mc, int hudX, int y, int width,
+                                        ResourceLocation icon, double current, double max, int color,
+                                        float alpha, String key) {
+        HudSkin.icon(graphics, icon, hudX + 5, y - 1, 8, alpha);
+        int barX = hudX + 36;
+        int barW = Math.max(20, width - 36 - 42);
+        boolean known = current >= 0 && max > 0;
+        float ratio = known ? (float) (current / max) : 0.0F;
+        HudSkin.bar(graphics, barX, y, barW, 7, ratio, color, alpha);
+        String label = Component.translatable(key).getString();
+        graphics.drawString(mc.font, ClientTextUtil.trimToWidth(mc.font, label, 18),
+                hudX + 16, y - 1, HudSkin.alphaColor(ArsenalScreenStyle.TEXT_DIM, alpha), false);
+        String value = known
+                ? compactEnergy(current)
+                : Component.translatable("gui.arsenalgraft.hud_unknown").getString();
+        int valueColor = known ? color : ArsenalScreenStyle.TEXT_FAINT;
+        String fitted = ClientTextUtil.trimToWidth(mc.font, value, 40);
+        int textX = hudX + width - 4 - mc.font.width(fitted);
+        graphics.drawString(mc.font, fitted, textX, y - 1,
+                HudSkin.alphaColor(valueColor, alpha), false);
     }
 
-
-    /** 以太相独占一行，不能依赖固定横偏移与魔能共享一行。 */
-    private static void renderAetherPhaseMarker(GuiGraphics graphics, Minecraft mc, int y) {
-        if (cachedAetherCurrent < 0 || cachedAetherMax <= 0) {
+    /** 法术槽：原生法术走奥术图标，虚相法术走改造图标，底部 2px 线表示冷却。 */
+    private static void renderSpellChip(GuiGraphics graphics, Minecraft mc, int hudX, int y, int width, float alpha) {
+        if (!hasSpellChip()) {
             return;
         }
-        String text = Component.translatable("gui.arsenalgraft.hud_aether_phase_marker",
-                compactEnergy(cachedAetherCurrent), compactEnergy(cachedAetherMax)).getString();
-        graphics.drawString(mc.font, ClientTextUtil.trimToWidth(mc.font, text, hudTextWidth(false)),
-                HUD_X + 6, y, ArsenalScreenStyle.ACCENT, false);
+        int iconX = hudX + width - 13;
+        if (cachedNativeArt != null) {
+            HudSkin.icon(graphics, HudSkin.ICON_ARCANE, iconX, y + HEADER_Y, 8, alpha);
+            var art = cachedNativeArt.entry().art();
+            if (art.cooldown() > 0 && art.recovery() > 0) {
+                float progress = Mth.clamp((float) art.cooldown() / art.recovery(), 0.0F, 1.0F);
+                int lineW = Math.round((width - 10) * (1.0F - progress));
+                graphics.fill(hudX + 5, y + HEADER_Y + 9, hudX + 5 + lineW, y + HEADER_Y + 10,
+                        HudSkin.alphaColor(ArsenalScreenStyle.MAGIC_GOLD, alpha));
+            }
+            return;
+        }
+        graphics.setColor(1.0F, 1.0F, 1.0F, alpha);
+        boolean drawn = ModificationIcons.draw(graphics, VOID_ASPECT_ICON, iconX, y + HEADER_Y, HUD_ICON);
+        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+        if (drawn) {
+            var c = cachedVoidAspect.color();
+            int color = cachedVoidAspect.ready()
+                    ? 0xFF000000 | (c.red() << 16) | (c.green() << 8) | c.blue()
+                    : ArsenalScreenStyle.TEXT_FAINT;
+            graphics.fill(iconX, y + HEADER_Y + 9, iconX + 8, y + HEADER_Y + 10,
+                    HudSkin.alphaColor(color, alpha));
+        }
+    }
+
+    private static boolean hasSpellChip() {
+        return cachedNativeArt != null || cachedVoidAspect.spellId() != null;
     }
 
     static String compactEnergy(double amount) {
         if (amount >= 1_000_000) return String.format(java.util.Locale.ROOT, "%.1fm", amount / 1_000_000);
         if (amount >= 1_000) return String.format(java.util.Locale.ROOT, "%.1fk", amount / 1_000);
         return Long.toString(Math.round(amount));
-    }
-
-    private static void renderVoidAspectLine(GuiGraphics graphics, Minecraft mc, int y) {
-        if (cachedNativeArt != null) {
-            var art = cachedNativeArt.entry().art();
-            graphics.drawString(mc.font, trimmedHudText(mc, cachedNativeArt.name(), false), HUD_X + 6, y,
-                    art.ready() ? ArsenalScreenStyle.MAGIC_GOLD : ArsenalScreenStyle.TEXT_DIM, false);
-            if (art.cooldown() > 0) graphics.fill(HUD_X + 6, y + 10,
-                    HUD_X + 6 + (int) (hudTextWidth(false) * Math.min(1f, (float) art.cooldown() / art.recovery())),
-                    y + 11, ArsenalScreenStyle.MAGIC_ACCENT);
-            return;
-        }
-        ResourceLocation spellId = cachedVoidAspect.spellId();
-        if (spellId == null) {
-            graphics.drawString(mc.font, trimmedHudText(mc,
-                            Component.translatable("gui.arsenalgraft.hud_void_aspect_empty"), false),
-                    HUD_X + 6, y, ArsenalScreenStyle.TEXT_FAINT, false);
-            return;
-        }
-        Component text = Component.translatable("gui.arsenalgraft.hud_void_aspect",
-                cachedVoidAspect.spellIndex() + 1, translatedSpellName(spellId));
-        graphics.drawString(mc.font, trimmedHudText(mc, text, !cachedVoidAspect.bookStack().isEmpty()),
-                HUD_X + 6, y, cachedVoidAspect.ready() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.TEXT_DIM, false);
     }
 
     static String trimmedHudText(Minecraft mc, Component text, boolean reserveBookIcon) {
@@ -254,36 +336,19 @@ public class ArsenalHudRenderer {
         return HUD_W - 12 - (reserveBookIcon ? 18 : 0);
     }
 
-    private static Component translatedSpellName(ResourceLocation spellId) {
-        String key = "spell." + spellId.getNamespace() + "." + spellId.getPath();
-        Component translated = Component.translatable(key);
-        if (!key.equals(translated.getString())) {
-            return translated;
-        }
-        return Component.literal(spellId.getPath().replace('_', ' '));
+    /** 面板宽度：不越过快捷栏左缘，窄屏缩宽度而不是上移。 */
+    public static int hudWidth(int screenW) {
+        return HudLayout.leftWidth(screenW);
     }
 
-    /** 虚相书图标:嵌在 HUD 框右缘、与法术行同行(此前浮在屏幕右侧中下,与主框割裂)。 */
-    private static void renderVoidAspectBook(GuiGraphics graphics, int hudTop) {
-        if (cachedNativeArt != null) return;
-        ItemStack bookStack = cachedVoidAspect.bookStack();
-        if (bookStack.isEmpty()) {
-            return;
-        }
-        graphics.renderItem(bookStack, HUD_X + HUD_W - 20, hudTop + SPELL_ROW_Y - 4);
-    }
-
-    /** 与中心安全区冲突时 HUD 上移,顶部留出的净空(给准星/经验条让位)。 */
-    private static final int CENTER_CONFLICT_TOP_MARGIN = 116;
-
-    /** HUD 锚点:左下,底边距 {@link #BOTTOM_MARGIN};与中心安全区冲突时上移。布局验证共用此方法。 */
+    /** HUD 锚点：左下角固定，底边距 8px；不再因中心安全区上移。 */
     public static int hudY(int screenW, int screenH) {
-        int y = Math.max(10, screenH - HUD_H - BOTTOM_MARGIN);
-        int centerX = screenW / 2;
-        if (HUD_X + HUD_W > centerX - CENTER_SAFE_W / 2) {
-            return Math.max(10, screenH - HUD_H - CENTER_CONFLICT_TOP_MARGIN);
-        }
-        return y;
+        return Math.max(HudLayout.MARGIN, screenH - HUD_H - HudLayout.MARGIN);
+    }
+
+    /** 供布局验证/测试读取当前行高。 */
+    public static int energyRowBottom() {
+        return AETHER_ROW_Y + 8;
     }
 
 }

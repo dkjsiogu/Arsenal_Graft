@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nullable;
 import java.util.EnumMap;
@@ -53,46 +54,13 @@ public final class BodySilhouette {
     /** 点阵与它下面那行说明之间的空隙。 */
     private static final int LABEL_GAP = 2;
     /** 一个身体像素的边长。 */
-    private static final int CELL = 3;
+    private static final int CELL = 4;
     /** 身体像素图的宽高(格)。 */
-    private static final int FIG_COLS = 16;
-    private static final int FIG_ROWS = 32;
-
-    /** 人形像素图:'.' 空、'l' 受光面、'b' 本体、'd' 背光面。 */
-    private static final String[] FIGURE = {
-            "....llllllll....",
-            "....lbbbbbbd....",
-            "....lbbbbbbd....",
-            "....lbbbbbbd....",
-            "....lbbbbbbd....",
-            "....lbbbbbbd....",
-            "....lbbbbbbd....",
-            "....dddddddd....",
-            "......dddd......",
-            "llllllllllllllll",
-            "lbbdlbbbbbbdlbbd",
-            "lbbdlbbbbbbdlbbd",
-            "lbbdlbbbbbbdlbbd",
-            "lbbdlbbbbbbdlbbd",
-            "lbbdlbbbbbbdlbbd",
-            "lbbdlbbbbbbdlbbd",
-            "lbbdlbbbbbbdlbbd",
-            "lbbdlbbbbbbdlbbd",
-            "lbbdlbbbbbbdlbbd",
-            "lbbdlbbbbbbdlbbd",
-            "dddddddddddddddd",
-            "....lbddlbdd....",
-            "....lbddlbdd....",
-            "....lbddlbdd....",
-            "....lbddlbdd....",
-            "....lbddlbdd....",
-            "....lbddlbdd....",
-            "....lbddlbdd....",
-            "....lbddlbdd....",
-            "....lbddlbdd....",
-            "...lbbbdlbbbd...",
-            "...dddddddddd...",
-    };
+    private static final int FIG_COLS = 20;
+    private static final int FIG_ROWS = 40;
+    /** 80x160 的像素解剖剪影（tools/generate-body-figure.py）。 */
+    private static final ResourceLocation BODY_TEXTURE = ResourceLocation.fromNamespaceAndPath(
+            "arsenalgraft", "textures/gui/terminal/body_front.png");
 
     /**
      * 人形三档明暗 + 墨线。
@@ -102,9 +70,6 @@ public final class BodySilhouette {
      * ({@link #INK}),内部仍是三档明暗。整体比槽位点暗,保证"剪影是背景、点是前景"。</p>
      */
     private static final int INK = 0xFF141D23;
-    private static final int TONE_DARK = 0xFF243440;
-    private static final int TONE_BASE = 0xFF2E4150;
-    private static final int TONE_LIGHT = 0xFF3E5666;
     /** 胸口的点阵垫一层墨色底:空心点压在身体上也读得出来,读成"开口"而不是一块黑板。 */
     private static final int PLATE = INK;
     /** 引线:从部件牵到侧栏那组点。 */
@@ -112,15 +77,15 @@ public final class BodySilhouette {
 
     /** 身体分区(格坐标,左闭右开)。用来描部件接缝,也用来在选中时描整块。 */
     private enum Part {
-        HEAD(4, 0, 12, 8),
-        NECK(6, 8, 10, 9),
-        TORSO(4, 9, 12, 21),
-        ARM_L(0, 9, 4, 21),
-        ARM_R(12, 9, 16, 21),
-        LEG_L(3, 21, 8, 32),
-        LEG_R(8, 21, 13, 32),
-        FEET_L(3, 30, 8, 32),
-        FEET_R(8, 30, 13, 32);
+        HEAD(6, 0, 14, 8),
+        NECK(8, 7, 12, 10),
+        TORSO(4, 9, 16, 23),
+        ARM_L(1, 9, 5, 27),
+        ARM_R(15, 9, 19, 27),
+        LEG_L(5, 23, 10, 39),
+        LEG_R(10, 23, 15, 39),
+        FEET_L(4, 36, 10, 40),
+        FEET_R(10, 36, 16, 40);
 
         private final int col0;
         private final int row0;
@@ -139,7 +104,7 @@ public final class BodySilhouette {
     private enum Side { LEFT, RIGHT, ON_BODY, BOTTOM_LEFT }
 
     /** 一组槽位点的落位:relY 相对躯体列顶边;perRow/maxRows 决定点阵块大小。 */
-    private record Placement(int relY, int perRow, int maxRows, Side side) {
+    private record Placement(int relY, int perRow, int maxRows, Side side, boolean singleLine) {
     }
 
     private static final Map<SlotType, Placement> PLACEMENTS = new EnumMap<>(SlotType.class);
@@ -147,13 +112,13 @@ public final class BodySilhouette {
     static {
         // 每组都贴着它代表的部件:头在上、背与手在左、腿与足在右,胸直接画在胸口上。
         // 侧栏左右各一列,纵排顺序照着身体从上到下走,视线不用来回跳。
-        PLACEMENTS.put(SlotType.HEAD, new Placement(8, 3, 1, Side.RIGHT));
-        PLACEMENTS.put(SlotType.BACK, new Placement(34, 3, 1, Side.LEFT));
-        PLACEMENTS.put(SlotType.CHEST, new Placement(42, 3, 2, Side.ON_BODY));
-        PLACEMENTS.put(SlotType.HAND, new Placement(70, 3, 2, Side.LEFT));
-        PLACEMENTS.put(SlotType.LEGS, new Placement(66, 3, 1, Side.RIGHT));
-        PLACEMENTS.put(SlotType.FEET, new Placement(94, 3, 2, Side.RIGHT));
-        PLACEMENTS.put(SlotType.INTERNAL, new Placement(120, 10, 2, Side.BOTTOM_LEFT));
+        PLACEMENTS.put(SlotType.HEAD, new Placement(10, 3, 1, Side.RIGHT, false));
+        PLACEMENTS.put(SlotType.BACK, new Placement(44, 3, 1, Side.LEFT, false));
+        PLACEMENTS.put(SlotType.CHEST, new Placement(58, 3, 2, Side.ON_BODY, false));
+        PLACEMENTS.put(SlotType.HAND, new Placement(78, 3, 2, Side.LEFT, false));
+        PLACEMENTS.put(SlotType.LEGS, new Placement(114, 3, 1, Side.RIGHT, false));
+        PLACEMENTS.put(SlotType.FEET, new Placement(130, 3, 2, Side.RIGHT, true));
+        PLACEMENTS.put(SlotType.INTERNAL, new Placement(118, 5, 2, Side.BOTTOM_LEFT, false));
     }
 
     /** 选中部位时描绿框的身体分区。 */
@@ -210,6 +175,7 @@ public final class BodySilhouette {
             int[] box = {x + w / 2, y + h / 2, DOT, DOT};
             return new Layout(box, 1, 1, y + h / 2, 1, x + w / 2, box);
         }
+        int labelLines = place.singleLine() ? 1 : LABEL_LINES;
         int shown = Math.min(Math.max(cap, used), place.perRow() * place.maxRows());
         int rows = Math.min(place.maxRows(), Math.max(1, (shown + place.perRow() - 1) / place.perRow()));
         int cols = Math.min(shown, place.perRow());
@@ -231,10 +197,10 @@ public final class BodySilhouette {
         dotsY = Math.min(dotsY, y + h - blockH);
 
         // 部位名与已装/容量分两行:栏宽只有 38px,中英混排塞成一行必然顶到人形。
-        int textW = Math.max(labelWidth, BLOCK_MIN_W);
+        int textW = Math.max(place.singleLine() ? labelWidth * 2 + 4 : labelWidth, BLOCK_MIN_W);
         int textY = dotsY + blockH + LABEL_GAP;
         if (place.side() == Side.ON_BODY) {
-            textY = dotsY + (blockH - LABEL_LINES * LINE_H) / 2;
+            textY = dotsY + (blockH - labelLines * LINE_H) / 2;
         }
         int textX = switch (place.side()) {
             case ON_BODY -> x + w - gutter + gutter / 2;
@@ -246,10 +212,10 @@ public final class BodySilhouette {
         // 点少时点阵块会窄,标签却还是那么宽——整块锁进躯体列,不许往框外探。
         int labelLeft = Math.max(x, Math.min(textX - textW / 2, x + w - textW));
         int top = Math.min(dotsY, textY);
-        int bottom = Math.max(dotsY + blockH, textY + LABEL_LINES * LINE_H);
+        int bottom = Math.max(dotsY + blockH, textY + labelLines * LINE_H);
         int left = Math.min(dotsX, labelLeft);
         int right = Math.max(dotsX + blockW, labelLeft + textW);
-        return new Layout(dots, place.perRow(), shown, textY, LABEL_LINES, labelLeft + textW / 2,
+        return new Layout(dots, place.perRow(), shown, textY, labelLines, labelLeft + textW / 2,
                 new int[]{left, top, right - left, bottom - top});
     }
 
@@ -308,38 +274,31 @@ public final class BodySilhouette {
     }
 
     /**
-     * 极简像素人形。
+     * 像素解剖剪影：透明底 80x160 贴图 + 极淡的解剖网格 + 选中部位铜框。
      *
-     * <p>用<b>深色</b>填充而不是浅灰:槽位点是青色高亮,底子比点还亮的话点就被压住了
-     * ——第一版正是这个毛病,人形成了一块浅灰方块,点画在上面反而更暗、读不出来。
-     * 剪影是背景,点是前景,亮度关系必须反过来。</p>
+     * <p>不是“灰色方块人”：左侧机械臂（钢段/铜关节）、右侧生体臂（血肉/缝线）、
+     * 胸口造化核心、脊柱铜线、骨盆装甲板。网格只做 1px/16px 的参考线，
+     * 保证它读起来像一张手术台扫描图，而不是一张立绘。</p>
      */
     private static void drawFigure(GuiGraphics g, int fx, int fy, @Nullable SlotType selectedSlot) {
-        for (int row = 0; row < FIG_ROWS; row++) {
-            String line = FIGURE[row];
-            for (int col = 0; col < FIG_COLS; col++) {
-                int tone = tone(line.charAt(col));
-                if (tone == 0) {
-                    continue;
-                }
-                int px = fx + col * CELL;
-                int py = fy + row * CELL;
-                g.fill(px, py, px + CELL, py + CELL, tone);
-                Part here = partAt(col, row);
-                if (partAt(col, row - 1) != here) {
-                    g.fill(px, py, px + CELL, py + 1, TONE_LIGHT);
-                }
-                if (partAt(col, row + 1) != here) {
-                    g.fill(px, py + CELL - 1, px + CELL, py + CELL, INK);
-                }
-                if (partAt(col - 1, row) != here) {
-                    g.fill(px, py, px + 1, py + CELL, TONE_LIGHT);
-                }
-                if (partAt(col + 1, row) != here) {
-                    g.fill(px + CELL - 1, py, px + CELL, py + CELL, INK);
-                }
-            }
+        int w = FIG_COLS * CELL;
+        int h = FIG_ROWS * CELL;
+        // 解剖网格：中线略暖，其余极淡。
+        for (int gx = 0; gx <= w; gx += CELL * 4) {
+            int color = gx == w / 2 ? 0x22B07A46 : 0x14AAB6BE;
+            g.fill(fx + gx, fy, fx + gx + 1, fy + h, color);
         }
+        for (int gy = 0; gy <= h; gy += CELL * 4) {
+            g.fill(fx, fy + gy, fx + w, fy + gy + 1, 0x14AAB6BE);
+        }
+        // 四角刻线
+        int tick = 6;
+        for (int[] c : new int[][]{{fx, fy, 1, 1}, {fx + w - 1, fy, -1, 1},
+                {fx, fy + h - 1, 1, -1}, {fx + w - 1, fy + h - 1, -1, -1}}) {
+            g.fill(c[0], c[1], c[0] + c[2] * tick, c[1] + c[3], 0xFFB07A46);
+            g.fill(c[0], c[1], c[0] + c[2], c[1] + c[3] * tick, 0xFFB07A46);
+        }
+        g.blit(BODY_TEXTURE, fx, fy, w, h, 0.0F, 0.0F, w, h, w, h);
         List<Part> parts = selectedSlot == null ? null : HIGHLIGHT.get(selectedSlot);
         if (parts == null) {
             return;
@@ -349,29 +308,8 @@ public final class BodySilhouette {
             int py = fy + part.row0 * CELL;
             int pw = (part.col1 - part.col0) * CELL;
             int ph = (part.row1 - part.row0) * CELL;
-            ring(g, px, py, pw, ph, ArsenalScreenStyle.OK);
+            ring(g, px, py, pw, ph, 0xFFD8A05A);
         }
-    }
-
-    private static int tone(char c) {
-        return switch (c) {
-            case 'l' -> TONE_LIGHT;
-            case 'b' -> TONE_BASE;
-            case 'd' -> TONE_DARK;
-            default -> 0;
-        };
-    }
-
-    private static Part partAt(int col, int row) {
-        if (col < 0 || col >= FIG_COLS || row < 0 || row >= FIG_ROWS) {
-            return null;
-        }
-        for (Part part : Part.values()) {
-            if (col >= part.col0 && col < part.col1 && row >= part.row0 && row < part.row1) {
-                return part;
-            }
-        }
-        return null;
     }
 
     /**

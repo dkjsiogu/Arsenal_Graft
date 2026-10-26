@@ -1,19 +1,21 @@
 package com.arsenalgraft.client.guidance;
 
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
+import com.arsenalgraft.client.hud.HudSkin;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastComponent;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 public class ArsenalGuidanceToast implements Toast {
 
-    public static final int WIDTH = 180;
-    public static final int HEIGHT = 48;
+    public static final int WIDTH = 220;
+    public static final int HEIGHT = 58;
     /** 标题与正文距左右边缘的留白。 */
-    public static final int PADDING = 8;
-    private static final int BODY_TOP = 20;
+    public static final int PADDING = 10;
+    private static final int BODY_TOP = 30;
     private static final int BODY_LINE_H = 10;
     private static final long DISPLAY_TIME_MS = 5000L;
 
@@ -60,8 +62,13 @@ public class ArsenalGuidanceToast implements Toast {
         }
         Font font = toastComponent.getMinecraft().font;
 
-        ArsenalScreenStyle.drawPanel(graphics, 0, 0, width(), height());
-        graphics.drawString(font, title, PADDING, 7, ArsenalScreenStyle.TEXT, false);
+        HudSkin.panel(graphics, 0, 0, width(), height());
+        // 左侧铜条：和 HUD/终端同一套“器械”语言，而不是又一张白框 tooltip。
+        graphics.fill(1, 6, 3, height() - 6, 0xB07A46);
+        HudSkin.icon(graphics, HudSkin.ICON_GRAFT, 8, 8, 16);
+        graphics.drawString(font, title.copy().withStyle(ChatFormatting.BOLD),
+                28, 9, ArsenalScreenStyle.TEXT, false);
+        graphics.fill(8, 26, width() - 8, 27, ArsenalScreenStyle.LINE);
 
         int y = BODY_TOP;
         for (var line : font.split(body, width() - PADDING * 2)) {

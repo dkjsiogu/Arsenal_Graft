@@ -1,6 +1,8 @@
 package com.arsenalgraft.client.rift;
 
+import com.arsenalgraft.client.ArsenalHudRenderer;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
+import com.arsenalgraft.client.hud.HudLayout;
 import com.arsenalgraft.rift.RiftRitualPhase;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
@@ -13,15 +15,13 @@ public final class RiftHudLayoutValidation {
     private static final float FULL_VESSEL_THRESHOLD = 0.90F;
     private static final float DAMAGED_ALTAR_THRESHOLD = 0.52F;
     private static final int CRITICAL_THREAT_THRESHOLD = 10;
-    private static final int TITLE_MAX_W = RiftHudRenderer.PHASE_X - RiftHudRenderer.TEXT_X - 4;
+    private static final int TITLE_MAX_W = RiftHudRenderer.PHASE_X - 27 - 4;
     private static final int PHASE_MAX_W = RiftHudRenderer.HUD_W - RiftHudRenderer.PHASE_X - 4;
     private static final int METRIC_LABEL_MAX_W = RiftHudRenderer.METRIC_BAR_X - RiftHudRenderer.TEXT_X - 2;
     private static final int THREAT_MAX_W = RiftHudRenderer.BOTTOM_RIGHT_X - RiftHudRenderer.TEXT_X - 4;
     private static final int DEPLETION_MAX_W = RiftHudRenderer.HUD_W - RiftHudRenderer.BOTTOM_RIGHT_X - 4;
     // 单一来源:直接引用运行时 HUD 的公开布局常量,避免验证坐标与实际渲染漂移。
-    private static final int ARSENAL_HUD_X = com.arsenalgraft.client.ArsenalHudRenderer.HUD_X;
-    private static final int ARSENAL_HUD_W = com.arsenalgraft.client.ArsenalHudRenderer.HUD_W;
-    private static final int ARSENAL_HUD_H = com.arsenalgraft.client.ArsenalHudRenderer.HUD_H;
+    private static final int ARSENAL_HUD_H = ArsenalHudRenderer.HUD_H;
 
     private RiftHudLayoutValidation() {
     }
@@ -75,20 +75,51 @@ public final class RiftHudLayoutValidation {
         }
     }
 
+    /** 基础几何：没有武器/基因面板时，镇守 + 移植体两个常驻块不越界、不压原版 HUD。 */
     public static void requireHudGeometry(int screenW, int screenH) {
+        requireHudGeometry(screenW, screenH, 0, false);
+    }
+
+    /**
+     * 完整几何：按实际在场面板数从右下方往上叠，逐块断言不越界、不互相压。
+     *
+     * @param weaponCount     已同步的武器面板数（0–2）
+     * @param geneticPresent  是否有基因面板
+     */
+    public static void requireHudGeometry(int screenW, int screenH, int weaponCount, boolean geneticPresent) {
         Box screen = new Box("screen", 0, 0, screenW, screenH);
-        Box riftHud = riftHudBox(screenW, screenH);
-        Box arsenalHud = new Box("arsenal_hud", ARSENAL_HUD_X, arsenalHudY(screenW, screenH),
-                ARSENAL_HUD_W, ARSENAL_HUD_H);
+        List<Box> boxes = new java.util.ArrayList<>();
+        boxes.add(riftHudBox(screenW, screenH, weaponCount, geneticPresent));
+        if (HudLayout.leftVisible(screenW)) {
+            boxes.add(new Box("arsenal_hud", HudLayout.leftX(), ArsenalHudRenderer.hudY(screenW, screenH),
+                    HudLayout.leftWidth(screenW), ARSENAL_HUD_H));
+        }
+        int rightX = HudLayout.rightX(screenW);
+        for (int i = 0; i < weaponCount; i++) {
+            boxes.add(new Box("ranged_hud_" + i, rightX,
+                    HudLayout.railSlotY(screenH, i, HudLayout.RAIL_PANEL_H),
+                    HudLayout.RIGHT_W, HudLayout.RAIL_PANEL_H));
+        }
+        if (geneticPresent) {
+            boxes.add(new Box("genetic_hud", rightX, HudLayout.geneticY(screenH, weaponCount),
+                    HudLayout.RIGHT_W, HudLayout.RAIL_PANEL_H));
+        }
+
         int centerX = screenW / 2;
         Box hotbar = new Box("vanilla_hotbar", centerX - 91, screenH - 23, 182, 23);
-        Box leftVitals = new Box("vanilla_left_vitals", centerX - 91, screenH - 43, 81, 14);
-        Box rightVitals = new Box("vanilla_right_vitals", centerX + 10, screenH - 43, 81, 14);
+        // 生命 + 饥饿两条仪表拼成一条 182px 的体征带，右半不再留原版食物层。
+        Box vitals = new Box("custom_vitals", HudLayout.vitalsX(screenW), HudLayout.vitalsY(screenH),
+                HudLayout.VITALS_W, HudLayout.VITALS_H);
+        // 只断言原版真实占据的矩形：动作栏在 H-72…H-54。旧版另加了一个 360×18 的
+        // “center_message”安全框，那是为了给会整块上跳的旧 HUD 兜底；现在右侧栈底固定
+        // 在动作栏上方，再按 360 宽去卡会把 640×360 这种正常窗口误判成重叠。
         Box actionbar = new Box("vanilla_actionbar", centerX - 170, screenH - 72, 340, 18);
-        Box centerMessage = new Box("center_message", centerX - 180, Math.max(10, screenH - 92), 360, 18);
 
-        requireInside(List.of(riftHud, arsenalHud), screen);
-        requireNoOverlap(List.of(riftHud, arsenalHud, hotbar, leftVitals, rightVitals, actionbar, centerMessage));
+        boxes.add(hotbar);
+        boxes.add(vitals);
+        boxes.add(actionbar);
+        requireInside(boxes, screen);
+        requireNoOverlap(boxes);
     }
 
     public static List<TextFit> currentTextFits(Font font, RiftRitualVisualState visual) {
@@ -139,14 +170,10 @@ public final class RiftHudLayoutValidation {
         return text.codePointCount(0, text.length()) * 6;
     }
 
-    private static Box riftHudBox(int screenW, int screenH) {
-        return new Box("rift_hud", RiftHudRenderer.hudX(screenW), RiftHudRenderer.hudY(screenW, screenH),
+    private static Box riftHudBox(int screenW, int screenH, int weaponCount, boolean geneticPresent) {
+        return new Box("rift_hud", RiftHudRenderer.hudX(screenW),
+                RiftHudRenderer.hudY(screenH, weaponCount, geneticPresent),
                 RiftHudRenderer.HUD_W, RiftHudRenderer.HUD_H);
-    }
-
-    private static int arsenalHudY(int screenW, int screenH) {
-        // 单一来源:改造 HUD 的锚点直接复用运行时公式。
-        return com.arsenalgraft.client.ArsenalHudRenderer.hudY(screenW, screenH);
     }
 
     private static Component threatText(RiftRitualVisualState visual) {

@@ -1,5 +1,6 @@
 package com.arsenalgraft.client.gui;
 
+import com.arsenalgraft.client.hud.HudSkin;
 import net.minecraft.client.gui.GuiGraphics;
 
 /**
@@ -73,7 +74,7 @@ public final class ArsenalScreenStyle {
     // ── 布局常量 ────────────────────────────────────────────────────────────
     public static final int PADDING     = 8;
     public static final int ROW_H       = 14;
-    public static final int TAB_H       = 16;
+    public static final int TAB_H       = 18;
     public static final int BUTTON_H    = 16;
 
     // ── 基础线条 ────────────────────────────────────────────────────────────
@@ -100,12 +101,15 @@ public final class ArsenalScreenStyle {
 
     // ── 面板 ────────────────────────────────────────────────────────────────
 
-    /** 标准主面板：扁平底 + 1px 外边框 + 顶部一道淡青细线（唯一的“主题色”点缀）。 */
+    /** 标准主面板：装甲板底图 + 大窗口投影/铜色顶线。 */
     public static void drawPanel(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, BG_PANEL);
-        border1px(g, x, y, w, h, LINE);
-        // 顶部 1px 淡青强调线
-        g.fill(x + 1, y + 1, x + w - 1, y + 2, ACCENT_DIM);
+        if (w >= 120 && h >= 80) {
+            g.fill(x + 3, y + 4, x + w + 3, y + h + 4, 0x55000000);
+        }
+        HudSkin.panel(g, x, y, w, h);
+        if (w >= 120 && h >= 80) {
+            g.fill(x + 7, y + 3, x + w - 7, y + 4, 0x667A5232);
+        }
     }
 
     /** 魔法侧主面板：暗紫底、金青双线和克制符文边角。 */
@@ -117,10 +121,9 @@ public final class ArsenalScreenStyle {
         drawCornerGlyphs(g, x, y, w, h, MAGIC_GOLD);
     }
 
-    /** 内容子区域底色 + 细边框（用于列表框、详情框等）。 */
+    /** 内容子区域：内凹框贴图；缺贴图时回落到深底 + 细边框。 */
     public static void drawInset(GuiGraphics g, int x, int y, int w, int h) {
-        g.fill(x, y, x + w, y + h, BG_CONTENT);
-        border1px(g, x, y, w, h, LINE);
+        HudSkin.inset(g, x, y, w, h);
     }
 
     public static void drawMagicInset(GuiGraphics g, int x, int y, int w, int h) {
@@ -212,15 +215,10 @@ public final class ArsenalScreenStyle {
 
     // ── 按钮 ────────────────────────────────────────────────────────────────
 
-    /** 自绘按钮底图（文字由调用方绘制）。 */
+    /** 自绘按钮底图（文字由调用方绘制）；贴图负责边框与受光，左侧 2px 竖条保留功能色。 */
     public static void drawButton(GuiGraphics g, int x, int y, int w, int h,
                                   boolean hovered, boolean active, int accent) {
-        int bg = !active ? 0x80101619
-                : hovered ? 0xFF1C2A30
-                          : 0xFF161F24;
-        g.fill(x, y, x + w, y + h, bg);
-        border1px(g, x, y, w, h, !active ? LINE : hovered ? accent : LINE_SOFT);
-        // 启用时左侧 2px 功能色竖条
+        HudSkin.button(g, x, y, w, h, hovered, active, 1.0F);
         if (active) {
             g.fill(x, y, x + 2, y + h, accent);
         }
@@ -228,16 +226,16 @@ public final class ArsenalScreenStyle {
 
     // ── 标签栏 ──────────────────────────────────────────────────────────────
 
-    /** 绘制单个标签格底图（文字由调用方绘制）。选中时底色提亮 + 底部淡青指示条。 */
+    /** 单页签：选中用实心板 + 铜色下划线；未选中只留一条暗底分隔，不再画整排亮框。 */
     public static void drawTab(GuiGraphics g, int x, int y, int w, int h,
                                boolean selected, boolean hovered) {
-        int bg = selected ? BG_PANEL
-                : hovered ? 0xFF141D22
-                          : 0xFF0F1519;
-        g.fill(x, y, x + w, y + h, bg);
         if (selected) {
-            // 底部 2px 淡青指示条
-            g.fill(x, y + h - 2, x + w, y + h, ACCENT);
+            g.fill(x, y, x + w, y + h, SURFACE);
+            g.fill(x, y, x + w, y + 1, 0xFF3A474E);
+            g.fill(x + 6, y + h - 2, x + w - 6, y + h, 0xFFB07A46);
+        } else if (hovered) {
+            g.fill(x, y, x + w, y + h, 0xFF141C21);
+            hLine(g, x, y + h - 1, w, LINE_SOFT);
         } else {
             hLine(g, x, y + h - 1, w, LINE);
         }

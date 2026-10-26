@@ -3,6 +3,7 @@ package com.arsenalgraft.rift.conquest;
 import com.arsenalgraft.ArsenalGraft;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -20,8 +21,28 @@ public final class ConquestEvents {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void nativeTeleport(EntityTeleportEvent.EnderEntity event) {
-        // 原版受伤瞬移不属于 Goal，会把末影人送到巨构下方并使当前波无法结束。
-        if (event.getEntity().getTags().contains(ConquestBattle.ENTITY_TAG)) event.setCanceled(true);
+        if (!event.getEntity().getTags().contains(ConquestBattle.ENTITY_TAG)) return;
+        ConquestBattle battle = ConquestRuntime.battleForUnit(event.getEntity().getUUID());
+        if (battle == null && event.getEntity().getPersistentData().hasUUID("ConquestBattle")) {
+            battle = ConquestRuntime.battleById(event.getEntity().getPersistentData().getUUID("ConquestBattle"));
+        }
+        if (battle != null && battle.core().layout().challengeBounds().contains(event.getTarget())) return;
+        event.setCanceled(true);
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void battleDamage(LivingIncomingDamageEvent event) {
+        if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer player)) return;
+        Entity source = event.getSource().getEntity();
+        if (source == null) return;
+        ConquestBattle battle = ConquestRuntime.battleForUnit(source.getUUID());
+        if (battle == null) {
+            java.util.UUID owner = ConquestPvP.attacker(source);
+            battle = owner == null ? null : ConquestRuntime.battleForUnit(owner);
+        }
+        if (battle == null || player.serverLevel() != battle.level() || !battle.party().contains(player.getUUID())
+                || battle.heavyHit(player)) return;
+        event.setAmount(battle.budget().rawHit(false, battle.difficulty()));
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

@@ -162,38 +162,49 @@ public final class ModificationDetailCard {
         }
     }
 
-    /** 材料行:芯片 + 各项需求横排,每项按够不够单独上色。 */
+    /** 材料行:芯片 + 各项需求横排；一行放不下时换到第二行，不再把名字裁成省略号。 */
     private static void drawCostLine(GuiGraphics g, Font font, int x, int y, int w,
                                      TemplateSummary summary, boolean creative,
                                      ToLongFunction<GraftTier> chipCount,
                                      ToLongFunction<ResourceLocation> itemCount) {
         GraftTier required = GraftTier.requiredFor(summary.id(), summary.bodyProfile().stage(), 1);
-        int cursor = drawCostSegment(g, font, x, y, x + w,
+        List<CostSegment> segments = new ArrayList<>();
+        segments.add(new CostSegment(
                 Component.translatable(required.translationKey()).getString(),
-                chipCount.applyAsLong(required), summary.chipCost(), creative);
+                chipCount.applyAsLong(required), summary.chipCost(), creative));
         for (TemplateRequirement requirement : summary.requirements()) {
-            cursor = drawCostSegment(g, font, cursor, y, x + w,
-                    itemName(requirement.itemId()),
-                    itemCount.applyAsLong(requirement.itemId()), requirement.count(), creative);
+            segments.add(new CostSegment(itemName(requirement.itemId()),
+                    itemCount.applyAsLong(requirement.itemId()), requirement.count(), creative));
+        }
+
+        int right = x + w;
+        int cursor = x;
+        int line = 0;
+        for (CostSegment segment : segments) {
+            String text = ClientTextUtil.trimToWidth(font, segment.name(), 72)
+                    + " " + segment.have() + "/" + segment.need();
+            int width = font.width(text) + 6;
+            if (cursor + width > right && line == 0) {
+                line = 1;
+                cursor = x;
+            }
+            if (cursor + width > right) {
+                break;
+            }
+            g.drawString(font, text, cursor, y + line * LINE_H,
+                    segment.creative() || segment.have() >= segment.need()
+                            ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
+            cursor += width;
         }
         if (!summary.hasRequiredMods()) {
             g.drawString(font, ClientTextUtil.trimToWidth(font,
                             Component.translatable("tooltip.arsenalgraft.requires_mods",
-                                    summary.missingRequiredMods()).getString(), x + w - cursor),
-                    cursor, y, ArsenalScreenStyle.DANGER, false);
+                                    summary.missingRequiredMods()).getString(), w),
+                    x, y + LINE_H, ArsenalScreenStyle.DANGER, false);
         }
     }
 
-    private static int drawCostSegment(GuiGraphics g, Font font, int x, int y, int right,
-                                       String name, long have, long need, boolean creative) {
-        String text = ClientTextUtil.trimToWidth(font, name, 52) + " " + have + "/" + need;
-        int width = font.width(text) + 6;
-        if (x + width > right) {
-            return x;
-        }
-        g.drawString(font, text, x, y,
-                creative || have >= need ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
-        return x + width;
+    private record CostSegment(String name, long have, long need, boolean creative) {
     }
 
     /** 右上角状态角标:一眼看出这件是"已启用/已停用/可装/槽位满/缺料"。 */

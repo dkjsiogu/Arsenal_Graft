@@ -7,6 +7,8 @@ import com.arsenalgraft.client.gui.panel.RiftPanel;
 import com.arsenalgraft.client.gui.panel.RiftPanelLayout;
 import com.arsenalgraft.client.gui.panel.WorkshopPanel;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
+import com.arsenalgraft.client.hud.HudSkin;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -145,15 +147,24 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         // 引导侧栏:贴在主窗口右外侧、与终端同层。原本走原版 toast(右上角、盖在界面之上),
         // 会压住面板文字;各占各的矩形之后结构上不可能重叠。
         GuidanceSidebar.render(g, leftPos, rightEdge(), topPos, RiftPanelLayout.TERMINAL_H, width);
-        g.drawString(font, screenTitle, leftPos + 12, topPos + 6,
-                ArsenalScreenStyle.TEXT, false);
+
+        // 标题栏：移植核心图标 + 粗体标题 + 右上关闭 ×；下方一条细分隔线。
+        int titleY = topPos + 5;
+        HudSkin.icon(g, HudSkin.ICON_GRAFT, leftPos + 12, titleY, 16);
+        g.drawString(font, screenTitle.copy().withStyle(ChatFormatting.BOLD),
+                leftPos + 32, titleY + 4, ArsenalScreenStyle.TEXT, false);
+        boolean closeHovered = mouseX >= rightEdge() - 24 && mouseX < rightEdge() - 10
+                && mouseY >= titleY && mouseY < titleY + 16;
+        g.drawString(font, "×", rightEdge() - 22, titleY + 4,
+                closeHovered ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.DANGER, false);
+        g.fill(leftPos + 12, topPos + 22, rightEdge() - 12, topPos + 23, ArsenalScreenStyle.LINE);
 
         // 标签栏
         renderTabs(g, mouseX, mouseY);
 
         // 底部分隔线
         ArsenalScreenStyle.drawSeparator(g, leftPos + RiftPanelLayout.TERMINAL_INSET,
-                footerY - 4, RiftPanelLayout.contentW());
+                footerY - 6, RiftPanelLayout.contentW());
 
         // 当前面板
         if (activePanel != null) {
@@ -174,12 +185,30 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
             int color = selected ? ArsenalScreenStyle.TEXT
                     : hovered ? ArsenalScreenStyle.TEXT_DIM
                               : ArsenalScreenStyle.TEXT_FAINT;
-            g.drawCenteredString(font, Component.translatable(tab.key), tx + tabW / 2, tabBarY + 4, color);
+            Component label = Component.translatable(tab.key);
+            int total = 8 + 3 + font.width(label);
+            int start = tx + Math.max(4, (tabW - total) / 2);
+            HudSkin.icon(g, tabIcon(tab), start, tabBarY + 5, 8, selected ? 1.0F : 0.72F);
+            g.drawString(font, label, start + 11, tabBarY + 4, color, false);
         }
+    }
+
+    private static net.minecraft.resources.ResourceLocation tabIcon(Tab tab) {
+        return switch (tab) {
+            case OVERVIEW -> HudSkin.ICON_CHIP;
+            case WORKSHOP -> HudSkin.ICON_GRAFT;
+            case HOSTS -> HudSkin.ICON_GENE;
+            case RIFT -> HudSkin.ICON_RIFT;
+        };
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && mouseX >= rightEdge() - 24 && mouseX < rightEdge() - 10
+                && mouseY >= topPos + 5 && mouseY < topPos + 21) {
+            onClose();
+            return true;
+        }
         // 标签点击
         if (button == 0 && mouseY >= tabBarY && mouseY < tabBarY + TAB_H) {
             for (int i = 0; i < visibleTabs.size(); i++) {

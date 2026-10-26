@@ -91,10 +91,6 @@ public final class ConquestBattleAutoShot {
                     if (core.status() == CoreRecord.Status.BLOCKED) return core.problem();
                     if (!core.ready()) return "WAIT";
                     layout = core.layout();
-                    if (dimension().equals("the_end") && !teleportChecked) {
-                        verifyEnderTeleport(player);
-                        teleportChecked = true;
-                    }
                     player.teleportTo(player.serverLevel(), layout.arrival(0).x, layout.arrival(0).y, layout.arrival(0).z, 180, 0);
                     player.setGameMode(GameType.SURVIVAL);
                     player.setHealth(player.getMaxHealth());
@@ -147,7 +143,7 @@ public final class ConquestBattleAutoShot {
         return Math.max(stage, switch (dimension()) { case "the_nether" -> 3; case "the_end" -> 4; default -> 1; });
     }
 
-    /** 经原版瞬移方法与真实事件总线回归，普通末影人与镇守单位使用同一有效落点。 */
+    /** 经原版瞬移方法与真实事件总线回归，镇守末影人只在挑战边界内保留瞬移。 */
     private static void verifyEnderTeleport(ServerPlayer player) {
         var mob = net.minecraft.world.entity.EntityType.ENDERMAN.create(player.serverLevel());
         Vec3 from = layout.arrival(1);
@@ -159,11 +155,19 @@ public final class ConquestBattleAutoShot {
             teleport.setAccessible(true);
             AutoShotSupport.check(PREFIX, "ordinary_ender_teleport",
                     (boolean) teleport.invoke(mob, to.x, to.y, to.z), "普通末影人仍能通过原版方法瞬移");
-            Vec3 before = mob.position();
             mob.addTag(ConquestBattle.ENTITY_TAG);
-            AutoShotSupport.check(PREFIX, "conquest_ender_stays_on_front",
-                    !(boolean) teleport.invoke(mob, from.x, from.y, from.z) && mob.position().equals(before),
-                    "镇守标记阻止同一有效落点的随机瞬移，位置保持");
+            mob.getPersistentData().putUUID("ConquestBattle", battle.id());
+            mob.moveTo(from.x, from.y, from.z, 0, 0);
+            AutoShotSupport.check(PREFIX, "conquest_ender_teleports_inside",
+                    (boolean) teleport.invoke(mob, to.x, to.y, to.z),
+                    "镇守末影人在挑战边界内仍可瞬移");
+            mob.moveTo(from.x, from.y, from.z, 0, 0);
+            Vec3 outside = Vec3.atCenterOf(layout.center()).add(1000, 0, 0);
+            Vec3 before = mob.position();
+            AutoShotSupport.check(PREFIX, "conquest_ender_blocked_outside",
+                    !(boolean) teleport.invoke(mob, outside.x, outside.y, outside.z) && mob.position().equals(before),
+                    "越出挑战边界的瞬移被拦截，位置保持");
+            mob.getPersistentData().remove("ConquestBattle");
             mob.removeTag(ConquestBattle.ENTITY_TAG);
             AutoShotSupport.check(PREFIX, "ordinary_ender_restored",
                     (boolean) teleport.invoke(mob, from.x, from.y, from.z), "移除镇守标记后原版瞬移恢复");
@@ -207,6 +211,10 @@ public final class ConquestBattleAutoShot {
     }
 
     private static String observe(ServerPlayer player) {
+        if (dimension().equals("the_end") && !teleportChecked) {
+            verifyEnderTeleport(player);
+            teleportChecked = true;
+        }
         front = battle.fronts()[0]; prelude = battle.prelude();
         maxUnits = Math.max(maxUnits, battle.unitIds().size());
         lowestHealth = Math.min(lowestHealth, player.getHealth() / player.getMaxHealth());

@@ -1,7 +1,9 @@
 package com.arsenalgraft.client;
 
 import com.arsenalgraft.ArsenalGraft;
-import net.minecraft.util.Mth;
+import com.arsenalgraft.client.hud.HudLayout;
+import com.arsenalgraft.client.hud.VitalsHud;
+import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -10,60 +12,132 @@ import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.GuiLayerManager;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
-/** 仅为尚未被其他模组接管的原版生命层提供显示压缩，以及心形上方那行真实数值的文本合成。 */
+/**
+ * 原版生命/护甲层的“接管判断”。
+ *
+ * <p>自绘生命条只在**原版层仍由 {@link GuiLayerManager} 直接持有**时启用：如果别的模组
+ * 替换、包装或注入了生命渲染，这里一律让位，避免把第三方的血条/伤害数字盖掉。
+ * 护甲层只有在生命层被我们接管且自身仍是原版层时才取消，护甲读数改画进生命条右端。</p>
+ *
+ * <p>事件顺序固定为 生命 → 护甲 → 饥饿，因此“本帧是否已接管”用一个整帧标记串起来，
+ * 而不是每个 Post 都清零——后者会让护甲层永远看不到生命层的决定。</p>
+ */
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
 public final class VanillaHealthCompression {
-    private static boolean vanillaHealthLayer;
 
-    private VanillaHealthCompression() {}
+    private static boolean healthLayerOwned;
+    private static boolean armorVanilla = true;
+    private static boolean foodVanilla = true;
+    private static boolean customVitals;
+    private static boolean armorCanceled;
+    private static boolean foodCanceled;
+    private static boolean foreignHealthRenderer;
 
-    /** 尊重取消事件以及 replaceLayer / wrapLayer 的所有权，不替换或取消任何层。 */
+    private VanillaHealthCompression() {
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void beforeLayer(RenderGuiLayerEvent.Pre event) {
-        vanillaHealthLayer = !event.isCanceled() && event.getName().equals(VanillaGuiLayers.PLAYER_HEALTH)
-                && event.getLayer().getClass().getNestHost() == GuiLayerManager.class;
+        boolean vanilla = event.getLayer().getClass().getNestHost() == GuiLayerManager.class;
+        if (event.getName().equals(VanillaGuiLayers.PLAYER_HEALTH)) {
+            boolean owned = !event.isCanceled() && vanilla && !foreignHealthRenderer;
+            healthLayerOwned = owned;
+            customVitals = owned;
+            if (owned && canHurtPlayer()) {
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.player != null) {
+                    // 直接接管整层：自绘血条后取消原层，连吸收心也不会再画一次。
+                    mc.gui.leftHeight += HudLayout.VITALS_ROW_HEIGHT;
+                    VitalsHud.render(event.getGuiGraphics(), mc.player);
+                    event.setCanceled(true);
+                }
+            }
+            return;
+        }
+        if (event.getName().equals(VanillaGuiLayers.ARMOR_LEVEL)) {
+            armorVanilla = vanilla;
+            if (customVitals && vanilla && !event.isCanceled() && canHurtPlayer()) {
+                event.setCanceled(true);
+                armorCanceled = true;
+            }
+            return;
+        }
+        if (event.getName().equals(VanillaGuiLayers.FOOD_LEVEL)) {
+            foodVanilla = vanilla;
+            if (customVitals && vanilla && !event.isCanceled() && canHurtPlayer()) {
+                event.setCanceled(true);
+                foodCanceled = true;
+                Minecraft mc = Minecraft.getInstance();
+                if (mc != null) {
+                    // 原版食物层会让 rightHeight +10；我们接管后手动让位，气泡/坐骑血条仍在饥饿行上方。
+                    mc.gui.rightHeight += 10;
+                }
+            }
+        }
     }
 
     @SubscribeEvent
     public static void afterLayer(RenderGuiLayerEvent.Post event) {
-        vanillaHealthLayer = false;
+        if (event.getName().equals(VanillaGuiLayers.PLAYER_HEALTH)) {
+            healthLayerOwned = false;
+        } else if (event.getName().equals(VanillaGuiLayers.ARMOR_LEVEL)) {
+            armorCanceled = false;
+        } else if (event.getName().equals(VanillaGuiLayers.FOOD_LEVEL)) {
+            foodCanceled = false;
+            customVitals = false;
+        }
     }
 
+    /** 生命层归我们绘制（原版红心不再出现）。 */
     public static boolean ownsLayer() {
-        return vanillaHealthLayer;
+        return healthLayerOwned;
     }
 
-    /** 只折算绘制参数；不修改玩家属性、生命值、吸收量或原版受伤闪烁状态。 */
-    public static Display display(float maximum, float health, int previous, int absorption) {
-        float visibleMaximum = Math.min(20.0F, maximum);
-        float ratio = visibleMaximum / maximum;
-        int visibleAbsorption = Math.min(20, Mth.ceil(absorption * ratio));
-        return new Display(visibleMaximum, scaledHealth(health, maximum), scaledHealth(previous, maximum),
-                visibleAbsorption, maximum > 20.0F || absorption > 20);
+    /** 第三方血条 Mixin 存在时由兼容插件调用，整套自绘让位。 */
+    public static void disableCustomVitals() {
+        foreignHealthRenderer = true;
+        customVitals = false;
+        healthLayerOwned = false;
     }
 
-    /** 压缩后心形上方的真实数值文本（不带本地化标签，标签由客户端渲染层补）。 */
-    public static String healthValue(float health, float maximum, int absorption) {
-        return Mth.ceil(health) + "/" + Mth.ceil(maximum) + (absorption > 0 ? " +" + absorption : "");
+    /** 兼容插件是否检测到第三方血条渲染。 */
+    public static boolean hasForeignHealthRenderer() {
+        return foreignHealthRenderer;
     }
 
-    private static int scaledHealth(float health, float maximum) {
-        int visibleMaximum = Mth.ceil(Math.min(20.0F, maximum));
-        if (health <= 0) return 0;
-        if (health >= maximum) return visibleMaximum;
-        // 高血量的少量失血也保留半心缺口，避免 139/140 被折算成满血。
-        int upper = maximum > 20.0F ? visibleMaximum - 1 : visibleMaximum;
-        return Mth.clamp(Mth.ceil(health * Math.min(1.0F, 20.0F / maximum)), 1, upper);
+    /** 单元测试之间重置单帧/兼容状态，避免静态标记串场。 */
+    public static void resetForTest() {
+        healthLayerOwned = false;
+        armorVanilla = true;
+        customVitals = false;
+        armorCanceled = false;
+        foodVanilla = true;
+        foodCanceled = false;
+        foreignHealthRenderer = false;
     }
 
-    public record Display(float maximum, int health, int previous, int absorption, boolean compressed) {
-        public int rows() {
-            return Mth.ceil((Mth.ceil(maximum / 2.0F) + Mth.ceil(absorption / 2.0F)) / 10.0F);
-        }
+    /** 护甲读数是否已经收进生命条；若第三方接管了护甲层则保持 false，避免重复显示。 */
+    public static boolean showsArmorInVitals() {
+        return armorVanilla;
+    }
 
-        /** 心形行加一行真实数值，为随后的护甲层预留正确高度。 */
-        public int reservedHeight() {
-            return (rows() + 1) * 10;
-        }
+    /** 饥饿读数是否已经收进生命条；第三方接管食物层时保持 false。 */
+    public static boolean showsHungerInVitals() {
+        return foodVanilla;
+    }
+
+    /** 本帧护甲层是否真的被取消（验证/测试用）。 */
+    public static boolean armorCanceledThisFrame() {
+        return armorCanceled;
+    }
+
+    /** 本帧食物层是否真的被取消（验证/测试用）。 */
+    public static boolean foodCanceledThisFrame() {
+        return foodCanceled;
+    }
+
+    private static boolean canHurtPlayer() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc != null && mc.player != null && mc.gameMode != null && mc.gameMode.canHurtPlayer();
     }
 }

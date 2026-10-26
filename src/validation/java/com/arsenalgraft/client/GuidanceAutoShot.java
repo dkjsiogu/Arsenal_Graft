@@ -8,6 +8,7 @@ import com.arsenalgraft.client.gui.GuidanceSidebar;
 import com.arsenalgraft.client.gui.panel.RiftPanelLayout;
 import com.arsenalgraft.client.guidance.ArsenalGuidanceToast;
 import com.arsenalgraft.client.guidance.GuidedObjectives;
+import com.arsenalgraft.integration.spell.IronsManaBarCompat;
 import com.arsenalgraft.network.ModificationActionPacket;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -116,6 +117,9 @@ public final class GuidanceAutoShot {
                     AutoShotSupport.check(PREFIX, "opening_toast_queued",
                             mc.getToasts().getToast(ArsenalGuidanceToast.class, Toast.NO_TOKEN) != null,
                             "开局第一个目标以 toast 推给玩家，而不是等他做完才弹：" + GuidedObjectives.currentTitle());
+                    AutoShotSupport.check(PREFIX, "mana_bar_clears_vitals",
+                            !IronsManaBarCompat.overlapsVitals(),
+                            "Iron's 法力条不再压住自绘饥饿段（已让位=" + IronsManaBarCompat.relocated() + "）");
                     Component opening = Component.translatable("toast.arsenalgraft.opening.body");
                     int innerW = ArsenalGuidanceToast.WIDTH - ArsenalGuidanceToast.PADDING * 2;
                     int bodyLines = mc.font.split(opening, innerW).size();

@@ -30,11 +30,14 @@ public final class ClientBootstrap {
             public void onResourceManagerReload(net.minecraft.server.packs.resources.ResourceManager resourceManager) {
                 // 语言文件重载(含玩家在设置里切换语言)后重建本地化显示,不必等重连。
                 ClientModificationCatalog.invalidateLocalization();
+                // HUD 贴图存在性缓存也要跟着资源包一起失效，否则换包后仍按旧图绘制。
+                com.arsenalgraft.client.hud.HudSkin.invalidate();
             }
         });
     }
 
     private static void clientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(com.arsenalgraft.integration.spell.IronsManaBarCompat::relocateForVitalsHud);
         ArsenalGraft.LOGGER.info("Arsenal Graft client setup complete");
     }
 

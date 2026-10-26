@@ -2,6 +2,7 @@ package com.arsenalgraft.client;
 
 import com.arsenalgraft.support.McBootstrap;
 import com.arsenalgraft.client.compat.HealthMixinCompatibility;
+import com.arsenalgraft.client.hud.HudLayout;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.GuiLayerManager;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
@@ -12,6 +13,7 @@ import org.objectweb.asm.tree.InsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -25,6 +27,11 @@ class ArsenalHudRendererTest {
     @BeforeAll
     static void boot() {
         McBootstrap.ensureBootstrap();
+    }
+
+    @BeforeEach
+    void resetLayerState() {
+        VanillaHealthCompression.resetForTest();
     }
 
     @Test
@@ -49,58 +56,66 @@ class ArsenalHudRendererTest {
         assertEquals(ArsenalHudRenderer.HUD_W - 12, ArsenalHudRenderer.hudTextWidth(false));
         assertEquals(ArsenalHudRenderer.HUD_W - 30, ArsenalHudRenderer.hudTextWidth(true));
         assertTrue(ArsenalHudRenderer.hudTextWidth(true) > 0);
-        assertTrue(ArsenalHudRenderer.hudTextWidth(false) >= 120, "英文长行需要足够文本预算");
-        assertTrue(ArsenalHudRenderer.hudTextWidth(true) >= 100, "预留书本图标后仍要放得下英文长行");
+        assertTrue(ArsenalHudRenderer.hudTextWidth(false) >= 110, "英文长行需要足够文本预算");
+        assertTrue(ArsenalHudRenderer.hudTextWidth(true) >= 90, "预留图标后仍要放得下英文行");
     }
 
     @Test
     void energiesHaveSeparateRowsAndLargeValuesStayCompact() {
-        assertTrue(ArsenalHudRenderer.ARCANE_ROW_Y + 9 < ArsenalHudRenderer.AETHER_ROW_Y);
-        assertTrue(ArsenalHudRenderer.AETHER_ROW_Y + 9 < ArsenalHudRenderer.SPELL_ROW_Y);
-        assertTrue(ArsenalHudRenderer.SPELL_ROW_Y + 12 < ArsenalHudRenderer.HUD_H);
+        assertTrue(ArsenalHudRenderer.ARCANE_ROW_Y + 8 <= ArsenalHudRenderer.AETHER_ROW_Y);
+        assertTrue(ArsenalHudRenderer.AETHER_ROW_Y + 9 <= ArsenalHudRenderer.HUD_H);
+        assertTrue(ArsenalHudRenderer.SPELL_ROW_Y < ArsenalHudRenderer.ICON_ROW_Y);
         assertEquals("100", ArsenalHudRenderer.compactEnergy(100));
         assertEquals("1.0k", ArsenalHudRenderer.compactEnergy(1000));
         assertEquals("1.0m", ArsenalHudRenderer.compactEnergy(1_000_000));
     }
 
     @Test
-    void ordinaryHealthKeepsVanillaValues() {
-        var display = VanillaHealthCompression.display(20, 13, 18, 4);
-        assertFalse(display.compressed());
-        assertEquals(20, display.maximum());
-        assertEquals(13, display.health());
-        assertEquals(18, display.previous());
-        assertEquals(4, display.absorption());
+    void customVitalsSitOnTheHotbarRowAndLeaveArmorOneRowAbove() {
+        assertEquals(198, HudLayout.VITALS_W);
+        assertEquals(84, HudLayout.HEALTH_W);
+        assertEquals(84, HudLayout.HUNGER_W);
+        assertEquals(18, HudLayout.ARMOR_W);
+        assertEquals(221, HudLayout.vitalsX(640));
+        assertEquals(226, HudLayout.healthX(640));
+        assertEquals(311, HudLayout.hungerX(640));
+        assertEquals(396, HudLayout.armorX(640));
+        assertEquals(HudLayout.vitalsX(640) + HudLayout.VITALS_W,
+                HudLayout.armorX(640) + HudLayout.ARMOR_W + 5);
+        assertEquals(307, HudLayout.vitalsY(360));
+        // 板底 = H-31，原版经验条顶 = H-29：留 2px。
+        assertEquals(2, (360 - 29) - (HudLayout.vitalsY(360) + HudLayout.VITALS_H));
+        assertEquals(14, HudLayout.VITALS_ROW_HEIGHT);
+        assertTrue(HudLayout.VITALS_H > 0);
     }
 
     @Test
-    void highHealthUsesOneRowWithoutHidingSmallInjuriesOrDeath() {
-        var full = VanillaHealthCompression.display(140, 140, 140, 0);
-        assertTrue(full.compressed());
-        assertEquals(20, full.health());
-        assertEquals(1, full.rows());
-        assertEquals(20, full.reservedHeight());
-        assertEquals(10, VanillaHealthCompression.display(140, 70, 140, 0).health());
-        assertEquals(19, VanillaHealthCompression.display(140, 139.99F, 140, 0).health());
-        assertEquals("140/140", VanillaHealthCompression.healthValue(140, 140, 0));
-        assertEquals("70/140", VanillaHealthCompression.healthValue(70, 140, 0));
-        assertEquals(1, VanillaHealthCompression.display(140, 0.01F, 10, 0).health());
-        assertEquals(0, VanillaHealthCompression.display(140, 0, 10, 0).health());
-        assertEquals(0, VanillaHealthCompression.display(140, -1, 10, 0).health());
+    void leftPanelStaysAtTheBottomInsteadOfJumpingToMidScreen() {
+        assertEquals(308, ArsenalHudRenderer.hudY(640, 360));
+        assertEquals(224, ArsenalHudRenderer.hudY(480, 276));
+        assertEquals(ArsenalHudRenderer.hudY(480, 276), ArsenalHudRenderer.hudY(640, 276));
+        assertEquals(144, ArsenalHudRenderer.hudWidth(640));
+        assertTrue(ArsenalHudRenderer.hudWidth(426) < 128, "窄屏应缩宽度而不是上移");
+        assertFalse(HudLayout.leftVisible(320));
+        assertFalse(HudLayout.overlapsVitals(640, 360));
+        assertFalse(HudLayout.overlapsVitals(426, 240));
     }
 
     @Test
-    void absorptionIsVisibleButNeverExpandsBeyondOneExtraRow() {
-        var small = VanillaHealthCompression.display(140, 70, 140, 1);
-        assertEquals(1, small.absorption());
-        assertEquals("70/140 +1", VanillaHealthCompression.healthValue(70, 140, 1));
-        assertEquals(2, small.rows());
-        assertEquals(30, small.reservedHeight());
-        var huge = VanillaHealthCompression.display(1024, 512, 1024, 100_000);
-        assertEquals(10, huge.health());
-        assertEquals(20, huge.absorption());
-        assertEquals(2, huge.rows());
-        assertTrue(VanillaHealthCompression.display(20, 20, 20, 100).compressed());
+    void rightRailStacksWeaponsThenGeneticsThenRiftWithoutOverlap() {
+        int h = 360;
+        int right = HudLayout.rightX(640);
+        int bottom = HudLayout.railBottom(h);
+        int w0 = HudLayout.railSlotY(h, 0, 44);
+        int w1 = HudLayout.railSlotY(h, 1, 44);
+        int gene = HudLayout.geneticY(h, 2);
+        int rift = HudLayout.riftY(h, 2, true);
+        assertEquals(bottom, w0 + 44);
+        assertTrue(w1 + 44 < w0);
+        assertTrue(gene + 44 < w1);
+        assertTrue(rift + 68 < gene);
+        assertEquals(right, HudLayout.rightX(640));
+        assertTrue(right + HudLayout.RIGHT_W <= 640);
     }
 
     @Test

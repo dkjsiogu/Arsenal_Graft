@@ -2,15 +2,15 @@ package com.arsenalgraft.client.gui.panel;
 
 /** Shared rift terminal button geometry used by rendering and validation. */
 public final class RiftPanelLayout {
-    public static final int TERMINAL_W = 360;
-    public static final int TERMINAL_H = 230;
-    public static final int TERMINAL_INSET = 8;
+    public static final int TERMINAL_W = 420;
+    public static final int TERMINAL_H = 260;
+    public static final int TERMINAL_INSET = 12;
     public static final int TAB_COUNT = 5;
-    public static final int TAB_BAR_Y_OFFSET = 18;
-    public static final int CONTENT_TOP_GAP = 4;
-    public static final int CONTENT_FOOTER_GAP = 4;
-    public static final int FOOTER_BOTTOM_OFFSET = 22;
-    public static final int STATUS_COLUMN_W = 150;
+    public static final int TAB_BAR_Y_OFFSET = 24;
+    public static final int CONTENT_TOP_GAP = 6;
+    public static final int CONTENT_FOOTER_GAP = 6;
+    public static final int FOOTER_BOTTOM_OFFSET = 26;
+    public static final int STATUS_COLUMN_W = 168;
     public static final int RIGHT_COLUMN_GAP = 16;
     public static final int RIGHT_COLUMN_TRAILING = 8;
     public static final int BUTTON_W = 38;
@@ -20,7 +20,7 @@ public final class RiftPanelLayout {
     public static final int STABILIZE_RIGHT_OFFSET = 182;
     public static final int MAINTAIN_RIGHT_OFFSET = 140;
     public static final int RETURN_RIGHT_OFFSET = 98;
-    public static final int CLOSE_RIGHT_OFFSET = 58;
+    public static final int CLOSE_RIGHT_OFFSET = 62;
     public static final int CLOSE_W = 50;
     public static final int ACTION_ROW_Y_OFFSET = 20;
     public static final int HOST_CARD_Y_OFFSET = 74;

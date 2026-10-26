@@ -2,7 +2,6 @@ package com.arsenalgraft.rift.conquest;
 
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -15,7 +14,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -39,6 +37,8 @@ public final class ConquestBattle {
     private final Set<ChunkPos> tickets = new LinkedHashSet<>();
     private final ConquestCombat.Budget budget;
     private final ConquestDimensions.Profile profile;
+    private final Map<UUID, Integer> heavyHits = new HashMap<>();
+    private List<EntityType<?>> enemyTypes;
     private int elapsed;
     private int wave;
     private int spawned;
@@ -74,6 +74,16 @@ public final class ConquestBattle {
     public ConquestCombat.Budget budget() { return budget; }
     public double difficulty() { return profile == null ? 1 : profile.difficulty(); }
     public Set<UUID> unitIds() { return Set.copyOf(units.keySet()); }
+    public boolean heavyHit(ServerPlayer player) { return heavyHits.getOrDefault(player.getUUID(), 0) > 0; }
+
+    public void hitPlayer(ServerPlayer player, Mob source, boolean heavy) {
+        if (heavy) heavyHits.merge(player.getUUID(), 1, Integer::sum);
+        try {
+            player.hurt(source.damageSources().mobAttack(source), budget.rawHit(heavy, difficulty()));
+        } finally {
+            if (heavy) heavyHits.computeIfPresent(player.getUUID(), (id, count) -> count > 1 ? count - 1 : null);
+        }
+    }
 
     public List<ServerPlayer> participants() {
         return party.stream().filter(id -> !withdrawn.contains(id)).map(level.getServer().getPlayerList()::getPlayer)
@@ -89,6 +99,7 @@ public final class ConquestBattle {
     public void tick() {
         if (done) return;
         elapsed++;
+        pruneDeadUnits();
         for (UUID id : party) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
             boolean inside = player != null && player.isAlive() && player.serverLevel() == level
@@ -156,7 +167,7 @@ public final class ConquestBattle {
         int[] fronts = fronts();
         int front = fronts[spawned % fronts.length];
         BlockPos node = core.layout().node(front);
-        List<EntityType<?>> pool = nativePool();
+        List<EntityType<?>> pool = enemyPool();
         EntityType<?> type = pool.isEmpty() ? ArsenalEntityTypes.MECHANICAL_AUTOMATON.get()
                 : pool.get((spawned + wave) % pool.size());
         Entity entity = type.create(level);
@@ -186,26 +197,30 @@ public final class ConquestBattle {
         mob.setHealth((float) health);
         if (mob.getAttribute(Attributes.ARMOR) != null) mob.getAttribute(Attributes.ARMOR).setBaseValue(0);
         if (mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE) != null) mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1);
-        if (mob.getAttribute(Attributes.MOVEMENT_SPEED) != null) mob.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.22);
-        mob.goalSelector.removeAllGoals(goal -> true);
-        mob.targetSelector.removeAllGoals(goal -> true);
+        boolean boss = wave == 3;
         boolean elite = stage() >= 3 && spawned % 4 == 0;
-        mob.goalSelector.addGoal(0, new CoreAssaultGoal(mob, this, front, wave == 3, elite, stage() >= 2 && spawned % 3 == 1));
-        mob.setCustomName(Component.literal((wave == 3 ? "维度首领" : elite ? "反抗精英" : "维度反抗") + " · S" + stage()));
+        if (boss || elite) mob.goalSelector.addGoal(0, new CoreHeavyGoal(mob, this, front, boss, elite));
+        mob.goalSelector.addGoal(1, new CoreAssaultGoal(mob, this, front, boss, elite));
+        mob.setCustomName(Component.literal((boss ? "维度首领" : elite ? "反抗精英" : "维度反抗") + " · S" + stage()));
         mob.setCustomNameVisible(true);
         if (!level.addFreshEntity(mob)) return false;
         units.put(mob.getUUID(), mob);
         return true;
     }
 
-    private List<EntityType<?>> nativePool() {
-        List<EntityType<?>> candidates = profile == null ? List.of() : profile.enemies().stream()
-                .filter(BuiltInRegistries.ENTITY_TYPE::containsKey).map(BuiltInRegistries.ENTITY_TYPE::get).toList();
-        DimensionConquest dimension = ConquestSavedData.get(level.getServer()).dimension(core.dimension());
-        return candidates.stream().filter(type -> dimension.lossRecords().values().stream().noneMatch(record -> {
-            var entities = record.getList("Entities", net.minecraft.nbt.Tag.TAG_STRING);
-            return entities.stream().anyMatch(value -> value.getAsString().equals(BuiltInRegistries.ENTITY_TYPE.getKey(type).toString()));
-        })).toList();
+    private void pruneDeadUnits() {
+        var iterator = units.entrySet().iterator();
+        while (iterator.hasNext()) {
+            Mob unit = iterator.next().getValue();
+            if (unit.isAlive() && !unit.isRemoved()) continue;
+            iterator.remove();
+            resolved++;
+        }
+    }
+
+    private List<EntityType<?>> enemyPool() {
+        if (enemyTypes == null) enemyTypes = ConquestEnemyPool.forBattle(level, core.dimension(), profile);
+        return enemyTypes;
     }
 
     public void killed(UUID unit) {
