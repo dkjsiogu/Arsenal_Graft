@@ -17,6 +17,7 @@ Arsenal Graft 是一个 Minecraft NeoForge 模组，把机械、生物与奥术�
 | 战斗系统 | 已有可用基础：机械臂、多武器、被动改造、自动招架及法术联动。 |
 | 镇守系统 | 血肉、机械、魔法三种真实巨构，六档征服，48×48 至 144×144，占据 9 至 81 个区块。 |
 | AxiomCore 联动 | 已移除，不再作为开发方向或改造前置。 |
+| 自有维度 | 已封存：现有功能保留，暂不继续开发。见[项目方向](helloagents/modules/project-direction.md)。 |
 
 独立主动技能系统及 C/X 技能槽已移除。现行主线是“首件改造 → 首场镇守 → 产物回投改造 → 下一对抗目标”。每档赢一次即可持续扫荡；多人分享唯一产能，后期可献祭维度的一部分来强化持久改造实例。通用功能优先组合现有模组，缺口采用轻量整合。范围约定见 [项目方向](helloagents/modules/project-direction.md)。
 
@@ -84,7 +85,7 @@ printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/
 碎甲脉冲、惩戒矩阵;3 件铁魔法联动件:铁磁回响线圈(回声打击×2 / 充能+奥术)、
 急速执行器(急速×1.3 攻速 / ×1.2 伤害)、坚毅锚点(坚毅+12 甲 / 承伤×0.7)。
 全部数据规则,真实对战验证。
-玩家试玩报告见 [docs/whale-girl-affix-playtest.md](docs/whale-girl-affix-playtest.md)。
+玩家试玩报告见 [docs/history/whale-girl-affix-playtest.md](docs/history/whale-girl-affix-playtest.md)。
 
 ## 指数数值面
 
@@ -100,7 +101,7 @@ printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/
 
 ## 改造目录网页
 
-当前 141 件改造的贴图与效果展示页,本机 `http://127.0.0.1:8099/`;
+全部改造的贴图与效果展示页,本机 `http://127.0.0.1:8099/`;
 GitHub Pages 自动发布 `https://dkjsiogu.github.io/Arsenal_Graft/`(`.github/workflows/pages.yml`
 监听模板/贴图/语言文件变更自动重建)。
 见 [docs/mod-catalog-web.md](docs/mod-catalog-web.md)。
@@ -117,6 +118,10 @@ GitHub Pages 自动发布 `https://dkjsiogu.github.io/Arsenal_Graft/`(`.github/w
 ./gradlew runCombatSimulator --args="--evaluate mechanical_arm,combat_intelligence"  # DPS/合法性/协同激活
 ./gradlew runCombatSimulator --args="--duel 构筑A ;; 构筑B"  # 直接对战看胜率
 ```
+
+## 文档
+
+文档分类见 [docs/README.md](docs/README.md)。
 
 ## 运行环境
 
