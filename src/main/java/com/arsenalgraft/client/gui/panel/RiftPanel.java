@@ -86,9 +86,12 @@ public final class RiftPanel extends ArsenalPanel {
                     cy, health >= floor ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER);
         }
         if (state.getInt("OutputFloor") > 0) {
-            int floor = state.getInt("OutputFloor"), output = state.getInt("MeleeOutput");
-            cy = line(g, Component.translatable("gui.arsenalgraft.conquest.output_floor", state.getInt("NextStage"), floor, output),
-                    cy, output >= floor ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER);
+            int floor = state.getInt("OutputFloor"), output = state.getInt("OutputValue");
+            boolean measured = state.getBoolean("OutputMeasured");
+            String key = output < 0 ? "gui.arsenalgraft.conquest.output_unmeasured"
+                    : measured ? "gui.arsenalgraft.conquest.output_floor_measured" : "gui.arsenalgraft.conquest.output_floor";
+            cy = line(g, Component.translatable(key, state.getInt("NextStage"), floor, output), cy,
+                    output < 0 ? ArsenalScreenStyle.ACCENT : output >= floor ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER);
         }
         if (!core.isEmpty()) {
             var layout = CoreRecord.loadLayout(core.getCompound("Requested"));

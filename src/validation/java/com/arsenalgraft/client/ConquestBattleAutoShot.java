@@ -44,7 +44,7 @@ public final class ConquestBattleAutoShot {
             "overworld,the_nether,the_end").split(","));
     private static final boolean STANDALONE = Boolean.getBoolean("arsenalgraft.standaloneMods");
     private static final String EXPECT_OUTPUT_WARNING = System.getProperty("arsenalgraft.conquestBattleExpectOutputWarning", "");
-    private static final boolean WARNING_ONLY = Boolean.getBoolean("arsenalgraft.conquestBattleWarningOnly");
+    private static final String WARNING_ONLY = System.getProperty("arsenalgraft.conquestBattleWarningOnly", "");
     private static final int MIN_INTEGRITY = Integer.getInteger("arsenalgraft.conquestBattleMinIntegrity", 0);
     private static final int BUILD_STAGE = Integer.getInteger("arsenalgraft.conquestBattleBuildStage", 0);
     private static final JsonArray RESULTS = new JsonArray();
@@ -58,8 +58,8 @@ public final class ConquestBattleAutoShot {
     private static double damageTaken, damageDealt, lowestHealth = 1;
     private static int attacks, maxUnits, heavyHits, ordinaryHits;
     private static String lastUnits = "";
-    private static volatile boolean outputWarned, outputChecked;
-    private static volatile int meleeOutput, outputFloor;
+    private static volatile boolean outputWarned, outputUnmeasured, outputChecked;
+    private static volatile ConquestRuntime.OutputCheck output = new ConquestRuntime.OutputCheck(0, 0, false);
     private static volatile String outputParts = "";
     private static int lastIntegrity = 100;
     private static final StringBuilder integrityLog = new StringBuilder();
@@ -111,7 +111,7 @@ public final class ConquestBattleAutoShot {
                     return null;
                 });
                 case 2 -> {
-                    outputWarned = outputChecked = false;
+                    outputWarned = outputUnmeasured = outputChecked = false;
                     send(ConquestActionPacket.Action.CHALLENGE, stage);
                     phase++; next = ticks + 15;
                 }
@@ -122,18 +122,17 @@ public final class ConquestBattleAutoShot {
                     ordinaryTaken = heavyTaken = maxOrdinaryTaken = maxHeavyTaken = peakWindow = 0;
                     RECENT_DAMAGE.clear(); lastIntegrity = 100; integrityLog.setLength(0);
                     front = battle.fronts()[0]; prelude = battle.prelude();
-                    meleeOutput = ConquestRuntime.meleeOutput(player);
+                    output = ConquestRuntime.outputCheck(player, battle.budget(), battle.difficulty());
                     outputParts = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) + " × "
                             + player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED) + " × (1 + "
                             + com.arsenalgraft.combat.MechanicalArmWeaponCache.getWeapons(player).size() + ")";
-                    outputFloor = battle.budget().outputFloor(battle.difficulty());
                     AutoShotSupport.check(PREFIX, "started", battle.stage() == stage && battle.fronts().length == 1,
                             dimension() + " " + route() + " S" + stage + "，实际核心 " + layout.width());
                     return null;
                 });
                 case 4 -> {
                     if (!outputChecked) { checkOutputWarning(); outputChecked = true; }
-                    if (WARNING_ONLY) {
+                    if (WARNING_ONLY.equals("true") || WARNING_ONLY.equals(String.valueOf(stage))) {
                         send(ConquestActionPacket.Action.ABORT, 0);
                         AutoShotSupport.complete(mc, PREFIX, "只验开战前输出提示，提示后放弃本场，不代表守核胜负");
                         done = true; mc.stop();
@@ -168,17 +167,26 @@ public final class ConquestBattleAutoShot {
         });
     }
 
+    /** 期望写成 true／false／unmeasured，或按档写成 3:unmeasured,5:true。 */
     private static void checkOutputWarning() {
-        if (EXPECT_OUTPUT_WARNING.isBlank()) return;
-        boolean expected = Boolean.parseBoolean(EXPECT_OUTPUT_WARNING);
-        AutoShotSupport.check(PREFIX, "output_warning_s" + stage, outputWarned == expected && (meleeOutput < outputFloor) == expected,
-                dimension() + " S" + stage + " 近战估算 " + meleeOutput + "/秒，门槛 " + outputFloor + "（" + outputParts + "），聊天提示 " + outputWarned + "，期望 " + expected);
+        String expected = EXPECT_OUTPUT_WARNING.contains(":") ? Arrays.stream(EXPECT_OUTPUT_WARNING.split(","))
+                .filter(entry -> entry.startsWith(stage + ":")).map(entry -> entry.substring(entry.indexOf(':') + 1))
+                .findFirst().orElse("") : EXPECT_OUTPUT_WARNING;
+        if (expected.isBlank()) return;
+        String actual = outputWarned ? "true" : outputUnmeasured ? "unmeasured" : "false";
+        String computed = output.lacking() ? "true" : output.known() ? "false" : "unmeasured";
+        AutoShotSupport.check(PREFIX, "output_warning_s" + stage, actual.equals(expected) && computed.equals(expected),
+                dimension() + " S" + stage + (output.measured() ? " 实测峰值 " : " 近战估算 ") + output.value() + "/秒，门槛 " + output.floor()
+                        + (output.measured() ? "" : "（" + outputParts + "）") + "，聊天提示 " + actual + "，期望 " + expected);
     }
 
     @SubscribeEvent
     public static void chat(net.neoforged.neoforge.client.event.ClientChatReceivedEvent event) {
         if (ENABLED && event.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
-                && text.getKey().equals("message.arsenalgraft.conquest.output_floor_warning")) outputWarned = true;
+                && text.getKey().startsWith("message.arsenalgraft.conquest.output_")) {
+            if (text.getKey().endsWith("_warning")) outputWarned = true;
+            if (text.getKey().endsWith("output_unmeasured")) outputUnmeasured = true;
+        }
     }
 
     private static int buildStage() {
@@ -284,7 +292,9 @@ public final class ConquestBattleAutoShot {
         row.addProperty("last_units", lastUnits);
         row.addProperty("integrity_log", integrityLog.toString().trim());
         row.addProperty("recalled_units", battle.recalledUnits());
-        row.addProperty("melee_output_estimate", meleeOutput); row.addProperty("melee_output_parts", outputParts); row.addProperty("output_floor", outputFloor);
+        row.addProperty("output_measured", output.measured()); row.addProperty("output_value_at_start", output.value());
+        row.addProperty("melee_output_estimate", ConquestRuntime.meleeOutput(player)); row.addProperty("melee_output_parts", outputParts);
+        row.addProperty("output_floor", output.floor()); row.addProperty("measured_peak_in_battle", ConquestOutputMeter.peak(player));
         row.addProperty("output_warned", outputWarned);
         row.addProperty("health_floor", battle.budget().healthFloor());
         RESULTS.add(row); ArsenalGraft.LOGGER.info("[{}] actual_battle {}", PREFIX, row);

@@ -9,10 +9,12 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /** 挑战实体与维度产权使用实际服务端生死事件。 */
 @EventBusSubscriber(modid = ArsenalGraft.MODID)
@@ -45,6 +47,21 @@ public final class ConquestEvents {
                 || battle.heavyHit(player)) return;
         event.setAmount(battle.budget().budgetedAmount(event.getAmount(), event.getContainer().getOriginalDamage(),
                 battle.difficulty()));
+    }
+
+    /** 玩家对任意生物的实际落伤喂给输出计量；打玩家不算。 */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void measureOutput(LivingDamageEvent.Post event) {
+        if (event.getEntity() instanceof net.minecraft.world.entity.player.Player
+                || !(event.getEntity().level() instanceof ServerLevel level)) return;
+        java.util.UUID attacker = ConquestPvP.attacker(event.getSource().getEntity());
+        ServerPlayer player = attacker == null ? null : level.getServer().getPlayerList().getPlayer(attacker);
+        if (player != null) ConquestOutputMeter.record(player, event.getNewDamage());
+    }
+
+    @SubscribeEvent
+    public static void forgetOutput(PlayerEvent.PlayerLoggedOutEvent event) {
+        ConquestOutputMeter.forget(event.getEntity().getUUID());
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

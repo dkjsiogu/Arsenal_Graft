@@ -236,6 +236,17 @@ public final class ConquestRuntime {
                 player.getAttributeValue(Attributes.ATTACK_SPEED), armWeapons));
     }
 
+    /** 开战提示与终端共用：近战档读估算，实测档读当前构筑的实测峰值（-1 表示还没实测）。 */
+    public static OutputCheck outputCheck(ServerPlayer player, ConquestCombat.Budget budget, double difficulty) {
+        boolean measured = budget.measuredOutput();
+        return new OutputCheck(budget.outputFloor(difficulty), measured ? ConquestOutputMeter.peak(player) : meleeOutput(player), measured);
+    }
+
+    public record OutputCheck(int floor, int value, boolean measured) {
+        public boolean known() { return value >= 0; }
+        public boolean lacking() { return known() && value < floor; }
+    }
+
     public static void challenge(ServerPlayer player, int requestedStage) {
         CoreRecord core = owned(player);
         if (core == null || !core.ready()) { tell(player, "核心展开完成后才能镇守"); return; }
@@ -259,15 +270,20 @@ public final class ConquestRuntime {
         }
         ConquestBattle battle = new ConquestBattle(core, player.serverLevel(), stage, party);
         int floor = ConquestCombat.budget(stage).healthFloor();
-        int outputFloor = ConquestCombat.budget(stage).outputFloor(battle.difficulty());
         for (UUID id : party) {
             ServerPlayer member = player.server.getPlayerList().getPlayer(id);
-            if (member != null && member.getMaxHealth() < floor) tell(member, Component.translatable(
+            if (member == null) continue;
+            if (member.getMaxHealth() < floor) tell(member, Component.translatable(
                     "message.arsenalgraft.conquest.health_floor_warning", (int) member.getMaxHealth(), floor, stage)
                     .withStyle(net.minecraft.ChatFormatting.RED));
-            if (member != null && meleeOutput(member) < outputFloor) tell(member, Component.translatable(
-                    "message.arsenalgraft.conquest.output_floor_warning", meleeOutput(member), outputFloor, stage)
+            OutputCheck output = outputCheck(member, ConquestCombat.budget(stage), battle.difficulty());
+            if (output.lacking()) tell(member, Component.translatable(output.measured()
+                            ? "message.arsenalgraft.conquest.output_floor_measured_warning"
+                            : "message.arsenalgraft.conquest.output_floor_warning", output.value(), output.floor(), stage)
                     .withStyle(net.minecraft.ChatFormatting.RED));
+            else if (!output.known()) tell(member, Component.translatable(
+                    "message.arsenalgraft.conquest.output_unmeasured", output.floor(), stage)
+                    .withStyle(net.minecraft.ChatFormatting.GOLD));
         }
         BATTLES.put(core.id(), battle);
         party.stream().map(player.server.getPlayerList()::getPlayer).forEach(ConquestRuntime::sync);
@@ -333,8 +349,10 @@ public final class ConquestRuntime {
         snapshot.putInt("NextStage", nextStage);
         double difficulty = current.profile() == null ? 1 : current.profile().difficulty();
         snapshot.putInt("HealthFloor", ConquestCombat.budget(nextStage).healthFloor());
-        snapshot.putInt("OutputFloor", ConquestCombat.budget(nextStage).outputFloor(difficulty));
-        snapshot.putInt("MeleeOutput", meleeOutput(player));
+        OutputCheck output = outputCheck(player, ConquestCombat.budget(nextStage), difficulty);
+        snapshot.putInt("OutputFloor", output.floor());
+        snapshot.putInt("OutputValue", output.value());
+        snapshot.putBoolean("OutputMeasured", output.measured());
         SourceSent sent = new SourceSent(player.connection, current.profile(), current.dimension());
         if (!sent.equals(SOURCES_SENT.put(player.getUUID(), sent))) {
             ListTag sources = new ListTag();

@@ -10,7 +10,8 @@
     "hit": 240,
     "heavy_hit": 960,
     "limit_seconds": 360,
-    "output_floor": 36
+    "output_floor": 36,
+    "measured_floor": 0
   },
   {
     "stage": 2,
@@ -23,7 +24,8 @@
     "hit": 280,
     "heavy_hit": 1120,
     "limit_seconds": 480,
-    "output_floor": 90
+    "output_floor": 90,
+    "measured_floor": 0
   },
   {
     "stage": 3,
@@ -36,7 +38,8 @@
     "hit": 24000,
     "heavy_hit": 96000,
     "limit_seconds": 600,
-    "output_floor": 0
+    "output_floor": 0,
+    "measured_floor": 10000
   },
   {
     "stage": 4,
@@ -49,7 +52,8 @@
     "hit": 96000,
     "heavy_hit": 384000,
     "limit_seconds": 720,
-    "output_floor": 0
+    "output_floor": 0,
+    "measured_floor": 30000
   },
   {
     "stage": 5,
@@ -62,7 +66,8 @@
     "hit": 144000,
     "heavy_hit": 576000,
     "limit_seconds": 840,
-    "output_floor": 0
+    "output_floor": 0,
+    "measured_floor": 400000
   },
   {
     "stage": 6,
@@ -75,6 +80,7 @@
     "hit": 240000,
     "heavy_hit": 960000,
     "limit_seconds": 900,
-    "output_floor": 0
+    "output_floor": 0,
+    "measured_floor": 400000
   }
 ]

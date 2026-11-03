@@ -48,7 +48,7 @@ public final class ConquestCombat {
                 budgets.add(new Budget(row.get("stage").getAsInt(), row.get("name").getAsString(),
                         row.get("player_hp").getAsDouble(), row.get("adds").getAsInt(), row.get("add_hp").getAsDouble(), row.get("boss_hp").getAsDouble(),
                         row.get("hit").getAsDouble(), row.get("heavy_hit").getAsDouble(),
-                        row.get("limit_seconds").getAsInt() * 20, row.get("output_floor").getAsDouble()));
+                        row.get("limit_seconds").getAsInt() * 20, row.get("output_floor").getAsDouble(), row.get("measured_floor").getAsDouble()));
             }
             return List.copyOf(budgets);
         } catch (java.io.IOException e) {
@@ -57,7 +57,7 @@ public final class ConquestCombat {
     }
 
     public record Budget(int stage, String name, double playerHealth, int adds, double addHealth, double bossHealth,
-                         double hit, double heavyHit, int limitTicks, double outputFloor) {
+                         double hit, double heavyHit, int limitTicks, double outputFloor, double measuredFloor) {
         /** 显式的原始伤害预算，不再用隐藏倍率反推护甲后的落血。 */
         public float rawHit(boolean heavy, double dimension) {
             return (float) ((heavy ? heavyHit : hit) * dimension);
@@ -79,9 +79,14 @@ public final class ConquestCombat {
             return (int) Math.round(playerHealth * HEALTH_FLOOR_RATIO);
         }
 
-        /** 开战前提示的输出门槛（近战估算口径）：敌人血量随维度放大，门槛同步放大；0 表示该档输出主要来自规则，不估算。 */
+        /** S1–S2 构筑以近战为主，按近战估算；之后输出主要来自规则与放大器，估算看不到，改用当前构筑的实测峰值。 */
+        public boolean measuredOutput() {
+            return measuredFloor > 0;
+        }
+
+        /** 开战前提示的输出门槛：近战档用 output_floor，敌人血量随维度放大，门槛同步放大；实测档用 measured_floor，划在上下两档构筑的实测峰值之间（相差约四倍），维度不改变分档。 */
         public int outputFloor(double dimension) {
-            return (int) Math.round(outputFloor * dimension);
+            return (int) Math.round(measuredOutput() ? measuredFloor : outputFloor * dimension);
         }
     }
 }

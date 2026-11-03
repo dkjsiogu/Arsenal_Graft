@@ -68,16 +68,47 @@ class ConquestLedgerTest {
         assertTrue(twoArm < ConquestCombat.budget(2).outputFloor(1), "S1 构筑直接打 S2 也要提示输出不够");
         String runtime = java.nio.file.Files.readString(projectFile(
                 "src/main/java/com/arsenalgraft/rift/conquest/ConquestRuntime.java"));
-        assertTrue(runtime.contains("meleeOutput(member) < outputFloor") && runtime.contains("snapshot.putInt(\"OutputFloor\""),
+        assertTrue(runtime.contains("outputCheck(member, ConquestCombat.budget(stage)") && runtime.contains("outputCheck(player, ConquestCombat.budget(nextStage)"),
                 "开战聊天与终端镇守页都要读同一个输出门槛");
         for (String language : List.of("zh_cn", "en_us")) {
             var lang = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(projectFile(
                     "src/main/resources/assets/arsenalgraft/lang/" + language + ".json"))).getAsJsonObject();
-            assertTrue(lang.has("gui.arsenalgraft.conquest.output_floor") && lang.has("message.arsenalgraft.conquest.output_floor_warning"),
-                    language + " 缺输出门槛文案");
+            for (String key : List.of("gui.arsenalgraft.conquest.output_floor", "gui.arsenalgraft.conquest.output_floor_measured",
+                    "gui.arsenalgraft.conquest.output_unmeasured", "message.arsenalgraft.conquest.output_floor_warning",
+                    "message.arsenalgraft.conquest.output_floor_measured_warning", "message.arsenalgraft.conquest.output_unmeasured")) {
+                assertTrue(lang.has(key), language + " 缺输出门槛文案 " + key);
+            }
             assertTrue(lang.get("objective.arsenalgraft.5.body").getAsString().contains(String.valueOf(s1.outputFloor(1))),
                     language + " 的目标 5 没写输出门槛 " + s1.outputFloor(1));
         }
+    }
+
+    @Test
+    void laterStagesCompareTheMeasuredPeakOfTheCurrentBuildWithTierFloors() {
+        for (int stage = 1; stage <= 6; stage++) {
+            assertEquals(stage >= 3, ConquestCombat.budget(stage).measuredOutput(), "S3 起输出主要来自规则，近战估算看不到，改用实测");
+        }
+        int[] peaks = {45, 159, 98195, 228376, 932285};
+        int[][] lostWonByStage = {{2, 3}, {2, 3}, {4, 5}, {4, 5}};
+        for (int stage = 3; stage <= 6; stage++) {
+            int floor = ConquestCombat.budget(stage).outputFloor(1);
+            int lost = lostWonByStage[stage - 3][0], won = lostWonByStage[stage - 3][1];
+            assertEquals(floor, ConquestCombat.budget(stage).outputFloor(2), "实测档按构筑分档，不随维度放大");
+            assertTrue(peaks[lost - 1] < floor, "S" + lost + " 构筑打不下 S" + stage + "，要提示：峰值 " + peaks[lost - 1] + "，门槛 " + floor);
+            assertTrue(peaks[won - 1] >= floor, "S" + won + " 构筑能守住 S" + stage + "，不该提示");
+        }
+        for (int routePeak : new int[]{509564, 604882}) {
+            assertTrue(routePeak >= ConquestCombat.budget(6).outputFloor(1), "血肉、混合路线的 S5 构筑打 S6 不该提示：峰值 " + routePeak);
+        }
+        var meter = new ConquestOutputMeter.Meter("build");
+        for (int tick = 0; tick < 100; tick += 20) meter.add(tick, 1000);
+        assertEquals(1000, meter.peak(), 0.001, "5 秒窗口内 5000 伤害折成每秒 1000");
+        meter.add(400, 1000);
+        assertEquals(1000, meter.peak(), 0.001, "峰值保留，窗口外的旧伤害移出");
+        meter.add(401, 9000);
+        assertEquals(2000, meter.peak(), 0.001);
+        var unmeasured = new ConquestRuntime.OutputCheck(100000, -1, true);
+        assertFalse(unmeasured.known() || unmeasured.lacking(), "没实测时只提醒去试刀，不报输出不够");
     }
 
     @Test
