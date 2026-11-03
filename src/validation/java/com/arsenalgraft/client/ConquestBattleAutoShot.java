@@ -42,6 +42,11 @@ public final class ConquestBattleAutoShot {
     private static final int FIRST_STAGE = Integer.getInteger("arsenalgraft.conquestBattleMinStage", 1);
     private static final List<String> DIMENSIONS = Arrays.asList(System.getProperty("arsenalgraft.conquestBattleDimensions",
             "overworld,the_nether,the_end").split(","));
+    private static final boolean STANDALONE = Boolean.getBoolean("arsenalgraft.standaloneMods");
+    private static final String EXPECT_OUTPUT_WARNING = System.getProperty("arsenalgraft.conquestBattleExpectOutputWarning", "");
+    private static final boolean WARNING_ONLY = Boolean.getBoolean("arsenalgraft.conquestBattleWarningOnly");
+    private static final int MIN_INTEGRITY = Integer.getInteger("arsenalgraft.conquestBattleMinIntegrity", 0);
+    private static final int BUILD_STAGE = Integer.getInteger("arsenalgraft.conquestBattleBuildStage", 0);
     private static final JsonArray RESULTS = new JsonArray();
     private static boolean requested, done, teleportChecked;
     private static int ticks, phase, next, dimensionIndex, stage = FIRST_STAGE;
@@ -53,6 +58,9 @@ public final class ConquestBattleAutoShot {
     private static double damageTaken, damageDealt, lowestHealth = 1;
     private static int attacks, maxUnits, heavyHits, ordinaryHits;
     private static String lastUnits = "";
+    private static volatile boolean outputWarned, outputChecked;
+    private static volatile int meleeOutput, outputFloor;
+    private static volatile String outputParts = "";
     private static int lastIntegrity = 100;
     private static final StringBuilder integrityLog = new StringBuilder();
     private static double ordinaryTaken, heavyTaken, maxOrdinaryTaken, maxHeavyTaken, peakWindow;
@@ -87,8 +95,8 @@ public final class ConquestBattleAutoShot {
                     mc.options.renderDistance().set(8); mc.options.simulationDistance().set(5);
                     mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
                     mc.options.broadcastOptions(); AutoShotSupport.configureGuiScale(mc);
-                    AutoShotSupport.check(PREFIX, "standalone", net.neoforged.fml.ModList.get().getMods().size() == 3,
-                            net.neoforged.fml.ModList.get().getMods().stream().map(info -> info.getModId()).toList().toString());
+                    var mods = net.neoforged.fml.ModList.get().getMods().stream().map(info -> info.getModId()).toList();
+                    AutoShotSupport.check(PREFIX, STANDALONE ? "standalone" : "mod_list", !STANDALONE || mods.size() == 3, mods.toString());
                     pending = AutoShotSupport.runOnServer(mc, ConquestBattleAutoShot::prepare);
                 }
                 case 1 -> pending = AutoShotSupport.runOnServer(mc, player -> {
@@ -103,6 +111,7 @@ public final class ConquestBattleAutoShot {
                     return null;
                 });
                 case 2 -> {
+                    outputWarned = outputChecked = false;
                     send(ConquestActionPacket.Action.CHALLENGE, stage);
                     phase++; next = ticks + 15;
                 }
@@ -113,18 +122,32 @@ public final class ConquestBattleAutoShot {
                     ordinaryTaken = heavyTaken = maxOrdinaryTaken = maxHeavyTaken = peakWindow = 0;
                     RECENT_DAMAGE.clear(); lastIntegrity = 100; integrityLog.setLength(0);
                     front = battle.fronts()[0]; prelude = battle.prelude();
+                    meleeOutput = ConquestRuntime.meleeOutput(player);
+                    outputParts = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) + " × "
+                            + player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED) + " × (1 + "
+                            + com.arsenalgraft.combat.MechanicalArmWeaponCache.getWeapons(player).size() + ")";
+                    outputFloor = battle.budget().outputFloor(battle.difficulty());
                     AutoShotSupport.check(PREFIX, "started", battle.stage() == stage && battle.fronts().length == 1,
                             dimension() + " " + route() + " S" + stage + "，实际核心 " + layout.width());
                     return null;
                 });
-                case 4 -> pending = AutoShotSupport.runOnServer(mc, ConquestBattleAutoShot::observe);
+                case 4 -> {
+                    if (!outputChecked) { checkOutputWarning(); outputChecked = true; }
+                    if (WARNING_ONLY) {
+                        send(ConquestActionPacket.Action.ABORT, 0);
+                        AutoShotSupport.complete(mc, PREFIX, "只验开战前输出提示，提示后放弃本场，不代表守核胜负");
+                        done = true; mc.stop();
+                        return;
+                    }
+                    pending = AutoShotSupport.runOnServer(mc, ConquestBattleAutoShot::observe);
+                }
                 case 5 -> {
                     AutoShotSupport.grab(mc, PREFIX, dimension() + "_s" + stage + "_won");
                     if (++stage > MAX_STAGE) { stage = 1; dimensionIndex++; }
                     if (dimensionIndex < DIMENSIONS.size()) { phase = 0; next = ticks + 20; }
                     else {
                         saveResults();
-                        AutoShotSupport.complete(mc, PREFIX, "单模组真实客户端守核胜利；原料和空中场地为夹具，未直接改敌人血量或结算胜利，不代表自然资源采集");
+                        AutoShotSupport.complete(mc, PREFIX, (STANDALONE ? "单模组" : "完整模组") + "真实客户端守核胜利；原料和空中场地为夹具，未直接改敌人血量或结算胜利，不代表自然资源采集");
                         done = true; mc.stop();
                     }
                 }
@@ -145,7 +168,21 @@ public final class ConquestBattleAutoShot {
         });
     }
 
+    private static void checkOutputWarning() {
+        if (EXPECT_OUTPUT_WARNING.isBlank()) return;
+        boolean expected = Boolean.parseBoolean(EXPECT_OUTPUT_WARNING);
+        AutoShotSupport.check(PREFIX, "output_warning_s" + stage, outputWarned == expected && (meleeOutput < outputFloor) == expected,
+                dimension() + " S" + stage + " 近战估算 " + meleeOutput + "/秒，门槛 " + outputFloor + "（" + outputParts + "），聊天提示 " + outputWarned + "，期望 " + expected);
+    }
+
+    @SubscribeEvent
+    public static void chat(net.neoforged.neoforge.client.event.ClientChatReceivedEvent event) {
+        if (ENABLED && event.getMessage().getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents text
+                && text.getKey().equals("message.arsenalgraft.conquest.output_floor_warning")) outputWarned = true;
+    }
+
     private static int buildStage() {
+        if (BUILD_STAGE > 0) return BUILD_STAGE;
         // 跨维度沿用主世界已经成型的身体；进入新维度不会重新退回裸装开荒。
         return Math.max(stage, switch (dimension()) { case "the_nether" -> 3; case "the_end" -> 4; default -> 1; });
     }
@@ -247,6 +284,9 @@ public final class ConquestBattleAutoShot {
         row.addProperty("last_units", lastUnits);
         row.addProperty("integrity_log", integrityLog.toString().trim());
         row.addProperty("recalled_units", battle.recalledUnits());
+        row.addProperty("melee_output_estimate", meleeOutput); row.addProperty("melee_output_parts", outputParts); row.addProperty("output_floor", outputFloor);
+        row.addProperty("output_warned", outputWarned);
+        row.addProperty("health_floor", battle.budget().healthFloor());
         RESULTS.add(row); ArsenalGraft.LOGGER.info("[{}] actual_battle {}", PREFIX, row);
         if (!battle.won()) return battle.result();
         float ordinaryCap = battle.budget().incomingHit(false, battle.difficulty());
@@ -254,6 +294,8 @@ public final class ConquestBattleAutoShot {
                 dimension() + " 单次普通命中最大 " + maxOrdinaryTaken + "，上限 " + ordinaryCap + "；主世界 S1 构筑必须实际挨过打，否则断言空过");
         AutoShotSupport.check(PREFIX, "won", maxUnits <= ConquestCombat.MAX_ADDS && attacks > 0,
                 row.toString());
+        if (MIN_INTEGRITY > 0) AutoShotSupport.check(PREFIX, "integrity_s" + stage, battle.integrity() >= MIN_INTEGRITY,
+                dimension() + " S" + stage + " 完整度 " + battle.integrity() + "，要求至少 " + MIN_INTEGRITY);
         return null;
     }
 

@@ -30,9 +30,8 @@ class ConquestLedgerTest {
         assertEquals(120F, s1.incomingHit(false, 1), 0.001F);
         assertEquals(480F, s1.incomingHit(true, 1), 0.001F);
         assertEquals(4F, s1.incomingHit(true, 2) / s1.incomingHit(false, 2), 0.001F);
-        assertEquals(11700, s1.healthFloor(1));
-        assertEquals(17550, s1.healthFloor(1.5));
-        assertEquals(23400, s1.healthFloor(2));
+        assertEquals(11700, s1.healthFloor());
+        assertTrue(13271 >= s1.healthFloor(), "S1 标准构筑在三个维度都应过生命门槛");
         float vanilla = 3F, scale = (float) com.arsenalgraft.combat.CombatTuning.DAMAGE_TAKEN_SCALE;
         assertEquals(120F, s1.budgetedAmount(vanilla * scale, vanilla, 1), 0.001F, "全局系数先执行");
         assertEquals(120F, s1.budgetedAmount(vanilla, vanilla, 1) * scale, 0.001F, "全局系数后执行");
@@ -48,10 +47,49 @@ class ConquestLedgerTest {
                     "src/main/resources/assets/arsenalgraft/lang/" + language + ".json"));
             String guide = com.google.gson.JsonParser.parseString(lang).getAsJsonObject()
                     .get("objective.arsenalgraft.5.body").getAsString();
-            for (int floor : List.of(s1.healthFloor(1), s1.healthFloor(1.5), s1.healthFloor(2))) {
-                assertTrue(guide.contains(String.valueOf(floor)), language + " 的目标 5 没写生命门槛 " + floor);
-            }
+            assertTrue(guide.contains(String.valueOf(s1.healthFloor())), language + " 的目标 5 没写生命门槛 " + s1.healthFloor());
+            assertFalse(guide.contains("17550") || guide.contains("23400"), language + " 的目标 5 还留着按维度放大的旧生命门槛");
         }
+    }
+
+    @Test
+    void outputFloorWarnsOneArmS1BuildButNotTheStandardTwoArmBuild() throws java.io.IOException {
+        var s1 = ConquestCombat.budget(1);
+        double kineticOverdrive = 1.15, swingsPerSecond = 1.6 * 1.1, arm = 1.25;
+        long oneArm = Math.round(ConquestCombat.meleeOutput(6 * kineticOverdrive * arm, swingsPerSecond, 1));
+        long twoArm = Math.round(ConquestCombat.meleeOutput(6 * kineticOverdrive * arm * arm, swingsPerSecond, 2));
+        long twoArmDiamond = Math.round(ConquestCombat.meleeOutput(8 * kineticOverdrive * arm * arm, swingsPerSecond, 2));
+        assertEquals(30, oneArm);
+        assertEquals(57, twoArm);
+        assertTrue(oneArm < s1.outputFloor(1), "单手臂构筑必须收到输出警告");
+        assertTrue(twoArm >= s1.outputFloor(1), "双手臂标准构筑不该收到输出警告");
+        assertTrue(twoArm >= s1.outputFloor(1.5), "下界敌人血量 ×1.5，双手臂铁剑仍够");
+        assertTrue(twoArm < s1.outputFloor(2) && twoArmDiamond >= s1.outputFloor(2), "末地要换钻石剑");
+        assertTrue(twoArm < ConquestCombat.budget(2).outputFloor(1), "S1 构筑直接打 S2 也要提示输出不够");
+        String runtime = java.nio.file.Files.readString(projectFile(
+                "src/main/java/com/arsenalgraft/rift/conquest/ConquestRuntime.java"));
+        assertTrue(runtime.contains("meleeOutput(member) < outputFloor") && runtime.contains("snapshot.putInt(\"OutputFloor\""),
+                "开战聊天与终端镇守页都要读同一个输出门槛");
+        for (String language : List.of("zh_cn", "en_us")) {
+            var lang = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(projectFile(
+                    "src/main/resources/assets/arsenalgraft/lang/" + language + ".json"))).getAsJsonObject();
+            assertTrue(lang.has("gui.arsenalgraft.conquest.output_floor") && lang.has("message.arsenalgraft.conquest.output_floor_warning"),
+                    language + " 缺输出门槛文案");
+            assertTrue(lang.get("objective.arsenalgraft.5.body").getAsString().contains(String.valueOf(s1.outputFloor(1))),
+                    language + " 的目标 5 没写输出门槛 " + s1.outputFloor(1));
+        }
+    }
+
+    @Test
+    void strayUnitsAreRecalledWhenTheyFallOrFlyOutOfTheArena() {
+        var layout = new CoreLayout(new net.minecraft.core.BlockPos(8, 160, 8),
+                com.arsenalgraft.rift.RiftRitualRoute.MECHANICAL, 1, false, 0);
+        var node = layout.node(1);
+        var bounds = layout.challengeBounds();
+        assertFalse(ConquestBattle.strayed(net.minecraft.world.phys.Vec3.atBottomCenterOf(node), node, bounds));
+        assertTrue(ConquestBattle.strayed(net.minecraft.world.phys.Vec3.atBottomCenterOf(node).add(0, -9, 0), node, bounds), "掉下前线要召回");
+        assertTrue(ConquestBattle.strayed(new net.minecraft.world.phys.Vec3(bounds.minX - 60, node.getY() + 60, node.getZ()), node, bounds),
+                "飞出镇守区域的恶魂近战够不着，也要召回");
     }
 
     @Test

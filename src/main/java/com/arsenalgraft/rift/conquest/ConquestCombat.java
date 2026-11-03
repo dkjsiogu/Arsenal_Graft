@@ -34,6 +34,11 @@ public final class ConquestCombat {
 
     public static double partyHealth(int players) { return 1 + 0.7 * (players - 1); }
 
+    /** 近战输出估算：主手单击伤害 × 攻速 × 挥出的武器数（主手加机械臂）；不含规则伤害与放大器。 */
+    public static double meleeOutput(double attackDamage, double attackSpeed, int armWeapons) {
+        return attackDamage * attackSpeed * (1 + armWeapons);
+    }
+
     private static List<Budget> load() {
         try (var reader = new InputStreamReader(Objects.requireNonNull(ConquestCombat.class.getResourceAsStream(
                 "/data/arsenalgraft/conquest/battles.json")), StandardCharsets.UTF_8)) {
@@ -43,7 +48,7 @@ public final class ConquestCombat {
                 budgets.add(new Budget(row.get("stage").getAsInt(), row.get("name").getAsString(),
                         row.get("player_hp").getAsDouble(), row.get("adds").getAsInt(), row.get("add_hp").getAsDouble(), row.get("boss_hp").getAsDouble(),
                         row.get("hit").getAsDouble(), row.get("heavy_hit").getAsDouble(),
-                        row.get("limit_seconds").getAsInt() * 20));
+                        row.get("limit_seconds").getAsInt() * 20, row.get("output_floor").getAsDouble()));
             }
             return List.copyOf(budgets);
         } catch (java.io.IOException e) {
@@ -52,7 +57,7 @@ public final class ConquestCombat {
     }
 
     public record Budget(int stage, String name, double playerHealth, int adds, double addHealth, double bossHealth,
-                         double hit, double heavyHit, int limitTicks) {
+                         double hit, double heavyHit, int limitTicks, double outputFloor) {
         /** 显式的原始伤害预算，不再用隐藏倍率反推护甲后的落血。 */
         public float rawHit(boolean heavy, double dimension) {
             return (float) ((heavy ? heavyHit : hit) * dimension);
@@ -69,9 +74,14 @@ public final class ConquestCombat {
             return current * rawHit(false, dimension) / original;
         }
 
-        /** 开战前提示的生命门槛：设计生命的九成，按维度伤害倍率放大。 */
-        public int healthFloor(double dimension) {
-            return (int) Math.round(playerHealth * HEALTH_FLOOR_RATIO * dimension);
+        /** 开战前提示的生命门槛：设计生命的九成，三个维度相同；实测 13271 生命在下界、末地 S1 最低仍剩九成。 */
+        public int healthFloor() {
+            return (int) Math.round(playerHealth * HEALTH_FLOOR_RATIO);
+        }
+
+        /** 开战前提示的输出门槛（近战估算口径）：敌人血量随维度放大，门槛同步放大；0 表示该档输出主要来自规则，不估算。 */
+        public int outputFloor(double dimension) {
+            return (int) Math.round(outputFloor * dimension);
         }
     }
 }

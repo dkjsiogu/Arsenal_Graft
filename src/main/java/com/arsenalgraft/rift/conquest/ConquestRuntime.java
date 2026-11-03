@@ -14,6 +14,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -228,6 +229,13 @@ public final class ConquestRuntime {
         sync(player);
     }
 
+    /** 开战提示与终端共用的近战输出估算，读真实属性与机械臂上的武器。 */
+    public static int meleeOutput(ServerPlayer player) {
+        int armWeapons = com.arsenalgraft.combat.MechanicalArmWeaponCache.getWeapons(player).size();
+        return (int) Math.round(ConquestCombat.meleeOutput(player.getAttributeValue(Attributes.ATTACK_DAMAGE),
+                player.getAttributeValue(Attributes.ATTACK_SPEED), armWeapons));
+    }
+
     public static void challenge(ServerPlayer player, int requestedStage) {
         CoreRecord core = owned(player);
         if (core == null || !core.ready()) { tell(player, "核心展开完成后才能镇守"); return; }
@@ -250,11 +258,15 @@ public final class ConquestRuntime {
             return;
         }
         ConquestBattle battle = new ConquestBattle(core, player.serverLevel(), stage, party);
-        int floor = ConquestCombat.budget(stage).healthFloor(battle.difficulty());
+        int floor = ConquestCombat.budget(stage).healthFloor();
+        int outputFloor = ConquestCombat.budget(stage).outputFloor(battle.difficulty());
         for (UUID id : party) {
             ServerPlayer member = player.server.getPlayerList().getPlayer(id);
             if (member != null && member.getMaxHealth() < floor) tell(member, Component.translatable(
                     "message.arsenalgraft.conquest.health_floor_warning", (int) member.getMaxHealth(), floor, stage)
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+            if (member != null && meleeOutput(member) < outputFloor) tell(member, Component.translatable(
+                    "message.arsenalgraft.conquest.output_floor_warning", meleeOutput(member), outputFloor, stage)
                     .withStyle(net.minecraft.ChatFormatting.RED));
         }
         BATTLES.put(core.id(), battle);
@@ -319,8 +331,10 @@ public final class ConquestRuntime {
         snapshot.putString("DimensionSource", current.source().toString());
         int nextStage = current.qualified(player.getUUID()) ? Math.min(6, current.stage() + 1) : 1;
         snapshot.putInt("NextStage", nextStage);
-        snapshot.putInt("HealthFloor", ConquestCombat.budget(nextStage).healthFloor(
-                current.profile() == null ? 1 : current.profile().difficulty()));
+        double difficulty = current.profile() == null ? 1 : current.profile().difficulty();
+        snapshot.putInt("HealthFloor", ConquestCombat.budget(nextStage).healthFloor());
+        snapshot.putInt("OutputFloor", ConquestCombat.budget(nextStage).outputFloor(difficulty));
+        snapshot.putInt("MeleeOutput", meleeOutput(player));
         SourceSent sent = new SourceSent(player.connection, current.profile(), current.dimension());
         if (!sent.equals(SOURCES_SENT.put(player.getUUID(), sent))) {
             ListTag sources = new ListTag();

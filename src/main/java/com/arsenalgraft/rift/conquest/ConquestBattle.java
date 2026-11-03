@@ -12,6 +12,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
@@ -124,7 +125,7 @@ public final class ConquestBattle {
             return entity.isRemoved();
         });
         units.values().forEach(mob -> mob.clearFire());
-        if (elapsed % 20 == 0) recallFallenUnits();
+        if (elapsed % 20 == 0) recallStrayUnits();
         if (prelude > 0) {
             prelude--;
             result = "下一前线 " + frontLabel() + " · " + (prelude + 19) / 20 + " 秒";
@@ -150,14 +151,19 @@ public final class ConquestBattle {
     }
 
     /** 瞬移或走下平台的单位够不着也回不来，这一波会一直卡到超时；掉得太低就召回当前前线。 */
-    private void recallFallenUnits() {
+    private void recallStrayUnits() {
         BlockPos node = core.layout().node(fronts()[0]);
         for (Mob mob : units.values()) {
-            if (mob.getY() >= node.getY() - RECALL_DROP) continue;
+            if (!strayed(mob.position(), node, core.layout().challengeBounds())) continue;
             mob.teleportTo(node.getX() + 0.5, node.getY() + 0.1, node.getZ() + 0.5);
             mob.resetFallDistance();
             recalledUnits++;
         }
+    }
+
+    /** 掉下前线或飞出镇守区域（如恶魂）的单位够不着，会把这一波拖到超时。 */
+    static boolean strayed(Vec3 position, BlockPos node, AABB bounds) {
+        return position.y < node.getY() - RECALL_DROP || !bounds.contains(position);
     }
 
     private boolean loadFronts() {
