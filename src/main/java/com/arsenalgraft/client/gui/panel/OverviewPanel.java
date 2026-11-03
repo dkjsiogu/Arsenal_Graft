@@ -329,40 +329,12 @@ public class OverviewPanel extends ArsenalPanel {
         }
     }
 
-    /** 人体状态图：各区域按是否含激活/停用改造着色，选中改造的区域高亮。 */
+    /** 人体状态图：解剖剪影按部位叠激活／停用色，选中改造所在部位描框。 */
     private void renderBody(GuiGraphics g, int bx, int by, int bw, int mouseX, int mouseY) {
-        int cx = bx + bw / 2;
+        int figH = 76, figW = figH / 2;
         InstalledModification sel = selected();
-        BodyRegion selRegion = sel != null ? BodyRegion.of(sel.getSlotType()) : null;
-
-        // 各区域矩形
-        int headS = 12;
-        drawRegionBox(g, cx - headS / 2, by, headS, headS, BodyRegion.HEAD, selRegion);            // 头
-        drawRegionBox(g, cx - 12, by + 14, 24, 26, BodyRegion.TORSO, selRegion);                    // 躯干
-        drawRegionBox(g, cx - 22, by + 15, 8, 22, BodyRegion.ARMS, selRegion);                      // 左臂
-        drawRegionBox(g, cx + 14, by + 15, 8, 22, BodyRegion.ARMS, selRegion);                      // 右臂
-        drawRegionBox(g, cx - 11, by + 42, 9, 22, BodyRegion.LEGS, selRegion);                      // 左腿
-        drawRegionBox(g, cx + 2, by + 42, 9, 22, BodyRegion.LEGS, selRegion);                       // 右腿
-        drawRegionBox(g, cx - 11, by + 65, 9, 5, BodyRegion.FEET, selRegion);                       // 左脚
-        drawRegionBox(g, cx + 2, by + 65, 9, 5, BodyRegion.FEET, selRegion);                        // 右脚
-
-        // 通用核心标记（躯干中心点）
-        boolean coreActive = regionState(BodyRegion.CORE) == 2;
-        boolean coreAny = regionState(BodyRegion.CORE) > 0;
-        int coreColor = coreActive ? ArsenalScreenStyle.OK : coreAny ? ArsenalScreenStyle.INACTIVE : ArsenalScreenStyle.LINE;
-        g.fill(cx - 2, by + 24, cx + 2, by + 28, coreColor);
-    }
-
-    private void drawRegionBox(GuiGraphics g, int rx, int ry, int rw, int rh, BodyRegion region, BodyRegion selRegion) {
-        int state = regionState(region);
-        // 不透明分层:无改造=暗面,仅停用=暗灰绿,激活=鼠尾草绿;边框亮度对应。
-        int fill = state == 2 ? 0xFF2C4538 : state == 1 ? 0xFF20282C : 0xFF1A242B;
-        g.fill(rx, ry, rx + rw, ry + rh, fill);
-        int border = region == selRegion ? ArsenalScreenStyle.ACCENT
-                : state == 2 ? ArsenalScreenStyle.OK
-                : state == 1 ? ArsenalScreenStyle.INACTIVE
-                             : ArsenalScreenStyle.LINE_SOFT;
-        ArsenalScreenStyle.border1px(g, rx, ry, rw, rh, border);
+        BodySilhouette.renderMini(g, bx + (bw - figW) / 2, by, figW, figH,
+                slot -> regionState(BodyRegion.of(slot)), sel == null ? null : sel.getSlotType());
     }
 
     /** 0=无改造 1=仅停用 2=有激活。 */

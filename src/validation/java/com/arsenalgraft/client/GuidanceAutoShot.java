@@ -122,7 +122,8 @@ public final class GuidanceAutoShot {
                             "Iron's 法力条不再压住自绘饥饿段（已让位=" + IronsManaBarCompat.relocated() + "）");
                     Component opening = Component.translatable("toast.arsenalgraft.opening.body");
                     int innerW = ArsenalGuidanceToast.WIDTH - ArsenalGuidanceToast.PADDING * 2;
-                    int bodyLines = mc.font.split(opening, innerW).size();
+                    int bodyLines = Math.max(mc.font.split(opening, innerW).size(),
+                            mc.font.split(Component.translatable("toast.arsenalgraft.opening.next"), innerW).size());
                     AutoShotSupport.check(PREFIX, "opening_toast_body_fits",
                             bodyLines <= ArsenalGuidanceToast.bodyLineCapacity(),
                             "开局提示正文 " + bodyLines + " 行／画得下 " + ArsenalGuidanceToast.bodyLineCapacity()
@@ -221,10 +222,16 @@ public final class GuidanceAutoShot {
                 .filter(key -> !steps.contains(key)).toList();
         AutoShotSupport.check(PREFIX, "sidebar_shows_gathering_hints", missing.isEmpty(),
                 "采集指引四条（铜／煤／铁／基础芯片）齐全" + (missing.isEmpty() ? "" : "，缺 " + missing));
-        int lines = GuidanceSidebar.lineCount(GuidedObjectives.currentSteps(), mc.font);
-        int room = GuidanceSidebar.maxLines(RiftPanelLayout.TERMINAL_H);
-        AutoShotSupport.check(PREFIX, "sidebar_content_fits", lines <= room,
-                "引导面板内容 " + lines + " 行，一屏画得下 " + room + " 行，没有被截断");
+        var shown = GuidanceSidebar.layout(mc.font, RiftPanelLayout.TERMINAL_H);
+        AutoShotSupport.check(PREFIX, "sidebar_content_fits", shown.fits() && shown.hints(),
+                "引导面板高 " + shown.height() + "，一屏 " + RiftPanelLayout.TERMINAL_H + "；凑料这一步采集指引默认展开 " + shown.hints()
+                        + "，正文展开 " + shown.body());
+        GuidanceSidebar.toggle(GuidanceSidebar.Section.BODY, shown);
+        var body = GuidanceSidebar.layout(mc.font, RiftPanelLayout.TERMINAL_H);
+        GuidanceSidebar.toggle(GuidanceSidebar.Section.HINTS, body);
+        var restored = GuidanceSidebar.layout(mc.font, RiftPanelLayout.TERMINAL_H);
+        AutoShotSupport.check(PREFIX, "sidebar_sections_toggle", body.body() && body.fits() && restored.equals(shown),
+                "点开正文后正文可见且放得下（采集指引展开 " + body.hints() + "），再点采集指引回到初始排版 " + restored.equals(shown));
     }
 
     /** 可读理由必须点名缺什么、要多少、现在多少、这类材料从哪来。 */

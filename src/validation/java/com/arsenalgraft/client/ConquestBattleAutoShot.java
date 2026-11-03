@@ -58,7 +58,7 @@ public final class ConquestBattleAutoShot {
     private static double damageTaken, damageDealt, lowestHealth = 1;
     private static int attacks, maxUnits, heavyHits, ordinaryHits;
     private static String lastUnits = "";
-    private static volatile boolean outputWarned, outputUnmeasured, outputChecked;
+    private static volatile boolean outputWarned, outputUnmeasured, outputChecked, midShot;
     private static volatile ConquestRuntime.OutputCheck output = new ConquestRuntime.OutputCheck(0, 0, false);
     private static volatile String outputParts = "";
     private static int lastIntegrity = 100;
@@ -111,7 +111,7 @@ public final class ConquestBattleAutoShot {
                     return null;
                 });
                 case 2 -> {
-                    outputWarned = outputUnmeasured = outputChecked = false;
+                    outputWarned = outputUnmeasured = outputChecked = midShot = false;
                     send(ConquestActionPacket.Action.CHALLENGE, stage);
                     phase++; next = ticks + 15;
                 }
@@ -137,6 +137,10 @@ public final class ConquestBattleAutoShot {
                         AutoShotSupport.complete(mc, PREFIX, "只验开战前输出提示，提示后放弃本场，不代表守核胜负");
                         done = true; mc.stop();
                         return;
+                    }
+                    if (!midShot && battle != null && battle.elapsed() >= 600) {
+                        midShot = true;
+                        AutoShotSupport.grab(mc, PREFIX, dimension() + "_s" + stage + "_mid");
                     }
                     pending = AutoShotSupport.runOnServer(mc, ConquestBattleAutoShot::observe);
                 }

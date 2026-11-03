@@ -137,6 +137,39 @@ public final class BodySilhouette {
     }
 
     /**
+     * 概览页用的缩小剪影：同一张解剖贴图缩到 w×h，按部位叠一层状态色（激活偏绿、仅停用偏灰），
+     * 选中改造所在部位描淡青框，胸口中心一格表示通用核心。
+     *
+     * @param state 0=该部位没有改造，1=只有停用的，2=有激活的
+     */
+    public static void renderMini(GuiGraphics g, int x, int y, int w, int h,
+                                  java.util.function.ToIntFunction<SlotType> state, @Nullable SlotType selected) {
+        int tw = FIG_COLS * CELL, th = FIG_ROWS * CELL;
+        g.blit(BODY_TEXTURE, x, y, w, h, 0.0F, 0.0F, tw, th, tw, th);
+        Map<Part, Integer> tint = new EnumMap<>(Part.class);
+        Set<Part> outline = EnumSet.noneOf(Part.class);
+        Map<SlotType, List<Part>> parts = new EnumMap<>(HIGHLIGHT);
+        parts.put(SlotType.INTERNAL, List.of(Part.TORSO));
+        parts.forEach((slot, list) -> {
+            int s = state.applyAsInt(slot);
+            for (Part part : list) {
+                tint.merge(part, s, Math::max);
+                if (slot == selected) outline.add(part);
+            }
+        });
+        for (Part part : Part.values()) {
+            int px = x + part.col0 * w / FIG_COLS, py = y + part.row0 * h / FIG_ROWS;
+            int px1 = x + part.col1 * w / FIG_COLS, py1 = y + part.row1 * h / FIG_ROWS;
+            int s = tint.getOrDefault(part, 0);
+            if (s > 0) g.fill(px, py, px1, py1, s == 2 ? 0x5546A06A : 0x40808A8E);
+            if (outline.contains(part)) ArsenalScreenStyle.border1px(g, px, py, px1 - px, py1 - py, ArsenalScreenStyle.ACCENT);
+        }
+        int core = state.applyAsInt(SlotType.UNIVERSAL);
+        int cx = x + w / 2, cy = y + 14 * h / FIG_ROWS;
+        g.fill(cx - 2, cy - 2, cx + 2, cy + 2, core == 2 ? ArsenalScreenStyle.OK : core == 1 ? ArsenalScreenStyle.INACTIVE : ArsenalScreenStyle.LINE_SOFT);
+    }
+
+    /**
      * 躯体图上画得出槽位点的部位。
      *
      * <p>{@code UNIVERSAL} 不在其中:它不对应身体的任何具体位置,画到哪儿都是错的。

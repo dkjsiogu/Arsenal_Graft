@@ -88,7 +88,7 @@ public final class GuidedObjectives {
         if (idx == -1) return;
         mc.getToasts().addToast(new ArsenalGuidanceToast(
                 Component.translatable(PREFIX + idx + ".title"),
-                Component.translatable("toast.arsenalgraft.opening.body")));
+                Component.translatable(idx <= GATHERING_HINT_UNTIL ? "toast.arsenalgraft.opening.body" : "toast.arsenalgraft.opening.next")));
     }
 
     private static boolean isComplete(LocalPlayer player, int objective) {
@@ -233,6 +233,28 @@ public final class GuidedObjectives {
             out.add(Component.translatable(PREFIX + i + ".title"));
         }
         return out;
+    }
+
+    /** 侧栏步骤卡：当前步（序号、标题、正文）、凑料阶段的采集指引、后面两步的标题；全部完成时只有收尾标题。 */
+    public record SidebarCard(int step, int total, Component title, Component body,
+                              java.util.List<Component> hints, java.util.List<Component> upcoming) {
+        public boolean finished() { return step == 0; }
+    }
+
+    public static SidebarCard sidebarCard() {
+        int idx = currentObjective();
+        if (idx == -1) {
+            return new SidebarCard(0, MAX_OBJECTIVES, Component.translatable(PREFIX + "done.title"),
+                    Component.empty(), java.util.List.of(), java.util.List.of());
+        }
+        java.util.List<Component> hints = idx <= GATHERING_HINT_UNTIL
+                ? MaterialSources.OPENING_KEYS.stream().<Component>map(Component::translatable).toList() : java.util.List.of();
+        java.util.List<Component> upcoming = new java.util.ArrayList<>();
+        for (int i = idx + 1; i < Math.min(MAX_OBJECTIVES, idx + 1 + SIDEBAR_LOOKAHEAD); i++) {
+            upcoming.add(Component.translatable(PREFIX + i + ".title"));
+        }
+        return new SidebarCard(idx + 1, MAX_OBJECTIVES, Component.translatable(PREFIX + idx + ".title"),
+                Component.translatable(PREFIX + idx + ".body"), hints, upcoming);
     }
 
 }

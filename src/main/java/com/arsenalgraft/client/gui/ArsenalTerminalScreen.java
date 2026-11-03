@@ -146,7 +146,7 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
                 RiftPanelLayout.TERMINAL_W, RiftPanelLayout.TERMINAL_H);
         // 引导侧栏:贴在主窗口右外侧、与终端同层。原本走原版 toast(右上角、盖在界面之上),
         // 会压住面板文字;各占各的矩形之后结构上不可能重叠。
-        GuidanceSidebar.render(g, leftPos, rightEdge(), topPos, RiftPanelLayout.TERMINAL_H, width);
+        GuidanceSidebar.render(g, leftPos, rightEdge(), topPos, Math.max(RiftPanelLayout.TERMINAL_H, height - topPos - 4), width);
 
         // 标题栏：移植核心图标 + 粗体标题 + 右上关闭 ×；下方一条细分隔线。
         int titleY = topPos + 5;
@@ -204,6 +204,9 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && GuidanceSidebar.mouseClicked(mouseX, mouseY)) {
+            return true;
+        }
         if (button == 0 && mouseX >= rightEdge() - 24 && mouseX < rightEdge() - 10
                 && mouseY >= topPos + 5 && mouseY < topPos + 21) {
             onClose();

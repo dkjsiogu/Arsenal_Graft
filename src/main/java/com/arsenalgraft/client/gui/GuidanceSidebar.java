@@ -1,123 +1,219 @@
 package com.arsenalgraft.client.gui;
 
 import com.arsenalgraft.client.guidance.GuidedObjectives;
+import com.arsenalgraft.client.guidance.GuidedObjectives.SidebarCard;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 
 import java.util.List;
 
 /**
- * 终端右外侧的引导侧栏。
+ * 终端右外侧的引导侧栏：当前步是一张带序号的卡片，采集指引是可折叠的一节，后面两步只留标题。
  *
- * <p>引导原本走原版 Toast（{@code mc.getToasts().addToast}）。原版 toast 固定渲染在
- * 屏幕右上角、且盖在所有界面之上——终端开着时它就压在面板文字上，实机反馈的
- * "很多文字重叠"就是这么来的。</p>
+ * <p>引导原本走原版 Toast，终端开着时会压在面板文字上；侧栏与终端同层绘制、各占各的矩形，
+ * 结构上不会重叠。终端关着时才走 toast。</p>
  *
- * <p>解法不是把 toast 挪开，而是<b>换承载方式</b>：终端开着时，引导作为主窗口右外侧的
- * 独立侧栏与终端<b>同层</b>绘制，各占各的矩形，结构上不可能重叠。终端关着时才走 toast。</p>
+ * <p>正文与采集指引都能点标题折叠；一屏放不下时只保留玩家最后点开的那一节，另一节收成一行标题，
+ * 所以内容永远不会被截掉半句。</p>
  */
 public final class GuidanceSidebar {
 
-    /**
-     * 侧栏宽度。窄到不喧宾夺主,宽到能放下一行短句。
-     *
-     * <p>从 92 放到 120:侧栏现在还挂着采集指引("铜:地下 Y0~112 的洞穴与石层"),
-     * 92 宽在默认字体下每行只放得下 8 个汉字,指引会被折成锯齿状读不成句。
-     * 120 仍只有终端(360)的三分之一,并且 GUI 缩放 2 下 1280×720 也还塞得下。</p>
-     */
+    /** 侧栏宽度：终端（420）的三分之一不到，GUI 缩放 2 下 1280×720 也塞得下。 */
     public static final int WIDTH = 120;
     /** 侧栏与主窗口之间的缝隙。 */
     public static final int GAP = 6;
+    /** 两侧都放不下的哨兵值。 */
+    public static final int NO_ROOM = Integer.MIN_VALUE;
 
     private static final int LINE_H = 10;
     private static final int PADDING = 6;
+    private static final int SECTION_GAP = 5;
+    private static final int CARD_PAD = 4;
+    private static final int HINT_INDENT = 14;
+
+    public enum Section { BODY, HINTS }
+
+    private static boolean bodyOpen = true;
+    private static boolean hintsOpen = true;
+    private static Section preferred = Section.HINTS;
+    private static int hitX = NO_ROOM, bodyHitY = -1, hintsHitY = -1;
+    private static Layout shown = new Layout(true, true, 0, true);
 
     private GuidanceSidebar() {
     }
 
-    /**
-     * 侧栏左边界。优先放主窗口右外侧；右边塞不下就放左外侧；两边都塞不下返回
-     * {@link #NO_ROOM}，此时整块不画。
-     *
-     * <p>必须做这个回退：GUI 缩放 3 下 1280×720 的有效界面宽度只有 427，而终端就占 360，
-     * 两侧各只剩 33——放不下 {@link #WIDTH} 宽的侧栏。硬画的结果就是压在面板上，
-     * 正是这个类本来要消掉的那个重叠。</p>
-     */
+    /** 优先放主窗口右外侧；右边塞不下就放左外侧；两边都塞不下就整块不画，宁缺不叠。 */
     public static int x(int terminalLeft, int terminalRightEdge, int screenWidth) {
         int right = terminalRightEdge + GAP;
         if (right + WIDTH <= screenWidth) {
             return right;
         }
         int left = terminalLeft - GAP - WIDTH;
-        if (left >= 0) {
-            return left;
+        return left >= 0 ? left : NO_ROOM;
+    }
+
+    /** 一次排版的结果：哪几节展开、总高度、是否放得下。 */
+    public record Layout(boolean body, boolean hints, int height, boolean fits) {
+    }
+
+    /** 渲染与实机验证共用同一份排版：先按玩家的开合来，放不下再收起没被偏好的那一节。 */
+    public static Layout layout(SidebarCard card, Font font, int maxHeight) {
+        boolean body = bodyOpen && !card.body().getString().isEmpty();
+        boolean hints = hintsOpen && !card.hints().isEmpty();
+        int height = height(card, font, body, hints);
+        if (height > maxHeight && body && hints) {
+            if (preferred == Section.HINTS) body = false; else hints = false;
+            height = height(card, font, body, hints);
         }
-        return NO_ROOM;
-    }
-
-    /** 两侧都放不下的哨兵值。 */
-    public static final int NO_ROOM = Integer.MIN_VALUE;
-
-    /**
-     * 内容换行后的总行数。
-     *
-     * <p>渲染与实机验证共用同一份换行口径：侧栏一旦被 maxHeight 截掉尾巴，
-     * 玩家看到的就是"下一步写了一半"，而这件事只有量过才知道。</p>
-     */
-    public static int lineCount(List<Component> steps, Font font) {
-        int lines = 0;
-        for (Component step : steps) {
-            lines += font.split(step, WIDTH - PADDING * 2).size();
+        if (height > maxHeight && (body || hints)) {
+            body = hints = false;
+            height = height(card, font, false, false);
         }
-        return lines;
+        return new Layout(body, hints, height, height <= maxHeight);
     }
 
-    /** 给定高度下画得下的最大行数。 */
-    public static int maxLines(int maxHeight) {
-        return Math.max(0, (maxHeight - PADDING * 2 - LINE_H - 2) / LINE_H);
+    public static Layout layout(Font font, int maxHeight) {
+        return layout(GuidedObjectives.sidebarCard(), font, maxHeight);
     }
 
-    /**
-     * 画侧栏。没有引导内容时整块不画——空面板比没有面板更碍眼。
-     *
-     * @param terminalLeft 主窗口左缘
-     * @param rightEdge    主窗口右缘
-     * @param top          与主窗口顶部对齐
-     * @param screenWidth  当前界面宽度(GUI 缩放后的逻辑宽度)
-     */
+    /** 按玩家眼前看到的状态切换：收着的点开并记为偏好（放不下时另一节让位），开着的收起。 */
+    public static void toggle(Section section, Layout current) {
+        boolean visible = section == Section.BODY ? current.body() : current.hints();
+        if (section == Section.BODY) bodyOpen = !visible; else hintsOpen = !visible;
+        if (!visible) preferred = section;
+    }
+
+    /** 点中正文或采集指引的标题行就折叠／展开，返回是否消费了这次点击。 */
+    public static boolean mouseClicked(double mouseX, double mouseY) {
+        if (hitX == NO_ROOM || mouseX < hitX || mouseX >= hitX + WIDTH) return false;
+        if (bodyHitY >= 0 && mouseY >= bodyHitY && mouseY < bodyHitY + LINE_H) {
+            toggle(Section.BODY, shown);
+            return true;
+        }
+        if (hintsHitY >= 0 && mouseY >= hintsHitY && mouseY < hintsHitY + LINE_H) {
+            toggle(Section.HINTS, shown);
+            return true;
+        }
+        return false;
+    }
+
     public static void render(GuiGraphics g, int terminalLeft, int rightEdge, int top,
                               int maxHeight, int screenWidth) {
-        List<Component> steps = GuidedObjectives.currentSteps();
-        if (steps.isEmpty()) {
-            return;
-        }
+        hitX = NO_ROOM;
+        bodyHitY = hintsHitY = -1;
         int px = x(terminalLeft, rightEdge, screenWidth);
-        if (px == NO_ROOM) {
-            // 宁可不显示,也不要重叠——重叠正是这个类要解决的问题。
-            return;
-        }
+        if (px == NO_ROOM) return;
         Font font = Minecraft.getInstance().font;
-        int innerW = WIDTH - PADDING * 2;
+        SidebarCard card = GuidedObjectives.sidebarCard();
+        Layout layout = layout(card, font, maxHeight);
+        shown = layout;
+        hitX = px;
+        int inner = WIDTH - PADDING * 2;
+        int x = px + PADDING;
 
-        // 先量高度再画底板：底板高度必须跟内容走，否则要么截断要么留一大片空白。
-        int lines = lineCount(steps, font);
-        int height = Math.min(maxHeight, PADDING * 2 + LINE_H + lines * LINE_H + 2);
+        ArsenalScreenStyle.drawPanel(g, px, top, WIDTH, Math.min(maxHeight, layout.height()));
+        int y = top + PADDING;
+        g.drawString(font, Component.translatable("gui.arsenalgraft.guidance"), x, y, ArsenalScreenStyle.ACCENT, false);
+        if (!card.finished()) {
+            Component progress = Component.translatable("gui.arsenalgraft.guidance.progress", card.step(), card.total());
+            g.drawString(font, progress, px + WIDTH - PADDING - font.width(progress), y, ArsenalScreenStyle.TEXT_FAINT, false);
+        }
+        y += LINE_H + SECTION_GAP;
 
-        ArsenalScreenStyle.drawPanel(g, px, top, WIDTH, height);
-        g.drawString(font, Component.translatable("gui.arsenalgraft.guidance"),
-                px + PADDING, top + PADDING, ArsenalScreenStyle.ACCENT, false);
+        int cardH = cardHeight(card, font, layout.body());
+        ArsenalScreenStyle.drawCard(g, px + PADDING - 2, y, inner + 4, cardH, true);
+        int cy = y + CARD_PAD;
+        boolean hasBody = !card.body().getString().isEmpty();
+        List<FormattedCharSequence> title = font.split(card.title(), inner - 10);
+        if (hasBody) {
+            bodyHitY = cy;
+            String mark = layout.body() ? "-" : "+";
+            g.drawString(font, mark, px + WIDTH - PADDING - font.width(mark) - 1, cy, ArsenalScreenStyle.TEXT_DIM, false);
+        }
+        for (FormattedCharSequence line : title) {
+            g.drawString(font, line, x + 2, cy, ArsenalScreenStyle.TEXT, false);
+            cy += LINE_H;
+        }
+        if (layout.body()) {
+            cy += 2;
+            for (FormattedCharSequence line : font.split(card.body(), inner - 4)) {
+                g.drawString(font, line, x + 2, cy, ArsenalScreenStyle.TEXT_DIM, false);
+                cy += LINE_H;
+            }
+        }
+        y += cardH;
 
-        int y = top + PADDING + LINE_H + 2;
-        for (Component step : steps) {
-            for (var line : font.split(step, innerW)) {
-                if (y + LINE_H > top + height - PADDING) {
-                    return;
-                }
-                g.drawString(font, line, px + PADDING, y, ArsenalScreenStyle.TEXT_DIM, false);
+        if (!card.hints().isEmpty()) {
+            y += SECTION_GAP;
+            hintsHitY = y;
+            String mark = layout.hints() ? "-" : "+";
+            g.drawString(font, Component.translatable("gui.arsenalgraft.gathering_hints"), x, y, ArsenalScreenStyle.ACCENT_DIM, false);
+            g.drawString(font, mark, px + WIDTH - PADDING - font.width(mark) - 1, y, ArsenalScreenStyle.TEXT_DIM, false);
+            y += LINE_H;
+            if (layout.hints()) {
+                for (Component hint : card.hints()) y = drawHint(g, font, hint, x, y, inner);
+            }
+        }
+
+        if (!card.upcoming().isEmpty()) {
+            y += SECTION_GAP - 2;
+            ArsenalScreenStyle.hLine(g, x, y, inner, ArsenalScreenStyle.LINE);
+            y += 3;
+            int step = card.step() + 1;
+            for (Component next : card.upcoming()) {
+                String label = step++ + "  ";
+                g.drawString(font, label, x, y, ArsenalScreenStyle.TEXT_FAINT, false);
+                String text = font.plainSubstrByWidth(next.getString(), inner - font.width(label));
+                g.drawString(font, text, x + font.width(label), y, ArsenalScreenStyle.TEXT_DIM, false);
                 y += LINE_H;
             }
         }
+    }
+
+    private static int drawHint(GuiGraphics g, Font font, Component hint, int x, int y, int inner) {
+        String[] parts = splitHint(hint.getString());
+        boolean ownLine = font.width(parts[0]) > HINT_INDENT - 3;
+        g.drawString(font, parts[0], x, y, ArsenalScreenStyle.ACCENT, false);
+        if (ownLine) y += LINE_H;
+        for (FormattedCharSequence line : font.split(Component.literal(parts[1]), inner - HINT_INDENT)) {
+            g.drawString(font, line, x + HINT_INDENT, y, ArsenalScreenStyle.TEXT_DIM, false);
+            y += LINE_H;
+        }
+        return y + 1;
+    }
+
+    /** 「铜:地下 Y0~112 …」拆成材料名与出处；没有冒号就整句当出处。 */
+    static String[] splitHint(String hint) {
+        int colon = hint.indexOf(':');
+        int wide = hint.indexOf('：');
+        int at = colon < 0 ? wide : wide < 0 ? colon : Math.min(colon, wide);
+        return at < 0 ? new String[]{"", hint} : new String[]{hint.substring(0, at).trim(), hint.substring(at + 1).trim()};
+    }
+
+    private static int cardHeight(SidebarCard card, Font font, boolean body) {
+        int inner = WIDTH - PADDING * 2;
+        int h = CARD_PAD * 2 + font.split(card.title(), inner - 10).size() * LINE_H;
+        if (body) h += 2 + font.split(card.body(), inner - 4).size() * LINE_H;
+        return h;
+    }
+
+    private static int height(SidebarCard card, Font font, boolean body, boolean hints) {
+        int inner = WIDTH - PADDING * 2;
+        int h = PADDING + LINE_H + SECTION_GAP + cardHeight(card, font, body);
+        if (!card.hints().isEmpty()) {
+            h += SECTION_GAP + LINE_H;
+            if (hints) {
+                for (Component hint : card.hints()) {
+                    String[] parts = splitHint(hint.getString());
+                    if (font.width(parts[0]) > HINT_INDENT - 3) h += LINE_H;
+                    h += font.split(Component.literal(parts[1]), inner - HINT_INDENT).size() * LINE_H + 1;
+                }
+            }
+        }
+        if (!card.upcoming().isEmpty()) h += SECTION_GAP + 1 + card.upcoming().size() * LINE_H;
+        return h + PADDING;
     }
 }
