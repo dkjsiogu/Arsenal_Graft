@@ -23,6 +23,8 @@ final class ConquestLoadouts {
     private ConquestLoadouts() {}
 
     static List<String> templates(String route, int stage) {
+        String override = System.getProperty("arsenalgraft.conquestBattleTemplates", "");
+        if (!override.isBlank()) return List.of(override.split(","));
         List<String> mods = new ArrayList<>(List.of("reinforced_arm", "reinforced_arm", "ironhide_plating", "scarred_bone_graft"));
         if (stage >= 2) mods.addAll(List.of("combat_intelligence", "mechanical_arm", "aether_phase_engine", "thermal_boiler_core", "kinetic_reservoir"));
         if (stage < 3) return mods;

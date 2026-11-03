@@ -30,7 +30,8 @@ public final class ConquestEvents {
         event.setCanceled(true);
     }
 
-    @SubscribeEvent(priority = EventPriority.HIGH)
+    /** 最先执行：之后的格挡与规则作用在阶段预算上；按原始伤害比例换算，与全局承伤系数谁先执行都得到同一结果。 */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void battleDamage(LivingIncomingDamageEvent event) {
         if (event.isCanceled() || !(event.getEntity() instanceof ServerPlayer player)) return;
         Entity source = event.getSource().getEntity();
@@ -42,7 +43,8 @@ public final class ConquestEvents {
         }
         if (battle == null || player.serverLevel() != battle.level() || !battle.party().contains(player.getUUID())
                 || battle.heavyHit(player)) return;
-        event.setAmount(battle.budget().rawHit(false, battle.difficulty()));
+        event.setAmount(battle.budget().budgetedAmount(event.getAmount(), event.getContainer().getOriginalDamage(),
+                battle.difficulty()));
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

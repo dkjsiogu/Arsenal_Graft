@@ -183,6 +183,7 @@ neoForge {
             systemProperty 'arsenalgraft.conquestBattleShot', System.getProperty('arsenalgraft.conquestBattleShot', 'false')
             systemProperty 'arsenalgraft.conquestBattleDimensions', System.getProperty('arsenalgraft.conquestBattleDimensions', 'overworld,the_nether,the_end')
             systemProperty 'arsenalgraft.conquestBattleMaxStage', System.getProperty('arsenalgraft.conquestBattleMaxStage', '6')
+            systemProperty 'arsenalgraft.conquestBattleTemplates', System.getProperty('arsenalgraft.conquestBattleTemplates', '')
             systemProperty 'arsenalgraft.conquestMultiplayerShot', System.getProperty('arsenalgraft.conquestMultiplayerShot', 'false')
             systemProperty 'arsenalgraft.conquestMultiplayerPvPOnly', System.getProperty('arsenalgraft.conquestMultiplayerPvPOnly', 'false')
             systemProperty 'arsenalgraft.conquestLossPressureShot', System.getProperty('arsenalgraft.conquestLossPressureShot', 'false')
@@ -330,14 +331,17 @@ dependencies {
     // Curios - 编译依赖（决斗平台需要它编译；运行时由 localRuntime 提供）
     compileOnly "maven.modrinth:curios:${curios_version}"
 
-    // 真实 VoidAspect 运行验证环境
-    localRuntime "maven.modrinth:irons-spells-n-spellbooks:${irons_spellbooks_version}"
-    localRuntime "maven.modrinth:irons-lib:${irons_lib_version}"
-    localRuntime "maven.modrinth:geckolib:${geckolib_version}"
-    localRuntime "maven.modrinth:playeranimator:${playeranimator_version}"
-    localRuntime "maven.modrinth:curios:${curios_version}"
-    // 本地决斗平台用于真实战斗验收。
-    localRuntime files('.duel-platform/arsenalgraft-duel/build/libs/arsenalgraft-duel-2.0.0.jar')
+    // -Darsenalgraft.standaloneMods=true：只加载本模组，供 conquestBattleShot 的 standalone 断言使用。
+    if (!Boolean.getBoolean('arsenalgraft.standaloneMods')) {
+        // 真实 VoidAspect 运行验证环境
+        localRuntime "maven.modrinth:irons-spells-n-spellbooks:${irons_spellbooks_version}"
+        localRuntime "maven.modrinth:irons-lib:${irons_lib_version}"
+        localRuntime "maven.modrinth:geckolib:${geckolib_version}"
+        localRuntime "maven.modrinth:playeranimator:${playeranimator_version}"
+        localRuntime "maven.modrinth:curios:${curios_version}"
+        // 本地决斗平台用于真实战斗验收。
+        localRuntime files('.duel-platform/arsenalgraft-duel/build/libs/arsenalgraft-duel-2.0.0.jar')
+    }
 }
 
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
@@ -483,6 +487,10 @@ tasks.register('cleanRunModsProjectJars', Delete) {
         include "${mod_id}-*.jar"
         // duel 等伴生模组共享前缀，不能按前缀误删；只匹配本体的数字版本名。
         exclude { entry -> !(entry.file.name ==~ /${mod_id}-\d.*\.jar/) }
+    }
+    // 纯净运行清空依赖 jar；下一次普通运行会由 syncRunMods 重新投放。
+    if (Boolean.getBoolean('arsenalgraft.standaloneMods')) {
+        delete fileTree(layout.projectDirectory.dir('run/mods')) { include '*.jar' }
     }
 }
 

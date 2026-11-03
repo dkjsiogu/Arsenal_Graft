@@ -250,6 +250,13 @@ public final class ConquestRuntime {
             return;
         }
         ConquestBattle battle = new ConquestBattle(core, player.serverLevel(), stage, party);
+        int floor = ConquestCombat.budget(stage).healthFloor(battle.difficulty());
+        for (UUID id : party) {
+            ServerPlayer member = player.server.getPlayerList().getPlayer(id);
+            if (member != null && member.getMaxHealth() < floor) tell(member, Component.translatable(
+                    "message.arsenalgraft.conquest.health_floor_warning", (int) member.getMaxHealth(), floor, stage)
+                    .withStyle(net.minecraft.ChatFormatting.RED));
+        }
         BATTLES.put(core.id(), battle);
         party.stream().map(player.server.getPlayerList()::getPlayer).forEach(ConquestRuntime::sync);
     }
@@ -310,6 +317,10 @@ public final class ConquestRuntime {
         snapshot.putString("Dimension", player.level().dimension().location().toString());
         DimensionConquest current = data.dimension(player.level().dimension().location());
         snapshot.putString("DimensionSource", current.source().toString());
+        int nextStage = current.qualified(player.getUUID()) ? Math.min(6, current.stage() + 1) : 1;
+        snapshot.putInt("NextStage", nextStage);
+        snapshot.putInt("HealthFloor", ConquestCombat.budget(nextStage).healthFloor(
+                current.profile() == null ? 1 : current.profile().difficulty()));
         SourceSent sent = new SourceSent(player.connection, current.profile(), current.dimension());
         if (!sent.equals(SOURCES_SENT.put(player.getUUID(), sent))) {
             ListTag sources = new ListTag();

@@ -12,6 +12,8 @@ import java.util.EnumSet;
 
 /** 没有原版攻击目标时才接管并攻击当前前线核心，原版目标与行为仍优先。 */
 final class CoreAssaultGoal extends Goal {
+    /** 中立单位不会主动找玩家、会直奔节点；60 tick 时八只同读约八秒就打穿核心，实测 S1 有整场失守。 */
+    static final int CHANNEL_TICKS = 100;
     private final Mob mob;
     private final ConquestBattle battle;
     private final int front;
@@ -49,7 +51,7 @@ final class CoreAssaultGoal extends Goal {
         mob.getNavigation().moveTo(core.x, core.y, core.z, 1.0D);
         if (mob.position().distanceToSqr(core) < 10) {
             warn(core, 2);
-            if (++channel >= 60) {
+            if (++channel >= CHANNEL_TICKS) {
                 battle.damageCore(boss ? 20 : elite ? 10 : 5);
                 channel = 0;
             }

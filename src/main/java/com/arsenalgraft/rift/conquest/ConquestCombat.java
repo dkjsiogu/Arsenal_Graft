@@ -1,5 +1,6 @@
 package com.arsenalgraft.rift.conquest;
 
+import com.arsenalgraft.combat.CombatTuning;
 import com.google.gson.JsonParser;
 import net.minecraft.resources.ResourceLocation;
 
@@ -16,6 +17,7 @@ public final class ConquestCombat {
     public static final int TRANSITION_TICKS = 160;
     public static final int TRAVEL_TICKS = 40;
     public static final int LEAVE_TICKS = 300;
+    private static final double HEALTH_FLOOR_RATIO = 0.9;
     private static final List<Budget> BUDGETS = load();
 
     private ConquestCombat() {}
@@ -39,7 +41,7 @@ public final class ConquestCombat {
             for (var element : JsonParser.parseReader(reader).getAsJsonArray()) {
                 var row = element.getAsJsonObject();
                 budgets.add(new Budget(row.get("stage").getAsInt(), row.get("name").getAsString(),
-                        row.get("adds").getAsInt(), row.get("add_hp").getAsDouble(), row.get("boss_hp").getAsDouble(),
+                        row.get("player_hp").getAsDouble(), row.get("adds").getAsInt(), row.get("add_hp").getAsDouble(), row.get("boss_hp").getAsDouble(),
                         row.get("hit").getAsDouble(), row.get("heavy_hit").getAsDouble(),
                         row.get("limit_seconds").getAsInt() * 20));
             }
@@ -49,11 +51,27 @@ public final class ConquestCombat {
         }
     }
 
-    public record Budget(int stage, String name, int adds, double addHealth, double bossHealth,
+    public record Budget(int stage, String name, double playerHealth, int adds, double addHealth, double bossHealth,
                          double hit, double heavyHit, int limitTicks) {
         /** 显式的原始伤害预算，不再用隐藏倍率反推护甲后的落血。 */
         public float rawHit(boolean heavy, double dimension) {
             return (float) ((heavy ? heavyHit : hit) * dimension);
+        }
+
+        /** 全局承伤系数之后、护甲之前的单击落点；覆盖事件伤害时必须用它，否则系数会丢失。 */
+        public float incomingHit(boolean heavy, double dimension) {
+            return (float) (rawHit(heavy, dimension) * CombatTuning.DAMAGE_TAKEN_SCALE);
+        }
+
+        /** 把原版普通伤害换成阶段预算，保留已经作用在这次伤害上的倍率。 */
+        public float budgetedAmount(float current, float original, double dimension) {
+            if (original <= 0) return incomingHit(false, dimension);
+            return current * rawHit(false, dimension) / original;
+        }
+
+        /** 开战前提示的生命门槛：设计生命的九成，按维度伤害倍率放大。 */
+        public int healthFloor(double dimension) {
+            return (int) Math.round(playerHealth * HEALTH_FLOOR_RATIO * dimension);
         }
     }
 }

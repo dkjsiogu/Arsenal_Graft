@@ -37,6 +37,8 @@ public final class ConquestBattle {
     private final Set<ChunkPos> tickets = new LinkedHashSet<>();
     private final ConquestCombat.Budget budget;
     private final ConquestDimensions.Profile profile;
+    private static final int RECALL_DROP = 8;
+    private int recalledUnits;
     private final Map<UUID, Integer> heavyHits = new HashMap<>();
     private List<EntityType<?>> enemyTypes;
     private int elapsed;
@@ -72,6 +74,7 @@ public final class ConquestBattle {
     public boolean won() { return won; }
     public String result() { return result; }
     public ConquestCombat.Budget budget() { return budget; }
+    public int recalledUnits() { return recalledUnits; }
     public double difficulty() { return profile == null ? 1 : profile.difficulty(); }
     public Set<UUID> unitIds() { return Set.copyOf(units.keySet()); }
     public boolean heavyHit(ServerPlayer player) { return heavyHits.getOrDefault(player.getUUID(), 0) > 0; }
@@ -121,6 +124,7 @@ public final class ConquestBattle {
             return entity.isRemoved();
         });
         units.values().forEach(mob -> mob.clearFire());
+        if (elapsed % 20 == 0) recallFallenUnits();
         if (prelude > 0) {
             prelude--;
             result = "下一前线 " + frontLabel() + " · " + (prelude + 19) / 20 + " 秒";
@@ -142,6 +146,17 @@ public final class ConquestBattle {
                 prelude = ConquestCombat.TRANSITION_TICKS;
                 announceFront();
             }
+        }
+    }
+
+    /** 瞬移或走下平台的单位够不着也回不来，这一波会一直卡到超时；掉得太低就召回当前前线。 */
+    private void recallFallenUnits() {
+        BlockPos node = core.layout().node(fronts()[0]);
+        for (Mob mob : units.values()) {
+            if (mob.getY() >= node.getY() - RECALL_DROP) continue;
+            mob.teleportTo(node.getX() + 0.5, node.getY() + 0.1, node.getZ() + 0.5);
+            mob.resetFallDistance();
+            recalledUnits++;
         }
     }
 

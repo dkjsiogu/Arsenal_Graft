@@ -20,6 +20,40 @@ class ConquestLedgerTest {
     private static final UUID B = new UUID(0, 2);
     private static final UUID C = new UUID(0, 3);
 
+    private static java.nio.file.Path projectFile(String relative) {
+        return java.nio.file.Path.of(System.getProperty("arsenalgraft.projectDir", "")).toAbsolutePath().resolve(relative);
+    }
+
+    @Test
+    void ordinaryBattleHitKeepsGlobalDamageScaleAndGuideStatesTheHealthFloor() throws java.io.IOException {
+        var s1 = ConquestCombat.budget(1);
+        assertEquals(120F, s1.incomingHit(false, 1), 0.001F);
+        assertEquals(480F, s1.incomingHit(true, 1), 0.001F);
+        assertEquals(4F, s1.incomingHit(true, 2) / s1.incomingHit(false, 2), 0.001F);
+        assertEquals(11700, s1.healthFloor(1));
+        assertEquals(17550, s1.healthFloor(1.5));
+        assertEquals(23400, s1.healthFloor(2));
+        float vanilla = 3F, scale = (float) com.arsenalgraft.combat.CombatTuning.DAMAGE_TAKEN_SCALE;
+        assertEquals(120F, s1.budgetedAmount(vanilla * scale, vanilla, 1), 0.001F, "全局系数先执行");
+        assertEquals(120F, s1.budgetedAmount(vanilla, vanilla, 1) * scale, 0.001F, "全局系数后执行");
+        String events = java.nio.file.Files.readString(projectFile(
+                "src/main/java/com/arsenalgraft/rift/conquest/ConquestEvents.java"));
+        assertTrue(events.contains("budgetedAmount(event.getAmount(), event.getContainer().getOriginalDamage()")
+                        && !events.contains("rawHit(") && !events.contains("incomingHit("),
+                "镇守普通命中必须按比例换算，不能用绝对值覆盖掉全局承伤系数");
+        assertTrue(events.contains("@SubscribeEvent(priority = EventPriority.HIGHEST)\n    public static void battleDamage"),
+                "镇守普通命中必须先于格挡（HIGH）换算，否则格挡吸收会被覆盖");
+        for (String language : List.of("zh_cn", "en_us")) {
+            String lang = java.nio.file.Files.readString(projectFile(
+                    "src/main/resources/assets/arsenalgraft/lang/" + language + ".json"));
+            String guide = com.google.gson.JsonParser.parseString(lang).getAsJsonObject()
+                    .get("objective.arsenalgraft.5.body").getAsString();
+            for (int floor : List.of(s1.healthFloor(1), s1.healthFloor(1.5), s1.healthFloor(2))) {
+                assertTrue(guide.contains(String.valueOf(floor)), language + " 的目标 5 没写生命门槛 " + floor);
+            }
+        }
+    }
+
     @Test
     void destructionApprovalFollowsOneSiteAndLegacyConstructionWaitsForConsent() {
         var layout = new CoreLayout(new net.minecraft.core.BlockPos(8, 70, 8),

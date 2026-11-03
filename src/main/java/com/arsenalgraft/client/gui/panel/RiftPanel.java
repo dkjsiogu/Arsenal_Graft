@@ -80,6 +80,11 @@ public final class RiftPanel extends ArsenalPanel {
                                 (contention.remainingTicks() + 19) / 20), cy, ArsenalScreenStyle.DANGER);
             }
         }
+        if (state.contains("HealthFloor") && Minecraft.getInstance().player != null) {
+            int floor = state.getInt("HealthFloor"), health = (int) Minecraft.getInstance().player.getMaxHealth();
+            cy = line(g, Component.translatable("gui.arsenalgraft.conquest.health_floor", state.getInt("NextStage"), floor, health),
+                    cy, health >= floor ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER);
+        }
         if (!core.isEmpty()) {
             var layout = CoreRecord.loadLayout(core.getCompound("Requested"));
             String type = switch (layout.route()) { case FLESH -> "血肉"; case MECHANICAL -> "机械"; case MAGIC -> "魔法"; };

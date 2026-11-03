@@ -52,6 +52,11 @@ public final class ConquestBattleAutoShot {
     private static CompletableFuture<String> pending;
     private static double damageTaken, damageDealt, lowestHealth = 1;
     private static int attacks, maxUnits, heavyHits, ordinaryHits;
+    private static String lastUnits = "";
+    private static int lastIntegrity = 100;
+    private static final StringBuilder integrityLog = new StringBuilder();
+    private static double ordinaryTaken, heavyTaken, maxOrdinaryTaken, maxHeavyTaken, peakWindow;
+    private static final java.util.ArrayDeque<double[]> RECENT_DAMAGE = new java.util.ArrayDeque<>();
 
     private ConquestBattleAutoShot() {}
 
@@ -105,6 +110,8 @@ public final class ConquestBattleAutoShot {
                     battle = ConquestRuntime.battle(player.getUUID());
                     if (battle == null) return "正式挑战请求未建立战斗";
                     damageTaken = 0; damageDealt = 0; lowestHealth = 1; attacks = 0; maxUnits = 0; heavyHits = ordinaryHits = 0;
+                    ordinaryTaken = heavyTaken = maxOrdinaryTaken = maxHeavyTaken = peakWindow = 0;
+                    RECENT_DAMAGE.clear(); lastIntegrity = 100; integrityLog.setLength(0);
                     front = battle.fronts()[0]; prelude = battle.prelude();
                     AutoShotSupport.check(PREFIX, "started", battle.stage() == stage && battle.fronts().length == 1,
                             dimension() + " " + route() + " S" + stage + "，实际核心 " + layout.width());
@@ -218,6 +225,11 @@ public final class ConquestBattleAutoShot {
         front = battle.fronts()[0]; prelude = battle.prelude();
         maxUnits = Math.max(maxUnits, battle.unitIds().size());
         lowestHealth = Math.min(lowestHealth, player.getHealth() / player.getMaxHealth());
+        if (!battle.unitIds().isEmpty()) lastUnits = describeUnits(player);
+        if (battle.integrity() != lastIntegrity) {
+            lastIntegrity = battle.integrity();
+            integrityLog.append(battle.elapsed()).append(':').append(lastIntegrity).append(' ');
+        }
         if (!battle.done()) return "WAIT";
         JsonObject row = new JsonObject();
         row.addProperty("dimension", dimension()); row.addProperty("build", route()); row.addProperty("stage", stage);
@@ -225,15 +237,33 @@ public final class ConquestBattleAutoShot {
         row.addProperty("won", battle.won()); row.addProperty("ticks", battle.elapsed());
         row.addProperty("raw_damage_dealt_including_overkill", damageDealt); row.addProperty("damage_taken", damageTaken);
         row.addProperty("heavy_hits_taken", heavyHits); row.addProperty("ordinary_hits_taken", ordinaryHits);
+        row.addProperty("ordinary_damage_taken", ordinaryTaken); row.addProperty("heavy_damage_taken", heavyTaken);
+        row.addProperty("max_ordinary_hit_taken", maxOrdinaryTaken); row.addProperty("max_heavy_hit_taken", maxHeavyTaken);
+        row.addProperty("peak_damage_taken_5s", peakWindow);
         row.addProperty("food_eaten", 32 - player.getOffhandItem().getCount());
         row.addProperty("min_health_ratio", lowestHealth); row.addProperty("health", player.getMaxHealth());
         row.addProperty("integrity", battle.integrity()); row.addProperty("max_units", maxUnits);
         row.addProperty("client_attacks", attacks); row.addProperty("result", battle.result());
+        row.addProperty("last_units", lastUnits);
+        row.addProperty("integrity_log", integrityLog.toString().trim());
+        row.addProperty("recalled_units", battle.recalledUnits());
         RESULTS.add(row); ArsenalGraft.LOGGER.info("[{}] actual_battle {}", PREFIX, row);
         if (!battle.won()) return battle.result();
+        float ordinaryCap = battle.budget().incomingHit(false, battle.difficulty());
+        AutoShotSupport.check(PREFIX, "ordinary_hit_scaled", maxOrdinaryTaken <= ordinaryCap * 1.001 && (maxOrdinaryTaken > 0 || !dimension().equals("overworld")),
+                dimension() + " 单次普通命中最大 " + maxOrdinaryTaken + "，上限 " + ordinaryCap + "；主世界 S1 构筑必须实际挨过打，否则断言空过");
         AutoShotSupport.check(PREFIX, "won", maxUnits <= ConquestCombat.MAX_ADDS && attacks > 0,
                 row.toString());
         return null;
+    }
+
+    private static String describeUnits(ServerPlayer player) {
+        StringBuilder text = new StringBuilder(player.position().toString());
+        for (var id : battle.unitIds()) {
+            var unit = battle.level().getEntity(id);
+            if (unit != null) text.append(' ').append(unit.getType().getDescriptionId()).append('@').append(unit.blockPosition().toShortString());
+        }
+        return text.toString();
     }
 
     private static void send(ConquestActionPacket.Action action, int value) {
@@ -244,9 +274,18 @@ public final class ConquestBattleAutoShot {
     public static void damage(LivingDamageEvent.Post event) {
         if (!ENABLED || battle == null || battle.done()) return;
         if (event.getEntity() instanceof ServerPlayer player && battle.party().contains(player.getUUID())) {
-            damageTaken += event.getNewDamage();
-            var source = event.getSource().getEntity();
-            if (source != null && source.getName().getString().contains("蓄力重击")) heavyHits++; else ordinaryHits++;
+            double hit = event.getNewDamage();
+            damageTaken += hit;
+            if (battle.heavyHit(player)) {
+                heavyHits++; heavyTaken += hit; maxHeavyTaken = Math.max(maxHeavyTaken, hit);
+            } else {
+                ordinaryHits++; ordinaryTaken += hit;
+                if (event.getSource().getEntity() != null) maxOrdinaryTaken = Math.max(maxOrdinaryTaken, hit);
+            }
+            int now = battle.elapsed();
+            RECENT_DAMAGE.addLast(new double[]{now, hit});
+            while (RECENT_DAMAGE.peekFirst()[0] <= now - 100) RECENT_DAMAGE.removeFirst();
+            peakWindow = Math.max(peakWindow, RECENT_DAMAGE.stream().mapToDouble(entry -> entry[1]).sum());
         }
         var attacker = ConquestPvP.attacker(event.getSource().getEntity());
         if (attacker != null && battle.party().contains(attacker) && battle.unitIds().contains(event.getEntity().getUUID())) {

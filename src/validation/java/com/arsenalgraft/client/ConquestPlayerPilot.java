@@ -11,10 +11,15 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /** 单人、多人和生存验收共用正常客户端操作，不读取服务端敌人内部状态。 */
 final class ConquestPlayerPilot {
+    private static final int STALL_TICKS = 300;
+    private static final int PATH_RETRIES = 100;
+    private int pathFailures;
     private int travelAt = -200;
     private Vec3 dodgePoint;
     private int lastFront = -1;
     private boolean transferring;
+    private boolean chasing;
+    private int lastAttack;
     private final ConquestSurvivalPilot navigator = new ConquestSurvivalPilot();
 
     /** 只用正常客户端的移动、转向、攻击与公开的节点通行。 */
@@ -30,6 +35,22 @@ final class ConquestPlayerPilot {
                 mc.gameMode.useItem(mc.player, InteractionHand.OFF_HAND);
         }
         mc.options.keyUse.setDown(mc.player.isUsingItem());
+        // 原版 AI 的远程与游走单位不会走近节点；久未出手就离开节点追击，否则这一波永远结束不了。
+        if (prelude > 0) lastAttack = ticks;
+        if (prelude == 0 && !mc.player.isUsingItem() && (chasing || ticks - lastAttack > STALL_TICKS)) {
+            LivingEntity stray = nearestUnit(mc, null, Double.MAX_VALUE);
+            if (stray != null) {
+                chasing = true;
+                move(mc, stray.position().add(0, stray.getBbHeight() * 0.55, 0), true);
+                mc.options.keySprint.setDown(true);
+                mc.options.keyJump.setDown(mc.player.horizontalCollision);
+                boolean reach = mc.player.canInteractWithEntity(stray, 0) && mc.player.hasLineOfSight(stray)
+                        && mc.player.getAttackStrengthScale(0.5F) >= 0.95F;
+                if (reach) { mc.gameMode.attack(mc.player, stray); mc.player.swing(InteractionHand.MAIN_HAND); return 1; }
+                return 0;
+            }
+            if (chasing) { chasing = false; lastAttack = ticks; transferring = true; navigator.accept(null); release(mc); }
+        }
         Vec3 arrival = layout.arrival(front);
         if (lastFront != front) { lastFront = front; transferring = true; navigator.accept(null); }
         if (mc.player.position().distanceToSqr(arrival) <= 16) transferring = false;
@@ -49,21 +70,19 @@ final class ConquestPlayerPilot {
                     release(mc);
                     if (!mc.player.onGround()) return 0;
                     var path = ConquestSurvivalPilot.path(mc.level, mc.player.blockPosition(), layout.node(closest), false);
-                    if (path == null) throw new IllegalStateException("无法回到核心通行节点：" + mc.player.position() + " → " + layout.node(closest));
+                    if (path == null) {
+                        // 单位挡路或刚被击退时会暂时无路；连续数秒都找不到才算断路。
+                        if (++pathFailures > PATH_RETRIES) throw new IllegalStateException("无法回到核心通行节点：" + mc.player.position() + " → " + layout.node(closest));
+                        return 0;
+                    }
+                    pathFailures = 0;
                     navigator.accept(new ConquestSurvivalPilot.Plan(path, null));
                 }
                 navigator.tick(mc);
             }
             return 0;
         }
-        LivingEntity target = null;
-        for (var entity : mc.level.entitiesForRendering()) {
-            if (!(entity instanceof LivingEntity living) || !living.isAlive() || !living.hasCustomName()) continue;
-            String name = living.getCustomName().getString();
-            if (!name.startsWith("维度反抗") && !name.startsWith("反抗精英") && !name.startsWith("维度首领")) continue;
-            if (living.position().distanceToSqr(arrival) > 24 * 24) continue;
-            if (target == null || mc.player.distanceToSqr(entity) < mc.player.distanceToSqr(target)) target = living;
-        }
+        LivingEntity target = nearestUnit(mc, arrival, 24 * 24);
         Vec3 stance = stance(mc, arrival, target);
         Vec3 offset = mc.player.position().subtract(arrival);
         if (Math.max(Math.abs(offset.x), Math.abs(offset.z)) > 3.4 || target == null) {
@@ -81,9 +100,21 @@ final class ConquestPlayerPilot {
         if (mc.player.isUsingItem()) { mc.options.keyAttack.setDown(false); return 0; }
         mc.options.keyAttack.setDown(true);
         if (mc.player.canInteractWithEntity(target, 0) && mc.player.hasLineOfSight(target) && mc.player.getAttackStrengthScale(0.5F) >= 0.95F) {
-            mc.gameMode.attack(mc.player, target); mc.player.swing(InteractionHand.MAIN_HAND); return 1;
+            mc.gameMode.attack(mc.player, target); mc.player.swing(InteractionHand.MAIN_HAND); lastAttack = ticks; return 1;
         }
         return 0;
+    }
+
+    private static LivingEntity nearestUnit(Minecraft mc, Vec3 around, double radiusSqr) {
+        LivingEntity nearest = null;
+        for (var entity : mc.level.entitiesForRendering()) {
+            if (!(entity instanceof LivingEntity living) || !living.isAlive() || !living.hasCustomName()) continue;
+            String name = living.getCustomName().getString();
+            if (!name.startsWith("维度反抗") && !name.startsWith("反抗精英") && !name.startsWith("维度首领")) continue;
+            if (around != null && living.position().distanceToSqr(around) > radiusSqr) continue;
+            if (nearest == null || mc.player.distanceToSqr(entity) < mc.player.distanceToSqr(nearest)) nearest = living;
+        }
+        return nearest;
     }
 
     private static Vec3 stance(Minecraft mc, Vec3 node, LivingEntity target) {
