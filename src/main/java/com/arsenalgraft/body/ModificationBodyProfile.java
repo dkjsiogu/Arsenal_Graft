@@ -7,7 +7,10 @@ import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,7 +28,8 @@ public record ModificationBodyProfile(
         List<BodySignal> outputs,
         List<ResourceLocation> consumes,
         Map<String, Double> amplifies,
-        String selfClass
+        String selfClass,
+        @Nullable ResourceLocation behaviorId
 ) {
     private static final int MAX_RESOURCE_ENTRIES = BodyResource.values().length;
     private static final int MAX_PRESSURE_ENTRIES = BodyPressure.values().length;
@@ -47,29 +51,54 @@ public record ModificationBodyProfile(
         selfClass = selfClass == null ? "" : selfClass;
     }
 
-    /** Back-compatible constructor for the many call sites that predate the item consumption contract. */
     public ModificationBodyProfile(BodyRoute route, BodyStage stage, BodyOrganRole role,
                                    Map<BodyResource, Integer> resources, Map<BodyPressure, Integer> governors,
                                    List<BodySignal> listens, List<BodySignal> outputs) {
         this(route, stage, role, resources, governors, listens, outputs, List.of());
     }
 
-    /** Back-compatible constructor for the call sites that predate the amplifier (deep-build) contract. */
     public ModificationBodyProfile(BodyRoute route, BodyStage stage, BodyOrganRole role,
                                    Map<BodyResource, Integer> resources, Map<BodyPressure, Integer> governors,
                                    List<BodySignal> listens, List<BodySignal> outputs,
                                    List<ResourceLocation> consumes) {
-        this(route, stage, role, resources, governors, listens, outputs, consumes, Map.of(), "");
+        this(route, stage, role, resources, governors, listens, outputs, consumes, Map.of(), "", null);
+    }
+
+    public ModificationBodyProfile(BodyRoute route, BodyStage stage, BodyOrganRole role,
+                                   Map<BodyResource, Integer> resources, Map<BodyPressure, Integer> governors,
+                                   List<BodySignal> listens, List<BodySignal> outputs,
+                                   List<ResourceLocation> consumes,
+                                   Map<String, Double> amplifies,
+                                   String selfClass) {
+        this(route, stage, role, resources, governors, listens, outputs, consumes, amplifies, selfClass, null);
     }
 
     public boolean hasLoadData() {
         return !resources.isEmpty() || !governors.isEmpty() || !listens.isEmpty() || !outputs.isEmpty()
-                || !consumes.isEmpty() || !amplifies.isEmpty() || !selfClass.isEmpty();
+                || !consumes.isEmpty() || !amplifies.isEmpty() || !selfClass.isEmpty() || behaviorId != null;
     }
 
-    /** True when this organ declares it consumes the given item (the item-side consumption contract). */
     public boolean consumesItem(ResourceLocation item) {
         return consumes.contains(item);
+    }
+
+    public boolean hasBehavior(@Nonnull ResourceLocation id) {
+        return id.equals(behaviorId);
+    }
+
+    public static boolean hasBehavior(@Nonnull Collection<ModificationBodyProfile> profiles,
+                                      @Nonnull ResourceLocation id) {
+        for (ModificationBodyProfile profile : profiles) {
+            if (profile.hasBehavior(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public ModificationBodyProfile withBehavior(@Nullable ResourceLocation id) {
+        return new ModificationBodyProfile(route, stage, role, resources, governors,
+                listens, outputs, consumes, amplifies, selfClass, id);
     }
 
     public static ModificationBodyProfile fromJson(JsonObject json) {
@@ -89,7 +118,8 @@ public record ModificationBodyProfile(
                 parseSignals(json.getAsJsonArray("outputs")),
                 parseConsumes(json.getAsJsonArray("consumes")),
                 parseAmplifies(json.getAsJsonObject("amplifies")),
-                parseSelfClass(json)
+                parseSelfClass(json),
+                parseBehaviorId(json)
         );
     }
 
@@ -104,6 +134,10 @@ public record ModificationBodyProfile(
         writeConsumes(buf, consumes);
         writeAmplifies(buf, amplifies);
         buf.writeUtf(selfClass);
+        buf.writeBoolean(behaviorId != null);
+        if (behaviorId != null) {
+            buf.writeResourceLocation(behaviorId);
+        }
     }
 
     public static ModificationBodyProfile read(FriendlyByteBuf buf) {
@@ -117,8 +151,9 @@ public record ModificationBodyProfile(
         List<ResourceLocation> consumes = readConsumes(buf);
         Map<String, Double> amplifies = readAmplifies(buf);
         String selfClass = buf.readUtf(64);
+        ResourceLocation behaviorId = buf.readBoolean() ? buf.readResourceLocation() : null;
         return new ModificationBodyProfile(route, stage, role, resources, governors, listens, outputs,
-                consumes, amplifies, selfClass);
+                consumes, amplifies, selfClass, behaviorId);
     }
 
     public int encodedTextChars() {
@@ -129,6 +164,9 @@ public record ModificationBodyProfile(
         total += outputs.stream().mapToInt(signal -> signal.id().length()).sum();
         total += amplifies.keySet().stream().mapToInt(String::length).sum();
         total += selfClass.length();
+        if (behaviorId != null) {
+            total += behaviorId.toString().length();
+        }
         return total;
     }
 
@@ -203,13 +241,25 @@ public record ModificationBodyProfile(
         return values;
     }
 
-    /** Parses the {@code body.selfClass} declaration: the amplifier's own category (default empty). */
     private static String parseSelfClass(JsonObject json) {
         if (json == null || !json.has("selfClass") || !json.get("selfClass").isJsonPrimitive()) {
             return "";
         }
         String value = json.get("selfClass").getAsString();
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    @Nullable
+    private static ResourceLocation parseBehaviorId(JsonObject json) {
+        if (json == null) {
+            return null;
+        }
+        JsonElement raw = json.has("behavior") ? json.get("behavior") : json.get("behavior_id");
+        if (raw == null || !raw.isJsonPrimitive()) {
+            return null;
+        }
+        String value = raw.getAsString();
+        return value == null || value.isBlank() ? null : ResourceLocation.tryParse(value.trim());
     }
 
     private static void writeConsumes(FriendlyByteBuf buf, List<ResourceLocation> values) {

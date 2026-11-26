@@ -125,6 +125,7 @@ public final class ConquestBattle {
             return entity.isRemoved();
         });
         units.values().forEach(mob -> mob.clearFire());
+        ConquestEncounterMechanics.tickBattle(this, units.values());
         if (elapsed % 20 == 0) recallStrayUnits();
         if (prelude > 0) {
             prelude--;
@@ -213,7 +214,8 @@ public final class ConquestBattle {
         mob.setPersistenceRequired();
         mob.setCanPickUpLoot(false);
         double health = (wave == 3 ? budget.bossHealth() : budget.addHealth())
-                * difficulty() * ConquestCombat.partyHealth(party.size());
+                * difficulty() * ConquestCombat.partyHealth(party.size())
+                * com.arsenalgraft.config.ArsenalConfig.conquestWaveMultiplier();
         mob.getAttribute(Attributes.MAX_HEALTH).setBaseValue(health);
         mob.setHealth((float) health);
         if (mob.getAttribute(Attributes.ARMOR) != null) mob.getAttribute(Attributes.ARMOR).setBaseValue(0);
@@ -224,6 +226,10 @@ public final class ConquestBattle {
         mob.goalSelector.addGoal(1, new CoreAssaultGoal(mob, this, front, boss, elite));
         mob.setCustomName(Component.literal((boss ? "维度首领" : elite ? "反抗精英" : "维度反抗") + " · S" + stage()));
         mob.setCustomNameVisible(true);
+        ConquestEncounterMechanics.Affix affix = ConquestEncounterMechanics.assignAffix(stage(), wave, spawned);
+        if (affix != ConquestEncounterMechanics.Affix.NONE) {
+            ConquestEncounterMechanics.tagMob(mob, affix, stage());
+        }
         if (!level.addFreshEntity(mob)) return false;
         units.put(mob.getUUID(), mob);
         return true;
@@ -262,6 +268,7 @@ public final class ConquestBattle {
         done = true;
         this.won = won;
         result = message;
+        ConquestEncounterMechanics.clearBattleEffects(participants());
         List.copyOf(units.values()).forEach(Entity::discard);
         units.clear();
         projectiles.forEach(Entity::discard);

@@ -114,7 +114,7 @@ run_attempt() {
     LIBGL_ALWAYS_SOFTWARE=1 nice -n 5 timeout --kill-after=30 "$TIMEOUT" \
         xvfb-run -n "$DISP" --server-args="-screen 0 1600x900x24 +extension GLX -nolisten tcp" \
         "$REPO/gradlew" -p "$REPO" runClient "${ARGS[@]}" --console=plain --no-configuration-cache \
-        >>"$LOG" 2>&1
+        </dev/null >>"$LOG" 2>&1
     RC=$?
     set -e
 }

@@ -48,6 +48,7 @@
     "route": "mechanical",
     "stage": "endgame",
     "role": "converter",
+    "behavior": "arsenalgraft:earth_vein_drill_spine",
     "resources": {
       "structural_load": 2
     },

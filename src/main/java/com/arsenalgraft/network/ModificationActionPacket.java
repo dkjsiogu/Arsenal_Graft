@@ -11,7 +11,6 @@ import com.arsenalgraft.body.SlotCapacity;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
-import com.arsenalgraft.progression.ArsenalProgression;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
@@ -54,7 +53,8 @@ public record ModificationActionPacket(
         TOGGLE,     // 启用/停用改造
         EQUIP,
         UPGRADE,
-        ASSIMILATE  // 同化进基线（内腔器官的终局出口，不可逆）
+        ASSIMILATE, // 同化进基线（内腔器官的终局出口，不可逆）
+        CRAFT_POD   // 制造并封装为密封培养舱物品，带往临床手术台植入
     }
 
     public static final CustomPacketPayload.Type<ModificationActionPacket> TYPE =
@@ -68,7 +68,7 @@ public record ModificationActionPacket(
 
     private static void encode(FriendlyByteBuf buf, ModificationActionPacket packet) {
         buf.writeEnum(packet.action);
-        if (packet.action == Action.INSTALL) {
+        if (packet.action == Action.INSTALL || packet.action == Action.CRAFT_POD) {
             buf.writeResourceLocation(packet.templateId);
         }
         buf.writeUtf(packet.modificationId != null ? packet.modificationId : "");
@@ -77,7 +77,8 @@ public record ModificationActionPacket(
 
     private static ModificationActionPacket decode(FriendlyByteBuf buf) {
         Action action = buf.readEnum(Action.class);
-        ResourceLocation templateId = action == Action.INSTALL ? buf.readResourceLocation() : null;
+        ResourceLocation templateId = (action == Action.INSTALL || action == Action.CRAFT_POD)
+                ? buf.readResourceLocation() : null;
         String modificationId = buf.readUtf();
         return new ModificationActionPacket(action, templateId, modificationId.isEmpty() ? null : modificationId,
                 buf.readUUID());
@@ -99,6 +100,7 @@ public record ModificationActionPacket(
                 data.completeOrder(packet.orderId);
                 switch (packet.action) {
                     case INSTALL -> handleInstall(player, packet.templateId);
+                    case CRAFT_POD -> handleCraftPod(player, packet.templateId);
                     case UNINSTALL -> handleUninstall(player, packet.modificationId);
                     case TOGGLE -> handleToggle(player, packet.modificationId);
                     case ASSIMILATE -> handleAssimilate(player, packet.modificationId);
@@ -205,12 +207,38 @@ public record ModificationActionPacket(
             ArsenalGraft.LOGGER.info("玩家 {} 安装改造 {}", player.getName().getString(), templateId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.modification_installed",
                     template.getDisplayName()));
-            ArsenalProgression.recordInstallation(player);
             // 装载/卸载的缓存失效与同步由 ModificationRegistry 统一广播
         } else {
             ArsenalGraft.LOGGER.warn("玩家 {} 安装改造 {} 失败（可能已达上限）",
                     player.getName().getString(), templateId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.install_failed"));
+        }
+    }
+
+    private static void handleCraftPod(ServerPlayer player, ResourceLocation templateId) {
+        ModificationTemplate template = ModificationRegistry.getTemplate(templateId);
+        if (template == null) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.template_not_found"));
+            return;
+        }
+        if (!template.hasRequiredMods()) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.requires_mods"));
+            return;
+        }
+        var payment = com.arsenalgraft.rift.conquest.MaterialPayment.prepare(player, template.getRequirements(),
+                GraftTier.requiredFor(template, 1), template.getChipCost());
+        if (payment == null) {
+            com.arsenalgraft.rift.conquest.MaterialPayment.reportShortfall(
+                    player, template.getRequirements(), GraftTier.requiredFor(template, 1), template.getChipCost());
+            return;
+        }
+        ItemStack pod = payment.execute(() -> com.arsenalgraft.item.SealedGraftPodItem.create(templateId, 1));
+        if (pod != null && !pod.isEmpty()) {
+            if (!player.getInventory().add(pod)) {
+                player.drop(pod, false);
+            }
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.pod_crafted",
+                    template.getDisplayName()));
         }
     }
 
@@ -419,6 +447,10 @@ public record ModificationActionPacket(
      */
     public static ModificationActionPacket assimilate(String modificationId) {
         return new ModificationActionPacket(Action.ASSIMILATE, null, modificationId, java.util.UUID.randomUUID());
+    }
+
+    public static ModificationActionPacket craftPod(ResourceLocation templateId) {
+        return new ModificationActionPacket(Action.CRAFT_POD, templateId, null, java.util.UUID.randomUUID());
     }
 
 

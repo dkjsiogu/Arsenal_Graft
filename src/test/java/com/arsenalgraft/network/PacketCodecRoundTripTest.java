@@ -1,10 +1,6 @@
 package com.arsenalgraft.network;
 
 import com.arsenalgraft.body.BodyHostType;
-import com.arsenalgraft.rift.RiftRitualPhase;
-import com.arsenalgraft.rift.RiftRitualRoute;
-import com.arsenalgraft.rift.RiftRitualState;
-import com.arsenalgraft.rift.RiftRitualStructure;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -85,26 +81,6 @@ class PacketCodecRoundTripTest {
 
     @Test
     void syncRiftRitualStateRoundTrip() {
-        RiftRitualState state = new RiftRitualState(
-                ResourceLocation.fromNamespaceAndPath("minecraft", "the_end"),
-                RiftRitualRoute.MECHANICAL,
-                RiftRitualPhase.CRITICAL,
-                144,
-                0.93F,
-                0.82F,
-                0.97F,
-                0.55F,
-                0.75F,
-                0.41F,
-                18,
-                27,
-                12,
-                3,
-                new RiftRitualStructure(25, 13, 1, 4, 4, 2, 1, 1)
-        );
-        SyncRiftRitualStatePacket original = new SyncRiftRitualStatePacket(state);
-
-        assertEquals(original, roundTrip(original, SyncRiftRitualStatePacket.STREAM_CODEC));
         CompoundTag world = new CompoundTag();
         world.putString("Dimension", "arsenalgraft:realm/00000000-0000-0000-0000-000000000003");
         world.putInt("Page", 3); world.putBoolean("Returning", true);

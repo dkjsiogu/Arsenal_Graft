@@ -1,12 +1,10 @@
 package com.arsenalgraft.body.organ;
 
-import com.arsenalgraft.body.BodyOrganRole;
-import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
-import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
@@ -17,6 +15,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** SENSE：翼膜肩胛用蓄能冲击把坠落压成缓降滑翔,双击跳跃时向上扑腾一次,消耗 stored_impact。 */
 public final class WingMembraneScapulaBehavior implements OrganBehavior {
+
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "wing_membrane_scapula");
 
     private static final String SOURCE = "wing_membrane_scapula";
     private static final double FALL_VELOCITY_THRESHOLD = -0.1D;
@@ -44,15 +44,14 @@ public final class WingMembraneScapulaBehavior implements OrganBehavior {
     }
 
     /** 契约门槛：已装翼膜肩胛本身(完整签名唯一),共享信号门槛会让其它蓄能器官误激活。 */
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile ->
-                profile.route() == BodyRoute.MECHANICAL
-                        && profile.role() == BodyOrganRole.CONVERTER
-                        && profile.stage() == BodyStage.MID
-                        && profile.listens().size() == 2
-                        && profile.listens().contains(BodySignal.STORED_IMPACT)
-                        && profile.listens().contains(BodySignal.INCOMING_ATTACK)
-                        && profile.outputs().isEmpty());
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

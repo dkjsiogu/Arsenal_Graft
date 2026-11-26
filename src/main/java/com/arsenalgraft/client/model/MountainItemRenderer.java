@@ -1,46 +1,41 @@
 package com.arsenalgraft.client.model;
 
+import com.arsenalgraft.energy.MountainScanner;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.BlockPos;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
+import javax.annotation.Nullable;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.Inflater;
 
-/**
- * 搬山物品的 3D 旋转缩略图渲染器。
- *
- * <p>读取物品 NBT 中的 compressed mountain 数据,解析出每个方块的位置和状态,
- * 在 GUI/地上/手上渲染成一个缓慢旋转的 3D 缩略图。
- * 每帧从 Minecraft 的方块模型缓存中获取实际纹理,保证缩略图与真实方块一致。</p>
- */
+/** 搬山物品的 3D 旋转缩略图渲染器，使用摘要哈希与版本号定长键缓存网格并按方块图集写入完整半透明顶点。 */
 public class MountainItemRenderer extends BlockEntityWithoutLevelRenderer {
 
-    private static final float SCALE = 0.02F;          // 缩放到物品大小
-    private static final float ROTATION_SPEED = 0.02F; // 弧度/帧
+    private static final float SCALE = 0.02F;
+    private static final int MAX_CACHE_ENTRIES = 64;
+    private static final int FLOATS_PER_BLOCK = 10;
 
-    // 缓存:压缩数据 → 渲染列表,避免每帧解压
-    private static final java.util.Map<String, RenderData> RENDER_CACHE = new java.util.HashMap<>();
+    static final LruMeshCache RENDER_CACHE = new LruMeshCache(MAX_CACHE_ENTRIES);
 
     public MountainItemRenderer() {
         super(Minecraft.getInstance().getBlockEntityRenderDispatcher(),
@@ -59,99 +54,97 @@ public class MountainItemRenderer extends BlockEntityWithoutLevelRenderer {
         byte[] compressed = tag.getByteArray("mountain_data");
         if (compressed.length == 0) return;
 
-        // 用哈希做缓存键
-        String cacheKey = java.util.Arrays.toString(compressed);
+        CacheKey cacheKey = cacheKeyOf(tag, compressed);
         RenderData renderData = RENDER_CACHE.get(cacheKey);
-        if (renderData == null) {
+        if (renderData == null || renderData.isReleased()) {
             renderData = parseRenderData(compressed);
-            if (renderData == null || renderData.blocks.isEmpty()) return;
+            if (renderData == null || renderData.isEmpty()) return;
             RENDER_CACHE.put(cacheKey, renderData);
         }
 
-        // 获取当前游戏时间用于旋转(使用 System.currentTimeMillis 避免依赖 partial tick)
         float angle = (System.currentTimeMillis() % 10000L) / 10000.0F * (float) Math.PI * 2;
 
         poseStack.pushPose();
-        // 居中
         poseStack.translate(0.5, 0.5, 0.5);
-        // 旋转
         poseStack.mulPose(com.mojang.math.Axis.YP.rotation(angle));
-        // 缩放
-        float scale = SCALE * 16.0F / Math.max(renderData.size, 1);
+        float scale = SCALE * 16.0F / Math.max(renderData.size, 1.0F);
         poseStack.scale(scale, scale, scale);
-        // 偏移使模型居中
-        float cx = renderData.centerX;
-        float cy = renderData.centerY;
-        float cz = renderData.centerZ;
-        poseStack.translate(-cx, -cy, -cz);
+        poseStack.translate(-renderData.centerX, -renderData.centerY, -renderData.centerZ);
 
-        // 渲染每个方块
-        VertexConsumer consumer = buffer.getBuffer(net.minecraft.client.renderer.RenderType.translucent());
-        for (RenderBlock block : renderData.blocks) {
-            renderBlock(poseStack, consumer, block, packedLight);
-        }
+        VertexConsumer consumer = buffer.getBuffer(RenderType.translucent());
+        PoseStack.Pose pose = poseStack.last();
+        renderData.emit(pose, consumer, packedLight, packedOverlay);
 
         poseStack.popPose();
     }
 
-    private void renderBlock(PoseStack poseStack, VertexConsumer consumer,
-                             RenderBlock block, int packedLight) {
-        float r = block.r;
-        float g = block.g;
-        float b = block.b;
-        float x = block.x;
-        float y = block.y;
-        float z = block.z;
-        float s = 0.5F; // 半单位方块
-
-        // 六个面,每个面两个三角形
-        // 上
-        vertex(consumer, poseStack, x - s, y + s, z - s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x + s, y + s, z - s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x + s, y + s, z + s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x - s, y + s, z + s, r, g, b, packedLight);
-        // 下
-        vertex(consumer, poseStack, x - s, y - s, z - s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x - s, y - s, z + s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x + s, y - s, z + s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x + s, y - s, z - s, r, g, b, packedLight);
-        // 前
-        vertex(consumer, poseStack, x - s, y - s, z + s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x - s, y + s, z + s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x + s, y + s, z + s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x + s, y - s, z + s, r, g, b, packedLight);
-        // 后
-        vertex(consumer, poseStack, x - s, y - s, z - s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x + s, y - s, z - s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x + s, y + s, z - s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x - s, y + s, z - s, r, g, b, packedLight);
-        // 左
-        vertex(consumer, poseStack, x - s, y - s, z - s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x - s, y + s, z - s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x - s, y + s, z + s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x - s, y - s, z + s, r, g, b, packedLight);
-        // 右
-        vertex(consumer, poseStack, x + s, y - s, z - s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x + s, y - s, z + s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x + s, y + s, z + s, r, g, b, packedLight);
-        vertex(consumer, poseStack, x + s, y + s, z - s, r, g, b, packedLight);
+    public static CacheKey cacheKeyOf(CompoundTag tag, byte[] compressed) {
+        String digest = tag.getString("mountain_digest");
+        if (digest.isEmpty()) {
+            digest = MountainScanner.digest(compressed);
+        }
+        int version = tag.contains("mountain_version") ? tag.getInt("mountain_version") : 1;
+        return new CacheKey(digest, version);
     }
 
-    private void vertex(VertexConsumer consumer, PoseStack poseStack,
-                        float x, float y, float z, float r, float g, float b, int packedLight) {
-        consumer.addVertex(poseStack.last().pose(), x, y, z)
+    private static void emitCube(PoseStack.Pose pose, VertexConsumer consumer,
+                                 float x, float y, float z,
+                                 float r, float g, float b,
+                                 float u0, float v0, float u1, float v1,
+                                 int packedLight, int packedOverlay) {
+        float s = 0.5F;
+        // +Y 顶面 (CCW)
+        vertex(consumer, pose, x - s, y + s, z - s, r, g, b, u0, v0, 0, 1, 0, packedLight, packedOverlay);
+        vertex(consumer, pose, x - s, y + s, z + s, r, g, b, u0, v1, 0, 1, 0, packedLight, packedOverlay);
+        vertex(consumer, pose, x + s, y + s, z + s, r, g, b, u1, v1, 0, 1, 0, packedLight, packedOverlay);
+        vertex(consumer, pose, x + s, y + s, z - s, r, g, b, u1, v0, 0, 1, 0, packedLight, packedOverlay);
+        // -Y 底面 (CCW)
+        vertex(consumer, pose, x - s, y - s, z - s, r, g, b, u0, v1, 0, -1, 0, packedLight, packedOverlay);
+        vertex(consumer, pose, x + s, y - s, z - s, r, g, b, u1, v1, 0, -1, 0, packedLight, packedOverlay);
+        vertex(consumer, pose, x + s, y - s, z + s, r, g, b, u1, v0, 0, -1, 0, packedLight, packedOverlay);
+        vertex(consumer, pose, x - s, y - s, z + s, r, g, b, u0, v0, 0, -1, 0, packedLight, packedOverlay);
+        // +Z 前面 (CCW)
+        vertex(consumer, pose, x - s, y - s, z + s, r, g, b, u0, v1, 0, 0, 1, packedLight, packedOverlay);
+        vertex(consumer, pose, x + s, y - s, z + s, r, g, b, u1, v1, 0, 0, 1, packedLight, packedOverlay);
+        vertex(consumer, pose, x + s, y + s, z + s, r, g, b, u1, v0, 0, 0, 1, packedLight, packedOverlay);
+        vertex(consumer, pose, x - s, y + s, z + s, r, g, b, u0, v0, 0, 0, 1, packedLight, packedOverlay);
+        // -Z 背面 (CCW)
+        vertex(consumer, pose, x + s, y - s, z - s, r, g, b, u0, v1, 0, 0, -1, packedLight, packedOverlay);
+        vertex(consumer, pose, x - s, y - s, z - s, r, g, b, u1, v1, 0, 0, -1, packedLight, packedOverlay);
+        vertex(consumer, pose, x - s, y + s, z - s, r, g, b, u1, v0, 0, 0, -1, packedLight, packedOverlay);
+        vertex(consumer, pose, x + s, y + s, z - s, r, g, b, u0, v0, 0, 0, -1, packedLight, packedOverlay);
+        // -X 左面 (CCW)
+        vertex(consumer, pose, x - s, y - s, z - s, r, g, b, u0, v1, -1, 0, 0, packedLight, packedOverlay);
+        vertex(consumer, pose, x - s, y - s, z + s, r, g, b, u1, v1, -1, 0, 0, packedLight, packedOverlay);
+        vertex(consumer, pose, x - s, y + s, z + s, r, g, b, u1, v0, -1, 0, 0, packedLight, packedOverlay);
+        vertex(consumer, pose, x - s, y + s, z - s, r, g, b, u0, v0, -1, 0, 0, packedLight, packedOverlay);
+        // +X 右面 (CCW)
+        vertex(consumer, pose, x + s, y - s, z + s, r, g, b, u0, v1, 1, 0, 0, packedLight, packedOverlay);
+        vertex(consumer, pose, x + s, y - s, z - s, r, g, b, u1, v1, 1, 0, 0, packedLight, packedOverlay);
+        vertex(consumer, pose, x + s, y + s, z - s, r, g, b, u1, v0, 1, 0, 0, packedLight, packedOverlay);
+        vertex(consumer, pose, x + s, y + s, z + s, r, g, b, u0, v0, 1, 0, 0, packedLight, packedOverlay);
+    }
+
+    private static void vertex(VertexConsumer consumer, PoseStack.Pose pose,
+                               float x, float y, float z,
+                               float r, float g, float b,
+                               float u, float v,
+                               float nx, float ny, float nz,
+                               int packedLight, int packedOverlay) {
+        consumer.addVertex(pose.pose(), x, y, z)
                 .setColor(r, g, b, 1.0F)
-                .setUv(0, 0)
-                .setOverlay(OverlayTexture.NO_OVERLAY)
+                .setUv(u, v)
+                .setOverlay(packedOverlay)
                 .setLight(packedLight)
-                .setNormal(poseStack.last(), 0, 1, 0);
+                .setNormal(pose, nx, ny, nz);
     }
 
-    @javax.annotation.Nullable
+    @Nullable
     private RenderData parseRenderData(byte[] compressed) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return null;
+        Inflater inflater = new Inflater();
         try {
-            // 解压
-            Inflater inflater = new Inflater();
             inflater.setInput(compressed);
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
@@ -160,34 +153,64 @@ public class MountainItemRenderer extends BlockEntityWithoutLevelRenderer {
                 if (len == 0) break;
                 baos.write(buf, 0, len);
             }
-            inflater.end();
 
-            // 读取 NBT
             CompoundTag tag = NbtIo.readCompressed(
                     new ByteArrayInputStream(baos.toByteArray()), NbtAccounter.unlimitedHeap());
 
-            // 解析调色板
             CompoundTag paletteTag = tag.getCompound("palette");
             List<BlockState> palette = new ArrayList<>();
+            var blockLookup = mc.level.holderLookup(Registries.BLOCK);
             for (int i = 0; paletteTag.contains(String.valueOf(i)); i++) {
-                palette.add(NbtUtils.readBlockState(
-                        Minecraft.getInstance().level.holderLookup(net.minecraft.core.registries.Registries.BLOCK),
-                        paletteTag.getCompound(String.valueOf(i))));
+                palette.add(NbtUtils.readBlockState(blockLookup, paletteTag.getCompound(String.valueOf(i))));
             }
             if (palette.isEmpty()) return null;
 
-            // 解析方块数据
+            float[] paletteUv = new float[palette.size() * 4];
+            float[] paletteRgb = new float[palette.size() * 3];
+            var shaper = mc.getBlockRenderer().getBlockModelShaper();
+            var blockColors = mc.getBlockColors();
+            for (int i = 0; i < palette.size(); i++) {
+                BlockState state = palette.get(i);
+                TextureAtlasSprite sprite = shaper.getParticleIcon(state);
+                if (sprite != null) {
+                    paletteUv[i * 4] = sprite.getU0();
+                    paletteUv[i * 4 + 1] = sprite.getV0();
+                    paletteUv[i * 4 + 2] = sprite.getU1();
+                    paletteUv[i * 4 + 3] = sprite.getV1();
+                    int tint = blockColors.getColor(state, null, null, 0);
+                    if (tint != -1) {
+                        paletteRgb[i * 3] = ((tint >> 16) & 0xFF) / 255.0F;
+                        paletteRgb[i * 3 + 1] = ((tint >> 8) & 0xFF) / 255.0F;
+                        paletteRgb[i * 3 + 2] = (tint & 0xFF) / 255.0F;
+                    } else {
+                        paletteRgb[i * 3] = 1.0F;
+                        paletteRgb[i * 3 + 1] = 1.0F;
+                        paletteRgb[i * 3 + 2] = 1.0F;
+                    }
+                } else {
+                    int color = state.getBlock().defaultMapColor().col;
+                    paletteRgb[i * 3] = ((color >> 16) & 0xFF) / 255.0F;
+                    paletteRgb[i * 3 + 1] = ((color >> 8) & 0xFF) / 255.0F;
+                    paletteRgb[i * 3 + 2] = (color & 0xFF) / 255.0F;
+                }
+            }
+
             int[] posX = tag.getIntArray("posX");
             int[] posY = tag.getIntArray("posY");
             int[] posZ = tag.getIntArray("posZ");
             int[] indices = tag.getIntArray("indices");
+            int count = Math.min(Math.min(posX.length, posY.length), Math.min(posZ.length, indices.length));
+            if (count == 0) return null;
 
-            // 计算中心
-            float minX = Float.MAX_VALUE, maxX = Float.MIN_VALUE;
-            float minY = Float.MAX_VALUE, maxY = Float.MIN_VALUE;
-            float minZ = Float.MAX_VALUE, maxZ = Float.MIN_VALUE;
+            float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE;
+            float minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+            float minZ = Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
+            int solidCount = 0;
 
-            for (int i = 0; i < Math.min(posX.length, indices.length); i++) {
+            for (int i = 0; i < count; i++) {
+                int idx = indices[i];
+                if (idx < 0 || idx >= palette.size() || palette.get(idx).isAir()) continue;
+                solidCount++;
                 if (posX[i] < minX) minX = posX[i];
                 if (posX[i] > maxX) maxX = posX[i];
                 if (posY[i] < minY) minY = posY[i];
@@ -195,58 +218,129 @@ public class MountainItemRenderer extends BlockEntityWithoutLevelRenderer {
                 if (posZ[i] < minZ) minZ = posZ[i];
                 if (posZ[i] > maxZ) maxZ = posZ[i];
             }
+            if (solidCount == 0) return null;
 
-            float cx = (minX + maxX) / 2;
-            float cy = (minY + maxY) / 2;
-            float cz = (minZ + maxZ) / 2;
-            float size = Math.max(maxX - minX, Math.max(maxY - minY, maxZ - minZ));
-
-            List<RenderBlock> blocks = new ArrayList<>();
-            for (int i = 0; i < Math.min(posX.length, indices.length); i++) {
+            float[] packed = new float[solidCount * FLOATS_PER_BLOCK];
+            int cursor = 0;
+            for (int i = 0; i < count; i++) {
                 int idx = indices[i];
-                if (idx < 0 || idx >= palette.size()) continue;
-                BlockState state = palette.get(idx);
-                if (state.isAir()) continue;
-
-                // 获取方块的颜色(map color)
-                int color = state.getBlock().defaultMapColor().col;
-                float r = ((color >> 16) & 0xFF) / 255.0F;
-                float g = ((color >> 8) & 0xFF) / 255.0F;
-                float b = (color & 0xFF) / 255.0F;
-
-                blocks.add(new RenderBlock(posX[i], posY[i], posZ[i], r, g, b));
+                if (idx < 0 || idx >= palette.size() || palette.get(idx).isAir()) continue;
+                packed[cursor++] = posX[i];
+                packed[cursor++] = posY[i];
+                packed[cursor++] = posZ[i];
+                packed[cursor++] = paletteRgb[idx * 3];
+                packed[cursor++] = paletteRgb[idx * 3 + 1];
+                packed[cursor++] = paletteRgb[idx * 3 + 2];
+                packed[cursor++] = paletteUv[idx * 4];
+                packed[cursor++] = paletteUv[idx * 4 + 1];
+                packed[cursor++] = paletteUv[idx * 4 + 2];
+                packed[cursor++] = paletteUv[idx * 4 + 3];
             }
 
-            RenderData rd = new RenderData();
-            rd.blocks = blocks;
-            rd.centerX = cx;
-            rd.centerY = cy;
-            rd.centerZ = cz;
-            rd.size = size;
-            return rd;
+            float cx = (minX + maxX) * 0.5F;
+            float cy = (minY + maxY) * 0.5F;
+            float cz = (minZ + maxZ) * 0.5F;
+            float size = Math.max(maxX - minX, Math.max(maxY - minY, maxZ - minZ));
+            return new RenderData(packed, solidCount, cx, cy, cz, size);
         } catch (Exception e) {
             com.arsenalgraft.ArsenalGraft.LOGGER.error("Failed to parse mountain render data", e);
             return null;
+        } finally {
+            inflater.end();
         }
     }
 
-    /** 清空渲染缓存(资源重载时调用)。 */
     public static void invalidateCache() {
-        RENDER_CACHE.clear();
+        RENDER_CACHE.clearAndRelease();
     }
 
-    private static class RenderBlock {
-        final float x, y, z;
-        final float r, g, b;
-        RenderBlock(int x, int y, int z, float r, float g, float b) {
-            this.x = x; this.y = y; this.z = z;
-            this.r = r; this.g = g; this.b = b;
+    public record CacheKey(String digest, int version) {
+    }
+
+    public static final class LruMeshCache {
+        private final int capacity;
+        private final LinkedHashMap<CacheKey, RenderData> entries;
+
+        public LruMeshCache(int capacity) {
+            this.capacity = Math.max(1, capacity);
+            this.entries = new LinkedHashMap<>(16, 0.75F, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<CacheKey, RenderData> eldest) {
+                    if (size() > LruMeshCache.this.capacity) {
+                        eldest.getValue().release();
+                        return true;
+                    }
+                    return false;
+                }
+            };
+        }
+
+        @Nullable
+        public synchronized RenderData get(CacheKey key) {
+            return entries.get(key);
+        }
+
+        public synchronized void put(CacheKey key, RenderData data) {
+            RenderData previous = entries.put(key, data);
+            if (previous != null && previous != data) {
+                previous.release();
+            }
+        }
+
+        public synchronized void clearAndRelease() {
+            for (RenderData data : entries.values()) {
+                data.release();
+            }
+            entries.clear();
+        }
+
+        public synchronized int size() {
+            return entries.size();
         }
     }
 
-    private static class RenderData {
-        List<RenderBlock> blocks;
-        float centerX, centerY, centerZ;
-        float size;
+    public static final class RenderData {
+        private float[] packedBlocks;
+        private int blockCount;
+        final float centerX, centerY, centerZ;
+        final float size;
+        private boolean released;
+
+        public RenderData(float[] packedBlocks, int blockCount, float centerX, float centerY, float centerZ, float size) {
+            this.packedBlocks = packedBlocks;
+            this.blockCount = blockCount;
+            this.centerX = centerX;
+            this.centerY = centerY;
+            this.centerZ = centerZ;
+            this.size = size;
+        }
+
+        public boolean isEmpty() {
+            return blockCount == 0 || packedBlocks == null;
+        }
+
+        public boolean isReleased() {
+            return released;
+        }
+
+        void emit(PoseStack.Pose pose, VertexConsumer consumer, int packedLight, int packedOverlay) {
+            float[] data = this.packedBlocks;
+            if (released || data == null) return;
+            for (int i = 0, offset = 0; i < blockCount; i++, offset += FLOATS_PER_BLOCK) {
+                emitCube(pose, consumer,
+                        data[offset], data[offset + 1], data[offset + 2],
+                        data[offset + 3], data[offset + 4], data[offset + 5],
+                        data[offset + 6], data[offset + 7], data[offset + 8], data[offset + 9],
+                        packedLight, packedOverlay);
+            }
+        }
+
+        void release() {
+            if (!released) {
+                released = true;
+                packedBlocks = null;
+                blockCount = 0;
+            }
+        }
     }
 }

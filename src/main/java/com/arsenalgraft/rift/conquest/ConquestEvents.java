@@ -44,9 +44,20 @@ public final class ConquestEvents {
             battle = owner == null ? null : ConquestRuntime.battleForUnit(owner);
         }
         if (battle == null || player.serverLevel() != battle.level() || !battle.party().contains(player.getUUID())
-                || battle.heavyHit(player)) return;
+                || battle.heavyHit(player)
+                || event.getSource().is(net.minecraft.world.damagesource.DamageTypes.SONIC_BOOM)) return;
         event.setAmount(battle.budget().budgetedAmount(event.getAmount(), event.getContainer().getOriginalDamage(),
                 battle.difficulty()));
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void encounterDamageOnMob(LivingIncomingDamageEvent event) {
+        if (event.isCanceled() || !(event.getEntity() instanceof net.minecraft.world.entity.Mob mob)) return;
+        if (!mob.getTags().contains(ConquestBattle.ENTITY_TAG)) return;
+        float adjusted = ConquestEncounterMechanics.adjustIncomingDamageOnMob(mob, event.getAmount());
+        if (adjusted != event.getAmount()) {
+            event.setAmount(adjusted);
+        }
     }
 
     /** 玩家对任意生物的实际落伤喂给输出计量；打玩家不算。 */

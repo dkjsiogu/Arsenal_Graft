@@ -1,11 +1,8 @@
 package com.arsenalgraft.body.organ;
 
-import com.arsenalgraft.body.BodyOrganRole;
-import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
-import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,6 +15,8 @@ import java.util.Collection;
 
 /** SENSE：磁石脐只在危险区外(危险记忆弱)给身体加速,危险区内不帮——与罗盘心成对。 */
 public final class LodestoneNavelBehavior implements OrganBehavior {
+
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "lodestone_navel");
 
     private static final String SOURCE = "lodestone_navel";
     private static final ResourceLocation NAVEL_MODIFIER_ID =
@@ -42,14 +41,14 @@ public final class LodestoneNavelBehavior implements OrganBehavior {
     }
 
     /** 契约门槛：已装磁石脐本身(完整签名唯一,输出为空),共享 danger_memory 门槛会让恐惧回声误激活。 */
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile ->
-                profile.route() == BodyRoute.SURVIVAL
-                        && profile.role() == BodyOrganRole.SUPPORT
-                        && profile.stage() == BodyStage.MID
-                        && profile.listens().size() == 1
-                        && profile.listens().contains(BodySignal.DANGER_MEMORY)
-                        && profile.outputs().isEmpty());
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

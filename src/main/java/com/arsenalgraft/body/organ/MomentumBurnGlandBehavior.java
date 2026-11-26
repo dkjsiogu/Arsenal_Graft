@@ -1,11 +1,8 @@
 package com.arsenalgraft.body.organ;
 
-import com.arsenalgraft.body.BodyOrganRole;
-import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
-import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,6 +18,8 @@ import java.util.Collection;
  * 蓄能经济被机动放大器撑起来之后,净收益转正,极速可以从短促爆发变成无限疾奔。
  */
 public final class MomentumBurnGlandBehavior implements OrganBehavior {
+
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "momentum_burn_gland");
 
     private static final String SOURCE = "momentum_burn_gland";
     private static final ResourceLocation BURN_MODIFIER_ID =
@@ -49,15 +48,14 @@ public final class MomentumBurnGlandBehavior implements OrganBehavior {
 
     /** 契约门槛：完整签名唯一匹配燃储腺(mechanical/mid/converter 听 stored_impact 输出 heat)。
      *  宽松的"听蓄能+产热"会命中机械臂/六臂/战斗芯片等 5 个模板,让没装燃储腺的构筑白得燃速。 */
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile ->
-                profile.route() == BodyRoute.MECHANICAL
-                        && profile.stage() == BodyStage.MID
-                        && profile.role() == BodyOrganRole.CONVERTER
-                        && profile.listens().size() == 1
-                        && profile.listens().contains(BodySignal.STORED_IMPACT)
-                        && profile.outputs().size() == 1
-                        && profile.outputs().contains(BodySignal.HEAT));
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

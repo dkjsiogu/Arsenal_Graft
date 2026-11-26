@@ -89,6 +89,11 @@ class ModificationActionPacketTest {
         assertEquals(ModificationActionPacket.Action.TOGGLE, decodedToggle.action());
         assertEquals(modId, decodedToggle.modificationId());
         assertNull(decodedToggle.templateId());
+
+        ResourceLocation podId = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "owl_eye");
+        ModificationActionPacket decodedPod = roundTrip(ModificationActionPacket.craftPod(podId));
+        assertEquals(ModificationActionPacket.Action.CRAFT_POD, decodedPod.action());
+        assertEquals(podId, decodedPod.templateId());
     }
 
     @Test

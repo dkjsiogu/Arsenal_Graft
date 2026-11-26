@@ -51,7 +51,8 @@ public class BodySignalVfxLayer extends RenderLayer<AbstractClientPlayer, Player
         float rejection = normalized(snapshot.rejection());
         float arcane = normalized(snapshot.arcanePressure());
         float neural = normalized(snapshot.neuralOverload());
-        if (heat <= 0.0f && rejection <= 0.0f && arcane <= 0.0f && neural <= 0.0f) {
+        int assimilated = assimilatedCount(player);
+        if (heat <= 0.0f && rejection <= 0.0f && arcane <= 0.0f && neural <= 0.0f && assimilated <= 0) {
             return;
         }
 
@@ -60,6 +61,9 @@ public class BodySignalVfxLayer extends RenderLayer<AbstractClientPlayer, Player
         Matrix4f matrix = poseStack.last().pose();
         VertexConsumer consumer = buffer.getBuffer(RenderType.lightning());
 
+        if (assimilated > 0) {
+            renderAssimilationVeins(matrix, consumer, assimilated, ageInTicks);
+        }
         if (heat > 0.0f) {
             renderHeatVapor(matrix, consumer, heat, ageInTicks);
         }
@@ -141,6 +145,36 @@ public class BodySignalVfxLayer extends RenderLayer<AbstractClientPlayer, Player
             float bz = az + Mth.cos(seed * 5.0f + age * 0.38f) * 0.24f;
             EnergyVfxPrimitives.flatSegment(matrix, consumer, ax, ay, az, bx, by, bz, glow, alpha, 0.012f);
             EnergyVfxPrimitives.spark(matrix, consumer, bx, by, bz, glow, alpha * 0.8f, 0.06f);
+        }
+    }
+
+    private static int assimilatedCount(AbstractClientPlayer player) {
+        var data = com.arsenalgraft.capability.RemotePlayerModifications.view(player);
+        if (data == null) return 0;
+        int count = 0;
+        for (var mod : data.getAllModifications()) {
+            if (mod.isAssimilated()) count++;
+        }
+        return count;
+    }
+
+    private static void renderAssimilationVeins(Matrix4f matrix, VertexConsumer consumer, int assimilated, float age) {
+        EnergyVfxPrimitives.GlowColor cyan = EnergyVfxPrimitives.rgb(0.32f, 0.94f, 0.98f);
+        EnergyVfxPrimitives.GlowColor gold = EnergyVfxPrimitives.rgb(0.98f, 0.80f, 0.34f);
+        float pulse = 0.65f + 0.35f * Mth.sin(age * 0.14f);
+        int strands = Math.min(8, 2 + assimilated * 2);
+        for (int i = 0; i < strands; i++) {
+            float side = (i % 2 == 0) ? -1.0f : 1.0f;
+            float tier = (i / 2) * 0.14f;
+            float ax = side * 0.05f;
+            float ay = 0.22f + tier;
+            float az = -0.14f;
+            float bx = side * (0.24f + 0.03f * Mth.sin(age * 0.12f + i));
+            float by = ay + 0.22f;
+            float bz = 0.14f;
+            EnergyVfxPrimitives.GlowColor color = (i % 3 == 0) ? gold : cyan;
+            EnergyVfxPrimitives.flatSegment(matrix, consumer, ax, ay, az, bx, by, bz, color, 0.42f * pulse, 0.011f);
+            EnergyVfxPrimitives.spark(matrix, consumer, bx, by, bz, color, 0.52f * pulse, 0.032f);
         }
     }
 

@@ -1,0 +1,23 @@
+{
+  "parent": "arsenalgraft:main/prepare_arsenal_hub",
+  "display": {
+    "icon": {
+      "id": "arsenalgraft:rift_mechanical_altar"
+    },
+    "title": {
+      "translate": "advancements.arsenalgraft.main.activate_first_megastructure.title"
+    },
+    "description": {
+      "translate": "advancements.arsenalgraft.main.activate_first_megastructure.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

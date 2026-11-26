@@ -27,6 +27,12 @@ class MountainScannerTest {
         assertEquals(original, MountainScanner.decompress(encoded));
         assertEquals(3, MountainScanner.blockCount(encoded));
         assertNotEquals(3, encoded.length);
+        String digest = MountainScanner.digest(encoded);
+        assertEquals(64, digest.length());
+        assertEquals(digest, MountainScanner.digest(encoded.clone()));
+        byte[] mutated = encoded.clone();
+        mutated[0] ^= 0x5A;
+        assertNotEquals(digest, MountainScanner.digest(mutated));
     }
 
     @Test

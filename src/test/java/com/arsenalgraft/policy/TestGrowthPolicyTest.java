@@ -323,6 +323,38 @@ class TestGrowthPolicyTest {
                         + String.join("\n", violations));
     }
 
+    @Test
+    void mainSourcesMustNotImportAwtOrContainValidationProbes() {
+        Path mainRoot = Path.of(System.getProperty("arsenalgraft.projectDir", ""))
+                .toAbsolutePath()
+                .resolve("src/main/java");
+        List<String> violations = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(mainRoot)) {
+            for (Path file : files.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java")).toList()) {
+                String relative = mainRoot.relativize(file).toString().replace('\\', '/');
+                String name = file.getFileName().toString();
+                if (name.endsWith("Validation.java") || name.endsWith("ValidationSwitch.java")) {
+                    violations.add("validation probe in src/main: " + relative);
+                }
+                for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+                    String trimmed = line.trim();
+                    if (trimmed.startsWith("import java.awt.")
+                            || trimmed.startsWith("import javax.imageio.")
+                            || (!trimmed.startsWith("//") && !trimmed.startsWith("*")
+                            && trimmed.contains("java.awt.image.BufferedImage"))) {
+                        violations.add("AWT/ImageIO reference in src/main: " + relative + ": " + trimmed);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException("扫不到主源码目录: " + mainRoot, e);
+        }
+        assertTrue(violations.isEmpty(),
+                "生产源集禁止出现 AWT/BufferedImage 依赖或自动化验收探针类:\n"
+                        + String.join("\n", violations));
+    }
+
     // =====================================================================
     // 扫描工具
     // =====================================================================

@@ -30,6 +30,7 @@ public final class CoreRecord {
     long warningUntil;
     int cleared;
     final Map<Long, ResourceLocation> placed = new LinkedHashMap<>();
+    final Map<Long, SoftReplacedState> softReplaced = new LinkedHashMap<>();
 
     public CoreRecord(UUID owner, ResourceLocation dimension, BlockPos seed, CoreLayout layout) {
         this(UUID.randomUUID(), owner, dimension, seed, layout);
@@ -115,6 +116,18 @@ public final class CoreRecord {
                 list.add(group);
             });
             tag.put("Blocks", list);
+            if (!softReplaced.isEmpty()) {
+                Map<SoftReplacedState, it.unimi.dsi.fastutil.longs.LongArrayList> softGroups = new LinkedHashMap<>();
+                softReplaced.forEach((pos, state) -> softGroups.computeIfAbsent(state,
+                        ignored -> new it.unimi.dsi.fastutil.longs.LongArrayList()).add(pos.longValue()));
+                ListTag softList = new ListTag();
+                softGroups.forEach((state, positions) -> {
+                    CompoundTag group = state.saveHeader();
+                    group.putLongArray("Positions", positions.toLongArray());
+                    softList.add(group);
+                });
+                tag.put("SoftReplaced", softList);
+            }
         }
         return tag;
     }
@@ -160,6 +173,12 @@ public final class CoreRecord {
             CompoundTag group = groups.getCompound(i);
             ResourceLocation block = ResourceLocation.parse(group.getString("Block"));
             for (long position : group.getLongArray("Positions")) core.placed.put(position, block);
+        }
+        ListTag softGroups = tag.getList("SoftReplaced", Tag.TAG_COMPOUND);
+        for (int i = 0; i < softGroups.size(); i++) {
+            CompoundTag group = softGroups.getCompound(i);
+            SoftReplacedState state = SoftReplacedState.loadHeader(group);
+            for (long position : group.getLongArray("Positions")) core.softReplaced.put(position, state);
         }
         return core;
     }

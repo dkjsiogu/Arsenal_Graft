@@ -217,7 +217,7 @@ public final class ModificationDetailCard {
                                  ToLongFunction<ResourceLocation> itemCount) {
         if (installed != null) {
             if (data != null && data.getModification(installed.getSlotId()) == null) {
-                return new Status(Component.literal("库存 Lv" + installed.getLevel()), ArsenalScreenStyle.ACCENT);
+                return new Status(Component.translatable("gui.arsenalgraft.detail_stored_level", installed.getLevel()), ArsenalScreenStyle.ACCENT);
             }
             return installed.isActive()
                     ? new Status(Component.translatable("gui.arsenalgraft.status_active"),

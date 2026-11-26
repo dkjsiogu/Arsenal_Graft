@@ -40,7 +40,10 @@ public final class BodyPressureSync {
             if (sameQuantum(current, previous)) {
                 continue;
             }
-            // 值有量化变化(含归零)都广播一次:归零快照让客户端特效正确熄灭。
+            if (current.heat() >= 6.0F && previous.heat() < 6.0F) {
+                com.arsenalgraft.network.BodySignalEventPacket.send(player,
+                        com.arsenalgraft.network.BodySignalEventPacket.EventKind.AMPLIFIER_OVERHEAT, current.heat());
+            }
             LAST_SENT.put(player.getUUID(), current);
             SyncBodyPressurePacket.broadcast(player, PlayerBodySignalRuntime.network(player));
         }

@@ -16,6 +16,7 @@
     "route": "hybrid",
     "stage": "early",
     "role": "sensor",
+    "behavior": "arsenalgraft:owl_eye",
     "resources": {
       "neural_capacity": 1
     },

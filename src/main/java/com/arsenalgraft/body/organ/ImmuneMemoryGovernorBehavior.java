@@ -6,6 +6,7 @@ import com.arsenalgraft.body.BodySignalLifecycle;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
 import com.arsenalgraft.body.ModificationBodyProfile;
+import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nonnull;
 import java.util.Collection;
@@ -13,6 +14,8 @@ import java.util.Optional;
 
 /** GOVERN：刻痕免疫膜每 tick 记忆当前最高压力并优先治理它，自适应而非固定减压。 */
 public final class ImmuneMemoryGovernorBehavior implements OrganBehavior {
+
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "immune_memory_plate");
 
     private static final String SOURCE = "immune_memory";
     private static final double RELIEF_PER_TICK = 1.0D;
@@ -34,19 +37,14 @@ public final class ImmuneMemoryGovernorBehavior implements OrganBehavior {
     }
 
     /** 契约门槛：任一激活 profile 同时监听四压力并输出至少一种治理。 */
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        for (ModificationBodyProfile profile : profiles) {
-            if (profile.listens().contains(BodySignal.HEAT)
-                    && profile.listens().contains(BodySignal.REJECTION)
-                    && profile.listens().contains(BodySignal.ARCANE_PRESSURE)
-                    && profile.listens().contains(BodySignal.NEURAL_OVERLOAD)
-                    && (profile.outputs().contains(BodySignal.COOLING)
-                    || profile.outputs().contains(BodySignal.SUPPRESSION)
-                    || profile.outputs().contains(BodySignal.STABILIZING))) {
-                return true;
-            }
-        }
-        return false;
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

@@ -1,0 +1,23 @@
+{
+  "parent": "arsenalgraft:main/craft_surgical_table",
+  "display": {
+    "icon": {
+      "id": "arsenalgraft:sealed_graft_pod"
+    },
+    "title": {
+      "translate": "advancements.arsenalgraft.main.implant_first_organ.title"
+    },
+    "description": {
+      "translate": "advancements.arsenalgraft.main.implant_first_organ.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

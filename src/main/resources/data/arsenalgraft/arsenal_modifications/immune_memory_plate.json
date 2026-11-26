@@ -32,6 +32,7 @@
     "route": "hybrid",
     "stage": "mid",
     "role": "governor",
+    "behavior": "arsenalgraft:immune_memory_plate",
     "resources": {
       "neural_capacity": 1
     },

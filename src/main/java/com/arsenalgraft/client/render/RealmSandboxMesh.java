@@ -1441,8 +1441,16 @@ public final class RealmSandboxMesh {
      * <p>首帧还没有上一份可顶：这时返回 null（调用方跳过这一帧），**不画半份网格**——半份网格的子柱
      * 高度场还没铺（{@code subdivide} 只在收尾跑），照着画会越界。</p>
      */
+    private static long lastSliceNanos = 0L;
+
     private static Mesh mesh(SandboxClientCache.Snapshot snapshot, ResourceLocation dimension) {
         if (snapshot == cachedSnapshot && cachedMesh != null) return cachedMesh;
+        long nowNanos = System.nanoTime();
+        long minIntervalNanos = 1_000_000_000L / Math.max(5, com.arsenalgraft.config.ArsenalConfig.sandboxMaxRefreshFps());
+        if (cachedMesh != null && nowNanos - lastSliceNanos < minIntervalNanos) {
+            return cachedMesh;
+        }
+        lastSliceNanos = nowNanos;
         if (pending == null || pending.snapshot != snapshot) {
             pending = prepare(snapshot);
             pendingFrames = 0;
@@ -1869,10 +1877,10 @@ public final class RealmSandboxMesh {
     }
 
     private static void vertex(VertexConsumer out, PoseStack.Pose entry, float x, float y, float z, float u, float v,
-                               int rgb, int alpha, float light, Vector3f normal) {
+                               int rgb, int alpha, int light, Vector3f normal) {
         out.addVertex(entry.pose(), x, y, z)
                 .setColor(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha / 255f)
-                .setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight((int) light)
+                .setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                 .setNormal(normal.x(), normal.y(), normal.z());
     }
 

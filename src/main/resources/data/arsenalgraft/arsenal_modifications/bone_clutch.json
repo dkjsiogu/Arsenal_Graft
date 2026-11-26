@@ -32,6 +32,7 @@
     "route": "mechanical",
     "stage": "mid",
     "role": "governor",
+    "behavior": "arsenalgraft:bone_clutch",
     "resources": {
       "structural_load": 1
     },

@@ -103,6 +103,28 @@ public final class EquipmentGraft {
 
     public static double weaponGain(int level) { return WEAPON_GAIN[level - 1]; }
 
+    public static String routeNameKey(RiftRitualRoute route) {
+        return switch (route) {
+            case MECHANICAL -> "gui.arsenalgraft.equip.route_mechanical";
+            case MAGIC -> "gui.arsenalgraft.equip.route_magic";
+            case FLESH -> "gui.arsenalgraft.equip.route_flesh";
+        };
+    }
+
+    public static net.minecraft.network.chat.Component benefitsComponent(ItemStack stack, RiftRitualRoute route, int level) {
+        if (armorSlot(stack) != null) return switch (route) {
+            case MECHANICAL -> net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.equip.benefit_armor_mech", level * 2, level);
+            case MAGIC -> net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.equip.benefit_armor_magic", level, level, level * 20);
+            case FLESH -> net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.equip.benefit_armor_flesh", level, level, level);
+        };
+        long gainPct = Math.round(weaponGain(level) * 100);
+        return switch (route) {
+            case MECHANICAL -> net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.equip.benefit_weapon_mech", gainPct, String.format(java.util.Locale.ROOT, "%.1f", level / 10.0));
+            case MAGIC -> net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.equip.benefit_weapon_magic", gainPct, level * 20);
+            case FLESH -> net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.equip.benefit_weapon_flesh", gainPct, level * 4);
+        };
+    }
+
     public static String routeName(RiftRitualRoute route) {
         return switch (route) {
             case MECHANICAL -> "机械";

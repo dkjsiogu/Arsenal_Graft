@@ -32,6 +32,7 @@
     "route": "survival",
     "stage": "mid",
     "role": "converter",
+    "behavior": "arsenalgraft:chemical_liver_lobe",
     "resources": {
       "metabolic_load": 1
     },

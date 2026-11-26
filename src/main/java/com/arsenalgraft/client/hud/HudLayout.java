@@ -42,7 +42,7 @@ public final class HudLayout {
     public static final int VITALS_ROW_HEIGHT = 14;
 
     /** 左侧改造面板的高度与默认/最小宽度。 */
-    public static final int LEFT_H = 44;
+    public static final int LEFT_H = 34;
     public static final int LEFT_W = 144;
     public static final int LEFT_MIN_W = 120;
 

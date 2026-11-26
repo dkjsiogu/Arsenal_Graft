@@ -56,9 +56,35 @@ public final class WorldLossEvents {
     }
 
     public static boolean naturalGrowth(ServerLevel level, float roll) {
+        return naturalGrowth(level, null, roll);
+    }
+
+    public static boolean naturalGrowth(ServerLevel level, BlockPos pos, float roll) {
         int stage = WorldLossRuntime.rule(level).stage();
+        if (stage < 2) return true;
+        if (pos != null && !com.arsenalgraft.config.ArsenalConfig.cropSlowdownGlobal()
+                && !inActiveCoreRadiation(level, pos, com.arsenalgraft.config.ArsenalConfig.cropSlowdownRadiusChunks())) {
+            return true;
+        }
         double chance = switch (stage) { case 2 -> 0.8; case 3 -> 0.6; case 4 -> 0.4; case 5 -> 0.2; case 6 -> 0.1; default -> 1.0; };
         return roll < chance;
+    }
+
+    public static boolean inActiveCoreRadiation(ServerLevel level, BlockPos pos, int radiusChunks) {
+        if (level == null || pos == null || level.getServer() == null) return false;
+        int chunkX = pos.getX() >> 4;
+        int chunkZ = pos.getZ() >> 4;
+        var dim = level.dimension().location();
+        for (CoreRecord core : ConquestSavedData.get(level.getServer()).cores()) {
+            if (!core.ready() || !core.dimension().equals(dim)) continue;
+            BlockPos center = core.layout().center();
+            int halfChunks = Math.max(1, core.layout().width() / 32) + Math.max(1, radiusChunks);
+            if (Math.abs(chunkX - (center.getX() >> 4)) <= halfChunks
+                    && Math.abs(chunkZ - (center.getZ() >> 4)) <= halfChunks) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @SubscribeEvent

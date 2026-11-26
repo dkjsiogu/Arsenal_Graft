@@ -602,6 +602,12 @@ public final class ConquestSavedData extends SavedData {
         return granted;
     }
 
+    /** 单次首胜账本产出折算刻数，受通用配置倍率调节。 */
+    public static long firstVictoryPayoutTicks(int stage) {
+        double mult = com.arsenalgraft.config.ArsenalConfig.conquestPayoutMultiplier();
+        return Math.max(1L, Math.round(20L * 1200L * mult));
+    }
+
     /** 首胜由战斗结算调用；重放与新核心永远不增发该档奖励。 */
     public boolean victory(ResourceLocation id, int stage, Collection<UUID> participants) {
         DimensionConquest dimension = dimension(id);
@@ -616,7 +622,7 @@ public final class ConquestSavedData extends SavedData {
         }
         int flag = 1 << (stage - 1);
         if ((dimension.firstClears & flag) == 0) {
-            creditProduction(dimension, stage, 20L * 1200);
+            creditProduction(dimension, stage, firstVictoryPayoutTicks(stage));
             dimension.firstClears |= flag;
         }
         dimension.stage = Math.max(dimension.stage, stage);

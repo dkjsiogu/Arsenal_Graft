@@ -12,9 +12,6 @@ public final class RiftEnvironmentVisuals {
     private static final int RETURNING_WASH = 0xFF173C2A;
     private static final int RETURNING_SEED = 0xFF76B06A;
     private static final int FAR_GLINT = 0xFFB6C1D6;
-    /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
-    private static final boolean VALIDATION_RECORDING =
-            RiftVisualValidationSwitch.recordingEnabled();
 
     private RiftEnvironmentVisuals() {
     }
@@ -42,12 +39,6 @@ public final class RiftEnvironmentVisuals {
         }
         if (frame.returningSeeds() > 0) {
             renderReturningSeeds(graphics, width, height, frame, mc.player.tickCount);
-        }
-
-        if (VALIDATION_RECORDING) {
-            RiftEnvironmentVisualValidation.recordGlobal(state.route().visualSide(), state.phase(),
-                    frame.depletionTintBands(), frame.farGlints(), frame.returningSeeds(),
-                    frame.restorationBands(), mc.level.getGameTime());
         }
     }
 

@@ -96,11 +96,13 @@ public final class EquipmentGraftEvents {
     public static void tooltip(ItemTooltipEvent event) {
         var imprint = EquipmentGraft.read(event.getItemStack());
         if (imprint == null) return;
-        event.getToolTip().add(Component.literal(EquipmentGraft.routeName(imprint.route()) + "改造 · Lv" + imprint.level())
+        event.getToolTip().add(Component.translatable("tooltip.arsenalgraft.equip.header",
+                        Component.translatable(EquipmentGraft.routeNameKey(imprint.route())), imprint.level())
                 .withStyle(net.minecraft.ChatFormatting.AQUA));
-        event.getToolTip().add(Component.literal(EquipmentGraft.benefits(event.getItemStack(), imprint.route(), imprint.level()))
-                .withStyle(net.minecraft.ChatFormatting.GRAY));
-        if (imprint.baseDurability() > 0) event.getToolTip().add(Component.literal("耐久容量 ×" + (imprint.level() + 1) + " · 可在工坊维修")
-                .withStyle(net.minecraft.ChatFormatting.GRAY));
+        event.getToolTip().add(EquipmentGraft.benefitsComponent(event.getItemStack(), imprint.route(), imprint.level())
+                .copy().withStyle(net.minecraft.ChatFormatting.GRAY));
+        if (imprint.baseDurability() > 0) event.getToolTip().add(
+                Component.translatable("tooltip.arsenalgraft.equip.durability", imprint.level() + 1)
+                        .withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 }

@@ -1,12 +1,10 @@
 package com.arsenalgraft.body.organ;
 
-import com.arsenalgraft.body.BodyOrganRole;
-import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
-import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
+import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nonnull;
 import java.util.Collection;
@@ -17,6 +15,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** SENSE：奥术回响膜把高奥术压力烧成施法印记增幅并降回阈值下，体现压力自动兑现。 */
 public final class ArcaneEchoMembraneBehavior implements OrganBehavior {
+
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "arcane_echo_membrane");
 
     private static final String SOURCE = "arcane_echo_membrane";
     private static final double PRESSURE_THRESHOLD = 2.0D;
@@ -43,15 +43,14 @@ public final class ArcaneEchoMembraneBehavior implements OrganBehavior {
     }
 
     /** 契约门槛：已装回响膜本身(完整契约签名唯一),共享信号门槛会让 overlimit_echo 等误激活。 */
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile ->
-                profile.route() == BodyRoute.MAGIC
-                        && profile.role() == BodyOrganRole.CONVERTER
-                        && profile.stage() == BodyStage.MID
-                        && profile.listens().size() == 2
-                        && profile.listens().contains(BodySignal.ARCANE_PRESSURE)
-                        && profile.listens().contains(BodySignal.SPELL_SIGNATURE)
-                        && profile.outputs().isEmpty());
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

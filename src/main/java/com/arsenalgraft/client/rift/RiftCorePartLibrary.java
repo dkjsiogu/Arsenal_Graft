@@ -26,14 +26,14 @@ final class RiftCorePartLibrary {
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "rift_core/cores/default.json");
 
     private static ResourceManager loadedFrom;
-    private static Library library = new Library(Map.of(), Map.of(), Map.of(), Map.of());
+    private static Library library = new Library(Map.of(), Map.of());
 
     private RiftCorePartLibrary() {
     }
 
     static void clearCache() {
         loadedFrom = null;
-        library = new Library(Map.of(), Map.of(), Map.of(), Map.of());
+        library = new Library(Map.of(), Map.of());
     }
 
     static void render(com.arsenalgraft.rift.RiftRitualRoute.VisualSide side,
@@ -72,14 +72,6 @@ final class RiftCorePartLibrary {
         renderModularResource(MAGIC_CORE_MODULAR_SKELETON, poseStack, buffer, packedLight, localCameraPos);
     }
 
-    static RiftCoreModelValidation.Metrics metrics(com.arsenalgraft.rift.RiftRitualRoute.VisualSide side) {
-        return library().metrics().get(side);
-    }
-
-    static RiftCoreModelValidation.Metrics magicModularCoreMetrics() {
-        return library().modularMetrics().get(MAGIC_CORE_MODULAR_SKELETON);
-    }
-
     private static Library library() {
         Minecraft mc = Minecraft.getInstance();
         ResourceManager resourceManager = mc.getResourceManager();
@@ -97,34 +89,20 @@ final class RiftCorePartLibrary {
                 JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
                 Map<com.arsenalgraft.rift.RiftRitualRoute.VisualSide, RiftCorePartTemplate.Core> loaded =
                         RiftCorePartTemplate.parse(root);
-                RiftCoreModelValidation.requireCompleteDefaultCore(loaded);
-                EnumMap<com.arsenalgraft.rift.RiftRitualRoute.VisualSide,
-                        RiftCoreModelValidation.Metrics> loadedMetrics =
-                        new EnumMap<>(com.arsenalgraft.rift.RiftRitualRoute.VisualSide.class);
-                for (Map.Entry<com.arsenalgraft.rift.RiftRitualRoute.VisualSide,
-                        RiftCorePartTemplate.Core> entry : loaded.entrySet()) {
-                    loadedMetrics.put(entry.getKey(), RiftCoreModelValidation.metrics(entry.getValue()));
-                }
                 Map<String, RiftCorePartTemplate.Core> modular =
                         RiftCorePartTemplate.parseModularResources(root);
-                Map<String, RiftCoreModelValidation.Metrics> modularMetrics = new HashMap<>();
-                for (Map.Entry<String, RiftCorePartTemplate.Core> entry : modular.entrySet()) {
-                    modularMetrics.put(entry.getKey(), RiftCoreModelValidation.metrics(entry.getValue()));
-                }
                 ArsenalGraft.LOGGER.info("Loaded rift core part assets {}: {} sides, {} modular resources",
                         DEFAULT_CORES, loaded.size(), modular.size());
-                return new Library(loaded, Map.copyOf(loadedMetrics), modular, Map.copyOf(modularMetrics));
+                return new Library(loaded, modular);
             }
         } catch (Exception ex) {
             ArsenalGraft.LOGGER.error("Failed to load rift core part assets: {}", DEFAULT_CORES, ex);
-            return new Library(Map.of(), Map.of(), Map.of(), Map.of());
+            return new Library(Map.of(), Map.of());
         }
     }
 
     private record Library(
             Map<com.arsenalgraft.rift.RiftRitualRoute.VisualSide, RiftCorePartTemplate.Core> cores,
-            Map<com.arsenalgraft.rift.RiftRitualRoute.VisualSide, RiftCoreModelValidation.Metrics> metrics,
-            Map<String, RiftCorePartTemplate.Core> modularResources,
-            Map<String, RiftCoreModelValidation.Metrics> modularMetrics) {
+            Map<String, RiftCorePartTemplate.Core> modularResources) {
     }
 }

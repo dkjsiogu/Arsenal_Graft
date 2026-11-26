@@ -91,6 +91,25 @@ public final class ConquestRuntime {
         return BATTLES.values().stream().filter(battle -> !battle.done() && battle.unitIds().contains(unit)).findFirst().orElse(null);
     }
 
+    public record CombatContext(int stage, double avgGraftScore) {}
+
+    public static CombatContext activeCombatContext(ServerLevel level, BlockPos pos) {
+        var dimension = level.dimension().location();
+        for (ConquestBattle battle : BATTLES.values()) {
+            if (battle.done() || !battle.core().dimension().equals(dimension)) continue;
+            if (!battle.core().layout().challengeBounds().inflate(32.0D).contains(Vec3.atCenterOf(pos))) continue;
+            List<ServerPlayer> members = battle.participants();
+            double totalScore = 0.0D;
+            for (ServerPlayer member : members) {
+                var data = member.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+                totalScore += com.arsenalgraft.combat.CombatSurvivalScaling.graftPowerScore(data.getAllModifications());
+            }
+            double avg = members.isEmpty() ? 0.0D : totalScore / members.size();
+            return new CombatContext(battle.stage(), avg);
+        }
+        return null;
+    }
+
     public static ConquestBattle battleById(UUID id) {
         return BATTLES.values().stream().filter(battle -> !battle.done() && battle.id().equals(id)).findFirst().orElse(null);
     }
@@ -191,6 +210,9 @@ public final class ConquestRuntime {
         core.approveDestruction();
         core.begin();
         ConquestSavedData.get(player.server).setDirty();
+        com.arsenalgraft.progression.ArsenalProgression.recordMegastructureActivation(player);
+        com.arsenalgraft.network.BodySignalEventPacket.send(player,
+                com.arsenalgraft.network.BodySignalEventPacket.EventKind.CORE_EXPAND, core.requested().stage());
         tell(player, "已确认终局毁灭范围。选址检查后将有 20 秒撤离预告；请勿在核心旁安家");
         sync(player);
     }
@@ -286,7 +308,15 @@ public final class ConquestRuntime {
                     .withStyle(net.minecraft.ChatFormatting.GOLD));
         }
         BATTLES.put(core.id(), battle);
-        party.stream().map(player.server.getPlayerList()::getPlayer).forEach(ConquestRuntime::sync);
+        for (UUID id : party) {
+            ServerPlayer member = player.server.getPlayerList().getPlayer(id);
+            if (member != null) {
+                com.arsenalgraft.progression.ArsenalProgression.recordMegastructureActivation(member);
+                com.arsenalgraft.network.BodySignalEventPacket.send(member,
+                        com.arsenalgraft.network.BodySignalEventPacket.EventKind.CORE_EXPAND, stage);
+                sync(member);
+            }
+        }
     }
 
     public static void abort(ServerPlayer player) {

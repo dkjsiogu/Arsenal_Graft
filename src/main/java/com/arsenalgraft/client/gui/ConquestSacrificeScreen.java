@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-/** 精确展示损失、实例与共同出资；危险确认使用持续按住，不接受普通单击。 */
+/** 展示世界献祭损失、受益实例与共同出资；危险确认使用持续按住。 */
 public final class ConquestSacrificeScreen extends Screen {
     private final Screen parent;
     private WorldPart part;
@@ -31,9 +31,12 @@ public final class ConquestSacrificeScreen extends Screen {
     private int left, panelWidth, holdX;
     private int maxScroll;
     private WorldPart quotedPart;
-    private List<String> cachedQuotes = List.of();
+    private List<Component> cachedQuotes = List.of();
 
-    public ConquestSacrificeScreen(Screen parent) { super(Component.literal("将世界融入身体")); this.parent = parent; }
+    public ConquestSacrificeScreen(Screen parent) {
+        super(Component.translatable("gui.arsenalgraft.sacrifice.title"));
+        this.parent = parent;
+    }
 
     @Override protected void init() {
         quotedPart = null;
@@ -44,20 +47,21 @@ public final class ConquestSacrificeScreen extends Screen {
         if (part == null && !parts.isEmpty()) part = parts.getFirst();
         for (int i = 0; i < parts.size(); i++) {
             WorldPart choice = parts.get(i);
-            button(left + i * (panelWidth / 3), 32, panelWidth / 3 - 4, choice.name(), () -> {
+            button(left + i * (panelWidth / 3), 32, panelWidth / 3 - 4, Component.literal(choice.name()), () -> {
                 if (part == choice) proposalIndex++; else { part = choice; proposalIndex = 0; }
                 scroll = 0; instanceIndex = 0; cancelHold();
             });
         }
-        button(left, 54, panelWidth / 2 - 4, "切换已有实例", () -> { instanceIndex++; cancelHold(); });
-        button(left + panelWidth / 2, 54, panelWidth / 2 - 4, "发起此实例的献祭", () -> {
+        button(left, 54, panelWidth / 2 - 4, Component.translatable("gui.arsenalgraft.sacrifice.switch_instance"),
+                () -> { instanceIndex++; cancelHold(); });
+        button(left + panelWidth / 2, 54, panelWidth / 2 - 4, Component.translatable("gui.arsenalgraft.sacrifice.propose"), () -> {
             InstalledModification mod = selectedInstance();
             if (mod != null) send(Action.SACRIFICE_PROPOSE, mod.getSlotId(), part.id(), 0, 0);
         });
-        button(left, 76, panelWidth / 2 - 4, "切换出资材料", () -> materialIndex++);
-        button(left + panelWidth / 2, 76, panelWidth / 2 - 4, "按下方明确金额出资／撤回", this::pledge);
-        button(left, height - 27, 52, "返回", this::onClose);
-        button(left + 56, height - 27, 94, "同意／撤回同意", () -> {
+        button(left, 76, panelWidth / 2 - 4, Component.translatable("gui.arsenalgraft.sacrifice.switch_material"), () -> materialIndex++);
+        button(left + panelWidth / 2, 76, panelWidth / 2 - 4, Component.translatable("gui.arsenalgraft.sacrifice.pledge_toggle"), this::pledge);
+        button(left, height - 27, 52, Component.translatable("gui.arsenalgraft.sacrifice.back"), this::onClose);
+        button(left + 56, height - 27, 94, Component.translatable("gui.arsenalgraft.sacrifice.approve_toggle"), () -> {
             CompoundTag proposal = proposal();
             if (proposal.isEmpty()) return;
             boolean agreed = proposal.getList("Owners", Tag.TAG_COMPOUND).stream().map(CompoundTag.class::cast)
@@ -67,8 +71,8 @@ public final class ConquestSacrificeScreen extends Screen {
         holdX = left + panelWidth - Math.min(180, panelWidth - 158);
     }
 
-    private void button(int x, int y, int w, String title, Runnable action) {
-        addRenderableWidget(ArsenalButton.of(x, y, w, 18, Component.literal(title), ignored -> action.run()));
+    private void button(int x, int y, int w, Component title, Runnable action) {
+        addRenderableWidget(ArsenalButton.of(x, y, w, 18, title, ignored -> action.run()));
     }
 
     private InstalledModification selectedInstance() {
@@ -111,87 +115,117 @@ public final class ConquestSacrificeScreen extends Screen {
         g.enableScissor(left, 99, left + panelWidth, height - 34);
         if (part != null) {
             CompoundTag state = ClientConquestState.snapshot(), proposal = proposal();
-            cy = text(g, "世界：" + state.getString("World") + " · " + dimensionName(part.dimension()), cy, ArsenalScreenStyle.ACCENT);
+            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.world_header",
+                    state.getString("World"), dimensionName(part.dimension())), cy, ArsenalScreenStyle.ACCENT);
             InstalledModification mod = selectedInstance();
-            cy = text(g, "受益实例：" + (mod == null ? "尚无对应已制造实例" : part.template().getPath() + " Lv" + mod.getLevel()
-                    + " · " + mod.getId().substring(0, 8)), cy, ArsenalScreenStyle.TEXT);
-            cy = text(g, part.reward().replace("该模板激活时", "此改造启用时"), cy, ArsenalScreenStyle.OK);
+            Component targetText = mod == null
+                    ? Component.translatable("gui.arsenalgraft.sacrifice.no_instance")
+                    : Component.literal(part.template().getPath() + " Lv" + mod.getLevel() + " - " + mod.getId().substring(0, 8));
+            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.beneficiary_instance", targetText), cy, ArsenalScreenStyle.TEXT);
+            cy = text(g, Component.literal(part.reward()), cy, ArsenalScreenStyle.OK);
+            String sep = Component.translatable("gui.arsenalgraft.common.list_sep").getString();
             String blocks = part.blocks().stream().map(id -> BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id)).getName().getString())
-                    .collect(java.util.stream.Collectors.joining("、"));
+                    .collect(java.util.stream.Collectors.joining(sep));
             String entities = part.entities().stream().map(id -> BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(id)).getDescription().getString())
-                    .collect(java.util.stream.Collectors.joining("、"));
-            cy = text(g, "永久消失：" + blocks + entities, cy, ArsenalScreenStyle.DANGER);
-            cy = text(g, "停止新增：" + part.products().stream().map(ResourceLocation::parse).map(this::name)
-                    .collect(java.util.stream.Collectors.joining("、")) + "。已获得库存保留；其他维度不受影响。", cy, ArsenalScreenStyle.TEXT_DIM);
+                    .collect(java.util.stream.Collectors.joining(sep));
+            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.permanent_loss", blocks + entities), cy, ArsenalScreenStyle.DANGER);
+            String products = part.products().stream().map(ResourceLocation::parse).map(this::name)
+                    .collect(java.util.stream.Collectors.joining(sep));
+            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.stop_supply", products), cy, ArsenalScreenStyle.TEXT_DIM);
             for (var cost : part.costs().entrySet()) {
                 long stock = state.getCompound("Stock").getLong(cost.getKey().toString());
-                cy = text(g, name(cost.getKey()) + "：" + String.format("%,d", cost.getValue()) + "，本人库存 "
-                        + String.format("%,d", stock), cy, stock >= cost.getValue() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.TEXT);
+                cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.cost_row",
+                        name(cost.getKey()), String.format("%,d", cost.getValue()), String.format("%,d", stock)),
+                        cy, stock >= cost.getValue() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.TEXT);
             }
             if (proposal.isEmpty()) {
-                cy = text(g, "达到 S6 后发起提案。所有产权人（包括休眠者）均须同意；剩余材料由受益人支付。", cy, ArsenalScreenStyle.TEXT_DIM);
+                cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.propose_hint"), cy, ArsenalScreenStyle.TEXT_DIM);
             } else {
-                cy = text(g, "提案 " + proposal.getUUID("Id").toString().substring(0, 8) + " · 受益人 "
-                        + proposal.getUUID("Beneficiary").toString().substring(0, 8)
-                        + (proposal.getBoolean("Valid") ? "" : " · 产权已变化，请重建提案"), cy, ArsenalScreenStyle.ACCENT);
+                String propKey = proposal.getBoolean("Valid")
+                        ? "gui.arsenalgraft.sacrifice.proposal_valid"
+                        : "gui.arsenalgraft.sacrifice.proposal_invalid";
+                cy = text(g, Component.translatable(propKey,
+                        proposal.getUUID("Id").toString().substring(0, 8),
+                        proposal.getUUID("Beneficiary").toString().substring(0, 8)), cy, ArsenalScreenStyle.ACCENT);
                 for (Tag tag : proposal.getList("Owners", Tag.TAG_COMPOUND)) {
                     CompoundTag person = (CompoundTag) tag;
-                    cy = text(g, person.getString("Name") + (person.getBoolean("Approved") ? "：已同意" : "：未同意"), cy, ArsenalScreenStyle.TEXT);
+                    cy = text(g, Component.translatable(person.getBoolean("Approved")
+                                    ? "gui.arsenalgraft.sacrifice.owner_approved"
+                                    : "gui.arsenalgraft.sacrifice.owner_pending",
+                            person.getString("Name")), cy, ArsenalScreenStyle.TEXT);
                 }
                 ResourceLocation item = material();
                 long own = proposal.getCompound("Pledges").getCompound(minecraft.player.getUUID().toString()).getLong(item.toString());
-                cy = text(g, "本次出资选择：" + name(item) + " " + String.format("%,d", own > 0 ? own : contribution(proposal, item))
-                        + (own > 0 ? "（点击撤回）" : "（点击提供）"), cy, ArsenalScreenStyle.ACCENT);
+                cy = text(g, Component.translatable(own > 0
+                                ? "gui.arsenalgraft.sacrifice.pledge_withdraw"
+                                : "gui.arsenalgraft.sacrifice.pledge_offer",
+                        name(item), String.format("%,d", own > 0 ? own : contribution(proposal, item))),
+                        cy, ArsenalScreenStyle.ACCENT);
                 for (var cost : part.costs().entrySet()) {
                     long provided = proposal.getCompound("Pledges").getAllKeys().stream()
                             .mapToLong(owner -> proposal.getCompound("Pledges").getCompound(owner).getLong(cost.getKey().toString())).sum();
-                    cy = text(g, name(cost.getKey()) + "：共同提供 " + String.format("%,d", provided)
-                            + "；受益人支付 " + String.format("%,d", cost.getValue() - provided), cy, ArsenalScreenStyle.TEXT_DIM);
+                    cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.pledge_summary",
+                            name(cost.getKey()), String.format("%,d", provided), String.format("%,d", cost.getValue() - provided)),
+                            cy, ArsenalScreenStyle.TEXT_DIM);
                 }
             }
-            cy = text(g, "受影响的制造报价（这些材料将失去本维度的新供应；旧库存及其他维度来源仍可付款）：", cy, ArsenalScreenStyle.ACCENT);
-            for (String quote : affectedQuotes()) cy = text(g, quote, cy, ArsenalScreenStyle.TEXT_DIM);
-            cy = text(g, "献祭不可撤销。按住右下角 3 秒提交；松开取消。点击相同世界部分可切换共同提案。", cy, ArsenalScreenStyle.DANGER);
+            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.affected_quotes_header"), cy, ArsenalScreenStyle.ACCENT);
+            for (Component quote : affectedQuotes()) cy = text(g, quote, cy, ArsenalScreenStyle.TEXT_DIM);
+            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.irreversible_hint"), cy, ArsenalScreenStyle.DANGER);
         }
         maxScroll = Math.max(0, cy + scroll - (height - 34));
         g.disableScissor();
         g.fill(holdX, height - 27, left + panelWidth, height - 9, 0xFF632828);
         if (held > 0) g.fill(holdX, height - 27, holdX + (left + panelWidth - holdX) * Math.min(held, 60) / 60, height - 9, 0xFFAD4242);
-        g.drawCenteredString(font, held > 0 ? "确认献祭 " + Math.min(100, held * 100 / 60) + "%" : "按住 3 秒献祭", (holdX + left + panelWidth) / 2, height - 22, 0xFFFFFF);
+        Component holdLabel = held > 0
+                ? Component.translatable("gui.arsenalgraft.sacrifice.hold_progress", Math.min(100, held * 100 / 60))
+                : Component.translatable("gui.arsenalgraft.sacrifice.hold_prompt");
+        g.drawCenteredString(font, holdLabel, (holdX + left + panelWidth) / 2, height - 22, 0xFFFFFF);
     }
 
-    private int text(GuiGraphics g, String text, int y, int color) {
-        for (var line : font.split(Component.literal(text), panelWidth - 4)) { g.drawString(font, line, left + 2, y, color, false); y += 11; }
+    private int text(GuiGraphics g, Component text, int y, int color) {
+        for (var line : font.split(text, panelWidth - 4)) { g.drawString(font, line, left + 2, y, color, false); y += 11; }
         return y + 4;
     }
 
     private String name(ResourceLocation id) { return BuiltInRegistries.ITEM.get(id).getDescription().getString(); }
 
-    private List<String> affectedQuotes() {
+    private List<Component> affectedQuotes() {
         if (quotedPart == part) return cachedQuotes;
-        java.util.ArrayList<String> quotes = new java.util.ArrayList<>();
+        java.util.ArrayList<Component> quotes = new java.util.ArrayList<>();
         ModificationRegistry.getAllTemplates().stream().sorted(java.util.Comparator.comparing(template -> template.getId().toString()))
                 .forEach(template -> {
-                    affectedQuote(quotes, template.getDisplayName().getString() + " · 制造", template.getRequirements());
+                    affectedQuote(quotes, Component.translatable("gui.arsenalgraft.sacrifice.quote_craft",
+                            template.getDisplayName()), template.getRequirements());
                     for (int level = 2; level <= template.getLevelable().maxLevel(); level++) {
-                        affectedQuote(quotes, template.getDisplayName().getString() + " · 升级 Lv" + level,
-                                template.getLevelable().requirementsFor(level));
+                        affectedQuote(quotes, Component.translatable("gui.arsenalgraft.sacrifice.quote_upgrade",
+                                template.getDisplayName(), level), template.getLevelable().requirementsFor(level));
                     }
                 });
         quotedPart = part;
-        cachedQuotes = quotes.isEmpty() ? List.of("当前改造报价未直接使用这些材料。") : List.copyOf(quotes);
+        cachedQuotes = quotes.isEmpty()
+                ? List.of(Component.translatable("gui.arsenalgraft.sacrifice.no_affected_quotes"))
+                : List.copyOf(quotes);
         return cachedQuotes;
     }
 
-    private void affectedQuote(List<String> quotes, String title, java.util.Collection<TemplateRequirement> requirements) {
+    private void affectedQuote(List<Component> quotes, Component title, java.util.Collection<TemplateRequirement> requirements) {
+        String sep = Component.translatable("gui.arsenalgraft.common.list_sep").getString();
         String materials = requirements.stream().filter(cost -> part.products().contains(cost.itemId().toString()))
-                .map(cost -> name(cost.itemId()) + " ×" + String.format("%,d", cost.count()))
-                .collect(java.util.stream.Collectors.joining("、"));
-        if (!materials.isEmpty()) quotes.add(title + "：" + materials);
+                .map(cost -> name(cost.itemId()) + " x" + String.format("%,d", cost.count()))
+                .collect(java.util.stream.Collectors.joining(sep));
+        if (!materials.isEmpty()) {
+            quotes.add(Component.translatable("gui.arsenalgraft.sacrifice.quote_row", title, materials));
+        }
     }
 
-    private String dimensionName(ResourceLocation id) {
-        return switch (id.getPath()) { case "overworld" -> "主世界"; case "the_nether" -> "下界"; case "the_end" -> "末地"; default -> id.toString(); };
+    private Component dimensionName(ResourceLocation id) {
+        return switch (id.getPath()) {
+            case "overworld" -> Component.translatable("gui.arsenalgraft.dim.overworld");
+            case "the_nether" -> Component.translatable("gui.arsenalgraft.dim.nether");
+            case "the_end" -> Component.translatable("gui.arsenalgraft.dim.end");
+            default -> Component.literal(id.toString());
+        };
     }
 
     @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}

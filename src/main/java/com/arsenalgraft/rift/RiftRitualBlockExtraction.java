@@ -135,8 +135,7 @@ public final class RiftRitualBlockExtraction {
         if (state.isAir() || level.getBlockEntity(pos) != null) {
             return false;
         }
-        if (state.is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())
-                || state.is(ArsenalBlocks.RIFT_VESSEL.get())) {
+        if (state.is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) {
             return false;
         }
         return state.getDestroySpeed(level, pos) >= 0.0F;

@@ -124,4 +124,23 @@ class MonsterPressureScalingTest {
         assertNotNull(MonsterRuleBuilds.Build.byId("thunder_tank"));
         assertNull(MonsterRuleBuilds.Build.byId("no_such_build"));
     }
+
+    @Test
+    void fourStageSurvivalScalingAndCompositeEarlyOrganContract() {
+        assertEquals(CombatSurvivalScaling.GrowthStage.VANILLA, CombatSurvivalScaling.resolveStage(java.util.List.of()));
+        assertEquals(0.0D, CombatSurvivalScaling.progressiveHealthBonus(java.util.List.of()), 1e-6);
+        assertEquals(1.00D, CombatSurvivalScaling.incomingDamageScale(java.util.List.of()), 1e-6);
+        assertEquals(20.0D, CombatSurvivalScaling.GrowthStage.VANILLA.targetMaxHealth(), 1e-6);
+        assertEquals(45.0D, CombatSurvivalScaling.GrowthStage.EARLY_CYBERNETIC.targetMaxHealth(), 1e-6);
+        assertEquals(0.85D, CombatSurvivalScaling.GrowthStage.EARLY_CYBERNETIC.incomingDamageScale(), 1e-6);
+        assertEquals(95.0D, CombatSurvivalScaling.GrowthStage.HIGH_ASSIMILATION.targetMaxHealth(), 1e-6);
+        assertEquals(0.65D, CombatSurvivalScaling.GrowthStage.HIGH_ASSIMILATION.incomingDamageScale(), 1e-6);
+        assertEquals(160.0D, CombatSurvivalScaling.GrowthStage.ENDGAME_MEGASTRUCTURE.targetMaxHealth(), 1e-6);
+        assertEquals(0.45D, CombatSurvivalScaling.GrowthStage.ENDGAME_MEGASTRUCTURE.incomingDamageScale(), 1e-6);
+
+        double baseNight = com.arsenalgraft.body.organ.OwlEyeBehavior.nightDamageBonus(6.0D, 0.25D);
+        double lateNight = com.arsenalgraft.body.organ.OwlEyeBehavior.nightDamageBonus(120.0D, 2.0D);
+        assertTrue(baseNight > 2.0D && baseNight < 4.0D, "夜枭眼早期提供稳定基底");
+        assertTrue(lateNight > baseNight * 5.0D, "夜枭眼随武器面板与信号强度复合放大");
+    }
 }

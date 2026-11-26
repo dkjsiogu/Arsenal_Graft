@@ -241,6 +241,7 @@ public final class CoreBuilder {
             if (removals == null) removals = core.placed.keySet().iterator();
             if (pendingRemoval == null && removals.hasNext()) pendingRemoval = removals.next();
             if (pendingRemoval == null) {
+                if (core.dismantling) CoreDestruction.restoreSoftReplaced(level, core);
                 refreshClients(); release();
                 core.layout = core.requested;
                 core.modelRevision = 0;
@@ -276,7 +277,9 @@ public final class CoreBuilder {
             BlockPos pos = volume.position(core.cleared);
             if (!loaded(pos)) return false;
             BlockState state = level.getBlockState(pos);
-            if (!state.isAir() && !pos.equals(core.seed) && !(owned(pos, state) && target.containsKey(pos))) erase(pos);
+            if (!state.isAir() && !pos.equals(core.seed) && !(owned(pos, state) && target.containsKey(pos))) {
+                clearTerrain(pos);
+            }
             core.cleared++;
             if (core.cleared % volume.chunkVolume() == 0) sweepAt = core.cleared - 1;
             return true;
@@ -307,6 +310,13 @@ public final class CoreBuilder {
             core.placed.put(pos.asLong(), BuiltInRegistries.BLOCK.getKey(wanted.getBlock()));
             pendingPlacement = null;
             return true;
+        }
+
+        private void clearTerrain(BlockPos pos) {
+            boolean modified = CoreDestruction.useSoftMode(core)
+                    ? CoreDestruction.softReplace(level, pos, core)
+                    : CoreDestruction.erase(level, pos);
+            if (modified) changed.put(new ChunkPos(pos), level.getChunkAt(pos));
         }
 
         private void erase(BlockPos pos) {

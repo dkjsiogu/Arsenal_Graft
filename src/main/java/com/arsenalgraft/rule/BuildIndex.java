@@ -36,25 +36,38 @@ public final class BuildIndex {
 
     public static final BuildIndex EMPTY = new BuildIndex(List.of(), List.of());
 
+    /** 已装激活器官及其真实强化等级。 */
+    public record InstalledProfile(@Nonnull ModificationBodyProfile profile, int level) {
+        public InstalledProfile {
+            level = Math.max(1, level);
+        }
+    }
+
     private final Map<BodySignal, Integer> listening = new EnumMap<>(BodySignal.class);
     private final Map<BodySignal, Integer> outputting = new EnumMap<>(BodySignal.class);
     private final Map<BodySignal, Integer> wired = new EnumMap<>(BodySignal.class);
     private final Map<String, Integer> tagCounts = new HashMap<>();
     private final int distinctSignals;
     private final int organCount;
-    /** 保留原始契约:{@link #hasContract} 要问"同一个器官是否同时满足",聚合计数答不了。 */
-    private final List<ModificationBodyProfile> profiles;
+    private final List<InstalledProfile> installedProfiles;
 
-    /**
-     * @param profiles 已装且激活的身体契约(每个改造一份)。
-     * @param tags     已装且激活的模板标签,**允许重复**——两个都带 {@code kinetic} 的改造要数成 2。
-     */
     public BuildIndex(@Nonnull Collection<ModificationBodyProfile> profiles,
                       @Nonnull Collection<String> tags) {
+        this(profiles.stream().map(profile -> new InstalledProfile(profile, 1)).toList(), tags, true);
+    }
+
+    @Nonnull
+    public static BuildIndex fromInstalled(@Nonnull Collection<InstalledProfile> installed,
+                                           @Nonnull Collection<String> tags) {
+        return new BuildIndex(installed, tags, true);
+    }
+
+    private BuildIndex(@Nonnull Collection<InstalledProfile> installed,
+                       @Nonnull Collection<String> tags,
+                       boolean ignored) {
         Set<BodySignal> seen = new HashSet<>();
-        for (ModificationBodyProfile profile : profiles) {
-            // listens/outputs 是 List,同一个 profile 里可能重复声明同一条信号;
-            // 计数按"器官"而不是按"声明次数",所以先各自去重。
+        for (InstalledProfile entry : installed) {
+            ModificationBodyProfile profile = entry.profile();
             Set<BodySignal> listens = Set.copyOf(profile.listens());
             Set<BodySignal> outputs = Set.copyOf(profile.outputs());
             for (BodySignal signal : listens) {
@@ -63,8 +76,6 @@ public final class BuildIndex {
             for (BodySignal signal : outputs) {
                 outputting.merge(signal, 1, Integer::sum);
             }
-            // 接线数:同时 listens+outputs 同一条信号的器官只算一个——它是一个挂在这条线上的器官,
-            // 不是两个。
             Set<BodySignal> touched = new HashSet<>(listens);
             touched.addAll(outputs);
             for (BodySignal signal : touched) {
@@ -78,20 +89,14 @@ public final class BuildIndex {
             }
         }
         this.distinctSignals = seen.size();
-        this.organCount = profiles.size();
-        this.profiles = List.copyOf(profiles);
+        this.organCount = installed.size();
+        this.installedProfiles = List.copyOf(installed);
     }
 
-    /**
-     * 是否存在**同一个**已装器官,同时监听全部 {@code listens} 且输出全部 {@code outputs}。
-     *
-     * <p>与 {@link #organsListening} 这类聚合计数的区别很关键:计数会把"A 监听、B 输出"
-     * 误判成契约成立,而项目里多数门控(如惯性飞轮)要求的是**一个器官**同时具备。
-     * 这对应既有的 {@code hasActiveSignalContract} / {@code hasInertialFlywheel} 语义。</p>
-     */
     public boolean hasContract(@Nonnull Collection<BodySignal> listens,
                                @Nonnull Collection<BodySignal> outputs) {
-        for (ModificationBodyProfile profile : profiles) {
+        for (InstalledProfile entry : installedProfiles) {
+            ModificationBodyProfile profile = entry.profile();
             if (profile.listens().containsAll(listens) && profile.outputs().containsAll(outputs)) {
                 return true;
             }
@@ -124,25 +129,19 @@ public final class BuildIndex {
         return tagCounts.getOrDefault(tag.trim().toLowerCase(Locale.ROOT), 0);
     }
 
-    /**
-     * 已装器官声明的全部放大条目({@code body.amplifies} × {@code body.selfClass})。
-     *
-     * <p>这是"放大器可推导"的数据面:放大不再是一个 Java 器官品类,而是
-     * {@code {"multiply_event": {"amp_multiplier": {}}}} 这条规则从构筑里读出来的东西。</p>
-     *
-     * <p>等级恒为 1;等级化落地后此处改读实例等级。</p>
-     */
     @Nonnull
     public List<AmplifierEntry> amplifierEntries() {
         List<AmplifierEntry> entries = new ArrayList<>();
-        for (ModificationBodyProfile profile : profiles) {
+        for (InstalledProfile installed : installedProfiles) {
+            ModificationBodyProfile profile = installed.profile();
             if (profile.amplifies().isEmpty()) {
                 continue;
             }
             String selfClass = profile.selfClass();
+            int level = installed.level();
             for (Map.Entry<String, Double> amplification : profile.amplifies().entrySet()) {
                 entries.add(new AmplifierEntry(amplification.getKey(), amplification.getValue(),
-                        selfClass, 1));
+                        selfClass, level));
             }
         }
         return entries;

@@ -40,6 +40,7 @@
     "route": "hybrid",
     "stage": "late",
     "role": "support",
+    "behavior": "arsenalgraft:assimilated_myelin",
     "resources": {
       "structural_load": 1
     },

@@ -64,7 +64,7 @@ public final class GovernorAmplifierBehavior implements OrganBehavior {
     @Override
     public void tick(@Nonnull BodyContext context) {
         BodySignalNetwork network = context.network();
-        double multiplier = governorMultiplier(context.profiles());
+        double multiplier = governorMultiplierForContext(context);
         if (multiplier <= 1.0D) {
             return;
         }
@@ -86,7 +86,44 @@ public final class GovernorAmplifierBehavior implements OrganBehavior {
         }
     }
 
-    /** 纯函数：全量放大器条目过求解器,读 governor 类目乘区(无声明返回 1.0)。 */
+    private static double governorMultiplierForContext(@Nonnull BodyContext context) {
+        if (context.player() != null) {
+            var modifications = context.player()
+                    .getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                    .getAllModifications();
+            return governorMultiplierFromInstalled(modifications);
+        }
+        if (context.body() instanceof com.arsenalgraft.entity.BodyHostEntity host) {
+            return governorMultiplierFromInstalled(host.modificationInventory().getAllModifications());
+        }
+        return governorMultiplier(context.profiles());
+    }
+
+    static double governorMultiplierFromInstalled(
+            @Nonnull Collection<com.arsenalgraft.api.InstalledModification> modifications) {
+        List<AmplifierEntry> entries = new ArrayList<>();
+        for (var mod : modifications) {
+            if (!mod.isActive()) {
+                continue;
+            }
+            var template = mod.getTemplate();
+            if (template == null) {
+                continue;
+            }
+            ModificationBodyProfile profile = template.getBodyProfile();
+            if (profile.amplifies().isEmpty()) {
+                continue;
+            }
+            String selfClass = profile.selfClass();
+            int level = mod.getLevel();
+            for (var amplification : profile.amplifies().entrySet()) {
+                entries.add(new AmplifierEntry(amplification.getKey(), amplification.getValue(),
+                        selfClass, level));
+            }
+        }
+        return AmplifierSolver.solve(entries).getOrDefault(GOVERNOR_CATEGORY, 1.0D);
+    }
+
     static double governorMultiplier(@Nonnull Collection<ModificationBodyProfile> profiles) {
         List<AmplifierEntry> entries = new ArrayList<>();
         for (ModificationBodyProfile profile : profiles) {

@@ -1,0 +1,7 @@
+{
+  "parent": "arsenalgraft:item/graft_base",
+  "textures": {
+    "layer0": "arsenalgraft:item/graft_resonant",
+    "layer1": "arsenalgraft:item/graft_resonant_emissive"
+  }
+}

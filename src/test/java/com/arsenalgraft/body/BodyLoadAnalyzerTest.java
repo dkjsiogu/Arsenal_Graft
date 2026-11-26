@@ -71,6 +71,12 @@ class BodyLoadAnalyzerTest {
         ModificationBodyProfile restored = ModificationBodyProfile.read(buf);
 
         assertEquals(original, restored);
+
+        ModificationBodyProfile withBehavior = original.withBehavior(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("arsenalgraft", "owl_eye"));
+        FriendlyByteBuf behaviorBuf = new FriendlyByteBuf(Unpooled.buffer());
+        withBehavior.write(behaviorBuf);
+        assertEquals(withBehavior, ModificationBodyProfile.read(behaviorBuf));
     }
 
     @Test

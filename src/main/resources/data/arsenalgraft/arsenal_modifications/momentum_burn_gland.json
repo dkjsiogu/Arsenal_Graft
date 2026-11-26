@@ -32,6 +32,7 @@
     "route": "mechanical",
     "stage": "mid",
     "role": "converter",
+    "behavior": "arsenalgraft:momentum_burn_gland",
     "resources": {
       "structural_load": 1
     },

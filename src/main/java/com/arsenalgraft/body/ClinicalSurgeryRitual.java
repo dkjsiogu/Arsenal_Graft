@@ -1,0 +1,110 @@
+package com.arsenalgraft.body;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.network.BodySignalEventPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** 临床手术台植入/拆卸仪式的服务端状态：排异信号注入与真实属性衰减期，不依赖原版药水壳。 */
+@EventBusSubscriber(modid = ArsenalGraft.MODID)
+public final class ClinicalSurgeryRitual {
+
+    public static final int POST_OP_DURATION_TICKS = 100;
+    public static final double POST_OP_REJECTION_SPIKE = 4.5D;
+    private static final double MAX_ATTACK_DAMPENING = -0.20D;
+    private static final double MAX_SPEED_DAMPENING = -0.18D;
+
+    private static final ResourceLocation POST_OP_ATTACK_ID =
+            ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "post_op_attack_dampening");
+    private static final ResourceLocation POST_OP_SPEED_ID =
+            ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "post_op_speed_dampening");
+
+    private static final Map<UUID, Integer> POST_OP_TICKS = new ConcurrentHashMap<>();
+
+    private ClinicalSurgeryRitual() {}
+
+    public static void trigger(ServerPlayer player, boolean implant) {
+        PlayerBodySignalRuntime.network(player).addDecayingState(
+                BodySignal.REJECTION, POST_OP_REJECTION_SPIKE, "clinical_surgery", null);
+        POST_OP_TICKS.put(player.getUUID(), POST_OP_DURATION_TICKS);
+        applyPostOpModifiers(player, 1.0D);
+        BodySignalEventPacket.send(player,
+                implant ? BodySignalEventPacket.EventKind.SURGERY_IMPLANT
+                        : BodySignalEventPacket.EventKind.SURGERY_EXTRACT,
+                POST_OP_DURATION_TICKS / 20.0F);
+    }
+
+    public static double postOpDampeningFactor(int remainingTicks) {
+        if (remainingTicks <= 0) return 0.0D;
+        return Math.min(1.0D, remainingTicks / (double) POST_OP_DURATION_TICKS);
+    }
+
+    public static int remainingTicks(UUID playerId) {
+        return POST_OP_TICKS.getOrDefault(playerId, 0);
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        Integer remaining = POST_OP_TICKS.get(player.getUUID());
+        if (remaining == null) return;
+        int next = remaining - 1;
+        if (next <= 0) {
+            POST_OP_TICKS.remove(player.getUUID());
+            clearPostOpModifiers(player);
+            return;
+        }
+        POST_OP_TICKS.put(player.getUUID(), next);
+        if (next % 10 == 0) {
+            applyPostOpModifiers(player, postOpDampeningFactor(next));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            POST_OP_TICKS.remove(player.getUUID());
+            clearPostOpModifiers(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerDeath(LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            POST_OP_TICKS.remove(player.getUUID());
+            clearPostOpModifiers(player);
+        }
+    }
+
+    private static void applyPostOpModifiers(ServerPlayer player, double factor) {
+        applyModifier(player.getAttribute(Attributes.ATTACK_DAMAGE), POST_OP_ATTACK_ID, MAX_ATTACK_DAMPENING * factor);
+        applyModifier(player.getAttribute(Attributes.MOVEMENT_SPEED), POST_OP_SPEED_ID, MAX_SPEED_DAMPENING * factor);
+    }
+
+    private static void clearPostOpModifiers(ServerPlayer player) {
+        AttributeInstance attack = player.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (attack != null) attack.removeModifier(POST_OP_ATTACK_ID);
+        AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null) speed.removeModifier(POST_OP_SPEED_ID);
+    }
+
+    private static void applyModifier(AttributeInstance instance, ResourceLocation id, double amount) {
+        if (instance == null) return;
+        instance.removeModifier(id);
+        if (Math.abs(amount) > 1e-4D) {
+            instance.addTransientModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        }
+    }
+}

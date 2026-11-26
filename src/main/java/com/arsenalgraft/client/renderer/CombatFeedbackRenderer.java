@@ -67,6 +67,43 @@ public final class CombatFeedbackRenderer {
                 color = 0xFFAA66FF;
                 sound = SoundEvents.AMETHYST_BLOCK_CHIME;
             }
+            case SURGERY_IMPLANT -> {
+                text = Component.translatable("feedback.arsenalgraft.surgery_implant").getString();
+                color = 0xFF66E2D5;
+                sound = SoundEvents.WARDEN_HEARTBEAT;
+                mc.player.level().playSound(mc.player, mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                        SoundEvents.IRON_TRAPDOOR_CLOSE, SoundSource.PLAYERS, 0.7F, 0.85F);
+            }
+            case SURGERY_EXTRACT -> {
+                text = Component.translatable("feedback.arsenalgraft.surgery_extract").getString();
+                color = 0xFFFF9A66;
+                sound = SoundEvents.WARDEN_HEARTBEAT;
+                mc.player.level().playSound(mc.player, mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                        SoundEvents.PISTON_CONTRACT, SoundSource.PLAYERS, 0.7F, 0.9F);
+            }
+            case ASSIMILATION_CEREMONY -> {
+                text = Component.translatable("feedback.arsenalgraft.assimilation").getString();
+                color = 0xFF7BF5FF;
+                sound = SoundEvents.BEACON_POWER_SELECT;
+                mc.player.level().playSound(mc.player, mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                        SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 0.9F, 0.65F);
+            }
+            case AMPLIFIER_OVERHEAT -> {
+                text = Component.translatable("feedback.arsenalgraft.overheat",
+                        Math.round(amount)).getString();
+                color = 0xFFFF6444;
+                sound = SoundEvents.FIRE_EXTINGUISH;
+                mc.player.level().playSound(mc.player, mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                        SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 0.6F, 1.55F);
+            }
+            case CORE_EXPAND -> {
+                text = Component.translatable("feedback.arsenalgraft.core_expand",
+                        Math.max(1, Math.round(amount))).getString();
+                color = 0xFFFFCF70;
+                sound = SoundEvents.BEACON_ACTIVATE;
+                mc.player.level().playSound(mc.player, mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                        SoundEvents.IRON_GOLEM_REPAIR, SoundSource.PLAYERS, 0.9F, 0.65F);
+            }
             default -> {
                 return;
             }

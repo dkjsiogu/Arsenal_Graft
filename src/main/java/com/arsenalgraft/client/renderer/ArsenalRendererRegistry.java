@@ -3,7 +3,6 @@ package com.arsenalgraft.client.renderer;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.block.ArsenalBlocks;
 import com.arsenalgraft.client.rift.RiftMechanicalAltarRenderer;
-import com.arsenalgraft.client.rift.RiftVesselRenderer;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import com.arsenalgraft.entity.BodyHostEntitySpec;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
@@ -29,8 +28,8 @@ public class ArsenalRendererRegistry {
         }
         event.registerBlockEntityRenderer(ArsenalBlocks.RIFT_MECHANICAL_ALTAR_ENTITY.get(),
                 RiftMechanicalAltarRenderer::new);
-        event.registerBlockEntityRenderer(ArsenalBlocks.RIFT_VESSEL_ENTITY.get(),
-                RiftVesselRenderer::new);
+        event.registerBlockEntityRenderer(ArsenalBlocks.CLINICAL_SURGICAL_TABLE_ENTITY.get(),
+                LedgerCrystalClusterRenderer::new);
     }
 
     /**

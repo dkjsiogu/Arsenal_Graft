@@ -45,8 +45,18 @@ public final class AetherPhaseViewEffects {
 
     /** 平滑后的当前强度,带符号:正=SUBJECT,负=OBSERVER。 */
     private static float smoothed = 0.0F;
+    private static float assimilationTicks = 0.0F;
+    private static final float ASSIMILATION_TOTAL_TICKS = 80.0F;
 
     private AetherPhaseViewEffects() {
+    }
+
+    public static void triggerAssimilationCeremony() {
+        assimilationTicks = ASSIMILATION_TOTAL_TICKS;
+    }
+
+    public static float assimilationStrength() {
+        return Math.max(0.0F, Math.min(1.0F, assimilationTicks / ASSIMILATION_TOTAL_TICKS));
     }
 
     /** 平滑后的带符号强度:正=SUBJECT,负=OBSERVER。 */
@@ -72,7 +82,12 @@ public final class AetherPhaseViewEffects {
     @SubscribeEvent
     public static void onRenderFramePre(RenderFrameEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) {
+        float dtTicks = event.getPartialTick().getGameTimeDeltaTicks();
+        CameraSpringShake.step(dtTicks / 20.0F);
+        if (assimilationTicks > 0.0F) {
+            assimilationTicks = Math.max(0.0F, assimilationTicks - dtTicks);
+        }
+        if (mc.player == null || mc.level == null || !com.arsenalgraft.config.ArsenalConfig.timeFieldShaderEnabled()) {
             smoothed = 0.0F;
             return;
         }
@@ -82,8 +97,6 @@ public final class AetherPhaseViewEffects {
             case OBSERVER -> -(float) local.intensity();
             case NONE -> 0.0F;
         };
-        float dtTicks = event.getPartialTick().getGameTimeDeltaTicks();
-        // 指数逼近:每 HALF_LIFE_TICKS 个 tick 走完剩余差值的一半,与帧率无关。
         float alpha = 1.0F - (float) Math.pow(0.5, dtTicks / HALF_LIFE_TICKS);
         smoothed += (target - smoothed) * alpha;
         if (Math.abs(smoothed) < 0.001F) {
@@ -93,32 +106,32 @@ public final class AetherPhaseViewEffects {
 
     @SubscribeEvent
     public static void onComputeFov(ComputeFovModifierEvent event) {
-        if (smoothed == 0.0F) {
+        float assim = com.arsenalgraft.config.ArsenalConfig.timeFieldShaderEnabled() ? assimilationStrength() : 0.0F;
+        if (smoothed == 0.0F && assim <= 0.0F) {
             return;
         }
         float modifier = event.getNewFovModifier();
         if (smoothed > 0.0F) {
-            // 世界在加速扑面而来:视野被推开。
             modifier *= 1.0F + SUBJECT_FOV_GAIN * smoothed;
-        } else {
-            // 世界凝滞:视野收拢成隧道。
+        } else if (smoothed < 0.0F) {
             modifier *= 1.0F - OBSERVER_FOV_PULL * (-smoothed);
+        }
+        if (assim > 0.0F) {
+            float pulse = (float) Math.sin((1.0F - assim) * Math.PI * 3.0D) * assim;
+            modifier *= 1.0F - 0.14F * assim + 0.09F * pulse;
         }
         event.setNewFovModifier(modifier);
     }
 
-    /**
-     * 镜头顿挫。
-     *
-     * <p>SUBJECT 的核心观感不是"平滑慢放"而是<b>跳帧</b>:自己每隔
-     * {@link AetherPhaseSubjectiveTime#stutterPeriodTicks} 个世界 tick 才推进一次。
-     * 用这个周期驱动一个锯齿波去打 roll,观感上就是"世界每跳一步,你的头就被拽一下"。</p>
-     *
-     * <p>OBSERVER 则给一个极缓慢的正弦漂移——不是顿挫,而是"只有你还在动"的漂浮感。</p>
-     */
     @SubscribeEvent
     public static void onComputeCameraAngles(ViewportEvent.ComputeCameraAngles event) {
-        if (smoothed == 0.0F) {
+        if (CameraSpringShake.active()) {
+            event.setPitch(event.getPitch() + CameraSpringShake.pitchOffset());
+            event.setYaw(event.getYaw() + CameraSpringShake.yawOffset());
+            event.setRoll(event.getRoll() + CameraSpringShake.rollOffset());
+        }
+        float assim = com.arsenalgraft.config.ArsenalConfig.timeFieldShaderEnabled() ? assimilationStrength() : 0.0F;
+        if (smoothed == 0.0F && assim <= 0.0F) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -129,45 +142,56 @@ public final class AetherPhaseViewEffects {
         if (smoothed > 0.0F) {
             AetherPhaseClientField.LocalFrame local = AetherPhaseClientField.localFrame();
             double period = AetherPhaseSubjectiveTime.stutterPeriodTicks(local.timeScale());
-            // 锯齿波:在每个跳帧周期内从 1 衰减到 0,周期边界处突然回弹 —— 这就是"顿挫"。
             double phase = (time % period) / period;
             float saw = (float) (1.0 - phase);
-            // 相邻周期左右交替,避免朝一个方向持续偏移。
             float sign = ((long) (time / period)) % 2 == 0 ? 1.0F : -1.0F;
             event.setRoll(event.getRoll() + saw * sign * MAX_STUTTER_ROLL * smoothed);
-        } else {
+        } else if (smoothed < 0.0F) {
             float drift = (float) Math.sin(time * 0.015F) * 0.6F;
             event.setRoll(event.getRoll() + drift * (-smoothed));
         }
+        if (assim > 0.0F) {
+            float chromaOsc = (float) Math.sin(time * 0.55F) * 1.15F * assim;
+            event.setRoll(event.getRoll() + chromaOsc);
+        }
     }
 
-    /**
-     * 雾:SUBJECT 收紧(远景先被甩掉),OBSERVER 推远(一切清晰而静止)。
-     */
     @SubscribeEvent
     public static void onRenderFog(ViewportEvent.RenderFog event) {
-        if (smoothed == 0.0F) {
+        float assim = com.arsenalgraft.config.ArsenalConfig.timeFieldShaderEnabled() ? assimilationStrength() : 0.0F;
+        if (smoothed == 0.0F && assim <= 0.0F) {
             return;
         }
         if (smoothed > 0.0F) {
             event.scaleFarPlaneDistance(1.0F - 0.35F * smoothed);
             event.setNearPlaneDistance(event.getNearPlaneDistance() * (1.0F - 0.2F * smoothed));
-        } else {
+        } else if (smoothed < 0.0F) {
             event.scaleFarPlaneDistance(1.0F + 0.25F * (-smoothed));
+        }
+        if (assim > 0.0F) {
+            event.scaleFarPlaneDistance(1.0F - 0.28F * assim);
         }
         event.setCanceled(true);
     }
 
-    /** 雾色:两个参考系都往以太相青色偏,强度不同。 */
     @SubscribeEvent
     public static void onComputeFogColor(ViewportEvent.ComputeFogColor event) {
-        if (smoothed == 0.0F) {
+        float assim = com.arsenalgraft.config.ArsenalConfig.timeFieldShaderEnabled() ? assimilationStrength() : 0.0F;
+        if (smoothed == 0.0F && assim <= 0.0F) {
             return;
         }
-        float t = Math.abs(smoothed) * (smoothed > 0.0F ? 0.35F : 0.18F);
-        event.setRed(lerp(event.getRed(), 0.20F, t));
-        event.setGreen(lerp(event.getGreen(), 0.62F, t));
-        event.setBlue(lerp(event.getBlue(), 0.75F, t));
+        if (smoothed != 0.0F) {
+            float t = Math.abs(smoothed) * (smoothed > 0.0F ? 0.35F : 0.18F);
+            event.setRed(lerp(event.getRed(), 0.20F, t));
+            event.setGreen(lerp(event.getGreen(), 0.62F, t));
+            event.setBlue(lerp(event.getBlue(), 0.75F, t));
+        }
+        if (assim > 0.0F) {
+            float shift = 0.5F + 0.5F * (float) Math.sin(assim * 14.0F);
+            event.setRed(lerp(event.getRed(), lerp(0.18F, 0.72F, shift), assim * 0.45F));
+            event.setGreen(lerp(event.getGreen(), lerp(0.86F, 0.38F, shift), assim * 0.45F));
+            event.setBlue(lerp(event.getBlue(), 0.96F, assim * 0.45F));
+        }
     }
 
     private static float lerp(float from, float to, float t) {

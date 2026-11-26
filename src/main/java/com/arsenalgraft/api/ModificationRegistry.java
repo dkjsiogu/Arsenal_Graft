@@ -181,6 +181,9 @@ public class ModificationRegistry {
 
         if (installed != null && applyInstalledModification(data, installed, player)) {
             ArsenalGraft.LOGGER.info("玩家 {} 安装改造: {}", player.getName().getString(), templateId);
+            if (player instanceof ServerPlayer serverPlayer) {
+                com.arsenalgraft.progression.ArsenalProgression.recordInstallation(serverPlayer, template);
+            }
             syncAfterMutation(player, "Registry 安装 " + templateId);
         } else {
             installed = null;
@@ -189,9 +192,9 @@ public class ModificationRegistry {
         return installed;
     }
 
-    /** 服务端装载/卸载后同步自己与追踪者:命令、C2S 包、平台 bot 直连 API 的统一出口。 */
     private static void syncAfterMutation(Player player, String reason) {
         if (player instanceof ServerPlayer serverPlayer) {
+            com.arsenalgraft.combat.CombatSurvivalScaling.apply(serverPlayer);
             com.arsenalgraft.combat.MechanicalArmWeaponCache.invalidate(serverPlayer.getUUID());
             com.arsenalgraft.network.ModificationDataSync.sync(serverPlayer, reason);
         }
@@ -346,6 +349,10 @@ public class ModificationRegistry {
         }
         LOGGER.info("玩家 {} 同化改造: {}", player.getName().getString(), assimilated.getTemplateId());
         syncAfterMutation(player, "Registry 同化 " + assimilated.getTemplateId());
+        if (player instanceof ServerPlayer serverPlayer) {
+            com.arsenalgraft.network.BodySignalEventPacket.broadcast(serverPlayer,
+                    com.arsenalgraft.network.BodySignalEventPacket.EventKind.ASSIMILATION_CEREMONY, 1.0F);
+        }
         return true;
     }
 

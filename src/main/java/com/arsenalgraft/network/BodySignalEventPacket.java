@@ -27,7 +27,13 @@ public record BodySignalEventPacket(EventKind kind, float amount, int entityId) 
     public enum EventKind {
         PARRY,
         STORED_IMPACT_ATTACK,
-        MANA_SHIELD_ABSORB
+        MANA_SHIELD_ABSORB,
+        SURGERY_IMPLANT,
+        SURGERY_EXTRACT,
+        ASSIMILATION_CEREMONY,
+        AMPLIFIER_OVERHEAT,
+        CORE_EXPAND,
+        CLINICAL_TABLE_OPEN
     }
 
     public static void send(net.minecraft.server.level.ServerPlayer player, EventKind kind, float amount) {

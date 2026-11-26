@@ -36,7 +36,7 @@ public final class AetherPhaseEnergy {
             () -> new RangedAttribute("attribute.arsenalgraft.aether_energy_regen", 1.0, 0.0, 10000.0).setSyncable(true));
 
     /** 无限能量开关。true = 当前先无限输出,后续由经济设计接管。 */
-    private static volatile boolean infinite = true;
+    private static volatile boolean infinite = false;
 
     private static final ConcurrentHashMap<UUID, EnergyData> DATA = new ConcurrentHashMap<>();
     private static final double REGEN_INTERVAL = 1.0;

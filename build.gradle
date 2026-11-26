@@ -323,6 +323,7 @@ configurations {
 
 dependencies {
     // 测试依赖
+    testImplementation sourceSets.validation.output
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.0'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher:1.10.0'
     // NeoForge 测试框架：提供 @ExtendWith(EphemeralTestServerProvider.class) 以在测试中获取真实 MinecraftServer

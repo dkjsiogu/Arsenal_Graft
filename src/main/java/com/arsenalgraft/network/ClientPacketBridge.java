@@ -63,10 +63,6 @@ public final class ClientPacketBridge {
         invoke("handleVoidAspectTargets", SyncVoidAspectTargetsPacket.class, packet);
     }
 
-    public static void handleSyncRiftRitualState(SyncRiftRitualStatePacket packet) {
-        invoke("handleSyncRiftRitualState", SyncRiftRitualStatePacket.class, packet);
-    }
-
     public static void handleOpenRiftConsole(OpenRiftConsolePacket packet) {
         invoke("handleOpenRiftConsole", OpenRiftConsolePacket.class, packet);
     }

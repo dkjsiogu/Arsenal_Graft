@@ -34,11 +34,6 @@ public final class RiftBacklashVisuals {
     private static final int MAGIC_DANGER = RiftPalette.MAGIC_DANGER;
     private static final int BIO_DANGER = RiftPalette.BIO_DARK;
     private static final int BIO_VEIN = RiftRitualRoute.FLESH.accentColor();
-    private static final int VALIDATION_MAX_AGE_TICKS = 20;
-    private static final RiftBacklashVisualValidation VALIDATION = new RiftBacklashVisualValidation();
-    /** 验收录制开关(与 autoshot 同源):生产路径短路验证记录,消除每帧 Frame 分配。 */
-    private static final boolean VALIDATION_RECORDING =
-            RiftVisualValidationSwitch.recordingEnabled();
 
     private static BlockPos cachedAltar;
 
@@ -77,13 +72,8 @@ public final class RiftBacklashVisuals {
         float ticks = mc.player.tickCount + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         int color = routeDangerColor(visual);
         Vec3 altarCenter = Vec3.atCenterOf(altar);
-        long gameTime = mc.level.getGameTime();
-        int impactFeatures = renderAltarImpact(matrix, consumer, altarCenter.add(0.0, 1.08, 0.0),
+        renderAltarImpact(matrix, consumer, altarCenter.add(0.0, 1.08, 0.0),
                 color, ticks, visual.backlashThreat(), visual.altarHitTicks(), visual.route().visualSide());
-        if (VALIDATION_RECORDING && visual.altarHitTicks() > 0) {
-            RiftVisualCoverageValidation.recordGlobal(RiftVisualCoverageValidation.Layer.ALTAR_IMPACT,
-                    visual.route().visualSide(), visual.phase(), impactFeatures, gameTime);
-        }
 
         List<Monster> monsters = nearbyMonsters(mc.level, altarCenter);
         int rendered = 0;
@@ -94,27 +84,9 @@ public final class RiftBacklashVisuals {
                 break;
             }
         }
-        if (VALIDATION_RECORDING && rendered > 0) {
-            VALIDATION.record(visual.route().visualSide(), visual.phase(), rendered, gameTime);
-        }
 
         poseStack.popPose();
         buffer.endBatch(RenderType.lightning());
-    }
-
-    public static boolean hasFreshModifierCoverage(RiftRitualRoute.VisualSide side, int minMobs, long gameTime) {
-        return VALIDATION.hasFreshCoverage(side, RiftRitualPhase.CRITICAL,
-                minMobs, gameTime, VALIDATION_MAX_AGE_TICKS);
-    }
-
-    public static void requireFreshModifierCoverage(RiftRitualRoute.VisualSide side, int minMobs, long gameTime) {
-        if (!hasFreshModifierCoverage(side, minMobs, gameTime)) {
-            throw new IllegalStateException("[riftBacklashVisual] missing modifier coverage: "
-                    + VALIDATION.describeFreshCoverage(side, RiftRitualPhase.CRITICAL,
-                    minMobs, gameTime, VALIDATION_MAX_AGE_TICKS));
-        }
-        ArsenalGraft.LOGGER.info("[riftBacklashVisual] modifier side={} mobs={} coverage={}",
-                side, VALIDATION.mobCount(side), VALIDATION.summary(gameTime));
     }
 
     private static List<Monster> nearbyMonsters(ClientLevel level, Vec3 altarCenter) {

@@ -21,9 +21,6 @@ import org.joml.Matrix4f;
 
 /** Programmatic renderer for the rift altar visual cores. */
 public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMechanicalAltarBlockEntity> {
-    /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
-    private static final boolean VALIDATION_RECORDING =
-            RiftVisualValidationSwitch.recordingEnabled();
 
     public RiftMechanicalAltarRenderer(BlockEntityRendererProvider.Context context) {
     }
@@ -73,33 +70,30 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             RiftCorePartLibrary.render(side, poseStack, buffer, packedLight);
         }
         RiftCuboidRenderer cube = RiftCuboidRenderer.metal(poseStack, buffer, packedLight);
-        RiftCoreModelValidation.Metrics coreMetrics = magicModularCore
-                ? RiftCorePartLibrary.magicModularCoreMetrics()
-                : RiftCorePartLibrary.metrics(side);
 
-        int features = switch (side) {
-            case MECHANICAL -> {
-                RiftMechanicalCoreEffects.render(poseStack, buffer, cube, localCameraPos, time, visual);
-                yield featureCount(coreMetrics, visual.phase() == RiftRitualPhase.INACTIVE ? 14 : 17);
-            }
+        switch (side) {
+            case MECHANICAL -> RiftMechanicalCoreEffects.render(poseStack, buffer, cube, localCameraPos, time, visual);
             case MAGIC -> {
                 RiftMagicVortexRenderer.render(poseStack, buffer, time, extraction,
                         visual.vesselFill(), visual.phase(), danger, localCameraPos);
                 RiftMagicCorePrimitiveRenderer.renderCreationStar(poseStack, buffer);
-                yield featureCount(coreMetrics, visual.phase() == RiftRitualPhase.INACTIVE ? 10 : 16);
             }
             case FLESH -> {
                 renderBioCoreDynamics(poseStack, cube, time, extraction, visual.phase(), danger,
                         visual.route().id().equals("heterograft"));
                 renderBioAltar(poseStack, cube, time, extraction, visual.phase(), danger,
                         visual.route().id().equals("heterograft"));
-                yield featureCount(coreMetrics, visual.phase() == RiftRitualPhase.INACTIVE ? 12 : 16);
             }
-        };
-        if (VALIDATION_RECORDING) {
-            RiftVisualCoverageValidation.recordGlobal(RiftVisualCoverageValidation.Layer.ALTAR,
-                    visual.route().visualSide(), visual.phase(), features, gameTime);
-            recordCoreScale(visual, coreMetrics, gameTime);
+        }
+
+        long ledgerStock = com.arsenalgraft.client.renderer.LedgerCrystalClusterRenderer.totalLedgerStock(
+                ClientConquestState.snapshot());
+        if (ledgerStock > 0L) {
+            poseStack.pushPose();
+            poseStack.translate(0.0F, 0.35F, 0.0F);
+            com.arsenalgraft.client.renderer.LedgerCrystalClusterRenderer.renderCluster(
+                    poseStack, buffer, time, ledgerStock, 1.35F);
+            poseStack.popPose();
         }
 
         poseStack.popPose();
@@ -127,24 +121,6 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
     @Override
     public AABB getRenderBoundingBox(RiftMechanicalAltarBlockEntity blockEntity) {
         return AABB.ofSize(Vec3.atCenterOf(blockEntity.getBlockPos()), 48.0D, 24.0D, 48.0D);
-    }
-
-    private static int featureCount(RiftCoreModelValidation.Metrics metrics, int dynamicFeatures) {
-        return dynamicFeatures + (metrics == null ? 0 : metrics.structuralFeatures());
-    }
-
-    private static void recordCoreScale(RiftRitualVisualState visual, RiftCoreModelValidation.Metrics metrics,
-                                        long gameTime) {
-        if (metrics == null) {
-            return;
-        }
-        RiftCoreScaleValidation.recordGlobal(visual.route().visualSide(), visual.phase(),
-                metrics.width(), metrics.depth(), metrics.height(), metrics.layerMask(),
-                metrics.structuralFeatures(), metrics.silhouetteSignature(),
-                metrics.vesselVisibility(), metrics.connectionPorts(), metrics.monolithRisk(),
-                metrics.groupCount(), metrics.materialCount(), metrics.textureCount(),
-                metrics.fineDetailRatio(), metrics.rotatedDetailRatio(), metrics.fullBrightRatio(),
-                metrics.dominantTextureRatio(), gameTime);
     }
 
     private static void renderMagicCoreDynamics(PoseStack poseStack, RiftCuboidRenderer cube,

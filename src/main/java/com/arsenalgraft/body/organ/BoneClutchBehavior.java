@@ -1,11 +1,8 @@
 package com.arsenalgraft.body.organ;
 
-import com.arsenalgraft.body.BodyOrganRole;
-import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
-import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,6 +15,8 @@ import java.util.Collection;
 
 /** GOVERN：骨骼离合器在高热/神经过载时让攻击传动脱挡(攻击变慢但身体不崩)并发冷却脉冲。 */
 public final class BoneClutchBehavior implements OrganBehavior {
+
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "bone_clutch");
 
     private static final String SOURCE = "bone_clutch";
     private static final ResourceLocation CLUTCH_MODIFIER_ID =
@@ -41,16 +40,14 @@ public final class BoneClutchBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile ->
-                profile.route() == BodyRoute.MECHANICAL
-                        && profile.role() == BodyOrganRole.GOVERNOR
-                        && profile.stage() == BodyStage.MID
-                        && profile.listens().size() == 2
-                        && profile.listens().contains(BodySignal.HEAT)
-                        && profile.listens().contains(BodySignal.NEURAL_OVERLOAD)
-                        && profile.outputs().size() == 1
-                        && profile.outputs().contains(BodySignal.COOLING));
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

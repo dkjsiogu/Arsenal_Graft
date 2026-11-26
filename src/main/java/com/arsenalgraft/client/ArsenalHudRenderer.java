@@ -119,6 +119,7 @@ public class ArsenalHudRenderer {
 
         updateCache(mc.player);
         RiftEnvironmentVisuals.render(event.getGuiGraphics(), mc);
+        com.arsenalgraft.client.renderer.SurgeryVignetteRenderer.render(event.getGuiGraphics(), mc);
         if (mc.screen != null) {
             return;
         }
@@ -244,8 +245,6 @@ public class ArsenalHudRenderer {
         renderActiveModIcons(graphics, x, y, w, alpha);
         renderEnergyRow(graphics, mc, x, y + ARCANE_ROW_Y, w, HudSkin.ICON_ARCANE,
                 cachedArcaneCurrent, cachedArcaneMax, ARCANE_COLOR, alpha, "gui.arsenalgraft.hud_arcane");
-        renderEnergyRow(graphics, mc, x, y + AETHER_ROW_Y, w, HudSkin.ICON_AETHER,
-                cachedAetherCurrent, cachedAetherMax, AETHER_COLOR, alpha, "gui.arsenalgraft.hud_aether");
         renderSpellChip(graphics, mc, x, y, w, alpha);
     }
 

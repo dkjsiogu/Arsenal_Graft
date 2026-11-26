@@ -32,6 +32,7 @@
     "route": "heterograft",
     "stage": "mid",
     "role": "converter",
+    "behavior": "arsenalgraft:phantom_limb_loom",
     "resources": {
       "neural_capacity": 1
     },

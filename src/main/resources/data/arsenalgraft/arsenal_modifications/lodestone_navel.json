@@ -32,6 +32,7 @@
     "route": "survival",
     "stage": "mid",
     "role": "support",
+    "behavior": "arsenalgraft:lodestone_navel",
     "resources": {
       "neural_capacity": 1
     },

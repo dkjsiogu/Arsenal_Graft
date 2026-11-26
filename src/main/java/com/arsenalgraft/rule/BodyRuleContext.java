@@ -319,27 +319,43 @@ public final class BodyRuleContext implements RuleContext {
     @Override
     public BuildIndex build() {
         if (buildIndex == null) {
-            buildIndex = new BuildIndex(body.profiles(), activeTags());
+            Collection<InstalledModification> modifications = activeModifications();
+            if (modifications != null) {
+                List<BuildIndex.InstalledProfile> installed = new ArrayList<>();
+                for (InstalledModification mod : modifications) {
+                    if (!mod.isActive()) {
+                        continue;
+                    }
+                    ModificationTemplate template = mod.getTemplate();
+                    if (template != null) {
+                        installed.add(new BuildIndex.InstalledProfile(template.getBodyProfile(), mod.getLevel()));
+                    }
+                }
+                buildIndex = BuildIndex.fromInstalled(installed, tagsOf(modifications));
+            } else {
+                buildIndex = new BuildIndex(body.profiles(), List.of());
+            }
         }
         return buildIndex;
     }
 
-    /**
-     * 已装且激活的模板标签,**保留重复**——两个都带 {@code kinetic} 的改造要数成 2,
-     * 否则玫瑰肌肉式自指计数就退化成布尔判断了。玩家与非玩家宿主同一条路:
-     * 非玩家宿主从 {@code BodyHostModificationInventory} 取,否则标签计数在傀儡身上恒为 0。
-     */
     @Nonnull
     private List<String> activeTags() {
+        Collection<InstalledModification> modifications = activeModifications();
+        return modifications == null ? List.of() : tagsOf(modifications);
+    }
+
+    @Nullable
+    private Collection<InstalledModification> activeModifications() {
         ServerPlayer player = player();
         if (player != null) {
-            return tagsOf(player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications());
+            return player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications();
         }
         LivingEntity bodyEntity = body.body();
         if (bodyEntity instanceof com.arsenalgraft.entity.BodyHostEntity host) {
-            return tagsOf(host.modificationInventory().getAllModifications());
+            return host.modificationInventory().getAllModifications();
         }
-        return List.of();
+        return null;
     }
 
     @Nonnull

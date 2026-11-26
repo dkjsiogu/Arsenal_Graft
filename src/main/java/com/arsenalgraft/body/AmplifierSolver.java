@@ -75,7 +75,8 @@ public final class AmplifierSolver {
             double contribution = 1.0 + effective[i];
             multipliers.merge(category, contribution, (a, b) -> a * b);
         }
-        multipliers.replaceAll((category, value) -> Math.min(CombatTuning.AMP_CLASS_CAP, value));
+        double classCap = com.arsenalgraft.config.ArsenalConfig.amplifierClassCap();
+        multipliers.replaceAll((category, value) -> Math.min(classCap, value));
         return multipliers;
     }
 

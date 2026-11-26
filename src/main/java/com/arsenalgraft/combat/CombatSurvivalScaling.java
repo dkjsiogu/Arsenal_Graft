@@ -1,33 +1,32 @@
 package com.arsenalgraft.combat;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.api.SlotType;
+import com.arsenalgraft.body.BodyStage;
+import com.arsenalgraft.body.ModificationBodyProfile;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.capability.PlayerModificationData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.RangedAttribute;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 import java.lang.reflect.Field;
+import java.util.Collection;
 
-/**
- * 战斗生存数值面(大数值 + 长容错)。
- *
- * <p>原版 20 点生命下,任何多攻击流构筑都是 3 秒互秒——身体改造的"蓄能/防御/施法"全部来不及
- * 展开。这里把整个生存面放大:玩家基础生命拉到 {@link CombatTuning#BASE_MAX_HEALTH}(140),
- * 入站伤害按 {@link CombatTuning#DAMAGE_TAKEN_SCALE}(0.5)折算,目标是把单挑 TTK 拉到
- * 30 秒以上,让机械臂蓄能、法术冷却、招架窗口全部进入战斗过程。</p>
- *
- * <p>真实玩家与虚拟玩家走同一入口({@link #apply(ServerPlayer)}),测试与实机一致。</p>
- */
+/** 四阶段渐进战斗生存数值面：原版初生期保持 20 血与 1.00 承伤，生命与减伤随躯干核心、装甲器官与同化阶段解锁。 */
 public final class CombatSurvivalScaling {
 
     public static final CombatSurvivalScaling INSTANCE = new CombatSurvivalScaling();
@@ -35,14 +34,37 @@ public final class CombatSurvivalScaling {
     private static final ResourceLocation HEALTH_MODIFIER =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "combat_base_health");
 
+    public enum GrowthStage {
+        VANILLA(20.0D, 1.00D, 1.0D, 3.0D),
+        EARLY_CYBERNETIC(45.0D, 0.85D, 5.0D, 30.0D),
+        HIGH_ASSIMILATION(95.0D, 0.65D, 100.0D, 2_500.0D),
+        ENDGAME_MEGASTRUCTURE(160.0D, 0.45D, 10_000.0D, 250_000.0D);
+
+        private final double targetMaxHealth;
+        private final double incomingDamageScale;
+        private final double minAmplification;
+        private final double maxAmplification;
+
+        GrowthStage(double targetMaxHealth, double incomingDamageScale,
+                    double minAmplification, double maxAmplification) {
+            this.targetMaxHealth = targetMaxHealth;
+            this.incomingDamageScale = incomingDamageScale;
+            this.minAmplification = minAmplification;
+            this.maxAmplification = maxAmplification;
+        }
+
+        public double targetMaxHealth() { return targetMaxHealth; }
+        public double healthBonus() { return Math.max(0.0D, targetMaxHealth - 20.0D); }
+        public double incomingDamageScale() { return incomingDamageScale; }
+        public double minAmplification() { return minAmplification; }
+        public double maxAmplification() { return maxAmplification; }
+    }
+
     static {
-        // 原版 MAX_HEALTH 属性把值钳在 1024——指数律完全体在属性层就撞墙。
-        // 本 mod 已经全局接管战斗生存面,这里在类加载早期一次性打开硬顶。
         raiseMaxHealthCeiling();
     }
 
-    private CombatSurvivalScaling() {
-    }
+    private CombatSurvivalScaling() {}
 
     private static void raiseMaxHealthCeiling() {
         try {
@@ -58,6 +80,88 @@ public final class CombatSurvivalScaling {
         }
     }
 
+    public static GrowthStage resolveStage(Collection<InstalledModification> modifications) {
+        if (modifications == null || modifications.isEmpty()) {
+            return GrowthStage.VANILLA;
+        }
+        int activeCount = 0;
+        int assimilatedCount = 0;
+        boolean hasAmplifier = false;
+        boolean hasLate = false;
+        boolean hasEndgame = false;
+        for (InstalledModification mod : modifications) {
+            if (!mod.isActive()) continue;
+            activeCount++;
+            if (mod.isAssimilated()) assimilatedCount++;
+            ModificationTemplate template = mod.getTemplate();
+            if (template == null) continue;
+            ModificationBodyProfile profile = template.getBodyProfile();
+            if (!profile.amplifies().isEmpty()) hasAmplifier = true;
+            if (profile.stage() == BodyStage.LATE) hasLate = true;
+            if (profile.stage() == BodyStage.ENDGAME) hasEndgame = true;
+        }
+        if (activeCount == 0) return GrowthStage.VANILLA;
+        if (assimilatedCount > 0 || hasEndgame) return GrowthStage.ENDGAME_MEGASTRUCTURE;
+        if (hasAmplifier || hasLate || activeCount >= 4) return GrowthStage.HIGH_ASSIMILATION;
+        return GrowthStage.EARLY_CYBERNETIC;
+    }
+
+    public static double progressiveHealthBonus(Collection<InstalledModification> modifications) {
+        GrowthStage stage = resolveStage(modifications);
+        if (stage == GrowthStage.VANILLA) return 0.0D;
+        double torsoArmorProgress = 0.0D;
+        int activeCount = 0;
+        for (InstalledModification mod : modifications) {
+            if (!mod.isActive()) continue;
+            activeCount++;
+            double weight = (mod.getSlotType() == SlotType.CHEST || mod.getSlotType() == SlotType.INTERNAL) ? 1.0D : 0.45D;
+            ModificationTemplate template = mod.getTemplate();
+            if (template != null && (template.getTags().contains("defensive") || template.getTags().contains("vitality"))) {
+                weight += 0.55D;
+            }
+            torsoArmorProgress += weight * (1.0D + (Math.max(1, mod.getLevel()) - 1) * 0.25D);
+        }
+        double floor = switch (stage) {
+            case VANILLA -> 0.0D;
+            case EARLY_CYBERNETIC -> 10.0D;
+            case HIGH_ASSIMILATION -> 45.0D;
+            case ENDGAME_MEGASTRUCTURE -> 95.0D;
+        };
+        double span = stage.healthBonus() - floor;
+        double ratio = Math.min(1.0D, Math.max(0.0D, torsoArmorProgress / Math.max(2.0D, activeCount)));
+        return Math.round((floor + span * ratio) * 2.0D) / 2.0D;
+    }
+
+    public static double incomingDamageScale(Collection<InstalledModification> modifications) {
+        return resolveStage(modifications).incomingDamageScale();
+    }
+
+    public static double incomingDamageScale(Player player) {
+        if (player == null) return CombatTuning.DAMAGE_TAKEN_SCALE;
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        return incomingDamageScale(data.getAllModifications());
+    }
+
+    public static int graftPowerScore(Collection<InstalledModification> modifications) {
+        if (modifications == null || modifications.isEmpty()) return 0;
+        int score = 0;
+        for (InstalledModification mod : modifications) {
+            if (!mod.isActive()) continue;
+            int base = 10;
+            ModificationTemplate template = mod.getTemplate();
+            if (template != null) {
+                base = switch (template.getBodyProfile().stage()) {
+                    case EARLY -> 10;
+                    case MID -> 25;
+                    case LATE -> 55;
+                    case ENDGAME -> 100;
+                };
+            }
+            score += base * Math.max(1, mod.getLevel()) + (mod.isAssimilated() ? 40 : 0);
+        }
+        return score;
+    }
+
     @SubscribeEvent
     public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
@@ -67,59 +171,56 @@ public final class CombatSurvivalScaling {
 
     @SubscribeEvent
     public void onPlayerClone(PlayerEvent.Clone event) {
-        // 末地返回/死亡重生都会 clone:生存面必须跟着走,不能只挂登录事件。
         if (event.getEntity() instanceof ServerPlayer player) {
             apply(player);
         }
     }
 
-    /** 全局玩家承伤系数:所有真实玩家/虚拟玩家同一条路径。 */
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public void onIncomingDamage(LivingIncomingDamageEvent event) {
-        if (event.getEntity() instanceof Player && event.getAmount() > 0) {
-            event.setAmount(event.getAmount() * (float) CombatTuning.DAMAGE_TAKEN_SCALE);
+        if (event.getEntity() instanceof Player player && event.getAmount() > 0) {
+            double scale = incomingDamageScale(player);
+            if (scale < 0.9999D) {
+                event.setAmount(event.getAmount() * (float) scale);
+            }
         }
     }
 
-    /** 提升基础生命并保留伤势；反复登录不能获得免费治疗。 */
     public static void apply(ServerPlayer player) {
-        double baseBoost = CombatTuning.BASE_MAX_HEALTH - 20.0D;
         AttributeInstance maxHealth = player.getAttribute(Attributes.MAX_HEALTH);
         if (maxHealth == null) {
             return;
         }
         float oldMaximum = player.getMaxHealth();
         float oldHealth = player.getHealth();
-        AttributeModifier modifier = new AttributeModifier(HEALTH_MODIFIER,
-                baseBoost, AttributeModifier.Operation.ADD_VALUE);
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        double bonus = progressiveHealthBonus(data.getAllModifications());
         maxHealth.removeModifier(HEALTH_MODIFIER);
-        maxHealth.addPermanentModifier(modifier);
+        if (bonus > 0.0D) {
+            maxHealth.addPermanentModifier(new AttributeModifier(HEALTH_MODIFIER,
+                    bonus, AttributeModifier.Operation.ADD_VALUE));
+        }
         preserveHealthRatio(player, oldMaximum, oldHealth);
     }
 
-    /** 自身属性上下变动时保留血量比例，拆装和规则过期都不能抹去伤势。 */
     public static void preserveHealthRatio(LivingEntity entity, float oldMaximum, float oldHealth) {
         if (oldHealth <= 0 || oldMaximum <= 0 || entity.getMaxHealth() == oldMaximum) return;
         entity.setHealth(rescaledHealth(oldHealth, oldMaximum, entity.getMaxHealth()));
     }
 
-    /** 属性换算的数值部分；零生命保持死亡状态。 */
     public static float rescaledHealth(float health, float oldMaximum, float newMaximum) {
         if (health <= 0 || oldMaximum <= 0) return health;
         return newMaximum * Math.min(1, health / oldMaximum);
     }
 
-    /** 食物沿用原版二十点生命的恢复比例，不修改药水、吸血和改造治疗。 */
     public static float foodHealing(float maximum, float amount) {
         return amount * Math.max(1, maximum / 20.0F);
     }
 
-    /** 保存当时的伤势比例，避免临时增血属性不写入原版属性列表后丢失伤势。 */
     public static void saveHealthFraction(CompoundTag tag, float health, float maximum) {
         tag.putFloat("ArsenalGraftHealthFraction", Math.clamp(health / maximum, 0, 1));
     }
 
-    /** 在原版读回生命后恢复比例；旧存档和无效记录沿用原版结果。 */
     public static float loadHealthFraction(CompoundTag tag, float maximum, float vanillaHealth) {
         if (!tag.contains("ArsenalGraftHealthFraction", Tag.TAG_FLOAT)) return vanillaHealth;
         float fraction = tag.getFloat("ArsenalGraftHealthFraction");

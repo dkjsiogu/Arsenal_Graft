@@ -4,6 +4,7 @@ import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
 import com.arsenalgraft.body.ModificationBodyProfile;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.Block;
@@ -19,6 +20,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** SENSE:嗅根鼻甲读 echo_trace,玩家低速站在可嗅方块旁时把土壤历史写成 structure_memory 状态,移动中清除。 */
 public final class SnifferTurbinateBehavior implements OrganBehavior {
+
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "sniffer_turbinate");
 
     private static final String SOURCE = "sniffer_turbinate";
     private static final double ECHO_SCALE = 0.5D;
@@ -45,8 +48,14 @@ public final class SnifferTurbinateBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile -> profile.listens().contains(BodySignal.ECHO_TRACE));
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

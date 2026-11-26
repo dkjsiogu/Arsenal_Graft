@@ -32,6 +32,7 @@
     "route": "mechanical",
     "stage": "mid",
     "role": "reservoir",
+    "behavior": "arsenalgraft:trial_adrenal",
     "resources": {
       "metabolic_load": 1
     },

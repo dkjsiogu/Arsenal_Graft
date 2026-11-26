@@ -27,14 +27,14 @@ class ConquestLedgerTest {
     @Test
     void ordinaryBattleHitKeepsGlobalDamageScaleAndGuideStatesTheHealthFloor() throws java.io.IOException {
         var s1 = ConquestCombat.budget(1);
-        assertEquals(120F, s1.incomingHit(false, 1), 0.001F);
-        assertEquals(480F, s1.incomingHit(true, 1), 0.001F);
+        assertEquals(240F, s1.incomingHit(false, 1), 0.001F);
+        assertEquals(960F, s1.incomingHit(true, 1), 0.001F);
         assertEquals(4F, s1.incomingHit(true, 2) / s1.incomingHit(false, 2), 0.001F);
-        assertEquals(11700, s1.healthFloor());
-        assertTrue(13271 >= s1.healthFloor(), "S1 标准构筑在三个维度都应过生命门槛");
+        assertEquals(7650, s1.healthFloor());
+        assertTrue(8755 >= s1.healthFloor(), "S1 标准构筑（8755 血）在三个维度都应过生命门槛");
         float vanilla = 3F, scale = (float) com.arsenalgraft.combat.CombatTuning.DAMAGE_TAKEN_SCALE;
-        assertEquals(120F, s1.budgetedAmount(vanilla * scale, vanilla, 1), 0.001F, "全局系数先执行");
-        assertEquals(120F, s1.budgetedAmount(vanilla, vanilla, 1) * scale, 0.001F, "全局系数后执行");
+        assertEquals(240F * scale, s1.budgetedAmount(vanilla * scale, vanilla, 1), 0.001F, "全局系数先执行");
+        assertEquals(240F * scale, s1.budgetedAmount(vanilla, vanilla, 1) * scale, 0.001F, "全局系数后执行");
         String events = java.nio.file.Files.readString(projectFile(
                 "src/main/java/com/arsenalgraft/rift/conquest/ConquestEvents.java"));
         assertTrue(events.contains("budgetedAmount(event.getAmount(), event.getContainer().getOriginalDamage()")
@@ -616,6 +616,135 @@ class ConquestLedgerTest {
             boolean levelEntry = blocks.containsKey(at.below()) && reachable.contains(at);
             boolean stepEntry = blocks.containsKey(at.below(2)) && reachable.contains(at.below());
             assertTrue(levelEntry || stepEntry, context + " 侧向入口有地板或一格台阶且实际连通 " + at);
+        }
+    }
+
+    @Test
+    void configGuardrailsSoftReplaceAndStagePayoutMatchAmplifierEconomy() throws java.io.IOException {
+        assertFalse(com.arsenalgraft.config.ArsenalConfig.cropSlowdownGlobal());
+        assertTrue(com.arsenalgraft.config.ArsenalConfig.coreSoftEraseMode());
+        assertTrue(com.arsenalgraft.config.ArsenalConfig.localAdaptivePressureScaling());
+        assertEquals(1.0D, com.arsenalgraft.config.ArsenalConfig.conquestPayoutMultiplier(), 1e-6);
+
+        var layout = new CoreLayout(new net.minecraft.core.BlockPos(8, 70, 8),
+                com.arsenalgraft.rift.RiftRitualRoute.MECHANICAL, 1, false, 0);
+        var overworldCore = new CoreRecord(A, OVERWORLD, layout.center(), layout);
+        overworldCore.softReplaced.put(layout.center().above().asLong(),
+                SoftReplacedState.of(ResourceLocation.withDefaultNamespace("stone")));
+        overworldCore.softReplaced.put(layout.center().above(2).asLong(), new SoftReplacedState(
+                ResourceLocation.withDefaultNamespace("oak_stairs"),
+                java.util.Map.of("facing", "south", "half", "top", "waterlogged", "true")));
+        var restored = CoreRecord.load(overworldCore.save(true));
+        assertEquals(overworldCore.softReplaced, restored.softReplaced, "相变软替换原方块记录（含朝向等属性）必须跨存盘保留");
+        var legacy = overworldCore.save(true);
+        var legacyGroups = legacy.getList("SoftReplaced", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < legacyGroups.size(); i++) legacyGroups.getCompound(i).remove("Properties");
+        assertEquals(SoftReplacedState.of(ResourceLocation.withDefaultNamespace("oak_stairs")),
+                CoreRecord.load(legacy).softReplaced.get(layout.center().above(2).asLong()),
+                "旧存档只有方块 ID，必须按默认状态读入");
+        assertTrue(CoreDestruction.useSoftMode(overworldCore), "主世界默认走相变软替换模式");
+        assertTrue(CoreDestruction.isFoundationLayer(layout.center(), layout), "底层地基使用相变基岩承托");
+        assertFalse(CoreDestruction.isFoundationLayer(layout.center().above(), layout), "战区上方清场必须保持可通行空气，不可用实心方块堵死");
+        var realmCore = new CoreRecord(A, ResourceLocation.parse("arsenalgraft:realm/test"), layout.center(), layout);
+        assertFalse(CoreDestruction.useSoftMode(realmCore), "私人界域保持硬清场");
+        int closeOffset = com.arsenalgraft.client.gui.panel.RiftPanelLayout.closeX(
+                com.arsenalgraft.client.gui.panel.RiftPanelLayout.TERMINAL_W)
+                - com.arsenalgraft.client.gui.panel.RiftPanelLayout.TERMINAL_INSET;
+        assertTrue(272 + 68 + 4 <= closeOffset, "工坊底栏封装培养舱按钮不可与关闭按钮重叠");
+        String tableRecipe = java.nio.file.Files.readString(projectFile(
+                "src/main/resources/data/arsenalgraft/recipe/clinical_surgical_table.json"));
+        assertFalse(tableRecipe.contains("minecraft:quartz"), "临床手术台属主线第 1 步，不可依赖下界石英");
+
+        ConquestSavedData data = new ConquestSavedData();
+        assertTrue(data.victory(OVERWORLD, 1, List.of(A)));
+        assertTrue(data.victory(OVERWORLD, 2, List.of(A)));
+        assertTrue(data.victory(OVERWORLD, 3, List.of(A)));
+        assertTrue(data.account(A).count(IRON) >= 36864L, "S1-S3 单轮首胜账本产出应覆盖同阶核心放大器升满所需铁锭");
+    }
+
+    @Test
+    void phaseThreeEncountersAdaptivePressureCrystalTiersPodAndAdvancements() throws java.io.IOException {
+        assertEquals(ConquestEncounterMechanics.Affix.NONE, ConquestEncounterMechanics.assignAffix(1, 0, 1));
+        assertEquals(ConquestEncounterMechanics.Affix.PULSE_HUNTER, ConquestEncounterMechanics.assignAffix(2, 0, 1));
+        assertEquals(ConquestEncounterMechanics.Affix.RESONANCE_BEACON, ConquestEncounterMechanics.assignAffix(2, 0, 3));
+
+        assertTrue(ConquestEncounterMechanics.pulseHunterHits(0.20D, false, false, false));
+        assertTrue(ConquestEncounterMechanics.pulseHunterHits(0.01D, true, false, false));
+        assertFalse(ConquestEncounterMechanics.pulseHunterHits(0.01D, false, false, false));
+        assertFalse(ConquestEncounterMechanics.pulseHunterHits(0.25D, true, true, false));
+        assertFalse(ConquestEncounterMechanics.pulseHunterHits(0.25D, true, false, true));
+
+        assertEquals(0.10D, ConquestEncounterMechanics.resonanceDamageMultiplier(10), 1e-6);
+        assertEquals(2.50D, ConquestEncounterMechanics.resonanceDamageMultiplier(150), 1e-6);
+        assertEquals(ConquestEncounterMechanics.AnomalyKind.NONE, ConquestEncounterMechanics.activeAnomaly(2, 200));
+        assertEquals(ConquestEncounterMechanics.AnomalyKind.HYPOXIC_PRESSURE, ConquestEncounterMechanics.activeAnomaly(3, 60));
+        assertEquals(ConquestEncounterMechanics.AnomalyKind.GRAVITY_BOG, ConquestEncounterMechanics.activeAnomaly(3, 360));
+        assertFalse(ConquestEncounterMechanics.anomalyMitigated(ConquestEncounterMechanics.AnomalyKind.HYPOXIC_PRESSURE, List.of(), List.of()));
+        assertTrue(ConquestEncounterMechanics.anomalyMitigated(ConquestEncounterMechanics.AnomalyKind.HYPOXIC_PRESSURE, List.of("tidal_lung"), List.of()));
+        assertTrue(ConquestEncounterMechanics.anomalyMitigated(ConquestEncounterMechanics.AnomalyKind.GRAVITY_BOG, List.of("pneumatic_lung_sac"), List.of()));
+
+        assertEquals(0.0D, com.arsenalgraft.combat.MonsterPressureScaling.localAdaptivePressure(0, 500), 1e-6);
+        double lowP = com.arsenalgraft.combat.MonsterPressureScaling.localAdaptivePressure(1, 30);
+        double highP = com.arsenalgraft.combat.MonsterPressureScaling.localAdaptivePressure(6, 600);
+        assertTrue(lowP > 0.0D && lowP < highP && highP <= 1.0D);
+
+        assertEquals(0, com.arsenalgraft.client.renderer.LedgerCrystalClusterRenderer.clusterMetrics(0L).tier());
+        assertEquals(1, com.arsenalgraft.client.renderer.LedgerCrystalClusterRenderer.clusterMetrics(640L).tier());
+        assertEquals(2, com.arsenalgraft.client.renderer.LedgerCrystalClusterRenderer.clusterMetrics(20_000L).tier());
+        assertEquals(3, com.arsenalgraft.client.renderer.LedgerCrystalClusterRenderer.clusterMetrics(200_000L).tier());
+        assertEquals(4, com.arsenalgraft.client.renderer.LedgerCrystalClusterRenderer.clusterMetrics(5_000_000L).tier());
+        CompoundTag stockSnap = new CompoundTag();
+        CompoundTag stock = new CompoundTag();
+        stock.putLong("minecraft:iron_ingot", 40_000L);
+        stock.putLong("minecraft:copper_ingot", 20_000L);
+        stockSnap.put("Stock", stock);
+        assertEquals(60_000L, com.arsenalgraft.client.renderer.LedgerCrystalClusterRenderer.totalLedgerStock(stockSnap));
+
+        com.arsenalgraft.support.McBootstrap.ensureBootstrap();
+        var pod = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_INGOT);
+        assertFalse(com.arsenalgraft.item.SealedGraftPodItem.isFilled(pod));
+        com.arsenalgraft.item.SealedGraftPodItem.writePodData(pod, ResourceLocation.parse("arsenalgraft:owl_eye"), 3);
+        assertTrue(com.arsenalgraft.item.SealedGraftPodItem.isFilled(pod));
+        assertEquals(ResourceLocation.parse("arsenalgraft:owl_eye"), com.arsenalgraft.item.SealedGraftPodItem.templateId(pod));
+        assertEquals(3, com.arsenalgraft.item.SealedGraftPodItem.level(pod));
+
+        for (String node : List.of("craft_surgical_table", "implant_first_organ",
+                "calibrate_mechanical_arm", "prepare_arsenal_hub", "activate_first_megastructure")) {
+            var file = projectFile("src/main/resources/data/arsenalgraft/advancement/main/" + node + ".json");
+            assertTrue(java.nio.file.Files.exists(file), "缺少主线进度节点 " + node);
+            assertTrue(com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(file)).isJsonObject());
+        }
+    }
+
+    @Test
+    void pulseSpeedFromPositionDeltaAndHypoxiaOutpaceVanillaRecovery() {
+        double walking = 0.0D;
+        for (int i = 0; i < 60; i++) walking = ConquestEncounterMechanics.smoothedSpeed(walking, 0.216D);
+        assertTrue(ConquestEncounterMechanics.pulseHunterHits(walking, false, false, false), "正常行走必须被脉冲扫到");
+        double sneaking = 0.0D;
+        for (int i = 0; i < 60; i++) sneaking = ConquestEncounterMechanics.smoothedSpeed(sneaking, 0.065D);
+        assertFalse(ConquestEncounterMechanics.pulseHunterHits(sneaking, false, false, false), "潜行速度低于阈值");
+        double stopped = walking;
+        for (int i = 0; i < 20; i++) stopped = ConquestEncounterMechanics.smoothedSpeed(stopped, 0.0D);
+        assertFalse(ConquestEncounterMechanics.pulseHunterHits(stopped, false, false, false), "预警一秒内停下可规避");
+        assertEquals(0.2D, ConquestEncounterMechanics.smoothedSpeed(0.0D, 100.0D), 1e-9,
+                "传送造成的位移要被截断");
+
+        int air = 300;
+        for (int tick = 0; tick < 400; tick++) {
+            air = Math.min(300, ConquestEncounterMechanics.hypoxicAir(air) + 4);
+        }
+        assertTrue(air < 0, "每 tick 回 4 点氧气时，缺氧场仍要把氧气压到 0 以下");
+    }
+
+    @Test
+    void armProgressionMatchesRealArmsOnly() {
+        var tags = java.util.List.<String>of();
+        for (String arm : new String[]{"mechanical_arm", "reinforced_arm", "shield_arm", "heterograft_six_arms"}) {
+            assertTrue(com.arsenalgraft.progression.ArsenalProgression.isArmTemplate(arm, tags), arm);
+        }
+        for (String other : new String[]{"armor_furnace", "alarm_gland", "harmonic_lung"}) {
+            assertFalse(com.arsenalgraft.progression.ArsenalProgression.isArmTemplate(other, tags), other);
         }
     }
 }

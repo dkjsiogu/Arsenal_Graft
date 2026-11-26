@@ -7,13 +7,11 @@ import com.arsenalgraft.capability.RemotePlayerModifications;
 import com.arsenalgraft.client.renderer.MechanicalArmAnimationManager;
 import com.arsenalgraft.client.renderer.ManaShieldLayer;
 import com.arsenalgraft.client.renderer.VoidAspectLayer;
-import com.arsenalgraft.client.rift.ClientRiftRitualState;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import com.arsenalgraft.network.WeaponSwingPacket;
 import com.arsenalgraft.integration.spell.SpellBridge;
 import com.arsenalgraft.network.SyncCatalogPacket;
 import com.arsenalgraft.network.SyncModificationDataPacket;
-import com.arsenalgraft.network.SyncRiftRitualStatePacket;
 import com.arsenalgraft.network.SyncVoidAspectTargetsPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
@@ -98,14 +96,18 @@ public final class ClientPayloadHandlers {
                 new Vec3(packet.targetX(), packet.targetY(), packet.targetZ()),
                 packet.weapons()
         );
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null && mc.level != null && mc.player.getUUID().equals(packet.playerId())) {
+            float weight = Math.min(2.0F, 0.65F + packet.weapons().size() * 0.25F);
+            com.arsenalgraft.client.chrono.CameraSpringShake.impulse(weight * 0.55F, weight * 0.25F, weight * 0.45F);
+            mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                    net.minecraft.sounds.SoundEvents.PISTON_EXTEND, net.minecraft.sounds.SoundSource.PLAYERS,
+                    0.35F, 1.15F, false);
+        }
     }
 
     public static void handleVoidAspectTargets(SyncVoidAspectTargetsPacket packet) {
         VoidAspectTargetingState.accept(packet);
-    }
-
-    public static void handleSyncRiftRitualState(SyncRiftRitualStatePacket packet) {
-        ClientRiftRitualState.accept(packet.state());
     }
 
     /** 祭坛右键 → 服务端请求打开镇守控制台(RIFT 面板);结构状态已先行同步。 */
@@ -132,20 +134,43 @@ public final class ClientPayloadHandlers {
         }
     }
 
-    /** 身体信号关键时刻事件 → 战斗浮字 + 音效 + 护盾渲染。 */
+    /** 身体信号关键时刻事件 → 战斗浮字 + 音效 + 护盾渲染 + 仪式演出。 */
     public static void handleBodySignalEvent(com.arsenalgraft.network.BodySignalEventPacket packet) {
-        com.arsenalgraft.client.renderer.CombatFeedbackRenderer.accept(packet.kind(), packet.amount());
-        // 魔力护盾吸收事件 → 更新渲染层状态(所有玩家都能看到受击者的护盾闪烁)
-        if (packet.kind() == com.arsenalgraft.network.BodySignalEventPacket.EventKind.MANA_SHIELD_ABSORB) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.level != null) {
-                net.minecraft.world.entity.Entity entity = mc.level.getEntity(packet.entityId());
-                if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
-                    float ratio = com.arsenalgraft.integration.spell.ManaAccess.ratio(living);
-                    ManaShieldLayer.onAbsorb(living.getUUID(), packet.amount(), ratio);
+        Minecraft mc = Minecraft.getInstance();
+        switch (packet.kind()) {
+            case CLINICAL_TABLE_OPEN -> {
+                com.arsenalgraft.client.gui.ArsenalTerminalScreen.open(
+                        com.arsenalgraft.client.gui.ArsenalTerminalScreen.Tab.WORKSHOP);
+                return;
+            }
+            case SURGERY_IMPLANT, SURGERY_EXTRACT -> {
+                boolean implant = packet.kind() == com.arsenalgraft.network.BodySignalEventPacket.EventKind.SURGERY_IMPLANT;
+                com.arsenalgraft.client.renderer.SurgeryVignetteRenderer.triggerSurgery(implant);
+                com.arsenalgraft.client.chrono.CameraSpringShake.impulse(0.85F, 0.35F, 0.60F);
+            }
+            case ASSIMILATION_CEREMONY -> {
+                if (mc.player != null && mc.player.getId() == packet.entityId()) {
+                    com.arsenalgraft.client.chrono.AetherPhaseViewEffects.triggerAssimilationCeremony();
+                    com.arsenalgraft.client.renderer.SurgeryVignetteRenderer.triggerAssimilation();
+                    com.arsenalgraft.client.chrono.CameraSpringShake.impulse(1.80F, 0.90F, 1.40F);
                 }
             }
+            case AMPLIFIER_OVERHEAT ->
+                    com.arsenalgraft.client.chrono.CameraSpringShake.impulse(1.10F, 0.55F, 0.80F);
+            case CORE_EXPAND ->
+                    com.arsenalgraft.client.chrono.CameraSpringShake.impulse(2.10F, 0.80F, 1.45F);
+            case MANA_SHIELD_ABSORB -> {
+                if (mc.level != null) {
+                    net.minecraft.world.entity.Entity entity = mc.level.getEntity(packet.entityId());
+                    if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
+                        float ratio = com.arsenalgraft.integration.spell.ManaAccess.ratio(living);
+                        ManaShieldLayer.onAbsorb(living.getUUID(), packet.amount(), ratio);
+                    }
+                }
+            }
+            default -> {}
         }
+        com.arsenalgraft.client.renderer.CombatFeedbackRenderer.accept(packet.kind(), packet.amount());
     }
 
     /** 权威采掘结算 → 三路线短时过程反馈。 */

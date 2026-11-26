@@ -1,0 +1,23 @@
+{
+  "parent": "arsenalgraft:main/calibrate_mechanical_arm",
+  "display": {
+    "icon": {
+      "id": "arsenalgraft:clinical_surgical_table"
+    },
+    "title": {
+      "translate": "advancements.arsenalgraft.main.prepare_arsenal_hub.title"
+    },
+    "description": {
+      "translate": "advancements.arsenalgraft.main.prepare_arsenal_hub.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

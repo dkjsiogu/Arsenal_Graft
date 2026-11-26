@@ -3,10 +3,7 @@ package com.arsenalgraft.body.organ;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.api.SlotType;
-import com.arsenalgraft.body.BodyOrganRole;
-import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
-import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.capability.ArsenalCapabilities;
@@ -22,6 +19,8 @@ import java.util.Collection;
 
 /** SENSE：髓鞘凝缩把空着的内腔格凝成攻速加成——装得越少动作越干脆,只奖励省略不惩罚。 */
 public final class AssimilatedMyelinBehavior implements OrganBehavior {
+
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "assimilated_myelin");
 
     private static final ResourceLocation MYELIN_MODIFIER_ID =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "assimilated_myelin");
@@ -48,14 +47,14 @@ public final class AssimilatedMyelinBehavior implements OrganBehavior {
 
     /** 契约门槛：完整签名唯一匹配髓鞘凝缩(hybrid/late/support 听 combat_stance 无输出)。
      *  宽松的"听战斗姿态+有结构负载"会命中铜灯记忆肺与铁线框架,让没装髓鞘的构筑白拿攻速。 */
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile ->
-                profile.route() == BodyRoute.HYBRID
-                        && profile.stage() == BodyStage.LATE
-                        && profile.role() == BodyOrganRole.SUPPORT
-                        && profile.listens().size() == 1
-                        && profile.listens().contains(BodySignal.COMBAT_STANCE)
-                        && profile.outputs().isEmpty());
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

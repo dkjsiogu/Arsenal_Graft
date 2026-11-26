@@ -59,71 +59,60 @@ public final class ArsenalBlocks {
                             .sound(SoundType.METAL)
                             .lightLevel(state -> 4)));
 
-    public static final DeferredHolder<Block, RiftVesselBlock> RIFT_VESSEL =
-            BLOCKS.register("rift_vessel", () -> new RiftVesselBlock(
-                    BlockBehaviour.Properties.of()
-                            .strength(3.5F, 7.0F)
-                            .requiresCorrectToolForDrops()
-                            .sound(SoundType.METAL)
-                            .lightLevel(state -> 3)));
-
-    public static final DeferredHolder<Block, Block> RIFT_PIPELINE_NODE =
-            BLOCKS.register("rift_pipeline_node", () -> new Block(
-                    nodeProperties(SoundType.METAL, 2)));
-
-    public static final DeferredHolder<Block, Block> RIFT_BOUNDARY_PYLON =
-            BLOCKS.register("rift_boundary_pylon", () -> new Block(
-                    nodeProperties(SoundType.STONE, 2)));
-
     public static final DeferredHolder<Block, RiftHostDeploymentNodeBlock> RIFT_HOST_DEPLOYMENT_NODE =
             BLOCKS.register("rift_host_deployment_node", () -> new RiftHostDeploymentNodeBlock(
                     nodeProperties(SoundType.METAL, 2)));
 
-    public static final DeferredHolder<Block, Block> RIFT_MAINTENANCE_TABLE =
-            BLOCKS.register("rift_maintenance_table", () -> new Block(
-                    nodeProperties(SoundType.METAL, 1)));
+    public static final DeferredHolder<Block, CorePhaseBedrockBlock> CORE_PHASE_BEDROCK =
+            BLOCKS.register("core_phase_bedrock", CorePhaseBedrockBlock::new);
 
-    public static final DeferredHolder<Block, Block> RIFT_STABILIZER_NODE =
-            BLOCKS.register("rift_stabilizer_node", () -> new Block(
-                    nodeProperties(SoundType.AMETHYST, 3)));
+    public static final DeferredHolder<Block, ClinicalSurgicalTableBlock> CLINICAL_SURGICAL_TABLE =
+            BLOCKS.register("clinical_surgical_table", () -> new ClinicalSurgicalTableBlock(
+                    BlockBehaviour.Properties.of()
+                            .strength(3.5F, 6.0F)
+                            .requiresCorrectToolForDrops()
+                            .sound(SoundType.METAL)
+                            .noOcclusion()
+                            .lightLevel(state -> 6)));
 
     public static final DeferredHolder<Item, BlockItem> RIFT_MECHANICAL_ALTAR_ITEM =
             ITEMS.register("rift_mechanical_altar",
                     () -> new BlockItem(RIFT_MECHANICAL_ALTAR.get(), new Item.Properties()));
 
-    public static final DeferredHolder<Item, BlockItem> RIFT_VESSEL_ITEM =
-            ITEMS.register("rift_vessel",
-                    () -> new BlockItem(RIFT_VESSEL.get(), new Item.Properties()));
-
-    public static final DeferredHolder<Item, BlockItem> RIFT_PIPELINE_NODE_ITEM =
-            ITEMS.register("rift_pipeline_node",
-                    () -> new BlockItem(RIFT_PIPELINE_NODE.get(), new Item.Properties()));
-
-    public static final DeferredHolder<Item, BlockItem> RIFT_BOUNDARY_PYLON_ITEM =
-            ITEMS.register("rift_boundary_pylon",
-                    () -> new BlockItem(RIFT_BOUNDARY_PYLON.get(), new Item.Properties()));
-
     public static final DeferredHolder<Item, BlockItem> RIFT_HOST_DEPLOYMENT_NODE_ITEM =
             ITEMS.register("rift_host_deployment_node",
                     () -> new BlockItem(RIFT_HOST_DEPLOYMENT_NODE.get(), new Item.Properties()));
 
-    public static final DeferredHolder<Item, BlockItem> RIFT_MAINTENANCE_TABLE_ITEM =
-            ITEMS.register("rift_maintenance_table",
-                    () -> new BlockItem(RIFT_MAINTENANCE_TABLE.get(), new Item.Properties()));
-
-    public static final DeferredHolder<Item, BlockItem> RIFT_STABILIZER_NODE_ITEM =
-            ITEMS.register("rift_stabilizer_node",
-                    () -> new BlockItem(RIFT_STABILIZER_NODE.get(), new Item.Properties()));
+    public static final DeferredHolder<Item, BlockItem> CLINICAL_SURGICAL_TABLE_ITEM =
+            ITEMS.register("clinical_surgical_table",
+                    () -> new BlockItem(CLINICAL_SURGICAL_TABLE.get(), new Item.Properties()));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RiftMechanicalAltarBlockEntity>>
             RIFT_MECHANICAL_ALTAR_ENTITY = BLOCK_ENTITY_TYPES.register("rift_mechanical_altar",
             () -> BlockEntityType.Builder.of(RiftMechanicalAltarBlockEntity::new,
                     RIFT_MECHANICAL_ALTAR.get()).build(null));
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RiftVesselBlockEntity>>
-            RIFT_VESSEL_ENTITY = BLOCK_ENTITY_TYPES.register("rift_vessel",
-            () -> BlockEntityType.Builder.of(RiftVesselBlockEntity::new,
-                    RIFT_VESSEL.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ClinicalSurgicalTableBlockEntity>>
+            CLINICAL_SURGICAL_TABLE_ENTITY = BLOCK_ENTITY_TYPES.register("clinical_surgical_table",
+            () -> BlockEntityType.Builder.of(ClinicalSurgicalTableBlockEntity::new,
+                    CLINICAL_SURGICAL_TABLE.get()).build(null));
+
+    private static final String[] RETIRED_RIFT_NODES = {
+            "rift_vessel",
+            "rift_pipeline_node",
+            "rift_boundary_pylon",
+            "rift_maintenance_table",
+            "rift_stabilizer_node"
+    };
+
+    static {
+        var air = net.minecraft.resources.ResourceLocation.withDefaultNamespace("air");
+        for (String legacy : RETIRED_RIFT_NODES) {
+            var oldId = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, legacy);
+            BLOCKS.addAlias(oldId, air);
+            ITEMS.addAlias(oldId, air);
+        }
+    }
 
     private ArsenalBlocks() {
     }

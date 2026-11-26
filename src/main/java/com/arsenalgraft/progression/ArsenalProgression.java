@@ -1,33 +1,52 @@
 package com.arsenalgraft.progression;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.ModificationTemplate;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+
+import javax.annotation.Nullable;
 
 /** Awards body-grafting progression from real server-side player actions. */
 public final class ArsenalProgression {
     public static final ResourceLocation FIRST_INSTALL = id("body_grafting/installed_modification");
     public static final ResourceLocation FIRST_CONFIG = id("body_grafting/configured_modification");
 
+    public static final ResourceLocation CRAFT_SURGICAL_TABLE = id("main/craft_surgical_table");
+    public static final ResourceLocation IMPLANT_FIRST_ORGAN = id("main/implant_first_organ");
+    public static final ResourceLocation CALIBRATE_MECHANICAL_ARM = id("main/calibrate_mechanical_arm");
+    public static final ResourceLocation PREPARE_ARSENAL_HUB = id("main/prepare_arsenal_hub");
+    public static final ResourceLocation ACTIVATE_FIRST_MEGASTRUCTURE = id("main/activate_first_megastructure");
+
     private static final String DONE = "done";
 
     private ArsenalProgression() {}
 
-    /**
-     * Records a successful modification installation.
-     *
-     * @param player Player whose body state changed.
-     */
     public static void recordInstallation(ServerPlayer player) {
-        award(player, FIRST_INSTALL);
+        recordInstallation(player, null);
     }
 
-    /**
-     * Records that the player opened a real configurable graft component.
-     *
-     * @param player Player who opened the configuration menu.
-     */
+    public static void recordInstallation(ServerPlayer player, @Nullable ModificationTemplate template) {
+        award(player, FIRST_INSTALL);
+        award(player, IMPLANT_FIRST_ORGAN);
+        if (template != null && isArmTemplate(template.getId().getPath(), template.getTags())) {
+            award(player, CALIBRATE_MECHANICAL_ARM);
+        }
+    }
+
+    public static boolean isArmTemplate(String path, java.util.Collection<String> tags) {
+        return tags.contains("mechanical_arm") || path.matches("(?:.*_)?arms?(?:_.*)?");
+    }
+
+    public static void recordSurgicalHub(ServerPlayer player) {
+        award(player, PREPARE_ARSENAL_HUB);
+    }
+
+    public static void recordMegastructureActivation(ServerPlayer player) {
+        award(player, ACTIVATE_FIRST_MEGASTRUCTURE);
+    }
+
     public static void recordConfiguration(ServerPlayer player) {
         award(player, FIRST_CONFIG);
     }

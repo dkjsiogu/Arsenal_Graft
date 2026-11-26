@@ -32,6 +32,7 @@
     "route": "mechanical",
     "stage": "mid",
     "role": "converter",
+    "behavior": "arsenalgraft:pneumatic_lung_sac",
     "resources": {
       "structural_load": 1
     },

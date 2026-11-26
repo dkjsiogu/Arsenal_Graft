@@ -66,6 +66,10 @@ public final class AetherPhaseTimeFieldRuntime {
 
     private AetherPhaseTimeFieldRuntime() {}
 
+    public static boolean hasActiveFieldFor(ServerPlayer player) {
+        return player != null && FIELD_STATES.containsKey(player.getUUID());
+    }
+
     /** 每 tick 刷新在线玩家的领域状态。 */
     public static void tickAll(ServerLevel level) {
         List<ServerPlayer> players = level.getServer().getPlayerList().getPlayers();

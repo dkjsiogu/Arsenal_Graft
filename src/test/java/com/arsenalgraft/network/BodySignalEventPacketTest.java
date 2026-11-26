@@ -36,5 +36,31 @@ class BodySignalEventPacketTest {
         assertEquals(BodySignalEventPacket.EventKind.STORED_IMPACT_ATTACK, decoded.kind());
         assertEquals(9.0F, decoded.amount(), 1e-6F);
     }
+
+    @Test
+    void allCeremonyKindsCameraSpringAndSurgeryRitualRoundTrip() {
+        for (BodySignalEventPacket.EventKind kind : BodySignalEventPacket.EventKind.values()) {
+            BodySignalEventPacket decoded = roundTrip(new BodySignalEventPacket(kind, 3.25F, 42));
+            assertEquals(kind, decoded.kind());
+            assertEquals(3.25F, decoded.amount(), 1e-6F);
+            assertEquals(42, decoded.entityId());
+        }
+
+        com.arsenalgraft.client.chrono.CameraSpringShake.reset();
+        com.arsenalgraft.client.chrono.CameraSpringShake.impulse(1.5F, 0.8F, 1.0F);
+        com.arsenalgraft.client.chrono.CameraSpringShake.step(0.02F);
+        org.junit.jupiter.api.Assertions.assertTrue(
+                Math.abs(com.arsenalgraft.client.chrono.CameraSpringShake.pitchOffset()) > 0.01F);
+        for (int i = 0; i < 120; i++) {
+            com.arsenalgraft.client.chrono.CameraSpringShake.step(0.02F);
+        }
+        org.junit.jupiter.api.Assertions.assertFalse(com.arsenalgraft.client.chrono.CameraSpringShake.active());
+
+        assertEquals(1.0D, com.arsenalgraft.body.ClinicalSurgeryRitual.postOpDampeningFactor(
+                com.arsenalgraft.body.ClinicalSurgeryRitual.POST_OP_DURATION_TICKS), 1e-6);
+        assertEquals(0.5D, com.arsenalgraft.body.ClinicalSurgeryRitual.postOpDampeningFactor(
+                com.arsenalgraft.body.ClinicalSurgeryRitual.POST_OP_DURATION_TICKS / 2), 1e-6);
+        assertEquals(0.0D, com.arsenalgraft.body.ClinicalSurgeryRitual.postOpDampeningFactor(0), 1e-6);
+    }
 }
 

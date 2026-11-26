@@ -41,18 +41,18 @@ import java.util.Optional;
  */
 public final class OwlEyeBehavior implements OrganBehavior {
 
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "owl_eye");
+
     /** 黑板上这条威胁评估由夜枭眼写入时的源标记。 */
     static final String SOURCE = "owl_eye";
     private static final ResourceLocation NIGHT_DAMAGE_MODIFIER_ID =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "owl_eye_night_damage");
 
-    /** 夜晚时间窗起点(含):19:00。 */
     static final long NIGHT_START = 13000L;
-    /** 夜晚时间窗终点(不含):05:00,23000 起进入黎明。 */
     static final long NIGHT_END = 23000L;
-    /** 夜晚攻击加成:基础攻击力 1..7+,+1.5 是小幅。 */
-    static final double NIGHT_DAMAGE_BONUS = 1.5D;
-    /** 夜晚威胁评估基线:0.25 = "低威胁",让身体在夜里保持最低警觉。 */
+    static final double NIGHT_DAMAGE_BASE_FLAT = 1.5D;
+    static final double NIGHT_DAMAGE_WEAPON_RATIO = 0.18D;
+    static final double NIGHT_DAMAGE_SIGNAL_COEFF = 2.5D;
     static final double NIGHT_THREAT_FLOOR = 0.25D;
 
     @Nonnull
@@ -76,41 +76,48 @@ public final class OwlEyeBehavior implements OrganBehavior {
      * (各一项)。该组合当前只有 owl_eye 模板满足,因此不会在其它器官安装时误触发;
      * 加了数量守卫,未来某个大契约模板顺带包含这对信号时也不会误匹配。
      */
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile ->
-                profile.listens().size() == 1
-                        && profile.listens().contains(BodySignal.VIBRATION_MAP)
-                        && profile.outputs().size() == 1
-                        && profile.outputs().contains(BodySignal.THREAT_SCORE));
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override
     public void tick(@Nonnull BodyContext context) {
         ServerPlayer player = context.player();
         boolean night = isNight(player.serverLevel().getDayTime());
-        applyNightDamage(player, night);
         applyThreatFloor(context.network(), night);
+        applyNightDamage(player, context.network(), night);
     }
 
-    /**
-     * 纯函数:世界日时间(任意长)对 24000 取模后落在 [13000, 23000) 即为夜晚。
-     *
-     * <p>用 {@link Math#floorMod} 而不是 {@code %} 取模,负数(极端调试值)也能正确回绕。</p>
-     */
     static boolean isNight(long dayTime) {
         long t = Math.floorMod(dayTime, 24000L);
         return t >= NIGHT_START && t < NIGHT_END;
     }
 
-    private static void applyNightDamage(ServerPlayer player, boolean night) {
+    public static double nightDamageBonus(double weaponAttack, double signalStrength) {
+        double safeWeapon = Math.max(0.0D, Double.isFinite(weaponAttack) ? weaponAttack : 0.0D);
+        double safeSignal = Math.max(0.0D, Double.isFinite(signalStrength) ? signalStrength : 0.0D);
+        return NIGHT_DAMAGE_BASE_FLAT + safeWeapon * NIGHT_DAMAGE_WEAPON_RATIO + safeSignal * NIGHT_DAMAGE_SIGNAL_COEFF;
+    }
+
+    private static void applyNightDamage(ServerPlayer player, BodySignalNetwork network, boolean night) {
         AttributeInstance instance = player.getAttribute(Attributes.ATTACK_DAMAGE);
         if (instance == null) {
             return;
         }
         instance.removeModifier(NIGHT_DAMAGE_MODIFIER_ID);
         if (night) {
+            double baseWeaponAttack = instance.getValue();
+            double threat = network.read(BodySignal.THREAT_SCORE).map(BodySignalValue::strength).orElse(0.0D);
+            double vibration = network.read(BodySignal.VIBRATION_MAP).map(BodySignalValue::strength).orElse(0.0D);
+            double bonus = nightDamageBonus(baseWeaponAttack, Math.max(threat, vibration));
             instance.addTransientModifier(new AttributeModifier(
-                    NIGHT_DAMAGE_MODIFIER_ID, NIGHT_DAMAGE_BONUS, AttributeModifier.Operation.ADD_VALUE));
+                    NIGHT_DAMAGE_MODIFIER_ID, bonus, AttributeModifier.Operation.ADD_VALUE));
         }
     }
 

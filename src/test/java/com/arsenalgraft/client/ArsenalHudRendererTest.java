@@ -39,6 +39,24 @@ class ArsenalHudRendererTest {
         ArsenalHudRenderer.invalidateCache();
 
         assertTrue(ArsenalHudRenderer.shouldRefreshCache(0));
+
+        var cache = new com.arsenalgraft.client.model.MountainItemRenderer.LruMeshCache(2);
+        var a = new com.arsenalgraft.client.model.MountainItemRenderer.RenderData(new float[10], 1, 0, 0, 0, 1);
+        var b = new com.arsenalgraft.client.model.MountainItemRenderer.RenderData(new float[10], 1, 0, 0, 0, 1);
+        var c = new com.arsenalgraft.client.model.MountainItemRenderer.RenderData(new float[10], 1, 0, 0, 0, 1);
+        var k1 = new com.arsenalgraft.client.model.MountainItemRenderer.CacheKey("aaa", 1);
+        var k2 = new com.arsenalgraft.client.model.MountainItemRenderer.CacheKey("bbb", 1);
+        var k3 = new com.arsenalgraft.client.model.MountainItemRenderer.CacheKey("ccc", 1);
+        cache.put(k1, a);
+        cache.put(k2, b);
+        cache.get(k1);
+        cache.put(k3, c);
+        assertTrue(b.isReleased(), "LRU 淘汰的旧网格必须显式释放");
+        assertFalse(a.isReleased());
+        assertEquals(2, cache.size());
+        cache.clearAndRelease();
+        assertTrue(a.isReleased());
+        assertTrue(c.isReleased());
     }
 
     @Test
@@ -62,8 +80,8 @@ class ArsenalHudRendererTest {
 
     @Test
     void energiesHaveSeparateRowsAndLargeValuesStayCompact() {
-        assertTrue(ArsenalHudRenderer.ARCANE_ROW_Y + 8 <= ArsenalHudRenderer.AETHER_ROW_Y);
-        assertTrue(ArsenalHudRenderer.AETHER_ROW_Y + 9 <= ArsenalHudRenderer.HUD_H);
+        assertFalse(com.arsenalgraft.energy.AetherPhaseEnergy.isInfinite());
+        assertTrue(ArsenalHudRenderer.ARCANE_ROW_Y + 9 <= ArsenalHudRenderer.HUD_H);
         assertTrue(ArsenalHudRenderer.SPELL_ROW_Y < ArsenalHudRenderer.ICON_ROW_Y);
         assertEquals("100", ArsenalHudRenderer.compactEnergy(100));
         assertEquals("1.0k", ArsenalHudRenderer.compactEnergy(1000));
@@ -91,8 +109,8 @@ class ArsenalHudRendererTest {
 
     @Test
     void leftPanelStaysAtTheBottomInsteadOfJumpingToMidScreen() {
-        assertEquals(308, ArsenalHudRenderer.hudY(640, 360));
-        assertEquals(224, ArsenalHudRenderer.hudY(480, 276));
+        assertEquals(318, ArsenalHudRenderer.hudY(640, 360));
+        assertEquals(234, ArsenalHudRenderer.hudY(480, 276));
         assertEquals(ArsenalHudRenderer.hudY(480, 276), ArsenalHudRenderer.hudY(640, 276));
         assertEquals(144, ArsenalHudRenderer.hudWidth(640));
         assertTrue(ArsenalHudRenderer.hudWidth(426) < 128, "窄屏应缩宽度而不是上移");

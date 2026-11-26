@@ -104,6 +104,23 @@ class BuildIndexTest {
         assertEquals(1, index.organsWithTag("Kinetic"));
     }
 
+    @Test
+    void amplifierEntriesCarryInstalledLevelsIntoSolver() {
+        ModificationBodyProfile amp = new ModificationBodyProfile(
+                BodyRoute.MECHANICAL, BodyStage.MID, BodyOrganRole.SUPPORT,
+                Map.of(), Map.of(), List.of(), List.of(), List.of(),
+                Map.of("attack", 0.5D), "kinetic");
+        BuildIndex lv1 = BuildIndex.fromInstalled(List.of(new BuildIndex.InstalledProfile(amp, 1)), List.of());
+        BuildIndex lv3 = BuildIndex.fromInstalled(List.of(new BuildIndex.InstalledProfile(amp, 3)), List.of());
+
+        assertEquals(1, lv1.amplifierEntries().getFirst().level());
+        assertEquals(3, lv3.amplifierEntries().getFirst().level());
+        double mult1 = com.arsenalgraft.body.AmplifierSolver.solve(lv1.amplifierEntries()).get("attack");
+        double mult3 = com.arsenalgraft.body.AmplifierSolver.solve(lv3.amplifierEntries()).get("attack");
+        org.junit.jupiter.api.Assertions.assertTrue(mult3 > mult1,
+                "三阶放大器求解乘区应高于一阶: lv1=" + mult1 + " lv3=" + mult3);
+    }
+
     private static ModificationBodyProfile profile(List<BodySignal> listens, List<BodySignal> outputs) {
         return new ModificationBodyProfile(BodyRoute.GENERAL, BodyStage.MID, BodyOrganRole.SUPPORT,
                 Map.<BodyResource, Integer>of(), Map.<BodyPressure, Integer>of(), listens, outputs);

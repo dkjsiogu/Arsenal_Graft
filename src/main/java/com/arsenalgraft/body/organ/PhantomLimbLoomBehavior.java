@@ -18,6 +18,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /** SENSE：幻肢织机在格挡脉冲出现时预编下一次攻击(短时更强)并安排一只手,本版不做动作队列。 */
 public final class PhantomLimbLoomBehavior implements OrganBehavior {
 
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "phantom_limb_loom");
+
     private static final String SOURCE = "phantom_loom";
     private static final ResourceLocation LOOM_MODIFIER_ID =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "phantom_loom");
@@ -42,10 +44,14 @@ public final class PhantomLimbLoomBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile ->
-                profile.listens().contains(BodySignal.PARRY_REQUEST)
-                        && profile.listens().contains(BodySignal.CAST_REQUEST));
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

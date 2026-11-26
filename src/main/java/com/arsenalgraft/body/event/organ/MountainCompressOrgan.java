@@ -79,6 +79,8 @@ public final class MountainCompressOrgan implements BodyEventOrgan {
         ItemStack stack = new ItemStack(ArsenalGraft.COMPRESSED_STRUCTURE.get());
         CompoundTag tag = new CompoundTag();
         tag.putByteArray("mountain_data", compressed);
+        tag.putString("mountain_digest", MountainScanner.digest(compressed));
+        tag.putInt("mountain_version", 1);
         tag.putInt("radius", SCAN_RADIUS);
         tag.putInt("blocks", MountainScanner.blockCount(compressed));
         // 记录锚点位置用于缩略图渲染

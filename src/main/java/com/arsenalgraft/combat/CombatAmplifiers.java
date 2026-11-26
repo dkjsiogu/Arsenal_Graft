@@ -38,7 +38,7 @@ public final class CombatAmplifiers {
                 factor *= multiplier.getValue();
             }
         }
-        return Math.min(CombatTuning.AMP_EVENT_CAP, factor);
+        return Math.min(com.arsenalgraft.config.ArsenalConfig.amplifierEventCap(), factor);
     }
 
     /** 类目 K 是否命中当前 (总线, 路线)。与 BuiltinValues.categoryHits 同一口径。 */

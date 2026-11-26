@@ -245,4 +245,16 @@ public final class MountainScanner {
             inflater.end();
         }
     }
+
+    public static String digest(byte[] data) {
+        if (data == null || data.length == 0) {
+            return "";
+        }
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256").digest(data);
+            return java.util.HexFormat.of().formatHex(hash);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 unavailable", e);
+        }
+    }
 }

@@ -14,7 +14,7 @@ import java.util.Objects;
  */
 public class ArsenalNetwork {
 
-    public static final String PROTOCOL_VERSION = "19";
+    public static final String PROTOCOL_VERSION = "21";
 
     /**
      * 注册网络处理器
@@ -69,12 +69,6 @@ public class ArsenalNetwork {
                 SyncVoidAspectTargetsPacket.TYPE,
                 SyncVoidAspectTargetsPacket.STREAM_CODEC,
                 SyncVoidAspectTargetsPacket::handle
-        );
-
-        registrar.playToClient(
-                SyncRiftRitualStatePacket.TYPE,
-                SyncRiftRitualStatePacket.STREAM_CODEC,
-                SyncRiftRitualStatePacket::handle
         );
 
         registrar.playToClient(

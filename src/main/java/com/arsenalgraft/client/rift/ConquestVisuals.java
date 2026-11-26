@@ -176,23 +176,26 @@ public final class ConquestVisuals {
         ArsenalScreenStyle.drawInset(g, x, y, width, fighting || warning != null ? 59 : 51);
         if (fighting) {
             int integrity = battle.getInt("Integrity");
-            g.drawString(mc.font, "核心 " + integrity + "/100 · S" + battle.getInt("Stage"), x + 6, y + 6, 0xffcf80, false);
+            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.core_stage",
+                    integrity, battle.getInt("Stage")), x + 6, y + 6, 0xffcf80, false);
             ArsenalScreenStyle.drawProgressBar(g, x + 6, y + 18, width - 12, 4, integrity / 100f, integrity < 30 ? 0xff6655 : 0x65d3bc);
             g.drawString(mc.font, mc.font.plainSubstrByWidth(battle.getString("Result"), width - 12), x + 6, y + 28, 0xffffff, false);
-            g.drawString(mc.font, "剩余 " + Math.max(0, (battle.getInt("Limit") - battle.getInt("Elapsed")) / 20) + " 秒 · 节点通行 2 秒",
-                    x + 6, y + 43, 0xaec4cb, false);
+            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.time_left",
+                    Math.max(0, (battle.getInt("Limit") - battle.getInt("Elapsed")) / 20)), x + 6, y + 43, 0xaec4cb, false);
         } else if (warning != null) {
-            String label = warning.getString("Status").equals("WARNING")
-                    ? "核心侵占 · " + Math.max(0, (warning.getLong("WarningUntil") - ClientConquestState.clock() + 19) / 20) + " 秒后开始"
-                    : "核心正在毁灭周边区域";
+            var label = warning.getString("Status").equals("WARNING")
+                    ? net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.warn_countdown",
+                            Math.max(0, (warning.getLong("WarningUntil") - ClientConquestState.clock() + 19) / 20))
+                    : net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.warn_clearing");
             g.drawString(mc.font, label, x + 6, y + 6, 0xff6655, false);
-            g.drawString(mc.font, "立即撤离红线范围，建筑与物资会消失", x + 6, y + 23, 0xffcf80, false);
-            g.drawString(mc.font, "请勿在核心旁安家", x + 6, y + 40, 0xaec4cb, false);
+            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.warn_evacuate"), x + 6, y + 23, 0xffcf80, false);
+            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.warn_no_home"), x + 6, y + 40, 0xaec4cb, false);
         } else {
             var layout = CoreRecord.loadLayout(core.getCompound("Requested"));
-            g.drawString(mc.font, "选址 " + layout.width() + "×" + layout.width() + "×" + layout.height(), x + 6, y + 6, 0x65d3bc, false);
-            g.drawString(mc.font, "终局 144×144 · 黄线内请勿安家", x + 6, y + 21, 0xffcf80, false);
-            g.drawString(mc.font, "J 打开终端 · 调整或确认范围", x + 6, y + 36, 0xaec4cb, false);
+            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.preview_size",
+                    layout.width(), layout.width(), layout.height()), x + 6, y + 6, 0x65d3bc, false);
+            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.preview_terminal"), x + 6, y + 21, 0xffcf80, false);
+            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.preview_hint"), x + 6, y + 36, 0xaec4cb, false);
         }
     }
 

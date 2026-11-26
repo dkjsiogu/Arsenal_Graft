@@ -4,6 +4,7 @@ import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
 import com.arsenalgraft.body.ModificationBodyProfile;
+import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nonnull;
 import java.util.Collection;
@@ -11,6 +12,8 @@ import java.util.Optional;
 
 /** SENSE：化学肝叶把淋巴缓冲加工成稳定与冷却脉冲,并留下少量排异沉积。 */
 public final class ChemicalLiverLobeBehavior implements OrganBehavior {
+
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "chemical_liver_lobe");
 
     private static final String SOURCE = "chemical_liver_lobe";
     private static final double PROCESS_PER_TICK = 0.5D;
@@ -33,8 +36,14 @@ public final class ChemicalLiverLobeBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile -> profile.listens().contains(BodySignal.LYMPH_BUFFER));
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

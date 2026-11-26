@@ -68,7 +68,8 @@ class EquipmentGraftTest {
         EquipmentGraftEvents.attributes(event);
         assertEquals(once, event.build());
         assertEquals(original, upgraded.get(DataComponents.ATTRIBUTE_MODIFIERS));
-        assertEquals(5, EquipmentGraftEvents.scaledWear(500, 14000));
+        assertEquals(5, EquipmentGraftEvents.scaledWear(500, 2000));
+        assertEquals(1, EquipmentGraftEvents.scaledWear(500, 14000));
         assertEquals(0, EquipmentGraftEvents.scaledWear(0, 14000));
         assertEquals(0.5F, EquipmentGraftEvents.scaledWear(0.5F, 14000));
         assertEquals(5, EquipmentGraftEvents.scaledWear(5, 20));

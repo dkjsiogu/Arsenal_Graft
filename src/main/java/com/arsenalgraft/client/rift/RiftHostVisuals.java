@@ -34,9 +34,6 @@ public final class RiftHostVisuals {
     private static final int LINK_EDGE = 0xFF5FA8FF;
     private static final int FLESH_DARK = RiftPalette.BIO_DARK;
     private static final int DAMAGE = 0xFFD94A38;
-    /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
-    private static final boolean VALIDATION_RECORDING =
-            RiftVisualValidationSwitch.recordingEnabled();
 
     /** 维修链路的祭坛缓存(配合 RiftSceneLocator 的单次校验 + 失败退避)。 */
     private static BlockPos cachedAltar;
@@ -119,10 +116,6 @@ public final class RiftHostVisuals {
         }
         if (host.hasRecentNeuralRelayPulse()) {
             renderNeuralRelay(matrix, consumer, mc, host, chest, ticks);
-        }
-        if (VALIDATION_RECORDING) {
-            RiftHostTacticalVisualValidation.recordGlobal(1, engaged ? 1 : 0, damaged ? 1 : 0,
-                    maintenance ? 1 : 0, features, mc.level.getGameTime());
         }
     }
 
@@ -278,10 +271,6 @@ public final class RiftHostVisuals {
         features++;
         drawSpark(matrix, consumer, midpoint, LINK_CORE, 0.72F * fade, 0.12F);
         drawSpark(matrix, consumer, sourceChest, LINK_CORE, 0.66F * fade, 0.10F);
-        features += 2;
-        if (VALIDATION_RECORDING) {
-            RiftHostRelayVisualValidation.recordGlobal(1, features, mc.level.getGameTime());
-        }
     }
 
     private static int drawRelayPulseGlyph(Matrix4f matrix, VertexConsumer consumer, Vec3 center,

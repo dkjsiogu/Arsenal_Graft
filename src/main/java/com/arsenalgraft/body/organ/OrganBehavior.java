@@ -1,19 +1,25 @@
 package com.arsenalgraft.body.organ;
 
-import javax.annotation.Nonnull;
+import net.minecraft.resources.ResourceLocation;
 
-/** One organ's runtime behavior, executed in a fixed phase of the body tick pipeline. */
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+
+/** 身体信号流水线中单个器官行为接口。 */
 public interface OrganBehavior {
 
     @Nonnull
     BodyTickPhase phase();
 
-    /** Ascending execution order inside the phase; ties keep registration order. */
     default int priority() {
         return 0;
     }
 
-    /** Contract gate — usually a listens/outputs match over the installed profiles. */
+    @Nullable
+    default ResourceLocation behaviorId() {
+        return null;
+    }
+
     boolean matches(@Nonnull BodyContext context);
 
     void tick(@Nonnull BodyContext context);

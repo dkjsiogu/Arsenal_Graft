@@ -1,12 +1,10 @@
 package com.arsenalgraft.body.organ;
 
-import com.arsenalgraft.body.BodyOrganRole;
-import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
-import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -32,6 +30,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * 矿石/黑曜石/基岩/容器拒钻;滑翔/坠落/游泳/鞘翅中不能钻(禁飞遁同开)。
  */
 public final class EarthVeinDrillSpineBehavior implements OrganBehavior {
+
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "earth_vein_drill_spine");
 
     private static final String SOURCE = "earth_vein_drill_spine";
     private static final double RESERVE_THRESHOLD = 4.0D;
@@ -67,15 +67,14 @@ public final class EarthVeinDrillSpineBehavior implements OrganBehavior {
 
     /** 契约门槛：完整签名唯一匹配地脉钻脊(mechanical/endgame/converter 听 stored_impact 输出 rejection)。
      *  宽松的"听蓄能+产排异"会命中六臂移植体,让装六臂的玩家疾跑撞墙直接遁地。 */
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile ->
-                profile.route() == BodyRoute.MECHANICAL
-                        && profile.stage() == BodyStage.ENDGAME
-                        && profile.role() == BodyOrganRole.CONVERTER
-                        && profile.listens().size() == 1
-                        && profile.listens().contains(BodySignal.STORED_IMPACT)
-                        && profile.outputs().size() == 1
-                        && profile.outputs().contains(BodySignal.REJECTION));
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     /** 节流判定:缺键=从未钻过,必须允许第一次。哨兵不能用 Long.MIN_VALUE ——

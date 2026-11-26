@@ -19,6 +19,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /** SENSE：试炼肾上腺把连续受击/高威胁积累成试炼节奏,节奏高时进入连战强化并抬高战斗姿态。 */
 public final class TrialAdrenalBehavior implements OrganBehavior {
 
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "trial_adrenal");
+
     private static final String SOURCE = "trial_adrenal";
     private static final ResourceLocation ADRENAL_MODIFIER_ID =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "trial_adrenal");
@@ -50,10 +52,14 @@ public final class TrialAdrenalBehavior implements OrganBehavior {
         return context.player() != null && matchesContract(context.profiles());
     }
 
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile ->
-                profile.listens().contains(BodySignal.INCOMING_ATTACK)
-                        && profile.listens().contains(BodySignal.THREAT_SCORE));
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

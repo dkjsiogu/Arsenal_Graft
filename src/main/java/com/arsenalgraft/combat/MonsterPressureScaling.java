@@ -55,13 +55,55 @@ public final class MonsterPressureScaling {
 
     @SubscribeEvent
     public static void onEntityJoin(EntityJoinLevelEvent event) {
-        if (!MonsterPressureTuning.enabled() || event.getEntity().level().isClientSide()) {
+        if (event.getEntity().level().isClientSide()) {
             return;
         }
         if (!(event.getEntity() instanceof Monster monster) || !(monster.level() instanceof ServerLevel level)) {
             return;
         }
+        if (!MonsterPressureTuning.enabled()) {
+            return;
+        }
+        if (com.arsenalgraft.config.ArsenalConfig.localAdaptivePressureScaling()) {
+            applyLocalAdaptivePressure(monster, level);
+            return;
+        }
         applyPressureAndElite(monster, level);
+    }
+
+    /** 局部自适应压力缩放：仅在活跃巨构交战区块及周边生效，绑定当前巨构阶数与参战玩家改造评分均值。 */
+    public static double localAdaptivePressure(int megastructureStage, double avgCombatantGraftScore) {
+        if (megastructureStage <= 0) return 0.0D;
+        double stageFactor = clamp01(megastructureStage / 6.0D);
+        double scoreFactor = clamp01(Math.max(0.0D, avgCombatantGraftScore) / 600.0D);
+        return clamp01(0.55D * stageFactor + 0.45D * scoreFactor);
+    }
+
+    static void applyLocalAdaptivePressure(@Nullable Monster monster, @Nullable ServerLevel level) {
+        if (monster == null || level == null
+                || monster.getTags().contains(com.arsenalgraft.rift.conquest.ConquestBattle.ENTITY_TAG)) {
+            return;
+        }
+        var local = com.arsenalgraft.rift.conquest.ConquestRuntime.activeCombatContext(level, monster.blockPosition());
+        if (local == null) {
+            return;
+        }
+        AttributeInstance health = monster.getAttribute(Attributes.MAX_HEALTH);
+        if (health == null || health.hasModifier(PRESSURE_HEALTH_ID)) {
+            return;
+        }
+        double p = localAdaptivePressure(local.stage(), local.avgGraftScore());
+        double g = growth(p);
+        applyTargetDelta(monster, Attributes.MAX_HEALTH, PRESSURE_HEALTH_ID,
+                MonsterPressureTuning.healthTarget(), g);
+        if (monster.getHealth() < monster.getMaxHealth()) {
+            monster.setHealth(monster.getMaxHealth());
+        }
+        applyTargetDelta(monster, Attributes.ARMOR, PRESSURE_ARMOR_ID,
+                MonsterPressureTuning.armorTarget(), g);
+        applyTargetDelta(monster, Attributes.ATTACK_DAMAGE, PRESSURE_DAMAGE_ID,
+                MonsterPressureTuning.damageTarget(), g);
+        MonsterRuleBuilds.attach(monster, MonsterRuleBuilds.buildForPressure(p));
     }
 
     /** 施加区域压力成长与精英/构筑掷签;已施加过的实体(重进世界/跨区块)直接跳过。 */

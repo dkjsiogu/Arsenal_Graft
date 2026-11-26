@@ -43,6 +43,8 @@ import java.util.concurrent.ConcurrentMap;
  */
 public final class SilentVeilBehavior implements OrganBehavior {
 
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "silent_veil");
+
     /** 每 tick 蓄能量(源 {@code silent_veil});扣掉 stored_impact 每 tick 0.25 的衰减后净 +0.30/tick。 */
     public static final double STILL_GAIN = 0.55D;
     /** 静默者自己蓄能的封顶;护甲规则另有 8 点的总量封顶兜底。 */
@@ -81,15 +83,14 @@ public final class SilentVeilBehavior implements OrganBehavior {
     }
 
     /** 契约门控:同一个已装器官同时监听 incoming_attack / incoming_projectile 并输出 stored_impact。 */
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        for (ModificationBodyProfile profile : profiles) {
-            if (profile.listens().contains(BodySignal.INCOMING_ATTACK)
-                    && profile.listens().contains(BodySignal.INCOMING_PROJECTILE)
-                    && profile.outputs().contains(BodySignal.STORED_IMPACT)) {
-                return true;
-            }
-        }
-        return false;
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

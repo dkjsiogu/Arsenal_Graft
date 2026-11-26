@@ -55,13 +55,30 @@ class LanguageCoverageTest {
         assertOwnershipScreenKeepsCopyInLanguageFiles();
     }
 
-    /** 产权界面是英文端必须能读的玩家面：字符串字面量不得写死中文，文案只能走语言键。 */
     private static void assertOwnershipScreenKeepsCopyInLanguageFiles() throws IOException {
-        Path screen = ROOT.resolve("src/main/java/com/arsenalgraft/client/gui/ConquestOwnershipScreen.java");
-        Matcher literals = STRING_LITERAL.matcher(Files.readString(screen, StandardCharsets.UTF_8));
-        while (literals.find()) {
-            assertFalse(HAN.matcher(literals.group()).find(),
-                    "产权界面的玩家文案写死了中文（英文端会直接看到），请收进 zh_cn.json + en_us.json：" + literals.group());
+        String[] guardedScreens = {
+                "src/main/java/com/arsenalgraft/client/gui/ConquestOwnershipScreen.java",
+                "src/main/java/com/arsenalgraft/client/gui/ConquestBuildScreen.java",
+                "src/main/java/com/arsenalgraft/client/gui/ConquestSacrificeScreen.java",
+                "src/main/java/com/arsenalgraft/client/gui/ConquestStorageScreen.java",
+                "src/main/java/com/arsenalgraft/client/gui/EquipmentGraftScreen.java",
+                "src/main/java/com/arsenalgraft/client/gui/ModificationOrderScreen.java",
+                "src/main/java/com/arsenalgraft/client/gui/panel/RiftPanel.java",
+                "src/main/java/com/arsenalgraft/client/gui/panel/WorkshopPanel.java",
+                "src/main/java/com/arsenalgraft/client/gui/panel/ModificationDetailCard.java",
+                "src/main/java/com/arsenalgraft/client/rift/ConquestVisuals.java"
+        };
+        for (String relative : guardedScreens) {
+            Path screen = ROOT.resolve(relative);
+            for (String line : Files.readAllLines(screen, StandardCharsets.UTF_8)) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("/*")) continue;
+                Matcher literals = STRING_LITERAL.matcher(line);
+                while (literals.find()) {
+                    assertFalse(HAN.matcher(literals.group()).find(),
+                            relative + " 存在硬编码中文，请收进 zh_cn.json + en_us.json：" + literals.group());
+                }
+            }
         }
     }
 

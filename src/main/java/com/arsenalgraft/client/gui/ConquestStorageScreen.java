@@ -4,7 +4,6 @@ import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.network.ConquestActionPacket;
 import com.arsenalgraft.network.ConquestActionPacket.Action;
-import com.arsenalgraft.rift.conquest.ConquestCatalog;
 import com.arsenalgraft.rift.conquest.ConquestCrafting;
 import com.arsenalgraft.rift.conquest.ConquestDelivery;
 import net.minecraft.client.gui.GuiGraphics;
@@ -16,13 +15,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-/** 64 位资源仓库和批量加工，特殊交付仍扣同一份来源额度。 */
+/** 64 位资源仓库与批量加工界面。 */
 public final class ConquestStorageScreen extends ArsenalBaseScreen {
     private enum Page { STOCK, SOURCES, CRAFT }
     private static final long[] AMOUNTS = {1, 64, 4096, 65536, 1048576};
@@ -35,7 +33,7 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
     private ArsenalButton primary, secondary, mode;
 
     public ConquestStorageScreen(Screen parent) {
-        super(Component.literal("维度资源仓库"));
+        super(Component.translatable("gui.arsenalgraft.storage.title"));
         this.parent = parent;
     }
 
@@ -45,23 +43,30 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
         listW = panelW / 2;
-        String[] labels = {"我的库存", "维度目录", "批量加工"};
+        String[] keys = {
+                "gui.arsenalgraft.storage.tab_stock",
+                "gui.arsenalgraft.storage.tab_sources",
+                "gui.arsenalgraft.storage.tab_craft"
+        };
         for (int i = 0; i < 3; i++) {
             Page next = Page.values()[i];
-            addRenderableWidget(ArsenalButton.of(left + 8 + i * 72, top + 22, 68, 18, Component.literal(labels[i]), b -> {
+            addRenderableWidget(ArsenalButton.of(left + 8 + i * 72, top + 22, 68, 18, Component.translatable(keys[i]), b -> {
                 page = next; selected = null; scroll = 0; variant = 0;
             }));
         }
-        search = addRenderableWidget(new EditBox(font, left + 8, top + 44, listW - 12, 18, Component.literal("搜索资源")));
-        search.setHint(Component.literal("输入名称或 ID"));
+        search = addRenderableWidget(new EditBox(font, left + 8, top + 44, listW - 12, 18,
+                Component.translatable("gui.arsenalgraft.storage.search")));
+        search.setHint(Component.translatable("gui.arsenalgraft.storage.search_hint"));
         int right = left + listW + 6;
         int rw = panelW - listW - 14;
         primary = addRenderableWidget(ArsenalButton.of(right, top + panelH - 70, rw, 18, Component.empty(), b -> primary()));
         secondary = addRenderableWidget(ArsenalButton.of(right, top + panelH - 48, rw, 18, Component.empty(), b -> secondary()));
         mode = addRenderableWidget(ArsenalButton.of(right, top + panelH - 92, rw, 18, Component.empty(), b -> changeMode()));
-        addRenderableWidget(ArsenalButton.of(left + 8, top + panelH - 24, 98, 18, Component.literal("存入普通材料"),
+        addRenderableWidget(ArsenalButton.of(left + 8, top + panelH - 24, 98, 18,
+                Component.translatable("gui.arsenalgraft.storage.deposit_common"),
                 b -> send(Action.DEPOSIT, null, 0, 0)));
-        addRenderableWidget(ArsenalButton.of(left + 112, top + panelH - 24, 88, 18, Component.literal("返回镇守"), b -> onClose()));
+        addRenderableWidget(ArsenalButton.of(left + 112, top + panelH - 24, 88, 18,
+                Component.translatable("gui.arsenalgraft.storage.back"), b -> onClose()));
         PacketDistributor.sendToServer(ConquestActionPacket.of(Action.SYNC));
     }
 
@@ -80,32 +85,45 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
             ResourceLocation id = rows.get(i + scroll);
             int cy = top + 68 + i * 18;
             if (id.equals(selected)) g.fill(left + 7, cy, left + listW - 3, cy + 17, 0x603A6267);
-            String suffix = page == Page.STOCK ? " · " + number(ClientConquestState.count(id)) : "";
+            String suffix = page == Page.STOCK ? " - " + number(ClientConquestState.count(id)) : "";
             ResourceLocation display = page == Page.CRAFT ? ConquestCrafting.recipe(id).output() : id;
             g.drawString(font, font.plainSubstrByWidth(name(display) + suffix, listW - 18), left + 10, cy + 4, ArsenalScreenStyle.TEXT, false);
         }
         int dx = left + listW + 6, rw = panelW - listW - 14;
         if (selected != null) {
             ResourceLocation display = page == Page.CRAFT ? ConquestCrafting.recipe(selected).output() : selected;
-            int cy = wrapped(g, name(display), dx, top + 47, rw, ArsenalScreenStyle.ACCENT);
+            int cy = wrapped(g, Component.literal(name(display)), dx, top + 47, rw, ArsenalScreenStyle.ACCENT);
             if (page == Page.CRAFT) {
                 var recipe = ConquestCrafting.recipe(selected);
-                cy = wrapped(g, "每批产出 " + recipe.count() + "；原料：", dx, cy + 3, rw, ArsenalScreenStyle.TEXT_DIM);
+                cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.craft_output", recipe.count()), dx, cy + 3, rw, ArsenalScreenStyle.TEXT_DIM);
                 for (var ingredient : recipe.ingredients()) {
                     if (cy > top + panelH - 112) break;
-                    cy = wrapped(g, name(ingredient.options().getFirst()) + " ×" + ingredient.count()
-                            + (ingredient.options().size() > 1 ? "（可替换）" : ""), dx, cy, rw, ArsenalScreenStyle.TEXT_DIM);
+                    Component row = ingredient.options().size() > 1
+                            ? Component.translatable("gui.arsenalgraft.storage.craft_ingredient_alt", name(ingredient.options().getFirst()), ingredient.count())
+                            : Component.translatable("gui.arsenalgraft.storage.craft_ingredient", name(ingredient.options().getFirst()), ingredient.count());
+                    cy = wrapped(g, row, dx, cy, rw, ArsenalScreenStyle.TEXT_DIM);
                 }
             } else {
-                cy = wrapped(g, "可用额度 " + number(ClientConquestState.count(selected)), dx, cy + 3, rw, ArsenalScreenStyle.TEXT);
+                cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.available_quota", number(ClientConquestState.count(selected))),
+                        dx, cy + 3, rw, ArsenalScreenStyle.TEXT);
                 var source = ClientConquestState.sources().stream().filter(row -> row.resource().equals(selected)).findFirst().orElse(null);
-                if (source != null) cy = wrapped(g, "S" + source.stage() + " 开放 · " + switch (source.category()) {
-                    case LIVING, BOSS -> "活体与本物种掉落互斥"; case SPECIAL -> "空对象，不附赠内容";
-                    case FLUID -> "桶当量，容器需自备"; default -> "持续供给，余数保留";
-                }, dx, cy + 3, rw, ArsenalScreenStyle.TEXT_DIM);
-                if (special("block/") || special("living/")) wrapped(g, "面向六格内的目标位置后放置／释放。", dx, cy + 3, rw, ArsenalScreenStyle.TEXT_DIM);
+                if (source != null) {
+                    String catKey = switch (source.category()) {
+                        case LIVING, BOSS -> "gui.arsenalgraft.storage.cat_living";
+                        case SPECIAL -> "gui.arsenalgraft.storage.cat_special";
+                        case FLUID -> "gui.arsenalgraft.storage.cat_fluid";
+                        default -> "gui.arsenalgraft.storage.cat_default";
+                    };
+                    cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.source_stage",
+                            source.stage(), Component.translatable(catKey)), dx, cy + 3, rw, ArsenalScreenStyle.TEXT_DIM);
+                }
+                if (special("block/") || special("living/")) {
+                    wrapped(g, Component.translatable("gui.arsenalgraft.storage.place_hint"), dx, cy + 3, rw, ArsenalScreenStyle.TEXT_DIM);
+                }
             }
-        } else wrapped(g, "暂无条目。完成首场镇守，或存入背包里的普通材料。", dx, top + 48, rw, ArsenalScreenStyle.TEXT_DIM);
+        } else {
+            wrapped(g, Component.translatable("gui.arsenalgraft.storage.empty"), dx, top + 48, rw, ArsenalScreenStyle.TEXT_DIM);
+        }
         updateButtons();
         super.render(g, mouseX, mouseY, partialTick);
     }
@@ -126,26 +144,41 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
 
     private void updateButtons() {
         primary.active = secondary.active = mode.active = selected != null;
-        String action = "领取 ×" + number(AMOUNTS[quantity]);
-        String second = "存入该材料";
-        String choice = "数量：" + number(AMOUNTS[quantity]);
-        if (page == Page.CRAFT) { action = "加工 " + number(AMOUNTS[quantity]) + " 批"; second = "查看下一配方"; }
-        else if (special("fluid/")) { action = "装入自备容器"; second = "放置一份流体"; }
-        else if (special("block/")) { action = "放置自然对象"; second = "刷新库存"; }
-        else if (special("living/")) { action = "释放一只活体"; second = "刷新库存"; choice = liveMode() ? "供给：活体（切换）" : "供给：掉落（切换）"; }
-        else if (special("enchanted/") || special("potion/")) {
-            action = "领取选定成品"; second = "下一个合法结果";
+        Component action = Component.translatable("gui.arsenalgraft.storage.btn_withdraw", number(AMOUNTS[quantity]));
+        Component second = Component.translatable("gui.arsenalgraft.storage.btn_deposit_item");
+        Component choice = Component.translatable("gui.arsenalgraft.storage.btn_quantity", number(AMOUNTS[quantity]));
+        if (page == Page.CRAFT) {
+            action = Component.translatable("gui.arsenalgraft.storage.btn_craft", number(AMOUNTS[quantity]));
+            second = Component.translatable("gui.arsenalgraft.storage.btn_next_recipe");
+        } else if (special("fluid/")) {
+            action = Component.translatable("gui.arsenalgraft.storage.btn_fill_container");
+            second = Component.translatable("gui.arsenalgraft.storage.btn_place_fluid");
+        } else if (special("block/")) {
+            action = Component.translatable("gui.arsenalgraft.storage.btn_place_block");
+            second = Component.translatable("gui.arsenalgraft.storage.btn_refresh");
+        } else if (special("living/")) {
+            action = Component.translatable("gui.arsenalgraft.storage.btn_release_living");
+            second = Component.translatable("gui.arsenalgraft.storage.btn_refresh");
+            choice = Component.translatable(liveMode()
+                    ? "gui.arsenalgraft.storage.btn_living_mode_live"
+                    : "gui.arsenalgraft.storage.btn_living_mode_drop");
+        } else if (special("enchanted/") || special("potion/")) {
+            action = Component.translatable("gui.arsenalgraft.storage.btn_claim_variant");
+            second = Component.translatable("gui.arsenalgraft.storage.btn_next_variant");
             var source = ResourceLocation.tryParse(ClientConquestState.snapshot().getString("DimensionSource"));
             var options = ConquestDelivery.variants(selected, source == null ? dimension() : source, minecraft.level.registryAccess());
             if (!options.isEmpty()) {
                 variant = Math.floorMod(variant, options.size());
-                choice = font.plainSubstrByWidth(Component.translatable((special("enchanted/") ? "enchantment.minecraft." : "item.minecraft.potion.effect.")
-                        + options.get(variant).getPath()).getString(), mode.getWidth() - 8);
-            } else { choice = "此维度没有该成品来源"; primary.active = false; }
+                choice = Component.literal(font.plainSubstrByWidth(Component.translatable((special("enchanted/") ? "enchantment.minecraft." : "item.minecraft.potion.effect.")
+                        + options.get(variant).getPath()).getString(), mode.getWidth() - 8));
+            } else {
+                choice = Component.translatable("gui.arsenalgraft.storage.no_variant_source");
+                primary.active = false;
+            }
         }
-        primary.setMessage(Component.literal(action));
-        secondary.setMessage(Component.literal(second));
-        mode.setMessage(Component.literal(choice));
+        primary.setMessage(action);
+        secondary.setMessage(second);
+        mode.setMessage(choice);
     }
 
     private void primary() {
@@ -178,8 +211,8 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
 
     private boolean special(String prefix) { return selected != null && selected.getNamespace().equals("arsenalgraft") && selected.getPath().startsWith(prefix); }
     private ResourceLocation dimension() { return minecraft.level.dimension().location(); }
-    private int wrapped(GuiGraphics g, String text, int x, int y, int width, int color) {
-        for (var row : font.split(Component.literal(text), width)) { g.drawString(font, row, x, y, color, false); y += 10; }
+    private int wrapped(GuiGraphics g, Component text, int x, int y, int width, int color) {
+        for (var row : font.split(text, width)) { g.drawString(font, row, x, y, color, false); y += 10; }
         return y;
     }
 
@@ -187,10 +220,26 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         String path = id.getPath();
         if (id.getNamespace().equals("arsenalgraft") && path.contains("/")) {
             String name = path.substring(path.indexOf('/') + 1);
-            if (path.startsWith("living/")) return BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.withDefaultNamespace(name)).getDescription().getString() + "（活体）";
-            if (path.startsWith("block/")) return BuiltInRegistries.BLOCK.get(ResourceLocation.withDefaultNamespace(name)).getName().getString();
-            if (path.startsWith("enchanted/")) return "附魔·" + BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(name)).getDescription().getString();
-            if (path.startsWith("fluid/")) return switch (name) { case "water" -> "水"; case "lava" -> "熔岩"; case "milk" -> "牛奶"; case "honey" -> "蜂蜜"; default -> name; };
+            if (path.startsWith("living/")) {
+                return Component.translatable("gui.arsenalgraft.storage.name_living",
+                        BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.withDefaultNamespace(name)).getDescription()).getString();
+            }
+            if (path.startsWith("block/")) {
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.withDefaultNamespace(name)).getName().getString();
+            }
+            if (path.startsWith("enchanted/")) {
+                return Component.translatable("gui.arsenalgraft.storage.name_enchanted",
+                        BuiltInRegistries.ITEM.get(ResourceLocation.withDefaultNamespace(name)).getDescription()).getString();
+            }
+            if (path.startsWith("fluid/")) {
+                return switch (name) {
+                    case "water" -> Component.translatable("gui.arsenalgraft.storage.fluid_water").getString();
+                    case "lava" -> Component.translatable("gui.arsenalgraft.storage.fluid_lava").getString();
+                    case "milk" -> Component.translatable("gui.arsenalgraft.storage.fluid_milk").getString();
+                    case "honey" -> Component.translatable("gui.arsenalgraft.storage.fluid_honey").getString();
+                    default -> name;
+                };
+            }
         }
         return BuiltInRegistries.ITEM.containsKey(id) ? BuiltInRegistries.ITEM.get(id).getDescription().getString() : id.getPath();
     }

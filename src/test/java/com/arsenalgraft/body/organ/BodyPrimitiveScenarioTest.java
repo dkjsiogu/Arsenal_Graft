@@ -84,21 +84,21 @@ class BodyPrimitiveScenarioTest {
 
     @Test
     void owlEyeContractGateRequiresTheOwlEyeUniquePair() {
-        // 夜枭眼:恰一个监听(vibration_map)+ 恰一个输出(threat_score)。
         ModificationBodyProfile owlEye = owlProfile(
+                List.of(BodySignal.VIBRATION_MAP), List.of(BodySignal.THREAT_SCORE))
+                .withBehavior(OwlEyeBehavior.BEHAVIOR_ID);
+        ModificationBodyProfile sameSignalsNoId = owlProfile(
                 List.of(BodySignal.VIBRATION_MAP), List.of(BodySignal.THREAT_SCORE));
-        // 骨听诊器:输出威胁但监听的是来袭/姿态,不是 vibration_map —— 不应满足。
         ModificationBodyProfile stethoscope = owlProfile(
                 List.of(BodySignal.INCOMING_ATTACK), List.of(BodySignal.THREAT_SCORE));
-        // 变量神经栈:监听 vibration_map 但输出的是诊断/治理信号 —— 不应满足。
         ModificationBodyProfile neuralStack = owlProfile(
                 List.of(BodySignal.VIBRATION_MAP), List.of(BodySignal.DIAGNOSTIC_TRACE));
-        // 大契约顺带包含这对信号(数量守卫):监听不只一项 —— 不应满足。
         ModificationBodyProfile crowded = owlProfile(
                 List.of(BodySignal.VIBRATION_MAP, BodySignal.COMBAT_STANCE),
                 List.of(BodySignal.THREAT_SCORE));
 
-        assertTrue(OwlEyeBehavior.matchesContract(List.of(owlEye)), "owl_eye 唯一满足门槛");
+        assertTrue(OwlEyeBehavior.matchesContract(List.of(owlEye)), "owl_eye 显式行为标识应命中");
+        assertFalse(OwlEyeBehavior.matchesContract(List.of(sameSignalsNoId)), "无显式标识不应按信号误命中");
         assertFalse(OwlEyeBehavior.matchesContract(List.of(stethoscope)));
         assertFalse(OwlEyeBehavior.matchesContract(List.of(neuralStack)));
         assertFalse(OwlEyeBehavior.matchesContract(List.of(crowded)));
@@ -375,17 +375,20 @@ class BodyPrimitiveScenarioTest {
     void silentVeilContractGateRequiresVeilProfile() {
         ModificationBodyProfile veil = veilProfile(
                 List.of(BodySignal.INCOMING_ATTACK, BodySignal.INCOMING_PROJECTILE),
+                List.of(BodySignal.STORED_IMPACT))
+                .withBehavior(SilentVeilBehavior.BEHAVIOR_ID);
+        ModificationBodyProfile sameSignalsNoId = veilProfile(
+                List.of(BodySignal.INCOMING_ATTACK, BodySignal.INCOMING_PROJECTILE),
                 List.of(BodySignal.STORED_IMPACT));
-        // 听威胁但不出蓄能(壁垒核心型)。
         ModificationBodyProfile noReservoir = veilProfile(
                 List.of(BodySignal.INCOMING_ATTACK, BodySignal.INCOMING_PROJECTILE),
                 List.of());
-        // 出蓄能但听的契约不同(动能蓄压器:只听 impact_absorbed)。
         ModificationBodyProfile otherReservoir = veilProfile(
                 List.of(BodySignal.IMPACT_ABSORBED),
                 List.of(BodySignal.STORED_IMPACT));
 
         assertTrue(SilentVeilBehavior.matchesContract(List.of(veil)));
+        assertFalse(SilentVeilBehavior.matchesContract(List.of(sameSignalsNoId)));
         assertFalse(SilentVeilBehavior.matchesContract(List.of(noReservoir)));
         assertFalse(SilentVeilBehavior.matchesContract(List.of(otherReservoir)));
         assertFalse(SilentVeilBehavior.matchesContract(List.of()));
@@ -757,30 +760,36 @@ class BodyPrimitiveScenarioTest {
     @Test
     void assimilatedMyelinContractOnlyMatchesItsOwnUniqueSignature() {
         ModificationBodyProfile myelin = profile(BodyRoute.HYBRID, BodyStage.LATE,
+                BodyOrganRole.SUPPORT, List.of(BodySignal.COMBAT_STANCE), List.of())
+                .withBehavior(AssimilatedMyelinBehavior.BEHAVIOR_ID);
+        ModificationBodyProfile sameShapeNoId = profile(BodyRoute.HYBRID, BodyStage.LATE,
                 BodyOrganRole.SUPPORT, List.of(BodySignal.COMBAT_STANCE), List.of());
-        // 铜灯记忆肺:也听 combat_stance 且带结构负载 —— 旧门槛会误命中。
         ModificationBodyProfile copperLamp = copperLampProfile();
-        // 铁线框架:mechanical/mid/support 听 combat_stance —— 旧门槛会误命中。
         ModificationBodyProfile ironwire = profile(BodyRoute.MECHANICAL, BodyStage.MID,
                 BodyOrganRole.SUPPORT, List.of(BodySignal.INCOMING_ATTACK, BodySignal.COMBAT_STANCE), List.of());
 
         assertTrue(AssimilatedMyelinBehavior.matchesContract(List.of(myelin)));
+        assertFalse(AssimilatedMyelinBehavior.matchesContract(List.of(sameShapeNoId)));
         assertFalse(AssimilatedMyelinBehavior.matchesContract(List.of(copperLamp)));
         assertFalse(AssimilatedMyelinBehavior.matchesContract(List.of(ironwire)));
         assertFalse(AssimilatedMyelinBehavior.matchesContract(List.of()));
+        assertFalse(ImmuneMemoryGovernorBehavior.matchesContract(List.of(copperLamp)));
+        assertTrue(ImmuneMemoryGovernorBehavior.matchesContract(
+                List.of(copperLamp.withBehavior(ImmuneMemoryGovernorBehavior.BEHAVIOR_ID))));
     }
 
     @Test
     void momentumBurnGlandContractOnlyMatchesItsOwnUniqueSignature() {
         ModificationBodyProfile burn = profile(BodyRoute.MECHANICAL, BodyStage.MID,
+                BodyOrganRole.CONVERTER, List.of(BodySignal.STORED_IMPACT), List.of(BodySignal.HEAT))
+                .withBehavior(MomentumBurnGlandBehavior.BEHAVIOR_ID);
+        ModificationBodyProfile sameShapeNoId = profile(BodyRoute.MECHANICAL, BodyStage.MID,
                 BodyOrganRole.CONVERTER, List.of(BodySignal.STORED_IMPACT), List.of(BodySignal.HEAT));
-        // 机械臂:mechanical/mid/actuator 也听 stored_impact 且输出 heat —— 旧门槛会误命中。
         ModificationBodyProfile arm = profile(BodyRoute.MECHANICAL, BodyStage.MID,
                 BodyOrganRole.ACTUATOR,
                 List.of(BodySignal.TARGET_LOCK, BodySignal.ATTACK_REQUEST,
                         BodySignal.GRIP_STATE, BodySignal.STORED_IMPACT),
                 List.of(BodySignal.FREE_LIMB, BodySignal.SECONDARY_ATTACK, BodySignal.HEAT));
-        // 六臂:heterograft/late/actuator —— 旧门槛会误命中。
         ModificationBodyProfile six = profile(BodyRoute.HETEROGRAFT, BodyStage.LATE,
                 BodyOrganRole.ACTUATOR,
                 List.of(BodySignal.ATTACK_REQUEST, BodySignal.GRIP_STATE, BodySignal.STORED_IMPACT),
@@ -788,6 +797,7 @@ class BodyPrimitiveScenarioTest {
                         BodySignal.REJECTION));
 
         assertTrue(MomentumBurnGlandBehavior.matchesContract(List.of(burn)));
+        assertFalse(MomentumBurnGlandBehavior.matchesContract(List.of(sameShapeNoId)));
         assertFalse(MomentumBurnGlandBehavior.matchesContract(List.of(arm)));
         assertFalse(MomentumBurnGlandBehavior.matchesContract(List.of(six)));
         assertFalse(MomentumBurnGlandBehavior.matchesContract(List.of()));
@@ -796,8 +806,10 @@ class BodyPrimitiveScenarioTest {
     @Test
     void earthVeinDrillSpineContractGateAndThrottleSentinels() {
         ModificationBodyProfile drill = profile(BodyRoute.MECHANICAL, BodyStage.ENDGAME,
+                BodyOrganRole.CONVERTER, List.of(BodySignal.STORED_IMPACT), List.of(BodySignal.REJECTION))
+                .withBehavior(EarthVeinDrillSpineBehavior.BEHAVIOR_ID);
+        ModificationBodyProfile sameShapeNoId = profile(BodyRoute.MECHANICAL, BodyStage.ENDGAME,
                 BodyOrganRole.CONVERTER, List.of(BodySignal.STORED_IMPACT), List.of(BodySignal.REJECTION));
-        // 六臂移植体:也听 stored_impact 且输出 rejection —— 旧门槛会误命中。
         ModificationBodyProfile six = profile(BodyRoute.HETEROGRAFT, BodyStage.LATE,
                 BodyOrganRole.ACTUATOR,
                 List.of(BodySignal.ATTACK_REQUEST, BodySignal.GRIP_STATE, BodySignal.STORED_IMPACT),
@@ -805,6 +817,7 @@ class BodyPrimitiveScenarioTest {
                         BodySignal.REJECTION));
 
         assertTrue(EarthVeinDrillSpineBehavior.matchesContract(List.of(drill)));
+        assertFalse(EarthVeinDrillSpineBehavior.matchesContract(List.of(sameShapeNoId)));
         assertFalse(EarthVeinDrillSpineBehavior.matchesContract(List.of(six)));
         assertFalse(EarthVeinDrillSpineBehavior.matchesContract(List.of()));
 

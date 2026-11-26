@@ -1,11 +1,8 @@
 package com.arsenalgraft.body.organ;
 
-import com.arsenalgraft.body.BodyOrganRole;
-import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
-import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,6 +15,8 @@ import java.util.Collection;
 
 /** SENSE：恐惧回声借危险记忆变强,处于危险区时撑起护甲并把战斗姿态压向保守。 */
 public final class FearEchoBehavior implements OrganBehavior {
+
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "fear_echo");
 
     private static final String SOURCE = "fear_echo";
     private static final ResourceLocation ECHO_MODIFIER_ID =
@@ -47,16 +46,14 @@ public final class FearEchoBehavior implements OrganBehavior {
     }
 
     /** 契约门槛：已装恐惧回声本身(完整签名唯一,输出 combat_stance),共享 danger_memory 门槛会让磁石脐误激活。 */
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile ->
-                profile.route() == BodyRoute.SURVIVAL
-                        && profile.role() == BodyOrganRole.CONVERTER
-                        && profile.stage() == BodyStage.MID
-                        && profile.listens().size() == 2
-                        && profile.listens().contains(BodySignal.DANGER_MEMORY)
-                        && profile.listens().contains(BodySignal.ENVIRONMENT_ANCHOR)
-                        && profile.outputs().size() == 1
-                        && profile.outputs().contains(BodySignal.COMBAT_STANCE));
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

@@ -51,6 +51,7 @@ public class WorkshopPanel extends ArsenalPanel {
     private Button manufactureBtn;
     private Button upgradeBtn;
     private Button instanceBtn;
+    private Button podBtn;
 
     public WorkshopPanel(ArsenalTerminalScreen screen) {
         super(screen);
@@ -73,14 +74,16 @@ public class WorkshopPanel extends ArsenalPanel {
         assimilateBtn = screen.addWidget(ArsenalButton.of(rightX + (btnW + 4) * 3, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.assimilate"), b -> assimilateSelected(),
                 ArsenalScreenStyle.DANGER));
-        manufactureBtn = screen.addWidget(ArsenalButton.of(x, screen.footerY(), 68, 18,
-                Component.literal("制造新件"), b -> review(false)));
-        upgradeBtn = screen.addWidget(ArsenalButton.of(x + 72, screen.footerY(), 64, 18,
-                Component.literal("升级此件"), b -> review(true)));
-        instanceBtn = screen.addWidget(ArsenalButton.of(x + 140, screen.footerY(), 68, 18,
-                Component.literal("切换已有件"), b -> cycleInstance()));
-        screen.addWidget(ArsenalButton.of(x + 212, screen.footerY(), 76, 18,
-                Component.literal("装备改造"), b -> PacketDistributor.sendToServer(new com.arsenalgraft.network.OpenEquipmentGraftPacket())));
+        manufactureBtn = screen.addWidget(ArsenalButton.of(x, screen.footerY(), 64, 18,
+                Component.translatable("gui.arsenalgraft.workshop.manufacture"), b -> review(false)));
+        upgradeBtn = screen.addWidget(ArsenalButton.of(x + 68, screen.footerY(), 60, 18,
+                Component.translatable("gui.arsenalgraft.workshop.upgrade"), b -> review(true)));
+        instanceBtn = screen.addWidget(ArsenalButton.of(x + 132, screen.footerY(), 64, 18,
+                Component.translatable("gui.arsenalgraft.workshop.switch_instance"), b -> cycleInstance()));
+        screen.addWidget(ArsenalButton.of(x + 200, screen.footerY(), 68, 18,
+                Component.translatable("gui.arsenalgraft.workshop.equipment_graft"), b -> PacketDistributor.sendToServer(new com.arsenalgraft.network.OpenEquipmentGraftPacket())));
+        podBtn = screen.addWidget(ArsenalButton.of(x + 272, screen.footerY(), 68, 18,
+                Component.translatable("gui.arsenalgraft.workshop.craft_pod"), b -> craftPodSelected()));
         updateButtons();
     }
 
@@ -154,7 +157,9 @@ public class WorkshopPanel extends ArsenalPanel {
         installBtn.active = hasOwned && !hasInstalled || canInstall || (hasInstalled && ModificationComponentMenu.hasConfigurableComponent(installed));
         installBtn.setMessage(hasInstalled && ModificationComponentMenu.hasConfigurableComponent(installed)
                 ? Component.translatable("gui.arsenalgraft.configure")
-                : Component.literal(hasOwned && !hasInstalled ? "免费装备" : "制造"));
+                : Component.translatable(hasOwned && !hasInstalled
+                ? "gui.arsenalgraft.workshop.equip_free"
+                : "gui.arsenalgraft.workshop.craft"));
         toggleBtn.visible = hasInstalled;
         toggleBtn.active = hasInstalled && !installed.isAssimilated();
         assimilateBtn.visible = hasInstalled;
@@ -167,6 +172,7 @@ public class WorkshopPanel extends ArsenalPanel {
         uninstallBtn.visible = hasInstalled;
         uninstallBtn.active = hasInstalled;
         manufactureBtn.active = hasTemplate;
+        if (podBtn != null) podBtn.active = hasTemplate && template.hasRequiredMods();
         upgradeBtn.active = hasOwned && com.arsenalgraft.client.rift.ClientConquestState.snapshot()
                 .getCompound("UpgradeOffers").getCompound(installed.getId()).getBoolean("Available");
         instanceBtn.active = hasTemplate && ownedInstances(template.id()).size() > 1;
@@ -210,6 +216,13 @@ public class WorkshopPanel extends ArsenalPanel {
         InstalledModification installed = selectedInstalled();
         if (installed != null) {
             PacketDistributor.sendToServer(ModificationActionPacket.assimilate(installed.getId()));
+        }
+    }
+
+    private void craftPodSelected() {
+        TemplateSummary template = selectedTemplate();
+        if (template != null) {
+            PacketDistributor.sendToServer(ModificationActionPacket.craftPod(template.id()));
         }
     }
 

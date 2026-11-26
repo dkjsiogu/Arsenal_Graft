@@ -37,9 +37,6 @@ public final class RiftExtractionEffectRenderer {
             new BlockPos(4, 1, 20)
     };
     private static final int SHADOW = 0xFF1B1712;
-    /** 验收录制开关(与 autoshot 同源):生产路径短路 recordGlobal,消除每帧 Frame 分配。 */
-    private static final boolean VALIDATION_RECORDING =
-            RiftVisualValidationSwitch.recordingEnabled();
 
     private static BlockPos cachedAltar;
 
@@ -84,48 +81,22 @@ public final class RiftExtractionEffectRenderer {
         if (interrupted) {
             renderInterruptedCollapse(matrix, consumer, altar, altarCore, ticks,
                     visual.dimensionDepletion(), visual.altarIntegrity());
-            recordCoverage(RiftVisualCoverageValidation.Layer.EXTRACTION_INTERRUPTED, visual,
-                    NEAR_OFFSETS.length + MEDIUM_OFFSETS.length, mc.level.getGameTime());
         } else if (visual.phase() == RiftRitualPhase.RETURNING) {
             renderReturningRepair(matrix, consumer, altar, altarCore, color, visual.dimensionDepletion(), ticks);
-            recordCoverage(RiftVisualCoverageValidation.Layer.EXTRACTION_RETURNING, visual,
-                    NEAR_OFFSETS.length + MEDIUM_OFFSETS.length, mc.level.getGameTime());
         } else {
-            NearExtractionCoverage nearCoverage = renderNearExtraction(matrix, consumer, mc.level, altar,
+            renderNearExtraction(matrix, consumer, mc.level, altar,
                     altarCore, color, visual.extractionRate(), visual.phaseTicks(), ticks);
             renderMediumField(matrix, consumer, altar, color, visual.extractionRate(), ticks);
-            if (VALIDATION_RECORDING) {
-                RiftExtractionStageVisualValidation.recordGlobal(visual.route().visualSide(), visual.phase(),
-                        nearCoverage.marked(), nearCoverage.stripping(), nearCoverage.depleted(),
-                        nearCoverage.flowFeatures(), mc.level.getGameTime());
-            }
-            recordCoverage(RiftVisualCoverageValidation.Layer.EXTRACTION_NEAR, visual,
-                    NEAR_OFFSETS.length, mc.level.getGameTime());
-            recordCoverage(RiftVisualCoverageValidation.Layer.EXTRACTION_MEDIUM, visual,
-                    MEDIUM_OFFSETS.length, mc.level.getGameTime());
             if (visual.maintenanceTicks() > 0) {
-                int reconnectFeatures = renderMaintenanceReconnect(matrix, consumer, altar, altarCore, visual, ticks);
-                recordCoverage(RiftVisualCoverageValidation.Layer.MAINTENANCE_RECONNECT, visual,
-                        reconnectFeatures, mc.level.getGameTime());
+                renderMaintenanceReconnect(matrix, consumer, altar, altarCore, visual, ticks);
             }
             if (visual.dimensionDepletion() >= 0.82F) {
                 renderDepletedField(matrix, consumer, altar, visual.primaryColor(), visual.dimensionDepletion(), ticks);
-                recordCoverage(RiftVisualCoverageValidation.Layer.EXTRACTION_DEPLETED, visual,
-                        MEDIUM_OFFSETS.length, mc.level.getGameTime());
             }
         }
 
         poseStack.popPose();
         buffer.endBatch(RenderType.lightning());
-    }
-
-    private static void recordCoverage(RiftVisualCoverageValidation.Layer layer, RiftRitualVisualState visual,
-                                       int features, long gameTime) {
-        if (!VALIDATION_RECORDING) {
-            return;
-        }
-        RiftVisualCoverageValidation.recordGlobal(layer, visual.route().visualSide(),
-                visual.phase(), features, gameTime);
     }
 
     private static BlockPos findAltar(ClientLevel level, BlockPos center) {

@@ -18,7 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** 购买前展示整单大额报价，升级不会悄悄沿用制造价。 */
+/** 购买前展示整单大额报价的改造订单界面。 */
 public final class ModificationOrderScreen extends ArsenalBaseScreen {
     private final Screen parent;
     private final TemplateSummary template;
@@ -27,7 +27,9 @@ public final class ModificationOrderScreen extends ArsenalBaseScreen {
     private int left, top, panelH, scroll;
 
     public ModificationOrderScreen(Screen parent, TemplateSummary template, String instance) {
-        super(Component.literal(instance == null ? "制造新件" : "升级此件"));
+        super(Component.translatable(instance == null
+                ? "gui.arsenalgraft.order.title_craft"
+                : "gui.arsenalgraft.order.title_upgrade"));
         this.parent = parent;
         this.template = template;
         this.instance = instance;
@@ -38,11 +40,13 @@ public final class ModificationOrderScreen extends ArsenalBaseScreen {
         left = (width - 360) / 2;
         panelH = Math.min(230, height - 16);
         top = (height - panelH) / 2;
-        addRenderableWidget(ArsenalButton.of(left + 8, top + panelH - 26, 156, 18, Component.literal("确认付款"), b -> {
-            PacketDistributor.sendToServer(order);
-            onClose();
-        }));
-        addRenderableWidget(ArsenalButton.of(left + 172, top + panelH - 26, 180, 18, Component.literal("返回，不付款"), b -> onClose()));
+        addRenderableWidget(ArsenalButton.of(left + 8, top + panelH - 26, 156, 18,
+                Component.translatable("gui.arsenalgraft.order.confirm"), b -> {
+                    PacketDistributor.sendToServer(order);
+                    onClose();
+                }));
+        addRenderableWidget(ArsenalButton.of(left + 172, top + panelH - 26, 180, 18,
+                Component.translatable("gui.arsenalgraft.order.cancel"), b -> onClose()));
     }
 
     @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
@@ -50,8 +54,8 @@ public final class ModificationOrderScreen extends ArsenalBaseScreen {
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, width, height, 0x60101418);
         ArsenalScreenStyle.drawPanel(g, left, top, 360, panelH);
-        g.drawString(font, title.getString() + " · " + template.name(), left + 8, top + 8, ArsenalScreenStyle.ACCENT, false);
-        g.drawString(font, "优先扣库存，再补主背包；组件物品随实例保留。", left + 8, top + 26, ArsenalScreenStyle.TEXT_DIM, false);
+        g.drawString(font, title.getString() + " - " + template.name(), left + 8, top + 8, ArsenalScreenStyle.ACCENT, false);
+        g.drawString(font, Component.translatable("gui.arsenalgraft.order.payment_rule"), left + 8, top + 26, ArsenalScreenStyle.TEXT_DIM, false);
         Map<ResourceLocation, Long> costs = new LinkedHashMap<>();
         ResourceLocation chip;
         if (instance == null) {
@@ -61,7 +65,7 @@ public final class ModificationOrderScreen extends ArsenalBaseScreen {
         } else {
             CompoundTag offer = ClientConquestState.snapshot().getCompound("UpgradeOffers").getCompound(instance);
             if (!offer.getBoolean("Available")) {
-                g.drawString(font, "已满级或此实例不可升级", left + 8, top + 46, ArsenalScreenStyle.DANGER, false);
+                g.drawString(font, Component.translatable("gui.arsenalgraft.order.unavailable"), left + 8, top + 46, ArsenalScreenStyle.DANGER, false);
                 super.render(g, mouseX, mouseY, partialTick);
                 return;
             }
@@ -89,7 +93,7 @@ public final class ModificationOrderScreen extends ArsenalBaseScreen {
             g.drawString(font, values, left + 348 - font.width(values), cy,
                     available >= entry.getValue() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
         }
-        g.drawString(font, "制造买下实例；以后卸下、再装备免费。", left + 8, top + panelH - 42, ArsenalScreenStyle.TEXT_DIM, false);
+        g.drawString(font, Component.translatable("gui.arsenalgraft.order.footer_note"), left + 8, top + panelH - 42, ArsenalScreenStyle.TEXT_DIM, false);
         super.render(g, mouseX, mouseY, partialTick);
     }
 

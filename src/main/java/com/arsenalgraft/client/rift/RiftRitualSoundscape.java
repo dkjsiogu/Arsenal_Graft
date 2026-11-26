@@ -14,9 +14,7 @@ import java.util.List;
 
 /** Client-side player for the rift ritual's positional three-layer soundscape. */
 public final class RiftRitualSoundscape {
-    private static final boolean LOG_CUES = Boolean.getBoolean("arsenalgraft.riftAutoShot");
     private static final RiftRitualSoundPlanner PLANNER = new RiftRitualSoundPlanner();
-    private static final RiftRitualSoundValidation VALIDATION = new RiftRitualSoundValidation();
     private static BlockPos cachedAltar;
 
     private RiftRitualSoundscape() {
@@ -53,16 +51,7 @@ public final class RiftRitualSoundscape {
     /** Clears cached rhythm and altar location when the client world changes. */
     public static void reset() {
         PLANNER.reset();
-        VALIDATION.reset();
         cachedAltar = null;
-    }
-
-    public static void requireAutoShotCoverage() {
-        if (!VALIDATION.hasRequiredAutoShotCoverage()) {
-            throw new IllegalStateException("[riftSound] missing required sound coverage: "
-                    + VALIDATION.missingAutoShotCoverage());
-        }
-        ArsenalGraft.LOGGER.info("[riftSound] validation coverage {}", VALIDATION.summary());
     }
 
     private static void playCue(Minecraft mc, RiftRitualVisualState visual, Vec3 source, Cue cue) {
@@ -77,23 +66,6 @@ public final class RiftRitualSoundscape {
                 cue.pitch(),
                 false
         );
-        if (LOG_CUES) {
-            VALIDATION.record(cue);
-            ArsenalGraft.LOGGER.info(
-                    "[riftSound] layer={} side={} phase={} tick={} interval={} extraction={} threat={} sound={} volume={} pitch={} distorted={}",
-                    cue.layer(),
-                    cue.side(),
-                    visual.phase(),
-                    cue.tick(),
-                    cue.intervalTicks(),
-                    String.format("%.2f", visual.extractionRate()),
-                    visual.backlashThreat(),
-                    sound.getLocation(),
-                    String.format("%.2f", cue.volume()),
-                    String.format("%.2f", cue.pitch()),
-                    cue.distorted()
-            );
-        }
     }
 
     private static SoundEvent soundFor(Cue cue) {

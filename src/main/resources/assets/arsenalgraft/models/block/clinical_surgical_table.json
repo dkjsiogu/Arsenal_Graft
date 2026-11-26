@@ -1,0 +1,82 @@
+{
+  "textures": {
+    "particle": "minecraft:block/iron_block",
+    "frame": "minecraft:block/deepslate_tiles",
+    "bed": "minecraft:block/quartz_block_top",
+    "rail": "minecraft:block/iron_block",
+    "core": "minecraft:block/copper_block"
+  },
+  "elements": [
+    {
+      "from": [1, 0, 1],
+      "to": [4, 7, 4],
+      "faces": {
+        "down": {"texture": "#frame"},
+        "up": {"texture": "#frame"},
+        "north": {"texture": "#frame"},
+        "south": {"texture": "#frame"},
+        "west": {"texture": "#frame"},
+        "east": {"texture": "#frame"}
+      }
+    },
+    {
+      "from": [12, 0, 1],
+      "to": [15, 7, 4],
+      "faces": {
+        "down": {"texture": "#frame"},
+        "up": {"texture": "#frame"},
+        "north": {"texture": "#frame"},
+        "south": {"texture": "#frame"},
+        "west": {"texture": "#frame"},
+        "east": {"texture": "#frame"}
+      }
+    },
+    {
+      "from": [1, 0, 12],
+      "to": [4, 7, 15],
+      "faces": {
+        "down": {"texture": "#frame"},
+        "up": {"texture": "#frame"},
+        "north": {"texture": "#frame"},
+        "south": {"texture": "#frame"},
+        "west": {"texture": "#frame"},
+        "east": {"texture": "#frame"}
+      }
+    },
+    {
+      "from": [12, 0, 12],
+      "to": [15, 7, 15],
+      "faces": {
+        "down": {"texture": "#frame"},
+        "up": {"texture": "#frame"},
+        "north": {"texture": "#frame"},
+        "south": {"texture": "#frame"},
+        "west": {"texture": "#frame"},
+        "east": {"texture": "#frame"}
+      }
+    },
+    {
+      "from": [0, 7, 0],
+      "to": [16, 11, 16],
+      "faces": {
+        "down": {"texture": "#frame"},
+        "up": {"texture": "#bed"},
+        "north": {"texture": "#rail"},
+        "south": {"texture": "#rail"},
+        "west": {"texture": "#rail"},
+        "east": {"texture": "#rail"}
+      }
+    },
+    {
+      "from": [5, 11, 2],
+      "to": [11, 12, 14],
+      "faces": {
+        "up": {"texture": "#core"},
+        "north": {"texture": "#core"},
+        "south": {"texture": "#core"},
+        "west": {"texture": "#core"},
+        "east": {"texture": "#core"}
+      }
+    }
+  ]
+}

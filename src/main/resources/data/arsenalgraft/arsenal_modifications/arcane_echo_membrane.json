@@ -32,6 +32,7 @@
     "route": "magic",
     "stage": "mid",
     "role": "converter",
+    "behavior": "arsenalgraft:arcane_echo_membrane",
     "resources": {
       "arcane_stability": 1
     },

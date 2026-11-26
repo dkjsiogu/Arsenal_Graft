@@ -40,6 +40,7 @@
     "route": "mechanical",
     "stage": "late",
     "role": "reservoir",
+    "behavior": "arsenalgraft:silent_veil",
     "resources": {
       "structural_load": 3,
       "neural_capacity": 1

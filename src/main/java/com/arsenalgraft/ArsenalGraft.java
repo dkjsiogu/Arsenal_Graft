@@ -114,6 +114,10 @@ public class ArsenalGraft {
     public static final DeferredHolder<Item, Item> FLESH_GOLEM_ADAPTER =
             ITEMS.register("flesh_golem_adapter", () -> new Item(new Item.Properties().stacksTo(16)));
 
+    public static final DeferredHolder<Item, com.arsenalgraft.item.SealedGraftPodItem> SEALED_GRAFT_POD =
+            ITEMS.register("sealed_graft_pod", () -> new com.arsenalgraft.item.SealedGraftPodItem(
+                    new Item.Properties().stacksTo(1)));
+
     public static final DeferredHolder<MenuType<?>, MenuType<ModificationComponentMenu>> MODIFICATION_COMPONENT_MENU =
             MENUS.register("modification_component", () -> IMenuTypeExtension.create(ModificationComponentMenu::new));
 
@@ -132,13 +136,10 @@ public class ArsenalGraft {
                         output.accept(GRAFT.get());
                         output.accept(GRAFT_RESONANT.get());
                         output.accept(GRAFT_AXIOM.get());
+                        output.accept(SEALED_GRAFT_POD.get());
+                        output.accept(ArsenalBlocks.CLINICAL_SURGICAL_TABLE_ITEM.get());
                         output.accept(ArsenalBlocks.RIFT_MECHANICAL_ALTAR_ITEM.get());
-                        output.accept(ArsenalBlocks.RIFT_VESSEL_ITEM.get());
-                        output.accept(ArsenalBlocks.RIFT_PIPELINE_NODE_ITEM.get());
-                        output.accept(ArsenalBlocks.RIFT_BOUNDARY_PYLON_ITEM.get());
                         output.accept(ArsenalBlocks.RIFT_HOST_DEPLOYMENT_NODE_ITEM.get());
-                        output.accept(ArsenalBlocks.RIFT_MAINTENANCE_TABLE_ITEM.get());
-                        output.accept(ArsenalBlocks.RIFT_STABILIZER_NODE_ITEM.get());
                         output.accept(MAGIC_GOLEM_ADAPTER.get());
                         output.accept(MECHANICAL_AUTOMATON_ADAPTER.get());
                         output.accept(FLESH_GOLEM_ADAPTER.get());
@@ -151,6 +152,7 @@ public class ArsenalGraft {
 
     public ArsenalGraft(IEventBus modEventBus, ModContainer modContainer) {
         VERSION = modContainer.getModInfo().getVersion().toString();
+        com.arsenalgraft.config.ArsenalConfig.register(modContainer);
         // 注册生命周期事件
         modEventBus.addListener(this::commonSetup);
 

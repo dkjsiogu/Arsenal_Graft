@@ -1,12 +1,10 @@
 package com.arsenalgraft.body.organ;
 
-import com.arsenalgraft.body.BodyOrganRole;
-import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
-import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.body.ModificationBodyProfile;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nonnull;
@@ -14,6 +12,8 @@ import java.util.Collection;
 
 /** SENSE：气动肺囊在坠落时燃烧蓄能冲击把下落压成缓降滑翔，给 stored_impact 第二个消费者。 */
 public final class PneumaticLungSacBehavior implements OrganBehavior {
+
+    public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "pneumatic_lung_sac");
 
     private static final String SOURCE = "pneumatic_lung_sac";
     private static final double FALL_VELOCITY_THRESHOLD = -0.4D;
@@ -38,14 +38,14 @@ public final class PneumaticLungSacBehavior implements OrganBehavior {
     }
 
     /** 契约门槛：已装肺囊本身(完整契约签名唯一),而不是任一器官监听 stored_impact——共享信号门槛会让机械臂等 13 个模板误激活滑翔。 */
+    @Nonnull
+    @Override
+    public ResourceLocation behaviorId() {
+        return BEHAVIOR_ID;
+    }
+
     static boolean matchesContract(@Nonnull Collection<ModificationBodyProfile> profiles) {
-        return profiles.stream().anyMatch(profile ->
-                profile.route() == BodyRoute.MECHANICAL
-                        && profile.role() == BodyOrganRole.CONVERTER
-                        && profile.stage() == BodyStage.MID
-                        && profile.listens().size() == 1
-                        && profile.listens().contains(BodySignal.STORED_IMPACT)
-                        && profile.outputs().isEmpty());
+        return ModificationBodyProfile.hasBehavior(profiles, BEHAVIOR_ID);
     }
 
     @Override

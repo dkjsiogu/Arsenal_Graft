@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.UUID;
 
-/** 展示本次与终局毁灭范围；持续按住并保持当前选址才能提交。 */
+/** 展示本次与终局范围；持续按住并保持当前选址才能提交。 */
 public final class ConquestBuildScreen extends Screen {
     private final Screen parent;
     private final UUID coreId;
@@ -25,7 +25,7 @@ public final class ConquestBuildScreen extends Screen {
     private int held, left, panelWidth, holdX, scroll, maxScroll;
 
     public ConquestBuildScreen(Screen parent) {
-        super(Component.literal("确认核心侵占"));
+        super(Component.translatable("gui.arsenalgraft.conquest_build.title"));
         this.parent = parent;
         CompoundTag core = ClientConquestState.snapshot().getCompound("Core");
         coreId = core.hasUUID("Id") ? core.getUUID("Id") : null;
@@ -38,7 +38,7 @@ public final class ConquestBuildScreen extends Screen {
         left = (width - panelWidth) / 2;
         holdX = left + panelWidth / 2;
         addRenderableWidget(ArsenalButton.of(left, height - 30, panelWidth / 2 - 8, 20,
-                Component.literal("返回选址"), button -> onClose()));
+                Component.translatable("gui.arsenalgraft.conquest_build.back"), button -> onClose()));
     }
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
@@ -46,16 +46,17 @@ public final class ConquestBuildScreen extends Screen {
         g.drawString(font, title, left, 16, ArsenalScreenStyle.DANGER, false);
         int cy = 40 - scroll;
         g.enableScissor(left, 36, left + panelWidth, height - 38);
-        if (layout == null) cy = text(g, "先在镇守页选择核心类型并预览范围。", cy, ArsenalScreenStyle.TEXT);
-        else {
-            cy = text(g, "不要把家安置在核心旁边。", cy, ArsenalScreenStyle.DANGER);
-            cy = text(g, "核心会毁灭范围内的地形、玩家建筑、生物和物资。留在侵占区会死亡，掉落物也会消失。", cy, ArsenalScreenStyle.TEXT);
-            cy = text(g, "本次展开：" + size(layout), cy, ArsenalScreenStyle.ACCENT);
+        if (layout == null) {
+            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.no_layout"), cy, ArsenalScreenStyle.TEXT);
+        } else {
+            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.warn_home"), cy, ArsenalScreenStyle.DANGER);
+            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.warn_area"), cy, ArsenalScreenStyle.TEXT);
+            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.current_size", size(layout)), cy, ArsenalScreenStyle.ACCENT);
             cy = text(g, coordinates(layout), cy, ArsenalScreenStyle.TEXT_DIM);
-            cy = text(g, "最终扩张：" + size(layout.terminal()), cy, ArsenalScreenStyle.DANGER);
+            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.final_size", size(layout.terminal())), cy, ArsenalScreenStyle.DANGER);
             cy = text(g, coordinates(layout.terminal()), cy, ArsenalScreenStyle.TEXT_DIM);
-            cy = text(g, "本次确认也覆盖同一选址以后的成长。每次侵占前都有 20 秒撤离预告；调整选址后须重新确认。", cy, ArsenalScreenStyle.TEXT);
-            cy = text(g, "清场不会产出材料。停止施工或拆除核心，都不会恢复已经毁灭的地形与物资。", cy, ArsenalScreenStyle.DANGER);
+            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.warn_future"), cy, ArsenalScreenStyle.TEXT);
+            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.warn_no_drops"), cy, ArsenalScreenStyle.DANGER);
         }
         maxScroll = Math.max(0, cy + scroll - (height - 38));
         g.disableScissor();
@@ -63,23 +64,28 @@ public final class ConquestBuildScreen extends Screen {
         g.fill(holdX, height - 30, left + panelWidth, height - 10, available ? 0xFF632828 : 0xFF36383B);
         if (press != null) g.fill(holdX, height - 30,
                 holdX + (left + panelWidth - holdX) * Math.min(held, 60) / 60, height - 10, 0xFFAD4242);
-        String label = press == null ? "按住 3 秒确认毁灭" : held < 60 ? "确认 " + held * 100 / 60 + "% · 松开取消" : "等待核心响应 · 保持按住";
+        Component label = press == null
+                ? Component.translatable("gui.arsenalgraft.conquest_build.hold_prompt")
+                : held < 60
+                ? Component.translatable("gui.arsenalgraft.conquest_build.hold_progress", held * 100 / 60)
+                : Component.translatable("gui.arsenalgraft.conquest_build.hold_waiting");
         g.drawCenteredString(font, label, (holdX + left + panelWidth) / 2, height - 24, 0xFFFFFF);
         super.render(g, mouseX, mouseY, partialTick);
     }
 
-    private int text(GuiGraphics g, String text, int cy, int color) {
-        for (var line : font.split(Component.literal(text), panelWidth - 4)) {
+    private int text(GuiGraphics g, Component text, int cy, int color) {
+        for (var line : font.split(text, panelWidth - 4)) {
             g.drawString(font, line, left + 2, cy, color, false); cy += 12;
         }
         return cy + 7;
     }
 
-    private static String size(CoreLayout value) { return value.width() + " × " + value.width() + " × " + value.height(); }
-    private static String coordinates(CoreLayout value) {
+    private static String size(CoreLayout value) { return value.width() + " x " + value.width() + " x " + value.height(); }
+
+    private static Component coordinates(CoreLayout value) {
         var box = value.bounds();
-        return "X " + (int) box.minX + " 至 " + ((int) box.maxX - 1) + " · Y " + (int) box.minY + " 至 "
-                + ((int) box.maxY - 1) + " · Z " + (int) box.minZ + " 至 " + ((int) box.maxZ - 1);
+        return Component.translatable("gui.arsenalgraft.conquest_build.coords",
+                (int) box.minX, (int) box.maxX - 1, (int) box.minY, (int) box.maxY - 1, (int) box.minZ, (int) box.maxZ - 1);
     }
 
     private boolean current() {

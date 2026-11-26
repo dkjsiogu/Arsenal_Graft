@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** 展示真实载体、当前磨损及完整报价的装备工坊。 */
+/** 展示装备载体、磨损及完整报价的装备改造界面。 */
 public final class EquipmentGraftScreen extends AbstractContainerScreen<EquipmentGraftMenu> {
     private RiftRitualRoute route = RiftRitualRoute.MECHANICAL;
     private boolean repair;
@@ -37,20 +37,22 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
         routes.clear();
         for (var value : RiftRitualRoute.values()) {
             routes.add(addRenderableWidget(ArsenalButton.of(leftPos + 10 + value.ordinal() * 114, topPos + 76, 110, 18,
-                    Component.literal(EquipmentGraft.routeName(value)), button -> { route = value; repair = false; })));
+                    Component.translatable(EquipmentGraft.routeNameKey(value)), button -> { route = value; repair = false; })));
         }
         pay = addRenderableWidget(ArsenalButton.of(leftPos + 10, topPos + 204, 164, 18,
-                Component.literal("确认付款改造"), button -> {
+                Component.translatable("gui.arsenalgraft.equip.confirm_graft"), button -> {
                     var quote = quote();
                     if (quote != null) minecraft.gameMode.handleInventoryButtonClick(menu.containerId, EquipmentGraftMenu.buttonId(quote));
                 }, ArsenalScreenStyle.OK));
         addRenderableWidget(ArsenalButton.of(leftPos + 180, topPos + 204, 100, 18,
-                Component.literal("切换维修报价"), button -> {
+                Component.translatable("gui.arsenalgraft.equip.switch_repair"), button -> {
                     repair = !repair;
-                    button.setMessage(Component.literal(repair ? "切换升级报价" : "切换维修报价"));
+                    button.setMessage(Component.translatable(repair
+                            ? "gui.arsenalgraft.equip.switch_upgrade"
+                            : "gui.arsenalgraft.equip.switch_repair"));
                 }));
         addRenderableWidget(ArsenalButton.of(leftPos + 286, topPos + 204, 64, 18,
-                Component.literal("关闭并取回"), button -> onClose()));
+                Component.translatable("gui.arsenalgraft.equip.close_take"), button -> onClose()));
     }
 
     private EquipmentGraft.Quote quote() { return EquipmentGraft.quote(menu.equipment(), route, repair); }
@@ -70,30 +72,45 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         g.drawString(font, title, 10, 8, ArsenalScreenStyle.ACCENT, false);
-        g.drawString(font, "从背包放入武器或防具；名称、附魔与原有内容保留。", 10, 25, ArsenalScreenStyle.TEXT_DIM, false);
+        g.drawString(font, Component.translatable("gui.arsenalgraft.equip.subtitle"), 10, 25, ArsenalScreenStyle.TEXT_DIM, false);
         var stack = menu.equipment();
         var imprint = EquipmentGraft.read(stack);
         if (imprint != null) route = imprint.route();
         var quote = quote();
-        String name = stack.isEmpty() ? "待改造装备" : stack.getHoverName().getString();
+        String name = stack.isEmpty()
+                ? Component.translatable("gui.arsenalgraft.equip.placeholder").getString()
+                : stack.getHoverName().getString();
         g.drawString(font, font.plainSubstrByWidth(name, 290), 48, 46, ArsenalScreenStyle.TEXT, false);
-        String state = imprint == null ? "选择嵌入路线" : EquipmentGraft.routeName(route) + "改造 Lv" + imprint.level();
-        if (stack.isDamageableItem()) state += " · 耐久 " + (stack.getMaxDamage() - stack.getDamageValue()) + "/" + stack.getMaxDamage();
+        String state = imprint == null
+                ? Component.translatable("gui.arsenalgraft.equip.choose_route").getString()
+                : Component.translatable("gui.arsenalgraft.equip.route_level",
+                        Component.translatable(EquipmentGraft.routeNameKey(route)), imprint.level()).getString();
+        if (stack.isDamageableItem()) {
+            state += Component.translatable("gui.arsenalgraft.equip.durability_suffix",
+                    stack.getMaxDamage() - stack.getDamageValue(), stack.getMaxDamage()).getString();
+        }
         g.drawString(font, state, 48, 60, ArsenalScreenStyle.TEXT_DIM, false);
         for (var value : RiftRitualRoute.values()) {
             Button button = routes.get(value.ordinal());
             button.active = imprint == null;
-            button.setMessage(Component.literal((value == route ? "● " : "") + EquipmentGraft.routeName(value)));
+            Component label = Component.translatable(EquipmentGraft.routeNameKey(value));
+            button.setMessage(value == route ? Component.literal("* ").append(label) : label);
         }
-        g.drawString(font, "背包", 184, 100, ArsenalScreenStyle.TEXT_DIM, false);
+        g.drawString(font, Component.translatable("gui.arsenalgraft.equip.inventory"), 184, 100, ArsenalScreenStyle.TEXT_DIM, false);
         pay.active = quote != null;
-        pay.setMessage(Component.literal(repair ? "确认付款维修" : "确认付款改造"));
+        pay.setMessage(Component.translatable(repair
+                ? "gui.arsenalgraft.equip.confirm_repair"
+                : "gui.arsenalgraft.equip.confirm_graft"));
         if (quote == null) {
-            String hint = stack.isEmpty() ? "请放入一件装备" : repair ? "此件无需维修" : "此件已满级或不支持改造";
+            Component hint = Component.translatable(stack.isEmpty()
+                    ? "gui.arsenalgraft.equip.hint_insert"
+                    : repair ? "gui.arsenalgraft.equip.hint_no_repair" : "gui.arsenalgraft.equip.hint_maxed");
             g.drawString(font, hint, 10, 116, ArsenalScreenStyle.TEXT_DIM, false);
         } else {
-            g.drawString(font, repair ? "恢复全部耐久" : "升至 Lv" + quote.level() + " · 耐久容量 ×" + (quote.level() + 1),
-                    10, 100, ArsenalScreenStyle.ACCENT, false);
+            Component header = repair
+                    ? Component.translatable("gui.arsenalgraft.equip.repair_header")
+                    : Component.translatable("gui.arsenalgraft.equip.upgrade_header", quote.level(), quote.level() + 1);
+            g.drawString(font, header, 10, 100, ArsenalScreenStyle.ACCENT, false);
             int y = 116;
             boolean affordable = minecraft.player.isCreative();
             boolean materialsReady = true;
@@ -110,21 +127,23 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
                 drawCost(g, Component.translatable(quote.tier().translationKey()).getString(), quote.chips(), chips, y);
             }
             pay.active = affordable || materialsReady;
-            String detail = repair ? "按实际磨损计价，消耗材料修复。" : "升级保留磨损比例；换装免费。";
+            Component detail = Component.translatable(repair
+                    ? "gui.arsenalgraft.equip.detail_repair"
+                    : "gui.arsenalgraft.equip.detail_upgrade");
             int lineY = 169;
-            for (var line : font.split(Component.literal(detail), 164)) {
+            for (var line : font.split(detail, 164)) {
                 g.drawString(font, line, 10, lineY, ArsenalScreenStyle.TEXT_DIM, false);
                 lineY += 10;
             }
         }
-        String feedback = switch (menu.status()) {
-            case 1 -> "已完成，取回装备即可使用。";
-            case 2 -> "材料不足，尚未扣费。";
-            case 3 -> "装备或报价已变化，请重新选择。";
-            default -> quote != null && !repair ? EquipmentGraft.benefits(stack, quote.route(), quote.level())
-                    : "优先使用资源仓库，再补主背包。";
+        Component feedback = switch (menu.status()) {
+            case 1 -> Component.translatable("gui.arsenalgraft.equip.status_done");
+            case 2 -> Component.translatable("gui.arsenalgraft.equip.status_insufficient");
+            case 3 -> Component.translatable("gui.arsenalgraft.equip.status_changed");
+            default -> quote != null && !repair ? EquipmentGraft.benefitsComponent(stack, quote.route(), quote.level())
+                    : Component.translatable("gui.arsenalgraft.equip.status_default");
         };
-        g.drawString(font, font.plainSubstrByWidth(feedback, 340), 10, 191,
+        g.drawString(font, font.plainSubstrByWidth(feedback.getString(), 340), 10, 191,
                 menu.status() > 1 ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.TEXT_DIM, false);
     }
 

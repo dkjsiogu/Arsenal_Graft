@@ -22,6 +22,6 @@ public abstract class ConquestEcologyMixin {
     private void arsenalgraft$ecology(ServerLevel level, BlockPos pos, RandomSource random, CallbackInfo ci) {
         var block = ((BlockState) (Object) this).getBlock();
         if ((block instanceof BonemealableBlock || block instanceof NetherWartBlock || block instanceof SugarCaneBlock
-                || block instanceof CactusBlock) && !WorldLossEvents.naturalGrowth(level, random.nextFloat())) ci.cancel();
+                || block instanceof CactusBlock) && !WorldLossEvents.naturalGrowth(level, pos, random.nextFloat())) ci.cancel();
     }
 }

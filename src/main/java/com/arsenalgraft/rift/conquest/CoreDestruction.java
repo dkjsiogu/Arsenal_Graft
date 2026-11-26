@@ -25,13 +25,55 @@ final class CoreDestruction {
         if (blockEntity instanceof Container container) container.clearContent();
         chunk.removeBlockEntity(pos);
         if (blockEntity != null) level.invalidateCapabilities(pos);
-        // 直接修改区段，避免容器 onRemove、掉落和整片地形的邻居级联更新。
-        // 高度图、光照和观察者刷新在本区块批次结束时统一完成。
         chunk.getSection(chunk.getSectionIndex(pos.getY())).setBlockState(
                 pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, Blocks.AIR.defaultBlockState(), false);
         chunk.setUnsaved(true);
         chunk.setLightCorrect(false);
         return true;
+    }
+
+    static boolean useSoftMode(CoreRecord core) {
+        return com.arsenalgraft.config.ArsenalConfig.coreSoftEraseMode()
+                && !core.dimension().getPath().startsWith("realm/");
+    }
+
+    static boolean isFoundationLayer(BlockPos pos, CoreLayout layout) {
+        return pos.getY() <= layout.center().getY();
+    }
+
+    static boolean softReplace(ServerLevel level, BlockPos pos, CoreRecord core) {
+        LevelChunk chunk = level.getChunkAt(pos);
+        var current = chunk.getBlockState(pos);
+        var phaseBlock = com.arsenalgraft.block.ArsenalBlocks.CORE_PHASE_BEDROCK.get();
+        if (current.isAir() || current.is(phaseBlock) || chunk.getBlockEntity(pos) != null) return false;
+        core.softReplaced.putIfAbsent(pos.asLong(), SoftReplacedState.of(current));
+        var replacement = isFoundationLayer(pos, core.requested())
+                ? phaseBlock.defaultBlockState()
+                : Blocks.AIR.defaultBlockState();
+        chunk.getSection(chunk.getSectionIndex(pos.getY())).setBlockState(
+                pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, replacement, false);
+        chunk.setUnsaved(true);
+        chunk.setLightCorrect(false);
+        return true;
+    }
+
+    static int restoreSoftReplaced(ServerLevel level, CoreRecord core) {
+        if (core.softReplaced.isEmpty()) return 0;
+        var phaseBlock = com.arsenalgraft.block.ArsenalBlocks.CORE_PHASE_BEDROCK.get();
+        int restored = 0;
+        var iterator = core.softReplaced.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            BlockPos pos = BlockPos.of(entry.getKey());
+            if (!level.isLoaded(pos)) continue;
+            var current = level.getBlockState(pos);
+            if (current.is(phaseBlock) || current.isAir()) {
+                level.setBlock(pos, entry.getValue().toState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
+                restored++;
+            }
+            iterator.remove();
+        }
+        return restored;
     }
 
     static AABB slice(ChunkPos chunk, AABB bounds) {
