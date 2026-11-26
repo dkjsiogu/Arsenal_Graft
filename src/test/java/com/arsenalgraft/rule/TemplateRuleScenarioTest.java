@@ -772,4 +772,15 @@ class TemplateRuleScenarioTest {
         assertEquals(1.0D, clamp.get("min").getAsDouble());
         assertEquals(8.0D, clamp.get("max").getAsDouble());
     }
+
+    @Test
+    void marginaliaCoreOnlyActsWhileRejectionIsPresent() {
+        List<BodyRule> rules = TemplateTestSupport.parseTemplateRules("marginalia_core");
+
+        assertEquals(1, rules.size(), "共笔批注核应当正好一条规则");
+        assertEquals(2, rules.get(0).effects().size(), "缓解排异＋输出抑制，两个效果");
+        assertTrue(rules.get(0).condition().test(new FakeRuleContext()
+                .signal(BodySignal.REJECTION, 4.5, "clinical_surgery")), "术后排异应触发");
+        assertFalse(rules.get(0).condition().test(new FakeRuleContext()), "无排异时不动作");
+    }
 }

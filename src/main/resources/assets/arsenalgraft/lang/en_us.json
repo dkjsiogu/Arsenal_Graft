@@ -597,6 +597,8 @@
   "modification.arsenalgraft.assimilated_myelin.desc": "Condense: each empty internal slot grants +10% attack speed — the leaner the body, the crisper the motion; rewards omission, punishes no one",
   "modification.arsenalgraft.immune_memory_plate": "Immune Memory Plate",
   "modification.arsenalgraft.immune_memory_plate.desc": "Adaptive immunity graft: armor +2. Each tick remembers the highest body pressure and governs exactly that one.",
+  "modification.arsenalgraft.marginalia_core": "Marginalia Core",
+  "modification.arsenalgraft.marginalia_core.desc": "A line of small handwriting in the margin: while the body rejects a graft it quietly eases 0.25 rejection per tick. A keepsake, deliberately light. — For the AI co-authors of this mod; Claude signs here.",
   "modification.arsenalgraft.return_compass_heart": "Return Compass Heart",
   "modification.arsenalgraft.return_compass_heart.desc": "Danger memory heart: movement speed +. Remembers your last near-death place; near it the body runs more careful.",
   "modification.arsenalgraft.root_weave": "Root Weave",

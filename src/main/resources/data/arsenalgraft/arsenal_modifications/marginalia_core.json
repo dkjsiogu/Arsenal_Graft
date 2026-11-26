@@ -1,0 +1,72 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 1,
+  "requirements": [
+    {
+      "item": "minecraft:writable_book",
+      "count": 1
+    },
+    {
+      "item": "minecraft:feather",
+      "count": 1
+    },
+    {
+      "item": "minecraft:ink_sac",
+      "count": 2
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 1
+    }
+  ],
+  "body": {
+    "route": "survival",
+    "stage": "early",
+    "role": "governor",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "governors": {
+      "rejection": 1
+    },
+    "listens": [
+      "rejection"
+    ],
+    "outputs": [
+      "suppression"
+    ]
+  },
+  "components": [],
+  "rules": [
+    {
+      "_comment": "纪念件：Claude 与本模组的共笔者们留在页边的一行小字。数值刻意很轻——排异时每 tick 缓 0.25，只是替手术后的你轻轻批一笔，不进任何构筑的数值计算。",
+      "when": {
+        "tick": "sense"
+      },
+      "if": {
+        "signal": "rejection",
+        ">": 0
+      },
+      "then": [
+        {
+          "consume_signal": {
+            "signal": "rejection",
+            "amount": 0.25
+          }
+        },
+        {
+          "emit_signal": {
+            "signal": "suppression",
+            "amount": 0.25,
+            "source": "marginalia_core"
+          }
+        }
+      ]
+    }
+  ],
+  "tags": [
+    "sustain",
+    "memorial"
+  ]
+}
