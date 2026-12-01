@@ -783,4 +783,16 @@ class TemplateRuleScenarioTest {
                 .signal(BodySignal.REJECTION, 4.5, "clinical_surgery")), "术后排异应触发");
         assertFalse(rules.get(0).condition().test(new FakeRuleContext()), "无排异时不动作");
     }
+
+    @Test
+    void antigravityPendulumOnlyCushionsFallDamage() {
+        List<BodyRule> rules = TemplateTestSupport.parseTemplateRules("antigravity_pendulum");
+
+        assertEquals(1, rules.size(), "失重悬摆应当正好一条规则");
+        assertEquals(3, rules.get(0).effects().size(), "减坠伤＋输出稳定＋失重回弹，三个效果");
+        assertTrue(rules.get(0).condition().test(new FakeRuleContext()
+                .damageType("#minecraft:is_fall")), "坠落伤害应触发悬摆回弹");
+        assertFalse(rules.get(0).condition().test(new FakeRuleContext()
+                .damageType("#minecraft:is_projectile")), "非坠落伤害不应触发");
+    }
 }

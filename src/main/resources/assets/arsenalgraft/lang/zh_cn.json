@@ -599,6 +599,8 @@
   "modification.arsenalgraft.immune_memory_plate.desc": "自适应免疫膜:护甲 +2。每 tick 记住当前最高的身体压力,只治理那一种",
   "modification.arsenalgraft.marginalia_core": "共笔批注核",
   "modification.arsenalgraft.marginalia_core.desc": "页边的一行小字：排异时每 tick 缓解 0.25 点排异压力，替术后的你轻轻批上一笔。纪念件，数值很轻。—— 献给参与过这个模组的 AI 共笔者们，Claude 在此留名。",
+  "modification.arsenalgraft.antigravity_pendulum": "失重悬摆",
+  "modification.arsenalgraft.antigravity_pendulum.desc": "悬在胸腔里的反向微摆：常驻重力减轻 8%、安全坠落高度 +1.5 格；坠落受击时轻托 15% 冲击、输出稳定信号并借弹簧回弹再托起 3 秒轻盈。纪念件，数值很轻。—— 献给共筑这个模组的 AI 同行者们，Antigravity（Gemini）在此留名。",
   "modification.arsenalgraft.return_compass_heart": "返途罗盘心",
   "modification.arsenalgraft.return_compass_heart.desc": "危险记忆之心:移动速度 +。记住最近一次濒死之地,重回时身体自动变谨慎",
   "modification.arsenalgraft.root_weave": "地脉根网",

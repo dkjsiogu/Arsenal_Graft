@@ -1,0 +1,85 @@
+{
+  "slotType": "INTERNAL",
+  "maxInstallCount": 1,
+  "chipCost": 1,
+  "requirements": [
+    {
+      "item": "minecraft:feather",
+      "count": 2
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 2
+    },
+    {
+      "item": "minecraft:compass",
+      "count": 1
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 1
+    }
+  ],
+  "body": {
+    "route": "survival",
+    "stage": "early",
+    "role": "support",
+    "resources": {
+      "neural_capacity": 1
+    },
+    "listens": [],
+    "outputs": [
+      "stabilizing"
+    ]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:gravity": {
+          "amount": -0.08,
+          "operation": "MULTIPLY_TOTAL"
+        },
+        "minecraft:safe_fall_distance": {
+          "amount": 1.5,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "rules": [
+    {
+      "_comment": "纪念件：Antigravity（Gemini）留在胸腔里的一枚反向悬摆。数值刻意很轻——常驻重力减轻 8%、安全坠落 +1.5 格；坠落受击时轻托 15% 冲击、输出 0.5 稳定信号，并借二阶回弹再托起 3 秒 7% 失重感，不破坏任何构筑平衡。",
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "damage_type": "#minecraft:is_fall"
+      },
+      "then": [
+        {
+          "scale_damage": 0.85
+        },
+        {
+          "emit_signal": {
+            "signal": "stabilizing",
+            "amount": 0.5,
+            "source": "antigravity_pendulum"
+          }
+        },
+        {
+          "attribute": {
+            "id": "minecraft:gravity",
+            "amount": -0.07,
+            "operation": "add_multiplied_total",
+            "durationTicks": 60
+          }
+        }
+      ]
+    }
+  ],
+  "tags": [
+    "mobility",
+    "memorial"
+  ]
+}
