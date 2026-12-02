@@ -5,6 +5,9 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
+import net.neoforged.neoforge.client.settings.KeyModifier;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLEnvironment;
 import org.lwjgl.glfw.GLFW;
 
 public class ArsenalKeyBindings {
@@ -57,6 +60,15 @@ public class ArsenalKeyBindings {
             "key.categories.arsenalgraft"
     );
 
+    public static final KeyMapping TARGET_SCOPE = new KeyMapping(
+            "key.arsenalgraft.target_scope",
+            KeyConflictContext.IN_GAME,
+            KeyModifier.CONTROL,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_B,
+            "key.categories.arsenalgraft"
+    );
+
     public static final KeyMapping MECHANICAL_ARM_DEBUG = new KeyMapping(
             "key.arsenalgraft.mechanical_arm_debug",
             KeyConflictContext.IN_GAME,
@@ -67,12 +79,17 @@ public class ArsenalKeyBindings {
 
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(OPEN_MODIFICATIONS);
-        event.register(CAST_VOID_ASPECT);
-        event.register(CAST_VOID_ASPECT_ALT);
-        event.register(VOID_ASPECT_PREVIOUS);
-        event.register(VOID_ASPECT_NEXT);
+        if (ModList.get().isLoaded("irons_spellbooks")) {
+            event.register(CAST_VOID_ASPECT);
+            event.register(CAST_VOID_ASPECT_ALT);
+            event.register(VOID_ASPECT_PREVIOUS);
+            event.register(VOID_ASPECT_NEXT);
+        }
         event.register(COMBAT_MODE);
-        event.register(MECHANICAL_ARM_DEBUG);
+        event.register(TARGET_SCOPE);
+        if (!FMLEnvironment.production) {
+            event.register(MECHANICAL_ARM_DEBUG);
+        }
         ArsenalGraft.LOGGER.info("Arsenal key bindings registered");
     }
 }

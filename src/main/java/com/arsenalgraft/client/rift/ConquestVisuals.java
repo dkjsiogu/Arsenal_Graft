@@ -179,7 +179,7 @@ public final class ConquestVisuals {
             g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.core_stage",
                     integrity, battle.getInt("Stage")), x + 6, y + 6, 0xffcf80, false);
             ArsenalScreenStyle.drawProgressBar(g, x + 6, y + 18, width - 12, 4, integrity / 100f, integrity < 30 ? 0xff6655 : 0x65d3bc);
-            g.drawString(mc.font, mc.font.plainSubstrByWidth(battle.getString("Result"), width - 12), x + 6, y + 28, 0xffffff, false);
+            g.drawString(mc.font, mc.font.plainSubstrByWidth(com.arsenalgraft.api.LocalText.decode(battle.getString("Result")).getString(), width - 12), x + 6, y + 28, 0xffffff, false);
             g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.time_left",
                     Math.max(0, (battle.getInt("Limit") - battle.getInt("Elapsed")) / 20)), x + 6, y + 43, 0xaec4cb, false);
         } else if (warning != null) {

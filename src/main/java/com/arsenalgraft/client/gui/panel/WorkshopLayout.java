@@ -19,13 +19,9 @@ import com.arsenalgraft.client.gui.ArsenalScreenStyle;
  */
 public final class WorkshopLayout {
 
-    /** 躯体图列宽。够放下人形与最宽的一排槽位点(INTERNAL 10 个)。 */
-    public static final int BODY_W = 160;
-    /** 左右两列之间的缝隙。 */
-    public static final int GAP = 6;
-    /** 详情卡片高度:图标行 + 槽位行 + 负载行 + 材料行。 */
-    public static final int DETAIL_H = 84;
-    /** 分区之间的缝隙。 */
+    public static final int BODY_W = 166;
+    public static final int GAP = 8;
+    public static final int DETAIL_H = 78;
     public static final int SECTION_GAP = 4;
 
     private WorkshopLayout() {

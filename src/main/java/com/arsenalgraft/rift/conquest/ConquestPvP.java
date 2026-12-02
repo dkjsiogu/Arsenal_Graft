@@ -292,7 +292,7 @@ public final class ConquestPvP {
                 if (!gear.isEmpty()) setItemSlot(slot, net.minecraft.world.item.ItemStack.parseOptional(level.registryAccess(), gear));
             }
             setNoGravity(true);
-            setCustomName(net.minecraft.network.chat.Component.literal(record.getString("Name") + "（断线身体）"));
+            setCustomName(net.minecraft.network.chat.Component.translatable("message.arsenalgraft.conquest.logout_body", record.getString("Name")));
             setCustomNameVisible(true);
         }
         @Override public boolean isInvulnerableTo(DamageSource source) { return isRemoved(); }

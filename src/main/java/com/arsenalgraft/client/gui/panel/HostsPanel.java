@@ -11,6 +11,7 @@ import com.arsenalgraft.client.ClientModificationCatalog;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
 import com.arsenalgraft.client.gui.ClientTextUtil;
+import com.arsenalgraft.client.gui.ModificationIcons;
 import com.arsenalgraft.network.HostModificationActionPacket;
 import com.arsenalgraft.network.SelectBodyHostPacket;
 import com.arsenalgraft.network.SyncHostConfigPacket;
@@ -25,11 +26,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 宿主标签 - 融合两套"宿主"语义。
- *
- * <p>上半"自身协议":为玩家自己选择身体协议(决定玩家身体容量档位)。
- * 下半"部署宿主":列出附近 16 格内的实体宿主,可给它们装/拆改造(原部署点右键的
- * {@code HostConfigScreen} 逻辑收敛到这里)。数据来自 {@link SyncHostConfigPacket}。
+ * 宿主标签:上排选自身协议,左下列附近实体宿主,右下按「已装 / 可装」两页给选中宿主装拆改造。
+ * 宿主数据来自 {@link SyncHostConfigPacket};只有行尾按钮会发装拆请求,点行本身不动任何东西。
  */
 public class HostsPanel extends ArsenalPanel {
 
@@ -39,22 +37,25 @@ public class HostsPanel extends ArsenalPanel {
             BodyHostType.MECHANICAL_AUTOMATON,
             BodyHostType.FLESH_GOLEM
     };
-    private static final int PROTOCOL_ROW_H = 22;
-    private static final int PROTOCOL_ROW_GAP = 4;
-    /** 协议行排 2 列,4 个类型 2×2,上半区(高 72)放得下。 */
-    private static final int PROTOCOL_COLS = 2;
-
-    // 部署宿主区
-    private static final int LEFT_W = 148;
+    private static final int CARD_Y = 11;
+    private static final int CARD_H = 30;
+    private static final int CARD_GAP = 4;
+    private static final int SECTION_Y = 47;
+    private static final int LIST_Y = 59;
+    private static final int LIST_W = 150;
     private static final int GAP = 8;
-    private static final int RIGHT_X = LEFT_W + GAP;
-    private static final int ROW_H = 16;
-    private static final int DEPLOY_TOP = 92;
+    private static final int HOST_ROW_H = 26;
+    private static final int GRAFT_ROW_H = 20;
+    private static final int ACTION_W = 36;
+    private static final int PILL_H = 12;
 
     private final List<SyncHostConfigPacket.HostRow> hosts = new ArrayList<>();
+    private final List<int[]> actionBoxes = new ArrayList<>();
+    private final List<int[]> pillBoxes = new ArrayList<>();
     private int selectedHostId = -1;
-    private int leftScroll = 0;
-    private int rightScroll = 0;
+    private int hostScroll;
+    private int graftScroll;
+    private boolean showAvailable;
 
     public HostsPanel(ArsenalTerminalScreen screen) {
         super(screen);
@@ -73,6 +74,7 @@ public class HostsPanel extends ArsenalPanel {
         }
         if (selectedHostId == -1 && !hosts.isEmpty()) {
             selectedHostId = hosts.get(0).hostId();
+            showAvailable = hosts.get(0).installedTemplateIds().isEmpty();
         }
     }
 
@@ -87,151 +89,199 @@ public class HostsPanel extends ArsenalPanel {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        // 上半:自身协议
-        ArsenalScreenStyle.drawInset(g, x, y, w, 72);
-        g.drawString(font, Component.translatable("gui.arsenalgraft.host_protocol"),
-                x + 8, y + 4, ArsenalScreenStyle.ACCENT, false);
+        actionBoxes.clear();
+        pillBoxes.clear();
+        ArsenalScreenStyle.drawSection(g, font, x, y, w, Component.translatable("gui.arsenalgraft.host_protocol"));
         BodyHostType selected = selectedType();
-        g.drawString(font, Component.translatable("gui.arsenalgraft.selected_host",
-                Component.translatable(selected.translationKey())), x + 120, y + 4,
-                ArsenalScreenStyle.TEXT_DIM, false);
-        int colW = (w - 16) / PROTOCOL_COLS;
-        int rowY = y + 18;
         for (int i = 0; i < PROTOCOL_ORDER.length; i++) {
-            BodyHostType type = PROTOCOL_ORDER[i];
-            int col = i % PROTOCOL_COLS;
-            int row = i / PROTOCOL_COLS;
-            int rowX = x + 8 + col * colW;
-            int ry = y + 18 + row * (PROTOCOL_ROW_H + PROTOCOL_ROW_GAP);
-            renderProtocolRow(g, mouseX, mouseY, type, rowX, ry, colW, type == selected);
+            renderProtocolCard(g, mouseX, mouseY, PROTOCOL_ORDER[i], i, PROTOCOL_ORDER[i] == selected);
         }
-        ArsenalScreenStyle.drawSeparator(g, x + 8, y + 74, w - 16);
-
-        // 下半:部署宿主
-        renderDeploySection(g, mouseX, mouseY);
+        ArsenalScreenStyle.drawSection(g, font, x, y + SECTION_Y, LIST_W,
+                Component.translatable("gui.arsenalgraft.host_deploy_title"));
+        renderHostList(g, mouseX, mouseY);
+        renderGrafts(g, mouseX, mouseY);
+        renderFooter(g);
     }
 
-    private void renderProtocolRow(GuiGraphics g, int mouseX, int mouseY, BodyHostType type,
-                                   int rowX, int rowY, int rowW, boolean selected) {
+    private int cardW() {
+        return (w - CARD_GAP * (PROTOCOL_ORDER.length - 1)) / PROTOCOL_ORDER.length;
+    }
+
+    private int cardX(int index) {
+        return x + index * (cardW() + CARD_GAP);
+    }
+
+    private void renderProtocolCard(GuiGraphics g, int mouseX, int mouseY, BodyHostType type, int index, boolean selected) {
+        int cx = cardX(index), cy = y + CARD_Y, cw = cardW();
+        boolean hovered = contains(mouseX, mouseY, cx, cy, cw, CARD_H);
+        ArsenalScreenStyle.drawCard(g, cx, cy, cw, CARD_H, selected);
+        if (hovered && !selected) {
+            ArsenalScreenStyle.border1px(g, cx, cy, cw, CARD_H, ArsenalScreenStyle.COPPER);
+        }
         BodyHostProfile profile = BodyHostProfile.forType(type);
-        boolean hovered = contains(mouseX, mouseY, rowX, rowY, rowW, PROTOCOL_ROW_H);
-        ArsenalScreenStyle.drawListRow(g, rowX, rowY, rowW, PROTOCOL_ROW_H, selected, hovered,
-                selected ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT_DIM);
-        int textX = rowX + 8;
         g.drawString(font, ClientTextUtil.trimToWidth(font,
-                        Component.translatable(type.translationKey()).getString(), rowW - 12),
-                textX, rowY + 2, selected ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM, false);
-        String detail = Component.translatable("gui.arsenalgraft.host_capacity_line",
+                        Component.translatable(type.translationKey()).getString(), cw - 12),
+                cx + 6, cy + 5, selected ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM, false);
+        String capacity = Component.translatable("gui.arsenalgraft.host_capacity_short",
                 profile.capacity(BodyResource.NEURAL_CAPACITY),
                 profile.capacity(BodyResource.STRUCTURAL_LOAD),
                 profile.capacity(BodyResource.METABOLIC_LOAD),
                 profile.capacity(BodyResource.ARCANE_STABILITY)).getString();
-        g.drawString(font, ClientTextUtil.trimToWidth(font, detail, rowW - 12),
-                textX, rowY + 12, ArsenalScreenStyle.TEXT_FAINT, false);
+        g.drawString(font, ClientTextUtil.trimToWidth(font, capacity, cw - 10),
+                cx + 6, cy + 18, ArsenalScreenStyle.TEXT_FAINT, false);
     }
 
-    private void renderDeploySection(GuiGraphics g, int mouseX, int mouseY) {
-        g.drawString(font, Component.translatable("gui.arsenalgraft.host_deploy_title"),
-                x + 8, y + DEPLOY_TOP - 14, ArsenalScreenStyle.ACCENT, false);
-        g.drawString(font, Component.translatable("gui.arsenalgraft.host_deploy_hint"),
-                x + 8, y + DEPLOY_TOP - 4, ArsenalScreenStyle.TEXT_FAINT, false);
+    private int listH() {
+        return h - LIST_Y;
+    }
 
-        int dy = y + DEPLOY_TOP + 6;
-        int dh = h - (dy - y);
-        ArsenalScreenStyle.drawInset(g, x + 8, dy, LEFT_W, dh);
+    private void renderHostList(GuiGraphics g, int mouseX, int mouseY) {
+        int top = y + LIST_Y, height = listH();
+        ArsenalScreenStyle.drawInset(g, x, top, LIST_W, height);
         if (hosts.isEmpty()) {
-            ArsenalScreenStyle.drawEmptyState(g, font, x + 8, dy, LEFT_W, dh,
+            ArsenalScreenStyle.drawEmptyState(g, font, x, top, LIST_W, height,
                     Component.translatable("gui.arsenalgraft.host_config_none").getString(),
                     Component.translatable("gui.arsenalgraft.host_config_none_hint").getString());
-        } else {
-            g.enableScissor(x + 9, dy + 1, x + 8 + LEFT_W - 1, dy + dh - 1);
-            int ry = dy + 2 - leftScroll * ROW_H;
-            for (SyncHostConfigPacket.HostRow row : hosts) {
-                if (ry + ROW_H >= dy && ry < dy + dh) {
-                    boolean selected = row.hostId() == selectedHostId;
-                    boolean hovered = mouseX >= x + 8 && mouseX < x + 8 + LEFT_W
-                            && mouseY >= ry && mouseY < ry + ROW_H;
-                    ArsenalScreenStyle.drawListRow(g, x + 8, ry, LEFT_W, ROW_H, selected, hovered,
-                            selected ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT_DIM);
-                    String name = row.customName() == null || row.customName().isEmpty()
-                            ? Component.translatable(row.type().translationKey()).getString()
-                            : row.customName();
-                    g.drawString(font, ClientTextUtil.trimToWidth(font, name, LEFT_W - 14),
-                            x + 10, ry + 2, selected ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM, false);
-                    String sub = Component.translatable("gui.arsenalgraft.host_config_count",
-                            row.installedTemplateIds().size()).getString();
-                    g.drawString(font, ClientTextUtil.trimToWidth(font, sub, LEFT_W - 14),
-                            x + 10, ry + 9, ArsenalScreenStyle.TEXT_FAINT, false);
-                }
-                ry += ROW_H;
-            }
-            g.disableScissor();
-        }
-
-        // 右侧:选中宿主的已装/候选
-        int rx = x + 8 + LEFT_W + GAP;
-        int rw = w - (rx - x) - 8;
-        ArsenalScreenStyle.drawInset(g, rx, dy, rw, dh);
-        SyncHostConfigPacket.HostRow host = findHost(selectedHostId);
-        if (host == null) {
-            ArsenalScreenStyle.drawEmptyState(g, font, rx, dy, rw, dh,
-                    Component.translatable("gui.arsenalgraft.host_config_select").getString(),
-                    Component.translatable("gui.arsenalgraft.host_config_select_hint").getString());
             return;
         }
-        int grafts = countGrafts();
-        g.drawString(font, Component.translatable("gui.arsenalgraft.host_config_grafts", grafts).getString(),
-                rx + 4, dy + 3, ArsenalScreenStyle.ACCENT, false);
-        g.drawString(font, Component.translatable("gui.arsenalgraft.host_config_installed").getString(),
-                rx + 4, dy + 16, ArsenalScreenStyle.TEXT_DIM, false);
-
-        List<Row> rows = buildRightRows(host);
-        int rowsTop = dy + 28;
-        int visible = Math.max(1, (dh - 30) / ROW_H);
-        rightScroll = clamp(rightScroll, 0, Math.max(0, rows.size() - visible));
-        g.enableScissor(rx + 1, rowsTop, rx + rw - 1, dy + dh - 1);
-        int rowY = rowsTop;
-        int drawn = 0;
-        for (int i = rightScroll; i < rows.size() && drawn < visible; i++) {
-            Row r = rows.get(i);
-            int rowX = rx + 4;
-            int rowW = rw - 8 - 30;
-            boolean hovered = mouseX >= rowX && mouseX < rowX + rowW
-                    && mouseY >= rowY && mouseY < rowY + ROW_H;
-            ArsenalScreenStyle.drawListRow(g, rowX, rowY, rowW, ROW_H, false, hovered,
-                    r.remove() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT_DIM);
-            g.drawString(font, ClientTextUtil.trimToWidth(font, r.label(), rowW - 6),
-                    rowX + 4, rowY + 2, r.remove() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.TEXT_DIM, false);
-            if (r.cost() > 0 && !r.remove()) {
-                g.drawString(font, Integer.toString(r.cost()), rowX + rowW - 20, rowY + 2,
-                        ArsenalScreenStyle.DANGER, false);
-            }
-            ArsenalScreenStyle.drawButton(g, rx + rw - 26, rowY + 2, 22, ROW_H - 4, false, true,
-                    r.remove() ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.OK);
-            g.drawCenteredString(font, Component.translatable(r.remove()
-                            ? "gui.arsenalgraft.host_config_remove"
-                            : "gui.arsenalgraft.host_config_install"),
-                    rx + rw - 15, rowY + 4, ArsenalScreenStyle.TEXT_DIM);
-            rowY += ROW_H;
-            drawn++;
+        int visible = (height - 4) / HOST_ROW_H;
+        hostScroll = clamp(hostScroll, 0, Math.max(0, hosts.size() - visible));
+        for (int i = 0; i < visible && i + hostScroll < hosts.size(); i++) {
+            SyncHostConfigPacket.HostRow row = hosts.get(i + hostScroll);
+            int ry = top + 2 + i * HOST_ROW_H;
+            boolean selected = row.hostId() == selectedHostId;
+            boolean hovered = contains(mouseX, mouseY, x + 2, ry, LIST_W - 4, HOST_ROW_H - 2);
+            ArsenalScreenStyle.drawListRow(g, x + 2, ry, LIST_W - 4, HOST_ROW_H - 2, selected, hovered,
+                    selected ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT_DIM);
+            String name = row.customName() == null || row.customName().isEmpty()
+                    ? Component.translatable(row.type().translationKey()).getString()
+                    : row.customName();
+            g.drawString(font, ClientTextUtil.trimToWidth(font, name, LIST_W - 16),
+                    x + 8, ry + 3, selected ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM, false);
+            g.drawString(font, Component.translatable("gui.arsenalgraft.host_config_count",
+                            row.installedTemplateIds().size()),
+                    x + 8, ry + 14, ArsenalScreenStyle.TEXT_FAINT, false);
         }
-        g.disableScissor();
+        ArsenalScreenStyle.drawScrollbar(g, x + LIST_W - 3, top + 2, height - 4,
+                hostScroll * HOST_ROW_H, hosts.size() * HOST_ROW_H);
     }
 
-    /** 右栏每一行:已装改造(remove=true)或候选模板(remove=false)。 */
-    private record Row(String label, ResourceLocation templateId, int cost, boolean remove) {
+    private int graftX() {
+        return x + LIST_W + GAP;
     }
 
-    private List<Row> buildRightRows(SyncHostConfigPacket.HostRow host) {
+    private void renderGrafts(GuiGraphics g, int mouseX, int mouseY) {
+        int rx = graftX(), rw = w - LIST_W - GAP, top = y + LIST_Y, height = listH();
+        ArsenalScreenStyle.drawInset(g, rx, top, rw, height);
+        SyncHostConfigPacket.HostRow host = findHost(selectedHostId);
+        if (host == null) {
+            ArsenalScreenStyle.drawSection(g, font, rx, y + SECTION_Y, rw,
+                    Component.translatable("gui.arsenalgraft.host_config_title"));
+            ArsenalScreenStyle.drawEmptyState(g, font, rx, top, rw, height,
+                    Component.translatable("gui.arsenalgraft.host_config_select").getString(),
+                    Component.translatable("gui.arsenalgraft.host_deploy_hint").getString());
+            return;
+        }
+        List<Row> installed = installedRows(host);
+        List<Row> available = availableRows(host);
+        int px = drawPill(g, mouseX, mouseY, rx,
+                Component.translatable("gui.arsenalgraft.host_tab_installed", installed.size()), false);
+        drawPill(g, mouseX, mouseY, px + 4,
+                Component.translatable("gui.arsenalgraft.host_tab_available", available.size()), true);
+
+        List<Row> rows = showAvailable ? available : installed;
+        if (rows.isEmpty()) {
+            ArsenalScreenStyle.drawEmptyState(g, font, rx, top, rw, height,
+                    Component.translatable("gui.arsenalgraft.host_empty_installed").getString(),
+                    Component.translatable("gui.arsenalgraft.host_empty_installed_hint").getString());
+            return;
+        }
+        int visible = (height - 4) / GRAFT_ROW_H;
+        graftScroll = clamp(graftScroll, 0, Math.max(0, rows.size() - visible));
+        int chips = countGrafts();
+        for (int i = 0; i < visible && i + graftScroll < rows.size(); i++) {
+            renderGraftRow(g, mouseX, mouseY, rows.get(i + graftScroll), i + graftScroll,
+                    rx + 3, top + 2 + i * GRAFT_ROW_H, rw - 9, chips);
+        }
+        ArsenalScreenStyle.drawScrollbar(g, rx + rw - 4, top + 2, height - 4,
+                graftScroll * GRAFT_ROW_H, rows.size() * GRAFT_ROW_H);
+    }
+
+    private void renderGraftRow(GuiGraphics g, int mouseX, int mouseY, Row row, int index,
+                                int rowX, int rowY, int rowW, int chips) {
+        boolean hovered = contains(mouseX, mouseY, rowX, rowY, rowW, GRAFT_ROW_H - 2);
+        ArsenalScreenStyle.drawListRow(g, rowX, rowY, rowW, GRAFT_ROW_H - 2, false, hovered,
+                row.remove() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT_DIM);
+        ModificationIcons.draw(g, row.templateId(), rowX + 4, rowY + 1, ModificationIcons.SIZE);
+        int buttonX = rowX + rowW - ACTION_W - 2;
+        int infoRight = buttonX - 6;
+        if (!row.remove() && row.cost() > 0) {
+            Component cost = Component.translatable("gui.arsenalgraft.host_cost", row.cost());
+            infoRight -= font.width(cost);
+            g.drawString(font, cost, infoRight, rowY + 5,
+                    chips >= row.cost() ? ArsenalScreenStyle.TEXT_DIM : ArsenalScreenStyle.DANGER, false);
+            infoRight -= 6;
+        }
+        if (row.slot() != null) {
+            Component slot = Component.translatable(row.slot().getTranslationKey());
+            infoRight -= font.width(slot);
+            g.drawString(font, slot, infoRight, rowY + 5, ArsenalScreenStyle.TEXT_FAINT, false);
+            infoRight -= 6;
+        }
+        g.drawString(font, ClientTextUtil.trimToWidth(font, row.label(), infoRight - rowX - 24),
+                rowX + 24, rowY + 5, ArsenalScreenStyle.TEXT, false);
+        boolean overButton = contains(mouseX, mouseY, buttonX, rowY + 2, ACTION_W, GRAFT_ROW_H - 6);
+        ArsenalScreenStyle.drawButton(g, buttonX, rowY + 2, ACTION_W, GRAFT_ROW_H - 6, overButton, true,
+                row.remove() ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.OK);
+        g.drawCenteredString(font, Component.translatable(row.remove()
+                        ? "gui.arsenalgraft.host_config_remove"
+                        : "gui.arsenalgraft.host_config_install"),
+                buttonX + ACTION_W / 2, rowY + 5, overButton ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM);
+        actionBoxes.add(new int[]{buttonX, rowY + 2, ACTION_W, GRAFT_ROW_H - 6, index});
+    }
+
+    private int drawPill(GuiGraphics g, int mouseX, int mouseY, int px, Component label, boolean available) {
+        int pw = font.width(label) + 14, py = y + SECTION_Y - 2;
+        boolean active = showAvailable == available;
+        ArsenalScreenStyle.drawPill(g, px, py, pw, PILL_H, active,
+                contains(mouseX, mouseY, px, py, pw, PILL_H), ArsenalScreenStyle.ACCENT);
+        g.drawString(font, label, px + 7, py + 2,
+                active ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_FAINT, false);
+        pillBoxes.add(new int[]{px, py, pw, PILL_H, available ? 1 : 0});
+        return px + pw;
+    }
+
+    private void renderFooter(GuiGraphics g) {
+        int fy = screen.footerY(), fw = w - 60;
+        ArsenalScreenStyle.drawInset(g, x, fy, fw, ArsenalScreenStyle.BUTTON_H);
+        Component chips = Component.translatable("gui.arsenalgraft.host_config_grafts", countGrafts());
+        g.drawString(font, chips, x + 6, fy + 4, ArsenalScreenStyle.COPPER, false);
+        int hintX = x + 14 + font.width(chips);
+        g.drawString(font, ClientTextUtil.trimToWidth(font,
+                        Component.translatable("gui.arsenalgraft.host_footer_hint").getString(), x + fw - hintX - 4),
+                hintX, fy + 4, ArsenalScreenStyle.TEXT_FAINT, false);
+    }
+
+    /** 右栏一行:已装改造(remove=true)或候选模板。 */
+    private record Row(String label, ResourceLocation templateId, SlotType slot, int cost, boolean remove) {
+    }
+
+    private static List<Row> installedRows(SyncHostConfigPacket.HostRow host) {
         List<Row> rows = new ArrayList<>();
         for (ResourceLocation id : host.installedTemplateIds()) {
-            rows.add(new Row(ClientModificationCatalog.displayName(id), id, 0, true));
+            TemplateSummary summary = ClientModificationCatalog.get(id);
+            rows.add(new Row(ClientModificationCatalog.displayName(id), id,
+                    summary == null ? null : summary.slot(), 0, true));
         }
-        rows.add(new Row("————", null, 0, false));
+        return rows;
+    }
+
+    private static List<Row> availableRows(SyncHostConfigPacket.HostRow host) {
+        List<Row> rows = new ArrayList<>();
         BodyHostProfile profile = BodyHostProfile.forType(host.type());
         for (TemplateSummary summary : ClientModificationCatalog.all()) {
             if (profile.accepts(summary.slot())) {
-                rows.add(new Row(summary.name(), summary.id(), summary.chipCost(), false));
+                rows.add(new Row(summary.name(), summary.id(), summary.slot(), summary.chipCost(), false));
             }
         }
         return rows;
@@ -242,48 +292,42 @@ public class HostsPanel extends ArsenalPanel {
         if (button != 0) {
             return false;
         }
-        // 上半:自身协议(2×2 列,与渲染一致)
-        int colW = (w - 16) / PROTOCOL_COLS;
         for (int i = 0; i < PROTOCOL_ORDER.length; i++) {
-            int col = i % PROTOCOL_COLS;
-            int row = i / PROTOCOL_COLS;
-            int rowX = x + 8 + col * colW;
-            int ry = y + 18 + row * (PROTOCOL_ROW_H + PROTOCOL_ROW_GAP);
-            if (contains(mouseX, mouseY, rowX, ry, colW, PROTOCOL_ROW_H)) {
+            if (contains(mouseX, mouseY, cardX(i), y + CARD_Y, cardW(), CARD_H)) {
                 selectProtocol(PROTOCOL_ORDER[i]);
                 return true;
             }
         }
-        // 下半:宿主列表
-        int dy = y + DEPLOY_TOP + 6;
-        int dh = h - (dy - y);
-        if (mouseX >= x + 8 && mouseX < x + 8 + LEFT_W && mouseY >= dy && mouseY < dy + dh) {
-            int index = (int) ((mouseY - dy - 2) / ROW_H) + leftScroll;
+        int top = y + LIST_Y;
+        if (contains(mouseX, mouseY, x, top + 2, LIST_W, listH() - 4)) {
+            int index = (int) ((mouseY - top - 2) / HOST_ROW_H) + hostScroll;
             if (index >= 0 && index < hosts.size()) {
                 selectedHostId = hosts.get(index).hostId();
-                rightScroll = 0;
+                showAvailable = hosts.get(index).installedTemplateIds().isEmpty();
+                graftScroll = 0;
                 return true;
             }
         }
-        // 右侧行:装/拆
+        for (int[] pill : pillBoxes) {
+            if (contains(mouseX, mouseY, pill[0], pill[1], pill[2], pill[3])) {
+                showAvailable = pill[4] == 1;
+                graftScroll = 0;
+                return true;
+            }
+        }
         SyncHostConfigPacket.HostRow host = findHost(selectedHostId);
-        if (host != null) {
-            int rx = x + 8 + LEFT_W + GAP;
-            int rw = w - (rx - x) - 8;
-            int rowsTop = dy + 28;
-            if (mouseX >= rx && mouseX < rx + rw && mouseY >= rowsTop && mouseY < dy + dh) {
-                int index = rightScroll + (int) ((mouseY - rowsTop) / ROW_H);
-                List<Row> rows = buildRightRows(host);
-                if (index >= 0 && index < rows.size()) {
-                    Row r = rows.get(index);
-                    if (r.templateId() != null) {
-                        PacketDistributor.sendToServer(new HostModificationActionPacket(
-                                r.remove() ? HostModificationActionPacket.Action.REMOVE
-                                        : HostModificationActionPacket.Action.INSTALL,
-                                host.hostId(), r.templateId(), java.util.UUID.randomUUID()));
-                    }
-                    return true;
-                }
+        if (host == null) {
+            return false;
+        }
+        List<Row> rows = showAvailable ? availableRows(host) : installedRows(host);
+        for (int[] box : actionBoxes) {
+            if (contains(mouseX, mouseY, box[0], box[1], box[2], box[3]) && box[4] < rows.size()) {
+                Row row = rows.get(box[4]);
+                PacketDistributor.sendToServer(new HostModificationActionPacket(
+                        row.remove() ? HostModificationActionPacket.Action.REMOVE
+                                : HostModificationActionPacket.Action.INSTALL,
+                        host.hostId(), row.templateId(), java.util.UUID.randomUUID()));
+                return true;
             }
         }
         return false;
@@ -291,12 +335,13 @@ public class HostsPanel extends ArsenalPanel {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        int dy = y + DEPLOY_TOP + 6;
-        int dh = h - (dy - y);
         int delta = scrollY > 0 ? -1 : 1;
-        if (mouseX >= x + 8 && mouseX < x + 8 + LEFT_W && mouseY >= dy && mouseY < dy + dh) {
-            int visible = (dh) / ROW_H;
-            leftScroll = clamp(leftScroll + delta, 0, Math.max(0, hosts.size() - visible));
+        if (contains(mouseX, mouseY, x, y + LIST_Y, LIST_W, listH())) {
+            hostScroll = Math.max(0, hostScroll + delta);
+            return true;
+        }
+        if (contains(mouseX, mouseY, graftX(), y + LIST_Y, w - LIST_W - GAP, listH())) {
+            graftScroll = Math.max(0, graftScroll + delta);
             return true;
         }
         return false;

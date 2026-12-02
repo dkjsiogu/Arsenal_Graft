@@ -38,14 +38,17 @@ public final class ArsenalTooltip {
         x = Math.min(Math.max(2, x), g.guiWidth() - w - 2);
         y = Math.min(Math.max(2, y), g.guiHeight() - h - 2);
 
-        g.fill(x, y, x + w, y + h, 0xF20E1418);
-        ArsenalScreenStyle.border1px(g, x, y, w, h, ArsenalScreenStyle.ACCENT_DIM);
-        g.fill(x + 1, y + h - 1, x + w - 1, y + h, ArsenalScreenStyle.ACCENT_DIM);
+        g.fill(x + 2, y + 3, x + w + 2, y + h + 3, 0x66000000);
+        g.fill(x, y, x + w, y + h, 0xFA0B1116);
+        ArsenalScreenStyle.border1px(g, x, y, w, h, ArsenalScreenStyle.LINE_SOFT);
+        g.fill(x + 1, y + 1, x + w - 1, y + 2, ArsenalScreenStyle.COPPER);
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, ArsenalScreenStyle.ACCENT_DIM);
 
         int ty = y + PAD;
-        for (Component line : lines) {
-            int color = colorFor(line);
-            g.drawString(font, line, x + PAD, ty, color, false);
+        for (int i = 0; i < lines.size(); i++) {
+            Component line = lines.get(i);
+            int color = i == 0 ? ArsenalScreenStyle.TEXT : colorFor(line);
+            g.drawString(font, line, x + PAD, ty, color, i == 0);
             ty += LINE_H;
         }
     }

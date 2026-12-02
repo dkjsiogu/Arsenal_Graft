@@ -1,6 +1,7 @@
 package com.arsenalgraft.component.impl;
 
 import com.arsenalgraft.api.TargetMode;
+import com.arsenalgraft.api.TargetScope;
 import com.arsenalgraft.component.BaseComponent;
 import com.arsenalgraft.component.IModificationComponent;
 import net.minecraft.core.HolderLookup;
@@ -44,6 +45,7 @@ public class AutoAttackComponent extends BaseComponent {
     private boolean auraEnabled = true;
     private boolean targetPlayers = false;
     private boolean targetNeutralMobs = false;
+    private TargetScope targetScope = TargetScope.HOSTILE;
     private int auraScanInterval = 2;
     private TargetMode targetMode = TargetMode.AOE;
     private TriggerMode triggerMode = TriggerMode.HOLD;
@@ -102,8 +104,17 @@ public class AutoAttackComponent extends BaseComponent {
         return this;
     }
 
+    public TargetScope getTargetScope() {
+        return targetScope;
+    }
+
+    public AutoAttackComponent setTargetScope(TargetScope targetScope) {
+        this.targetScope = targetScope != null ? targetScope : TargetScope.HOSTILE;
+        return this;
+    }
+
     public boolean canTargetPlayers() {
-        return targetPlayers;
+        return targetPlayers && targetScope == TargetScope.ALL;
     }
 
     public AutoAttackComponent setTargetPlayers(boolean targetPlayers) {
@@ -112,7 +123,7 @@ public class AutoAttackComponent extends BaseComponent {
     }
 
     public boolean canTargetNeutralMobs() {
-        return targetNeutralMobs;
+        return targetNeutralMobs && targetScope != TargetScope.HOSTILE;
     }
 
     public AutoAttackComponent setTargetNeutralMobs(boolean targetNeutralMobs) {
@@ -176,6 +187,7 @@ public class AutoAttackComponent extends BaseComponent {
         copy.auraEnabled = this.auraEnabled;
         copy.targetPlayers = this.targetPlayers;
         copy.targetNeutralMobs = this.targetNeutralMobs;
+        copy.targetScope = targetScope;
         copy.auraScanInterval = this.auraScanInterval;
         copy.targetMode = this.targetMode;
         copy.triggerMode = this.triggerMode;
@@ -192,6 +204,7 @@ public class AutoAttackComponent extends BaseComponent {
         tag.putBoolean("auraEnabled", auraEnabled);
         tag.putBoolean("targetPlayers", targetPlayers);
         tag.putBoolean("targetNeutralMobs", targetNeutralMobs);
+        tag.putString("targetScope", targetScope.name());
         tag.putInt("auraScanInterval", auraScanInterval);
         tag.putString("targetMode", targetMode.name());
         tag.putString("triggerMode", triggerMode.name());
@@ -216,6 +229,9 @@ public class AutoAttackComponent extends BaseComponent {
         }
         if (tag.contains("targetPlayers")) {
             targetPlayers = tag.getBoolean("targetPlayers");
+        }
+        if (tag.contains("targetScope")) {
+            targetScope = TargetScope.fromId(tag.getString("targetScope"));
         }
         if (tag.contains("targetNeutralMobs")) {
             targetNeutralMobs = tag.getBoolean("targetNeutralMobs");

@@ -105,6 +105,10 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         activePanel.init();
     }
 
+    public void switchTab(Tab tab) {
+        setActiveTab(tab);
+    }
+
     private void setActiveTab(Tab tab) {
         if (tab != activeTab) {
             activeTab = tab;
@@ -133,8 +137,7 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
 
     @Override
     public void render(@Nonnull GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        // 轻微暗化背景以聚焦（克制，不全黑）
-        g.fill(0, 0, width, height, 0x50101418);
+        g.fill(0, 0, width, height, 0x62090D11);
 
         Component screenTitle = switch (activeTab) {
             case OVERVIEW -> Component.translatable("gui.arsenalgraft.modification_manager");
@@ -144,18 +147,37 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         };
         ArsenalScreenStyle.drawPanel(g, leftPos, topPos,
                 RiftPanelLayout.TERMINAL_W, RiftPanelLayout.TERMINAL_H);
-        // 引导侧栏:贴在主窗口右外侧、与终端同层。原本走原版 toast(右上角、盖在界面之上),
-        // 会压住面板文字;各占各的矩形之后结构上不可能重叠。
         GuidanceSidebar.render(g, leftPos, rightEdge(), topPos, Math.max(RiftPanelLayout.TERMINAL_H, height - topPos - 4), width);
 
-        // 标题栏：移植核心图标 + 粗体标题 + 右上关闭 ×；下方一条细分隔线。
         int titleY = topPos + 5;
         HudSkin.icon(g, HudSkin.ICON_GRAFT, leftPos + 12, titleY, 16);
-        g.drawString(font, screenTitle.copy().withStyle(ChatFormatting.BOLD),
-                leftPos + 32, titleY + 4, ArsenalScreenStyle.TEXT, false);
-        boolean closeHovered = mouseX >= rightEdge() - 24 && mouseX < rightEdge() - 10
-                && mouseY >= titleY && mouseY < titleY + 16;
-        g.drawString(font, "×", rightEdge() - 22, titleY + 4,
+        Component boldTitle = screenTitle.copy().withStyle(ChatFormatting.BOLD);
+        g.drawString(font, boldTitle, leftPos + 32, titleY + 4, ArsenalScreenStyle.TEXT, true);
+
+        boolean nearTable = minecraft != null && minecraft.player != null
+                && (minecraft.player.isCreative() || com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
+                        minecraft.player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS));
+        Component modeBadge = Component.translatable(nearTable
+                ? "gui.arsenalgraft.terminal.mode_clinical"
+                : "gui.arsenalgraft.terminal.mode_remote");
+        int badgeW = font.width(modeBadge) + 18;
+        int badgeX = rightEdge() - 32 - badgeW;
+        int badgeY = titleY + 2;
+        if (badgeX > leftPos + 38 + font.width(boldTitle)) {
+            int badgeAccent = nearTable ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER;
+            g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 12, nearTable ? 0xFF102420 : 0xFF221A12);
+            ArsenalScreenStyle.border1px(g, badgeX, badgeY, badgeW, 12, nearTable ? 0xFF2D6654 : 0xFF6B4B2A);
+            HudSkin.icon(g, HudSkin.ICON_TABLE, badgeX + 3, badgeY + 2, 8);
+            g.drawString(font, modeBadge, badgeX + 14, badgeY + 2, badgeAccent, false);
+        }
+
+        boolean closeHovered = mouseX >= rightEdge() - 25 && mouseX < rightEdge() - 11
+                && mouseY >= titleY + 1 && mouseY < titleY + 15;
+        if (closeHovered) {
+            g.fill(rightEdge() - 25, titleY + 1, rightEdge() - 11, titleY + 15, 0xFF3A1E1E);
+            ArsenalScreenStyle.border1px(g, rightEdge() - 25, titleY + 1, 14, 14, ArsenalScreenStyle.DANGER);
+        }
+        g.drawString(font, "×", rightEdge() - 21, titleY + 4,
                 closeHovered ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.DANGER, false);
         g.fill(leftPos + 12, topPos + 22, rightEdge() - 12, topPos + 23, ArsenalScreenStyle.LINE);
 
@@ -186,10 +208,11 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
                     : hovered ? ArsenalScreenStyle.TEXT_DIM
                               : ArsenalScreenStyle.TEXT_FAINT;
             Component label = Component.translatable(tab.key);
-            int total = 8 + 3 + font.width(label);
+            int iconSize = 10;
+            int total = iconSize + 4 + font.width(label);
             int start = tx + Math.max(4, (tabW - total) / 2);
-            HudSkin.icon(g, tabIcon(tab), start, tabBarY + 5, 8, selected ? 1.0F : 0.72F);
-            g.drawString(font, label, start + 11, tabBarY + 4, color, false);
+            HudSkin.icon(g, tabIcon(tab), start, tabBarY + 4, iconSize, selected ? 1.0F : 0.72F);
+            g.drawString(font, label, start + iconSize + 4, tabBarY + 5, color, selected);
         }
     }
 

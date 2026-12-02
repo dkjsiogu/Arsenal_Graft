@@ -110,15 +110,13 @@ public final class BodySilhouette {
     private static final Map<SlotType, Placement> PLACEMENTS = new EnumMap<>(SlotType.class);
 
     static {
-        // 每组都贴着它代表的部件:头在上、背与手在左、腿与足在右,胸直接画在胸口上。
-        // 侧栏左右各一列,纵排顺序照着身体从上到下走,视线不用来回跳。
-        PLACEMENTS.put(SlotType.HEAD, new Placement(10, 3, 1, Side.RIGHT, false));
-        PLACEMENTS.put(SlotType.BACK, new Placement(44, 3, 1, Side.LEFT, false));
-        PLACEMENTS.put(SlotType.CHEST, new Placement(58, 3, 2, Side.ON_BODY, false));
-        PLACEMENTS.put(SlotType.HAND, new Placement(78, 3, 2, Side.LEFT, false));
-        PLACEMENTS.put(SlotType.LEGS, new Placement(114, 3, 1, Side.RIGHT, false));
-        PLACEMENTS.put(SlotType.FEET, new Placement(130, 3, 2, Side.RIGHT, true));
-        PLACEMENTS.put(SlotType.INTERNAL, new Placement(118, 5, 2, Side.BOTTOM_LEFT, false));
+        PLACEMENTS.put(SlotType.HEAD, new Placement(12, 3, 1, Side.RIGHT, false));
+        PLACEMENTS.put(SlotType.BACK, new Placement(46, 3, 1, Side.LEFT, false));
+        PLACEMENTS.put(SlotType.CHEST, new Placement(62, 3, 2, Side.ON_BODY, false));
+        PLACEMENTS.put(SlotType.HAND, new Placement(84, 3, 2, Side.LEFT, false));
+        PLACEMENTS.put(SlotType.LEGS, new Placement(112, 3, 1, Side.RIGHT, false));
+        PLACEMENTS.put(SlotType.FEET, new Placement(146, 3, 1, Side.RIGHT, false));
+        PLACEMENTS.put(SlotType.INTERNAL, new Placement(134, 5, 2, Side.BOTTOM_LEFT, false));
     }
 
     /** 选中部位时描绿框的身体分区。 */
@@ -264,7 +262,7 @@ public final class BodySilhouette {
         Map<SlotType, int[]> hitboxes = new EnumMap<>(SlotType.class);
         Font font = Minecraft.getInstance().font;
         int fx = x + (w - FIG_COLS * CELL) / 2;
-        int fy = y + 4;
+        int fy = y + Math.max(4, (h - FIG_ROWS * CELL) / 2);
         drawFigure(g, fx, fy, selectedSlot);
 
         for (SlotType slot : PLACEMENTS.keySet()) {
@@ -318,18 +316,17 @@ public final class BodySilhouette {
         int h = FIG_ROWS * CELL;
         // 解剖网格：中线略暖，其余极淡。
         for (int gx = 0; gx <= w; gx += CELL * 4) {
-            int color = gx == w / 2 ? 0x22B07A46 : 0x14AAB6BE;
+            int color = gx == w / 2 ? 0x2AD4924E : 0x1680B8C4;
             g.fill(fx + gx, fy, fx + gx + 1, fy + h, color);
         }
         for (int gy = 0; gy <= h; gy += CELL * 4) {
-            g.fill(fx, fy + gy, fx + w, fy + gy + 1, 0x14AAB6BE);
+            g.fill(fx, fy + gy, fx + w, fy + gy + 1, 0x1480B8C4);
         }
-        // 四角刻线
         int tick = 6;
         for (int[] c : new int[][]{{fx, fy, 1, 1}, {fx + w - 1, fy, -1, 1},
                 {fx, fy + h - 1, 1, -1}, {fx + w - 1, fy + h - 1, -1, -1}}) {
-            g.fill(c[0], c[1], c[0] + c[2] * tick, c[1] + c[3], 0xFFB07A46);
-            g.fill(c[0], c[1], c[0] + c[2], c[1] + c[3] * tick, 0xFFB07A46);
+            g.fill(c[0], c[1], c[0] + c[2] * tick, c[1] + c[3], ArsenalScreenStyle.COPPER);
+            g.fill(c[0], c[1], c[0] + c[2], c[1] + c[3] * tick, ArsenalScreenStyle.COPPER);
         }
         g.blit(BODY_TEXTURE, fx, fy, w, h, 0.0F, 0.0F, w, h, w, h);
         List<Part> parts = selectedSlot == null ? null : HIGHLIGHT.get(selectedSlot);

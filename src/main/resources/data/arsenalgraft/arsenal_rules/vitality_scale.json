@@ -1,5 +1,5 @@
 {
-  "_comment": "生命力指数律:每件 vitality 血装把最大生命抬一个底数(2.2^n,上限见 CombatTuning.VITALITY_CAP)。SENSE 相位每 tick 刷新修饰符;durationTicks=2 让修饰符跨过下一次 sweep,避免'掉上限→当前血被钳低→再按比例补满'的每 tick 满血循环。",
+  "_comment": "生命力指数律:每件 vitality 血装把最大生命抬一个底数(2^n,底数与上限见 CombatTuning)。SENSE 相位每 tick 刷新修饰符;durationTicks=2 让修饰符跨过下一次 sweep,避免'掉上限→当前血被钳低→再按比例补满'的每 tick 满血循环。",
   "rules": [
     {
       "when": {

@@ -1,5 +1,5 @@
 {
-  "parent": "arsenalgraft:body_grafting/installed_modification",
+  "parent": "arsenalgraft:main/implant_first_organ",
   "display": {
     "icon": {
       "id": "minecraft:chest"

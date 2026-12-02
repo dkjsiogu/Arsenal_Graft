@@ -26,9 +26,9 @@ final class ConquestLoadouts {
         String override = System.getProperty("arsenalgraft.conquestBattleTemplates", "");
         if (!override.isBlank()) return List.of(override.split(","));
         List<String> mods = new ArrayList<>(List.of("reinforced_arm", "reinforced_arm", "ironhide_plating", "scarred_bone_graft"));
-        if (stage >= 2) mods.addAll(List.of("combat_intelligence", "mechanical_arm", "aether_phase_engine", "thermal_boiler_core", "kinetic_reservoir"));
+        if (stage >= 2) mods.addAll(List.of("combat_intelligence", "mechanical_arm", "aether_phase_engine", "thermal_boiler_core", "kinetic_reservoir", "bulwark_core"));
         if (stage < 3) return mods;
-        mods.addAll(List.of("bulwark_core", "blood_pump_heart", "root_weave", "shield_arm", "cooling_module"));
+        mods.addAll(List.of("blood_pump_heart", "root_weave", "shield_arm", "cooling_module"));
         if (route.equals("mechanical")) {
             mods.addAll(List.of("mechanical_arm", "hydraulic_compressor", "hydraulic_pulverizer"));
             if (stage >= 4) mods.addAll(List.of("heterograft_six_arms", "giant_slayer", "governor_amplifier"));

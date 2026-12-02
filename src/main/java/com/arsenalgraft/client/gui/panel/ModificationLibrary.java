@@ -3,6 +3,7 @@ package com.arsenalgraft.client.gui.panel;
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.api.TemplateSummary;
 import com.arsenalgraft.body.BodyRoute;
+import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ModificationIcons;
 import net.minecraft.client.Minecraft;
@@ -29,15 +30,27 @@ import java.util.function.Predicate;
  */
 public final class ModificationLibrary {
 
-    /** 图标格边长(含内边距)。 */
+    public enum ScopeFilter {
+        ALL("gui.arsenalgraft.scope_all"),
+        EARLY("gui.arsenalgraft.scope_early"),
+        CRAFTABLE("gui.arsenalgraft.scope_craftable"),
+        INSTALLED("gui.arsenalgraft.scope_installed");
+
+        public final String key;
+        ScopeFilter(String key) { this.key = key; }
+    }
+
     public static final int CELL = 20;
-    private static final int SEARCH_H = 12;
+    private static final int NAMED_COLUMNS = 3;
+    private static final int NAMED_LIMIT = 30;
+    private static final int SEARCH_H = 14;
     private static final int FILTER_H = 12;
     private static final int TAB_GAP_X = 2;
     private static final int TAB_GAP_Y = 2;
     private static final int SECTION_GAP = 3;
 
     private String query = "";
+    private ScopeFilter scopeFilter = ScopeFilter.ALL;
     @Nullable
     private BodyRoute routeFilter;
     @Nullable
@@ -47,12 +60,22 @@ public final class ModificationLibrary {
     private final List<TemplateSummary> visible = new ArrayList<>();
     private final List<int[]> cellBoxes = new ArrayList<>();
     private final List<int[]> routeTabBoxes = new ArrayList<>();
+    private final List<int[]> scopeTabBoxes = new ArrayList<>();
     private int searchBoxY;
     private int searchBoxX;
     private int searchBoxW;
     private boolean searchFocused;
     @Nullable
     private TemplateSummary hovered;
+
+    public void setScopeFilter(ScopeFilter scope) {
+        this.scopeFilter = scope == null ? ScopeFilter.ALL : scope;
+        this.scroll = 0;
+    }
+
+    public ScopeFilter scopeFilter() {
+        return scopeFilter;
+    }
 
     public void setSlotFilter(@Nullable SlotType slot) {
         // 再点一次同一个部位 = 取消筛选,避免用户被困在某个部位里出不来。
@@ -112,40 +135,46 @@ public final class ModificationLibrary {
                                         List<TemplateSummary> source,
                                         @Nullable ResourceLocation selectedId,
                                         Predicate<ResourceLocation> installed,
+                                        Predicate<TemplateSummary> craftable,
                                         int mouseX, int mouseY) {
         Font font = Minecraft.getInstance().font;
         cellBoxes.clear();
         hovered = null;
 
-        // ── 搜索框 ──
+        int scopeTotalW = drawScopePills(g, font, x, y, w, mouseX, mouseY);
+        int searchW = Math.max(60, w - scopeTotalW - 4);
         searchBoxY = y;
         searchBoxX = x;
-        searchBoxW = w;
-        g.fill(x, y, x + w, y + SEARCH_H, ArsenalScreenStyle.ROW_BG);
+        searchBoxW = searchW;
+        g.fill(x, y, x + searchW, y + SEARCH_H, ArsenalScreenStyle.BG_CONTENT);
+        ArsenalScreenStyle.border1px(g, x, y, searchW, SEARCH_H,
+                searchFocused ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.LINE);
         String shown = query.isEmpty()
                 ? Component.translatable("gui.arsenalgraft.library_search").getString()
                 : query + (searchFocused ? "_" : "");
-        g.drawString(font, shown, x + 4, y + 2,
-                query.isEmpty() ? ArsenalScreenStyle.TEXT_DIM : ArsenalScreenStyle.TEXT, false);
+        g.drawString(font, font.plainSubstrByWidth(shown, Math.max(8, searchW - 8)), x + 4, y + 3,
+                query.isEmpty() ? ArsenalScreenStyle.TEXT_FAINT : ArsenalScreenStyle.TEXT, false);
 
-        // ── 路线筛选 ──
         int fy = y + SEARCH_H + SECTION_GAP;
-        int tabsH = drawRouteTabs(g, font, x, fy, w);
+        int tabsH = drawRouteTabs(g, font, x, fy, w, mouseX, mouseY);
 
-        // ── 网格 ──
         int gridY = fy + tabsH + SECTION_GAP;
-        int gridH = h - (gridY - y);
-        int cols = Math.max(1, w / CELL);
-        rebuildVisible(source);
+        int gridH = Math.max(0, h - (gridY - y));
+        int scrollReserve = 4;
+        rebuildVisible(source, installed, craftable);
+        boolean named = visible.size() <= NAMED_LIMIT;
+        int cols = named ? NAMED_COLUMNS : Math.max(1, (w - scrollReserve) / CELL);
+        int stride = named ? (w - scrollReserve) / NAMED_COLUMNS : CELL;
         int rows = (visible.size() + cols - 1) / cols;
-        int maxScroll = Math.max(0, rows * CELL - gridH);
+        int contentH = rows * CELL;
+        int maxScroll = Math.max(0, contentH - gridH);
         scroll = Math.max(0, Math.min(scroll, maxScroll));
 
-        g.enableScissor(x, gridY, x + w, gridY + gridH);
+        g.enableScissor(x, gridY, x + w - scrollReserve, gridY + gridH);
         for (int i = 0; i < visible.size(); i++) {
             int r = i / cols;
             int c = i % cols;
-            int cxp = x + c * CELL;
+            int cxp = x + c * stride;
             int cyp = gridY + r * CELL - scroll;
             if (cyp + CELL < gridY || cyp > gridY + gridH) {
                 cellBoxes.add(null);
@@ -153,29 +182,43 @@ public final class ModificationLibrary {
             }
             TemplateSummary s = visible.get(i);
             boolean sel = s.id().equals(selectedId);
-            int cellW = CELL - 2;
+            boolean isInst = installed.test(s.id());
+            boolean isCraft = !isInst && craftable.test(s);
+            int cellW = stride - 2;
             int cellH = CELL - 2;
-            g.fill(cxp, cyp, cxp + cellW, cyp + cellH,
-                    sel ? ArsenalScreenStyle.SURFACE : ArsenalScreenStyle.ROW_BG);
-            // 格子统一 1px 细边,选中时转淡青并加左侧 2px 竖条,悬停时提亮底色。
+            int cellBg = sel ? 0xFF19323B
+                    : isInst ? 0xFF122320
+                    : isCraft ? 0xFF152028
+                              : 0xFF0A1014;
+            g.fill(cxp, cyp, cxp + cellW, cyp + cellH, cellBg);
             boolean hoverCell = mouseX >= cxp && mouseX < cxp + cellW
                     && mouseY >= cyp && mouseY < cyp + cellH;
             if (hoverCell) {
-                g.fill(cxp, cyp, cxp + cellW, cyp + cellH, 0x501B2A31);
+                g.fill(cxp, cyp, cxp + cellW, cyp + cellH, 0x456CD0DE);
             }
-            ArsenalScreenStyle.border1px(g, cxp, cyp, cellW, cellH,
-                    sel ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.LINE_SOFT);
+            int border = sel ? ArsenalScreenStyle.ACCENT
+                    : hoverCell ? ArsenalScreenStyle.COPPER
+                    : isInst ? 0xFF3A7860
+                    : isCraft ? ArsenalScreenStyle.LINE_SOFT
+                              : ArsenalScreenStyle.LINE;
+            ArsenalScreenStyle.border1px(g, cxp, cyp, cellW, cellH, border);
             if (sel) {
                 g.fill(cxp, cyp, cxp + 2, cyp + cellH, ArsenalScreenStyle.ACCENT);
+            } else if (isCraft) {
+                g.fill(cxp + 2, cyp + cellH - 2, cxp + cellW - 2, cyp + cellH - 1, ArsenalScreenStyle.COPPER);
             }
-            if (!ModificationIcons.draw(g, s.id(), cxp + 2, cyp + 2, ModificationIcons.SIZE)) {
-                // 没图标时退回名字首字,总比空格子强。
+            if (!ModificationIcons.draw(g, s.id(), cxp + 1, cyp + 1, ModificationIcons.SIZE)) {
                 g.drawString(font, s.name().substring(0, Math.min(1, s.name().length())),
                         cxp + 6, cyp + 5, ArsenalScreenStyle.TEXT, false);
             }
-            if (installed.test(s.id())) {
-                // 右上角一点绿:告诉玩家这件已经在身上了,点它能停用/卸载。
-                g.fill(cxp + cellW - 5, cyp + 1, cxp + cellW - 2, cyp + 4, ArsenalScreenStyle.OK);
+            if (named) {
+                g.drawString(font, font.plainSubstrByWidth(s.name(), cellW - ModificationIcons.SIZE - 10),
+                        cxp + ModificationIcons.SIZE + 4, cyp + 5,
+                        sel ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM, false);
+            }
+            if (isInst) {
+                g.fill(cxp + cellW - 5, cyp + 1, cxp + cellW - 1, cyp + 5, 0xFF0A1814);
+                g.fill(cxp + cellW - 4, cyp + 2, cxp + cellW - 2, cyp + 4, ArsenalScreenStyle.OK);
             }
             if (hoverCell) {
                 hovered = s;
@@ -183,23 +226,46 @@ public final class ModificationLibrary {
             cellBoxes.add(new int[]{cxp, cyp, cellW, cellH});
         }
         g.disableScissor();
+        ArsenalScreenStyle.drawScrollbar(g, x + w - 2, gridY, gridH, scroll, contentH);
 
         if (visible.isEmpty()) {
-            ArsenalScreenStyle.drawEmptyState(g, font, x, gridY, w, gridH,
+            ArsenalScreenStyle.drawEmptyState(g, font, x, gridY, w - scrollReserve, gridH,
                     Component.translatable("gui.arsenalgraft.library_empty").getString(),
                     Component.translatable("gui.arsenalgraft.library_empty_hint").getString());
         }
         return visible;
     }
 
-    /**
-     * 路线页签:排不下就换行,返回页签块的实际高度。
-     *
-     * <p>第一版是排满就 {@code break},结果后面几条路线根本画不出来——玩家既看不到
-     * 也点不到。八个页签用全名要 260px 以上,库区只有 206px,所以这里既换了短名
-     * 也上了换行:短名让中文一行放得下,换行兜住英文这种更长的名字。</p>
-     */
-    private int drawRouteTabs(GuiGraphics g, Font font, int x, int y, int w) {
+    private int drawScopePills(GuiGraphics g, Font font, int x, int y, int w, int mouseX, int mouseY) {
+        scopeTabBoxes.clear();
+        ScopeFilter[] scopes = ScopeFilter.values();
+        Component[] labels = new Component[scopes.length];
+        int[] widths = new int[scopes.length];
+        int total = 0;
+        for (int i = 0; i < scopes.length; i++) {
+            labels[i] = Component.translatable(scopes[i].key);
+            widths[i] = font.width(labels[i]) + 8;
+            total += widths[i] + (i > 0 ? 2 : 0);
+        }
+        int cx = x + w - total;
+        for (int i = 0; i < scopes.length; i++) {
+            int pw = widths[i];
+            boolean active = scopes[i] == scopeFilter;
+            boolean hov = mouseX >= cx && mouseX < cx + pw && mouseY >= y && mouseY < y + SEARCH_H;
+            int accent = scopes[i] == ScopeFilter.CRAFTABLE ? ArsenalScreenStyle.COPPER
+                    : scopes[i] == ScopeFilter.INSTALLED ? ArsenalScreenStyle.OK
+                                                         : ArsenalScreenStyle.ACCENT;
+            ArsenalScreenStyle.drawPill(g, cx, y, pw, SEARCH_H, active, hov, accent);
+            g.drawString(font, labels[i], cx + 4, y + 3,
+                    active ? ArsenalScreenStyle.TEXT : hov ? ArsenalScreenStyle.TEXT_DIM : ArsenalScreenStyle.TEXT_FAINT,
+                    false);
+            scopeTabBoxes.add(new int[]{cx, y, pw, SEARCH_H, scopes[i].ordinal()});
+            cx += pw + 2;
+        }
+        return total;
+    }
+
+    private int drawRouteTabs(GuiGraphics g, Font font, int x, int y, int w, int mouseX, int mouseY) {
         routeTabBoxes.clear();
         BodyRoute[] routes = BodyRoute.values();
         Component[] labels = new Component[routes.length + 1];
@@ -209,7 +275,7 @@ public final class ModificationLibrary {
         }
         int[] widths = new int[labels.length];
         for (int i = 0; i < labels.length; i++) {
-            widths[i] = font.width(labels[i]) + 6;
+            widths[i] = font.width(labels[i]) + 7;
         }
 
         RouteTabStrip.Layout layout =
@@ -219,13 +285,29 @@ public final class ModificationLibrary {
             int by = y + box.y();
             BodyRoute route = box.index() == 0 ? null : routes[box.index() - 1];
             boolean active = route == routeFilter;
-            g.fill(bx, by, bx + box.w(), by + FILTER_H,
-                    active ? ArsenalScreenStyle.SURFACE : ArsenalScreenStyle.ROW_BG);
+            boolean hov = mouseX >= bx && mouseX < bx + box.w() && mouseY >= by && mouseY < by + FILTER_H;
+            int accent = routeAccent(route);
+            ArsenalScreenStyle.drawPill(g, bx, by, box.w(), FILTER_H, active, hov, accent);
+            if (!active && (route == BodyRoute.MECHANICAL || route == BodyRoute.FLESH || route == BodyRoute.MAGIC)) {
+                g.fill(bx + 2, by + FILTER_H - 2, bx + box.w() - 2, by + FILTER_H - 1,
+                        (accent & 0x00FFFFFF) | 0x66000000);
+            }
             g.drawString(font, labels[box.index()], bx + 3, by + 2,
-                    active ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM, false);
+                    active ? ArsenalScreenStyle.TEXT : hov ? ArsenalScreenStyle.TEXT_DIM : ArsenalScreenStyle.TEXT_FAINT,
+                    false);
             routeTabBoxes.add(new int[]{bx, by, box.w(), FILTER_H, route == null ? -1 : route.ordinal()});
         }
         return layout.height();
+    }
+
+    private static int routeAccent(@Nullable BodyRoute route) {
+        if (route == null) return ArsenalScreenStyle.ACCENT;
+        return switch (route) {
+            case MECHANICAL -> ArsenalScreenStyle.ACCENT;
+            case FLESH -> 0xFFD06068;
+            case MAGIC -> ArsenalScreenStyle.MAGIC_ACCENT;
+            default -> ArsenalScreenStyle.COPPER;
+        };
     }
 
     /**
@@ -248,19 +330,38 @@ public final class ModificationLibrary {
                 || s.id().getPath().contains(q);
     }
 
-    private void rebuildVisible(List<TemplateSummary> source) {
+    private void rebuildVisible(List<TemplateSummary> source,
+                                Predicate<ResourceLocation> installed,
+                                Predicate<TemplateSummary> craftable) {
         visible.clear();
         for (TemplateSummary s : source) {
-            if (matches(s, query, routeFilter, slotFilter)) {
+            if (!matches(s, query, routeFilter, slotFilter)) {
+                continue;
+            }
+            boolean scopeOk = switch (scopeFilter) {
+                case ALL -> true;
+                case EARLY -> s.bodyProfile().stage() == BodyStage.EARLY;
+                case CRAFTABLE -> craftable.test(s) || installed.test(s.id());
+                case INSTALLED -> installed.test(s.id());
+            };
+            if (scopeOk) {
                 visible.add(s);
             }
         }
     }
 
-    /** 返回被点中的改造;没点中返回 null。同时处理搜索框聚焦与路线切换。 */
     @Nullable
     public TemplateSummary mouseClicked(double mx, double my, int x, int w) {
-        searchFocused = my >= searchBoxY && my <= searchBoxY + SEARCH_H && mx >= x && mx <= x + w;
+        for (int[] box : scopeTabBoxes) {
+            if (mx >= box[0] && mx <= box[0] + box[2] && my >= box[1] && my <= box[1] + box[3]) {
+                scopeFilter = ScopeFilter.values()[box[4]];
+                searchFocused = false;
+                scroll = 0;
+                return null;
+            }
+        }
+        searchFocused = my >= searchBoxY && my <= searchBoxY + SEARCH_H
+                && mx >= searchBoxX && mx <= searchBoxX + searchBoxW;
         for (int[] box : routeTabBoxes) {
             if (mx >= box[0] && mx <= box[0] + box[2] && my >= box[1] && my <= box[1] + box[3]) {
                 BodyRoute picked = box[4] < 0 ? null : BodyRoute.values()[box[4]];

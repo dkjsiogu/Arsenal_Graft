@@ -1,5 +1,6 @@
 package com.arsenalgraft.rift.conquest;
 
+import com.arsenalgraft.api.LocalText;
 import com.arsenalgraft.block.ArsenalBlocks;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.network.SyncConquestPacket;
@@ -57,7 +58,7 @@ public final class ConquestRuntime {
     }
 
     public static void stop() {
-        BATTLES.values().forEach(battle -> battle.finish(false, "服务器保存：本次挑战结束，征服成果保留"));
+        BATTLES.values().forEach(battle -> battle.finish(false, LocalText.encode("message.arsenalgraft.conquest.result_saved")));
         BATTLES.clear();
         PARTIES.clear();
         SELECTED_SEEDS.clear();
@@ -159,21 +160,21 @@ public final class ConquestRuntime {
     }
 
     public static void preview(ServerPlayer player, RiftRitualRoute route) {
-        if (battle(player.getUUID()) != null) { tell(player, "挑战进行中，结束后可重塑或迁址"); return; }
+        if (battle(player.getUUID()) != null) { tell(player, Component.translatable("message.arsenalgraft.conquest.battle_running")); return; }
         CoreBuildConfirmation.cancel(player.getUUID());
         BlockPos seed = seed(player);
-        if (seed == null) { tell(player, "先放置种核，再右键选址"); return; }
+        if (seed == null) { tell(player, Component.translatable("message.arsenalgraft.conquest.need_seed")); return; }
         ConquestSavedData data = ConquestSavedData.get(player.server);
         var dimension = player.level().dimension().location();
         var realm = com.arsenalgraft.realm.RealmSavedData.get(player.server).get(dimension);
         if (realm != null && !realm.mayBuild(player.getUUID())) {
-            tell(player, "需要此世界的建设权限才能建造征服核心"); return;
+            tell(player, Component.translatable("message.arsenalgraft.conquest.need_permission")); return;
         }
         if (realm != null && realm.kind() == com.arsenalgraft.realm.RealmRecord.Kind.HOME) {
-            tell(player, "家园用于世界改造与建设；请在开拓世界展开征服核心"); return;
+            tell(player, Component.translatable("message.arsenalgraft.conquest.home_world")); return;
         }
         if (data.dimension(dimension).profile() == null) {
-            tell(player, "此维度尚未配置征服目录"); return;
+            tell(player, Component.translatable("message.arsenalgraft.conquest.no_catalog")); return;
         }
         int stage = Math.max(1, data.dimension(dimension).stage());
         CoreLayout layout = new CoreLayout(CoreLayout.align(seed), route, stage,
@@ -213,7 +214,7 @@ public final class ConquestRuntime {
         com.arsenalgraft.progression.ArsenalProgression.recordMegastructureActivation(player);
         com.arsenalgraft.network.BodySignalEventPacket.send(player,
                 com.arsenalgraft.network.BodySignalEventPacket.EventKind.CORE_EXPAND, core.requested().stage());
-        tell(player, "已确认终局毁灭范围。选址检查后将有 20 秒撤离预告；请勿在核心旁安家");
+        tell(player, Component.translatable("message.arsenalgraft.conquest.bounds_confirmed"));
         sync(player);
     }
 
@@ -238,10 +239,10 @@ public final class ConquestRuntime {
         CoreRecord core = owned(owner);
         if (core == null || !core.layout().challengeBounds().contains(player.position())) return;
         LinkedHashSet<UUID> team = PARTIES.computeIfAbsent(leader, ignored -> new LinkedHashSet<>(List.of(leader)));
-        if (team.size() >= 4) { tell(player, "一场镇守最多四人"); return; }
+        if (team.size() >= 4) { tell(player, Component.translatable("message.arsenalgraft.conquest.party_full")); return; }
         PARTIES.values().forEach(other -> { if (other != team) other.remove(player.getUUID()); });
         team.add(player.getUUID());
-        tell(player, "已加入 " + owner.getName().getString() + " 的下一场镇守");
+        tell(player, Component.translatable("message.arsenalgraft.conquest.joined", owner.getName()));
         sync(player);
         sync(owner);
     }
@@ -271,9 +272,9 @@ public final class ConquestRuntime {
 
     public static void challenge(ServerPlayer player, int requestedStage) {
         CoreRecord core = owned(player);
-        if (core == null || !core.ready()) { tell(player, "核心展开完成后才能镇守"); return; }
+        if (core == null || !core.ready()) { tell(player, Component.translatable("message.arsenalgraft.conquest.core_not_ready")); return; }
         if (battle(player.getUUID()) != null) return;
-        if (!core.layout().challengeBounds().contains(player.position())) { tell(player, "请进入核心的镇守区域"); return; }
+        if (!core.layout().challengeBounds().contains(player.position())) { tell(player, Component.translatable("message.arsenalgraft.conquest.enter_area")); return; }
         var data = ConquestSavedData.get(player.server);
         var dimension = data.dimension(core.dimension());
         int stage = requestedStage > 0 ? requestedStage
@@ -287,7 +288,7 @@ public final class ConquestRuntime {
                     || !core.layout().challengeBounds().contains(member.position()) || battle(id) != null;
         });
         if (stage > 1 && party.stream().anyMatch(id -> !dimension.qualified(id))) {
-            tell(player, "队伍成员先完成一次 S1 资格战；资格重放不会重复发首胜奖");
+            tell(player, Component.translatable("message.arsenalgraft.conquest.need_qualifier"));
             return;
         }
         ConquestBattle battle = new ConquestBattle(core, player.serverLevel(), stage, party);
@@ -321,7 +322,7 @@ public final class ConquestRuntime {
 
     public static void abort(ServerPlayer player) {
         ConquestBattle battle = battle(player.getUUID());
-        if (battle != null && battle.core().owner().equals(player.getUUID())) battle.finish(false, "已结束本次挑战，已获产能保留");
+        if (battle != null && battle.core().owner().equals(player.getUUID())) battle.finish(false, LocalText.encode("message.arsenalgraft.conquest.result_aborted"));
         sync(player);
     }
 
@@ -332,12 +333,12 @@ public final class ConquestRuntime {
         for (int node = 0; node <= 4; node++) {
             if (core.layout().arrival(node).distanceToSqr(player.position()) <= 36) nearNode = true;
         }
-        if (!nearNode) { tell(player, "靠近中枢或前线通行节点后可使用核心交通"); return; }
+        if (!nearNode) { tell(player, Component.translatable("message.arsenalgraft.conquest.travel_far")); return; }
         BlockPos pos = core.layout().node(destination);
         player.serverLevel().getChunkSource().addRegionTicket(TRAVEL_TICKET, new ChunkPos(pos), 1, player.getUUID());
         TRAVEL.put(player.getUUID(), new Travel(core, player.serverLevel(), destination,
                 ConquestSavedData.get(player.server).clock() + ConquestCombat.TRAVEL_TICKS, player.getUUID()));
-        tell(player, "通行将在 2 秒后抵达；战斗状态持续");
+        tell(player, Component.translatable("message.arsenalgraft.conquest.travel_start"));
     }
 
     private static void tickTravel(MinecraftServer server, long now) {
@@ -358,7 +359,7 @@ public final class ConquestRuntime {
             if (travel.level.getBlockState(pos).isAir() && travel.level.getBlockState(pos.above()).isAir()) {
                 Vec3 at = travel.core.layout().arrival(travel.node);
                 player.teleportTo(travel.level, at.x, at.y, at.z, player.getYRot(), player.getXRot());
-            } else tell(player, "目的节点被阻挡，通行取消");
+            } else tell(player, Component.translatable("message.arsenalgraft.conquest.travel_blocked"));
             travel.release();
             iterator.remove();
         }

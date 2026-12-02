@@ -98,7 +98,8 @@ public final class MagicTargetingController {
         LOCK_STATES.remove(player.getUUID());
         player.displayClientMessage(Component.translatable(
                 "message.arsenalgraft.magic_target_mode",
-                component.getTargetMode().name()
+                Component.translatable("targeting.arsenalgraft.mode."
+                        + component.getTargetMode().name().toLowerCase(java.util.Locale.ROOT))
         ), true);
         com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "魔法索敌模式切换");
     }

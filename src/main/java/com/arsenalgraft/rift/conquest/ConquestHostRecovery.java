@@ -1,5 +1,6 @@
 package com.arsenalgraft.rift.conquest;
 
+import net.minecraft.network.chat.Component;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.entity.BodyHostEntity;
@@ -76,7 +77,7 @@ public final class ConquestHostRecovery {
         }
         if (changed) {
             ModificationDataSync.sync(player, "宿主报废返还实例");
-            ConquestRuntime.tell(player, "宿主上的已制造改造已返回工坊，等级、组件与献祭保留");
+            ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.host_recovered"));
         }
     }
 }

@@ -125,14 +125,6 @@ public final class EquipmentGraft {
         };
     }
 
-    public static String routeName(RiftRitualRoute route) {
-        return switch (route) {
-            case MECHANICAL -> "机械";
-            case MAGIC -> "魔法";
-            case FLESH -> "基因";
-        };
-    }
-
     public static String benefits(ItemStack stack, RiftRitualRoute route, int level) {
         if (armorSlot(stack) != null) return switch (route) {
             case MECHANICAL -> "装甲 +" + level * 2 + " · 韧性 +" + level + " · 抗击退";

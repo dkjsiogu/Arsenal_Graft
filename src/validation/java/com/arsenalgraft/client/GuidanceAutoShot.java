@@ -160,10 +160,14 @@ public final class GuidanceAutoShot {
                     phase = 4;
                 }
                 case 4 -> {
-                    // 同 tick 两条命令会被丢弃，分两拍发。
                     AutoShotSupport.sendCommand(mc, "give " + mc.player.getGameProfile().getName()
                             + " arsenalgraft:graft 2");
-                    next = ticks + 25;
+                    next = ticks + 6;
+                    phase = 45;
+                }
+                case 45 -> {
+                    AutoShotSupport.sendCommand(mc, "setblock ~1 ~ ~ arsenalgraft:clinical_surgical_table");
+                    next = ticks + 20;
                     phase = 5;
                 }
                 case 5 -> {

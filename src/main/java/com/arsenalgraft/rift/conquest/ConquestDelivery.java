@@ -1,5 +1,6 @@
 package com.arsenalgraft.rift.conquest;
 
+import net.minecraft.network.chat.Component;
 import com.arsenalgraft.api.GraftTier;
 import com.arsenalgraft.api.TemplateRequirement;
 import com.google.gson.JsonObject;
@@ -138,7 +139,7 @@ public final class ConquestDelivery {
         if (data.account(player.getUUID()).count(resource) < 1) return false;
         BlockHitResult hit = player.level().clip(new ClipContext(player.getEyePosition(),
                 player.getEyePosition().add(player.getLookAngle().scale(6)), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
-        if (hit.getType() != HitResult.Type.BLOCK) { ConquestRuntime.tell(player, "面向六格内的放置位置后再交付"); return false; }
+        if (hit.getType() != HitResult.Type.BLOCK) { ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.deliver_aim")); return false; }
         BlockPos pos = hit.getBlockPos().relative(hit.getDirection());
         if (!player.serverLevel().hasChunkAt(pos) || !player.serverLevel().mayInteract(player, pos)) return false;
         String path = resource.getPath();
@@ -152,7 +153,7 @@ public final class ConquestDelivery {
                     || !level.mayInteract(player, at) || !level.getBlockState(at).isAir()
                     || WorldLossRuntime.missing(level, entry.getValue())
                     || !clearForObject(player, at, entry.getValue())) {
-                ConquestRuntime.tell(player, "对象需要完整净空，且不能放入已永久消失的内容");
+                ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.deliver_blocked"));
                 return false;
             }
         }

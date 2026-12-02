@@ -28,12 +28,7 @@
         "minecraft:armor": {
           "amount": 6.0,
           "operation": "ADDITION"
-        },
-        "minecraft:max_health": {
-          "amount": 2.0,
-          "operation": "MULTIPLY_TOTAL"
-        }
-      }
+        }}
     }
   ],
   "tags": [

@@ -24,6 +24,11 @@ class CombatTargetingTest {
                 .setTargetPlayers(true)
                 .setTargetNeutralMobs(true);
 
+        assertFalse(CombatTargeting.forMechanical(autoAttack).targetPlayers());
+        assertFalse(CombatTargeting.forMagic(magicTargeting).targetNeutralMobs());
+        autoAttack.setTargetScope(com.arsenalgraft.api.TargetScope.ALL);
+        magicTargeting.setTargetScope(com.arsenalgraft.api.TargetScope.NEUTRAL);
+
         CombatTargeting.Options mechanical = CombatTargeting.forMechanical(autoAttack);
         CombatTargeting.Options magic = CombatTargeting.forMagic(magicTargeting);
 

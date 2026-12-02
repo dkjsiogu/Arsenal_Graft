@@ -36,7 +36,7 @@ public final class ClinicalSurgeryRitual {
     private ClinicalSurgeryRitual() {}
 
     public static void trigger(ServerPlayer player, boolean implant) {
-        PlayerBodySignalRuntime.network(player).addDecayingState(
+        PlayerBodySignalRuntime.network(player).setState(
                 BodySignal.REJECTION, POST_OP_REJECTION_SPIKE, "clinical_surgery", null);
         POST_OP_TICKS.put(player.getUUID(), POST_OP_DURATION_TICKS);
         applyPostOpModifiers(player, 1.0D);
@@ -64,12 +64,25 @@ public final class ClinicalSurgeryRitual {
         if (next <= 0) {
             POST_OP_TICKS.remove(player.getUUID());
             clearPostOpModifiers(player);
+            clearClinicalRejection(player);
             return;
         }
         POST_OP_TICKS.put(player.getUUID(), next);
         if (next % 10 == 0) {
-            applyPostOpModifiers(player, postOpDampeningFactor(next));
+            double factor = postOpDampeningFactor(next);
+            applyPostOpModifiers(player, factor);
+            PlayerBodySignalRuntime.network(player).setState(
+                    BodySignal.REJECTION, POST_OP_REJECTION_SPIKE * factor, "clinical_surgery", null);
         }
+    }
+
+    private static void clearClinicalRejection(ServerPlayer player) {
+        BodySignalNetwork network = PlayerBodySignalRuntime.network(player);
+        network.read(BodySignal.REJECTION).ifPresent(val -> {
+            if ("clinical_surgery".equals(val.source())) {
+                network.clear(BodySignal.REJECTION);
+            }
+        });
     }
 
     @SubscribeEvent

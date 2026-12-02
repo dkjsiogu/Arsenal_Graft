@@ -87,8 +87,8 @@ final class CoreHeavyGoal extends Goal {
 
     private void telegraph(boolean charging) {
         mob.setGlowingTag(charging);
-        mob.setCustomName(Component.literal((boss ? "维度首领" : "反抗精英")
-                + " · S" + battle.stage() + (charging ? " · 蓄力重击" : "")));
+        mob.setCustomName(Component.translatable("conquest.arsenalgraft.unit." + (boss ? "boss" : "elite")
+                + (charging ? ".charging" : ""), battle.stage()));
     }
 
     private void warn(Vec3 center, double radius) {

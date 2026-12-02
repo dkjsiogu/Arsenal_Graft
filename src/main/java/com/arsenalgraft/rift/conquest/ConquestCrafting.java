@@ -1,5 +1,6 @@
 package com.arsenalgraft.rift.conquest;
 
+import net.minecraft.network.chat.Component;
 import com.arsenalgraft.api.GraftTier;
 import com.arsenalgraft.api.TemplateRequirement;
 import com.google.gson.JsonElement;
@@ -37,7 +38,7 @@ public final class ConquestCrafting {
         var data = ConquestSavedData.get(player.server);
         data.settleAll();
         Map<ResourceLocation, Long> costs = recipe.costs(player, batches);
-        if (costs == null) { ConquestRuntime.tell(player, "加工材料不足；库存与主背包共同结算"); return false; }
+        if (costs == null) { ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.craft_missing")); return false; }
         Map<ResourceLocation, Long> outputs = new LinkedHashMap<>();
         outputs.put(recipe.output(), Math.multiplyExact(recipe.count(), batches));
         costs.forEach((item, count) -> {

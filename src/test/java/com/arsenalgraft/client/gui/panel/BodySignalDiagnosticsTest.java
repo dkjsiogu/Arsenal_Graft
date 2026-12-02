@@ -59,8 +59,8 @@ class BodySignalDiagnosticsTest {
         ));
 
         assertTrue(summary.enabled());
-        assertEquals("heat, arcane, rejection", summary.variablesLine());
-        assertEquals("cooling, suppress, stabilize", summary.governorLine());
+        assertEquals(names(BodySignal.HEAT, BodySignal.ARCANE_PRESSURE, BodySignal.REJECTION), summary.variablesLine());
+        assertEquals(names(BodySignal.COOLING, BodySignal.SUPPRESSION, BodySignal.STABILIZING), summary.governorLine());
         assertTrue(summary.outputs().contains(BodySignal.DIAGNOSTIC_TRACE));
     }
 
@@ -122,7 +122,13 @@ class BodySignalDiagnosticsTest {
         assertTrue(summary.enabled());
         assertTrue(summary.outputs().contains(BodySignal.SIGNAL_VARIABLE));
         assertTrue(summary.outputs().contains(BodySignal.DIAGNOSTIC_TRACE));
-        assertEquals("cooling, suppress, stabilize", summary.governorLine());
+        assertEquals(names(BodySignal.COOLING, BodySignal.SUPPRESSION, BodySignal.STABILIZING), summary.governorLine());
+    }
+
+    private static String names(BodySignal... signals) {
+        return java.util.Arrays.stream(signals)
+                .map(signal -> net.minecraft.network.chat.Component.translatable(signal.translationKey()).getString())
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     private static ModificationTemplate template(String path, SlotType slot, ModificationBodyProfile profile) {

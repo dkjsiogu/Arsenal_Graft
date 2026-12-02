@@ -1,5 +1,6 @@
 package com.arsenalgraft.network;
 
+import net.minecraft.network.chat.Component;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.conquest.ConquestRuntime;
@@ -99,9 +100,9 @@ public record ConquestActionPacket(Action action, int value, UUID target, String
                         player.level().dimension().location(), id.getPath().replace("living/", ""), packet.value == 1);
                 default -> false;
             };
-            if (!success) ConquestRuntime.tell(player, "操作未完成：检查额度、材料、背包空位与交付位置");
+            if (!success) ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.action_failed"));
         } catch (ArithmeticException error) {
-            ConquestRuntime.tell(player, "本次金额超出库存上限，原有库存保留");
+            ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.over_limit"));
         }
         ConquestRuntime.sync(player);
     }
@@ -120,10 +121,11 @@ public record ConquestActionPacket(Action action, int value, UUID target, String
                         player.getUUID(), recipient.getUUID(), packet.amount);
             }
         } catch (IllegalArgumentException | ArithmeticException exception) {
-            ConquestRuntime.tell(player, "转让未完成；金额或产权已经变化");
+            ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.transfer_failed"));
         }
-        if (success) ConquestRuntime.tell(recipient, player.getName().getString() + "向你转让了" +
-                (packet.action == Action.GIVE_UNIT ? "一份维度产权" : packet.amount + " 份 " + packet.key));
+        if (success) ConquestRuntime.tell(recipient, packet.action == Action.GIVE_UNIT
+                        ? Component.translatable("message.arsenalgraft.conquest.transferred_unit", player.getName())
+                        : Component.translatable("message.arsenalgraft.conquest.transferred_resource", player.getName(), packet.amount, packet.key));
         ConquestRuntime.sync(player); ConquestRuntime.sync(recipient);
     }
 

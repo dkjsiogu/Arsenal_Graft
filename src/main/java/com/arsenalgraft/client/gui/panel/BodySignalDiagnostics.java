@@ -1,5 +1,6 @@
 package com.arsenalgraft.client.gui.panel;
 
+import net.minecraft.network.chat.Component;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.body.BodySignal;
@@ -102,34 +103,10 @@ final class BodySignalDiagnostics {
             }
             List<String> ids = new ArrayList<>();
             for (BodySignal signal : signals) {
-                ids.add(shortId(signal));
+                ids.add(Component.translatable(signal.translationKey()).getString());
             }
             return String.join(", ", ids);
         }
 
-        private static String shortId(BodySignal signal) {
-            return switch (signal) {
-                case ARCANE_PRESSURE -> "arcane";
-                case NEURAL_OVERLOAD -> "neural";
-                case THREAT_SCORE -> "threat";
-                case VIBRATION_MAP -> "vibration";
-                case TARGET_LOCK -> "target";
-                case COMBAT_STANCE -> "stance";
-                case SIGNAL_VARIABLE -> "variable";
-                case DIAGNOSTIC_TRACE -> "trace";
-                case SECONDARY_ATTACK -> "secondary";
-                case INCOMING_PROJECTILE -> "projectile";
-                case INCOMING_ATTACK -> "incoming";
-                case SPELL_CHANNEL_READY -> "channel";
-                case SPELL_SIGNATURE -> "signature";
-                case STORED_IMPACT, IMPACT_ABSORBED -> "impact";
-                case ATTACK_REQUEST -> "attack";
-                case CAST_REQUEST -> "cast";
-                case PARRY_REQUEST -> "parry";
-                case SUPPRESSION -> "suppress";
-                case STABILIZING -> "stabilize";
-                default -> signal.id();
-            };
-        }
     }
 }

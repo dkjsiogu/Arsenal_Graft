@@ -75,7 +75,7 @@ public final class RangedWeaponRuntime {
                     aim.target() == null ? null : PlayerBodySignalRuntime.subject(aim.target()));
             float damage = scaledDamage(player, weapon);
             if (weapon.kind() == RangedWeaponComponent.Kind.LASER) {
-                if (aim.target() != null && CombatTargeting.isValidTarget(player, aim.target(), options, false)) {
+                if (aim.target() != null) {
                     RuleDamageDealer.dealWithOwnCooldown(player, aim.target(), ArsenalDamageTypes.KINETIC, damage);
                 }
                 if (player.tickCount % 12 < 4) player.serverLevel().playSound(null, player.blockPosition(),
@@ -89,7 +89,10 @@ public final class RangedWeaponRuntime {
                     LivingEntity target = targets.isEmpty() ? aim.target() : targets.get(i % targets.size());
                     GuidedMissileEntity missile = new GuidedMissileEntity(ArsenalEntityTypes.GUIDED_MISSILE.get(), player.level());
                     Vec3 origin = muzzle(player, weapon.kind()).add(0, i * 0.18, 0);
-                    missile.launch(player, target, origin, damage, options.targetPlayers(), options.targetNeutralMobs());
+                    boolean chosen = target == aim.target();
+                    missile.launch(player, target, origin, damage,
+                            options.targetPlayers() || chosen && target instanceof net.minecraft.world.entity.player.Player,
+                            options.targetNeutralMobs() || chosen && !(target instanceof net.minecraft.world.entity.player.Player));
                     player.serverLevel().addFreshEntity(missile);
                 }
                 player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH,
@@ -97,6 +100,11 @@ public final class RangedWeaponRuntime {
             }
         }
         if (shot || player.tickCount % 4 == 0) sync(player, weapon, aim, power, heat, ammo, shot);
+    }
+
+    /** 准星亲手指着的目标不受自动索敌范围限制。 */
+    private static CombatTargeting.Options manualOptions(double range) {
+        return options(range, null);
     }
 
     private static CombatTargeting.Options options(double range, AutoAttackComponent chip) {
@@ -132,7 +140,10 @@ public final class RangedWeaponRuntime {
             }
         }
         if (nearest == null) return new Aim(origin, end, null);
-        return new Aim(origin, destination, CombatTargeting.isValidTarget(player, nearest, options, false) ? nearest : null);
+        boolean aimedByHand = request != null && nearest.getId() == request.preferred()
+                && CombatTargeting.isValidTarget(player, nearest, manualOptions(weapon.range()), false);
+        return new Aim(origin, destination,
+                aimedByHand || CombatTargeting.isValidTarget(player, nearest, options, false) ? nearest : null);
     }
 
     public static Vec3 muzzle(Player player, RangedWeaponComponent.Kind kind) {

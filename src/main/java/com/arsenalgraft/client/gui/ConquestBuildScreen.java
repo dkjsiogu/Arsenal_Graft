@@ -16,17 +16,17 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.UUID;
 
-/** 展示本次与终局范围；持续按住并保持当前选址才能提交。 */
-public final class ConquestBuildScreen extends Screen {
-    private final Screen parent;
+/** 展示本次与终局范围;持续按住并保持当前选址才能提交。 */
+public final class ConquestBuildScreen extends ArsenalSubScreen {
+    private static final int RANGE_H = 66;
+    private static final int BACK_W = 100;
     private final UUID coreId;
     private final CoreLayout layout;
     private UUID press;
-    private int held, left, panelWidth, holdX, scroll, maxScroll;
+    private int held, scroll, maxScroll;
 
     public ConquestBuildScreen(Screen parent) {
-        super(Component.translatable("gui.arsenalgraft.conquest_build.title"));
-        this.parent = parent;
+        super(Component.translatable("gui.arsenalgraft.conquest_build.title"), parent);
         CompoundTag core = ClientConquestState.snapshot().getCompound("Core");
         coreId = core.hasUUID("Id") ? core.getUUID("Id") : null;
         layout = core.isEmpty() ? null : CoreRecord.loadLayout(core.getCompound("Requested"));
@@ -34,59 +34,79 @@ public final class ConquestBuildScreen extends Screen {
 
     @Override protected void init() {
         cancelHold();
-        panelWidth = Math.min(500, width - 24);
-        left = (width - panelWidth) / 2;
-        holdX = left + panelWidth / 2;
-        addRenderableWidget(ArsenalButton.of(left, height - 30, panelWidth / 2 - 8, 20,
+        layoutPanel();
+        addRenderableWidget(ArsenalButton.of(contentX(), footerY(), BACK_W, 20,
                 Component.translatable("gui.arsenalgraft.conquest_build.back"), button -> onClose()));
     }
 
+    private int holdX() { return contentX() + BACK_W + GAP; }
+
+    private int holdW() { return contentW() - BACK_W - GAP; }
+
+    /** 按住条中心,供实机验收按同一位置下发真实鼠标事件。 */
+    public int[] holdCenter() {
+        return new int[]{holdX() + holdW() / 2, footerY() + 10};
+    }
+
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, width, height, 0xF010141A);
-        g.drawString(font, title, left, 16, ArsenalScreenStyle.DANGER, false);
-        int cy = 40 - scroll;
-        g.enableScissor(left, 36, left + panelWidth, height - 38);
-        if (layout == null) {
-            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.no_layout"), cy, ArsenalScreenStyle.TEXT);
-        } else {
-            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.warn_home"), cy, ArsenalScreenStyle.DANGER);
-            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.warn_area"), cy, ArsenalScreenStyle.TEXT);
-            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.current_size", size(layout)), cy, ArsenalScreenStyle.ACCENT);
-            cy = text(g, coordinates(layout), cy, ArsenalScreenStyle.TEXT_DIM);
-            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.final_size", size(layout.terminal())), cy, ArsenalScreenStyle.DANGER);
-            cy = text(g, coordinates(layout.terminal()), cy, ArsenalScreenStyle.TEXT_DIM);
-            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.warn_future"), cy, ArsenalScreenStyle.TEXT);
-            cy = text(g, Component.translatable("gui.arsenalgraft.conquest_build.warn_no_drops"), cy, ArsenalScreenStyle.DANGER);
+        drawFrame(g);
+        int warningsY = contentY();
+        if (layout != null) {
+            int cardW = (contentW() - GAP) / 2;
+            range(g, contentX(), cardW, "gui.arsenalgraft.conquest_build.current_size", layout, ArsenalScreenStyle.ACCENT);
+            range(g, contentX() + cardW + GAP, contentW() - cardW - GAP,
+                    "gui.arsenalgraft.conquest_build.final_size", layout.terminal(), ArsenalScreenStyle.DANGER);
+            warningsY += RANGE_H + 4;
         }
-        maxScroll = Math.max(0, cy + scroll - (height - 38));
-        g.disableScissor();
-        boolean available = current();
-        g.fill(holdX, height - 30, left + panelWidth, height - 10, available ? 0xFF632828 : 0xFF36383B);
-        if (press != null) g.fill(holdX, height - 30,
-                holdX + (left + panelWidth - holdX) * Math.min(held, 60) / 60, height - 10, 0xFFAD4242);
+        renderWarnings(g, warningsY, contentY() + contentH() - warningsY);
         Component label = press == null
                 ? Component.translatable("gui.arsenalgraft.conquest_build.hold_prompt")
                 : held < 60
                 ? Component.translatable("gui.arsenalgraft.conquest_build.hold_progress", held * 100 / 60)
                 : Component.translatable("gui.arsenalgraft.conquest_build.hold_waiting");
-        g.drawCenteredString(font, label, (holdX + left + panelWidth) / 2, height - 24, 0xFFFFFF);
+        drawHoldBar(g, holdX(), footerY(), holdW(), 20, current(), press == null ? 0 : held / 60.0F, label);
         super.render(g, mouseX, mouseY, partialTick);
     }
 
-    private int text(GuiGraphics g, Component text, int cy, int color) {
-        for (var line : font.split(text, panelWidth - 4)) {
-            g.drawString(font, line, left + 2, cy, color, false); cy += 12;
+    private void range(GuiGraphics g, int x, int w, String key, CoreLayout value, int accent) {
+        int y = contentY();
+        ArsenalScreenStyle.drawCard(g, x, y, w, RANGE_H, false);
+        g.fill(x, y, x + 2, y + RANGE_H, accent);
+        g.drawString(font, Component.translatable(key, size(value)), x + 8, y + 6, accent, false);
+        var box = value.bounds();
+        int[][] axes = {{(int) box.minX, (int) box.maxX - 1}, {(int) box.minY, (int) box.maxY - 1},
+                {(int) box.minZ, (int) box.maxZ - 1}};
+        String[] names = {"X", "Y", "Z"};
+        for (int i = 0; i < 3; i++) {
+            g.drawString(font, Component.translatable("gui.arsenalgraft.conquest_build.axis", names[i], axes[i][0], axes[i][1]),
+                    x + 8, y + 21 + i * 13, ArsenalScreenStyle.TEXT_DIM, false);
         }
-        return cy + 7;
+    }
+
+    private void renderWarnings(GuiGraphics g, int y, int h) {
+        ArsenalScreenStyle.drawInset(g, contentX(), y, contentW(), h);
+        g.enableScissor(contentX() + 2, y + 2, contentX() + contentW() - 4, y + h - 2);
+        int cy = y + 6 - scroll;
+        if (layout == null) {
+            cy = warning(g, "gui.arsenalgraft.conquest_build.no_layout", cy, ArsenalScreenStyle.TEXT);
+        } else {
+            cy = warning(g, "gui.arsenalgraft.conquest_build.warn_home", cy, ArsenalScreenStyle.DANGER);
+            cy = warning(g, "gui.arsenalgraft.conquest_build.warn_area", cy, ArsenalScreenStyle.TEXT);
+            cy = warning(g, "gui.arsenalgraft.conquest_build.warn_future", cy, ArsenalScreenStyle.TEXT_DIM);
+            cy = warning(g, "gui.arsenalgraft.conquest_build.warn_no_drops", cy, ArsenalScreenStyle.COPPER);
+        }
+        g.disableScissor();
+        int content = cy + scroll - y;
+        maxScroll = Math.max(0, content - h);
+        ArsenalScreenStyle.drawScrollbar(g, contentX() + contentW() - 3, y + 2, h - 4, scroll, content);
+    }
+
+    private int warning(GuiGraphics g, String key, int y, int color) {
+        g.fill(contentX() + 7, y + 2, contentX() + 10, y + 5, color);
+        return wrapped(g, Component.translatable(key), contentX() + 15, y, contentW() - 24, Integer.MAX_VALUE, color) + 5;
     }
 
     private static String size(CoreLayout value) { return value.width() + " x " + value.width() + " x " + value.height(); }
-
-    private static Component coordinates(CoreLayout value) {
-        var box = value.bounds();
-        return Component.translatable("gui.arsenalgraft.conquest_build.coords",
-                (int) box.minX, (int) box.maxX - 1, (int) box.minY, (int) box.maxY - 1, (int) box.minZ, (int) box.maxZ - 1);
-    }
 
     private boolean current() {
         CompoundTag core = ClientConquestState.snapshot().getCompound("Core");
@@ -97,7 +117,9 @@ public final class ConquestBuildScreen extends Screen {
                     || core.getString("Status").equals("READY"));
     }
 
-    private boolean inside(double x, double y) { return x >= holdX && x < left + panelWidth && y >= height - 30 && y < height - 10; }
+    private boolean inside(double x, double y) {
+        return x >= holdX() && x < holdX() + holdW() && y >= footerY() && y < footerY() + 20;
+    }
 
     @Override public boolean mouseClicked(double x, double y, int button) {
         if (button == 0 && inside(x, y) && current()) {
@@ -134,9 +156,7 @@ public final class ConquestBuildScreen extends Screen {
         cancelHold(); scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (vertical * 24))); return true;
     }
     @Override public void removed() { cancelHold(); }
-    @Override public void onClose() { cancelHold(); minecraft.setScreen(parent); }
-    @Override public boolean isPauseScreen() { return false; }
-    @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
+    @Override public void onClose() { cancelHold(); super.onClose(); }
 
     private void cancelHold() { if (press != null) send(Action.BUILD_ARM, 0); press = null; held = 0; }
     private void send(Action action, int value) {

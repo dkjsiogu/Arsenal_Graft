@@ -87,7 +87,7 @@ public final class EquipmentGraftAutoShot {
                     server(mc, EquipmentGraftScenario::setup, 1);
                 }
                 case 1, 32 -> { mc.setScreen(new ArsenalTerminalScreen(ArsenalTerminalScreen.Tab.WORKSHOP)); go(phase + 1); }
-                case 2, 33 -> { if (click(mc, "装备改造")) go(phase + 1); }
+                case 2, 33 -> { if (click(mc, "装备嫁接")) go(phase + 1); }
                 case 3, 34 -> {
                     if (!(mc.screen instanceof EquipmentGraftScreen) || !(mc.player.containerMenu instanceof EquipmentGraftMenu menu)) return;
                     if (menu.equipment().is(EquipmentGraftScenario.ITEMS[item])) { go(phase + 1); return; }
@@ -97,7 +97,8 @@ public final class EquipmentGraftAutoShot {
                     }
                 }
                 case 4 -> {
-                    if (click(mc, EquipmentGraft.routeName(EquipmentGraftScenario.ROUTES[item])))
+                    if (click(mc, net.minecraft.network.chat.Component.translatable(
+                            EquipmentGraft.routeNameKey(EquipmentGraftScenario.ROUTES[item])).getString()))
                         server(mc, player -> EquipmentGraftScenario.remember(player, item, false, item != 0), 5);
                 }
                 case 5 -> {

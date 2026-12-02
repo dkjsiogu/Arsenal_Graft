@@ -17,7 +17,6 @@
     {
       "type": "attribute",
       "modifiers": {
-        "minecraft:max_health": { "amount": 2.0, "operation": "MULTIPLY_TOTAL" },
         "arsenalgraft:max_arcane_energy": { "amount": 50, "operation": "ADDITION" }
       }
     }

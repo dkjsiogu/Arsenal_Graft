@@ -1,5 +1,6 @@
 package com.arsenalgraft.rift.conquest;
 
+import com.arsenalgraft.api.LocalText;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -50,7 +51,7 @@ public final class ConquestBattle {
     private int integrity = 100;
     private boolean done;
     private boolean won;
-    private String result = "准备镇守";
+    private String result = LocalText.encode("message.arsenalgraft.conquest.result_preparing");
 
     public ConquestBattle(CoreRecord core, ServerLevel level, int stage, List<UUID> party) {
         this.core = core;
@@ -115,10 +116,10 @@ public final class ConquestBattle {
         if (party.stream().allMatch(id -> withdrawn.contains(id)
                 || level.getServer().getPlayerList().getPlayer(id) != null
                 && !level.getServer().getPlayerList().getPlayer(id).isAlive())) {
-            finish(false, "镇守失败：队伍已退出或倒下");
+            finish(false, LocalText.encode("message.arsenalgraft.conquest.result_team_down"));
             return;
         }
-        if (elapsed > budget.limitTicks()) { finish(false, "镇守失败：超过时限"); return; }
+        if (elapsed > budget.limitTicks()) { finish(false, LocalText.encode("message.arsenalgraft.conquest.result_timeout")); return; }
         if (!loadFronts()) return;
         projectiles.removeIf(entity -> {
             if (entity.tickCount > 100 || !core.layout().challengeBounds().contains(entity.position())) entity.discard();
@@ -129,18 +130,19 @@ public final class ConquestBattle {
         if (elapsed % 20 == 0) recallStrayUnits();
         if (prelude > 0) {
             prelude--;
-            result = "下一前线 " + frontLabel() + " · " + (prelude + 19) / 20 + " 秒";
+            result = LocalText.encode("message.arsenalgraft.conquest.result_next_front", frontLabel(), (prelude + 19) / 20);
             return;
         }
-        result = wave == 3 ? "首领反抗" : "第 " + (wave + 1) + " 波 · 剩余 " + remaining();
+        result = wave == 3 ? LocalText.encode("message.arsenalgraft.conquest.result_boss")
+                : LocalText.encode("message.arsenalgraft.conquest.result_wave", wave + 1, remaining());
         int waveSize = wave == 3 ? 1 : budget.adds() / 3;
         if (elapsed % 4 == 0 && units.size() < (wave == 3 ? 1 : ConquestCombat.MAX_ADDS) && spawned < waveSize) {
             if (spawn()) spawned++;
-            else result = "前线入口被占用，反抗单位正在等待净空";
+            else result = LocalText.encode("message.arsenalgraft.conquest.result_blocked");
         }
         if (resolved >= waveSize && units.isEmpty()) {
             if (wave == 3) {
-                finish(true, "征服 S" + stage() + "：维度持续向你供给资源");
+                finish(true, LocalText.encode("message.arsenalgraft.conquest.result_won", stage()));
             } else {
                 wave++;
                 spawned = 0;
@@ -224,7 +226,7 @@ public final class ConquestBattle {
         boolean elite = stage() >= 3 && spawned % 4 == 0;
         if (boss || elite) mob.goalSelector.addGoal(0, new CoreHeavyGoal(mob, this, front, boss, elite));
         mob.goalSelector.addGoal(1, new CoreAssaultGoal(mob, this, front, boss, elite));
-        mob.setCustomName(Component.literal((boss ? "维度首领" : elite ? "反抗精英" : "维度反抗") + " · S" + stage()));
+        mob.setCustomName(Component.translatable("conquest.arsenalgraft.unit." + (boss ? "boss" : elite ? "elite" : "wave"), stage()));
         mob.setCustomNameVisible(true);
         ConquestEncounterMechanics.Affix affix = ConquestEncounterMechanics.assignAffix(stage(), wave, spawned);
         if (affix != ConquestEncounterMechanics.Affix.NONE) {
@@ -257,7 +259,7 @@ public final class ConquestBattle {
     public void damageCore(int damage) {
         if (done) return;
         integrity = Math.max(0, integrity - damage);
-        if (integrity == 0) finish(false, "镇守失败：核心失守");
+        if (integrity == 0) finish(false, LocalText.encode("message.arsenalgraft.conquest.result_core_lost"));
     }
 
     public boolean allowProjectile() { return projectiles.size() < ConquestCombat.MAX_PROJECTILES; }
@@ -289,19 +291,19 @@ public final class ConquestBattle {
             data.setDirty();
             WorldLossRuntime.refresh(level.getServer());
         }
-        for (ServerPlayer player : participants()) player.sendSystemMessage(Component.literal(message));
+        for (ServerPlayer player : participants()) player.sendSystemMessage(LocalText.decode(message));
     }
 
     private String frontLabel() {
-        return java.util.Arrays.stream(fronts()).mapToObj(front -> switch (front) {
-            case 1 -> "北侧"; case 2 -> "东侧"; case 3 -> "南侧"; default -> "西侧";
-        }).collect(java.util.stream.Collectors.joining("、"));
+        return LocalText.key(java.util.Arrays.stream(fronts()).mapToObj(front -> "conquest.arsenalgraft.front." + switch (front) {
+            case 1 -> "north"; case 2 -> "east"; case 3 -> "south"; default -> "west";
+        }).toArray(String[]::new));
     }
 
     private void announceFront() {
         for (ServerPlayer player : participants()) {
-            player.sendSystemMessage(Component.literal("8 秒后反抗从" + frontLabel() + "接入；核心通行用时 2 秒"));
-            if (wave == 0) player.sendSystemMessage(Component.literal("在节点外侧迎战；将蓄力重击引到节点 3 格以外，避免核心受损"));
+            player.sendSystemMessage(LocalText.decode(LocalText.encode("message.arsenalgraft.conquest.front_incoming", frontLabel())));
+            if (wave == 0) player.sendSystemMessage(Component.translatable("message.arsenalgraft.conquest.front_hint"));
         }
     }
 

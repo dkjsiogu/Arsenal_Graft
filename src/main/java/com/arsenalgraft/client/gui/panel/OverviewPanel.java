@@ -13,6 +13,8 @@ import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
 import com.arsenalgraft.client.gui.ClientTextUtil;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
+import com.arsenalgraft.block.ClinicalSurgicalTableBlock;
+import net.minecraft.client.gui.components.Tooltip;
 import com.arsenalgraft.menu.ModificationComponentMenu;
 import com.arsenalgraft.network.ModificationActionPacket;
 import com.arsenalgraft.network.OpenModificationConfigPacket;
@@ -55,10 +57,9 @@ public class OverviewPanel extends ArsenalPanel {
         }
     }
 
-    private static final int LEFT_W = 140;
-    private static final int GAP = 6;
-    /** 列表行高;验收脚本有最坏情况点击坐标,保持包内/外部可见的单一布局常量。 */
-    public static final int ENTRY_H = 13;
+    private static final int LEFT_W = 148;
+    private static final int GAP = 8;
+    public static final int ENTRY_H = 14;
 
     private final List<InstalledModification> mods = new ArrayList<>();
     private String selectedId = null;
@@ -74,7 +75,11 @@ public class OverviewPanel extends ArsenalPanel {
 
     private Button toggleBtn;
     private Button uninstallBtn;
+    private Button podBtn;
+    private boolean nearTable;
+    private int nearTableAge;
     private Button configureBtn;
+    private Button goWorkshopBtn;
 
     public OverviewPanel(ArsenalTerminalScreen screen) {
         super(screen);
@@ -87,16 +92,23 @@ public class OverviewPanel extends ArsenalPanel {
         int btnW = (rightW - 8) / 3;
         int btnY = y + h - ArsenalScreenStyle.BUTTON_H;
 
-        configureBtn = screen.addWidget(ArsenalButton.of(rightX, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
+        configureBtn = screen.addWidget(ArsenalButton.primary(rightX, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.configure"), b -> configureSelected()));
         toggleBtn = screen.addWidget(ArsenalButton.of(rightX + btnW + 4, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.status_active"), b -> toggleSelected()));
         uninstallBtn = screen.addWidget(ArsenalButton.of(rightX + (btnW + 4) * 2, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.uninstall"), b -> uninstallSelected(),
                 ArsenalScreenStyle.DANGER));
+        podBtn = screen.addWidget(ArsenalButton.of(rightX, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
+                Component.translatable("gui.arsenalgraft.overview.to_pod"), b -> extractSelected()));
+        podBtn.visible = false;
+        goWorkshopBtn = screen.addWidget(ArsenalButton.primary(rightX, btnY, rightW, ArsenalScreenStyle.BUTTON_H,
+                Component.translatable("gui.arsenalgraft.overview.go_workshop"),
+                b -> screen.switchTab(ArsenalTerminalScreen.Tab.WORKSHOP)));
         configureBtn.visible = false;
         toggleBtn.visible = false;
         uninstallBtn.visible = false;
+        goWorkshopBtn.visible = false;
     }
 
     private void refresh() {
@@ -115,6 +127,9 @@ public class OverviewPanel extends ArsenalPanel {
         dataSignature = signature;
         if (selectedId != null && selected() == null) {
             selectedId = null;
+        }
+        if (selectedId == null && !mods.isEmpty()) {
+            selectedId = mods.get(0).getId();
         }
         rebuildRows();
     }
@@ -195,29 +210,30 @@ public class OverviewPanel extends ArsenalPanel {
         // 左侧列表
         renderList(g, mouseX, mouseY);
 
-        // 右侧：人体状态图 + 详情 + 下一步目标
         int rightX = x + LEFT_W + GAP;
         int rightW = w - LEFT_W - GAP;
         BodyHostProfile host = BodyProfilePanelSupport.selectedHostProfile();
         BodyLoadSnapshot snapshot = BodyProfilePanelSupport.loadSnapshot(mods, host);
-        int bodyW = Math.min(58, Math.max(48, rightW / 3));
-        int loadW = Math.max(108, rightW - bodyW - GAP);
+        int bodyW = Math.min(62, Math.max(48, rightW / 3));
+        int loadW = Math.max(118, rightW - bodyW - GAP - 10);
         int viewportTop = y + 14;
         int viewportH = h - 34;
         int topY = viewportTop - detailScroll;
         g.enableScissor(rightX, viewportTop, x + w - 4, viewportTop + viewportH);
-        int loadBottom = BodyProfilePanelSupport.renderLoad(g, font, rightX, topY, loadW, snapshot, host);
-        renderBody(g, rightX + loadW + GAP, topY + 2, bodyW, mouseX, mouseY);
-        int flowBottom = renderSignalFlow(g, rightX, loadBottom + 2, rightW);
-        int diagnosticsY = Math.max(flowBottom + 4, topY + 78);
-        int detailY = renderSignalDiagnostics(g, rightX, diagnosticsY, rightW) + 4;
-        int detailBottom = renderDetail(g, rightX, detailY, rightW - 4);
+        int summaryBoxH = 70;
+        ArsenalScreenStyle.drawInset(g, rightX, topY, rightW - 5, summaryBoxH);
+        int loadBottom = BodyProfilePanelSupport.renderLoad(g, font, rightX + 6, topY + 4, loadW, snapshot, host);
+        renderBody(g, rightX + rightW - bodyW - 7, topY + 3, bodyW, mouseX, mouseY);
+        int afterSummary = Math.max(loadBottom + 4, topY + summaryBoxH + 3);
+        int selectedBottom = renderDetail(g, rightX, afterSummary, rightW - 5);
+        int flowBottom = renderSignalFlow(g, rightX, selectedBottom + 4, rightW - 5);
+        int detailBottom = renderSignalDiagnostics(g, rightX, flowBottom + 2, rightW - 5);
         g.disableScissor();
         int contentH = detailBottom - topY + 4;
         maxDetailScroll = Math.max(0, contentH - viewportH);
         detailScroll = Math.min(detailScroll, maxDetailScroll);
         ArsenalScreenStyle.drawScrollbar(g, x + w - 3, viewportTop, viewportH, detailScroll, contentH);
-        renderNextObjective(g, x, screen.footerY(), w - 60);
+        renderFooterStrip(g, x, screen.footerY(), w - 60);
     }
 
     private int renderSignalFlow(GuiGraphics g, int dx, int dy, int dw) {
@@ -273,16 +289,33 @@ public class OverviewPanel extends ArsenalPanel {
         return rows;
     }
 
-    private void renderNextObjective(GuiGraphics g, int dx, int dy, int dw) {
+    private void renderFooterStrip(GuiGraphics g, int dx, int dy, int dw) {
         int boxH = ArsenalScreenStyle.BUTTON_H;
         ArsenalScreenStyle.drawInset(g, dx, dy, dw, boxH);
-        // "下一步:" + 标题 单行,标题限宽不超出框。
+        boolean sidebarShown = com.arsenalgraft.client.gui.GuidanceSidebar.x(
+                screen.leftPos(), screen.rightEdge(), screen.width)
+                != com.arsenalgraft.client.gui.GuidanceSidebar.NO_ROOM;
+        Minecraft mc = Minecraft.getInstance();
+        if (sidebarShown && mc.player != null) {
+            boolean nearTable = mc.player.isCreative()
+                    || com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
+                            mc.player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS);
+            int maxHp = Math.round(mc.player.getMaxHealth());
+            Component summary = Component.translatable("gui.arsenalgraft.overview.vitals_footer",
+                    maxHp, mods.size(),
+                    Component.translatable(nearTable
+                            ? "gui.arsenalgraft.workshop.table_ready"
+                            : "gui.arsenalgraft.workshop.table_needed"));
+            g.drawString(font, ClientTextUtil.trimToWidth(font, summary.getString(), dw - 10),
+                    dx + 6, dy + 4, ArsenalScreenStyle.TEXT_DIM, false);
+            return;
+        }
         String prefix = Component.translatable("gui.arsenalgraft.next_objective").getString() + " ";
         String title = com.arsenalgraft.client.guidance.GuidedObjectives.currentTitle();
-        g.drawString(font, prefix, dx + 4, dy + 5, ArsenalScreenStyle.ACCENT, false);
-        int titleX = dx + 4 + font.width(prefix);
+        g.drawString(font, prefix, dx + 5, dy + 4, ArsenalScreenStyle.COPPER, false);
+        int titleX = dx + 5 + font.width(prefix);
         g.drawString(font, ClientTextUtil.trimToWidth(font, title, dw - font.width(prefix) - 10),
-                titleX, dy + 5, ArsenalScreenStyle.TEXT, false);
+                titleX, dy + 4, ArsenalScreenStyle.TEXT, false);
     }
 
     private void renderList(GuiGraphics g, int mouseX, int mouseY) {
@@ -290,8 +323,9 @@ public class OverviewPanel extends ArsenalPanel {
         ArsenalScreenStyle.drawInset(g, listX, listY, listW, listH);
 
         if (rows.isEmpty()) {
-            g.drawCenteredString(font, Component.translatable("gui.arsenalgraft.no_modifications"),
-                    listX + listW / 2, listY + listH / 2 - 4, ArsenalScreenStyle.TEXT_FAINT);
+            ArsenalScreenStyle.drawEmptyState(g, font, listX + 4, listY + 4, listW - 8, listH - 8,
+                    Component.translatable("gui.arsenalgraft.no_modifications").getString(),
+                    Component.translatable("gui.arsenalgraft.overview.empty_left_hint").getString());
             return;
         }
 
@@ -329,9 +363,8 @@ public class OverviewPanel extends ArsenalPanel {
         }
     }
 
-    /** 人体状态图：解剖剪影按部位叠激活／停用色，选中改造所在部位描框。 */
     private void renderBody(GuiGraphics g, int bx, int by, int bw, int mouseX, int mouseY) {
-        int figH = 76, figW = figH / 2;
+        int figH = 64, figW = figH / 2;
         InstalledModification sel = selected();
         BodySilhouette.renderMini(g, bx + (bw - figW) / 2, by, figW, figH,
                 slot -> regionState(BodyRegion.of(slot)), sel == null ? null : sel.getSlotType());
@@ -355,10 +388,29 @@ public class OverviewPanel extends ArsenalPanel {
             configureBtn.visible = false;
             toggleBtn.visible = false;
             uninstallBtn.visible = false;
+            podBtn.visible = false;
+            goWorkshopBtn.visible = mods.isEmpty();
+            if (mods.isEmpty()) {
+                int cardH = 62;
+                ArsenalScreenStyle.drawCard(g, dx, dy, dw, cardH, true);
+                g.drawString(font, Component.translatable("gui.arsenalgraft.overview.quickstart_title"),
+                        dx + 8, dy + 6, ArsenalScreenStyle.COPPER, true);
+                g.drawString(font, ClientTextUtil.trimToWidth(font,
+                                Component.translatable("gui.arsenalgraft.overview.quickstart_1").getString(), dw - 14),
+                        dx + 8, dy + 20, ArsenalScreenStyle.TEXT, false);
+                g.drawString(font, ClientTextUtil.trimToWidth(font,
+                                Component.translatable("gui.arsenalgraft.overview.quickstart_2").getString(), dw - 14),
+                        dx + 8, dy + 33, ArsenalScreenStyle.TEXT_DIM, false);
+                g.drawString(font, ClientTextUtil.trimToWidth(font,
+                                Component.translatable("gui.arsenalgraft.overview.quickstart_3").getString(), dw - 14),
+                        dx + 8, dy + 46, ArsenalScreenStyle.TEXT_DIM, false);
+                return dy + cardH + 2;
+            }
             g.drawString(font, Component.translatable("gui.arsenalgraft.select_modification"),
                     dx, dy, ArsenalScreenStyle.TEXT_FAINT, false);
             return dy + 10;
         }
+        goWorkshopBtn.visible = false;
         boolean configurable = ModificationComponentMenu.hasConfigurableComponent(sel);
         configureBtn.visible = configurable;
         configureBtn.active = configurable;
@@ -367,8 +419,28 @@ public class OverviewPanel extends ArsenalPanel {
         toggleBtn.setMessage(Component.translatable(sel.isActive()
                 ? "gui.arsenalgraft.deactivate" : "gui.arsenalgraft.activate"));
 
-        // 名称
-        g.drawString(font, ClientTextUtil.trimToWidth(font, displayName(sel), dw), dx, dy, ArsenalScreenStyle.TEXT, false);
+        int rightX = x + LEFT_W + GAP;
+        int rightW = w - LEFT_W - GAP;
+        int btnY = y + h - ArsenalScreenStyle.BUTTON_H;
+        updatePodButton(sel);
+        List<Button> actRow = new ArrayList<>(4);
+        if (configurable) actRow.add(configureBtn);
+        actRow.add(toggleBtn);
+        if (podBtn.visible) actRow.add(podBtn);
+        actRow.add(uninstallBtn);
+        int gap = 4;
+        int each = (rightW - gap * (actRow.size() - 1)) / actRow.size();
+        int cursor = rightX;
+        for (int i = 0; i < actRow.size(); i++) {
+            Button b = actRow.get(i);
+            int bw = (i == actRow.size() - 1) ? (rightX + rightW - cursor) : each;
+            b.setX(cursor);
+            b.setY(btnY);
+            b.setWidth(bw);
+            cursor += bw + gap;
+        }
+
+        g.drawString(font, ClientTextUtil.trimToWidth(font, displayName(sel), dw), dx, dy, ArsenalScreenStyle.TEXT, true);
         // 槽位 + 状态
         g.drawString(font, Component.translatable("gui.arsenalgraft.slot_type",
                         Component.translatable(sel.getSlotType().getTranslationKey())),
@@ -379,12 +451,16 @@ public class OverviewPanel extends ArsenalPanel {
                 dx, dy + 22, sel.isActive() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.INACTIVE, false);
 
         // 组件
-        g.drawString(font, Component.translatable("gui.arsenalgraft.components"), dx, dy + 34,
-                ArsenalScreenStyle.ACCENT, false);
-        int cy = dy + 44;
-        for (String type : sel.getComponents().keySet()) {
-            g.drawString(font, "· " + type, dx + 4, cy, ArsenalScreenStyle.TEXT_DIM, false);
+        int cy = dy + 34;
+        if (!sel.getComponents().isEmpty()) {
+            g.drawString(font, Component.translatable("gui.arsenalgraft.components"), dx, cy,
+                    ArsenalScreenStyle.ACCENT, false);
             cy += 10;
+            for (String type : sel.getComponents().keySet()) {
+                g.drawString(font, Component.literal("· ").append(Component.translatable("component.arsenalgraft." + type)),
+                        dx + 4, cy, ArsenalScreenStyle.TEXT_DIM, false);
+                cy += 10;
+            }
         }
         cy = renderActiveSynergies(g, dx, cy, dw);
         return BodyProfilePanelSupport.renderProfile(g, font, BodyProfilePanelSupport.profileFor(sel),
@@ -482,6 +558,32 @@ public class OverviewPanel extends ArsenalPanel {
             return true;
         }
         return false;
+    }
+
+    /** 只有站在手术台旁才出现;没有空舱时置灰并说明缺什么。 */
+    private void updatePodButton(InstalledModification sel) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            podBtn.visible = false;
+            return;
+        }
+        if (nearTableAge-- <= 0) {
+            nearTable = ClinicalSurgicalTableBlock.hasNearbyTable(mc.player, ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS);
+            nearTableAge = 20;
+        }
+        podBtn.visible = nearTable && !sel.isAssimilated();
+        boolean hasPod = !ClinicalSurgicalTableBlock.findEmptyPod(mc.player).isEmpty();
+        podBtn.active = hasPod;
+        podBtn.setTooltip(Tooltip.create(Component.translatable(hasPod
+                ? "gui.arsenalgraft.overview.to_pod.hint" : "message.arsenalgraft.surgery.need_empty_pod")));
+    }
+
+    private void extractSelected() {
+        InstalledModification sel = selected();
+        if (sel != null) {
+            PacketDistributor.sendToServer(ModificationActionPacket.extractPod(sel.getId()));
+            selectedId = null;
+        }
     }
 
     private void toggleSelected() {

@@ -1,9 +1,11 @@
 package com.arsenalgraft.item;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -22,6 +24,7 @@ public class SealedGraftPodItem extends Item {
     private static final String POD_TAG = "ArsenalGraftPod";
     private static final String KEY_TEMPLATE = "TemplateId";
     private static final String KEY_LEVEL = "Level";
+    private static final String KEY_INSTANCE = "Instance";
 
     public SealedGraftPodItem(Properties properties) {
         super(properties);
@@ -40,6 +43,28 @@ public class SealedGraftPodItem extends Item {
         pod.putInt(KEY_LEVEL, Math.max(1, level));
         root.put(POD_TAG, pod);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+    }
+
+    /** 拆卸件整个搬进舱内:武器、等级、组件状态和实例编号随舱走,身上和工坊都不再保留。 */
+    public static void writeInstance(ItemStack stack, InstalledModification instance, HolderLookup.Provider provider) {
+        writePodData(stack, instance.getTemplateId(), instance.getLevel());
+        CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        root.getCompound(POD_TAG).put(KEY_INSTANCE, instance.serializeNBT(provider));
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+    }
+
+    /** 舱内携带的原实例;工坊新封装的舱没有实例,返回 null。 */
+    @Nullable
+    public static InstalledModification instance(ItemStack stack, HolderLookup.Provider provider) {
+        if (!hasInstance(stack)) return null;
+        CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        return InstalledModification.deserializeNBT(provider, root.getCompound(POD_TAG).getCompound(KEY_INSTANCE));
+    }
+
+    public static boolean hasInstance(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        CompoundTag root = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        return root.getCompound(POD_TAG).contains(KEY_INSTANCE);
     }
 
     @Nullable

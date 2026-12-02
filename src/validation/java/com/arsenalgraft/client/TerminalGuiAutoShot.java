@@ -132,7 +132,13 @@ public final class TerminalGuiAutoShot {
                 }
                 captureTab(mc, 210, "terminal_workshop", ArsenalTerminalScreen.Tab.HOSTS);
             }
-            case 3 -> captureTab(mc, 230, "terminal_hosts", ArsenalTerminalScreen.Tab.RIFT);
+            case 3 -> {
+                if (ticks == 215) {
+                    grab(mc, "terminal_hosts_empty");
+                    previewHosts(mc);
+                }
+                captureTab(mc, 230, "terminal_hosts", ArsenalTerminalScreen.Tab.RIFT);
+            }
             case 4 -> {
                 if (ticks < 300) {
                     return;
@@ -194,6 +200,20 @@ public final class TerminalGuiAutoShot {
         grab(mc, screenshot);
         selectTab(mc, nextTab);
         step++;
+    }
+
+    /** 只喂客户端面板两条示例宿主,用来目检有数据时的排版;不向服务端发任何装拆。 */
+    private static void previewHosts(Minecraft mc) {
+        if (mc.screen instanceof ArsenalTerminalScreen terminal
+                && terminal.activePanel() instanceof com.arsenalgraft.client.gui.panel.HostsPanel panel) {
+            panel.accept(new com.arsenalgraft.network.SyncHostConfigPacket(java.util.List.of(
+                    new com.arsenalgraft.network.SyncHostConfigPacket.HostRow(-1, "",
+                            com.arsenalgraft.body.BodyHostType.MECHANICAL_AUTOMATON, java.util.List.of(
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "reinforced_arm"),
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "ironhide_plating"))),
+                    new com.arsenalgraft.network.SyncHostConfigPacket.HostRow(-2, "二号守城傀儡",
+                            com.arsenalgraft.body.BodyHostType.FLESH_GOLEM, java.util.List.of()))));
+        }
     }
 
     private static void selectTab(Minecraft mc, ArsenalTerminalScreen.Tab tab) {

@@ -10,7 +10,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-public record CombatModePacket(boolean triggerMode) implements CustomPacketPayload {
+public record CombatModePacket(Change change) implements CustomPacketPayload {
+
+    public enum Change { TARGET_MODE, TRIGGER_MODE, SCOPE }
 
     public static final CustomPacketPayload.Type<CombatModePacket> TYPE =
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "combat_mode"));
@@ -22,11 +24,11 @@ public record CombatModePacket(boolean triggerMode) implements CustomPacketPaylo
             );
 
     private static void encode(FriendlyByteBuf buf, CombatModePacket packet) {
-        buf.writeBoolean(packet.triggerMode);
+        buf.writeEnum(packet.change);
     }
 
     private static CombatModePacket decode(FriendlyByteBuf buf) {
-        return new CombatModePacket(buf.readBoolean());
+        return new CombatModePacket(buf.readEnum(Change.class));
     }
 
     @Override
@@ -37,9 +39,13 @@ public record CombatModePacket(boolean triggerMode) implements CustomPacketPaylo
     public static void handle(CombatModePacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player) {
-                CombatIntelligenceController.cycleMode(player, packet.triggerMode);
-                if (!packet.triggerMode) {
-                    MagicTargetingController.cycleMode(player);
+                switch (packet.change) {
+                    case TARGET_MODE -> {
+                        CombatIntelligenceController.cycleMode(player, false);
+                        MagicTargetingController.cycleMode(player);
+                    }
+                    case TRIGGER_MODE -> CombatIntelligenceController.cycleMode(player, true);
+                    case SCOPE -> CombatIntelligenceController.cycleScope(player);
                 }
             }
         });

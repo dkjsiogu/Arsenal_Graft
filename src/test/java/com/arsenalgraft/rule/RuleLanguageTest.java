@@ -143,11 +143,11 @@ class RuleLanguageTest {
             assertEquals(expected, eval("{\"vitality_multiplier\": {}}",
                     new FakeRuleContext().build(build)), 1e-9);
         }
-        // 指数律是超线性的:5 件 ≈ 335×,不是 5×。
+        // 指数律是超线性的:5 件 = 32×,不是 5×。
         double five = eval("{\"vitality_multiplier\": {}}",
                 new FakeRuleContext().build(new BuildIndex(List.of(),
                         Collections.nCopies(5, "vitality"))));
-        assertTrue(five > 300.0D, "五件血装应把生命抬到 300 倍以上(500 万级生命的地基)");
+        assertTrue(five >= 30.0D, "五件血装应把生命抬到 30 倍以上(两三万生命的地基)");
     }
 
     @Test

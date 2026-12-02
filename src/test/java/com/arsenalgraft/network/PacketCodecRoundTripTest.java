@@ -62,7 +62,7 @@ class PacketCodecRoundTripTest {
 
     @Test
     void combatModeRoundTrip() {
-        CombatModePacket original = new CombatModePacket(true);
+        CombatModePacket original = new CombatModePacket(CombatModePacket.Change.SCOPE);
         assertEquals(original, roundTrip(original, CombatModePacket.STREAM_CODEC));
     }
 

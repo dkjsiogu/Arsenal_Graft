@@ -143,6 +143,11 @@ public final class ClientPayloadHandlers {
                         com.arsenalgraft.client.gui.ArsenalTerminalScreen.Tab.WORKSHOP);
                 return;
             }
+            case CLINICAL_TABLE_EXTRACT -> {
+                com.arsenalgraft.client.gui.ArsenalTerminalScreen.open(
+                        com.arsenalgraft.client.gui.ArsenalTerminalScreen.Tab.OVERVIEW);
+                return;
+            }
             case SURGERY_IMPLANT, SURGERY_EXTRACT -> {
                 boolean implant = packet.kind() == com.arsenalgraft.network.BodySignalEventPacket.EventKind.SURGERY_IMPLANT;
                 com.arsenalgraft.client.renderer.SurgeryVignetteRenderer.triggerSurgery(implant);

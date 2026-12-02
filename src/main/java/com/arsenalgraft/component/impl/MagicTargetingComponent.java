@@ -1,6 +1,7 @@
 package com.arsenalgraft.component.impl;
 
 import com.arsenalgraft.api.TargetMode;
+import com.arsenalgraft.api.TargetScope;
 import com.arsenalgraft.component.BaseComponent;
 import com.arsenalgraft.component.IModificationComponent;
 import net.minecraft.core.HolderLookup;
@@ -19,6 +20,7 @@ public class MagicTargetingComponent extends BaseComponent {
     private TargetMode targetMode = TargetMode.LOCK;
     private boolean targetPlayers = false;
     private boolean targetNeutralMobs = false;
+    private TargetScope targetScope = TargetScope.HOSTILE;
     private boolean autoFaceTarget = true;
 
     @Override
@@ -75,8 +77,17 @@ public class MagicTargetingComponent extends BaseComponent {
         return this;
     }
 
+    public TargetScope getTargetScope() {
+        return targetScope;
+    }
+
+    public MagicTargetingComponent setTargetScope(TargetScope targetScope) {
+        this.targetScope = targetScope != null ? targetScope : TargetScope.HOSTILE;
+        return this;
+    }
+
     public boolean canTargetPlayers() {
-        return targetPlayers;
+        return targetPlayers && targetScope == TargetScope.ALL;
     }
 
     public MagicTargetingComponent setTargetPlayers(boolean targetPlayers) {
@@ -85,7 +96,7 @@ public class MagicTargetingComponent extends BaseComponent {
     }
 
     public boolean canTargetNeutralMobs() {
-        return targetNeutralMobs;
+        return targetNeutralMobs && targetScope != TargetScope.HOSTILE;
     }
 
     public MagicTargetingComponent setTargetNeutralMobs(boolean targetNeutralMobs) {
@@ -112,6 +123,7 @@ public class MagicTargetingComponent extends BaseComponent {
         copy.targetMode = targetMode;
         copy.targetPlayers = targetPlayers;
         copy.targetNeutralMobs = targetNeutralMobs;
+        copy.targetScope = targetScope;
         copy.autoFaceTarget = autoFaceTarget;
         copy.setActive(isActive());
         return copy;
@@ -125,6 +137,7 @@ public class MagicTargetingComponent extends BaseComponent {
         tag.putString("targetMode", targetMode.name());
         tag.putBoolean("targetPlayers", targetPlayers);
         tag.putBoolean("targetNeutralMobs", targetNeutralMobs);
+        tag.putString("targetScope", targetScope.name());
         tag.putBoolean("autoFaceTarget", autoFaceTarget);
     }
 
@@ -144,6 +157,9 @@ public class MagicTargetingComponent extends BaseComponent {
         }
         if (tag.contains("targetPlayers")) {
             targetPlayers = tag.getBoolean("targetPlayers");
+        }
+        if (tag.contains("targetScope")) {
+            targetScope = TargetScope.fromId(tag.getString("targetScope"));
         }
         if (tag.contains("targetNeutralMobs")) {
             targetNeutralMobs = tag.getBoolean("targetNeutralMobs");

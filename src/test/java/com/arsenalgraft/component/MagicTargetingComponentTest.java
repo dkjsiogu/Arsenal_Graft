@@ -32,6 +32,7 @@ class MagicTargetingComponentTest {
                 .setTargetMode(TargetMode.LOCK)
                 .setTargetPlayers(true)
                 .setTargetNeutralMobs(true)
+                .setTargetScope(com.arsenalgraft.api.TargetScope.ALL)
                 .setAutoFaceTarget(false);
         CompoundTag tag = original.serializeNBT(null);
 
@@ -53,7 +54,8 @@ class MagicTargetingComponentTest {
                 .setMaxTargetDistance(16)
                 .setScanInterval(3)
                 .setTargetMode(TargetMode.LOCK)
-                .setTargetPlayers(true);
+                .setTargetPlayers(true)
+                .setTargetScope(com.arsenalgraft.api.TargetScope.ALL);
 
         MagicTargetingComponent copy = assertInstanceOf(MagicTargetingComponent.class, original.copy());
 

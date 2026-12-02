@@ -1,5 +1,7 @@
 package com.arsenalgraft.rift.conquest;
 
+import com.arsenalgraft.api.LocalText;
+import net.minecraft.network.chat.Component;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.network.ModificationDataSync;
@@ -30,11 +32,11 @@ public final class ConquestSacrifices {
         InstalledModification mod = own.getOwnedModification(instance);
         if (part == null || !part.dimension().equals(player.level().dimension().location()) || mod == null
                 || !eligible(data, part, player.getUUID(), mod)) {
-            ConquestRuntime.tell(player, "需要未消失的 S6 世界部分、对应等级的已有改造，且每人最多三种献祭");
+            ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.sacrifice_requirements"));
             return null;
         }
         if (part.id().equals("end_stone") && (!mod.isActive() || own.getModification(instance) == null)) {
-            ConquestRuntime.tell(player, "先穿戴并启用此奥术战体；悬浮必须先于末地石消失生效");
+            ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.sacrifice_warframe"));
             return null;
         }
         PROPOSALS.values().removeIf(proposal -> proposal.beneficiary.equals(player.getUUID()));
@@ -92,9 +94,9 @@ public final class ConquestSacrifices {
         var own = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         InstalledModification mod = own.getOwnedModification(proposal.instance);
         if (mod == null || !eligible(data, proposal.part, player.getUUID(), mod)
-                || !proposal.approved.containsAll(owners(data, proposal))) return reject(player, "尚有产权人未同意，或目标实例已经变化");
+                || !proposal.approved.containsAll(owners(data, proposal))) return reject(player, Component.translatable("message.arsenalgraft.conquest.sacrifice_unapproved"));
         if (proposal.part.id().equals("end_stone") && (!mod.isActive() || own.getModification(mod.getSlotId()) == null))
-            return reject(player, "末地石献祭必须保持奥术战体穿戴并启用");
+            return reject(player, Component.translatable("message.arsenalgraft.conquest.sacrifice_keep_warframe"));
         data.settleAll();
         Map<UUID, Map<ResourceLocation, Long>> costs = new LinkedHashMap<>();
         Map<ResourceLocation, Long> remainder = new LinkedHashMap<>(proposal.part.costs());
@@ -106,7 +108,7 @@ public final class ConquestSacrifices {
         Map<UUID, ResourceAccount> paid = new LinkedHashMap<>();
         for (var entry : costs.entrySet()) {
             ResourceAccount account = data.account(entry.getKey()).copy();
-            if (!account.pay(entry.getValue())) return reject(player, "出资库存不足；本次没有扣费或删除世界");
+            if (!account.pay(entry.getValue())) return reject(player, Component.translatable("message.arsenalgraft.conquest.sacrifice_unpaid"));
             paid.put(entry.getKey(), account);
         }
         CompoundTag record = proposal.part.frozenTargets();
@@ -129,11 +131,11 @@ public final class ConquestSacrifices {
         PROPOSALS.remove(proposal.id);
         WorldLossRuntime.refresh(player.server);
         syncAll(player.server);
-        ConquestRuntime.tell(player, "已将" + proposal.part.name() + "融入改造；缺失规则已生效，世界正在消退");
+        ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.sacrificed", proposal.part.name()));
         return true;
     }
 
-    private static boolean reject(ServerPlayer player, String reason) { ConquestRuntime.tell(player, reason); return false; }
+    private static boolean reject(ServerPlayer player, Component reason) { ConquestRuntime.tell(player, reason); return false; }
 
     private static Proposal valid(ServerPlayer player, UUID id) {
         Proposal proposal = PROPOSALS.get(id);
@@ -141,7 +143,7 @@ public final class ConquestSacrifices {
         var dimension = ConquestSavedData.get(player.server).dimension(proposal.part.dimension());
         if (dimension.ownershipVersion() != proposal.version || proposal.part.unavailable(dimension.losses())) {
             PROPOSALS.remove(id);
-            ConquestRuntime.tell(player, "产权或世界部分已经变化，请重新发起献祭并取得同意");
+            ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.sacrifice_stale"));
             return null;
         }
         return proposal;
@@ -199,7 +201,8 @@ public final class ConquestSacrifices {
                 CompoundTag person = new CompoundTag();
                 person.putUUID("Owner", owner);
                 var online = player.server.getPlayerList().getPlayer(owner);
-                person.putString("Name", online == null ? owner.toString().substring(0, 8) + "（离线）" : online.getName().getString());
+                person.putString("Name", online == null
+                        ? LocalText.encode("message.arsenalgraft.conquest.offline_owner", owner.toString().substring(0, 8)) : online.getName().getString());
                 person.putBoolean("Approved", proposal.approved.contains(owner));
                 owners.add(person);
             });

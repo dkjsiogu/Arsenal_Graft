@@ -13,6 +13,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.Comparator;
@@ -20,10 +21,18 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-/** 64 位资源仓库与批量加工界面。 */
+/** 64 位资源仓库与批量加工界面:左边挑资源,右边看详情、定数量、执行。 */
 public final class ConquestStorageScreen extends ArsenalBaseScreen {
     private enum Page { STOCK, SOURCES, CRAFT }
     private static final long[] AMOUNTS = {1, 64, 4096, 65536, 1048576};
+    private static final String[] AMOUNT_LABELS = {"1", "64", "4K", "64K", "1M"};
+    private static final int INSET = 12;
+    private static final int TAB_Y = 26;
+    private static final int BODY_Y = 48;
+    private static final int LIST_Y = 70;
+    private static final int ROW_H = 20;
+    private static final int FOOTER_H = 34;
+    private static final int GAP = 8;
     private final Screen parent;
     private Page page = Page.STOCK;
     private int left, top, panelW, panelH, listW, scroll, quantity = 1, variant;
@@ -31,6 +40,8 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
     private ResourceLocation selected;
     private List<ResourceLocation> rows = List.of();
     private ArsenalButton primary, secondary, mode;
+    private final ArsenalButton[] tabs = new ArsenalButton[3];
+    private final ArsenalButton[] amounts = new ArsenalButton[AMOUNTS.length];
 
     public ConquestStorageScreen(Screen parent) {
         super(Component.translatable("gui.arsenalgraft.storage.title"));
@@ -38,11 +49,11 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
     }
 
     @Override protected void init() {
-        panelW = Math.min(470, width - 16);
-        panelH = Math.min(270, height - 16);
+        panelW = Math.min(464, width - 16);
+        panelH = Math.min(276, height - 16);
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
-        listW = panelW / 2;
+        listW = (panelW - INSET * 2 - GAP) / 2;
         String[] keys = {
                 "gui.arsenalgraft.storage.tab_stock",
                 "gui.arsenalgraft.storage.tab_sources",
@@ -50,82 +61,160 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         };
         for (int i = 0; i < 3; i++) {
             Page next = Page.values()[i];
-            addRenderableWidget(ArsenalButton.of(left + 8 + i * 72, top + 22, 68, 18, Component.translatable(keys[i]), b -> {
-                page = next; selected = null; scroll = 0; variant = 0;
-            }));
+            tabs[i] = addRenderableWidget(ArsenalButton.of(left + INSET + i * 80, top + TAB_Y, 76, 18,
+                    Component.translatable(keys[i]), b -> {
+                        page = next; selected = null; scroll = 0; variant = 0;
+                    }));
         }
-        search = addRenderableWidget(new EditBox(font, left + 8, top + 44, listW - 12, 18,
+        String typed = search == null ? "" : search.getValue();
+        search = addRenderableWidget(new EditBox(font, left + INSET + 6, top + BODY_Y + 5, listW - 10, 12,
                 Component.translatable("gui.arsenalgraft.storage.search")));
+        search.setBordered(false);
         search.setHint(Component.translatable("gui.arsenalgraft.storage.search_hint"));
-        int right = left + listW + 6;
-        int rw = panelW - listW - 14;
-        primary = addRenderableWidget(ArsenalButton.of(right, top + panelH - 70, rw, 18, Component.empty(), b -> primary()));
-        secondary = addRenderableWidget(ArsenalButton.of(right, top + panelH - 48, rw, 18, Component.empty(), b -> secondary()));
-        mode = addRenderableWidget(ArsenalButton.of(right, top + panelH - 92, rw, 18, Component.empty(), b -> changeMode()));
-        addRenderableWidget(ArsenalButton.of(left + 8, top + panelH - 24, 98, 18,
+        search.setValue(typed);
+        int actionX = detailX() + 6;
+        int actionW = detailW() - 12;
+        int bottom = top + panelH - FOOTER_H;
+        int pill = (actionW - 4 * (AMOUNTS.length - 1)) / AMOUNTS.length;
+        for (int i = 0; i < AMOUNTS.length; i++) {
+            int index = i;
+            amounts[i] = addRenderableWidget(ArsenalButton.of(actionX + i * (pill + 4), bottom - 66, pill, 16,
+                    Component.literal(AMOUNT_LABELS[i]), b -> quantity = index));
+        }
+        mode = addRenderableWidget(ArsenalButton.of(actionX, bottom - 66, actionW, 16, Component.empty(), b -> changeMode()));
+        primary = addRenderableWidget(ArsenalButton.primary(actionX, bottom - 45, actionW, 18, Component.empty(), b -> primary()));
+        secondary = addRenderableWidget(ArsenalButton.of(actionX, bottom - 23, actionW, 18, Component.empty(), b -> secondary()));
+        addRenderableWidget(ArsenalButton.of(left + INSET, top + panelH - 26, 108, 18,
                 Component.translatable("gui.arsenalgraft.storage.deposit_common"),
                 b -> send(Action.DEPOSIT, null, 0, 0)));
-        addRenderableWidget(ArsenalButton.of(left + 112, top + panelH - 24, 88, 18,
+        addRenderableWidget(ArsenalButton.of(left + panelW - INSET - 88, top + panelH - 26, 88, 18,
                 Component.translatable("gui.arsenalgraft.storage.back"), b -> onClose()));
         PacketDistributor.sendToServer(ConquestActionPacket.of(Action.SYNC));
     }
 
+    private int detailX() { return left + INSET + listW + GAP; }
+
+    private int detailW() { return panelW - INSET * 2 - listW - GAP; }
+
+    private int listH() { return panelH - LIST_Y - FOOTER_H; }
+
+    private int visibleRows() { return Math.max(1, (listH() - 4) / ROW_H); }
+
     @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, width, height, 0x60101418);
+        g.fill(0, 0, width, height, 0x62090D11);
         ArsenalScreenStyle.drawPanel(g, left, top, panelW, panelH);
-        g.drawString(font, title, left + 8, top + 7, ArsenalScreenStyle.TEXT, false);
+        ArsenalScreenStyle.drawTitleBar(g, font, left, top, panelW, title);
+        ArsenalScreenStyle.hLine(g, left + INSET, top + panelH - FOOTER_H + 4, panelW - INSET * 2, ArsenalScreenStyle.LINE);
         rows = availableRows();
-        int visible = Math.max(1, (panelH - 98) / 18);
+        int visible = visibleRows();
         scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() - visible)));
         if (selected == null && !rows.isEmpty()) selected = rows.getFirst();
-        ArsenalScreenStyle.drawInset(g, left + 6, top + 66, listW - 8, panelH - 96);
-        for (int i = 0; i < visible && i + scroll < rows.size(); i++) {
-            ResourceLocation id = rows.get(i + scroll);
-            int cy = top + 68 + i * 18;
-            if (id.equals(selected)) g.fill(left + 7, cy, left + listW - 3, cy + 17, 0x603A6267);
-            String suffix = page == Page.STOCK ? " - " + number(ClientConquestState.count(id)) : "";
-            ResourceLocation display = page == Page.CRAFT ? ConquestCrafting.recipe(id).output() : id;
-            g.drawString(font, font.plainSubstrByWidth(name(display) + suffix, listW - 18), left + 10, cy + 4, ArsenalScreenStyle.TEXT, false);
+        ArsenalScreenStyle.drawCard(g, left + INSET, top + BODY_Y, listW, 18, false);
+        if (search.isFocused()) {
+            ArsenalScreenStyle.border1px(g, left + INSET, top + BODY_Y, listW, 18, ArsenalScreenStyle.ACCENT);
         }
-        int dx = left + listW + 6, rw = panelW - listW - 14;
-        if (selected != null) {
-            ResourceLocation display = page == Page.CRAFT ? ConquestCrafting.recipe(selected).output() : selected;
-            int cy = wrapped(g, Component.literal(name(display)), dx, top + 47, rw, ArsenalScreenStyle.ACCENT);
-            if (page == Page.CRAFT) {
-                var recipe = ConquestCrafting.recipe(selected);
-                cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.craft_output", recipe.count()), dx, cy + 3, rw, ArsenalScreenStyle.TEXT_DIM);
-                for (var ingredient : recipe.ingredients()) {
-                    if (cy > top + panelH - 112) break;
-                    Component row = ingredient.options().size() > 1
-                            ? Component.translatable("gui.arsenalgraft.storage.craft_ingredient_alt", name(ingredient.options().getFirst()), ingredient.count())
-                            : Component.translatable("gui.arsenalgraft.storage.craft_ingredient", name(ingredient.options().getFirst()), ingredient.count());
-                    cy = wrapped(g, row, dx, cy, rw, ArsenalScreenStyle.TEXT_DIM);
-                }
-            } else {
-                cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.available_quota", number(ClientConquestState.count(selected))),
-                        dx, cy + 3, rw, ArsenalScreenStyle.TEXT);
-                var source = ClientConquestState.sources().stream().filter(row -> row.resource().equals(selected)).findFirst().orElse(null);
-                if (source != null) {
-                    String catKey = switch (source.category()) {
-                        case LIVING, BOSS -> "gui.arsenalgraft.storage.cat_living";
-                        case SPECIAL -> "gui.arsenalgraft.storage.cat_special";
-                        case FLUID -> "gui.arsenalgraft.storage.cat_fluid";
-                        default -> "gui.arsenalgraft.storage.cat_default";
-                    };
-                    cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.source_stage",
-                            source.stage(), Component.translatable(catKey)), dx, cy + 3, rw, ArsenalScreenStyle.TEXT_DIM);
-                }
-                if (special("block/") || special("living/")) {
-                    wrapped(g, Component.translatable("gui.arsenalgraft.storage.place_hint"), dx, cy + 3, rw, ArsenalScreenStyle.TEXT_DIM);
-                }
-            }
-        } else {
-            wrapped(g, Component.translatable("gui.arsenalgraft.storage.empty"), dx, top + 48, rw, ArsenalScreenStyle.TEXT_DIM);
-        }
+        renderList(g, mouseX, mouseY, visible);
+        renderDetail(g);
         updateButtons();
         super.render(g, mouseX, mouseY, partialTick);
+    }
+
+    private void renderList(GuiGraphics g, int mouseX, int mouseY, int visible) {
+        int x = left + INSET, y = top + LIST_Y;
+        ArsenalScreenStyle.drawInset(g, x, y, listW, listH());
+        if (rows.isEmpty()) {
+            ArsenalScreenStyle.drawEmptyState(g, font, x, y, listW, listH(),
+                    Component.translatable("gui.arsenalgraft.storage.empty_title").getString(),
+                    Component.translatable("gui.arsenalgraft.storage.empty").getString());
+            return;
+        }
+        for (int i = 0; i < visible && i + scroll < rows.size(); i++) {
+            ResourceLocation id = rows.get(i + scroll);
+            ResourceLocation display = display(id);
+            int cy = y + 2 + i * ROW_H;
+            boolean hovered = mouseX >= x && mouseX < x + listW && mouseY >= cy && mouseY < cy + ROW_H;
+            ArsenalScreenStyle.drawListRow(g, x + 2, cy, listW - 8, ROW_H - 1, id.equals(selected), hovered,
+                    ClientConquestState.count(display) > 0 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT_DIM);
+            icon(g, display, x + 6, cy + 2);
+            int right = x + listW - 10;
+            if (page == Page.STOCK) {
+                String amount = number(ClientConquestState.count(id));
+                right -= font.width(amount);
+                g.drawString(font, amount, right, cy + 6, ArsenalScreenStyle.COPPER, false);
+                right -= 6;
+            }
+            g.drawString(font, font.plainSubstrByWidth(name(display), right - x - 26), x + 26, cy + 6,
+                    ArsenalScreenStyle.TEXT, false);
+        }
+        ArsenalScreenStyle.drawScrollbar(g, x + listW - 4, y + 2, listH() - 4, scroll * ROW_H, rows.size() * ROW_H);
+    }
+
+    private void renderDetail(GuiGraphics g) {
+        int x = detailX(), y = top + BODY_Y, w = detailW(), h = panelH - BODY_Y - FOOTER_H;
+        ArsenalScreenStyle.drawInset(g, x, y, w, h);
+        if (selected == null) {
+            ArsenalScreenStyle.drawEmptyState(g, font, x, y, w, h,
+                    Component.translatable("gui.arsenalgraft.storage.detail_title").getString(),
+                    Component.translatable("gui.arsenalgraft.storage.detail_hint").getString());
+            return;
+        }
+        ResourceLocation display = display(selected);
+        icon(g, display, x + 6, y + 6);
+        int cy = wrapped(g, Component.literal(name(display)), x + 28, y + 10, w - 34, ArsenalScreenStyle.TEXT);
+        cy = Math.max(cy, y + 26) + 2;
+        ArsenalScreenStyle.hLine(g, x + 6, cy, w - 12, ArsenalScreenStyle.LINE);
+        cy += 5;
+        int bottom = y + h - 72;
+        if (page == Page.CRAFT) {
+            var recipe = ConquestCrafting.recipe(selected);
+            cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.craft_output", recipe.count()),
+                    x + 6, cy, w - 12, ArsenalScreenStyle.ACCENT);
+            for (var ingredient : recipe.ingredients()) {
+                if (cy > bottom - 10) break;
+                Component row = ingredient.options().size() > 1
+                        ? Component.translatable("gui.arsenalgraft.storage.craft_ingredient_alt", name(ingredient.options().getFirst()), ingredient.count())
+                        : Component.translatable("gui.arsenalgraft.storage.craft_ingredient", name(ingredient.options().getFirst()), ingredient.count());
+                cy = wrapped(g, row, x + 6, cy, w - 12, ArsenalScreenStyle.TEXT_DIM);
+            }
+            return;
+        }
+        cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.available_quota", number(ClientConquestState.count(selected))),
+                x + 6, cy, w - 12, ArsenalScreenStyle.COPPER);
+        var source = ClientConquestState.sources().stream().filter(row -> row.resource().equals(selected)).findFirst().orElse(null);
+        if (source != null) {
+            String catKey = switch (source.category()) {
+                case LIVING, BOSS -> "gui.arsenalgraft.storage.cat_living";
+                case SPECIAL -> "gui.arsenalgraft.storage.cat_special";
+                case FLUID -> "gui.arsenalgraft.storage.cat_fluid";
+                default -> "gui.arsenalgraft.storage.cat_default";
+            };
+            cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.source_stage",
+                    source.stage(), Component.translatable(catKey)), x + 6, cy + 3, w - 12, ArsenalScreenStyle.TEXT_DIM);
+        }
+        if (special("block/") || special("living/")) {
+            wrapped(g, Component.translatable("gui.arsenalgraft.storage.place_hint"), x + 6, cy + 3, w - 12, ArsenalScreenStyle.TEXT_DIM);
+        }
+    }
+
+    private ResourceLocation display(ResourceLocation id) {
+        return page == Page.CRAFT ? ConquestCrafting.recipe(id).output() : id;
+    }
+
+    /** 能对应到原版物品或方块的条目画图标;活体、流体这类抽象额度画一枚占位点。 */
+    private static void icon(GuiGraphics g, ResourceLocation id, int x, int y) {
+        ResourceLocation item = id;
+        if (id.getNamespace().equals("arsenalgraft") && id.getPath().contains("/")) {
+            item = ResourceLocation.withDefaultNamespace(id.getPath().substring(id.getPath().indexOf('/') + 1));
+        }
+        ItemStack stack = BuiltInRegistries.ITEM.containsKey(item)
+                ? new ItemStack(BuiltInRegistries.ITEM.get(item)) : ItemStack.EMPTY;
+        if (stack.isEmpty()) {
+            g.fill(x + 5, y + 5, x + 11, y + 11, ArsenalScreenStyle.ACCENT_DIM);
+        } else {
+            g.renderItem(stack, x, y);
+        }
     }
 
     private List<ResourceLocation> availableRows() {
@@ -144,9 +233,18 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
 
     private void updateButtons() {
         primary.active = secondary.active = mode.active = selected != null;
+        for (int i = 0; i < tabs.length; i++) tabs[i].setPrimary(page.ordinal() == i);
+        boolean variantMode = selected != null && page != Page.CRAFT
+                && (special("living/") || special("enchanted/") || special("potion/"));
+        mode.visible = variantMode;
+        primary.visible = secondary.visible = selected != null;
+        for (int i = 0; i < amounts.length; i++) {
+            amounts[i].visible = !variantMode && selected != null;
+            amounts[i].setPrimary(i == quantity);
+        }
         Component action = Component.translatable("gui.arsenalgraft.storage.btn_withdraw", number(AMOUNTS[quantity]));
         Component second = Component.translatable("gui.arsenalgraft.storage.btn_deposit_item");
-        Component choice = Component.translatable("gui.arsenalgraft.storage.btn_quantity", number(AMOUNTS[quantity]));
+        Component choice = Component.empty();
         if (page == Page.CRAFT) {
             action = Component.translatable("gui.arsenalgraft.storage.btn_craft", number(AMOUNTS[quantity]));
             second = Component.translatable("gui.arsenalgraft.storage.btn_next_recipe");
@@ -201,7 +299,6 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
     private void changeMode() {
         if (special("living/") && page != Page.CRAFT) send(Action.LIVING_MODE, selected, liveMode() ? 0 : 1, 0);
         else if (special("enchanted/") || special("potion/")) variant++;
-        else quantity = (quantity + 1) % AMOUNTS.length;
     }
 
     private boolean liveMode() {
@@ -250,8 +347,9 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
     }
 
     @Override public boolean mouseClicked(double mx, double my, int button) {
-        if (button == 0 && mx >= left + 6 && mx < left + listW - 2 && my >= top + 68 && my < top + panelH - 30) {
-            int index = scroll + ((int) my - top - 68) / 18;
+        int y = top + LIST_Y;
+        if (button == 0 && mx >= left + INSET && mx < left + INSET + listW && my >= y + 2 && my < y + 2 + visibleRows() * ROW_H) {
+            int index = scroll + ((int) my - y - 2) / ROW_H;
             if (index < rows.size()) { selected = rows.get(index); variant = 0; return true; }
         }
         return super.mouseClicked(mx, my, button);

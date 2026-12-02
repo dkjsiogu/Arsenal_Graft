@@ -10,7 +10,6 @@ import javax.annotation.Nullable;
 
 /** Awards body-grafting progression from real server-side player actions. */
 public final class ArsenalProgression {
-    public static final ResourceLocation FIRST_INSTALL = id("body_grafting/installed_modification");
     public static final ResourceLocation FIRST_CONFIG = id("body_grafting/configured_modification");
 
     public static final ResourceLocation CRAFT_SURGICAL_TABLE = id("main/craft_surgical_table");
@@ -28,7 +27,6 @@ public final class ArsenalProgression {
     }
 
     public static void recordInstallation(ServerPlayer player, @Nullable ModificationTemplate template) {
-        award(player, FIRST_INSTALL);
         award(player, IMPLANT_FIRST_ORGAN);
         if (template != null && isArmTemplate(template.getId().getPath(), template.getTags())) {
             award(player, CALIBRATE_MECHANICAL_ARM);

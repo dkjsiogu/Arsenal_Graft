@@ -19,43 +19,68 @@ import java.util.Locale;
 import java.util.Map;
 
 /** 购买前展示整单大额报价的改造订单界面。 */
-public final class ModificationOrderScreen extends ArsenalBaseScreen {
-    private final Screen parent;
+public final class ModificationOrderScreen extends ArsenalSubScreen {
+    private static final int ROW_H = 20;
+    private static final int CANCEL_W = 140;
     private final TemplateSummary template;
     private final String instance;
+    private final boolean craftAsPod;
     private final ModificationActionPacket order;
-    private int left, top, panelH, scroll;
+    private int scroll;
 
     public ModificationOrderScreen(Screen parent, TemplateSummary template, String instance) {
-        super(Component.translatable(instance == null
-                ? "gui.arsenalgraft.order.title_craft"
-                : "gui.arsenalgraft.order.title_upgrade"));
-        this.parent = parent;
+        this(parent, template, instance, false);
+    }
+
+    public ModificationOrderScreen(Screen parent, TemplateSummary template, String instance, boolean craftAsPod) {
+        super(Component.translatable(instance != null
+                ? "gui.arsenalgraft.order.title_upgrade"
+                : craftAsPod ? "gui.arsenalgraft.order.title_pod"
+                             : "gui.arsenalgraft.order.title_craft")
+                .append(" · " + template.name()), parent);
         this.template = template;
         this.instance = instance;
-        order = instance == null ? ModificationActionPacket.install(template.id()) : ModificationActionPacket.upgrade(instance);
+        this.craftAsPod = instance == null && craftAsPod;
+        this.order = instance != null
+                ? ModificationActionPacket.upgrade(instance)
+                : this.craftAsPod ? ModificationActionPacket.craftPod(template.id())
+                                  : ModificationActionPacket.install(template.id());
     }
 
     @Override protected void init() {
-        left = (width - 360) / 2;
-        panelH = Math.min(230, height - 16);
-        top = (height - panelH) / 2;
-        addRenderableWidget(ArsenalButton.of(left + 8, top + panelH - 26, 156, 18,
-                Component.translatable("gui.arsenalgraft.order.confirm"), b -> {
+        layoutPanel();
+        Component confirmLabel = Component.translatable(instance != null
+                ? "gui.arsenalgraft.order.confirm_upgrade"
+                : craftAsPod ? "gui.arsenalgraft.workshop.craft_pod"
+                             : "gui.arsenalgraft.order.confirm");
+        addRenderableWidget(ArsenalButton.of(contentX(), footerY(), CANCEL_W, 18,
+                Component.translatable("gui.arsenalgraft.order.cancel"), b -> onClose()));
+        addRenderableWidget(ArsenalButton.primary(contentX() + CANCEL_W + GAP, footerY(), contentW() - CANCEL_W - GAP, 18,
+                confirmLabel, b -> {
                     PacketDistributor.sendToServer(order);
                     onClose();
                 }));
-        addRenderableWidget(ArsenalButton.of(left + 172, top + panelH - 26, 180, 18,
-                Component.translatable("gui.arsenalgraft.order.cancel"), b -> onClose()));
     }
 
-    @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
+    private int listY() { return contentY() + 14; }
+
+    private int listH() { return contentH() - 30; }
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, width, height, 0x60101418);
-        ArsenalScreenStyle.drawPanel(g, left, top, 360, panelH);
-        g.drawString(font, title.getString() + " - " + template.name(), left + 8, top + 8, ArsenalScreenStyle.ACCENT, false);
-        g.drawString(font, Component.translatable("gui.arsenalgraft.order.payment_rule"), left + 8, top + 26, ArsenalScreenStyle.TEXT_DIM, false);
+        drawFrame(g);
+        g.drawString(font, Component.translatable("gui.arsenalgraft.order.payment_rule"), contentX(), contentY() + 2,
+                ArsenalScreenStyle.TEXT_DIM, false);
+        ArsenalScreenStyle.drawInset(g, contentX(), listY(), contentW(), listH());
+        Component note = Component.translatable(craftAsPod
+                ? "gui.arsenalgraft.order.pod_note"
+                : "gui.arsenalgraft.order.footer_note");
+        g.drawString(font, font.plainSubstrByWidth(note.getString(), contentW()), contentX(), listY() + listH() + 4,
+                craftAsPod ? ArsenalScreenStyle.COPPER : ArsenalScreenStyle.TEXT_DIM, false);
+        renderCosts(g);
+        super.render(g, mouseX, mouseY, partialTick);
+    }
+
+    private void renderCosts(GuiGraphics g) {
         Map<ResourceLocation, Long> costs = new LinkedHashMap<>();
         ResourceLocation chip;
         if (instance == null) {
@@ -65,8 +90,8 @@ public final class ModificationOrderScreen extends ArsenalBaseScreen {
         } else {
             CompoundTag offer = ClientConquestState.snapshot().getCompound("UpgradeOffers").getCompound(instance);
             if (!offer.getBoolean("Available")) {
-                g.drawString(font, Component.translatable("gui.arsenalgraft.order.unavailable"), left + 8, top + 46, ArsenalScreenStyle.DANGER, false);
-                super.render(g, mouseX, mouseY, partialTick);
+                g.drawString(font, Component.translatable("gui.arsenalgraft.order.unavailable"), contentX() + 8, listY() + 8,
+                        ArsenalScreenStyle.DANGER, false);
                 return;
             }
             CompoundTag materials = offer.getCompound("Costs");
@@ -74,7 +99,7 @@ public final class ModificationOrderScreen extends ArsenalBaseScreen {
             chip = ResourceLocation.parse(offer.getString("Chip"));
             costs.put(chip, offer.getLong("Chips"));
         }
-        int rows = Math.max(1, (panelH - 88) / 16);
+        int rows = Math.max(1, (listH() - 4) / ROW_H);
         scroll = Math.max(0, Math.min(scroll, Math.max(0, costs.size() - rows)));
         int i = 0;
         for (var entry : costs.entrySet()) {
@@ -86,25 +111,34 @@ public final class ModificationOrderScreen extends ArsenalBaseScreen {
                 GraftTier required = java.util.Arrays.stream(GraftTier.values()).filter(tier -> tier.itemName().equals(chip.getPath())).findFirst().orElse(GraftTier.BASIC);
                 for (GraftTier tier : GraftTier.values()) if (tier.satisfies(required)) available += count(BuiltInRegistries.ITEM.getKey(tier.item()));
             }
-            String label = ConquestStorageScreen.name(entry.getKey());
+            var group = com.arsenalgraft.api.MaterialSubstitutes.groupName(entry.getKey());
+            String label = group != null ? group.getString() : ConquestStorageScreen.name(entry.getKey());
             String values = String.format(Locale.ROOT, "%,d / %,d", available, entry.getValue());
-            int cy = top + 48 + (i - scroll - 1) * 16;
-            g.drawString(font, font.plainSubstrByWidth(label, 120), left + 8, cy, ArsenalScreenStyle.TEXT, false);
-            g.drawString(font, values, left + 348 - font.width(values), cy,
-                    available >= entry.getValue() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
+            int cy = listY() + 2 + (i - scroll - 1) * ROW_H;
+            boolean ok = available >= entry.getValue();
+            ArsenalScreenStyle.drawListRow(g, contentX() + 2, cy, contentW() - 8, ROW_H - 1, false, false,
+                    ok ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER);
+            if (BuiltInRegistries.ITEM.containsKey(entry.getKey())) {
+                g.renderItem(new net.minecraft.world.item.ItemStack(BuiltInRegistries.ITEM.get(entry.getKey())), contentX() + 6, cy + 2);
+            }
+            g.drawString(font, font.plainSubstrByWidth(label, contentW() / 2), contentX() + 28, cy + 6, ArsenalScreenStyle.TEXT, false);
+            g.drawString(font, values, contentX() + contentW() - 12 - font.width(values), cy + 6,
+                    ok ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER, false);
         }
-        g.drawString(font, Component.translatable("gui.arsenalgraft.order.footer_note"), left + 8, top + panelH - 42, ArsenalScreenStyle.TEXT_DIM, false);
-        super.render(g, mouseX, mouseY, partialTick);
+        ArsenalScreenStyle.drawScrollbar(g, contentX() + contentW() - 4, listY() + 2, listH() - 4,
+                scroll * ROW_H, costs.size() * ROW_H);
     }
 
-    private long count(ResourceLocation id) {
-        long count = ClientConquestState.count(id);
-        if (minecraft.player != null) for (var stack : minecraft.player.getInventory().items) {
-            if (MaterialPayment.fungible(stack) && BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(id)) count += stack.getCount();
+    private long count(ResourceLocation requirement) {
+        long count = 0;
+        for (ResourceLocation id : com.arsenalgraft.api.MaterialSubstitutes.accepted(requirement)) {
+            count += ClientConquestState.count(id);
+            if (minecraft.player != null) for (var stack : minecraft.player.getInventory().items) {
+                if (MaterialPayment.fungible(stack) && BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(id)) count += stack.getCount();
+            }
         }
         return count;
     }
 
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) { scroll = Math.max(0, scroll - (int) dy); return true; }
-    @Override public void onClose() { minecraft.setScreen(parent); }
 }

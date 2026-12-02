@@ -19,51 +19,57 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-/** 产权合作界面：自愿转让、本人份额与进行中争夺的可见面。 */
-public final class ConquestOwnershipScreen extends Screen {
-    private final Screen parent;
-    private int left, panelWidth, recipientIndex, unitIndex, resourceIndex;
-    private int titleY, recipientY, line1Y, unitY, line2Y, filterY, resourceY, line3Y, footY;
-    private boolean compact;
+/** 产权合作界面:左侧选对象并转让产权或资源,右侧看本人份额与进行中的争夺。 */
+public final class ConquestOwnershipScreen extends ArsenalSubScreen {
+    private static final int FORM_W = 226;
+    private static final int SMALL_W = 42;
+    private static final int ROW_H = 18;
+    private static final int RECIPIENT_Y = 0;
+    private static final int UNIT_Y = 34;
+    private static final int RESOURCE_Y = 68;
+    private static final int BACK_W = 100;
+    private int recipientIndex, unitIndex, resourceIndex;
     private EditBox filter, amount;
+    private ArsenalButton recipientBtn, unitCycleBtn, unitGiveBtn, resourceCycleBtn, resourceGiveBtn, declareBtn;
+    private int listWidth, listX, listBottom;
 
     public ConquestOwnershipScreen(Screen parent) {
-        super(Component.translatable("gui.arsenalgraft.conquest.title"));
-        this.parent = parent;
+        super(Component.translatable("gui.arsenalgraft.conquest.title"), parent);
     }
 
     @Override protected void init() {
-        panelWidth = Math.min(510, width - 20); left = (width - panelWidth) / 2;
-        // 默认窗口（854×480、GUI 缩放 2）只有约 240 逻辑高：行距必须跟着高度收缩，
-        // 否则份额／争夺区块会被挤到屏幕外（实机截图复核发现过）。
-        compact = height < 320;
-        int top = Math.max(4, Math.min(14, height / 32));
-        int step = compact ? 16 : 22;
-        titleY = top;
-        recipientY = top + step;
-        line1Y = recipientY + 19;
-        unitY = line1Y + (compact ? 9 : 15);
-        line2Y = unitY + 19;
-        filterY = line2Y + (compact ? 9 : 15);
-        resourceY = filterY + (compact ? 18 : 22);
-        line3Y = resourceY + 19;
-        footY = line3Y + (compact ? 8 : 14);
-        button(left, recipientY, panelWidth, "gui.arsenalgraft.conquest.recipient_cycle", () -> recipientIndex++);
-        button(left, unitY, panelWidth / 2 - 3, "gui.arsenalgraft.conquest.unit_cycle", () -> unitIndex++);
-        button(left + panelWidth / 2, unitY, panelWidth / 2, "gui.arsenalgraft.conquest.unit_give", this::giveUnit);
-        filter = new EditBox(font, left, filterY, panelWidth * 2 / 3 - 5, 18, key("gui.arsenalgraft.conquest.resource_hint"));
-        filter.setMaxLength(128); filter.setHint(key("gui.arsenalgraft.conquest.resource_hint")); addRenderableWidget(filter);
-        amount = new EditBox(font, left + panelWidth * 2 / 3, filterY, panelWidth / 3, 18, key("gui.arsenalgraft.conquest.amount_hint"));
-        amount.setMaxLength(19); amount.setValue("64"); addRenderableWidget(amount);
-        button(left, resourceY, panelWidth / 2 - 3, "gui.arsenalgraft.conquest.resource_cycle", () -> resourceIndex++);
-        button(left + panelWidth / 2, resourceY, panelWidth / 2, "gui.arsenalgraft.conquest.resource_give", this::giveResource);
-        addRenderableWidget(ArsenalButton.of(left, height - 44, panelWidth, 18,
-                key("gui.arsenalgraft.conquest.declare"), ignored -> declareContest()));
-        button(left, height - 24, 64, "gui.arsenalgraft.conquest.back", this::onClose);
+        layoutPanel();
+        String typedFilter = filter == null ? "" : filter.getValue();
+        String typedAmount = amount == null ? "64" : amount.getValue();
+        int x = contentX(), y = contentY();
+        int giveX = x + FORM_W - SMALL_W;
+        int cycleX = giveX - SMALL_W - 4;
+        recipientBtn = small(giveX, y + RECIPIENT_Y + 11, "gui.arsenalgraft.conquest.cycle", () -> recipientIndex++);
+        unitCycleBtn = small(cycleX, y + UNIT_Y + 11, "gui.arsenalgraft.conquest.cycle", () -> unitIndex++);
+        unitGiveBtn = small(giveX, y + UNIT_Y + 11, "gui.arsenalgraft.conquest.give", this::giveUnit);
+        int filterW = FORM_W * 2 / 3 - 4;
+        filter = field(x + 5, y + RESOURCE_Y + 15, filterW - 10, "gui.arsenalgraft.conquest.resource_hint", 128, typedFilter);
+        amount = field(x + filterW + 9, y + RESOURCE_Y + 15, FORM_W - filterW - 14,
+                "gui.arsenalgraft.conquest.amount_hint", 19, typedAmount);
+        resourceCycleBtn = small(cycleX, y + RESOURCE_Y + 31, "gui.arsenalgraft.conquest.cycle", () -> resourceIndex++);
+        resourceGiveBtn = small(giveX, y + RESOURCE_Y + 31, "gui.arsenalgraft.conquest.give", this::giveResource);
+        addRenderableWidget(ArsenalButton.of(x, footerY(), BACK_W, ROW_H,
+                key("gui.arsenalgraft.conquest.back"), ignored -> onClose()));
+        declareBtn = addRenderableWidget(ArsenalButton.of(x + BACK_W + GAP, footerY(), contentW() - BACK_W - GAP, ROW_H,
+                key("gui.arsenalgraft.conquest.declare"), ignored -> declareContest(), ArsenalScreenStyle.DANGER));
     }
 
-    private void button(int x, int y, int w, String key, Runnable action) {
-        addRenderableWidget(ArsenalButton.of(x, y, w, 18, key(key), ignored -> action.run()));
+    private ArsenalButton small(int x, int y, String key, Runnable action) {
+        return addRenderableWidget(ArsenalButton.of(x, y, SMALL_W, ROW_H, key(key), ignored -> action.run()));
+    }
+
+    private EditBox field(int x, int y, int w, String hint, int limit, String value) {
+        EditBox box = new EditBox(font, x, y, w, 10, key(hint));
+        box.setBordered(false);
+        box.setMaxLength(limit);
+        box.setHint(key(hint));
+        box.setValue(value);
+        return addRenderableWidget(box);
     }
 
     private static net.minecraft.network.chat.MutableComponent key(String key) { return Component.translatable(key); }
@@ -122,48 +128,62 @@ public final class ConquestOwnershipScreen extends Screen {
         send(Action.CONTEST_OPEN, target.getUUID("Id"), "", 0L);
     }
 
-    @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
-
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, width, height, 0xF010141A);
-        g.drawString(font, title, left, titleY, ArsenalScreenStyle.ACCENT, false);
-        super.render(g, mouseX, mouseY, partialTick);
+        drawFrame(g);
         CompoundTag recipient = recipient(); UUID unit = unit(); ResourceLocation resource = resource();
-        line(g, recipient.isEmpty() ? key("gui.arsenalgraft.conquest.no_players")
-                : Component.translatable("gui.arsenalgraft.conquest.recipient", recipient.getString("Name")), line1Y, ArsenalScreenStyle.TEXT);
-        line(g, unit == null ? key("gui.arsenalgraft.conquest.no_unit")
-                : Component.translatable("gui.arsenalgraft.conquest.give_unit_line", unit.toString().substring(0, 8)), line2Y, ArsenalScreenStyle.TEXT);
-        line(g, resource == null ? key("gui.arsenalgraft.conquest.no_resource")
-                : Component.translatable("gui.arsenalgraft.conquest.give_resource_line", name(resource), amount.getValue(),
-                        String.format("%,d", ClientConquestState.count(resource))), line3Y, ArsenalScreenStyle.TEXT);
-        int y = footY;
-        Component pvp = key(ClientConquestState.snapshot().getBoolean("PvP")
-                ? "gui.arsenalgraft.conquest.pvp_on" : "gui.arsenalgraft.conquest.pvp_off");
-        if (compact) {
-            // 紧凑模式：脚注让位给份额／争夺区块（只留一行 PvP 口径）。
-            y = line(g, key(ClientConquestState.snapshot().getBoolean("PvP")
-                    ? "gui.arsenalgraft.conquest.pvp_short_on" : "gui.arsenalgraft.conquest.pvp_short_off"), y, ArsenalScreenStyle.TEXT_DIM) + 2;
-        } else {
-            for (var text : font.split(key("gui.arsenalgraft.conquest.footnote").append(Component.literal(" ")).append(pvp), panelWidth)) {
-                if (y + 9 > height - 52) break;
-                g.drawString(font, text, left, y, ArsenalScreenStyle.TEXT_DIM, false);
-                y += 11;
-            }
-            y += 3;
-        }
-        int room = Math.max(0, (height - 52 - y) / 11);
-        if (room >= 3) {
-            y = line(g, key("gui.arsenalgraft.conquest.shares_title"), y, ArsenalScreenStyle.ACCENT);
-            room--;
-            int shown = shares(g, y, Math.max(1, room - 2));
-            if (shown == 0) { line(g, key("gui.arsenalgraft.conquest.shares_empty"), y, ArsenalScreenStyle.TEXT_DIM); room--; }
-            else y = shown;
-            if (room >= 1) y = line(g, key("gui.arsenalgraft.conquest.contest_title"), y, ArsenalScreenStyle.ACCENT);
-            if (room >= 1) contests(g, y, room);
-        } else {
-            line(g, key("gui.arsenalgraft.conquest.shares_empty"), y, ArsenalScreenStyle.TEXT_DIM);
-        }
-        if (!compact) line(g, key("gui.arsenalgraft.conquest.declare_need"), Math.min(y + 4, height - 58), ArsenalScreenStyle.TEXT_DIM);
+        boolean hasTarget = !recipient.isEmpty();
+        recipientBtn.active = hasTarget;
+        unitCycleBtn.active = unit != null;
+        unitGiveBtn.active = unit != null && hasTarget;
+        resourceCycleBtn.active = resource != null;
+        resourceGiveBtn.active = resource != null && hasTarget;
+        declareBtn.active = hasTarget;
+        int x = contentX(), y = contentY();
+        section(g, y + RECIPIENT_Y, "gui.arsenalgraft.conquest.section_target");
+        value(g, y + RECIPIENT_Y + 11, FORM_W - SMALL_W - 4, hasTarget
+                ? Component.literal(recipient.getString("Name")) : key("gui.arsenalgraft.conquest.no_players"), hasTarget);
+        section(g, y + UNIT_Y, "gui.arsenalgraft.conquest.section_unit");
+        value(g, y + UNIT_Y + 11, FORM_W - SMALL_W * 2 - 8, unit == null
+                ? key("gui.arsenalgraft.conquest.unit_none")
+                : Component.translatable("gui.arsenalgraft.conquest.unit_value", unit.toString().substring(0, 8)), unit != null);
+        section(g, y + RESOURCE_Y, "gui.arsenalgraft.conquest.section_resource");
+        int filterW = FORM_W * 2 / 3 - 4;
+        ArsenalScreenStyle.drawCard(g, x, y + RESOURCE_Y + 11, filterW, 16, false);
+        ArsenalScreenStyle.drawCard(g, x + filterW + 4, y + RESOURCE_Y + 11, FORM_W - filterW - 4, 16, false);
+        value(g, y + RESOURCE_Y + 31, FORM_W - SMALL_W * 2 - 8, resource == null
+                ? key("gui.arsenalgraft.conquest.resource_none")
+                : Component.translatable("gui.arsenalgraft.conquest.resource_value", name(resource),
+                        String.format("%,d", ClientConquestState.count(resource))), resource != null);
+        int hintY = y + RESOURCE_Y + 55;
+        wrapped(g, key("gui.arsenalgraft.conquest.form_hint"), x, hintY, FORM_W, y + contentH(), ArsenalScreenStyle.TEXT_FAINT);
+        renderOverview(g);
+        super.render(g, mouseX, mouseY, partialTick);
+    }
+
+    private void section(GuiGraphics g, int y, String key) {
+        ArsenalScreenStyle.drawSection(g, font, contentX(), y, FORM_W, key(key));
+    }
+
+    private void value(GuiGraphics g, int y, int w, Component text, boolean present) {
+        ArsenalScreenStyle.drawInset(g, contentX(), y, w, ROW_H);
+        g.drawString(font, ClientTextUtil.trimToWidth(font, text.getString(), w - 10), contentX() + 6, y + 5,
+                present ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_FAINT, false);
+    }
+
+    private void renderOverview(GuiGraphics g) {
+        int x = contentX() + FORM_W + GAP, y = contentY(), w = contentW() - FORM_W - GAP, h = contentH();
+        ArsenalScreenStyle.drawInset(g, x, y, w, h);
+        listX = x + 6;
+        listWidth = w - 12;
+        listBottom = y + h - 4;
+        int cy = line(g, key("gui.arsenalgraft.conquest.shares_title"), y + 6, ArsenalScreenStyle.ACCENT) + 1;
+        int shown = shares(g, cy, 4);
+        cy = shown == 0 ? line(g, key("gui.arsenalgraft.conquest.shares_empty"), cy, ArsenalScreenStyle.TEXT_DIM) : shown;
+        cy = line(g, key("gui.arsenalgraft.conquest.contest_title"), cy + 5, ArsenalScreenStyle.ACCENT) + 1;
+        cy = contests(g, cy, 3) + 5;
+        cy = line(g, key(ClientConquestState.snapshot().getBoolean("PvP")
+                ? "gui.arsenalgraft.conquest.pvp_on" : "gui.arsenalgraft.conquest.pvp_off"), cy, ArsenalScreenStyle.TEXT_DIM) + 3;
+        line(g, key("gui.arsenalgraft.conquest.declare_need"), cy, ArsenalScreenStyle.TEXT_FAINT);
     }
 
     private int shares(GuiGraphics g, int y, int maxRows) {
@@ -181,11 +201,10 @@ public final class ConquestOwnershipScreen extends Screen {
         return drawn == 0 ? 0 : y;
     }
 
-    private void contests(GuiGraphics g, int y, int maxRows) {
+    private int contests(GuiGraphics g, int y, int maxRows) {
         var contentions = ClientConquestState.contentions();
         if (contentions.isEmpty()) {
-            line(g, key("gui.arsenalgraft.conquest.contest_none"), y, ArsenalScreenStyle.TEXT_DIM);
-            return;
+            return line(g, key("gui.arsenalgraft.conquest.contest_none"), y, ArsenalScreenStyle.TEXT_DIM);
         }
         int drawn = 0;
         for (var row : contentions) {
@@ -199,19 +218,13 @@ public final class ConquestOwnershipScreen extends Screen {
                     row.opponentName(), seconds), y, row.resolved() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT);
             drawn++;
         }
-    }
-
-    private int line(GuiGraphics g, Component text, int y, int color) {
-        for (var row : font.split(text, panelWidth)) {
-            if (y + 9 > height - 3) return y;
-            g.drawString(font, row, left, y, color, false);
-            y += 11;
-        }
         return y;
     }
 
-    @Override public boolean isPauseScreen() { return false; }
-    @Override public void onClose() { minecraft.setScreen(parent); }
+    private int line(GuiGraphics g, Component text, int y, int color) {
+        return wrapped(g, text, listX, y, listWidth, listBottom, color);
+    }
+
     private static void send(Action action, UUID target, String key, long amount) {
         PacketDistributor.sendToServer(new ConquestActionPacket(action, 0, target, key, amount, UUID.randomUUID()));
     }

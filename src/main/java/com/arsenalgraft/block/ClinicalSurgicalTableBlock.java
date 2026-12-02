@@ -29,16 +29,35 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
-/** 临床手术台：持密封培养舱右键植入、潜行空手右键拆卸回收培养舱、空手右键进入工坊整备。 */
+/** 临床手术台：持密封培养舱右键植入、持空舱或潜行空手右键挑选要拆的改造、空手右键进入工坊整备。 */
 public class ClinicalSurgicalTableBlock extends Block implements EntityBlock {
 
+    public static final int SURGERY_LINK_RADIUS = 8;
+    private static final int SURGERY_LINK_VERTICAL = 4;
     private static final VoxelShape SHAPE = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 12.0D, 16.0D);
 
     public ClinicalSurgicalTableBlock(Properties properties) {
         super(properties);
+    }
+
+    public static boolean hasNearbyTable(@Nullable Player player, int radius) {
+        if (player == null) {
+            return false;
+        }
+        Level level = player.level();
+        BlockPos origin = player.blockPosition();
+        int dy = Math.min(SURGERY_LINK_VERTICAL, radius);
+        for (BlockPos pos : BlockPos.betweenClosed(
+                origin.offset(-radius, -dy, -radius),
+                origin.offset(radius, dy, radius))) {
+            if (level.getBlockState(pos).getBlock() instanceof ClinicalSurgicalTableBlock) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -57,40 +76,72 @@ public class ClinicalSurgicalTableBlock extends Block implements EntityBlock {
         }
         ResourceLocation templateId = SealedGraftPodItem.templateId(stack);
         if (templateId == null) {
-            extractIntoHeldPod(serverPlayer, pos, stack);
+            openExtraction(serverPlayer);
             return ItemInteractionResult.CONSUME;
         }
+        implantFromPod(serverPlayer, pos, stack, templateId);
+        return ItemInteractionResult.CONSUME;
+    }
+
+    private static void implantFromPod(ServerPlayer player, BlockPos pos, ItemStack stack, ResourceLocation templateId) {
         ModificationTemplate template = ModificationRegistry.getTemplate(templateId);
         if (template == null) {
-            serverPlayer.sendSystemMessage(Component.translatable("message.arsenalgraft.template_not_found"));
-            return ItemInteractionResult.CONSUME;
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.template_not_found"));
+            return;
         }
-        PlayerModificationData data = serverPlayer.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        if (!template.hasRequiredMods()) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.requires_mods"));
+            return;
+        }
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         if (data.slotUsage(template.getSlotType()) >= data.effectiveSlotCapacity(template.getSlotType())) {
-            serverPlayer.sendSystemMessage(Component.translatable("message.arsenalgraft.slot_full",
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.slot_full",
                     Component.translatable(template.getSlotType().getTranslationKey())));
-            return ItemInteractionResult.CONSUME;
+            return;
         }
-        int podLevel = SealedGraftPodItem.level(stack);
-        InstalledModification installed = ModificationRegistry.grantModification(serverPlayer, templateId);
+        InstalledModification installed = SealedGraftPodItem.hasInstance(stack)
+                ? restoreFromPod(player, data, stack)
+                : manufactureFromPod(player, stack, templateId);
         if (installed == null) {
-            serverPlayer.sendSystemMessage(Component.translatable("message.arsenalgraft.install_failed"));
-            return ItemInteractionResult.CONSUME;
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.install_failed"));
+            return;
         }
-        if (podLevel > 1) {
-            installed.setLevel(podLevel);
-            com.arsenalgraft.combat.CombatSurvivalScaling.apply(serverPlayer);
-            com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(serverPlayer, "手术台培养舱植入");
-        }
-        if (!serverPlayer.isCreative()) {
+        if (!player.isCreative()) {
             stack.shrink(1);
         }
-        alignOnTable(serverPlayer, pos);
-        ClinicalSurgeryRitual.trigger(serverPlayer, true);
-        ArsenalProgression.recordSurgicalHub(serverPlayer);
-        serverPlayer.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.implanted",
+        alignOnTable(player, pos);
+        ClinicalSurgeryRitual.trigger(player, true);
+        ArsenalProgression.recordSurgicalHub(player);
+        player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.implanted",
                 template.getDisplayName()));
-        return ItemInteractionResult.CONSUME;
+    }
+
+    @Nullable
+    private static InstalledModification restoreFromPod(ServerPlayer player, PlayerModificationData data, ItemStack stack) {
+        InstalledModification carried = SealedGraftPodItem.instance(stack, player.registryAccess());
+        if (carried == null || data.getOwnedModification(carried.getSlotId()) != null) {
+            return null;
+        }
+        data.storeManufactured(carried);
+        InstalledModification installed = ModificationRegistry.equipStored(player, carried.getSlotId());
+        if (installed == null) {
+            data.takeStored(carried.getSlotId());
+            return null;
+        }
+        ArsenalProgression.recordInstallation(player, installed.getTemplate());
+        return installed;
+    }
+
+    @Nullable
+    private static InstalledModification manufactureFromPod(ServerPlayer player, ItemStack stack, ResourceLocation templateId) {
+        int podLevel = SealedGraftPodItem.level(stack);
+        InstalledModification installed = ModificationRegistry.grantModification(player, templateId);
+        if (installed != null && podLevel > 1) {
+            installed.setLevel(podLevel);
+            com.arsenalgraft.combat.CombatSurvivalScaling.apply(player);
+            com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "手术台培养舱植入");
+        }
+        return installed;
     }
 
     @Override
@@ -101,62 +152,65 @@ public class ClinicalSurgicalTableBlock extends Block implements EntityBlock {
         }
         ArsenalProgression.recordSurgicalHub(serverPlayer);
         if (player.isShiftKeyDown()) {
-            extractLatestToPod(serverPlayer, pos);
+            openExtraction(serverPlayer);
             return InteractionResult.CONSUME;
         }
         BodySignalEventPacket.send(serverPlayer, BodySignalEventPacket.EventKind.CLINICAL_TABLE_OPEN, 0.0F);
         return InteractionResult.CONSUME;
     }
 
-    private record Extracted(ResourceLocation templateId, int level, Component name) {}
+    private static void openExtraction(ServerPlayer player) {
+        player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.choose_extraction"));
+        BodySignalEventPacket.send(player, BodySignalEventPacket.EventKind.CLINICAL_TABLE_EXTRACT, 0.0F);
+    }
 
-    @Nullable
-    private static Extracted extractLatest(ServerPlayer player) {
+    /** 把玩家指定的那一件搬进一枚空培养舱;空舱优先取手上的。 */
+    public static boolean extractToPod(ServerPlayer player, UUID instanceId) {
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        List<InstalledModification> removable = new ArrayList<>();
-        for (InstalledModification mod : data.getAllModifications()) {
-            if (!mod.isAssimilated() && data.canUninstallModification(mod.getSlotId())) {
-                removable.add(mod);
-            }
-        }
-        if (removable.isEmpty()) {
+        InstalledModification target = data.getModification(instanceId);
+        if (target == null || target.isAssimilated()) {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.nothing_to_extract"));
-            return null;
+            return false;
         }
-        InstalledModification target = removable.getLast();
-        ResourceLocation templateId = target.getTemplateId();
-        int level = target.getLevel();
+        ItemStack pod = findEmptyPod(player);
+        if (pod.isEmpty()) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.need_empty_pod"));
+            return false;
+        }
+        if (!data.canUninstallModification(instanceId)) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.uninstall_blocked_by_capacity"));
+            return false;
+        }
         if (!ModificationRegistry.removeModification(player, target.getId())) {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.uninstall_failed"));
-            return null;
+            return false;
         }
-        ModificationTemplate template = ModificationRegistry.getTemplate(templateId);
-        Component name = template != null ? template.getDisplayName() : Component.literal(templateId.toString());
-        return new Extracted(templateId, level, name);
-    }
-
-    private static void finishExtraction(ServerPlayer player, BlockPos tablePos, Extracted extracted) {
-        alignOnTable(player, tablePos);
+        InstalledModification carried = data.takeStored(instanceId);
+        if (carried == null) {
+            return false;
+        }
+        SealedGraftPodItem.writeInstance(pod, carried, player.registryAccess());
+        com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "手术台拆入培养舱");
         ClinicalSurgeryRitual.trigger(player, false);
         ArsenalProgression.recordSurgicalHub(player);
-        player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.extracted", extracted.name()));
+        ModificationTemplate template = carried.getTemplate();
+        player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.extracted",
+                template != null ? template.getDisplayName() : Component.literal(carried.getTemplateId().toString())));
+        return true;
     }
 
-    private static void extractIntoHeldPod(ServerPlayer player, BlockPos tablePos, ItemStack emptyPod) {
-        Extracted extracted = extractLatest(player);
-        if (extracted == null) return;
-        SealedGraftPodItem.writePodData(emptyPod, extracted.templateId(), extracted.level());
-        finishExtraction(player, tablePos, extracted);
-    }
-
-    private static void extractLatestToPod(ServerPlayer player, BlockPos tablePos) {
-        Extracted extracted = extractLatest(player);
-        if (extracted == null) return;
-        ItemStack pod = SealedGraftPodItem.create(extracted.templateId(), extracted.level());
-        if (!player.getInventory().add(pod)) {
-            player.drop(pod, false);
+    public static ItemStack findEmptyPod(Player player) {
+        for (ItemStack held : List.of(player.getMainHandItem(), player.getOffhandItem())) {
+            if (isEmptyPod(held)) return held;
         }
-        finishExtraction(player, tablePos, extracted);
+        for (ItemStack stack : player.getInventory().items) {
+            if (isEmptyPod(stack)) return stack;
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static boolean isEmptyPod(ItemStack stack) {
+        return stack.getItem() instanceof SealedGraftPodItem && !SealedGraftPodItem.isFilled(stack);
     }
 
     private static void alignOnTable(ServerPlayer player, BlockPos pos) {

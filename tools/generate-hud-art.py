@@ -129,63 +129,85 @@ class Canvas:
 
 # ---------- 9 切片 ----------
 def make_frame(name, accent=True, bolts=True, inset=False):
-    """16x16，4px 角。外圈暗、上沿一道冷钢高光、四角小支架；中心平涂可拉伸。"""
-    fill = (0x12, 0x17, 0x1A, 255) if not inset else (0x0E, 0x13, 0x17, 255)
+    """16x16，4px 角。机加工冷钛外框 + 暖铜角铆钉（或深凹手术槽）；中心平涂可拉伸。"""
+    fill = (0x0D, 0x13, 0x18, 255) if not inset else (0x08, 0x0D, 0x11, 255)
     c = Canvas(16, 16, fill)
-    # 切角
     for (x, y) in [(0, 0), (1, 0), (0, 1), (15, 0), (14, 0), (15, 1),
                    (0, 15), (1, 15), (0, 14), (15, 15), (14, 15), (15, 14)]:
         c.set(x, y, TRANSPARENT)
-    # 外圈：暗影 -> 近黑 -> 冷钢高光 -> 内阴影
-    c.frame(1, 1, 14, 14, (0x1A, 0x1F, 0x22, 255))
-    c.frame(2, 2, 12, 12, (0x36, 0x42, 0x47, 255) if not inset else (0x22, 0x2B, 0x30, 255))
-    c.hline(2, 0, 12, (0x07, 0x09, 0x0B, 255))
-    c.hline(2, 15, 12, (0x07, 0x09, 0x0B, 255))
-    c.vline(0, 2, 12, (0x07, 0x09, 0x0B, 255))
-    c.vline(15, 2, 12, (0x07, 0x09, 0x0B, 255))
+    c.hline(2, 0, 12, (0x04, 0x07, 0x09, 255))
+    c.hline(2, 15, 12, (0x04, 0x07, 0x09, 255))
+    c.vline(0, 2, 12, (0x04, 0x07, 0x09, 255))
+    c.vline(15, 2, 12, (0x04, 0x07, 0x09, 255))
+    c.frame(1, 1, 14, 14, (0x14, 0x1C, 0x22, 255) if not inset else (0x0F, 0x16, 0x1B, 255))
     if not inset:
-        # 上沿高光只放在 y2；左右边缘保持同色，不形成整圈亮线。
-        c.hline(4, 2, 8, (0x5A, 0x6C, 0x73, 255))
-        c.hline(4, 3, 8, (0x1A, 0x22, 0x26, 255))
-        c.hline(4, 12, 8, (0x0E, 0x13, 0x16, 255))
-        c.hline(4, 13, 8, (0x1A, 0x22, 0x26, 255))
+        c.frame(2, 2, 12, 12, (0x33, 0x44, 0x4E, 255))
+        c.hline(4, 2, 8, (0x62, 0x7A, 0x86, 255))
+        c.hline(4, 3, 8, (0x19, 0x24, 0x2B, 255))
+        c.hline(4, 12, 8, (0x09, 0x0E, 0x12, 255))
+        c.hline(4, 13, 8, (0x1B, 0x26, 0x2C, 255))
+        c.vline(3, 4, 8, (0x14, 0x1E, 0x24, 255))
+        c.vline(12, 4, 8, (0x0A, 0x10, 0x14, 255))
     else:
-        c.hline(4, 2, 8, (0x18, 0x20, 0x24, 255))
-        c.vline(2, 4, 8, (0x18, 0x20, 0x24, 255))
-    # 中心平涂：九宫格会把它一次拉伸，不能有纹理
+        c.frame(2, 2, 12, 12, (0x1E, 0x2A, 0x31, 255))
+        c.hline(3, 2, 10, (0x11, 0x18, 0x1D, 255))
+        c.vline(2, 3, 10, (0x11, 0x18, 0x1D, 255))
+        c.hline(3, 3, 10, (0x04, 0x07, 0x0A, 255))
+        c.vline(3, 3, 10, (0x04, 0x07, 0x0A, 255))
+        c.hline(4, 13, 8, (0x2A, 0x39, 0x42, 255))
+        c.vline(13, 4, 8, (0x25, 0x33, 0x3B, 255))
     c.rect(4, 4, 8, 8, fill)
     if accent:
-        # 四角小支架：只占 4x4 角，不进入可拉伸的边
         for (x, y) in [(2, 2), (13, 2), (2, 13), (13, 13)]:
-            c.set(x, y, (0x7A, 0x8A, 0x8E, 255))
-        c.set(3, 2, (0x3A, 0x46, 0x4A, 255))
-        c.set(2, 3, (0x3A, 0x46, 0x4A, 255))
+            c.set(x, y, (0x8D, 0xA6, 0xB0, 255))
+        for (x, y) in [(3, 2), (2, 3), (12, 2), (13, 3)]:
+            c.set(x, y, (0x54, 0xA9, 0xB6, 255))
+        for (x, y) in [(3, 13), (2, 12), (12, 13), (13, 12)]:
+            c.set(x, y, (0x3F, 0x52, 0x5C, 255))
     if bolts:
-        # 角上铜铆钉只做一点暖色，避免整圈冷灰
-        c.set(3, 3, (0xB0, 0x7A, 0x46, 255))
-        c.set(12, 3, (0xB0, 0x7A, 0x46, 255))
-        c.set(3, 12, (0xB0, 0x7A, 0x46, 255))
-        c.set(12, 12, (0xB0, 0x7A, 0x46, 255))
+        c.set(3, 3, (0xD6, 0x94, 0x50, 255))
+        c.set(12, 3, (0xD6, 0x94, 0x50, 255))
+        c.set(3, 12, (0xA4, 0x6B, 0x38, 255))
+        c.set(12, 12, (0xA4, 0x6B, 0x38, 255))
     return c.save(name)
 
 
-def make_button(name, hover=False, disabled=False):
-    fill = (0x12, 0x17, 0x1A, 255) if disabled else \
-           (0x22, 0x2C, 0x31, 255) if hover else (0x1A, 0x21, 0x25, 255)
+def make_button(name, hover=False, disabled=False, primary=False):
+    if primary:
+        fill = (0x1B, 0x49, 0x54, 255) if hover else (0x13, 0x35, 0x3F, 255)
+        outer = (0x08, 0x16, 0x1B, 255)
+        rim = (0x62, 0xD4, 0xE0, 255) if hover else (0x36, 0x8F, 0x9E, 255)
+        top_hi = (0x96, 0xF0, 0xF7, 255) if hover else (0x5B, 0xC6, 0xD2, 255)
+        bot_sh = (0x0B, 0x22, 0x29, 255)
+    elif disabled:
+        fill = (0x0E, 0x14, 0x18, 255)
+        outer = (0x09, 0x0D, 0x10, 255)
+        rim = (0x20, 0x29, 0x2F, 255)
+        top_hi = (0x17, 0x20, 0x25, 255)
+        bot_sh = (0x09, 0x0D, 0x10, 255)
+    elif hover:
+        fill = (0x22, 0x31, 0x3A, 255)
+        outer = (0x0B, 0x10, 0x14, 255)
+        rim = (0xD2, 0x92, 0x4E, 255)
+        top_hi = (0xE8, 0xB5, 0x70, 255)
+        bot_sh = (0x13, 0x1C, 0x22, 255)
+    else:
+        fill = (0x17, 0x22, 0x29, 255)
+        outer = (0x09, 0x0E, 0x12, 255)
+        rim = (0x34, 0x46, 0x50, 255)
+        top_hi = (0x51, 0x67, 0x73, 255)
+        bot_sh = (0x0C, 0x13, 0x18, 255)
+
     c = Canvas(16, 16, fill)
     for (x, y) in [(0, 0), (1, 0), (0, 1), (15, 0), (14, 0), (15, 1),
                    (0, 15), (1, 15), (0, 14), (15, 15), (14, 15), (15, 14)]:
         c.set(x, y, TRANSPARENT)
-    c.frame(1, 1, 14, 14, (0x12, 0x16, 0x18, 255) if disabled else (0x0E, 0x12, 0x14, 255))
-    c.frame(2, 2, 12, 12, (0x28, 0x31, 0x35, 255) if disabled else
-            ((0x9A, 0x6A, 0x42, 255) if hover else (0x35, 0x42, 0x48, 255)))
-    c.hline(3, 3, 10, (0x22, 0x2A, 0x2E, 255) if disabled else
-            ((0x7A, 0x52, 0x32, 255) if hover else (0x49, 0x58, 0x5E, 255)))
-    c.hline(3, 12, 10, (0x0A, 0x0D, 0x0F, 255))
+    c.frame(1, 1, 14, 14, outer)
+    c.frame(2, 2, 12, 12, rim)
+    c.hline(3, 2, 10, top_hi)
+    c.hline(3, 3, 10, fill)
+    c.hline(3, 12, 10, bot_sh)
     c.rect(3, 4, 10, 8, fill)
-    if disabled:
-        for x in range(4, 12, 3):
-            c.vline(x, 4, 8, (0x17, 0x1C, 0x1F, 255))
     return c.save(name)
 
 
@@ -490,6 +512,27 @@ def make_heat():
     ])
 
 
+def make_table():
+    draw_map("icon_table.png", [
+        "................",
+        "....########....",
+        "...#ssyyyyss#...",
+        "...#sk####ks#...",
+        "....##....##....",
+        ".....#d##d#.....",
+        ".##############.",
+        "#llssssssssssll#",
+        "#sdccddddddccds#",
+        ".##############.",
+        "..#sd#....#ds#..",
+        "..#dd#....#dd#..",
+        "..#dd######dd#..",
+        "..#sd#....#ds#..",
+        "..####....####..",
+        "................",
+    ])
+
+
 def make_icon_set():
     make_heart()
     make_armor()
@@ -503,16 +546,19 @@ def make_icon_set():
     make_laser()
     make_missile()
     make_heat()
+    make_table()
 
 
 def write_sheet(path):
     """把资源拼成一张 4x 预览图，方便美术 review 与交接。"""
     names = [
-        "frame.png", "frame_inset.png", "button.png", "button_hover.png", "button_disabled.png",
-        "bar_frame.png",
-        "icon_heart.png", "icon_armor.png", "icon_hunger.png", "icon_arcane.png", "icon_aether.png",
-        "icon_graft.png", "icon_chip.png",
-        "icon_rift.png", "icon_gene.png", "icon_laser.png", "icon_missile.png", "icon_heat.png",
+        "frame.png", "frame_inset.png", "button.png", "button_hover.png",
+        "button_primary.png", "button_primary_hover.png",
+        "button_disabled.png", "bar_frame.png",
+        "icon_heart.png", "icon_armor.png", "icon_hunger.png", "icon_arcane.png",
+        "icon_aether.png", "icon_graft.png", "icon_chip.png", "icon_rift.png",
+        "icon_gene.png", "icon_laser.png", "icon_missile.png", "icon_heat.png",
+        "icon_table.png",
     ]
     scale, pad, label_h = 4, 12, 14
     cols = 6
@@ -546,6 +592,8 @@ def main():
     make_frame("frame_inset.png", accent=False, bolts=False, inset=True)
     make_button("button.png")
     make_button("button_hover.png", hover=True)
+    make_button("button_primary.png", primary=True)
+    make_button("button_primary_hover.png", hover=True, primary=True)
     make_button("button_disabled.png", disabled=True)
     make_bar_frame()
     make_icon_set()

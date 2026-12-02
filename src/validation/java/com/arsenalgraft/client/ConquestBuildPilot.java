@@ -28,8 +28,9 @@ final class ConquestBuildPilot {
     static void press(Minecraft mc) {
         open(mc);
         var screen = (ConquestBuildScreen) mc.screen;
-        int x = screen.width / 2 + Math.min(500, screen.width - 24) / 4;
-        int y = screen.height - 20;
+        int[] hold = screen.holdCenter();
+        int x = hold[0];
+        int y = hold[1];
         GLFW.glfwFocusWindow(mc.getWindow().getWindow());
         GLFW.glfwSetCursorPos(mc.getWindow().getWindow(), x * mc.getWindow().getGuiScale(), y * mc.getWindow().getGuiScale());
         screen.mouseMoved(x, y);

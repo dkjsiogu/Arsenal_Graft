@@ -54,7 +54,8 @@ public record ModificationActionPacket(
         EQUIP,
         UPGRADE,
         ASSIMILATE, // 同化进基线（内腔器官的终局出口，不可逆）
-        CRAFT_POD   // 制造并封装为密封培养舱物品，带往临床手术台植入
+        CRAFT_POD,  // 制造并封装为密封培养舱物品，带往临床手术台植入
+        EXTRACT_POD // 手术台旁把指定实例整个搬进一枚空培养舱
     }
 
     public static final CustomPacketPayload.Type<ModificationActionPacket> TYPE =
@@ -101,6 +102,7 @@ public record ModificationActionPacket(
                 switch (packet.action) {
                     case INSTALL -> handleInstall(player, packet.templateId);
                     case CRAFT_POD -> handleCraftPod(player, packet.templateId);
+                    case EXTRACT_POD -> handleExtractPod(player, packet.modificationId);
                     case UNINSTALL -> handleUninstall(player, packet.modificationId);
                     case TOGGLE -> handleToggle(player, packet.modificationId);
                     case ASSIMILATE -> handleAssimilate(player, packet.modificationId);
@@ -202,12 +204,21 @@ public record ModificationActionPacket(
                     player, template.getRequirements(), GraftTier.requiredFor(template, 1), template.getChipCost());
             return;
         }
+        boolean nearTable = com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
+                player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS);
+        if (!player.isCreative() && com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant() && !nearTable) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.table_required"));
+            return;
+        }
         var installed = payment.execute(() -> ModificationRegistry.grantModification(player, templateId));
         if (installed != null) {
+            if (!player.isCreative() && nearTable) {
+                com.arsenalgraft.body.ClinicalSurgeryRitual.trigger(player, true);
+                com.arsenalgraft.progression.ArsenalProgression.recordSurgicalHub(player);
+            }
             ArsenalGraft.LOGGER.info("玩家 {} 安装改造 {}", player.getName().getString(), templateId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.modification_installed",
                     template.getDisplayName()));
-            // 装载/卸载的缓存失效与同步由 ModificationRegistry 统一广播
         } else {
             ArsenalGraft.LOGGER.warn("玩家 {} 安装改造 {} 失败（可能已达上限）",
                     player.getName().getString(), templateId);
@@ -239,6 +250,24 @@ public record ModificationActionPacket(
             }
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.pod_crafted",
                     template.getDisplayName()));
+        }
+    }
+
+    private static void handleExtractPod(ServerPlayer player, String modificationId) {
+        if (!ownsModification(player, modificationId)) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.not_your_modification"));
+            return;
+        }
+        if (!player.isCreative() && !com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
+                player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS)) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.table_required"));
+            return;
+        }
+        try {
+            com.arsenalgraft.block.ClinicalSurgicalTableBlock.extractToPod(player, java.util.UUID.fromString(modificationId));
+        } catch (IllegalArgumentException e) {
+            ArsenalGraft.LOGGER.warn("玩家 {} 提交了无效的拆舱实例ID: {}", player.getName().getString(), modificationId);
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.not_your_modification"));
         }
     }
 
@@ -447,6 +476,10 @@ public record ModificationActionPacket(
      */
     public static ModificationActionPacket assimilate(String modificationId) {
         return new ModificationActionPacket(Action.ASSIMILATE, null, modificationId, java.util.UUID.randomUUID());
+    }
+
+    public static ModificationActionPacket extractPod(String modificationId) {
+        return new ModificationActionPacket(Action.EXTRACT_POD, null, modificationId, java.util.UUID.randomUUID());
     }
 
     public static ModificationActionPacket craftPod(ResourceLocation templateId) {

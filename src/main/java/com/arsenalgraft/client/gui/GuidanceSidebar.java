@@ -21,11 +21,8 @@ import java.util.List;
  */
 public final class GuidanceSidebar {
 
-    /** 侧栏宽度：终端（420）的三分之一不到，GUI 缩放 2 下 1280×720 也塞得下。 */
-    public static final int WIDTH = 120;
-    /** 侧栏与主窗口之间的缝隙。 */
+    public static final int WIDTH = 126;
     public static final int GAP = 6;
-    /** 两侧都放不下的哨兵值。 */
     public static final int NO_ROOM = Integer.MIN_VALUE;
 
     private static final int LINE_H = 10;
@@ -116,10 +113,10 @@ public final class GuidanceSidebar {
 
         ArsenalScreenStyle.drawPanel(g, px, top, WIDTH, Math.min(maxHeight, layout.height()));
         int y = top + PADDING;
-        g.drawString(font, Component.translatable("gui.arsenalgraft.guidance"), x, y, ArsenalScreenStyle.ACCENT, false);
+        g.drawString(font, Component.translatable("gui.arsenalgraft.guidance"), x, y, ArsenalScreenStyle.COPPER, true);
         if (!card.finished()) {
             Component progress = Component.translatable("gui.arsenalgraft.guidance.progress", card.step(), card.total());
-            g.drawString(font, progress, px + WIDTH - PADDING - font.width(progress), y, ArsenalScreenStyle.TEXT_FAINT, false);
+            g.drawString(font, progress, px + WIDTH - PADDING - font.width(progress), y, ArsenalScreenStyle.ACCENT_DIM, false);
         }
         y += LINE_H + SECTION_GAP;
 

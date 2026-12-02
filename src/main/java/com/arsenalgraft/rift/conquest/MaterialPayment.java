@@ -1,5 +1,6 @@
 package com.arsenalgraft.rift.conquest;
 
+import com.arsenalgraft.api.MaterialSubstitutes;
 import com.arsenalgraft.api.GraftTier;
 import com.arsenalgraft.api.MaterialSources;
 import com.arsenalgraft.api.TemplateRequirement;
@@ -12,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -137,7 +139,8 @@ public final class MaterialPayment {
         MutableComponent report = Component.translatable("message.arsenalgraft.missing_template_requirements");
         for (Shortfall gap : shortfall(player, materials, required, chips)) {
             report.append("\n").append(Component.translatable("message.arsenalgraft.missing_material_line",
-                    Component.translatable(BuiltInRegistries.ITEM.get(gap.item()).getDescriptionId()),
+                    Objects.requireNonNullElse(MaterialSubstitutes.groupName(gap.item()),
+                            Component.translatable(BuiltInRegistries.ITEM.get(gap.item()).getDescriptionId())),
                     gap.needed(), gap.have(),
                     Component.translatable(MaterialSources.keyFor(gap.item()))));
         }
@@ -169,7 +172,15 @@ public final class MaterialPayment {
         return !stack.isEmpty() && stack.getComponentsPatch().isEmpty();
     }
 
-    private static long available(ResourceAccount account, List<ItemStack> items, int[] debits, ResourceLocation item) {
+    private static long available(ResourceAccount account, List<ItemStack> items, int[] debits, ResourceLocation requirement) {
+        long amount = 0;
+        for (ResourceLocation item : MaterialSubstitutes.accepted(requirement)) {
+            amount = Math.addExact(amount, availableExact(account, items, debits, item));
+        }
+        return amount;
+    }
+
+    private static long availableExact(ResourceAccount account, List<ItemStack> items, int[] debits, ResourceLocation item) {
         long amount = account.count(item);
         for (int i = 0; i < items.size(); i++) {
             ItemStack stack = items.get(i);
@@ -181,17 +192,21 @@ public final class MaterialPayment {
     }
 
     private static boolean allocate(ResourceAccount account, List<ItemStack> items, int[] debits,
-                                    ResourceLocation item, long amount) {
-        if (available(account, items, debits, item) < amount) return false;
-        long fromAccount = Math.min(account.count(item), amount);
-        account.pay(Map.of(item, fromAccount));
-        long remaining = amount - fromAccount;
-        for (int i = 0; i < items.size() && remaining > 0; i++) {
-            ItemStack stack = items.get(i);
-            if (fungible(stack) && item.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
-                int take = (int) Math.min(remaining, stack.getCount() - debits[i]);
-                debits[i] += take;
-                remaining -= take;
+                                    ResourceLocation requirement, long amount) {
+        if (available(account, items, debits, requirement) < amount) return false;
+        long owed = amount;
+        for (ResourceLocation item : MaterialSubstitutes.accepted(requirement)) {
+            if (owed <= 0) break;
+            long fromAccount = Math.min(account.count(item), owed);
+            if (fromAccount > 0) account.pay(Map.of(item, fromAccount));
+            owed -= fromAccount;
+            for (int i = 0; i < items.size() && owed > 0; i++) {
+                ItemStack stack = items.get(i);
+                if (fungible(stack) && item.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
+                    int take = (int) Math.min(owed, stack.getCount() - debits[i]);
+                    debits[i] += take;
+                    owed -= take;
+                }
             }
         }
         return true;

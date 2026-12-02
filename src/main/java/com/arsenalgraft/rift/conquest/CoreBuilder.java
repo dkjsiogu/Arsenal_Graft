@@ -1,5 +1,6 @@
 package com.arsenalgraft.rift.conquest;
 
+import com.arsenalgraft.api.LocalText;
 import com.arsenalgraft.block.ArsenalBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -168,7 +169,7 @@ public final class CoreBuilder {
                 try { parts = blueprint.join().blocks().entrySet().iterator(); }
                 catch (java.util.concurrent.CompletionException error) {
                     com.arsenalgraft.ArsenalGraft.LOGGER.error("核心蓝图计算失败：{}", core.id(), error);
-                    block("蓝图计算失败，请重新预览后展开");
+                    block(LocalText.encode("message.arsenalgraft.conquest.build_blueprint"));
                     return false;
                 }
             }
@@ -186,13 +187,13 @@ public final class CoreBuilder {
             if (!core.destructionApproved()) { core.begin(); return false; }
             if (checked == 0) {
                 if (bounds.minY < level.getMinBuildHeight() || bounds.maxY > level.getMaxBuildHeight()) {
-                    block("终局高度超出维度范围，请降低或迁址"); return false;
+                    block(LocalText.encode("message.arsenalgraft.conquest.build_height")); return false;
                 }
                 for (CoreRecord other : data.cores()) {
                     if (other.id().equals(core.id()) || !other.dimension().equals(core.dimension())) continue;
                     if (other.placedCount() > 0 && other.layout().terminal().bounds().intersects(bounds)
                             || !other.dismantling && working(other.status()) && other.requested().terminal().bounds().intersects(bounds)) {
-                        block("终局范围与另一座核心重叠，请迁址"); return false;
+                        block(LocalText.encode("message.arsenalgraft.conquest.build_overlap")); return false;
                     }
                 }
             }
@@ -200,16 +201,16 @@ public final class CoreBuilder {
                 core.status = CoreRecord.Status.WARNING;
                 core.warningUntil = data.clock() + WARNING_TICKS;
                 core.problem = "";
-                announce("核心将在 20 秒后开始侵占！地形、建筑与物资会被毁灭，请立即撤离。");
+                announce(LocalText.encode("message.arsenalgraft.conquest.build_warning"));
                 return true;
             }
             ServerPlayer owner = level.getServer().getPlayerList().getPlayer(core.owner());
-            if (owner == null) { core.problem = "等待所有者上线完成选址检查"; return false; }
+            if (owner == null) { core.problem = LocalText.encode("message.arsenalgraft.conquest.build_owner"); return false; }
             // 原版出生点保护与世界边界只依赖 X/Z；逐列检查覆盖完整三维范围。
             BlockPos pos = new BlockPos((int) bounds.minX + checked % terminal.width(),
                     (int) bounds.minY, (int) bounds.minZ + checked / terminal.width());
             if (!level.mayInteract(owner, pos)) {
-                block("终局范围越过世界边界或出生点保护：" + pos.toShortString()); return false;
+                block(LocalText.encode("message.arsenalgraft.conquest.build_border", pos.toShortString())); return false;
             }
             checked++;
             return true;
@@ -217,14 +218,14 @@ public final class CoreBuilder {
 
         private boolean warn(long clock) {
             if (clock >= core.warningUntil) {
-                announce("核心开始侵占，毁灭范围内的一切。");
+                announce(LocalText.encode("message.arsenalgraft.conquest.build_started"));
                 core.status = CoreRecord.Status.REMOVING;
                 return true;
             }
             long seconds = (core.warningUntil - clock + 19) / 20;
             if (seconds <= 5 && seconds != lastWarning) {
                 lastWarning = seconds;
-                announce("核心侵占倒计时：" + seconds + " 秒，请离开警示范围！");
+                announce(LocalText.encode("message.arsenalgraft.conquest.build_countdown", seconds));
             }
             return false;
         }
@@ -232,7 +233,7 @@ public final class CoreBuilder {
         private void announce(String message) {
             for (ServerPlayer player : level.players()) {
                 if (!core.requested().bounds().inflate(64).contains(player.position())) continue;
-                ConquestRuntime.tell(player, message);
+                ConquestRuntime.tell(player, LocalText.decode(message));
                 player.playNotifySound(SoundEvents.BEACON_DEACTIVATE, SoundSource.BLOCKS, 0.8f, 0.7f);
             }
         }

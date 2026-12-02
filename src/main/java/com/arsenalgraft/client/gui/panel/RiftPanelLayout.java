@@ -2,8 +2,8 @@ package com.arsenalgraft.client.gui.panel;
 
 /** Shared rift terminal button geometry used by rendering and validation. */
 public final class RiftPanelLayout {
-    public static final int TERMINAL_W = 420;
-    public static final int TERMINAL_H = 260;
+    public static final int TERMINAL_W = 464;
+    public static final int TERMINAL_H = 276;
     public static final int TERMINAL_INSET = 12;
     public static final int TAB_COUNT = 5;
     public static final int TAB_BAR_Y_OFFSET = 24;

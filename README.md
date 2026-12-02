@@ -89,8 +89,8 @@ printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/
 
 ## 指数数值面
 
-放大器类目封顶 ×128、事件乘区封顶 ×16384;每件 vitality 血装按 3.2^n 抬生命(上限 ×8192),
-血装静态系数 ×2。征服使用固定阶段预算和分档构筑；基础生命、制造门槛及部分改造已随本轮收敛调整，
+放大器类目封顶 ×128、事件乘区封顶 ×16384;每件 vitality 血装让生命翻倍(2^n,上限 ×8192),
+中阶血装另带 ×2 静态系数。征服使用固定阶段预算和分档构筑；基础生命、制造门槛及部分改造已随本轮收敛调整，
 当前实战结果以 [本轮验收](helloagents/archive/2026-09/202609110122_playable-convergence/validation.md) 为准。
 既有法术按 `SpellDamageEvent` 兑现乘区当量；旧完全体决斗的生命、DPS 和胜率属于当时的版本，
 保留在 [历史构筑报告](docs/deep-build-framework.md)，不作为当前三路线平衡结论。

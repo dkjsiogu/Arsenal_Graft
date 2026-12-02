@@ -1,5 +1,6 @@
 package com.arsenalgraft.client.gui;
 
+import com.arsenalgraft.client.ClientModificationCatalog;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.TemplateRequirement;
@@ -22,57 +23,63 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-/** 展示世界献祭损失、受益实例与共同出资；危险确认使用持续按住。 */
-public final class ConquestSacrificeScreen extends Screen {
-    private final Screen parent;
+/** 展示世界献祭损失、受益实例与共同出资:左侧读清代价,右侧按顺序操作;危险确认使用持续按住。 */
+public final class ConquestSacrificeScreen extends ArsenalSubScreen {
+    private static final int ACTION_W = 124;
+    private static final int PART_H = 18;
+    private static final int BACK_W = 100;
     private WorldPart part;
     private int instanceIndex, materialIndex, proposalIndex, scroll, held;
     private UUID holding;
-    private int left, panelWidth, holdX;
     private int maxScroll;
     private WorldPart quotedPart;
     private List<Component> cachedQuotes = List.of();
+    private final java.util.Map<WorldPart, ArsenalButton> partButtons = new java.util.LinkedHashMap<>();
+    private ArsenalButton instanceBtn, proposeBtn, materialBtn, pledgeBtn, approveBtn;
 
     public ConquestSacrificeScreen(Screen parent) {
-        super(Component.translatable("gui.arsenalgraft.sacrifice.title"));
-        this.parent = parent;
+        super(Component.translatable("gui.arsenalgraft.sacrifice.title"), parent);
     }
 
     @Override protected void init() {
         quotedPart = null;
-        left = Math.max(8, (width - 540) / 2);
-        panelWidth = width - left * 2;
+        layoutPanel();
+        partButtons.clear();
         var dimension = ResourceLocation.tryParse(ClientConquestState.snapshot().getString("Dimension"));
         List<WorldPart> parts = WorldPart.ALL.values().stream().filter(value -> value.dimension().equals(dimension)).toList();
         if (part == null && !parts.isEmpty()) part = parts.getFirst();
+        int count = Math.max(1, parts.size());
+        int partW = (contentW() - (count - 1) * 4) / count;
         for (int i = 0; i < parts.size(); i++) {
             WorldPart choice = parts.get(i);
-            button(left + i * (panelWidth / 3), 32, panelWidth / 3 - 4, Component.literal(choice.name()), () -> {
+            partButtons.put(choice, button(contentX() + i * (partW + 4), contentY(), partW, Component.literal(choice.name()), () -> {
                 if (part == choice) proposalIndex++; else { part = choice; proposalIndex = 0; }
                 scroll = 0; instanceIndex = 0; cancelHold();
-            });
+            }));
         }
-        button(left, 54, panelWidth / 2 - 4, Component.translatable("gui.arsenalgraft.sacrifice.switch_instance"),
+        int ax = contentX() + contentW() - ACTION_W;
+        int ay = contentY() + PART_H + 6;
+        instanceBtn = button(ax, ay, ACTION_W, Component.translatable("gui.arsenalgraft.sacrifice.switch_instance"),
                 () -> { instanceIndex++; cancelHold(); });
-        button(left + panelWidth / 2, 54, panelWidth / 2 - 4, Component.translatable("gui.arsenalgraft.sacrifice.propose"), () -> {
+        proposeBtn = button(ax, ay + 22, ACTION_W, Component.translatable("gui.arsenalgraft.sacrifice.propose"), () -> {
             InstalledModification mod = selectedInstance();
             if (mod != null) send(Action.SACRIFICE_PROPOSE, mod.getSlotId(), part.id(), 0, 0);
         });
-        button(left, 76, panelWidth / 2 - 4, Component.translatable("gui.arsenalgraft.sacrifice.switch_material"), () -> materialIndex++);
-        button(left + panelWidth / 2, 76, panelWidth / 2 - 4, Component.translatable("gui.arsenalgraft.sacrifice.pledge_toggle"), this::pledge);
-        button(left, height - 27, 52, Component.translatable("gui.arsenalgraft.sacrifice.back"), this::onClose);
-        button(left + 56, height - 27, 94, Component.translatable("gui.arsenalgraft.sacrifice.approve_toggle"), () -> {
+        materialBtn = button(ax, ay + 52, ACTION_W, Component.translatable("gui.arsenalgraft.sacrifice.switch_material"),
+                () -> materialIndex++);
+        pledgeBtn = button(ax, ay + 74, ACTION_W, Component.translatable("gui.arsenalgraft.sacrifice.pledge_toggle"), this::pledge);
+        approveBtn = button(ax, ay + 96, ACTION_W, Component.translatable("gui.arsenalgraft.sacrifice.approve_toggle"), () -> {
             CompoundTag proposal = proposal();
             if (proposal.isEmpty()) return;
             boolean agreed = proposal.getList("Owners", Tag.TAG_COMPOUND).stream().map(CompoundTag.class::cast)
                     .anyMatch(person -> person.getUUID("Owner").equals(minecraft.player.getUUID()) && person.getBoolean("Approved"));
             send(Action.SACRIFICE_APPROVE, proposal.getUUID("Id"), "", 0, agreed ? 0 : 1);
         });
-        holdX = left + panelWidth - Math.min(180, panelWidth - 158);
+        button(contentX(), footerY(), BACK_W, Component.translatable("gui.arsenalgraft.sacrifice.back"), this::onClose);
     }
 
-    private void button(int x, int y, int w, Component title, Runnable action) {
-        addRenderableWidget(ArsenalButton.of(x, y, w, 18, title, ignored -> action.run()));
+    private ArsenalButton button(int x, int y, int w, Component title, Runnable action) {
+        return addRenderableWidget(ArsenalButton.of(x, y, w, 18, title, ignored -> action.run()));
     }
 
     private InstalledModification selectedInstance() {
@@ -107,85 +114,113 @@ public final class ConquestSacrificeScreen extends Screen {
         send(Action.SACRIFICE_PLEDGE, proposal.getUUID("Id"), item.toString(), own > 0 ? 0 : contribution(proposal, item), 0);
     }
 
+    private void refreshButtons() {
+        partButtons.forEach((choice, button) -> button.setPrimary(choice == part));
+        CompoundTag proposal = proposal();
+        boolean mine = !proposal.isEmpty() && proposal.getUUID("Beneficiary").equals(minecraft.player.getUUID());
+        boolean instance = selectedInstance() != null;
+        instanceBtn.active = instance;
+        proposeBtn.active = instance;
+        proposeBtn.setPrimary(instance && proposal.isEmpty());
+        materialBtn.active = !proposal.isEmpty();
+        pledgeBtn.active = !proposal.isEmpty() && !mine;
+        approveBtn.active = !proposal.isEmpty();
+    }
+
+    private int holdX() { return contentX() + BACK_W + GAP; }
+
+    private int holdW() { return contentW() - BACK_W - GAP; }
+
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        g.fill(0, 0, width, height, 0xF010141A);
-        g.drawString(font, title, left, 12, ArsenalScreenStyle.TEXT, false);
-        super.render(g, mouseX, mouseY, partialTick);
-        int cy = 102 - scroll;
-        g.enableScissor(left, 99, left + panelWidth, height - 34);
-        if (part != null) {
-            CompoundTag state = ClientConquestState.snapshot(), proposal = proposal();
-            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.world_header",
-                    state.getString("World"), dimensionName(part.dimension())), cy, ArsenalScreenStyle.ACCENT);
-            InstalledModification mod = selectedInstance();
-            Component targetText = mod == null
-                    ? Component.translatable("gui.arsenalgraft.sacrifice.no_instance")
-                    : Component.literal(part.template().getPath() + " Lv" + mod.getLevel() + " - " + mod.getId().substring(0, 8));
-            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.beneficiary_instance", targetText), cy, ArsenalScreenStyle.TEXT);
-            cy = text(g, Component.literal(part.reward()), cy, ArsenalScreenStyle.OK);
-            String sep = Component.translatable("gui.arsenalgraft.common.list_sep").getString();
-            String blocks = part.blocks().stream().map(id -> BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id)).getName().getString())
-                    .collect(java.util.stream.Collectors.joining(sep));
-            String entities = part.entities().stream().map(id -> BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(id)).getDescription().getString())
-                    .collect(java.util.stream.Collectors.joining(sep));
-            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.permanent_loss", blocks + entities), cy, ArsenalScreenStyle.DANGER);
-            String products = part.products().stream().map(ResourceLocation::parse).map(this::name)
-                    .collect(java.util.stream.Collectors.joining(sep));
-            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.stop_supply", products), cy, ArsenalScreenStyle.TEXT_DIM);
-            for (var cost : part.costs().entrySet()) {
-                long stock = state.getCompound("Stock").getLong(cost.getKey().toString());
-                cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.cost_row",
-                        name(cost.getKey()), String.format("%,d", cost.getValue()), String.format("%,d", stock)),
-                        cy, stock >= cost.getValue() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.TEXT);
-            }
-            if (proposal.isEmpty()) {
-                cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.propose_hint"), cy, ArsenalScreenStyle.TEXT_DIM);
-            } else {
-                String propKey = proposal.getBoolean("Valid")
-                        ? "gui.arsenalgraft.sacrifice.proposal_valid"
-                        : "gui.arsenalgraft.sacrifice.proposal_invalid";
-                cy = text(g, Component.translatable(propKey,
-                        proposal.getUUID("Id").toString().substring(0, 8),
-                        proposal.getUUID("Beneficiary").toString().substring(0, 8)), cy, ArsenalScreenStyle.ACCENT);
-                for (Tag tag : proposal.getList("Owners", Tag.TAG_COMPOUND)) {
-                    CompoundTag person = (CompoundTag) tag;
-                    cy = text(g, Component.translatable(person.getBoolean("Approved")
-                                    ? "gui.arsenalgraft.sacrifice.owner_approved"
-                                    : "gui.arsenalgraft.sacrifice.owner_pending",
-                            person.getString("Name")), cy, ArsenalScreenStyle.TEXT);
-                }
-                ResourceLocation item = material();
-                long own = proposal.getCompound("Pledges").getCompound(minecraft.player.getUUID().toString()).getLong(item.toString());
-                cy = text(g, Component.translatable(own > 0
-                                ? "gui.arsenalgraft.sacrifice.pledge_withdraw"
-                                : "gui.arsenalgraft.sacrifice.pledge_offer",
-                        name(item), String.format("%,d", own > 0 ? own : contribution(proposal, item))),
-                        cy, ArsenalScreenStyle.ACCENT);
-                for (var cost : part.costs().entrySet()) {
-                    long provided = proposal.getCompound("Pledges").getAllKeys().stream()
-                            .mapToLong(owner -> proposal.getCompound("Pledges").getCompound(owner).getLong(cost.getKey().toString())).sum();
-                    cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.pledge_summary",
-                            name(cost.getKey()), String.format("%,d", provided), String.format("%,d", cost.getValue() - provided)),
-                            cy, ArsenalScreenStyle.TEXT_DIM);
-                }
-            }
-            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.affected_quotes_header"), cy, ArsenalScreenStyle.ACCENT);
-            for (Component quote : affectedQuotes()) cy = text(g, quote, cy, ArsenalScreenStyle.TEXT_DIM);
-            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.irreversible_hint"), cy, ArsenalScreenStyle.DANGER);
-        }
-        maxScroll = Math.max(0, cy + scroll - (height - 34));
+        refreshButtons();
+        drawFrame(g);
+        int x = contentX(), y = contentY() + PART_H + 6;
+        int w = contentW() - ACTION_W - GAP, h = contentY() + contentH() - y;
+        ArsenalScreenStyle.drawInset(g, x, y, w, h);
+        g.enableScissor(x + 2, y + 2, x + w - 4, y + h - 2);
+        int cy = renderDetails(g, x + 6, y + 6 - scroll, w - 14);
         g.disableScissor();
-        g.fill(holdX, height - 27, left + panelWidth, height - 9, 0xFF632828);
-        if (held > 0) g.fill(holdX, height - 27, holdX + (left + panelWidth - holdX) * Math.min(held, 60) / 60, height - 9, 0xFFAD4242);
+        int content = cy + scroll - y;
+        maxScroll = Math.max(0, content - h);
+        ArsenalScreenStyle.drawScrollbar(g, x + w - 3, y + 2, h - 4, scroll, content);
+        CompoundTag proposal = proposal();
+        boolean mine = !proposal.isEmpty() && proposal.getUUID("Beneficiary").equals(minecraft.player.getUUID());
         Component holdLabel = held > 0
                 ? Component.translatable("gui.arsenalgraft.sacrifice.hold_progress", Math.min(100, held * 100 / 60))
                 : Component.translatable("gui.arsenalgraft.sacrifice.hold_prompt");
-        g.drawCenteredString(font, holdLabel, (holdX + left + panelWidth) / 2, height - 22, 0xFFFFFF);
+        drawHoldBar(g, holdX(), footerY(), holdW(), 18, mine, held / 60.0F, holdLabel);
+        super.render(g, mouseX, mouseY, partialTick);
     }
 
-    private int text(GuiGraphics g, Component text, int y, int color) {
-        for (var line : font.split(text, panelWidth - 4)) { g.drawString(font, line, left + 2, y, color, false); y += 11; }
-        return y + 4;
+    private int renderDetails(GuiGraphics g, int x, int cy, int w) {
+        if (part == null) return cy;
+        CompoundTag state = ClientConquestState.snapshot(), proposal = proposal();
+        cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.world_header",
+                state.getString("World"), dimensionName(part.dimension())), x, cy, w, ArsenalScreenStyle.ACCENT);
+        InstalledModification mod = selectedInstance();
+        Component targetText = mod == null
+                ? Component.translatable("gui.arsenalgraft.sacrifice.no_instance")
+                : Component.literal(ClientModificationCatalog.displayName(part.template()) + " Lv" + mod.getLevel()
+                        + " - " + mod.getId().substring(0, 8));
+        cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.beneficiary_instance", targetText), x, cy, w, ArsenalScreenStyle.TEXT);
+        cy = text(g, Component.literal(part.reward()), x, cy, w, ArsenalScreenStyle.OK);
+        String sep = Component.translatable("gui.arsenalgraft.common.list_sep").getString();
+        String blocks = part.blocks().stream().map(id -> BuiltInRegistries.BLOCK.get(ResourceLocation.parse(id)).getName().getString())
+                .collect(java.util.stream.Collectors.joining(sep));
+        String entities = part.entities().stream().map(id -> BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(id)).getDescription().getString())
+                .collect(java.util.stream.Collectors.joining(sep));
+        cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.permanent_loss", blocks + entities), x, cy, w, ArsenalScreenStyle.DANGER);
+        String products = part.products().stream().map(ResourceLocation::parse).map(this::name)
+                .collect(java.util.stream.Collectors.joining(sep));
+        cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.stop_supply", products), x, cy, w, ArsenalScreenStyle.TEXT_DIM);
+        for (var cost : part.costs().entrySet()) {
+            long stock = state.getCompound("Stock").getLong(cost.getKey().toString());
+            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.cost_row",
+                    name(cost.getKey()), String.format("%,d", cost.getValue()), String.format("%,d", stock)),
+                    x, cy, w, stock >= cost.getValue() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.TEXT);
+        }
+        cy = renderProposal(g, proposal, x, cy, w);
+        cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.affected_quotes_header"), x, cy, w, ArsenalScreenStyle.ACCENT);
+        for (Component quote : affectedQuotes()) cy = text(g, quote, x, cy, w, ArsenalScreenStyle.TEXT_DIM);
+        return text(g, Component.translatable("gui.arsenalgraft.sacrifice.irreversible_hint"), x, cy, w, ArsenalScreenStyle.DANGER);
+    }
+
+    private int renderProposal(GuiGraphics g, CompoundTag proposal, int x, int cy, int w) {
+        if (proposal.isEmpty()) {
+            return text(g, Component.translatable("gui.arsenalgraft.sacrifice.propose_hint"), x, cy, w, ArsenalScreenStyle.TEXT_DIM);
+        }
+        String propKey = proposal.getBoolean("Valid")
+                ? "gui.arsenalgraft.sacrifice.proposal_valid"
+                : "gui.arsenalgraft.sacrifice.proposal_invalid";
+        cy = text(g, Component.translatable(propKey,
+                proposal.getUUID("Id").toString().substring(0, 8),
+                proposal.getUUID("Beneficiary").toString().substring(0, 8)), x, cy, w, ArsenalScreenStyle.ACCENT);
+        for (Tag tag : proposal.getList("Owners", Tag.TAG_COMPOUND)) {
+            CompoundTag person = (CompoundTag) tag;
+            cy = text(g, Component.translatable(person.getBoolean("Approved")
+                            ? "gui.arsenalgraft.sacrifice.owner_approved"
+                            : "gui.arsenalgraft.sacrifice.owner_pending",
+                    com.arsenalgraft.api.LocalText.decode(person.getString("Name"))), x, cy, w, ArsenalScreenStyle.TEXT);
+        }
+        ResourceLocation item = material();
+        long own = proposal.getCompound("Pledges").getCompound(minecraft.player.getUUID().toString()).getLong(item.toString());
+        cy = text(g, Component.translatable(own > 0
+                        ? "gui.arsenalgraft.sacrifice.pledge_withdraw"
+                        : "gui.arsenalgraft.sacrifice.pledge_offer",
+                name(item), String.format("%,d", own > 0 ? own : contribution(proposal, item))),
+                x, cy, w, ArsenalScreenStyle.COPPER);
+        for (var cost : part.costs().entrySet()) {
+            long provided = proposal.getCompound("Pledges").getAllKeys().stream()
+                    .mapToLong(owner -> proposal.getCompound("Pledges").getCompound(owner).getLong(cost.getKey().toString())).sum();
+            cy = text(g, Component.translatable("gui.arsenalgraft.sacrifice.pledge_summary",
+                    name(cost.getKey()), String.format("%,d", provided), String.format("%,d", cost.getValue() - provided)),
+                    x, cy, w, ArsenalScreenStyle.TEXT_DIM);
+        }
+        return cy;
+    }
+
+    private int text(GuiGraphics g, Component text, int x, int y, int w, int color) {
+        return wrapped(g, text, x, y, w, Integer.MAX_VALUE, color) + 4;
     }
 
     private String name(ResourceLocation id) { return BuiltInRegistries.ITEM.get(id).getDescription().getString(); }
@@ -228,10 +263,8 @@ public final class ConquestSacrificeScreen extends Screen {
         };
     }
 
-    @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {}
-
     @Override public boolean mouseClicked(double x, double y, int button) {
-        if (button == 0 && x >= holdX && x < left + panelWidth && y >= height - 27 && y < height - 9) {
+        if (button == 0 && x >= holdX() && x < holdX() + holdW() && y >= footerY() && y < footerY() + 18) {
             CompoundTag proposal = proposal();
             if (!proposal.isEmpty() && proposal.getUUID("Beneficiary").equals(minecraft.player.getUUID())) {
                 holding = proposal.getUUID("Id"); held = 1;
@@ -254,8 +287,7 @@ public final class ConquestSacrificeScreen extends Screen {
         scroll = Math.max(0, Math.min(maxScroll, scroll - (int) (vertical * 24))); return true;
     }
     private void cancelHold() { if (holding != null) send(Action.SACRIFICE_ARM, holding, "", 0, 0); holding = null; held = 0; }
-    @Override public void onClose() { cancelHold(); minecraft.setScreen(parent); }
-    @Override public boolean isPauseScreen() { return false; }
+    @Override public void onClose() { cancelHold(); super.onClose(); }
     private static void send(Action action, UUID target, String key, long amount, int value) {
         PacketDistributor.sendToServer(new ConquestActionPacket(action, value, target, key, amount, UUID.randomUUID()));
     }

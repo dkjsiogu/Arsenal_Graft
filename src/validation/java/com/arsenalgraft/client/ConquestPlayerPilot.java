@@ -88,7 +88,7 @@ final class ConquestPlayerPilot {
         if (Math.max(Math.abs(offset.x), Math.abs(offset.z)) > 3.4 || target == null) {
             move(mc, stance, false); mc.options.keyAttack.setDown(false); return 0;
         }
-        if (target.getCustomName().getString().contains("蓄力重击")) {
+        if (com.arsenalgraft.api.LocalText.keyOf(target.getCustomName()).endsWith(".charging")) {
             if (dodgePoint == null) dodgePoint = escape(mc, arrival, target);
             move(mc, dodgePoint, false);
             mc.options.keySprint.setDown(true); mc.options.keyAttack.setDown(false);
@@ -110,7 +110,8 @@ final class ConquestPlayerPilot {
         for (var entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof LivingEntity living) || !living.isAlive() || !living.hasCustomName()) continue;
             String name = living.getCustomName().getString();
-            if (!name.startsWith("维度反抗") && !name.startsWith("反抗精英") && !name.startsWith("维度首领")) continue;
+            if (!name.startsWith("维度反抗") && !name.startsWith("反抗精英") && !name.startsWith("维度首领")
+                    && !name.startsWith("Dimension ") && !name.startsWith("Resistance ")) continue;
             if (around != null && living.position().distanceToSqr(around) > radiusSqr) continue;
             if (nearest == null || mc.player.distanceToSqr(entity) < mc.player.distanceToSqr(nearest)) nearest = living;
         }

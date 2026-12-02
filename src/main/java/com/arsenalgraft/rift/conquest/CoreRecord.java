@@ -1,5 +1,6 @@
 package com.arsenalgraft.rift.conquest;
 
+import com.arsenalgraft.api.LocalText;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -77,7 +78,7 @@ public final class CoreRecord {
 
     public void begin() {
         status = destructionApproved() ? Status.CHECKING : Status.PREVIEW;
-        problem = destructionApproved() ? "" : "核心会毁灭周边建筑与物资，请先确认终局范围";
+        problem = destructionApproved() ? "" : LocalText.encode("message.arsenalgraft.conquest.core_unapproved");
         cleared = 0;
         warningUntil = 0;
     }
@@ -165,7 +166,7 @@ public final class CoreRecord {
                 || core.status == Status.WARNING || core.status == Status.REMOVING
                 || core.status == Status.CLEARING || core.status == Status.BUILDING)) {
             core.status = Status.PREVIEW;
-            core.problem = "旧核心保留现状，请确认新的毁灭性扩张范围";
+            core.problem = LocalText.encode("message.arsenalgraft.conquest.core_migrated");
             core.cleared = 0;
         }
         ListTag groups = tag.getList("Blocks", Tag.TAG_COMPOUND);

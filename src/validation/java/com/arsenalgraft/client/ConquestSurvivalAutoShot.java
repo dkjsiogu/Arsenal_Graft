@@ -728,7 +728,8 @@ public final class ConquestSurvivalAutoShot {
             if (!(entity instanceof LivingEntity living) || !living.isAlive() || !living.hasCustomName()
                     || !mc.player.hasLineOfSight(living) || mc.player.distanceToSqr(living) > 40 * 40) continue;
             String name = living.getCustomName().getString();
-            if (!name.startsWith("维度反抗") && !name.startsWith("反抗精英") && !name.startsWith("维度首领")) continue;
+            if (!name.startsWith("维度反抗") && !name.startsWith("反抗精英") && !name.startsWith("维度首领")
+                    && !name.startsWith("Dimension ") && !name.startsWith("Resistance ")) continue;
             if (target == null || mc.player.distanceToSqr(living) < mc.player.distanceToSqr(target)) target = living;
         }
         if (target == null) return;

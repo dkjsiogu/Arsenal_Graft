@@ -171,12 +171,19 @@ public class ClientEventHandler {
             PacketDistributor.sendToServer(new ChangeVoidAspectSpellPacket(1, mc.player.isShiftKeyDown()));
         }
 
-        if (ArsenalKeyBindings.COMBAT_MODE.consumeClick()) {
-            PacketDistributor.sendToServer(new CombatModePacket(mc.player.isShiftKeyDown()));
+        if (ArsenalKeyBindings.TARGET_SCOPE.consumeClick()) {
+            PacketDistributor.sendToServer(new CombatModePacket(CombatModePacket.Change.SCOPE));
             lastAutoAttackCacheUpdate = 0;
         }
 
-        if (ArsenalKeyBindings.MECHANICAL_ARM_DEBUG.consumeClick()) {
+        if (ArsenalKeyBindings.COMBAT_MODE.consumeClick()) {
+            PacketDistributor.sendToServer(new CombatModePacket(mc.player.isShiftKeyDown()
+                    ? CombatModePacket.Change.TRIGGER_MODE : CombatModePacket.Change.TARGET_MODE));
+            lastAutoAttackCacheUpdate = 0;
+        }
+
+        if (!net.neoforged.fml.loading.FMLEnvironment.production
+                && ArsenalKeyBindings.MECHANICAL_ARM_DEBUG.consumeClick()) {
             MechanicalArmDebugScreen.open();
         }
 
@@ -211,7 +218,10 @@ public class ClientEventHandler {
                 lastAutoAttackPacketTick
         );
 
-        if (shouldSend || rangedWeapon && attackDown && player.tickCount % 4 == 0) {
+        boolean miningWithWideScope = autoAttack.getTriggerMode() != AutoAttackComponent.TriggerMode.AUTO
+                && autoAttack.getTargetScope() != com.arsenalgraft.api.TargetScope.HOSTILE
+                && mc.gameMode != null && mc.gameMode.isDestroying();
+        if (!miningWithWideScope && (shouldSend || rangedWeapon && attackDown && player.tickCount % 4 == 0)) {
             if (autoAttack.getTriggerMode() == AutoAttackComponent.TriggerMode.AUTO) {
                 lastAutoAttackPacketTick = currentTick;
             }

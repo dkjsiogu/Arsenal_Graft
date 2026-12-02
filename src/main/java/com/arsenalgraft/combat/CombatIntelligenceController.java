@@ -1,6 +1,8 @@
 package com.arsenalgraft.combat;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.TargetScope;
+import com.arsenalgraft.component.impl.MagicTargetingComponent;
 import com.arsenalgraft.api.GripType;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.TargetMode;
@@ -165,18 +167,36 @@ public final class CombatIntelligenceController {
             autoAttack.cycleTriggerMode();
             player.displayClientMessage(Component.translatable(
                     "message.arsenalgraft.combat_trigger_mode",
-                    autoAttack.getTriggerMode().name()
+                    Component.translatable("targeting.arsenalgraft.trigger."
+                            + autoAttack.getTriggerMode().name().toLowerCase(java.util.Locale.ROOT))
             ), true);
         } else {
             autoAttack.cycleTargetMode();
             LOCK_STATES.remove(player.getUUID());
             player.displayClientMessage(Component.translatable(
                     "message.arsenalgraft.combat_target_mode",
-                    autoAttack.getTargetMode().name()
+                    Component.translatable("targeting.arsenalgraft.mode."
+                            + autoAttack.getTargetMode().name().toLowerCase(java.util.Locale.ROOT))
             ), true);
         }
 
         com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "自动攻击模式切换");
+    }
+
+    /** 机械臂和法术导管共用同一档索敌范围,一次切换两边一起变。 */
+    public static void cycleScope(ServerPlayer player) {
+        AutoAttackComponent autoAttack = findAutoAttackComponent(player);
+        MagicTargetingComponent magic = MagicTargetingController.findMagicTargetingComponent(player);
+        if (autoAttack == null && magic == null) {
+            return;
+        }
+        TargetScope next = (autoAttack != null ? autoAttack.getTargetScope() : magic.getTargetScope()).next();
+        if (autoAttack != null) autoAttack.setTargetScope(next);
+        if (magic != null) magic.setTargetScope(next);
+        LOCK_STATES.remove(player.getUUID());
+        player.displayClientMessage(Component.translatable("message.arsenalgraft.combat_target_scope",
+                Component.translatable(next.translationKey())), true);
+        com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "索敌范围切换");
     }
 
     public static void cleanupPlayer(UUID playerId) {

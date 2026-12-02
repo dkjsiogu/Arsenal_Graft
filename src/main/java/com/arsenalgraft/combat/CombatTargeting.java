@@ -6,6 +6,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
@@ -151,13 +153,18 @@ public final class CombatTargeting {
                     && player.canHarmPlayer(targetPlayer);
         }
 
-        if (target instanceof Enemy) {
-            return true;
-        }
         if (target instanceof Mob mob && mob.getTarget() == player) {
             return true;
         }
+        if (target instanceof Enemy && !isCalmUntilProvoked(target)) {
+            return true;
+        }
         return options.targetNeutralMobs();
+    }
+
+    /** 末影人、僵尸猪灵、猪灵算敌对类,但没来找玩家时自动攻击不该替玩家挑衅它们。 */
+    static boolean isCalmUntilProvoked(LivingEntity target) {
+        return target instanceof NeutralMob || target instanceof Piglin;
     }
 
     private static double targetScore(ServerPlayer player, LivingEntity target, int preferredTargetId,

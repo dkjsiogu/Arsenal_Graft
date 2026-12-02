@@ -82,6 +82,10 @@ public final class ArsenalConfig {
         return !SERVER_SPEC.isLoaded() || SERVER.localAdaptivePressureScaling.get();
     }
 
+    public static boolean requireSurgicalTableForImplant() {
+        return !SERVER_SPEC.isLoaded() || SERVER.requireSurgicalTableForImplant.get();
+    }
+
     public static final class Client {
         public final ModConfigSpec.DoubleValue cameraShakeIntensity;
         public final ModConfigSpec.BooleanValue timeFieldShaderEnabled;
@@ -124,6 +128,7 @@ public final class ArsenalConfig {
         public final ModConfigSpec.IntValue cropSlowdownRadiusChunks;
         public final ModConfigSpec.BooleanValue coreSoftEraseMode;
         public final ModConfigSpec.BooleanValue localAdaptivePressureScaling;
+        public final ModConfigSpec.BooleanValue requireSurgicalTableForImplant;
 
         Server(ModConfigSpec.Builder builder) {
             builder.push("world_rules");
@@ -135,6 +140,8 @@ public final class ArsenalConfig {
                     .define("coreSoftEraseMode", true);
             localAdaptivePressureScaling = builder.comment("Enable local adaptive monster pressure scaling bound strictly to active megastructure combat chunks.")
                     .define("localAdaptivePressureScaling", true);
+            requireSurgicalTableForImplant = builder.comment("When true (default), survival players must stand near a Clinical Surgical Table (or use a Sealed Graft Pod on one) to implant new modifications.")
+                    .define("requireSurgicalTableForImplant", true);
             builder.pop();
         }
     }

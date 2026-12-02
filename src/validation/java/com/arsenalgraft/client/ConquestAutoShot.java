@@ -125,7 +125,17 @@ public final class ConquestAutoShot {
             }
             case 6 -> {
                 AutoShotSupport.grab(mc, PREFIX, "conquest_terminal");
-                mc.setScreen(new ConquestStorageScreen(mc.screen)); phase++; next = ticks + 20;
+                mc.setScreen(new ConquestStorageScreen(mc.screen)); phase++; next = ticks + 40;
+                AutoShotSupport.runOnServer(mc, player -> {
+                    var data = com.arsenalgraft.rift.conquest.ConquestSavedData.get(player.server);
+                    for (String id : new String[] {"iron_ingot", "copper_ingot", "coal", "oak_log", "cobblestone", "sand"}) {
+                        data.account(player.getUUID()).credit(
+                                net.minecraft.resources.ResourceLocation.withDefaultNamespace(id), 12_345);
+                    }
+                    data.setDirty();
+                    ConquestRuntime.sync(player);
+                    return null;
+                });
             }
             case 7 -> {
                 AutoShotSupport.grab(mc, PREFIX, "conquest_storage");
@@ -134,8 +144,25 @@ public final class ConquestAutoShot {
             }
             case 8 -> {
                 AutoShotSupport.grab(mc, PREFIX, "conquest_sacrifice");
+                mc.setScreen(new com.arsenalgraft.client.gui.ConquestOwnershipScreen(null));
+                phase++; next = ticks + 20;
+            }
+            case 9 -> {
+                AutoShotSupport.grab(mc, PREFIX, "conquest_ownership");
+                mc.setScreen(new com.arsenalgraft.client.gui.ConquestBuildScreen(null));
+                phase++; next = ticks + 20;
+            }
+            case 10 -> {
+                AutoShotSupport.grab(mc, PREFIX, "conquest_build_confirm");
+                mc.setScreen(new com.arsenalgraft.client.gui.ModificationOrderScreen(null,
+                        ClientModificationCatalog.get(net.minecraft.resources.ResourceLocation
+                                .fromNamespaceAndPath(ArsenalGraft.MODID, "mechanical_arm")), null));
+                phase++; next = ticks + 20;
+            }
+            case 11 -> {
+                AutoShotSupport.grab(mc, PREFIX, "modification_order");
                 AutoShotSupport.complete(mc, PREFIX, "仅本模组新世界、创造场地：" + ROUTE.id() + " S" + STAGE
-                        + " 实际展开、5 节点碰撞、一次真实交通、3 个新界面；不包含自然生存／战斗／献祭执行");
+                        + " 实际展开、5 节点碰撞、一次真实交通、6 个界面截图；不包含自然生存／战斗／献祭执行");
                 done = true; mc.stop();
             }
             default -> fail(mc, "未知阶段 " + phase);

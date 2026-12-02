@@ -26,7 +26,7 @@ public final class MonsterPressureTuning {
     /** 满威胁度时的目标护甲值:800 点,护甲公式仍以 80% 减伤封顶,逼出穿甲词条。 */
     public static final double DEFAULT_ARMOR_TARGET = 800.0D;
     /** 满威胁度时的目标攻击力:8×10⁴,吃玩家承伤折半后单次 ~4 万,长 TTK 但会死。 */
-    public static final double DEFAULT_DAMAGE_TARGET = 80_000.0D;
+    public static final double DEFAULT_DAMAGE_TARGET = 380.0D;
     /** 精英出现率上界(0.02 起步,随威胁度/天数逼近此值)。 */
     public static final double DEFAULT_ELITE_CHANCE_MAX = 0.35D;
 

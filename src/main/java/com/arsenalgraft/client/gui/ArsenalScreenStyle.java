@@ -25,39 +25,26 @@ public final class ArsenalScreenStyle {
      * 透出来——实机截图里"安装改造失败…"五行红字就这么印在工坊面板上，
      * 正是玩家反馈的"很多文字的重叠"。面板是要挡住身后东西的，不是要跟它们混色的。</p>
      */
-    public static final int BG_PANEL    = 0xFF0E1316;
-    /** 内容区底色（略浅，不透明）。 */
-    public static final int BG_CONTENT  = 0xFF121A1F;
-    /** 卡片 / 详情面底色（不透明，比内容区再亮一层）。 */
-    public static final int SURFACE     = 0xFF1A242B;
-    /** 列表行默认底色（不透明，比内容区略深）。 */
-    public static final int ROW_BG      = 0xFF10181D;
+    public static final int BG_PANEL    = 0xFF0D1318;
+    public static final int BG_CONTENT  = 0xFF0A1015;
+    public static final int SURFACE     = 0xFF17222A;
+    public static final int ROW_BG      = 0xFF0F171D;
 
-    // ── 强调色（单一淡青，临床感）──────────────────────────────────────────────
-    public static final int ACCENT      = 0xFF7FB3BE;
-    public static final int ACCENT_DIM  = 0xFF4A6B72;
+    public static final int ACCENT      = 0xFF6CD0DE;
+    public static final int ACCENT_DIM  = 0xFF3F7782;
+    public static final int COPPER      = 0xFFD4924E;
+    public static final int COPPER_DIM  = 0xFF7D542E;
 
-    // ── 文字 ────────────────────────────────────────────────────────────────
-    /** 主文字：骨白 */
-    public static final int TEXT        = 0xFFE6E1D8;
-    /** 次要文字 */
-    public static final int TEXT_DIM    = 0xFF9AA0A0;
-    /** 极淡文字 / 占位提示 */
-    public static final int TEXT_FAINT  = 0xFF5E676C;
+    public static final int TEXT        = 0xFFEDE8DF;
+    public static final int TEXT_DIM    = 0xFFA2B0B5;
+    public static final int TEXT_FAINT  = 0xFF63727A;
 
-    // ── 状态色（柔和，避免高饱和）────────────────────────────────────────────────
-    /** 启用 / 可用：柔和鼠尾草绿 */
-    public static final int OK          = 0xFF8FB98C;
-    /** 停用 / 不可用：哑灰 */
-    public static final int INACTIVE    = 0xFF6A6F72;
-    /** 警示 / 危险：哑陶土红 */
-    public static final int DANGER      = 0xFFBE8A7F;
+    public static final int OK          = 0xFF7ECF95;
+    public static final int INACTIVE    = 0xFF68747A;
+    public static final int DANGER      = 0xFFD97C73;
 
-    // ── 线条 ────────────────────────────────────────────────────────────────
-    /** 默认 1px 边框 */
-    public static final int LINE        = 0xFF2A363C;
-    /** 较亮分隔线 / 内描边 */
-    public static final int LINE_SOFT   = 0xFF3A474E;
+    public static final int LINE        = 0xFF24343D;
+    public static final int LINE_SOFT   = 0xFF374C57;
 
     // ── 魔法侧色板 ──────────────────────────────────────────────────────────
     public static final int MAGIC_BG        = 0xF00B0814;
@@ -101,14 +88,13 @@ public final class ArsenalScreenStyle {
 
     // ── 面板 ────────────────────────────────────────────────────────────────
 
-    /** 标准主面板：装甲板底图 + 大窗口投影/铜色顶线。 */
     public static void drawPanel(GuiGraphics g, int x, int y, int w, int h) {
         if (w >= 120 && h >= 80) {
-            g.fill(x + 3, y + 4, x + w + 3, y + h + 4, 0x55000000);
+            g.fill(x + 4, y + 5, x + w + 4, y + h + 5, 0x66000000);
         }
         HudSkin.panel(g, x, y, w, h);
         if (w >= 120 && h >= 80) {
-            g.fill(x + 7, y + 3, x + w - 7, y + 4, 0x667A5232);
+            g.fill(x + 8, y + 3, x + w - 8, y + 4, 0x88C88A4B);
         }
     }
 
@@ -132,12 +118,22 @@ public final class ArsenalScreenStyle {
         g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x663D2E59);
     }
 
-    /** 卡片：表面色 + 边框；选中时边框转淡青并加左侧 2px 竖条。 */
     public static void drawCard(GuiGraphics g, int x, int y, int w, int h, boolean selected) {
-        g.fill(x, y, x + w, y + h, SURFACE);
-        border1px(g, x, y, w, h, selected ? ACCENT : LINE);
+        g.fill(x, y, x + w, y + h, selected ? 0xFF15252E : SURFACE);
+        border1px(g, x, y, w, h, selected ? ACCENT_DIM : LINE);
         if (selected) {
+            g.fill(x + 1, y + 1, x + w - 1, y + 2, 0x446CD0DE);
             g.fill(x, y, x + 2, y + h, ACCENT);
+        }
+    }
+
+    public static void drawPill(GuiGraphics g, int x, int y, int w, int h, boolean active, boolean hovered, int accent) {
+        int bg = active ? 0xFF16323B : hovered ? 0xFF18252D : 0xFF0E161C;
+        int border = active ? accent : hovered ? LINE_SOFT : LINE;
+        g.fill(x, y, x + w, y + h, bg);
+        border1px(g, x, y, w, h, border);
+        if (active) {
+            g.fill(x + 2, y + h - 2, x + w - 2, y + h - 1, accent);
         }
     }
 
@@ -170,6 +166,24 @@ public final class ArsenalScreenStyle {
         int thumbH = Math.max(10, height * height / contentHeight);
         int thumbY = y + (height - thumbH) * scroll / Math.max(1, contentHeight - height);
         g.fill(x, thumbY, x + 2, thumbY + thumbH, ACCENT_DIM);
+    }
+
+    // ── 标题与分区 ──────────────────────────────────────────────────────────
+
+    /** 子界面标题条,与终端主窗同一排版:图标、粗体标题、通栏细线。 */
+    public static void drawTitleBar(GuiGraphics g, net.minecraft.client.gui.Font font,
+                                    int left, int top, int w, net.minecraft.network.chat.Component title) {
+        HudSkin.icon(g, HudSkin.ICON_GRAFT, left + 12, top + 5, 16);
+        g.drawString(font, title.copy().withStyle(net.minecraft.ChatFormatting.BOLD), left + 32, top + 9, TEXT, true);
+        hLine(g, left + 12, top + 22, w - 24, LINE);
+    }
+
+    /** 分区小标题,右侧补一条细线把区块撑满整行。 */
+    public static void drawSection(GuiGraphics g, net.minecraft.client.gui.Font font,
+                                   int x, int y, int w, net.minecraft.network.chat.Component title) {
+        g.drawString(font, title, x, y, ACCENT, false);
+        int from = x + font.width(title) + 6;
+        if (from < x + w) hLine(g, from, y + 4, x + w - from, LINE);
     }
 
     // ── 列表行 ──────────────────────────────────────────────────────────────
@@ -215,26 +229,29 @@ public final class ArsenalScreenStyle {
 
     // ── 按钮 ────────────────────────────────────────────────────────────────
 
-    /** 自绘按钮底图（文字由调用方绘制）；贴图负责边框与受光，左侧 2px 竖条保留功能色。 */
     public static void drawButton(GuiGraphics g, int x, int y, int w, int h,
                                   boolean hovered, boolean active, int accent) {
-        HudSkin.button(g, x, y, w, h, hovered, active, 1.0F);
-        if (active) {
-            g.fill(x, y, x + 2, y + h, accent);
+        drawButton(g, x, y, w, h, hovered, active, false, accent);
+    }
+
+    public static void drawButton(GuiGraphics g, int x, int y, int w, int h,
+                                  boolean hovered, boolean active, boolean primary, int accent) {
+        HudSkin.button(g, x, y, w, h, hovered, active, primary, 1.0F);
+        if (active && !primary && accent != ACCENT) {
+            g.fill(x + 2, y + 3, x + 4, y + h - 3, accent);
         }
     }
 
-    // ── 标签栏 ──────────────────────────────────────────────────────────────
-
-    /** 单页签：选中用实心板 + 铜色下划线；未选中只留一条暗底分隔，不再画整排亮框。 */
     public static void drawTab(GuiGraphics g, int x, int y, int w, int h,
                                boolean selected, boolean hovered) {
         if (selected) {
-            g.fill(x, y, x + w, y + h, SURFACE);
-            g.fill(x, y, x + w, y + 1, 0xFF3A474E);
-            g.fill(x + 6, y + h - 2, x + w - 6, y + h, 0xFFB07A46);
+            g.fillGradient(x + 1, y + 1, x + w - 1, y + h, 0xFF1C2C36, 0xFF131E25);
+            g.fill(x + 1, y, x + w - 1, y + 1, LINE_SOFT);
+            g.fill(x + 1, y + 1, x + 2, y + h, LINE);
+            g.fill(x + w - 2, y + 1, x + w - 1, y + h, LINE);
+            g.fill(x + 6, y + h - 2, x + w - 6, y + h, COPPER);
         } else if (hovered) {
-            g.fill(x, y, x + w, y + h, 0xFF141C21);
+            g.fill(x + 1, y + 2, x + w - 1, y + h, 0xFF131D24);
             hLine(g, x, y + h - 1, w, LINE_SOFT);
         } else {
             hLine(g, x, y + h - 1, w, LINE);

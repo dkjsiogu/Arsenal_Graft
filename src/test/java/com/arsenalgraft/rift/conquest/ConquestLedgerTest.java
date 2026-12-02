@@ -27,14 +27,14 @@ class ConquestLedgerTest {
     @Test
     void ordinaryBattleHitKeepsGlobalDamageScaleAndGuideStatesTheHealthFloor() throws java.io.IOException {
         var s1 = ConquestCombat.budget(1);
-        assertEquals(240F, s1.incomingHit(false, 1), 0.001F);
-        assertEquals(960F, s1.incomingHit(true, 1), 0.001F);
+        assertEquals(14F, s1.incomingHit(false, 1), 0.001F);
+        assertEquals(56F, s1.incomingHit(true, 1), 0.001F);
         assertEquals(4F, s1.incomingHit(true, 2) / s1.incomingHit(false, 2), 0.001F);
-        assertEquals(7650, s1.healthFloor());
-        assertTrue(8755 >= s1.healthFloor(), "S1 标准构筑（8755 血）在三个维度都应过生命门槛");
+        assertEquals(333, s1.healthFloor());
+        assertTrue(380 >= s1.healthFloor(), "S1 标准构筑（380 血）在三个维度都应过生命门槛");
         float vanilla = 3F, scale = (float) com.arsenalgraft.combat.CombatTuning.DAMAGE_TAKEN_SCALE;
-        assertEquals(240F * scale, s1.budgetedAmount(vanilla * scale, vanilla, 1), 0.001F, "全局系数先执行");
-        assertEquals(240F * scale, s1.budgetedAmount(vanilla, vanilla, 1) * scale, 0.001F, "全局系数后执行");
+        assertEquals(14F * scale, s1.budgetedAmount(vanilla * scale, vanilla, 1), 0.001F, "全局系数先执行");
+        assertEquals(14F * scale, s1.budgetedAmount(vanilla, vanilla, 1) * scale, 0.001F, "全局系数后执行");
         String events = java.nio.file.Files.readString(projectFile(
                 "src/main/java/com/arsenalgraft/rift/conquest/ConquestEvents.java"));
         assertTrue(events.contains("budgetedAmount(event.getAmount(), event.getContainer().getOriginalDamage()")
@@ -707,6 +707,21 @@ class ConquestLedgerTest {
         assertTrue(com.arsenalgraft.item.SealedGraftPodItem.isFilled(pod));
         assertEquals(ResourceLocation.parse("arsenalgraft:owl_eye"), com.arsenalgraft.item.SealedGraftPodItem.templateId(pod));
         assertEquals(3, com.arsenalgraft.item.SealedGraftPodItem.level(pod));
+        assertFalse(com.arsenalgraft.item.SealedGraftPodItem.hasInstance(pod), "工坊新封装的舱不带实例");
+        CompoundTag saved = new CompoundTag();
+        saved.putUUID("SlotId", java.util.UUID.randomUUID());
+        saved.putString("TemplateId", "arsenalgraft:owl_eye");
+        saved.putInt("Level", 4);
+        var registries = net.minecraft.core.RegistryAccess.EMPTY;
+        var carried = com.arsenalgraft.api.InstalledModification.deserializeNBT(registries, saved);
+        com.arsenalgraft.item.SealedGraftPodItem.writeInstance(pod, carried, registries);
+        var restored = com.arsenalgraft.item.SealedGraftPodItem.instance(pod, registries);
+        assertEquals(carried.getSlotId(), restored.getSlotId(), "拆进舱的是同一件实例,不是另造一件");
+        assertEquals(4, restored.getLevel());
+        var owner = new com.arsenalgraft.capability.PlayerModificationData();
+        owner.storeManufactured(restored);
+        assertEquals(restored, owner.takeStored(restored.getSlotId()));
+        assertTrue(owner.getStoredModifications().isEmpty(), "装进舱后工坊库存不能再留一份");
 
         for (String node : List.of("craft_surgical_table", "implant_first_organ",
                 "calibrate_mechanical_arm", "prepare_arsenal_hub", "activate_first_megastructure")) {

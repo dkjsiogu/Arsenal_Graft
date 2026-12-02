@@ -27,6 +27,8 @@ public final class HudSkin {
     public static final ResourceLocation FRAME_INSET = id("frame_inset");
     public static final ResourceLocation BUTTON = id("button");
     public static final ResourceLocation BUTTON_HOVER = id("button_hover");
+    public static final ResourceLocation BUTTON_PRIMARY = id("button_primary");
+    public static final ResourceLocation BUTTON_PRIMARY_HOVER = id("button_primary_hover");
     public static final ResourceLocation BUTTON_DISABLED = id("button_disabled");
     public static final ResourceLocation BAR_FRAME = id("bar_frame");
 
@@ -42,6 +44,7 @@ public final class HudSkin {
     public static final ResourceLocation ICON_LASER = id("icon_laser");
     public static final ResourceLocation ICON_MISSILE = id("icon_missile");
     public static final ResourceLocation ICON_HEAT = id("icon_heat");
+    public static final ResourceLocation ICON_TABLE = id("icon_table");
 
     private static final int CORNER = 4;
     private static final int BAR_CORNER = 2;
@@ -86,13 +89,21 @@ public final class HudSkin {
         }
     }
 
-    /** 按钮底图（文字由调用方绘制）。 */
     public static void button(GuiGraphics g, int x, int y, int w, int h,
                               boolean hovered, boolean active, float alpha) {
-        ResourceLocation texture = !active ? BUTTON_DISABLED : hovered ? BUTTON_HOVER : BUTTON;
+        button(g, x, y, w, h, hovered, active, false, alpha);
+    }
+
+    public static void button(GuiGraphics g, int x, int y, int w, int h,
+                              boolean hovered, boolean active, boolean primary, float alpha) {
+        ResourceLocation texture = !active ? BUTTON_DISABLED
+                : primary ? (hovered ? BUTTON_PRIMARY_HOVER : BUTTON_PRIMARY)
+                          : (hovered ? BUTTON_HOVER : BUTTON);
         if (!nineSlice(g, texture, x, y, w, h, CORNER, alpha)) {
-            int fill = !active ? 0xFF101619 : hovered ? 0xFF1C2A30 : 0xFF161F24;
-            fallback(g, x, y, w, h, fill, 0xFF3A474E, alpha);
+            int fill = !active ? 0xFF0E1418 : primary ? (hovered ? 0xFF1B4954 : 0xFF13353F)
+                    : hovered ? 0xFF22313A : 0xFF172229;
+            int border = primary ? 0xFF5BC6D2 : hovered ? 0xFFD2924E : 0xFF344650;
+            fallback(g, x, y, w, h, fill, border, alpha);
         }
     }
 

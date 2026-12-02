@@ -74,41 +74,46 @@ public final class ModificationDetailCard {
         int cy = y + PAD;
         int innerW = w - PAD * 2;
 
-        // ── 行 1:图标 + 名称 + 状态 ──
         ModificationIcons.draw(g, summary.id(), cx, cy, ModificationIcons.SIZE);
         Status status = status(summary, installed, data, creative, chipCount, itemCount);
-        int statusW = font.width(status.label());
-        g.drawString(font, status.label(), x + w - PAD - statusW, cy + 4, status.color(), false);
+        int statusTextW = font.width(status.label());
+        int pillW = statusTextW + 8;
+        int pillX = x + w - PAD - pillW;
+        int pillBg = status.color() == ArsenalScreenStyle.OK ? 0xFF102720
+                : status.color() == ArsenalScreenStyle.DANGER ? 0xFF281515
+                : status.color() == ArsenalScreenStyle.ACCENT ? 0xFF12262E
+                                                              : 0xFF171E22;
+        g.fill(pillX, cy + 2, pillX + pillW, cy + 14, pillBg);
+        ArsenalScreenStyle.border1px(g, pillX, cy + 2, pillW, 12,
+                (status.color() & 0x00FFFFFF) | 0x88000000);
+        g.drawString(font, status.label(), pillX + 4, cy + 4, status.color(), false);
+
         int nameX = cx + ICON_ROW_H + 4;
         g.drawString(font, ClientTextUtil.trimToWidth(font, summary.name(),
-                        Math.max(8, x + w - PAD - statusW - 6 - nameX)),
-                nameX, cy + 4, ArsenalScreenStyle.TEXT, false);
+                        Math.max(8, pillX - 6 - nameX)),
+                nameX, cy + 4, ArsenalScreenStyle.TEXT, true);
         cy += ICON_ROW_H + 2;
 
-        // 触发方式与作用常驻显示；完整说明仍在悬停卡片中。
         var description = font.split(Component.literal(String.join(" ", summary.description())), innerW);
+        int descLineH = 9;
         for (int i = 0; i < Math.min(2, description.size()); i++) {
-            g.drawString(font, description.get(i), cx, cy + i * LINE_H, ArsenalScreenStyle.TEXT_DIM, false);
+            g.drawString(font, description.get(i), cx, cy + i * descLineH, ArsenalScreenStyle.TEXT_DIM, false);
         }
-        cy += LINE_H * 2;
+        cy += descLineH * 2 + 2;
 
-        // ── 行 2:槽位余量 · 路线 ──
-        drawSlotLine(g, font, cx, cy, innerW, summary, data);
-        cy += LINE_H;
+        int slotEnd = drawSlotLine(g, font, cx, cy, innerW, summary, data);
+        drawLoadLine(g, font, slotEnd + 6, cy, Math.max(0, cx + innerW - (slotEnd + 6)),
+                summary, installed != null, data);
+        cy += LINE_H + 1;
 
-        // ── 行 3:负载增量(只列这件改造真正占用的资源) ──
-        drawLoadLine(g, font, cx, cy, innerW, summary, installed != null, data);
-        cy += LINE_H;
-
-        // ── 行 4:材料 ──
         drawCostLine(g, font, cx, cy, innerW, summary, creative, chipCount, itemCount);
     }
 
-    private static void drawSlotLine(GuiGraphics g, Font font, int x, int y, int w,
-                                     TemplateSummary summary, @Nullable PlayerModificationData data) {
+    private static int drawSlotLine(GuiGraphics g, Font font, int x, int y, int w,
+                                    TemplateSummary summary, @Nullable PlayerModificationData data) {
         String slotName = Component.translatable(summary.slot().getTranslationKey()).getString();
         String text = slotName;
-        int color = ArsenalScreenStyle.TEXT_DIM;
+        int color = ArsenalScreenStyle.ACCENT;
         if (data != null) {
             int used = data.slotUsage(summary.slot());
             int cap = data.effectiveSlotCapacity(summary.slot());
@@ -119,8 +124,9 @@ public final class ModificationDetailCard {
         }
         String route = Component.translatable(summary.bodyProfile().route().shortTranslationKey()).getString();
         String stage = Component.translatable(summary.bodyProfile().stage().translationKey()).getString();
-        g.drawString(font, ClientTextUtil.trimToWidth(font, text + "  ·  " + route + " " + stage, w),
-                x, y, color, false);
+        String full = ClientTextUtil.trimToWidth(font, text + " · " + route + " " + stage, Math.min(w, 152));
+        g.drawString(font, full, x, y, color, false);
+        return x + font.width(full);
     }
 
     /**
@@ -297,6 +303,10 @@ public final class ModificationDetailCard {
     }
 
     private static String itemName(ResourceLocation itemId) {
+        var group = com.arsenalgraft.api.MaterialSubstitutes.groupName(itemId);
+        if (group != null) {
+            return group.getString();
+        }
         if (!BuiltInRegistries.ITEM.containsKey(itemId)) {
             return itemId.getPath();
         }

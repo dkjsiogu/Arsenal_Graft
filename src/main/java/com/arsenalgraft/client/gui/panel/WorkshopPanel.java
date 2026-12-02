@@ -40,6 +40,7 @@ public class WorkshopPanel extends ArsenalPanel {
     private String selectedInstalledId;
     private ResourceLocation selectedTemplateId;
     private long catalogRevision = Long.MIN_VALUE;
+    private boolean scopeInitialized;
     private final List<TemplateSummary> ordered = new ArrayList<>();
     private final ModificationLibrary library = new ModificationLibrary();
     private Map<SlotType, int[]> slotBoxes = Map.of();
@@ -48,10 +49,13 @@ public class WorkshopPanel extends ArsenalPanel {
     private Button toggleBtn;
     private Button uninstallBtn;
     private Button assimilateBtn;
-    private Button manufactureBtn;
     private Button upgradeBtn;
     private Button instanceBtn;
+    private Button equipGraftBtn;
     private Button podBtn;
+
+    private int statusPillX, statusPillY, statusPillW, statusPillH;
+    private int filterClearX, filterClearY, filterClearW, filterClearH;
 
     public WorkshopPanel(ArsenalTerminalScreen screen) {
         super(screen);
@@ -63,9 +67,10 @@ public class WorkshopPanel extends ArsenalPanel {
         int rightW = WorkshopLayout.libW(w);
         int btnW = (rightW - 12) / 4;
         int btnY = WorkshopLayout.actionRowY(y, h);
-        installBtn = screen.addWidget(ArsenalButton.of(rightX, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
-                Component.translatable("gui.arsenalgraft.install"), b -> primaryAction(),
-                ArsenalScreenStyle.OK));
+        installBtn = screen.addWidget(ArsenalButton.primary(rightX, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
+                Component.translatable("gui.arsenalgraft.install"), b -> primaryAction()));
+        podBtn = screen.addWidget(ArsenalButton.of(rightX + btnW + 4, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
+                Component.translatable("gui.arsenalgraft.workshop.craft_pod"), b -> review(false, true)));
         toggleBtn = screen.addWidget(ArsenalButton.of(rightX + btnW + 4, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.activate"), b -> toggleSelected()));
         uninstallBtn = screen.addWidget(ArsenalButton.of(rightX + (btnW + 4) * 2, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
@@ -74,17 +79,36 @@ public class WorkshopPanel extends ArsenalPanel {
         assimilateBtn = screen.addWidget(ArsenalButton.of(rightX + (btnW + 4) * 3, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.assimilate"), b -> assimilateSelected(),
                 ArsenalScreenStyle.DANGER));
-        manufactureBtn = screen.addWidget(ArsenalButton.of(x, screen.footerY(), 64, 18,
-                Component.translatable("gui.arsenalgraft.workshop.manufacture"), b -> review(false)));
-        upgradeBtn = screen.addWidget(ArsenalButton.of(x + 68, screen.footerY(), 60, 18,
-                Component.translatable("gui.arsenalgraft.workshop.upgrade"), b -> review(true)));
-        instanceBtn = screen.addWidget(ArsenalButton.of(x + 132, screen.footerY(), 64, 18,
+
+        int footerRight = RiftPanelLayout.closeX(screen.rightEdge()) - 6;
+        equipGraftBtn = screen.addWidget(ArsenalButton.of(footerRight - 64, screen.footerY(), 64, ArsenalScreenStyle.BUTTON_H,
+                Component.translatable("gui.arsenalgraft.workshop.equipment_graft"),
+                b -> PacketDistributor.sendToServer(new com.arsenalgraft.network.OpenEquipmentGraftPacket())));
+        upgradeBtn = screen.addWidget(ArsenalButton.of(footerRight - 126, screen.footerY(), 58, ArsenalScreenStyle.BUTTON_H,
+                Component.translatable("gui.arsenalgraft.workshop.upgrade"), b -> review(true, false),
+                ArsenalScreenStyle.COPPER));
+        instanceBtn = screen.addWidget(ArsenalButton.of(footerRight - 190, screen.footerY(), 60, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.workshop.switch_instance"), b -> cycleInstance()));
-        screen.addWidget(ArsenalButton.of(x + 200, screen.footerY(), 68, 18,
-                Component.translatable("gui.arsenalgraft.workshop.equipment_graft"), b -> PacketDistributor.sendToServer(new com.arsenalgraft.network.OpenEquipmentGraftPacket())));
-        podBtn = screen.addWidget(ArsenalButton.of(x + 272, screen.footerY(), 68, 18,
-                Component.translatable("gui.arsenalgraft.workshop.craft_pod"), b -> craftPodSelected()));
+
+        initDefaultScope();
         updateButtons();
+    }
+
+    private void initDefaultScope() {
+        if (scopeInitialized) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            return;
+        }
+        scopeInitialized = true;
+        PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        if (!mc.player.isCreative() && data.getInstalledCount() < 2) {
+            library.setScopeFilter(ModificationLibrary.ScopeFilter.EARLY);
+        } else {
+            library.setScopeFilter(ModificationLibrary.ScopeFilter.ALL);
+        }
     }
 
     private void refresh() {
@@ -106,37 +130,110 @@ public class WorkshopPanel extends ArsenalPanel {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         refresh();
+        initDefaultScope();
         Minecraft mc = Minecraft.getInstance();
         PlayerModificationData data = mc.player == null
                 ? null : mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         boolean creative = mc.player != null && mc.player.isCreative();
 
-        // 左:玩家躯体(空间信息用空间表达)。右:改造库(搜索/筛选/网格)。
-        // 取代原来的"列表左 + 详情右"——130 个改造用列表浏览要不停滚动逐行读名字,
-        // 这正是"器官配置效率太低"的来源。
         ArsenalScreenStyle.drawInset(g, x, y + 12, WorkshopLayout.BODY_W, h - 12);
         g.drawString(font, Component.translatable("gui.arsenalgraft.body_map"),
                 x + 4, y + 2, ArsenalScreenStyle.ACCENT, false);
+
+        SlotType activeFilter = library.slotFilter();
+        filterClearW = 0;
+        if (activeFilter != null) {
+            Component tag = Component.translatable("gui.arsenalgraft.body_filter_active",
+                    Component.translatable(activeFilter.getTranslationKey()));
+            int tw = font.width(tag) + 6;
+            filterClearX = x + WorkshopLayout.BODY_W - tw;
+            filterClearY = y + 1;
+            filterClearW = tw;
+            filterClearH = 10;
+            g.fill(filterClearX, filterClearY, filterClearX + tw, filterClearY + 10, 0xFF281D13);
+            ArsenalScreenStyle.border1px(g, filterClearX, filterClearY, tw, 10, ArsenalScreenStyle.COPPER_DIM);
+            g.drawString(font, tag, filterClearX + 3, filterClearY + 1, ArsenalScreenStyle.COPPER, false);
+        } else {
+            Component hint = Component.translatable("gui.arsenalgraft.body_filter_hint");
+            g.drawString(font, hint, x + WorkshopLayout.BODY_W - font.width(hint) - 2, y + 2,
+                    ArsenalScreenStyle.TEXT_FAINT, false);
+        }
+
         if (data != null) {
             slotBoxes = BodySilhouette.render(g, x + 4, y + 16, WorkshopLayout.BODY_W - 8,
-                    WorkshopLayout.bodyH(h), data, library.slotFilter());
+                    WorkshopLayout.bodyH(h), data, activeFilter);
         }
 
         int libX = WorkshopLayout.libX(x);
         int libW = WorkshopLayout.libW(w);
-        library.render(g, libX, y, libW, WorkshopLayout.libraryH(y, h),
-                ordered, selectedTemplateId, this::isInstalled, mouseX, mouseY);
+        List<TemplateSummary> shown = library.render(g, libX, y, libW, WorkshopLayout.libraryH(y, h),
+                ordered, selectedTemplateId, this::isInstalled,
+                t -> canCraftTemplate(t, creative), mouseX, mouseY);
+        if (selectedTemplateId == null && !shown.isEmpty()) {
+            select(shown.get(0).id());
+        }
         ModificationDetailCard.render(g, font, libX, WorkshopLayout.detailY(y, h), libW, WorkshopLayout.DETAIL_H,
                 selectedTemplate(), selectedInstalled(), data, creative,
                 this::usableChips, this::count);
         updateButtons();
+        renderSurgicalStatusPill(g, creative);
 
-        // tooltip 最后画:它要压在网格之上,而不是被下一个格子盖掉。
         TemplateSummary hovered = library.hovered();
         if (hovered != null) {
             com.arsenalgraft.client.gui.ArsenalTooltip.render(g, font,
                     ModificationDetailCard.tooltip(hovered), mouseX, mouseY);
+        } else if (statusPillW > 0 && mouseX >= statusPillX && mouseX < statusPillX + statusPillW
+                && mouseY >= statusPillY && mouseY < statusPillY + statusPillH) {
+            com.arsenalgraft.client.gui.ArsenalTooltip.render(g, font,
+                    surgicalStatusTooltip(creative), mouseX, mouseY);
         }
+    }
+
+    private boolean atSurgicalTable() {
+        Minecraft mc = Minecraft.getInstance();
+        return mc.player != null && (mc.player.isCreative()
+                || !com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant()
+                || com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
+                        mc.player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS));
+    }
+
+    private void renderSurgicalStatusPill(GuiGraphics g, boolean creative) {
+        boolean ready = atSurgicalTable();
+        Component label = Component.translatable(ready
+                ? "gui.arsenalgraft.workshop.table_ready"
+                : "gui.arsenalgraft.workshop.table_needed");
+        statusPillX = x;
+        statusPillY = screen.footerY();
+        statusPillW = Math.min(182, font.width(label) + 22);
+        statusPillH = ArsenalScreenStyle.BUTTON_H;
+        g.fill(statusPillX, statusPillY, statusPillX + statusPillW, statusPillY + statusPillH,
+                ready ? 0xFF0E211D : 0xFF231911);
+        ArsenalScreenStyle.border1px(g, statusPillX, statusPillY, statusPillW, statusPillH,
+                ready ? 0xFF2F6E5A : ArsenalScreenStyle.COPPER_DIM);
+        com.arsenalgraft.client.hud.HudSkin.icon(g, com.arsenalgraft.client.hud.HudSkin.ICON_TABLE,
+                statusPillX + 4, statusPillY + 3, 10);
+        g.drawString(font, label, statusPillX + 17, statusPillY + 4,
+                ready ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER, false);
+    }
+
+    private List<Component> surgicalStatusTooltip(boolean creative) {
+        boolean ready = atSurgicalTable();
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable(ready
+                ? "gui.arsenalgraft.workshop.table_ready_tip_title"
+                : "gui.arsenalgraft.workshop.table_needed_tip_title"));
+        lines.add(Component.translatable(ready
+                ? "gui.arsenalgraft.workshop.table_ready_tip_body"
+                : "gui.arsenalgraft.workshop.table_needed_tip_body"));
+        lines.add(Component.translatable("gui.arsenalgraft.workshop.table_recipe_hint"));
+        return lines;
+    }
+
+    private boolean canCraftTemplate(TemplateSummary template, boolean creative) {
+        return template.hasRequiredMods()
+                && (creative || hasItemRequirements(template))
+                && (creative || usableChips(GraftTier.requiredFor(template.id(), template.bodyProfile().stage(), 1))
+                        >= template.chipCost());
     }
 
     private void updateButtons() {
@@ -147,35 +244,102 @@ public class WorkshopPanel extends ArsenalPanel {
         boolean hasTemplate = template != null;
         Minecraft mc = Minecraft.getInstance();
         boolean creative = mc.player != null && mc.player.isCreative();
-        boolean canInstall = hasTemplate
-                && template.hasRequiredMods()
-                && (creative || hasItemRequirements(template))
-                && (creative || usableChips(GraftTier.requiredFor(template.id(), template.bodyProfile().stage(), 1))
-                        >= template.chipCost());
+        boolean nearTable = atSurgicalTable();
+        boolean canInstall = hasTemplate && canCraftTemplate(template, creative);
 
-        installBtn.visible = hasTemplate || hasInstalled;
-        installBtn.active = hasOwned && !hasInstalled || canInstall || (hasInstalled && ModificationComponentMenu.hasConfigurableComponent(installed));
-        installBtn.setMessage(hasInstalled && ModificationComponentMenu.hasConfigurableComponent(installed)
-                ? Component.translatable("gui.arsenalgraft.configure")
-                : Component.translatable(hasOwned && !hasInstalled
-                ? "gui.arsenalgraft.workshop.equip_free"
-                : "gui.arsenalgraft.workshop.craft"));
-        toggleBtn.visible = hasInstalled;
-        toggleBtn.active = hasInstalled && !installed.isAssimilated();
-        assimilateBtn.visible = hasInstalled;
-        assimilateBtn.active = hasInstalled && installed.getSlotType() == SlotType.INTERNAL
-                && !installed.isAssimilated();
+        int rightX = WorkshopLayout.libX(x);
+        int rightW = WorkshopLayout.libW(w);
+        int btnY = WorkshopLayout.actionRowY(y, h);
+
+        List<Button> row = new ArrayList<>(4);
+        installBtn.visible = false;
+        podBtn.visible = false;
+        toggleBtn.visible = false;
+        uninstallBtn.visible = false;
+        assimilateBtn.visible = false;
+
         if (hasInstalled) {
+            boolean configurable = ModificationComponentMenu.hasConfigurableComponent(installed);
+            installBtn.visible = true;
+            installBtn.active = configurable || hasTemplate;
+            installBtn.setMessage(Component.translatable(configurable
+                    ? "gui.arsenalgraft.configure"
+                    : "gui.arsenalgraft.workshop.craft_another"));
+            row.add(installBtn);
+
+            toggleBtn.visible = true;
+            toggleBtn.active = !installed.isAssimilated();
             toggleBtn.setMessage(Component.translatable(installed.isActive()
                     ? "gui.arsenalgraft.deactivate" : "gui.arsenalgraft.activate"));
+            row.add(toggleBtn);
+
+            uninstallBtn.visible = true;
+            uninstallBtn.active = true;
+            row.add(uninstallBtn);
+
+            if (installed.getSlotType() == SlotType.INTERNAL && !installed.isAssimilated()) {
+                assimilateBtn.visible = true;
+                assimilateBtn.active = true;
+                row.add(assimilateBtn);
+            }
+        } else if (hasTemplate) {
+            installBtn.visible = true;
+            if (hasOwned) {
+                installBtn.active = true;
+                installBtn.setMessage(Component.translatable("gui.arsenalgraft.workshop.equip_free"));
+                row.add(installBtn);
+
+                podBtn.visible = true;
+                podBtn.active = template.hasRequiredMods();
+                podBtn.setMessage(Component.translatable("gui.arsenalgraft.workshop.craft_pod"));
+                row.add(podBtn);
+            } else if (nearTable) {
+                installBtn.active = canInstall;
+                installBtn.setMessage(Component.translatable("gui.arsenalgraft.workshop.implant"));
+                row.add(installBtn);
+
+                podBtn.visible = true;
+                podBtn.active = template.hasRequiredMods();
+                podBtn.setMessage(Component.translatable("gui.arsenalgraft.workshop.craft_pod"));
+                row.add(podBtn);
+            } else {
+                installBtn.active = template.hasRequiredMods();
+                installBtn.setMessage(Component.translatable("gui.arsenalgraft.workshop.craft_pod"));
+                row.add(installBtn);
+            }
         }
-        uninstallBtn.visible = hasInstalled;
-        uninstallBtn.active = hasInstalled;
-        manufactureBtn.active = hasTemplate;
-        if (podBtn != null) podBtn.active = hasTemplate && template.hasRequiredMods();
-        upgradeBtn.active = hasOwned && com.arsenalgraft.client.rift.ClientConquestState.snapshot()
+
+        if (!row.isEmpty()) {
+            int gap = 4;
+            int each = (rightW - gap * (row.size() - 1)) / row.size();
+            int cursor = rightX;
+            for (int i = 0; i < row.size(); i++) {
+                Button b = row.get(i);
+                int bw = (i == row.size() - 1) ? (rightX + rightW - cursor) : each;
+                b.setX(cursor);
+                b.setY(btnY);
+                b.setWidth(bw);
+                cursor += bw + gap;
+            }
+        }
+
+        boolean upgradeReady = hasOwned && com.arsenalgraft.client.rift.ClientConquestState.snapshot()
                 .getCompound("UpgradeOffers").getCompound(installed.getId()).getBoolean("Available");
-        instanceBtn.active = hasTemplate && ownedInstances(template.id()).size() > 1;
+        boolean multiInstance = hasTemplate && ownedInstances(template.id()).size() > 1;
+        int cursor = equipGraftBtn.getX() - 4;
+        upgradeBtn.visible = upgradeReady;
+        upgradeBtn.active = upgradeReady;
+        if (upgradeReady) {
+            cursor -= upgradeBtn.getWidth();
+            upgradeBtn.setX(cursor);
+            cursor -= 4;
+        }
+        instanceBtn.visible = multiInstance;
+        instanceBtn.active = multiInstance;
+        if (multiInstance) {
+            cursor -= instanceBtn.getWidth();
+            instanceBtn.setX(cursor);
+        }
     }
 
     private void primaryAction() {
@@ -187,12 +351,14 @@ public class WorkshopPanel extends ArsenalPanel {
             }
             if (ModificationComponentMenu.hasConfigurableComponent(installed)) {
                 PacketDistributor.sendToServer(new OpenModificationConfigPacket(installed.getId()));
+                return;
             }
+            review(false, !atSurgicalTable());
             return;
         }
         TemplateSummary template = selectedTemplate();
         if (template != null) {
-            review(false);
+            review(false, !atSurgicalTable());
         }
     }
 
@@ -219,16 +385,14 @@ public class WorkshopPanel extends ArsenalPanel {
         }
     }
 
-    private void craftPodSelected() {
-        TemplateSummary template = selectedTemplate();
-        if (template != null) {
-            PacketDistributor.sendToServer(ModificationActionPacket.craftPod(template.id()));
-        }
-    }
-
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // 点身体部位 = 把库筛到只剩装得进那儿的改造。这是"左边选位置、右边选东西"的联动。
+        if (button == 0 && filterClearW > 0
+                && mouseX >= filterClearX && mouseX <= filterClearX + filterClearW
+                && mouseY >= filterClearY && mouseY <= filterClearY + filterClearH) {
+            library.setSlotFilter(null);
+            return true;
+        }
         for (var e : slotBoxes.entrySet()) {
             if (BodySilhouette.hit(e.getValue(), mouseX, mouseY)) {
                 library.setSlotFilter(e.getKey());
@@ -332,13 +496,13 @@ public class WorkshopPanel extends ArsenalPanel {
         selectedInstalledId = instances.get((instances.indexOf(current) + 1) % instances.size()).getId();
     }
 
-    private void review(boolean upgrade) {
+    private void review(boolean upgrade, boolean craftAsPod) {
         TemplateSummary template = selectedTemplate();
         if (template == null) return;
         var mod = selectedInstalled();
         if (upgrade && mod == null) return;
         Minecraft.getInstance().setScreen(new com.arsenalgraft.client.gui.ModificationOrderScreen(screen, template,
-                upgrade ? mod.getId() : null));
+                upgrade ? mod.getId() : null, craftAsPod));
     }
 
     @Nullable
@@ -454,20 +618,10 @@ public class WorkshopPanel extends ArsenalPanel {
         return count;
     }
 
-    private long count(ResourceLocation itemId) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return 0;
-        }
-        long count = com.arsenalgraft.client.rift.ClientConquestState.count(itemId);
-        var inventory = mc.player.getInventory();
-        for (int i = 0; i < inventory.items.size(); i++) {
-            if (com.arsenalgraft.rift.conquest.MaterialPayment.fungible(inventory.getItem(i))
-                    && itemId.equals(BuiltInRegistries.ITEM.getKey(inventory.getItem(i).getItem()))) {
-                count += inventory.getItem(i).getCount();
-            }
-        }
-        return count;
+    private long count(ResourceLocation requirement) {
+        return com.arsenalgraft.api.MaterialSubstitutes.accepted(requirement).stream()
+                .filter(BuiltInRegistries.ITEM::containsKey)
+                .mapToLong(id -> count(BuiltInRegistries.ITEM.get(id))).sum();
     }
 
     /**

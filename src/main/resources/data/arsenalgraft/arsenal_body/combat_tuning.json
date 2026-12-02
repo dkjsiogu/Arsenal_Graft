@@ -9,6 +9,6 @@
   "monster_soft_cap_distance": 4000.0,
   "monster_health_target": 5000000.0,
   "monster_armor_target": 800.0,
-  "monster_damage_target": 80000.0,
+  "monster_damage_target": 380.0,
   "monster_elite_chance_max": 0.35
 }

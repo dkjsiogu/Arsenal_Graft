@@ -24,7 +24,7 @@ public record OpenEquipmentGraftPacket() implements CustomPacketPayload {
         context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player && player.isAlive())
                 player.openMenu(new SimpleMenuProvider((id, inventory, owner) -> new EquipmentGraftMenu(id, inventory),
-                        Component.literal("装备改造")));
+                        Component.translatable("gui.arsenalgraft.workshop.equipment_graft")));
         });
     }
 }

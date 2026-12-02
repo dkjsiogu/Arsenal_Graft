@@ -140,10 +140,7 @@ class SurvivalProgressionDataTest {
 
     @Test
     void bodyGraftingMilestonesAreManualServerProgression() throws IOException {
-        List<String> milestones = List.of(
-                "installed_modification",
-                "configured_modification"
-        );
+        List<String> milestones = List.of("configured_modification");
         Set<String> zh = languageKeys("zh_cn");
         Set<String> en = languageKeys("en_us");
 
