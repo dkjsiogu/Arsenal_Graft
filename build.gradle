@@ -78,6 +78,7 @@ def VALIDATION_SCENARIOS = [
         realmEndShot                 : [contract: true, window: true],
         realmMultiplayerShot         : [contract: true, window: true],
         equipmentGraftShot           : [contract: true, window: true],
+        graftSafetyShot              : [contract: true, window: true],
         rangedWeaponShot             : [contract: true, window: true],
         rangedWeaponMultiplayerShot  : [contract: true, window: true],
         geneticShot                  : [contract: true, window: true],
@@ -199,6 +200,7 @@ neoForge {
             systemProperty 'arsenalgraft.realmEndShot', System.getProperty('arsenalgraft.realmEndShot', 'false')
             systemProperty 'arsenalgraft.realmMultiplayerShot', System.getProperty('arsenalgraft.realmMultiplayerShot', 'false')
             systemProperty 'arsenalgraft.equipmentGraftShot', System.getProperty('arsenalgraft.equipmentGraftShot', 'false')
+            systemProperty 'arsenalgraft.graftSafetyShot', System.getProperty('arsenalgraft.graftSafetyShot', 'false')
             systemProperty 'arsenalgraft.rangedWeaponShot', System.getProperty('arsenalgraft.rangedWeaponShot', 'false')
             systemProperty 'arsenalgraft.rangedWeaponMultiplayerShot', System.getProperty('arsenalgraft.rangedWeaponMultiplayerShot', 'false')
             systemProperty 'arsenalgraft.geneticShot', System.getProperty('arsenalgraft.geneticShot', 'false')

@@ -113,6 +113,7 @@ public final class CoreBuilder {
             if (core.placedCount() > 0 && core.layout().bounds().contains(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5)) return true;
             if ((core.status() == CoreRecord.Status.CLEARING || core.status() == CoreRecord.Status.BUILDING)
                     && core.requested().bounds().contains(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5)) return true;
+            if (core.dismantling && core.softReplaced.containsKey(pos.asLong())) return true;
         }
         return false;
     }
@@ -129,6 +130,8 @@ public final class CoreBuilder {
         private Iterator<Map.Entry<BlockPos, BlockState>> placements;
         private Map.Entry<BlockPos, BlockState> pendingPlacement;
         private Long pendingRemoval;
+        private Iterator<Long> restores;
+        private Long pendingRestore;
         private int checked, sweepAt = -1;
         private long renewedAt, lastWarning = Long.MIN_VALUE;
         private ChunkPos ticket;
@@ -242,7 +245,7 @@ public final class CoreBuilder {
             if (removals == null) removals = core.placed.keySet().iterator();
             if (pendingRemoval == null && removals.hasNext()) pendingRemoval = removals.next();
             if (pendingRemoval == null) {
-                if (core.dismantling) CoreDestruction.restoreSoftReplaced(level, core);
+                if (core.dismantling && !core.softReplaced.isEmpty()) return restoreNext();
                 refreshClients(); release();
                 core.layout = core.requested;
                 core.modelRevision = 0;
@@ -259,6 +262,24 @@ public final class CoreBuilder {
             if (owned(pos, level.getBlockState(pos))) erase(pos);
             removals.remove();
             pendingRemoval = null;
+            return true;
+        }
+
+        /** 逐个位置还原软替换的地形:逐区块持票加载,远处区块不会被漏掉,也不会一帧改完整个体积。 */
+        private boolean restoreNext() {
+            if (pendingRestore == null) {
+                if (restores == null || !restores.hasNext()) restores = core.softReplaced.keySet().stream()
+                        .sorted(Comparator.<Long>comparingInt(key -> BlockPos.getX(key) >> 4)
+                                .thenComparingInt(key -> BlockPos.getZ(key) >> 4)
+                                .thenComparingInt(BlockPos::getY))
+                        .iterator();
+                pendingRestore = restores.next();
+            }
+            BlockPos pos = BlockPos.of(pendingRestore);
+            if (!loaded(pos)) return false;
+            var saved = core.softReplaced.remove(pendingRestore);
+            if (saved != null) CoreDestruction.restore(level, pos, saved);
+            pendingRestore = null;
             return true;
         }
 
@@ -304,6 +325,9 @@ public final class CoreBuilder {
                 if (sweep == null) sweep = new CoreDestruction.Sweep(level, new net.minecraft.world.phys.AABB(pos));
                 if (!sweep.step()) return true;
                 sweep = null;
+                BlockState current = level.getBlockState(pos);
+                if (CoreDestruction.useSoftMode(core) && !owned(pos, current) && !current.is(wanted.getBlock()))
+                    CoreDestruction.preserveBeforePlacement(level, pos, core);
                 erase(pos);
                 level.setBlock(pos, wanted, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 changed.put(new ChunkPos(pos), level.getChunkAt(pos));

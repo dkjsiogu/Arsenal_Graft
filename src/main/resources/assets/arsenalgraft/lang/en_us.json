@@ -1181,11 +1181,10 @@
   "gui.arsenalgraft.conquest_build.back": "Back to Placement",
   "gui.arsenalgraft.conquest_build.no_layout": "Select a core type and preview bounds on the Defense tab first.",
   "gui.arsenalgraft.conquest_build.warn_home": "Do not build your base near the core.",
-  "gui.arsenalgraft.conquest_build.warn_area": "The core clears terrain, structures, mobs, and items within its bounds. Under default soft-replace mode, dismantling restores terrain.",
   "gui.arsenalgraft.conquest_build.current_size": "Current Expansion: %s",
   "gui.arsenalgraft.conquest_build.final_size": "Terminal Expansion: %s",
   "gui.arsenalgraft.conquest_build.warn_future": "This approval also covers future growth at the same site. Each encroachment gives a 20s evacuation warning; moving the site requires re-confirmation.",
-  "gui.arsenalgraft.conquest_build.warn_no_drops": "Clearing yields no drops. In permanent-erase mode, stopping or dismantling will not restore erased terrain.",
+  "gui.arsenalgraft.conquest_build.warn_no_drops": "Clearing yields no materials.",
   "gui.arsenalgraft.conquest_build.hold_prompt": "Hold 3s to Confirm",
   "gui.arsenalgraft.conquest_build.hold_progress": "Confirming %s%% · Release to Cancel",
   "gui.arsenalgraft.conquest_build.hold_waiting": "Awaiting Core Response · Keep Holding",
@@ -1493,7 +1492,7 @@
   "message.arsenalgraft.conquest.build_blueprint": "Blueprint failed; preview again before raising",
   "message.arsenalgraft.conquest.build_height": "Final height leaves the dimension; lower it or move",
   "message.arsenalgraft.conquest.build_overlap": "Final range overlaps another core; move it",
-  "message.arsenalgraft.conquest.build_warning": "The core starts invading in 20 seconds! Terrain, builds and items will be destroyed. Leave now.",
+  "message.arsenalgraft.conquest.build_warning": "The core starts invading in 20 seconds! Terrain and builds in range will be cleared and mobs and dropped items destroyed. Leave now.",
   "message.arsenalgraft.conquest.build_owner": "Waiting for the owner to come online for the site check",
   "message.arsenalgraft.conquest.build_border": "Final range crosses the world border or spawn protection: %s",
   "message.arsenalgraft.conquest.build_started": "The core is invading and destroying everything in range.",
@@ -1540,5 +1539,7 @@
   "gui.arsenalgraft.conquest.unit_value": "Unit %s",
   "gui.arsenalgraft.conquest.resource_none": "No matching stock",
   "gui.arsenalgraft.conquest.resource_value": "%s · %s held",
-  "gui.arsenalgraft.conquest.form_hint": "Filter by name on the left, set the amount on the right. Resources go to their storage; shares only decide future output."
+  "gui.arsenalgraft.conquest.form_hint": "Filter by name on the left, set the amount on the right. Resources go to their storage; shares only decide future output.",
+  "gui.arsenalgraft.conquest_build.warn_area_soft": "Terrain and builds in range are cleared and come back when the core is dismantled. Chests and other storage stay in place; any under a core block is held with its contents and returned on dismantling. Mobs and dropped items are destroyed.",
+  "gui.arsenalgraft.conquest_build.warn_area_hard": "This server disabled soft replacement: terrain, builds, container contents, mobs and dropped items in range are destroyed for good. Stopping or dismantling restores nothing."
 }

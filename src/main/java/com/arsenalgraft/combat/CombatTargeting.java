@@ -1,5 +1,6 @@
 package com.arsenalgraft.combat;
 
+import com.arsenalgraft.rift.conquest.ConquestBattle;
 import com.arsenalgraft.component.impl.AutoAttackComponent;
 import com.arsenalgraft.component.impl.MagicTargetingComponent;
 import net.minecraft.server.level.ServerPlayer;
@@ -153,6 +154,9 @@ public final class CombatTargeting {
                     && player.canHarmPlayer(targetPlayer);
         }
 
+        if (target.getTags().contains(ConquestBattle.ENTITY_TAG)) {
+            return true;
+        }
         if (target instanceof Mob mob && mob.getTarget() == player) {
             return true;
         }
@@ -162,7 +166,7 @@ public final class CombatTargeting {
         return options.targetNeutralMobs();
     }
 
-    /** 末影人、僵尸猪灵、猪灵算敌对类,但没来找玩家时自动攻击不该替玩家挑衅它们。 */
+    /** 末影人、僵尸猪灵、猪灵算敌对类,但没来找玩家时自动攻击不该替玩家挑衅它们;镇守单位直奔核心,不在此列。 */
     static boolean isCalmUntilProvoked(LivingEntity target) {
         return target instanceof NeutralMob || target instanceof Piglin;
     }

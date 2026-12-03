@@ -1181,11 +1181,10 @@
   "gui.arsenalgraft.conquest_build.back": "返回选址",
   "gui.arsenalgraft.conquest_build.no_layout": "先在镇守页选择核心类型并预览范围。",
   "gui.arsenalgraft.conquest_build.warn_home": "不要把家安置在核心旁边。",
-  "gui.arsenalgraft.conquest_build.warn_area": "核心会清理范围内的地形、建筑、生物和物资。默认开启相变软替换模式时，拆除核心可复原地形。",
   "gui.arsenalgraft.conquest_build.current_size": "本次展开：%s",
   "gui.arsenalgraft.conquest_build.final_size": "最终扩张：%s",
   "gui.arsenalgraft.conquest_build.warn_future": "本次确认也覆盖同一选址以后的成长。每次侵占前都有 20 秒撤离预告；调整选址后须重新确认。",
-  "gui.arsenalgraft.conquest_build.warn_no_drops": "清场不会产出材料。在破坏模式下停止施工或拆除核心不会恢复已抹除地形。",
+  "gui.arsenalgraft.conquest_build.warn_no_drops": "清场不会产出材料。",
   "gui.arsenalgraft.conquest_build.hold_prompt": "按住 3 秒确认展开",
   "gui.arsenalgraft.conquest_build.hold_progress": "确认 %s%% · 松开取消",
   "gui.arsenalgraft.conquest_build.hold_waiting": "等待核心响应 · 保持按住",
@@ -1493,7 +1492,7 @@
   "message.arsenalgraft.conquest.build_blueprint": "蓝图计算失败，请重新预览后展开",
   "message.arsenalgraft.conquest.build_height": "终局高度超出维度范围，请降低或迁址",
   "message.arsenalgraft.conquest.build_overlap": "终局范围与另一座核心重叠，请迁址",
-  "message.arsenalgraft.conquest.build_warning": "核心将在 20 秒后开始侵占！地形、建筑与物资会被毁灭，请立即撤离。",
+  "message.arsenalgraft.conquest.build_warning": "核心将在 20 秒后开始侵占！范围内的地形与建筑会被清走，生物和掉落物会被毁灭，请立即撤离。",
   "message.arsenalgraft.conquest.build_owner": "等待所有者上线完成选址检查",
   "message.arsenalgraft.conquest.build_border": "终局范围越过世界边界或出生点保护：%s",
   "message.arsenalgraft.conquest.build_started": "核心开始侵占，毁灭范围内的一切。",
@@ -1540,5 +1539,7 @@
   "gui.arsenalgraft.conquest.unit_value": "单位 %s",
   "gui.arsenalgraft.conquest.resource_none": "没有匹配的库存",
   "gui.arsenalgraft.conquest.resource_value": "%s · 库存 %s",
-  "gui.arsenalgraft.conquest.form_hint": "上框按名称筛选资源，右框填数量。资源进对方仓库；产权只决定未来产能。"
+  "gui.arsenalgraft.conquest.form_hint": "上框按名称筛选资源，右框填数量。资源进对方仓库；产权只决定未来产能。",
+  "gui.arsenalgraft.conquest_build.warn_area_soft": "范围内的地形与建筑会清走，拆除核心后复原。箱子等带存储的方块原地保留；压在核心构件上的连内容暂存，拆核后归还。生物与掉落物会被毁灭。",
+  "gui.arsenalgraft.conquest_build.warn_area_hard": "本服关闭了软替换：范围内的地形、建筑、容器内容、生物和掉落物会永久毁灭，停止施工或拆除核心都不会恢复。"
 }

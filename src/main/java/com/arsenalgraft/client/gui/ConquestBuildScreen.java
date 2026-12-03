@@ -91,7 +91,9 @@ public final class ConquestBuildScreen extends ArsenalSubScreen {
             cy = warning(g, "gui.arsenalgraft.conquest_build.no_layout", cy, ArsenalScreenStyle.TEXT);
         } else {
             cy = warning(g, "gui.arsenalgraft.conquest_build.warn_home", cy, ArsenalScreenStyle.DANGER);
-            cy = warning(g, "gui.arsenalgraft.conquest_build.warn_area", cy, ArsenalScreenStyle.TEXT);
+            cy = warning(g, softErase()
+                    ? "gui.arsenalgraft.conquest_build.warn_area_soft"
+                    : "gui.arsenalgraft.conquest_build.warn_area_hard", cy, ArsenalScreenStyle.TEXT);
             cy = warning(g, "gui.arsenalgraft.conquest_build.warn_future", cy, ArsenalScreenStyle.TEXT_DIM);
             cy = warning(g, "gui.arsenalgraft.conquest_build.warn_no_drops", cy, ArsenalScreenStyle.COPPER);
         }
@@ -104,6 +106,12 @@ public final class ConquestBuildScreen extends ArsenalSubScreen {
     private int warning(GuiGraphics g, String key, int y, int color) {
         g.fill(contentX() + 7, y + 2, contentX() + 10, y + 5, color);
         return wrapped(g, Component.translatable(key), contentX() + 15, y, contentW() - 24, Integer.MAX_VALUE, color) + 5;
+    }
+
+    /** 清场方式是服务端配置,联机时由服务器下发;私人界域始终硬清场。 */
+    private boolean softErase() {
+        return com.arsenalgraft.config.ArsenalConfig.coreSoftEraseMode() && minecraft.level != null
+                && !minecraft.level.dimension().location().getPath().startsWith("realm/");
     }
 
     private static String size(CoreLayout value) { return value.width() + " x " + value.width() + " x " + value.height(); }

@@ -56,7 +56,7 @@ public final class ConquestBattleAutoShot {
     private static ConquestPlayerPilot pilot = new ConquestPlayerPilot();
     private static CompletableFuture<String> pending;
     private static double damageTaken, damageDealt, lowestHealth = 1;
-    private static int attacks, maxUnits, heavyHits, ordinaryHits;
+    private static int attacks, maxUnits, heavyHits, ordinaryHits, rescues;
     private static String lastUnits = "";
     private static volatile boolean outputWarned, outputUnmeasured, outputChecked, midShot;
     private static volatile ConquestRuntime.OutputCheck output = new ConquestRuntime.OutputCheck(0, 0, false);
@@ -118,7 +118,7 @@ public final class ConquestBattleAutoShot {
                 case 3 -> pending = AutoShotSupport.runOnServer(mc, player -> {
                     battle = ConquestRuntime.battle(player.getUUID());
                     if (battle == null) return "正式挑战请求未建立战斗";
-                    damageTaken = 0; damageDealt = 0; lowestHealth = 1; attacks = 0; maxUnits = 0; heavyHits = ordinaryHits = 0;
+                    damageTaken = 0; damageDealt = 0; lowestHealth = 1; attacks = 0; maxUnits = 0; heavyHits = ordinaryHits = 0; rescues = 0;
                     ordinaryTaken = heavyTaken = maxOrdinaryTaken = maxHeavyTaken = peakWindow = 0;
                     RECENT_DAMAGE.clear(); lastIntegrity = 100; integrityLog.setLength(0);
                     front = battle.fronts()[0]; prelude = battle.prelude();
@@ -266,7 +266,24 @@ public final class ConquestBattleAutoShot {
         return null;
     }
 
+    /**
+     * 验收平台悬在地面、下界基岩顶或末地虚空上方,击退会把机器人打下去并拖到判负。
+     * 掉下平台就送回最近的节点并记次数,相当于玩家爬回来;不改变任何战斗数值。
+     */
+    private static void rescueFallen(ServerPlayer player) {
+        var layout = battle.core().layout();
+        if (player.getY() >= layout.center().getY() - 0.5) return;
+        var nearest = layout.arrival(0);
+        for (int node = 1; node < 5; node++) {
+            if (player.position().distanceToSqr(layout.arrival(node)) < player.position().distanceToSqr(nearest)) nearest = layout.arrival(node);
+        }
+        player.teleportTo(player.serverLevel(), nearest.x, nearest.y, nearest.z, player.getYRot(), player.getXRot());
+        player.resetFallDistance();
+        rescues++;
+    }
+
     private static String observe(ServerPlayer player) {
+        rescueFallen(player);
         if (dimension().equals("the_end") && !teleportChecked) {
             verifyEnderTeleport(player);
             teleportChecked = true;
@@ -296,6 +313,7 @@ public final class ConquestBattleAutoShot {
         row.addProperty("last_units", lastUnits);
         row.addProperty("integrity_log", integrityLog.toString().trim());
         row.addProperty("recalled_units", battle.recalledUnits());
+        row.addProperty("fixture_rescues", rescues);
         row.addProperty("output_measured", output.measured()); row.addProperty("output_value_at_start", output.value());
         row.addProperty("melee_output_estimate", ConquestRuntime.meleeOutput(player)); row.addProperty("melee_output_parts", outputParts);
         row.addProperty("output_floor", output.floor()); row.addProperty("measured_peak_in_battle", ConquestOutputMeter.peak(player));

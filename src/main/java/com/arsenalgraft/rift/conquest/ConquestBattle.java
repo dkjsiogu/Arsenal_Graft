@@ -40,6 +40,11 @@ public final class ConquestBattle {
     private final ConquestCombat.Budget budget;
     private final ConquestDimensions.Profile profile;
     private static final int RECALL_DROP = 8;
+    private static final int FLYER_CEILING = 3;
+    private static final double FLYER_LEASH = 8.0D;
+    private static final int STALL_RECALL_TICKS = 900;
+    private int progressTick, progressResolved;
+    private double progressHealth;
     private int recalledUnits;
     private final Map<UUID, Integer> heavyHits = new HashMap<>();
     private List<EntityType<?>> enemyTypes;
@@ -126,8 +131,12 @@ public final class ConquestBattle {
             return entity.isRemoved();
         });
         units.values().forEach(mob -> mob.clearFire());
+        units.values().forEach(this::keepWithinReach);
         ConquestEncounterMechanics.tickBattle(this, units.values());
-        if (elapsed % 20 == 0) recallStrayUnits();
+        if (elapsed % 20 == 0) {
+            recallStrayUnits();
+            recallStalledUnits();
+        }
         if (prelude > 0) {
             prelude--;
             result = LocalText.encode("message.arsenalgraft.conquest.result_next_front", frontLabel(), (prelude + 19) / 20);
@@ -151,6 +160,48 @@ public final class ConquestBattle {
                 announceFront();
             }
         }
+    }
+
+    /** 恶魂这类悬浮单位拴在当前前线节点附近够得着的位置，否则近战构筑只能看着它拆核心直到超时。 */
+    private void keepWithinReach(Mob mob) {
+        if (!(mob instanceof net.minecraft.world.entity.FlyingMob)) return;
+        BlockPos node = core.layout().node(fronts()[0]);
+        for (int front : fronts()) {
+            BlockPos other = core.layout().node(front);
+            if (mob.distanceToSqr(Vec3.atCenterOf(other)) < mob.distanceToSqr(Vec3.atCenterOf(node))) node = other;
+        }
+        Vec3 held = tether(mob.position(), node);
+        if (held.equals(mob.position())) return;
+        mob.setPos(held.x, held.y, held.z);
+        mob.setDeltaMovement(Vec3.ZERO);
+    }
+
+    /** 水平收进节点周围的拴绳半径,高度压到地面上方三格以内;范围内的位置原样返回。 */
+    static Vec3 tether(Vec3 position, BlockPos node) {
+        double dx = position.x - (node.getX() + 0.5D), dz = position.z - (node.getZ() + 0.5D);
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        double scale = distance > FLYER_LEASH ? FLYER_LEASH / distance : 1.0D;
+        double y = Math.min(position.y, node.getY() + FLYER_CEILING);
+        if (scale == 1.0D && y == position.y) return position;
+        return new Vec3(node.getX() + 0.5D + dx * scale, y, node.getZ() + 0.5D + dz * scale);
+    }
+
+    /** 缩在构件夹缝或斜坡下的单位够不着:一段时间里没有单位掉血或倒下,就把剩下的召回当前前线。 */
+    private void recallStalledUnits() {
+        double health = 0;
+        for (Mob mob : units.values()) health += mob.getHealth();
+        boolean progressed = prelude > 0 || units.isEmpty() || resolved != progressResolved || health < progressHealth - 0.5D;
+        progressResolved = resolved;
+        progressHealth = progressed ? health : Math.max(progressHealth, health);
+        if (progressed) progressTick = elapsed;
+        if (progressed || elapsed - progressTick < STALL_RECALL_TICKS) return;
+        BlockPos node = core.layout().node(fronts()[0]);
+        for (Mob mob : units.values()) {
+            mob.teleportTo(node.getX() + 0.5, node.getY() + 0.1, node.getZ() + 0.5);
+            mob.resetFallDistance();
+            recalledUnits++;
+        }
+        progressTick = elapsed;
     }
 
     /** 瞬移或走下平台的单位够不着也回不来，这一波会一直卡到超时；掉得太低就召回当前前线。 */

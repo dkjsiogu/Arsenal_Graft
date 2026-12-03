@@ -8,17 +8,28 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
+import javax.annotation.Nullable;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** 软清场前方块的完整状态（方块 ID＋属性字符串），还原时保留朝向、含水、门的上下半等；旧存档无属性则回落到默认状态。 */
-record SoftReplacedState(ResourceLocation block, Map<String, String> properties) {
+/** 软清场前方块的完整状态（方块 ID＋属性字符串＋方块实体内容），还原时保留朝向、含水、门的上下半与容器物品；旧存档无属性则回落到默认状态。 */
+record SoftReplacedState(ResourceLocation block, Map<String, String> properties, @Nullable CompoundTag contents) {
 
     private static final String KEY_BLOCK = "Block";
     private static final String KEY_PROPERTIES = "Properties";
+    private static final String KEY_CONTENTS = "Contents";
 
     SoftReplacedState {
         properties = Map.copyOf(new TreeMap<>(properties));
+        contents = contents == null ? null : contents.copy();
+    }
+
+    SoftReplacedState(ResourceLocation block, Map<String, String> properties) {
+        this(block, properties, null);
+    }
+
+    SoftReplacedState withContents(CompoundTag stored) {
+        return new SoftReplacedState(block, properties, stored);
     }
 
     static SoftReplacedState of(ResourceLocation block) {
@@ -51,6 +62,7 @@ record SoftReplacedState(ResourceLocation block, Map<String, String> properties)
             properties.forEach(values::putString);
             tag.put(KEY_PROPERTIES, values);
         }
+        if (contents != null) tag.put(KEY_CONTENTS, contents.copy());
         return tag;
     }
 
@@ -61,7 +73,8 @@ record SoftReplacedState(ResourceLocation block, Map<String, String> properties)
             CompoundTag stored = tag.getCompound(KEY_PROPERTIES);
             for (String key : stored.getAllKeys()) values.put(key, stored.getString(key));
         }
-        return new SoftReplacedState(block, values);
+        return new SoftReplacedState(block, values,
+                tag.contains(KEY_CONTENTS, Tag.TAG_COMPOUND) ? tag.getCompound(KEY_CONTENTS) : null);
     }
 
     private static <T extends Comparable<T>> String valueName(BlockState state, Property<T> property) {

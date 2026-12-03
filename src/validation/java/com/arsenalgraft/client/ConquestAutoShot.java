@@ -139,13 +139,15 @@ public final class ConquestAutoShot {
             }
             case 7 -> {
                 AutoShotSupport.grab(mc, PREFIX, "conquest_storage");
+                previewShared(mc);
                 mc.setScreen(new ConquestSacrificeScreen(new ArsenalTerminalScreen(ArsenalTerminalScreen.Tab.RIFT)));
-                phase++; next = ticks + 20;
+                phase++; next = ticks + 4;
             }
             case 8 -> {
                 AutoShotSupport.grab(mc, PREFIX, "conquest_sacrifice");
+                previewShared(mc);
                 mc.setScreen(new com.arsenalgraft.client.gui.ConquestOwnershipScreen(null));
-                phase++; next = ticks + 20;
+                phase++; next = ticks + 4;
             }
             case 9 -> {
                 AutoShotSupport.grab(mc, PREFIX, "conquest_ownership");
@@ -167,6 +169,51 @@ public final class ConquestAutoShot {
             }
             default -> fail(mc, "未知阶段 " + phase);
         }
+    }
+
+    /** 只改客户端快照:给献祭与产权界面喂一份提案、另一名玩家和一场争夺,用来目检有数据时的排版。 */
+    private static void previewShared(Minecraft mc) {
+        var state = com.arsenalgraft.client.rift.ClientConquestState.snapshot().copy();
+        java.util.UUID me = mc.player.getUUID(), other = new java.util.UUID(7, 7);
+        var part = com.arsenalgraft.rift.conquest.WorldPart.ALL.values().stream()
+                .filter(value -> value.dimension().toString().equals(state.getString("Dimension"))).findFirst().orElseThrow();
+        var owners = new net.minecraft.nbt.ListTag();
+        owners.add(person("Owner", me, "Dev", true));
+        owners.add(person("Owner", other, "二号守夜人", false));
+        var proposal = new net.minecraft.nbt.CompoundTag();
+        proposal.putUUID("Id", new java.util.UUID(1, 2));
+        proposal.putUUID("Beneficiary", me);
+        proposal.putString("Part", part.id());
+        proposal.putBoolean("Valid", true);
+        proposal.put("Owners", owners);
+        proposal.put("Pledges", new net.minecraft.nbt.CompoundTag());
+        state.put("Sacrifices", list(proposal));
+        var players = new net.minecraft.nbt.ListTag();
+        players.add(person("Id", me, "Dev", false));
+        players.add(person("Id", other, "二号守夜人", false));
+        state.put("Players", players);
+        var contest = new net.minecraft.nbt.CompoundTag();
+        contest.putString("Dimension", state.getString("Dimension"));
+        contest.putUUID("Opponent", other);
+        contest.putString("OpponentName", "二号守夜人");
+        contest.putLong("Until", state.getLong("Clock") + 2400);
+        contest.putBoolean("Issued", true);
+        state.put("Contentions", list(contest));
+        com.arsenalgraft.client.rift.ClientConquestState.accept(state);
+    }
+
+    private static net.minecraft.nbt.CompoundTag person(String key, java.util.UUID id, String name, boolean approved) {
+        var row = new net.minecraft.nbt.CompoundTag();
+        row.putUUID(key, id);
+        row.putString("Name", name);
+        row.putBoolean("Approved", approved);
+        return row;
+    }
+
+    private static net.minecraft.nbt.ListTag list(net.minecraft.nbt.CompoundTag row) {
+        var rows = new net.minecraft.nbt.ListTag();
+        rows.add(row);
+        return rows;
     }
 
     private static String build(ServerPlayer player) {

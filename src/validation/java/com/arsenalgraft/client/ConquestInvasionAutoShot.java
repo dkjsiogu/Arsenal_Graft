@@ -128,8 +128,8 @@ public final class ConquestInvasionAutoShot {
                     ConquestInvasionTiming.report();
                     AutoShotSupport.grab(mc, PREFIX, "invasion_dismantled_ruin");
                     AutoShotSupport.complete(mc, PREFIX, "隔离普通地形与明确容器、实体夹具：正式终端按住确认，拒绝直接提交、短按和过期选址；"
-                            + "预告保留现场，S1 全体积清场及中途真实重开；S3 在同一授权内成长，实际玩家死亡和掉落消失；"
-                            + "边界外方块保留、水流不回灌、客户端方块一致、拆除不恢复地形。不证明自然获取、第三方领地保护或硬件 FPS。");
+                            + "预告保留现场，S1 全体积软替换清场及中途真实重开；S3 在同一授权内成长，实际玩家死亡和掉落消失；"
+                            + "边界外方块保留、水流不回灌、客户端方块一致、拆除后地形与三只箱子内容复原。不证明自然获取、第三方领地保护或硬件 FPS。");
                     done = true; mc.stop();
                 }
                 default -> throw new IllegalStateException("未知侵占阶段 " + phase);

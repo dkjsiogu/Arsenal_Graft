@@ -36,7 +36,7 @@ final class ConquestInvasionScenario {
     static volatile Set<Long> emptySections = Set.of();
     static volatile boolean expectDeath;
     private static final Map<BlockPos, BlockState> natural = new HashMap<>();
-    private static BlockPos chest, outside, below, above, water, growthChest, growthOutside;
+    private static BlockPos chest, stashChest, outside, below, above, water, growthChest, growthOutside;
     private static UUID cow, looseItem;
     private static int savedClearance;
     private static ServerPlayer victim;
@@ -62,7 +62,7 @@ final class ConquestInvasionScenario {
                 if (core.status() == CoreRecord.Status.BLOCKED) return core.problem();
                 if (core.status() != CoreRecord.Status.WARNING) return "WAIT";
                 check("warning_before_destruction", core.destructionApproved() && core.cleared() == 0
-                        && apples(player, chest) == 7 && core.warningUntil() > data.clock()
+                        && apples(player, chest) == 7 && apples(player, stashChest) == 7 && core.warningUntil() > data.clock()
                         && natural.entrySet().stream().allMatch(e -> player.serverLevel().getBlockState(e.getKey()).equals(e.getValue())),
                         "正式界面确认后进入真实撤离倒计时，尚未破坏自然地形或容器");
             }
@@ -88,10 +88,15 @@ final class ConquestInvasionScenario {
             case 8 -> {
                 if (!core.ready()) return waitOrProblem(core);
                 verifyVolume(player, core);
-                check("contents_consumed", player.serverLevel().getBlockEntity(chest) == null
+                var parts = CoreBlueprint.create(core.layout()).blocks();
+                check("storage_kept_and_stashed", (parts.containsKey(chest) ? player.serverLevel().getBlockEntity(chest) == null
+                        : apples(player, chest) == 7) && parts.containsKey(stashChest)
+                        && player.serverLevel().getBlockEntity(stashChest) == null
                         && player.serverLevel().getEntity(cow) == null && player.serverLevel().getEntity(looseItem) == null
                         && player.serverLevel().getEntitiesOfClass(ItemEntity.class, core.layout().bounds()).isEmpty(),
-                        "箱子、七个苹果、物品实体与不受普通伤害的生物都被侵占，没有清场掉落");
+                        "原地箱子连七个苹果保留；压在构件上的箱子被构件替换且没有掉落一份；物品实体与不受普通伤害的生物被清除（原地箱苹果 "
+                                + apples(player, chest) + "，构件箱在蓝图内 " + parts.containsKey(stashChest) + "，范围内掉落 "
+                                + player.serverLevel().getEntitiesOfClass(ItemEntity.class, core.layout().bounds()).size() + "）");
                 check("half_open_bounds", player.serverLevel().getBlockState(outside).is(Blocks.DIAMOND_BLOCK)
                         && player.serverLevel().getBlockState(below).is(Blocks.GOLD_BLOCK)
                         && player.serverLevel().getBlockState(above).is(Blocks.EMERALD_BLOCK),
@@ -141,26 +146,29 @@ final class ConquestInvasionScenario {
             case 13 -> {
                 if (!core.ready()) return waitOrProblem(core);
                 verifyVolume(player, core);
-                check("growth_consumes_building", core.builtStage() == 3 && core.layout().width() == 80
-                        && player.serverLevel().getBlockEntity(growthChest) == null
+                boolean covered = CoreBlueprint.create(core.layout()).blocks().containsKey(growthChest);
+                check("growth_clears_building", core.builtStage() == 3 && core.layout().width() == 80
+                        && (covered ? player.serverLevel().getBlockEntity(growthChest) == null : apples(player, growthChest) == 7)
                         && player.serverLevel().getBlockState(growthOutside).is(Blocks.DIAMOND_BLOCK)
                         && player.serverLevel().getEntitiesOfClass(ItemEntity.class, core.layout().bounds()).isEmpty(),
-                        "80 格核心完成扩张，箱子与死亡掉落消失，边界外标记保留");
+                        "80 格核心完成扩张，扩张带内箱子按是否压在构件上" + (covered ? "暂存" : "原地保留") + "，死亡掉落清除，边界外标记保留");
                 capture(player, core); expectDeath = false;
             }
             case 14 -> ConquestRuntime.dismantle(player);
             case 15 -> {
                 if (core.status() != CoreRecord.Status.RETIRED) return "WAIT";
-                check("ruin_persists_after_dismantling", core.placedCount() == 0
-                        && natural.keySet().stream().allMatch(pos -> pos.equals(core.seed()) || player.serverLevel().getBlockState(pos).isAir())
-                        && player.serverLevel().getBlockState(growthOutside).is(Blocks.DIAMOND_BLOCK),
-                        "拆除只移走登记构件，不回填被毁自然地形，范围外建筑继续保留");
+                var level = player.serverLevel();
+                var wrong = natural.entrySet().stream()
+                        .filter(e -> !e.getKey().equals(core.seed()) && !sameTerrain(level.getBlockState(e.getKey()), e.getValue()))
+                        .limit(3).map(e -> e.getKey().toShortString() + "=" + level.getBlockState(e.getKey())).toList();
+                check("terrain_restored_after_dismantling", core.placedCount() == 0 && wrong.isEmpty()
+                        && level.getBlockState(growthOutside).is(Blocks.DIAMOND_BLOCK),
+                        "拆除移走构件并复原 " + natural.size() + " 个天然方块，范围外建筑不动；差异样本 " + wrong);
+                check("stored_contents_returned", apples(player, chest) == 7 && apples(player, stashChest) == 7
+                        && apples(player, growthChest) == 7,
+                        "原地保留、构件暂存与扩张带内的三只箱子拆核后都带着七个苹果");
                 Map<BlockPos, BlockState> cleared = new HashMap<>();
-                for (BlockPos pos : expected.keySet()) {
-                    if (!player.serverLevel().getBlockState(pos).isAir())
-                        throw new IllegalStateException("拆除后登记构件位置仍有残留：" + pos);
-                    cleared.put(pos, player.serverLevel().getBlockState(pos));
-                }
+                for (BlockPos pos : expected.keySet()) cleared.put(pos, level.getBlockState(pos));
                 expected = Map.copyOf(cleared);
                 captureSections(player);
                 ConquestRuntime.sync(player);
@@ -207,6 +215,13 @@ final class ConquestInvasionScenario {
                 && view.lowCeiling() == NETHER, "使用自然 " + level.dimension().location() + "，低顶 " + view.lowCeiling());
         check("natural_terrain_fixture", natural.size() > 500, "未预清理的实际地形含 " + natural.size() + " 个天然实心方块");
         chest = view.center().offset(-20, 3, -20); chest(player, chest); natural.remove(chest);
+        var seedPos = core.seed();
+        var confirmed = new CoreLayout(view.center(), view.route(), view.stage(), view.lowCeiling(), view.rotation() + 1);
+        stashChest = CoreBlueprint.create(confirmed).blocks().keySet().stream()
+                .filter(pos -> !pos.equals(seedPos) && pos.getY() > view.center().getY() + 4)
+                .min(java.util.Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparingLong(BlockPos::asLong))
+                .orElseThrow(() -> new IllegalStateException("蓝图里没有可压箱子的构件位置"));
+        chest(player, stashChest); natural.remove(stashChest);
         outside = view.center().offset(-25, 3, -20);
         below = view.center().offset(-20, -1, -20);
         above = view.center().offset(-20, view.height(), -20);
@@ -236,14 +251,16 @@ final class ConquestInvasionScenario {
             var part = blueprint.blocks().get(pos);
             BlockState wanted = part == null ? Blocks.AIR.defaultBlockState() : ArsenalBlocks.corePart(core.layout().route(), part).defaultBlockState();
             BlockState actual = player.serverLevel().getBlockState(pos);
-            if (part == null ? !actual.isAir() : !actual.equals(wanted))
+            boolean allowed = actual.isAir() || player.serverLevel().getBlockEntity(pos) != null
+                    || pos.getY() <= core.layout().center().getY() && actual.is(ArsenalBlocks.CORE_PHASE_BEDROCK.get());
+            if (part == null ? !allowed : !actual.equals(wanted))
                 throw new IllegalStateException("侵占体积残留或构件不符：" + pos + " = " + actual);
-            if (part != null || natural.containsKey(pos) || index % 127 == 0) client.put(pos, actual);
+            if (part != null || natural.containsKey(pos) || pos.equals(chest) || index % 127 == 0) client.put(pos, actual);
         }
         expected = Map.copyOf(client);
         captureSections(player);
         check("server_volume_s" + core.builtStage(), core.cleared() == scan.volume(),
-                "完整扫描 " + scan.volume() + " 个位置，只保留本次构件与种核，清场游标到达末尾");
+                "完整扫描 " + scan.volume() + " 个位置，只有构件、种核、地基相变基岩与原地保留的存储方块，清场游标到达末尾");
     }
 
     /** 让死亡来自侵占，避免把下界玩家先放入岩层导致窒息。 */
@@ -278,6 +295,13 @@ final class ConquestInvasionScenario {
         });
         sectionFingerprints = Map.copyOf(fingerprints);
         emptySections = Set.copyOf(empty);
+    }
+
+    /** 还原后的草皮在下一个随机刻里可能退成泥土,反之亦然,按同一种地表算。 */
+    private static boolean sameTerrain(BlockState actual, BlockState original) {
+        return actual.getBlock() == original.getBlock()
+                || (actual.is(Blocks.DIRT) || actual.is(Blocks.GRASS_BLOCK))
+                && (original.is(Blocks.DIRT) || original.is(Blocks.GRASS_BLOCK));
     }
 
     private static void chest(ServerPlayer player, BlockPos pos) {

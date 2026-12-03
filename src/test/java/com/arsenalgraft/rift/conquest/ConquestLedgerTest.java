@@ -119,6 +119,11 @@ class ConquestLedgerTest {
         var bounds = layout.challengeBounds();
         assertFalse(ConquestBattle.strayed(net.minecraft.world.phys.Vec3.atBottomCenterOf(node), node, bounds));
         assertTrue(ConquestBattle.strayed(net.minecraft.world.phys.Vec3.atBottomCenterOf(node).add(0, -9, 0), node, bounds), "掉下前线要召回");
+        var held = ConquestBattle.tether(net.minecraft.world.phys.Vec3.atBottomCenterOf(node).add(30, 27, 0), node);
+        assertEquals(node.getY() + 3.0D, held.y, 1e-9, "悬浮单位压到够得着的高度");
+        assertEquals(node.getX() + 8.5D, held.x, 1e-9, "飘远的悬浮单位收回节点周围");
+        var near = net.minecraft.world.phys.Vec3.atBottomCenterOf(node).add(2, 1.5, -1);
+        assertEquals(near, ConquestBattle.tether(near, node), "节点附近低处的悬浮单位不动");
         assertTrue(ConquestBattle.strayed(new net.minecraft.world.phys.Vec3(bounds.minX - 60, node.getY() + 60, node.getZ()), node, bounds),
                 "飞出镇守区域的恶魂近战够不着，也要召回");
     }
@@ -634,6 +639,10 @@ class ConquestLedgerTest {
         overworldCore.softReplaced.put(layout.center().above(2).asLong(), new SoftReplacedState(
                 ResourceLocation.withDefaultNamespace("oak_stairs"),
                 java.util.Map.of("facing", "south", "half", "top", "waterlogged", "true")));
+        var stored = new CompoundTag();
+        stored.putString("Marker", "七个苹果");
+        overworldCore.softReplaced.put(layout.center().above(3).asLong(),
+                SoftReplacedState.of(ResourceLocation.withDefaultNamespace("chest")).withContents(stored));
         var restored = CoreRecord.load(overworldCore.save(true));
         assertEquals(overworldCore.softReplaced, restored.softReplaced, "相变软替换原方块记录（含朝向等属性）必须跨存盘保留");
         var legacy = overworldCore.save(true);

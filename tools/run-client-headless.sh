@@ -6,10 +6,13 @@
 #   还连开三次，最后整机死机。项目本来就有无头跑法（Xvfb + 软件 GL），只是没有单一入口，
 #   规则埋在上百行的 skill 里，agent 漏读就会重犯。本脚本把"安全路径"变成"唯一好走的路"。
 #
-# 三条硬守卫：
+# 四条硬守卫：
 #   ① 显示：一律 xvfb-run 自建虚拟显示，并显式 unset 调用者的 DISPLAY —— 不可能落到真实桌面。
 #   ② 并发：本仓库已有客户端在跑就拒绝启动（并发客户端是死机主因）。
 #   ③ 判据：跑完读 run/validation/<场景>.json，status=PASS 且 completion=true 才算成功。
+#   ④ 内存：整轮关进 systemd 用户 scope（内存上限＝min(8, 可用内存-2) GiB，交换上限 512 MiB、
+#      限 CPU），可用内存不足 6 GiB 的预算就拒绝启动；运行中整机可用内存跌破下限则只杀本轮。
+#      2026-12-03 事故：软件 GL 客户端把 16 GiB 机器压进换页风暴，整机卡死一小时后重启。
 #
 # 用法：
 #   tools/run-client-headless.sh <场景> [<场景> ...] [选项]
@@ -81,6 +84,22 @@ done
 RUNNING="$(pgrep -f "$REPO.*devlaunch.Main" 2>/dev/null || true)"
 [ -z "$RUNNING" ] || die "本仓库已有客户端在跑（pid: $(echo "$RUNNING" | tr '\n' ' ')）。并发客户端会拖死机器，先等它结束或手动收尾。"
 
+# ---- 守卫④（预检）：内存预算。宁可拒跑，也不让整机换页卡死 -------------------------
+MEM_MAX_G="${ARSENAL_HEADLESS_MEM_MAX_G:-8}"
+MEM_MIN_G="${ARSENAL_HEADLESS_MEM_MIN_G:-6}"
+FLOOR_MB="${ARSENAL_HEADLESS_FLOOR_MB:-900}"
+AVAIL_G="$(awk '/^MemAvailable:/{print int($2/1048576)}' /proc/meminfo)"
+[ "$((AVAIL_G - 2))" -ge "$MEM_MAX_G" ] || MEM_MAX_G="$((AVAIL_G - 2))"
+[ "$MEM_MAX_G" -ge "$MEM_MIN_G" ] \
+    || die "可用内存只有 ${AVAIL_G} GiB，留给本轮的预算不足 ${MEM_MIN_G} GiB。先关掉占内存的程序再跑（硬跑会拖死整机）。"
+command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope -q true >/dev/null 2>&1 \
+    || die "本机无法用 systemd-run --user 建内存受限 scope；不在没有上限的情况下启动客户端。"
+CPU_QUOTA="${ARSENAL_HEADLESS_CPU_PERCENT:-$(( $(nproc) * 60 ))}"
+export LP_NUM_THREADS="${LP_NUM_THREADS:-6}"
+export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -XX:MaxRAMPercentage=${ARSENAL_HEADLESS_HEAP_PERCENT:-38}"
+GUARD_DIR="$(mktemp -d)"
+trap 'rm -rf "$GUARD_DIR"' EXIT
+
 # ---- 场景存在性守卫：属性名必须真在 validation 源集里被读 ---------------------------
 for s in "${SCENARIOS[@]}"; do
     grep -rq "arsenalgraft\.$s" "$REPO/src/validation/java" \
@@ -109,13 +128,38 @@ say "命令: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -n $DISP ./gradlew runClient ${ARG
 # 环境事实：本机访问 sessionserver.mojang.com 会随机超时（与 github.com:443 同源的网络封锁），
 # 客户端会因此以 255 退出。这类“没跑出判定”的失败重试一次；一旦产生了结果 JSON，
 # 无论 PASS/FAIL 都直接采信（参考仓库对“闸门必须真会红”的要求，不许把红重试成绿）。
+watch_memory() {
+    local unit="$1" group avail
+    set +e +u
+    while sleep 3; do
+        group="$(systemctl --user show -p ControlGroup --value "$unit" 2>/dev/null)"
+        if [ -n "$group" ] && [ -r "/sys/fs/cgroup$group/memory.peak" ]; then
+            cat "/sys/fs/cgroup$group/memory.peak" >"$GUARD_DIR/peak"
+            awk '/^oom_kill /{print $2}' "/sys/fs/cgroup$group/memory.events" >"$GUARD_DIR/oom"
+        fi
+        avail="$(awk '/^MemAvailable:/{print int($2/1024)}' /proc/meminfo)"
+        if [ "$avail" -lt "$FLOOR_MB" ]; then
+            echo "$avail" >"$GUARD_DIR/aborted"
+            systemctl --user kill --signal=KILL "$unit" 2>/dev/null
+            return
+        fi
+    done
+}
+
 run_attempt() {
     set +e
-    LIBGL_ALWAYS_SOFTWARE=1 nice -n 5 timeout --kill-after=30 "$TIMEOUT" \
+    local unit="arsenal-headless-$$-$RANDOM"
+    watch_memory "$unit.scope" &
+    local watcher=$!
+    LIBGL_ALWAYS_SOFTWARE=1 systemd-run --user --scope -q --unit="$unit" \
+        -p MemoryMax="${MEM_MAX_G}G" -p MemorySwapMax=512M -p CPUQuota="${CPU_QUOTA}%" \
+        nice -n 5 timeout --kill-after=30 "$TIMEOUT" \
         xvfb-run -n "$DISP" --server-args="-screen 0 1600x900x24 +extension GLX -nolisten tcp" \
         "$REPO/gradlew" -p "$REPO" runClient "${ARGS[@]}" --console=plain --no-configuration-cache \
         </dev/null >>"$LOG" 2>&1
     RC=$?
+    kill "$watcher" 2>/dev/null
+    wait "$watcher" 2>/dev/null
     set -e
 }
 
@@ -144,6 +188,14 @@ pgrep -f "Xvfb :$DISP " >/dev/null 2>&1 && pkill -f "Xvfb :$DISP " 2>/dev/null |
 LEFT="$(pgrep -f "$REPO.*devlaunch.Main" 2>/dev/null || true)"
 [ -n "$LEFT" ] && { say "清理残留客户端: $LEFT"; kill $LEFT 2>/dev/null || true; }
 
+if [ -f "$GUARD_DIR/peak" ]; then
+    say "内存峰值 $(awk '{printf "%.1f", $1/1073741824}' "$GUARD_DIR/peak") GiB / 上限 ${MEM_MAX_G} GiB"
+fi
+[ ! -f "$GUARD_DIR/aborted" ] \
+    || die "整机可用内存跌到 $(cat "$GUARD_DIR/aborted") MiB，已只杀掉本轮（日志: $LOG）"
+if [ -f "$GUARD_DIR/oom" ] && [ "$(cat "$GUARD_DIR/oom")" -gt 0 ] 2>/dev/null; then
+    say "⚠ 本轮触发过内存上限（oom_kill=$(cat "$GUARD_DIR/oom")）；失败时先看内存而不是场景"
+fi
 if [ "$RC" -eq 124 ] || [ "$RC" -eq 137 ]; then
     die "超时 ${TIMEOUT}s 被强杀（日志尾部见 $LOG）"
 fi

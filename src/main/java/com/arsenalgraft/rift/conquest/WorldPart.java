@@ -6,6 +6,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -67,7 +68,8 @@ public record WorldPart(String id, ResourceLocation dimension, String name, Reso
             });
             all.put(id, new WorldPart(id, ResourceLocation.withDefaultNamespace(row.get("dimension").getAsString()),
                     row.get("name").getAsString(), ResourceLocation.fromNamespaceAndPath("arsenalgraft", row.get("template").getAsString()),
-                    Map.copyOf(costs), Set.copyOf(blocks), Set.copyOf(entities), Set.copyOf(products), row.get("reward").getAsString()));
+                    Collections.unmodifiableMap(costs), Collections.unmodifiableSet(blocks),
+                    Collections.unmodifiableSet(entities), Collections.unmodifiableSet(products), row.get("reward").getAsString()));
         }
         return java.util.Collections.unmodifiableMap(all);
     }

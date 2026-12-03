@@ -4,9 +4,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.Containers;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
@@ -57,23 +61,47 @@ final class CoreDestruction {
         return true;
     }
 
-    static int restoreSoftReplaced(ServerLevel level, CoreRecord core) {
-        if (core.softReplaced.isEmpty()) return 0;
-        var phaseBlock = com.arsenalgraft.block.ArsenalBlocks.CORE_PHASE_BEDROCK.get();
-        int restored = 0;
-        var iterator = core.softReplaced.entrySet().iterator();
-        while (iterator.hasNext()) {
-            var entry = iterator.next();
-            BlockPos pos = BlockPos.of(entry.getKey());
-            if (!level.isLoaded(pos)) continue;
-            var current = level.getBlockState(pos);
-            if (current.is(phaseBlock) || current.isAir()) {
-                level.setBlock(pos, entry.getValue().toState(), net.minecraft.world.level.block.Block.UPDATE_CLIENTS);
-                restored++;
-            }
-            iterator.remove();
+    /**
+     * 核心构件落位前记下它即将压掉的东西:清场时原地保留的容器、清场后又出现的方块,连方块实体内容一起暂存,
+     * 拆核时归还;随后的抹除会先清空容器,不会同时掉落一份。
+     */
+    static void preserveBeforePlacement(ServerLevel level, BlockPos pos, CoreRecord core) {
+        LevelChunk chunk = level.getChunkAt(pos);
+        var current = chunk.getBlockState(pos);
+        if (current.isAir() || current.is(com.arsenalgraft.block.ArsenalBlocks.CORE_PHASE_BEDROCK.get())) return;
+        var blockEntity = chunk.getBlockEntity(pos);
+        if (blockEntity == null) {
+            core.softReplaced.putIfAbsent(pos.asLong(), SoftReplacedState.of(current));
+        } else {
+            core.softReplaced.put(pos.asLong(),
+                    SoftReplacedState.of(current).withContents(blockEntity.saveWithoutMetadata(level.registryAccess())));
         }
-        return restored;
+    }
+
+    /** 把一个软替换位置还原回去;流进来的液体、积雪这类可替换方块直接盖掉,别的方块占着时不覆盖,暂存的容器内容原地掉落还给玩家。 */
+    static void restore(ServerLevel level, BlockPos pos, SoftReplacedState saved) {
+        var current = level.getBlockState(pos);
+        var original = saved.toState();
+        if (!current.canBeReplaced() && !current.is(com.arsenalgraft.block.ArsenalBlocks.CORE_PHASE_BEDROCK.get())) {
+            spill(level, pos, original, saved);
+            return;
+        }
+        level.setBlock(pos, original, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        var blockEntity = level.getBlockEntity(pos);
+        if (saved.contents() != null && blockEntity != null) {
+            blockEntity.loadWithComponents(saved.contents(), level.registryAccess());
+            blockEntity.setChanged();
+            level.sendBlockUpdated(pos, original, original, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private static void spill(ServerLevel level, BlockPos pos, BlockState original, SoftReplacedState saved) {
+        if (saved.contents() == null || !(original.getBlock() instanceof EntityBlock holder)) return;
+        var detached = holder.newBlockEntity(pos, original);
+        if (detached == null) return;
+        detached.setLevel(level);
+        detached.loadWithComponents(saved.contents(), level.registryAccess());
+        if (detached instanceof Container container) Containers.dropContents(level, pos, container);
     }
 
     static AABB slice(ChunkPos chunk, AABB bounds) {

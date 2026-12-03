@@ -193,8 +193,7 @@ public final class ConquestSacrificeScreen extends ArsenalSubScreen {
                 ? "gui.arsenalgraft.sacrifice.proposal_valid"
                 : "gui.arsenalgraft.sacrifice.proposal_invalid";
         cy = text(g, Component.translatable(propKey,
-                proposal.getUUID("Id").toString().substring(0, 8),
-                proposal.getUUID("Beneficiary").toString().substring(0, 8)), x, cy, w, ArsenalScreenStyle.ACCENT);
+                proposal.getUUID("Id").toString().substring(0, 8), beneficiaryName(proposal)), x, cy, w, ArsenalScreenStyle.ACCENT);
         for (Tag tag : proposal.getList("Owners", Tag.TAG_COMPOUND)) {
             CompoundTag person = (CompoundTag) tag;
             cy = text(g, Component.translatable(person.getBoolean("Approved")
@@ -217,6 +216,15 @@ public final class ConquestSacrificeScreen extends ArsenalSubScreen {
                     x, cy, w, ArsenalScreenStyle.TEXT_DIM);
         }
         return cy;
+    }
+
+    /** 受益人本身也是产权人时用其名字;否则只有编号可用。 */
+    private static Component beneficiaryName(CompoundTag proposal) {
+        UUID beneficiary = proposal.getUUID("Beneficiary");
+        return proposal.getList("Owners", Tag.TAG_COMPOUND).stream().map(CompoundTag.class::cast)
+                .filter(person -> person.getUUID("Owner").equals(beneficiary))
+                .findFirst().map(person -> com.arsenalgraft.api.LocalText.decode(person.getString("Name")))
+                .orElseGet(() -> Component.literal(beneficiary.toString().substring(0, 8)));
     }
 
     private int text(GuiGraphics g, Component text, int x, int y, int w, int color) {
