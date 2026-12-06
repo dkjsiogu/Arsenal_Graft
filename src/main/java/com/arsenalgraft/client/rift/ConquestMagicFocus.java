@@ -2,41 +2,45 @@ package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 
-/** 把原中央容器与上方冠冕连成一条抽取轴，远处也能读到仪式焦点。 */
+/** 魔法核心单一贯天圣轴光柱与高悬天顶紫白八面造物主晶（克制留白，去除冗余螺旋杂带）。 */
 final class ConquestMagicFocus {
+    private static final float APEX_Y = 16.40F;
+
     private ConquestMagicFocus() {}
 
     static void render(PoseStack pose, MultiBufferSource buffers, Vec3 camera, float time, RiftRitualVisualState state) {
-        var consumer = buffers.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW);
-        var matrix = pose.last().pose();
-        float activity = .65f + state.extractionRate() * .35f;
-        float pulse = .85f + .15f * (float) Math.sin(time * .07f);
-        EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, camera, 0, 3.70f, 0, 0, 8.72f, 0,
-                .62f, 113, 115, 248, (int) (42 * activity * pulse));
-        EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, camera, 0, 3.70f, 0, 0, 8.72f, 0,
-                .23f, 173, 194, 255, (int) (175 * activity * pulse));
-        EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, camera, 0, 3.70f, 0, 0, 8.72f, 0,
-                .095f, 238, 241, 255, (int) (230 * activity));
-        // 焦点落在原冠冕的顶环内，最高处沿用原光效的 9.22 格边界。
-        for (int i = 0; i < 4; i++) {
-            float angle = time * .012f + i * (float) Math.PI / 2;
-            float x = (float) Math.cos(angle) * .48f, z = (float) Math.sin(angle) * .48f;
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, camera, x, 8.72f, z, 0, 9.22f, 0,
-                    .065f, 208, 231, 255, (int) (195 * activity * pulse));
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, camera, x, 8.72f, z, 0, 8.22f, 0,
-                    .045f, 161, 185, 255, (int) (150 * activity));
-        }
-        for (int i = 0; i < 5; i++) {
-            float progress = (time * .007f + i / 5f) % 1;
-            float y = 3.85f + progress * 4.55f;
-            float radius = .25f - progress * .15f;
-            float angle = time * .025f + i * 1.2566371f;
-            float x = (float) Math.cos(angle) * radius, z = (float) Math.sin(angle) * radius;
-            EnergyVfxPrimitives.cameraFacingBeam(matrix, consumer, camera, x, y, z, x, y + .11f, z,
-                    .035f, 179, 201, 255, (int) (145 * activity));
-        }
+        float activity = 0.72F + state.extractionRate() * 0.28F;
+        float pulse = 0.88F + 0.12F * (float) Math.sin(time * 0.062F);
+        float hover = (float) Math.sin(time * 0.026F) * 0.10F;
+        Matrix4f m = pose.last().pose();
+
+        // 1. 冠顶孤悬旋转紫白多面晶钻（静静镇守在远距天冠星环之上）
+        VertexConsumer solidVc = buffers.getBuffer(
+                RiftVfxRenderTypes.emissiveSolid(CoreVfxMesh.TEX_MAGIC_FACET, true));
+        CoreVfxMesh.crystalOctahedron(m, solidVc, 0.0F, APEX_Y + hover, 0.0F,
+                0.54F, 1.02F, 0.76F, 0.54F, time * 0.018F, 214, 182, 255, 255);
+        CoreVfxMesh.crystalOctahedron(m, solidVc, 0.0F, APEX_Y + hover, 0.0F,
+                0.32F, 0.64F, 0.48F, 0.32F, -time * 0.030F, 248, 252, 255, 255);
+
+        // 2. 冠顶克制星芒
+        VertexConsumer flareVc = buffers.getBuffer(
+                RiftVfxRenderTypes.emissiveAdditive("magic_apex_flare", CoreVfxMesh.TEX_MAGIC_FLARE));
+        CoreVfxMesh.billboard(m, flareVc, camera, 0.0F, APEX_Y + hover, 0.0F,
+                1.28F + pulse * 0.16F, 1.28F + pulse * 0.16F, time * 0.012F,
+                210, 234, 255, (int) (178 * activity * pulse));
+
+        // 3. 唯一一条肃穆纤细的贯天圣轴（连结中央造物星核、高悬天冠与天顶主晶，零蛛网干扰）
+        VertexConsumer consumer = buffers.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW);
+        EnergyVfxPrimitives.cameraFacingBeam(m, consumer, camera, 0, 3.75F, 0, 0, APEX_Y + hover, 0,
+                0.28F, 134, 152, 255, (int) (42 * activity * pulse));
+        EnergyVfxPrimitives.cameraFacingBeam(m, consumer, camera, 0, 3.75F, 0, 0, APEX_Y + hover, 0,
+                0.095F, 186, 222, 255, (int) (158 * activity * pulse));
+        EnergyVfxPrimitives.cameraFacingBeam(m, consumer, camera, 0, 3.75F, 0, 0, APEX_Y + hover, 0,
+                0.042F, 246, 250, 255, (int) (215 * activity));
     }
 }

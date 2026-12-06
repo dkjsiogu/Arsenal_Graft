@@ -46,8 +46,32 @@ final class RiftCuboidRenderer {
         return new RiftCuboidRenderer(poseStack, buffer, texture, packedLight);
     }
 
+    int packedLight() {
+        return packedLight;
+    }
+
     static RenderType renderTypeFor(ResourceLocation texture, int color, boolean noCull) {
+        return renderTypeFor(texture, color, noCull, false, false);
+    }
+
+    static RenderType renderTypeFor(ResourceLocation texture, int color, boolean noCull, boolean emissive) {
+        return renderTypeFor(texture, color, noCull, emissive, RiftCoreShaders.isPbrReady());
+    }
+
+    private static RenderType renderTypeFor(ResourceLocation texture, int color, boolean noCull,
+                                            boolean emissive, boolean allowPbr) {
         boolean translucent = ((color >>> 24) & 0xFF) < 0xFF;
+        if (emissive) {
+            if (translucent || isSoftAlphaRiftTexture(texture)) {
+                return RiftVfxRenderTypes.emissiveTranslucent(noCull ? "part_nc" : "part", texture);
+            }
+            return RiftVfxRenderTypes.emissiveSolid(texture, noCull);
+        }
+        if (allowPbr && isCorePbrTexture(texture)) {
+            return translucent
+                    ? RiftVfxRenderTypes.corePbrTranslucent(texture, noCull)
+                    : RiftVfxRenderTypes.corePbrSolid(texture, noCull);
+        }
         if (translucent) {
             return noCull ? RenderType.entityTranslucent(texture) : RenderType.entityTranslucentCull(texture);
         }
@@ -55,6 +79,15 @@ final class RiftCuboidRenderer {
             return noCull ? RenderType.entityCutoutNoCull(texture) : RenderType.entityCutout(texture);
         }
         return noCull ? RenderType.entityCutoutNoCull(texture) : RenderType.entitySolid(texture);
+    }
+
+    private static boolean isCorePbrTexture(ResourceLocation texture) {
+        if (!"arsenalgraft".equals(texture.getNamespace())) return false;
+        String path = texture.getPath();
+        return path.startsWith("textures/rift_core/conquest/")
+                || "textures/rift_core/vfx/bio_membrane_web.png".equals(path)
+                || "textures/rift_core/pylon_shoulder_surface.png".equals(path)
+                || "textures/rift_core/fractured_rune_panel.png".equals(path);
     }
 
     void boxAt(int color, float x, float y, float z, float sx, float sy, float sz) {
@@ -130,20 +163,20 @@ final class RiftCuboidRenderer {
 
     private void box(int light, int color, float sx, float sy, float sz, boolean noCull) {
         poseStack.pushPose();
-        renderCube(consumerFor(color, noCull), light, color, sx, sy, sz);
+        renderCube(consumerFor(light, color, noCull), light, color, sx, sy, sz);
         poseStack.popPose();
     }
 
     private void layeredBox(int light, int color, float sx, float sy, float sz, boolean noCull) {
         poseStack.pushPose();
-        VertexConsumer consumer = consumerFor(color, noCull);
+        VertexConsumer consumer = consumerFor(light, color, noCull);
         renderCube(consumer, light, color, sx, sy, sz);
         renderSurfaceStrata(consumer, light, shade(color, 0.48F), sx, sy, sz);
         poseStack.popPose();
     }
 
-    private VertexConsumer consumerFor(int color, boolean noCull) {
-        return buffer.getBuffer(renderTypeFor(texture, color, noCull));
+    private VertexConsumer consumerFor(int light, int color, boolean noCull) {
+        return buffer.getBuffer(renderTypeFor(texture, color, noCull, light == FULL_BRIGHT));
     }
 
     private void renderCube(VertexConsumer consumer, int light, int color, float sx, float sy, float sz) {
@@ -152,9 +185,11 @@ final class RiftCuboidRenderer {
             CuboidMeshEmitter.plate(poseStack.last(), consumer, light, vertexColor, sx, sy, sz, normalScratch);
             return;
         }
-        // 符文是一整块语义面板，放大后仍只显示一份；实体表面纹理继续平铺。
+        // 符文是一整块语义面板，放大后仍只显示一份；巨构 32x32 像素表皮按 0.50F（严格 16 像素/格，与原版方块同像素密度）平铺，彻底融入 MC！
+        boolean overlay = isRiftOverlayTexture(texture);
+        float tileScale = isConquestSurfaceTexture(texture) ? 0.50F : 1.0F;
         CuboidMeshEmitter.cube(poseStack.last(), consumer, light, vertexColor,
-                sx, sy, sz, normalScratch, isRiftOverlayTexture(texture));
+                sx, sy, sz, normalScratch, overlay, tileScale);
     }
 
     private int vertexColor(int color) {
@@ -162,6 +197,22 @@ final class RiftCuboidRenderer {
             return color;
         }
         return (color & 0xFF000000) | 0x00FFFFFF;
+    }
+
+    private static boolean isConquestSurfaceTexture(ResourceLocation texture) {
+        return "arsenalgraft".equals(texture.getNamespace())
+                && texture.getPath().startsWith("textures/rift_core/conquest/");
+    }
+
+    private static boolean isSoftAlphaRiftTexture(ResourceLocation texture) {
+        if (!"arsenalgraft".equals(texture.getNamespace())) {
+            return false;
+        }
+        String path = texture.getPath();
+        return "textures/rift_core/floating_page_runes.png".equals(path)
+                || "textures/rift_core/glowing_facet.png".equals(path)
+                || "textures/rift_core/dynamic_state_layer.png".equals(path)
+                || path.startsWith("textures/rift_core/vfx/");
     }
 
     private static boolean isRiftOverlayTexture(ResourceLocation texture) {

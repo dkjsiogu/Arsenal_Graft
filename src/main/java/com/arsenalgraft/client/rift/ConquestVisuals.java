@@ -90,9 +90,12 @@ public final class ConquestVisuals {
             CompoundTag core = (CompoundTag) entry;
             if (core.getInt("PlacedCount") == 0) continue;
             CoreLayout layout = CoreRecord.loadLayout(core.getCompound("Layout"));
-            if (layout.center().distSqr(mc.player.blockPosition()) > 256 * 256) continue;
+            if (layout.center().distSqr(mc.player.blockPosition()) > 512 * 512) continue;
             boolean ownBattle = selected.hasUUID("Id") && selected.getUUID("Id").equals(core.getUUID("Id"));
-            if (event.getFrustum().isVisible(layout.bounds())) {
+            // 巨构本体与魔法远距天幕大法阵可远超地面工地范围，大幅扩宽视锥包围盒防止抬头或斜视时被误裁剪
+            double inflateXZ = Math.max(layout.bodyWidth() * 1.70, 128.0);
+            double inflateY = Math.max(layout.height() * 1.05, 96.0);
+            if (event.getFrustum().isVisible(layout.bounds().inflate(inflateXZ, inflateY, inflateXZ))) {
                 ConquestCoreRenderer.render(mc, pose, camera, core, layout, ownBattle ? battle : new CompoundTag(), time);
             }
             flow(pose.last().pose(), buffers.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW), camera, layout, time);

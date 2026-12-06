@@ -93,6 +93,7 @@ def VALIDATION_SCENARIOS = [
         r7Shot                       : [contract: true, window: true],
         internalOrganShot            : [contract: true, window: true],
         drillSpineShot               : [contract: true, window: true],
+        coreStudioShot               : [contract: true, window: true],
         modelSoakShot                : [contract: true, window: false],
         // 纯视觉预览：只跑三视角截图给人看，src/validation 里没有任何结果写入器，
         // 因此**不能**标 contract（标了则 runClient 必然要求 run/validation/<名>.json ⇒ BUILD FAILED）。

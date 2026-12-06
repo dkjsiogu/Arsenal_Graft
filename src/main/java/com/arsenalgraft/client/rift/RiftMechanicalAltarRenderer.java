@@ -63,6 +63,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             return;
         }
         var side = visual.route().visualSide();
+        configureAltarPbrLighting(poseStack, side, time, extraction);
         boolean magicModularCore = side == com.arsenalgraft.rift.RiftRitualRoute.VisualSide.MAGIC;
         if (magicModularCore) {
             RiftCorePartLibrary.renderMagicModularCore(poseStack, buffer, packedLight, localCameraPos);
@@ -78,13 +79,11 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                         visual.vesselFill(), visual.phase(), danger, localCameraPos);
                 RiftMagicCorePrimitiveRenderer.renderCreationStar(poseStack, buffer);
             }
-            case FLESH -> {
-                renderBioCoreDynamics(poseStack, cube, time, extraction, visual.phase(), danger,
-                        visual.route().id().equals("heterograft"));
-                renderBioAltar(poseStack, cube, time, extraction, visual.phase(), danger,
-                        visual.route().id().equals("heterograft"));
-            }
+            case FLESH -> RiftFleshCoreEffects.render(poseStack, buffer, localCameraPos, time,
+                    extraction, visual.phase(), danger,
+                    visual.route().id().equals("heterograft"), packedLight);
         }
+        RiftVfxRenderTypes.flushPbr(buffer);
 
         long ledgerStock = com.arsenalgraft.client.renderer.LedgerCrystalClusterRenderer.totalLedgerStock(
                 ClientConquestState.snapshot());
@@ -97,6 +96,40 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         }
 
         poseStack.popPose();
+    }
+
+    private static void configureAltarPbrLighting(PoseStack pose,
+                                                  com.arsenalgraft.rift.RiftRitualRoute.VisualSide side,
+                                                  float time, float extraction) {
+        Matrix4f m = pose.last().pose();
+        switch (side) {
+            case MECHANICAL -> {
+                float flicker = 0.90F + 0.10F * (float) Math.sin(time * 0.24F);
+                RiftCoreShaders.configureCoreLighting(RiftCoreShaders.MaterialProfile.MECHANICAL,
+                        m.transformPosition(new org.joml.Vector3f(0.0F, 4.10F, 0.0F)), 6.0F,
+                        1.95F * flicker, 0.68F * flicker, 0.14F * flicker,
+                        m.transformPosition(new org.joml.Vector3f(0.0F, 0.85F, 0.0F)), 4.6F,
+                        1.55F * flicker, 0.50F * flicker, 0.11F * flicker);
+            }
+            case FLESH -> {
+                float speed = 0.032F + Math.min(1.0F, extraction) * 0.018F;
+                float b0 = 0.74F + 0.36F * RiftFleshCoreEffects.cardiacBeat(time * speed - 0.28F);
+                float b1 = 0.74F + 0.32F * RiftFleshCoreEffects.cardiacBeat(time * speed - 0.14F);
+                RiftCoreShaders.configureCoreLighting(RiftCoreShaders.MaterialProfile.FLESH,
+                        m.transformPosition(new org.joml.Vector3f(0.0F, 7.25F, 0.0F)), 6.2F,
+                        1.42F * b0, 0.36F * b0, 0.12F * b0,
+                        m.transformPosition(new org.joml.Vector3f(0.0F, 3.80F, 0.0F)), 5.0F,
+                        1.18F * b1, 0.26F * b1, 0.10F * b1);
+            }
+            case MAGIC -> {
+                float pulse = 0.92F + 0.12F * (float) Math.sin(time * 0.072F);
+                RiftCoreShaders.configureCoreLighting(RiftCoreShaders.MaterialProfile.MAGIC,
+                        m.transformPosition(new org.joml.Vector3f(0.0F, RiftMagicCorePrimitiveRenderer.STAR_Y, 0.0F)), 7.8F,
+                        0.66F * pulse, 0.88F * pulse, 1.95F * pulse,
+                        m.transformPosition(new org.joml.Vector3f(0.0F, 7.35F, 0.0F)), 8.8F,
+                        1.05F * pulse, 0.58F * pulse, 1.85F * pulse);
+            }
+        }
     }
 
     /** 把相机世界坐标转换到本 BER 的局部坐标系(端点所在空间);详见 render 内注释。 */

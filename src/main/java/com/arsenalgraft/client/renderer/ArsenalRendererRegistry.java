@@ -2,6 +2,7 @@ package com.arsenalgraft.client.renderer;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.block.ArsenalBlocks;
+import com.arsenalgraft.client.rift.RiftCoreShaders;
 import com.arsenalgraft.client.rift.RiftMechanicalAltarRenderer;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import com.arsenalgraft.entity.BodyHostEntitySpec;
@@ -10,6 +11,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 
 /**
  * 客户端渲染器注册
@@ -17,6 +19,11 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 @SuppressWarnings("removal")
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public class ArsenalRendererRegistry {
+    @SubscribeEvent
+    public static void onRegisterShaders(RegisterShadersEvent event) {
+        RiftCoreShaders.onRegisterShaders(event);
+    }
+
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ArsenalEntityTypes.GUIDED_MISSILE.get(), GuidedMissileRenderer::new);
