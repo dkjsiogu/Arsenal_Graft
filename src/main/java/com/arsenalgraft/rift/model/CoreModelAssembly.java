@@ -16,7 +16,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /** 原模型和连接结构等比成长，表面精细件保持玩家尺度。 */
 public final class CoreModelAssembly {
     public static final int REVISION = 2;
-    public static final float PASSAGE_HEIGHT = 8;
+    public static final float PASSAGE_HEIGHT = 12;
     private static final Map<Key, CoreModelAssembly> CACHE = new ConcurrentHashMap<>();
 
     private final float scale;
@@ -79,39 +79,57 @@ public final class CoreModelAssembly {
                     if (!foot.group().equals("world anchor pressure feet") || foot.fullBright()
                             || CoreModelGeometry.bounds(List.of(foot)).minY > PASSAGE_HEIGHT + scale * 0.4
                             || Math.abs(foot.x()) < 4.5 || Math.abs(foot.z()) < 4.5) continue;
-                    float width = Math.max(0.8f, Math.min(2.8f, foot.sx() * 0.55f));
-                    float depth = Math.max(0.8f, Math.min(2.8f, foot.sz() * 0.55f));
+                    float width = Math.max(2.0f, Math.min(3.6f, foot.sx() * 0.42f));
+                    float depth = Math.max(2.0f, Math.min(3.6f, foot.sz() * 0.42f));
+                    float innerLimitX = layout.width() / 2f - 12 - (width + 1.0f) / 2;
+                    float innerLimitZ = layout.width() / 2f - 12 - (depth + 1.0f) / 2;
+                    if (Math.abs(foot.x()) > innerLimitX || Math.abs(foot.z()) > innerLimitZ) {
+                        float endX = Math.copySign(Math.min(Math.abs(foot.x()), innerLimitX), foot.x());
+                        float endZ = Math.copySign(Math.min(Math.abs(foot.z()), innerLimitZ), foot.z());
+                        float elbowY = PASSAGE_HEIGHT + Math.max(width, depth);
+                        out.add(beam("pressure foot extension", "iron_dark", endX, 1.35f, endZ,
+                                endX, elbowY, endZ, Math.min(width, depth)));
+                        out.add(beam("pressure foot brace", "steel", endX, elbowY, endZ,
+                                foot.x(), foot.y(), foot.z(), Math.min(width, depth)));
+                        out.add(part("pressure foot sole", "steel", false, false,
+                                endX, 1.35f, endZ, width + 1.0f, 0.7f, depth + 1.0f));
+                        for (float y : new float[]{3.2f, 6.6f, 10.0f}) {
+                            out.add(part("pressure foot collar", "brass", false, false,
+                                    endX, y, endZ, width + 0.35f, 0.36f, depth + 0.35f));
+                        }
+                        continue;
+                    }
                     float top = foot.y();
                     out.add(part("pressure foot extension", "iron_dark", false, false,
                             foot.x(), (top + 1) / 2, foot.z(), width, top - 1, depth));
                     out.add(part("pressure foot sole", "steel", false, false,
-                            foot.x(), 1.25f, foot.z(), width + 1, 0.5f, depth + 1));
-                    for (float y = 2; y < top; y += 2) {
+                            foot.x(), 1.35f, foot.z(), width + 1.0f, 0.7f, depth + 1.0f));
+                    for (float y = 3; y < top; y += 3) {
                         out.add(part("pressure foot collar", "brass", false, false,
-                                foot.x(), y, foot.z(), width + 0.2f, 0.18f, depth + 0.2f));
+                                foot.x(), y, foot.z(), width + 0.35f, 0.32f, depth + 0.35f));
                     }
                 }
             }
             case FLESH -> {
                 for (int x : new int[]{-1, 1}) for (int z : new int[]{-1, 1}) {
-                    float width = 1.5f + layout.stage() * 0.28f;
-                    out.add(beam("root descent", "bio_vein", x * half * 0.80f, 1.2f, z * half * 0.70f,
-                            x * half * 0.53f, PASSAGE_HEIGHT + scale * 0.45f, z * half * 0.44f, width));
-                    out.add(beam("root branching", "bio_dark", x * half * 0.82f, 1.1f, z * half * 0.38f,
-                            x * half * 0.67f, 4.5f, z * half * 0.57f, width * 0.65f));
+                    float width = 2.6f + layout.stage() * 0.34f;
+                    out.add(beam("root descent", "bio_vein", x * half * 0.78f, 1.2f, z * half * 0.68f,
+                            x * half * 0.50f, PASSAGE_HEIGHT + scale * 0.45f, z * half * 0.42f, width));
+                    out.add(beam("root branching", "bio_dark", x * half * 0.80f, 1.15f, z * half * 0.38f,
+                            x * half * 0.63f, 5.2f, z * half * 0.54f, width * 0.72f));
                     out.add(part("root knuckle", "bone", false, false,
-                            x * half * 0.79f, 1.6f, z * half * 0.65f, width + 0.7f, 0.6f, width + 0.7f));
+                            x * half * 0.77f, 1.85f, z * half * 0.64f, width + 1.1f, 1.0f, width + 1.1f));
                 }
             }
             case MAGIC -> {
                 for (int x : new int[]{-1, 1}) for (int z : new int[]{-1, 1}) {
                     float px = x * half * 0.77f, pz = z * half * 0.77f;
                     out.add(part("ground rune socket", "arcane_dark", false, true,
-                            px, 1.25f, pz, 3, 0.5f, 3));
+                            px, 1.28f, pz, 4.2f, 0.55f, 4.2f));
                     out.add(part("ground rune inset", "magic_echo", true, true,
-                            px, 1.54f, pz, 2.6f, 0.06f, 2.6f));
+                            px, 1.60f, pz, 3.6f, 0.08f, 3.6f));
                     out.add(part("suspended rune tether", "magic_flow", true, true,
-                            px, 4.8f, pz, 0.1f, 6.5f, 0.1f));
+                            px, 6.2f, pz, 0.16f, 9.2f, 0.16f));
                 }
             }
         }
@@ -123,12 +141,12 @@ public final class CoreModelAssembly {
             if (!(foot.group().equals("world anchor pressure feet") || foot.group().equals("rear load bearing arms and pistons"))
                     || foot.sx() < scale * 1.6f || foot.sy() > scale * .60f
                     || foot.y() > PASSAGE_HEIGHT + scale * 1.4f) continue;
-            float width = Math.min(3.4f, 1.0f + layout.stage() * .38f);
-            float innerLimit = layout.width() / 2f - 12 - width / 2;
+            float width = Math.min(4.2f, 2.2f + layout.stage() * .32f);
+            float innerLimit = layout.width() / 2f - 12 - (width + 1.0f) / 2;
             float endX = Math.copySign(Math.min(Math.abs(foot.x()), innerLimit), foot.x());
             float lastZ = Float.NaN;
             for (int side : new int[]{-1, 1}) {
-                float endZ = Math.abs(foot.z()) < 8 + width ? side * (6 + width) : foot.z() + side * 2;
+                float endZ = Math.abs(foot.z()) < 8 + width ? side * (7 + width) : foot.z() + side * 2;
                 endZ = Math.copySign(Math.min(Math.abs(endZ), innerLimit), endZ);
                 if (endZ == lastZ) continue;
                 lastZ = endZ;
@@ -138,7 +156,11 @@ public final class CoreModelAssembly {
                 out.add(beam("split load shoulder", "steel", endX, elbowY, endZ,
                         foot.x(), foot.y() - foot.sy() * .25f, foot.z(), width));
                 out.add(part("split load sole", "steel", false, false,
-                        endX, 1.1f, endZ, width + .8f, .22f, width + .8f));
+                        endX, 1.35f, endZ, width + 1.0f, .70f, width + 1.0f));
+                for (float y : new float[]{3.4f, 6.8f, 10.2f}) {
+                    out.add(part("split load collar", "brass", false, false,
+                            endX, y, endZ, width + 0.35f, 0.36f, width + 0.35f));
+                }
             }
         }
     }

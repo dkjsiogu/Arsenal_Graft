@@ -22,17 +22,44 @@ final class CoreCurvedMesh {
     static void render(PoseStack pose, MultiBufferSource buffer, int light, RiftCorePartTemplate.Part part) {
         CoreModelShape shape = CoreModelShape.of(part.tags());
         var vertices = switch (shape) { case ELLIPSOID -> ORGAN; case MEMBRANE -> MEMBRANE; default -> TUBE; };
-        boolean luminous = part.hasTag("bioluminescent");
-        VertexConsumer consumer = buffer.getBuffer(luminous ? net.minecraft.client.renderer.RenderType.eyes(part.texture())
-                : RiftCuboidRenderer.renderTypeFor(part.texture(), part.color(), false));
+        boolean bioOrb = part.hasTag("bioluminescent");
+        boolean secondaryOrb = part.hasTag("secondary_glow");
+        // 外层孢子囊（secondary_glow）走真实受光 entitySolid + 温和内发光底噪，保留真实立体明暗体积，彻底消除荧光塑料球感；
+        // 仅主液窗（fullBright && !secondary_glow）走无光自发光并克制明度。
+        boolean unlitEmissive = part.fullBright() && !secondaryOrb;
+        boolean translucent = ((part.color() >>> 24) & 0xFF) < 0xFF;
+        boolean noCull = shape == CoreModelShape.MEMBRANE || part.hasTag("no_cull");
+        var renderType = unlitEmissive
+                ? (translucent
+                        ? RiftVfxRenderTypes.emissiveTranslucent("curved", part.texture())
+                        : RiftVfxRenderTypes.emissiveSolid(part.texture(), noCull))
+                : RiftCuboidRenderer.renderTypeFor(part.texture(), part.color(), noCull, false);
+        VertexConsumer consumer = buffer.getBuffer(renderType);
         int color = part.color();
-        if (luminous) {
+        int finalLight = light;
+        float pulseScale = 1.0F;
+        if (bioOrb || unlitEmissive) {
             var level = net.minecraft.client.Minecraft.getInstance().level;
             double time = level == null ? 0 : level.getGameTime();
-            double beat = .80 + .20 * Math.sin(time * .105 - part.y() * .07);
-            if (part.hasTag("secondary_glow")) beat *= .55;
-            color = (color & 0xFF000000) | (int) (((color >> 16) & 255) * beat) << 16
-                    | (int) (((color >> 8) & 255) * beat) << 8 | (int) ((color & 255) * beat);
+            double phase = (time * 0.036 - part.y() * 0.030) % 1.0;
+            if (phase < 0.0) phase += 1.0;
+            double lub = Math.exp(-Math.pow((phase - 0.16) / 0.065, 2.0));
+            double dub = Math.exp(-Math.pow((phase - 0.34) / 0.085, 2.0)) * 0.62;
+            double wave = Math.min(1.0, lub + dub);
+            // 克制的深层血珀搏动范围：外层囊体吃真实 3D 立体明暗（午夜透出 12 级暖红次表面光），主液窗 0.74..0.98 清晰心跳
+            double beat = secondaryOrb ? (0.80 + 0.20 * wave) : (0.74 + 0.24 * wave);
+            pulseScale = shape == CoreModelShape.ELLIPSOID ? (float) (0.97 + 0.055 * wave) : 1.0F;
+            color = (color & 0xFF000000)
+                    | Math.min(255, (int) (((color >> 16) & 255) * beat)) << 16
+                    | Math.min(255, (int) (((color >> 8) & 255) * beat)) << 8
+                    | Math.min(255, (int) ((color & 255) * beat));
+            if (unlitEmissive) {
+                finalLight = RiftCuboidRenderer.FULL_BRIGHT;
+            } else if (secondaryOrb) {
+                int blockL = Math.max(12, net.minecraft.client.renderer.LightTexture.block(light));
+                int skyL = net.minecraft.client.renderer.LightTexture.sky(light);
+                finalLight = net.minecraft.client.renderer.LightTexture.pack(blockL, skyL);
+            }
         }
         pose.pushPose();
         pose.translate(part.x(), part.y(), part.z());
@@ -41,15 +68,18 @@ final class CoreCurvedMesh {
         pose.mulPose(Axis.ZP.rotationDegrees(part.roll()));
         var transform = pose.last();
         Vector3f normal = new Vector3f();
-        float uScale = shape == CoreModelShape.MEMBRANE ? part.sx() / 4 : (float) (Math.PI * (part.sx() + part.sz()) / 8);
-        float vScale = part.sy() / 4;
+        float uScale = shape == CoreModelShape.MEMBRANE ? 1.0F : (float) (Math.PI * (part.sx() + part.sz()) / 9);
+        float vScale = shape == CoreModelShape.MEMBRANE ? 1.0F : part.sy() / 4.5F;
+        float sx = part.sx() * pulseScale;
+        float sy = part.sy() * pulseScale;
+        float sz = part.sz() * pulseScale;
         for (Vertex vertex : vertices) {
-            normal.set(vertex.nx / part.sx(), vertex.ny / part.sy(), vertex.nz / part.sz());
+            normal.set(vertex.nx / sx, vertex.ny / sy, vertex.nz / sz);
             transform.normal().transform(normal).normalize();
-            consumer.addVertex(transform.pose(), vertex.x * part.sx() / 2,
-                            vertex.y * part.sy() / 2, vertex.z * part.sz() / 2)
+            consumer.addVertex(transform.pose(), vertex.x * sx / 2,
+                            vertex.y * sy / 2, vertex.z * sz / 2)
                     .setColor(color).setUv(vertex.u * uScale, vertex.v * vScale)
-                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(finalLight)
                     .setNormal(normal.x, normal.y, normal.z);
         }
         pose.popPose();

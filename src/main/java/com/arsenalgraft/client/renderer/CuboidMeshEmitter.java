@@ -18,6 +18,12 @@ public final class CuboidMeshEmitter {
 
     public static void cube(PoseStack.Pose pose, VertexConsumer consumer, int light, int color,
                             float sx, float sy, float sz, Vector3f normalScratch, boolean normalizedUv) {
+        cube(pose, consumer, light, color, sx, sy, sz, normalScratch, normalizedUv, 1.0F);
+    }
+
+    public static void cube(PoseStack.Pose pose, VertexConsumer consumer, int light, int color,
+                            float sx, float sy, float sz, Vector3f normalScratch,
+                            boolean normalizedUv, float tileScale) {
         float r = ((color >> 16) & 0xFF) / 255.0F;
         float g = ((color >> 8) & 0xFF) / 255.0F;
         float b = (color & 0xFF) / 255.0F;
@@ -25,9 +31,9 @@ public final class CuboidMeshEmitter {
         float hx = sx * 0.5F;
         float hy = sy * 0.5F;
         float hz = sz * 0.5F;
-        float uX = normalizedUv ? 1.0F : sx;
-        float uY = normalizedUv ? 1.0F : sy;
-        float uZ = normalizedUv ? 1.0F : sz;
+        float uX = normalizedUv ? 1.0F : sx * tileScale;
+        float uY = normalizedUv ? 1.0F : sy * tileScale;
+        float uZ = normalizedUv ? 1.0F : sz * tileScale;
 
         addQuad(pose, consumer, normalScratch, light, r, g, b, a,
                 -hx, hy, hz, hx, hy, hz, hx, hy, -hz, -hx, hy, -hz,

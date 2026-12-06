@@ -143,15 +143,30 @@ final class RiftCorePartTemplate {
         }
 
         void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+            // 先绘制不透明实心体，再绘制无光自发光体，最后绘制半透明片元，避免半透明遮挡实心体与状态切换抖动。
+            renderPass(poseStack, buffer, packedLight, 0);
+            renderPass(poseStack, buffer, packedLight, 1);
+            renderPass(poseStack, buffer, packedLight, 2);
+        }
+
+        private void renderPass(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int pass) {
             for (Part part : parts) {
-                RiftCuboidRenderer boxes = RiftCuboidRenderer.textured(
-                        poseStack, buffer, packedLight, part.texture());
+                if (((part.color() >>> 24) & 0xFF) == 0) continue;
+                boolean translucent = ((part.color() >>> 24) & 0xFF) < 0xFF
+                        || part.hasTag("membrane")
+                        || part.texture().getPath().endsWith("floating_page_runes.png")
+                        || part.texture().getPath().endsWith("glowing_facet.png");
+                int bucket = translucent ? 2 : (part.fullBright() ? 1 : 0);
+                if (bucket != pass) continue;
                 int light = part.fullBright() ? RiftCuboidRenderer.FULL_BRIGHT : packedLight;
                 if (com.arsenalgraft.rift.model.CoreModelShape.of(part.tags()) != com.arsenalgraft.rift.model.CoreModelShape.BOX) {
                     CoreCurvedMesh.render(poseStack, buffer, light, part);
                     continue;
                 }
-                boolean noCull = part.hasTag("no_cull") || part.hasTag("double_sided");
+                RiftCuboidRenderer boxes = RiftCuboidRenderer.textured(
+                        poseStack, buffer, packedLight, part.texture());
+                boolean noCull = part.hasTag("no_cull") || part.hasTag("double_sided")
+                        || part.texture().getPath().endsWith("floating_page_runes.png");
                 if (part.hasTag("layered_solid")) {
                     if (noCull) {
                         boxes.layeredNoCullBoxAtRotated(light, part.color(), part.x(), part.y(), part.z(),

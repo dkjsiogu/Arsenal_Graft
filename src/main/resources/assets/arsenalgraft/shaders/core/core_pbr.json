@@ -1,0 +1,26 @@
+{
+  "vertex": "arsenalgraft:core_pbr",
+  "fragment": "arsenalgraft:core_pbr",
+  "samplers": [
+    { "name": "Sampler0" },
+    { "name": "Sampler1" },
+    { "name": "Sampler2" }
+  ],
+  "uniforms": [
+    { "name": "ModelViewMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+    { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+    { "name": "ColorModulator", "type": "float", "count": 4, "values": [ 1.0, 1.0, 1.0, 1.0 ] },
+    { "name": "Light0_Direction", "type": "float", "count": 3, "values": [ 0.2, 1.0, -0.7 ] },
+    { "name": "Light1_Direction", "type": "float", "count": 3, "values": [ -0.2, 1.0, 0.7 ] },
+    { "name": "FogStart", "type": "float", "count": 1, "values": [ 0.0 ] },
+    { "name": "FogEnd", "type": "float", "count": 1, "values": [ 1000.0 ] },
+    { "name": "FogColor", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
+    { "name": "FogShape", "type": "int", "count": 1, "values": [ 0 ] },
+    { "name": "CoreMaterial", "type": "float", "count": 4, "values": [ 0.5, 36.0, 0.36, 2.0 ] },
+    { "name": "CoreExtra", "type": "float", "count": 4, "values": [ 0.0, 0.35, 0.35, 0.0 ] },
+    { "name": "CoreLight0Pos", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 8.0 ] },
+    { "name": "CoreLight0Col", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] },
+    { "name": "CoreLight1Pos", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 8.0 ] },
+    { "name": "CoreLight1Col", "type": "float", "count": 4, "values": [ 0.0, 0.0, 0.0, 0.0 ] }
+  ]
+}

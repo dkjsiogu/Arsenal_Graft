@@ -4,7 +4,12 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 能量类特效的 RenderType 集合。原本是裂隙专属(包私有),现在魔力护盾渲染层也在用,
@@ -135,6 +140,120 @@ public final class RiftVfxRenderTypes extends RenderType {
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
                     .createCompositeState(false));
+
+    private static final Map<String, RenderType> EMISSIVE_CACHE = new ConcurrentHashMap<>();
+    private static final Map<String, RenderType> PBR_CACHE = new ConcurrentHashMap<>();
+    private static final RenderStateShard.TexturingStateShard PBR_UNIFORM_STATE =
+            new RenderStateShard.TexturingStateShard(
+                    "arsenalgraft_core_pbr_uniforms", RiftCoreShaders::applyPbrUniforms, () -> {});
+
+    public static RenderType corePbrSolid(ResourceLocation texture, boolean noCull) {
+        String key = (noCull ? "pbr_solid_nc|" : "pbr_solid|") + texture;
+        return PBR_CACHE.computeIfAbsent(key, ignored -> create(
+                noCull ? "arsenalgraft_core_pbr_solid_nc" : "arsenalgraft_core_pbr_solid",
+                DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS,
+                4096,
+                false,
+                false,
+                CompositeState.builder()
+                        .setShaderState(new RenderStateShard.ShaderStateShard(RiftCoreShaders.pbr()))
+                        .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
+                        .setTexturingState(PBR_UNIFORM_STATE)
+                        .setTransparencyState(NO_TRANSPARENCY)
+                        .setLightmapState(LIGHTMAP)
+                        .setOverlayState(OVERLAY)
+                        .setCullState(noCull ? NO_CULL : CULL)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setWriteMaskState(COLOR_DEPTH_WRITE)
+                        .createCompositeState(false)));
+    }
+
+    public static RenderType corePbrTranslucent(ResourceLocation texture, boolean noCull) {
+        String key = (noCull ? "pbr_trans_nc|" : "pbr_trans|") + texture;
+        return PBR_CACHE.computeIfAbsent(key, ignored -> create(
+                noCull ? "arsenalgraft_core_pbr_trans_nc" : "arsenalgraft_core_pbr_trans",
+                DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS,
+                2048,
+                false,
+                true,
+                CompositeState.builder()
+                        .setShaderState(new RenderStateShard.ShaderStateShard(RiftCoreShaders.pbr()))
+                        .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
+                        .setTexturingState(PBR_UNIFORM_STATE)
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setLightmapState(LIGHTMAP)
+                        .setOverlayState(OVERLAY)
+                        .setCullState(noCull ? NO_CULL : CULL)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setWriteMaskState(COLOR_DEPTH_WRITE)
+                        .createCompositeState(false)));
+    }
+
+    public static void flushPbr(net.minecraft.client.renderer.MultiBufferSource buffer) {
+        if (!(buffer instanceof net.minecraft.client.renderer.MultiBufferSource.BufferSource bs)) return;
+        for (RenderType rt : PBR_CACHE.values()) {
+            bs.endBatch(rt);
+        }
+    }
+
+    public static RenderType emissiveSolid(ResourceLocation texture, boolean noCull) {
+        String key = (noCull ? "solid_nc|" : "solid|") + texture;
+        return EMISSIVE_CACHE.computeIfAbsent(key, ignored -> create(
+                noCull ? "arsenalgraft_core_emissive_solid_nc" : "arsenalgraft_core_emissive_solid",
+                DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS,
+                4096,
+                false,
+                false,
+                CompositeState.builder()
+                        .setShaderState(new RenderStateShard.ShaderStateShard(RiftCoreShaders.emissive()))
+                        .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
+                        .setTransparencyState(NO_TRANSPARENCY)
+                        .setCullState(noCull ? NO_CULL : CULL)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setWriteMaskState(COLOR_DEPTH_WRITE)
+                        .createCompositeState(false)));
+    }
+
+    public static RenderType emissiveTranslucent(String layerTag, ResourceLocation texture) {
+        String key = "trans|" + layerTag + "|" + texture;
+        return EMISSIVE_CACHE.computeIfAbsent(key, ignored -> create(
+                "arsenalgraft_core_emissive_trans_" + layerTag,
+                DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS,
+                2048,
+                false,
+                false,
+                CompositeState.builder()
+                        .setShaderState(new RenderStateShard.ShaderStateShard(RiftCoreShaders.emissive()))
+                        .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false)));
+    }
+
+    public static RenderType emissiveAdditive(String layerTag, ResourceLocation texture) {
+        String key = "add|" + layerTag + "|" + texture;
+        return EMISSIVE_CACHE.computeIfAbsent(key, ignored -> create(
+                "arsenalgraft_core_emissive_add_" + layerTag,
+                DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS,
+                2048,
+                false,
+                false,
+                CompositeState.builder()
+                        .setShaderState(new RenderStateShard.ShaderStateShard(RiftCoreShaders.emissive()))
+                        .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
+                        .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setDepthTestState(LEQUAL_DEPTH_TEST)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false)));
+    }
 
     private RiftVfxRenderTypes(String name, VertexFormat format, VertexFormat.Mode mode, int bufferSize,
                                boolean affectsCrumbling, boolean sortOnUpload,
