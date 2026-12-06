@@ -1,7 +1,7 @@
-# 由 mc-build-service 接入：把最吃内存的无头实机验收（Xvfb + Mesa 软件 GL）卸载到云端 Runner，
+# 由 dev-build-hub 接入：把最吃内存的无头实机验收（Xvfb + Mesa 软件 GL）卸载到云端 Runner，
 # 自动复用 R2 预热包（warmpack-604055c0ffd4.tar.zst）与原版资产包（assets-mc1.21.1.tar.zst），
 # 截图与校验 JSON 作为 Artifact 回传，本机占 0 MB 内存。
-name: headless-verify (mc-build-hub)
+name: headless-verify (dev-build-hub)
 
 on:
   workflow_dispatch:
@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   headless:
-    uses: dkjsiogu/mc-build-service/.github/workflows/reusable-headless.yml@v1
+    uses: dkjsiogu/dev-build-hub/.github/workflows/reusable-headless.yml@v1
     with:
       scenarios: ${{ inputs.scenarios }}
       scenario-prop-prefix: 'arsenalgraft'
