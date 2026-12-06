@@ -1,0 +1,38 @@
+# 由 mc-build-service 接入：把最吃内存的无头实机验收（Xvfb + Mesa 软件 GL）卸载到云端 Runner，
+# 自动复用 R2 预热包（warmpack-604055c0ffd4.tar.zst）与原版资产包（assets-mc1.21.1.tar.zst），
+# 截图与校验 JSON 作为 Artifact 回传，本机占 0 MB 内存。
+name: headless-verify (mc-build-hub)
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenarios:
+        description: 无头场景名（空格或逗号分隔，如 coreStudioShot 或 terminalShot conquestShot）
+        required: true
+        default: 'coreStudioShot'
+      props:
+        description: 额外 -D 属性（每行一条 key=value，如 arsenalgraft.coreStudioRoutes=magic）
+        required: false
+        default: ''
+      artifact_name:
+        description: 截图与报告 Artifact 名称
+        required: false
+        default: 'arsenal-headless-shots'
+
+concurrency:
+  group: hub-headless-${{ github.ref }}-${{ inputs.artifact_name || 'arsenal-headless-shots' }}
+  cancel-in-progress: true
+
+jobs:
+  headless:
+    uses: dkjsiogu/mc-build-service/.github/workflows/reusable-headless.yml@v1
+    with:
+      scenarios: ${{ inputs.scenarios }}
+      scenario-prop-prefix: 'arsenalgraft'
+      props: ${{ inputs.props }}
+      java-version: '21'
+      warmpack: 'auto'
+      assetspack: 'auto'
+      save-assetspack: 'auto'
+      artifact-name: ${{ inputs.artifact_name || 'arsenal-headless-shots' }}
+    secrets: inherit
