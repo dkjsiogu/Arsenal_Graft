@@ -8,7 +8,7 @@ on:
       - 'src/main/resources/data/arsenalgraft/arsenal_modifications/**'
       - 'src/main/resources/assets/arsenalgraft/textures/gui/modification/**'
       - 'src/main/resources/assets/arsenalgraft/lang/**'
-      - '.duel-platform/tools/build-mod-catalog.cjs'
+      - 'tools/build-mod-catalog.cjs'
   workflow_dispatch: {}
 
 permissions:
@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node .duel-platform/tools/build-mod-catalog.cjs
+          node tools/build-mod-catalog.cjs
           # GitHub Pages 需要站点根目录的 index.html;catalog 是自包含单文件,
           # 贴图/中文描述全部 base64/内联,直接复制即可。
           cp .web-catalog/mod-catalog.html .web-catalog/index.html

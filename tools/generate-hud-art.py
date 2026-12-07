@@ -600,7 +600,7 @@ def main():
     print(f"[hud-art] textures -> {OUT_DIR}")
     if "--sheet" in sys.argv:
         idx = sys.argv.index("--sheet")
-        path = sys.argv[idx + 1] if idx + 1 < len(sys.argv) else "docs/images/hud/hud-art-sheet.png"
+        path = sys.argv[idx + 1] if idx + 1 < len(sys.argv) else "output/hud-art-sheet.png"
         write_sheet(path)
 
 

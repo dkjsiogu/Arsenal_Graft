@@ -1,0 +1,892 @@
+{
+  "schema": 1,
+  "status": "design_only",
+  "first_clear_minutes": 20,
+  "baseline_commit": "180d4732f644a5447b924ed1a86c56fc434f6623",
+  "dimension_names": {
+    "overworld": "主世界",
+    "the_nether": "下界",
+    "the_end": "末地"
+  },
+  "dimension_difficulty": {
+    "overworld": 1,
+    "the_nether": 1.5,
+    "the_end": 2
+  },
+  "rates_per_minute": {
+    "bulk": [
+      512,
+      4096,
+      32768,
+      262144,
+      2097152,
+      16777216
+    ],
+    "common": [
+      32,
+      256,
+      2048,
+      16384,
+      131072,
+      1048576
+    ],
+    "organic": [
+      0,
+      128,
+      1024,
+      8192,
+      65536,
+      524288
+    ],
+    "uncommon": [
+      0,
+      32,
+      256,
+      2048,
+      16384,
+      131072
+    ],
+    "rare": [
+      0,
+      0,
+      16,
+      128,
+      1024,
+      8192
+    ],
+    "treasure": [
+      0,
+      0,
+      1,
+      8,
+      64,
+      512
+    ],
+    "singular": [
+      0,
+      0,
+      0,
+      0,
+      0.125,
+      1
+    ]
+  },
+  "class_names": {
+    "bulk": "地形与植被",
+    "common": "常用矿物",
+    "organic": "农牧与生物掉落",
+    "uncommon": "功能材料",
+    "rare": "稀有矿物",
+    "treasure": "遗迹与首领产物",
+    "singular": "世界特有物"
+  },
+  "resources": {
+    "oak_log": [
+      "overworld",
+      "bulk",
+      1,
+      "橡木原木"
+    ],
+    "cobblestone": [
+      "overworld",
+      "bulk",
+      1,
+      "圆石"
+    ],
+    "dirt": [
+      "overworld",
+      "bulk",
+      1,
+      "泥土"
+    ],
+    "sand": [
+      "overworld",
+      "bulk",
+      1,
+      "沙子"
+    ],
+    "iron_ingot": [
+      "overworld",
+      "common",
+      1,
+      "铁锭"
+    ],
+    "copper_ingot": [
+      "overworld",
+      "common",
+      1,
+      "铜锭"
+    ],
+    "coal": [
+      "overworld",
+      "common",
+      1,
+      "煤炭"
+    ],
+    "gold_ingot": [
+      "the_nether",
+      "common",
+      1,
+      "金锭"
+    ],
+    "quartz": [
+      "the_nether",
+      "common",
+      1,
+      "下界石英"
+    ],
+    "redstone": [
+      "overworld",
+      "uncommon",
+      2,
+      "红石粉"
+    ],
+    "lapis_lazuli": [
+      "overworld",
+      "uncommon",
+      2,
+      "青金石"
+    ],
+    "amethyst_shard": [
+      "overworld",
+      "uncommon",
+      2,
+      "紫水晶碎片"
+    ],
+    "ender_pearl": [
+      "overworld",
+      "uncommon",
+      2,
+      "末影珍珠"
+    ],
+    "bone": [
+      "overworld",
+      "organic",
+      2,
+      "骨头"
+    ],
+    "rotten_flesh": [
+      "overworld",
+      "organic",
+      2,
+      "腐肉"
+    ],
+    "leather": [
+      "overworld",
+      "organic",
+      2,
+      "皮革"
+    ],
+    "string": [
+      "overworld",
+      "organic",
+      2,
+      "线"
+    ],
+    "beef": [
+      "overworld",
+      "organic",
+      2,
+      "生牛肉"
+    ],
+    "feather": [
+      "overworld",
+      "organic",
+      2,
+      "羽毛"
+    ],
+    "wheat": [
+      "overworld",
+      "organic",
+      2,
+      "小麦"
+    ],
+    "kelp": [
+      "overworld",
+      "organic",
+      2,
+      "海带"
+    ],
+    "white_wool": [
+      "overworld",
+      "organic",
+      2,
+      "白色羊毛"
+    ],
+    "blaze_rod": [
+      "the_nether",
+      "uncommon",
+      2,
+      "烈焰棒"
+    ],
+    "magma_cream": [
+      "the_nether",
+      "uncommon",
+      2,
+      "岩浆膏"
+    ],
+    "nether_wart": [
+      "the_nether",
+      "organic",
+      2,
+      "下界疣"
+    ],
+    "diamond": [
+      "overworld",
+      "rare",
+      3,
+      "钻石"
+    ],
+    "netherite_scrap": [
+      "the_nether",
+      "rare",
+      3,
+      "下界合金碎片"
+    ],
+    "ghast_tear": [
+      "the_nether",
+      "rare",
+      3,
+      "恶魂之泪"
+    ],
+    "echo_shard": [
+      "overworld",
+      "treasure",
+      3,
+      "回响碎片"
+    ],
+    "heart_of_the_sea": [
+      "overworld",
+      "treasure",
+      3,
+      "海洋之心"
+    ],
+    "end_stone": [
+      "the_end",
+      "bulk",
+      1,
+      "末地石"
+    ],
+    "chorus_fruit": [
+      "the_end",
+      "organic",
+      2,
+      "紫颂果"
+    ],
+    "shulker_shell": [
+      "the_end",
+      "rare",
+      3,
+      "潜影壳"
+    ],
+    "elytra": [
+      "the_end",
+      "treasure",
+      4,
+      "鞘翅"
+    ],
+    "dragon_breath": [
+      "the_end",
+      "treasure",
+      4,
+      "龙息"
+    ],
+    "nether_star": [
+      "the_nether",
+      "treasure",
+      4,
+      "下界之星"
+    ],
+    "dragon_egg": [
+      "the_end",
+      "singular",
+      5,
+      "龙蛋"
+    ]
+  },
+  "bands": {
+    "starter": {
+      "stage": 1,
+      "minutes": 6,
+      "chip": "graft",
+      "name": "起步机械"
+    },
+    "mid": {
+      "stage": 2,
+      "minutes": 8,
+      "chip": "graft",
+      "name": "中期"
+    },
+    "late": {
+      "stage": 3,
+      "minutes": 12,
+      "chip": "graft_resonant",
+      "name": "后期"
+    },
+    "endgame": {
+      "stage": 4,
+      "minutes": 16,
+      "chip": "graft_axiom",
+      "name": "终局"
+    },
+    "apex": {
+      "stage": 5,
+      "minutes": 60,
+      "chip": "graft_axiom",
+      "name": "引擎极限等级"
+    }
+  },
+  "starter_templates": [
+    "aether_phase_engine",
+    "thermal_boiler_core",
+    "hydraulic_compressor",
+    "arc_capacitor_bank",
+    "combat_intelligence",
+    "kinetic_reservoir",
+    "cooling_module",
+    "haste_actuator",
+    "mechanical_arm"
+  ],
+  "starter_basket": {
+    "iron_ingot": 1,
+    "copper_ingot": 1,
+    "coal": 0.5,
+    "oak_log": 1,
+    "cobblestone": 1,
+    "sand": 0.5
+  },
+  "baskets": {
+    "mechanical": {
+      "mid": {
+        "iron_ingot": 1,
+        "copper_ingot": 0.75,
+        "coal": 0.5,
+        "redstone": 0.5,
+        "amethyst_shard": 0.25,
+        "cobblestone": 0.5
+      },
+      "late_add": {
+        "quartz": 0.5,
+        "netherite_scrap": 0.25
+      },
+      "endgame_add": {
+        "diamond": 0.25,
+        "echo_shard": 0.25
+      }
+    },
+    "magic": {
+      "mid": {
+        "lapis_lazuli": 1,
+        "amethyst_shard": 1,
+        "redstone": 0.5,
+        "copper_ingot": 0.5,
+        "ender_pearl": 0.25,
+        "bone": 0.25
+      },
+      "late_add": {
+        "quartz": 0.75,
+        "echo_shard": 0.5
+      },
+      "endgame_add": {
+        "diamond": 0.25,
+        "ghast_tear": 0.5
+      }
+    },
+    "flesh": {
+      "mid": {
+        "bone": 1,
+        "rotten_flesh": 1,
+        "leather": 0.5,
+        "string": 0.5,
+        "beef": 1,
+        "copper_ingot": 0.25
+      },
+      "late_add": {
+        "blaze_rod": 0.5,
+        "magma_cream": 0.5
+      },
+      "endgame_add": {
+        "heart_of_the_sea": 0.25,
+        "ghast_tear": 0.5
+      }
+    },
+    "survival": {
+      "mid": {
+        "wheat": 1,
+        "kelp": 1,
+        "feather": 0.5,
+        "leather": 0.5,
+        "coal": 0.25,
+        "amethyst_shard": 0.25
+      },
+      "late_add": {
+        "diamond": 0.25,
+        "echo_shard": 0.25
+      },
+      "endgame_add": {
+        "nether_wart": 1,
+        "ghast_tear": 0.5
+      }
+    },
+    "heterograft": {
+      "mid": {
+        "iron_ingot": 1,
+        "bone": 1,
+        "leather": 1,
+        "redstone": 0.5,
+        "copper_ingot": 0.5,
+        "string": 0.5
+      },
+      "late_add": {
+        "netherite_scrap": 0.25,
+        "blaze_rod": 0.5
+      },
+      "endgame_add": {
+        "shulker_shell": 0.25,
+        "echo_shard": 0.25
+      }
+    },
+    "hybrid": {
+      "mid": {
+        "iron_ingot": 1,
+        "amethyst_shard": 1,
+        "redstone": 0.5,
+        "ender_pearl": 0.5,
+        "blaze_rod": 0.5,
+        "end_stone": 0.5
+      },
+      "late_add": {
+        "netherite_scrap": 0.25,
+        "shulker_shell": 0.5
+      },
+      "endgame_add": {
+        "echo_shard": 0.5,
+        "dragon_breath": 0.5
+      }
+    }
+  },
+  "template_factors": {
+    "kinetic_momentum_matrix": 1.5,
+    "kinetic_resonator": 1.5,
+    "governor_amplifier": 1.5,
+    "arcane_amplifier": 1.5,
+    "heterograft_six_arms": 2,
+    "arcane_warframe": 2,
+    "void_aspect": 1.5,
+    "mana_overload": 1.5,
+    "overlimit_echo": 1.5,
+    "mountain_deploy": 1.5,
+    "variable_neural_stack": 1.5
+  },
+  "upgrade_factors": {
+    "2": 1,
+    "3": 2,
+    "4": 4,
+    "5": 8
+  },
+  "engine_level_bands": {
+    "1": "starter",
+    "2": "mid",
+    "3": "late",
+    "4": "endgame",
+    "5": "apex"
+  },
+  "battles": [
+    {
+      "stage": 1,
+      "name": "撬开地表",
+      "dps": 40,
+      "player_hp": 370,
+      "adds": 18,
+      "add_hp": 30,
+      "boss_hp": 1200,
+      "hit": 14,
+      "heavy_hit": 56,
+      "limit_seconds": 360,
+      "output_floor": 36,
+      "measured_floor": 0
+    },
+    {
+      "stage": 2,
+      "name": "夺取生息",
+      "dps": 130,
+      "player_hp": 1500,
+      "adds": 36,
+      "add_hp": 120,
+      "boss_hp": 3600,
+      "hit": 48,
+      "heavy_hit": 192,
+      "limit_seconds": 480,
+      "output_floor": 90,
+      "measured_floor": 0
+    },
+    {
+      "stage": 3,
+      "name": "剖开矿脉",
+      "dps": 700,
+      "player_hp": 24500,
+      "adds": 48,
+      "add_hp": 1000,
+      "boss_hp": 72000,
+      "hit": 112,
+      "heavy_hit": 448,
+      "limit_seconds": 600,
+      "output_floor": 0,
+      "measured_floor": 10000
+    },
+    {
+      "stage": 4,
+      "name": "侵入深层",
+      "dps": 6000,
+      "player_hp": 24500,
+      "adds": 48,
+      "add_hp": 12000,
+      "boss_hp": 864000,
+      "hit": 452,
+      "heavy_hit": 1808,
+      "limit_seconds": 720,
+      "output_floor": 0,
+      "measured_floor": 30000
+    },
+    {
+      "stage": 5,
+      "name": "压倒世界",
+      "dps": 100000,
+      "player_hp": 24500,
+      "adds": 60,
+      "add_hp": 84000,
+      "boss_hp": 7560000,
+      "hit": 680,
+      "heavy_hit": 2720,
+      "limit_seconds": 840,
+      "output_floor": 0,
+      "measured_floor": 400000
+    },
+    {
+      "stage": 6,
+      "name": "维度所有",
+      "dps": 200000,
+      "player_hp": 24500,
+      "adds": 60,
+      "add_hp": 280000,
+      "boss_hp": 25200000,
+      "hit": 1132,
+      "heavy_hit": 4528,
+      "limit_seconds": 900,
+      "output_floor": 0,
+      "measured_floor": 400000
+    }
+  ],
+  "purchase_scenarios": [
+    {
+      "name": "S1 后启动供能与蒸汽链",
+      "stage": 1,
+      "templates": [
+        [
+          "aether_phase_engine",
+          1
+        ],
+        [
+          "thermal_boiler_core",
+          1
+        ],
+        [
+          "kinetic_reservoir",
+          1
+        ]
+      ],
+      "max_minutes": 20
+    },
+    {
+      "name": "S2 后补中期输出与承伤",
+      "stage": 2,
+      "templates": [
+        [
+          "heterograft_combat",
+          1
+        ],
+        [
+          "bulwark_core",
+          1
+        ],
+        [
+          "blood_pump_heart",
+          1
+        ],
+        [
+          "aether_phase_engine",
+          2
+        ]
+      ],
+      "max_minutes": 35
+    },
+    {
+      "name": "S3 后取得六臂与后期治理",
+      "stage": 3,
+      "templates": [
+        [
+          "heterograft_six_arms",
+          1
+        ],
+        [
+          "governor_amplifier",
+          1
+        ],
+        [
+          "aether_phase_engine",
+          3
+        ]
+      ],
+      "max_minutes": 70
+    },
+    {
+      "name": "S4 后配置首批终局件",
+      "stage": 4,
+      "templates": [
+        [
+          "kinetic_momentum_matrix",
+          1
+        ],
+        [
+          "kinetic_resonator",
+          1
+        ],
+        [
+          "aether_phase_engine",
+          4
+        ]
+      ],
+      "max_minutes": 85
+    },
+    {
+      "name": "S5 后购买极限引擎与完整机体（可选）",
+      "stage": 5,
+      "templates": [
+        [
+          "aether_phase_engine",
+          5
+        ],
+        [
+          "arcane_warframe",
+          1
+        ],
+        [
+          "inertial_flywheel_spine",
+          1
+        ]
+      ],
+      "max_minutes": 130
+    },
+    {
+      "name": "S6 后相同终局补装",
+      "stage": 6,
+      "templates": [
+        [
+          "aether_phase_engine",
+          5
+        ],
+        [
+          "arcane_warframe",
+          1
+        ],
+        [
+          "inertial_flywheel_spine",
+          1
+        ]
+      ],
+      "max_minutes": 20
+    }
+  ],
+  "sacrifices": [
+    {
+      "id": "diamond_vein",
+      "dimension": "overworld",
+      "name": "主世界钻石矿脉",
+      "kind": "mineral",
+      "template": "kinetic_momentum_matrix",
+      "cost": {
+        "diamond": 1048576,
+        "iron_ingot": 134217728,
+        "redstone": 16777216,
+        "echo_shard": 65536
+      },
+      "production_loss": {
+        "diamond": 1
+      },
+      "targets": [
+        "minecraft:diamond_ore",
+        "minecraft:deepslate_diamond_ore"
+      ],
+      "reward": "该模板激活时，最终机械伤害×4"
+    },
+    {
+      "id": "bovine_life",
+      "dimension": "overworld",
+      "name": "主世界牛科生命",
+      "kind": "species",
+      "template": "blood_bastion",
+      "cost": {
+        "beef": 67108864,
+        "leather": 67108864,
+        "bone": 67108864,
+        "heart_of_the_sea": 65536
+      },
+      "production_loss": {
+        "beef": 1,
+        "leather": 0.75
+      },
+      "targets": [
+        "minecraft:cow",
+        "minecraft:mooshroom"
+      ],
+      "reward": "该模板激活时，最大生命×4；既有被动固定治疗×4"
+    },
+    {
+      "id": "sculk_memory",
+      "dimension": "overworld",
+      "name": "主世界幽匿记忆",
+      "kind": "block",
+      "template": "governance_relay",
+      "cost": {
+        "echo_shard": 65536,
+        "amethyst_shard": 16777216,
+        "redstone": 16777216,
+        "diamond": 524288
+      },
+      "production_loss": {
+        "echo_shard": 1
+      },
+      "targets": [
+        "minecraft:sculk",
+        "minecraft:sculk_vein",
+        "minecraft:sculk_catalyst",
+        "minecraft:sculk_sensor",
+        "minecraft:calibrated_sculk_sensor",
+        "minecraft:sculk_shrieker"
+      ],
+      "reward": "该模板激活时，神经、结构、代谢、奥术四项身体负载容量×4"
+    },
+    {
+      "id": "ancient_debris",
+      "dimension": "the_nether",
+      "name": "下界远古残骸",
+      "kind": "mineral",
+      "template": "aether_phase_engine",
+      "cost": {
+        "netherite_scrap": 1048576,
+        "quartz": 134217728,
+        "gold_ingot": 134217728,
+        "nether_star": 65536
+      },
+      "production_loss": {
+        "netherite_scrap": 1
+      },
+      "targets": [
+        "minecraft:ancient_debris"
+      ],
+      "reward": "该模板激活时，引擎功率×4、热量容纳与冷却吞吐×4、机械最终伤害×4；与钻石献祭同组不叠乘"
+    },
+    {
+      "id": "blaze_life",
+      "dimension": "the_nether",
+      "name": "下界烈焰人",
+      "kind": "species",
+      "template": "blood_furnace",
+      "cost": {
+        "blaze_rod": 16777216,
+        "nether_wart": 67108864,
+        "magma_cream": 16777216,
+        "ghast_tear": 1048576
+      },
+      "production_loss": {
+        "blaze_rod": 1
+      },
+      "targets": [
+        "minecraft:blaze"
+      ],
+      "reward": "该模板激活时，最终伤害×4；由模板当前输出类型决定，机械组与钻石献祭取最大值"
+    },
+    {
+      "id": "soul_sand",
+      "dimension": "the_nether",
+      "name": "下界灵魂沙",
+      "kind": "block",
+      "template": "bastion_resonator",
+      "cost": {
+        "nether_wart": 67108864,
+        "ghast_tear": 1048576,
+        "nether_star": 65536,
+        "gold_ingot": 134217728
+      },
+      "production_loss": {
+        "nether_wart": 1
+      },
+      "targets": [
+        "minecraft:soul_sand"
+      ],
+      "reward": "该模板激活时，最大生命×4、击退抵抗固定为1；生命组与牛科献祭取最大值"
+    },
+    {
+      "id": "end_stone",
+      "dimension": "the_end",
+      "name": "末地石基底",
+      "kind": "block",
+      "template": "arcane_warframe",
+      "cost": {
+        "end_stone": 2147483648,
+        "shulker_shell": 1048576,
+        "chorus_fruit": 67108864,
+        "dragon_breath": 65536
+      },
+      "production_loss": {
+        "end_stone": 1,
+        "chorus_fruit": 1
+      },
+      "targets": [
+        "minecraft:end_stone"
+      ],
+      "reward": "该模板激活时，最大生命×4，并被动获得悬浮行走；生命组不叠乘"
+    },
+    {
+      "id": "shulker_life",
+      "dimension": "the_end",
+      "name": "末地潜影贝",
+      "kind": "species",
+      "template": "governance_relay",
+      "cost": {
+        "shulker_shell": 1048576,
+        "end_stone": 2147483648,
+        "chorus_fruit": 67108864,
+        "elytra": 65536
+      },
+      "production_loss": {
+        "shulker_shell": 1
+      },
+      "targets": [
+        "minecraft:shulker"
+      ],
+      "reward": "该模板激活时，神经、结构、代谢、奥术四项身体负载容量×4；与幽匿献祭同组不叠乘"
+    },
+    {
+      "id": "chorus_growth",
+      "dimension": "the_end",
+      "name": "末地紫颂植被",
+      "kind": "block",
+      "template": "overlimit_echo",
+      "cost": {
+        "chorus_fruit": 67108864,
+        "shulker_shell": 1048576,
+        "dragon_breath": 65536,
+        "elytra": 65536
+      },
+      "production_loss": {
+        "chorus_fruit": 1
+      },
+      "targets": [
+        "minecraft:chorus_plant",
+        "minecraft:chorus_flower"
+      ],
+      "reward": "该模板激活时，最终伤害×4；按当前攻击类型归入机械或法术组，各组取最大值"
+    }
+  ]
+}

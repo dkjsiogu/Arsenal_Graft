@@ -13,7 +13,7 @@ from pathlib import Path
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-DESIGN = ROOT / "helloagents/plan/202609100045_dimension-conquest"
+DESIGN = ROOT / "tools/conquest-inputs"
 DATA = ROOT / "src/main/resources/data/arsenalgraft"
 OUT = DATA / "conquest"
 NETHER = {"nether_wastes", "soul_sand_valley", "crimson_forest", "warped_forest", "basalt_deltas"}

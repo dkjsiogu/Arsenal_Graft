@@ -1,6 +1,5 @@
 # Gradle
 .gradle/
-# 项目内的 Gradle 用户目录(构建缓存,几 GB)
 .gradle-home/
 build/
 !gradle/wrapper/gradle-wrapper.jar
@@ -25,33 +24,27 @@ logs/
 .DS_Store
 Thumbs.db
 
-# Local
+# Local docs, agent configs, and private operational files (kept locally, excluded from public Git)
+/docs/
+/helloagents/
+/.duel-platform/
+/.claude/
+/skills/
+/AGENTS.md
+/TOOLS.md
+/.web-catalog/
+
+# Local & temporary artifacts
 local.properties
 archive/
-# 知识库归档（tasks / validation / iteration-log 等报告）随代码保留，避免被通用 archive 规则排除；
-# 归档里的 evidence/ 证据仍由文件末尾的规则排除。
-!/helloagents/archive/
-!/helloagents/archive/**
 .reasonix/
-docs/concepts/imagegen-local.md
-
-# 临时产物（贴图设计脚本、原版贴图参考、预览图等）
+.workbuddy/
 tmp/
-
-# 工具产物(截图/渲染输出)
 output/
-
-# 实机验收录像:单文件可达数百 MB,超过 GitHub 100MB 硬限制;
-# 证据仍保留 result.json / 日志 / 截图,录像留在本地。
+bin/
 *.mp4
 
-# 本地工作环境痕迹
-.workbuddy/
-
-# 编译产物
-bin/
-
-# SSH 私钥副本与本地凭据（仅本地使用）
+# Local credentials & keys (never commit)
 .ssh_keys/
 *.pem
 *.key
@@ -59,25 +52,6 @@ bin/
 .env.*
 !.env.example
 
-# 测试实例连接参数（含主机与私钥路径，仅本地使用）
-tools/remote/ag-remote.conf
-
-# 实例回收到本机的结果与截图
-run/remote/
-
-# 目录页运行产物（CI 由 .duel-platform/tools/build-mod-catalog.cjs 重建）
-.web-catalog/index.html
-.web-catalog/mod-catalog.html
-.web-catalog/*.log
-.duel-platform/catalog-server/*-amd64
-.duel-platform/catalog-server/*-arm64
-
-# Python 运行时残留
+# Python runtime
 __pycache__/
 *.pyc
-
-# 实机验收证据（截图 / 日志 / 夹具 / 结果 JSON）：只留本地，不入库。
-# 定位方式：ls helloagents/*/*/evidence/ 或按场景名 rg，不必逐个读。
-# ⚠️ 这些文件已不被 git 跟踪 ⇒ 禁止用 `git clean -xfd` / `git stash -u` 清理工作区。
-# 注意：本规则放在文件末尾，才会盖过上面的 `!/helloagents/archive/**` 反否定。
-helloagents/**/evidence/

@@ -191,6 +191,6 @@ class RiftCorePartTemplateTest {
                 () -> RiftCorePartTemplate.parseModularResources(root));
 
         assertTrue(exception.getMessage().contains("art-audit data"));
-        assertTrue(exception.getMessage().contains("tools/rift-art-acceptance"));
+        assertTrue(exception.getMessage().contains("out of runtime assets"));
     }
 }

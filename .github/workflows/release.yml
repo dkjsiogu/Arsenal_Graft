@@ -6,13 +6,10 @@ on:
       - main
     paths-ignore:
       - '**/*.md'
-      - 'docs/**'
-      # framework-api.md 是 :test 的输入（契约闸门拿它比对模板发布的组件类型），必须是例外，
-      # 否则"只改文档"的提交会绕过闸门。否定项放在 docs/** 之后才生效。
-      - '!docs/framework-api.md'
-      # 纯证据提交（.log/.txt/.jpg 夹具与截图）不参与构建，也不该触发一次 patch 升版发布。
-      - 'helloagents/**/evidence/**'
-      - 'TOOLS.md'
+      # COMPONENTS.md 是 :test 的输入（契约闸门拿它比对模板发布的组件类型），必须是例外，
+      # 否则"只改文档"的提交会绕过闸门。否定项放在 **/*.md 之后才生效。
+      - '!COMPONENTS.md'
+      - '.github/images/**'
       - 'LICENSE'
       - 'LICENSE.*'
       # 纯仓库卫生提交（只动忽略规则）不参与构建，也不该触发一次 patch 升版发布。

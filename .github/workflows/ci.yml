@@ -1,6 +1,6 @@
 name: CI
 
-# 目的：把「构建 + 单测 + 编译验收源集 + 索引一致」提前到 PR 阶段。
+# 目的：把「构建 + 单测 + 编译验收源集」提前到 PR 阶段。
 # 之前只有 release.yml（main push）跑 ./gradlew build，等于坏提交可以一路进 main 才被发现。
 
 on:
@@ -32,10 +32,6 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
-
-      - name: Verify file index
-        shell: bash
-        run: node tools/generate-project-index.cjs --check
 
       - name: Build and test
         shell: bash

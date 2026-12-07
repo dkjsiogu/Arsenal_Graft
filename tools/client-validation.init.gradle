@@ -1,16 +1,6 @@
 // Linux 隔离 AutoShot 使用已准备的真实依赖，所有路径相对于隔离 project 的父目录。
 allprojects {
     def validationWorkspace = rootDir.parentFile
-    afterEvaluate {
-        if (Boolean.getBoolean('arsenalgraft.reviewDuel')) {
-            def duelJar = new File(validationWorkspace,
-                    'remote-fixture/mods/arsenalgraft-duel-2.0.0.jar')
-            if (!duelJar.isFile()) {
-                throw new GradleException("缺少远程观察验收的真实 duel 依赖: ${duelJar}")
-            }
-            dependencies.add('localRuntime', files(duelJar))
-        }
-    }
     configurations.configureEach {
         withDependencies { dependencies ->
             dependencies.findAll { it.group == 'maven.modrinth' }.toList().each { dependency ->

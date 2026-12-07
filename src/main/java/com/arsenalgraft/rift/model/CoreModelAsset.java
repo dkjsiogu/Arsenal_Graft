@@ -145,7 +145,7 @@ public final class CoreModelAsset {
             JsonObject object = element.getAsJsonObject();
             for (String field : AUDIT_FIELDS) {
                 if (object.has(field)) throw new IllegalArgumentException(path + "." + field
-                        + " is art-audit data; keep it in tools/rift-art-acceptance");
+                        + " is art-audit data; keep art-audit metadata out of runtime assets");
             }
             object.entrySet().forEach(entry -> rejectAuditFields(path + "." + entry.getKey(), entry.getValue()));
         } else if (element.isJsonArray()) {

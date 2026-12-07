@@ -333,7 +333,7 @@ class TemplateAuditTest {
      * 组件类型两个方向都不许静默失效:模板声明了就必须已注册,已注册了就必须写进契约文档。
      *
      * <p>历史缺口:模板里 {@code type} 打错时 {@code ComponentFactory.createFromJson} 只 warn 并返回 null,
-     * 组件静默消失;新增组件类型时 {@code docs/framework-api.md} 的清单靠人记得改,漂移无人发现
+     * 组件静默消失;新增组件类型时 {@code COMPONENTS.md} 的清单靠人记得改,漂移无人发现
      * (attribute / effect 两类曾长期缺席)。</p>
      */
     @Test
@@ -356,15 +356,15 @@ class TemplateAuditTest {
         String contract;
         try {
             contract = java.nio.file.Files.readString(
-                    TemplateTestSupport.projectRoot().resolve("docs/framework-api.md"),
+                    TemplateTestSupport.projectRoot().resolve("COMPONENTS.md"),
                     java.nio.charset.StandardCharsets.UTF_8);
         } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException("读不到框架契约文档", e);
+            throw new java.io.UncheckedIOException("读不到组件契约文档 COMPONENTS.md", e);
         }
         // 只认 "## Modification Components" 章节里的顶层条目("- `type`"),不能全篇 contains:
-        // 正文别处也会出现 `attribute` / `effect`(Contract Hygiene 段与规则值说明),那会让闸门恒绿。
+        // 正文别处也会出现 `attribute` / `effect`,那会让闸门恒绿。
         int sectionStart = contract.indexOf("## Modification Components");
-        assertTrue(sectionStart >= 0, "docs/framework-api.md 缺少 ## Modification Components 章节,本闸门失去锚点");
+        assertTrue(sectionStart >= 0, "COMPONENTS.md 缺少 ## Modification Components 章节,本闸门失去锚点");
         int sectionEnd = contract.indexOf("\n## ", sectionStart + 1);
         String section = sectionEnd > sectionStart
                 ? contract.substring(sectionStart, sectionEnd) : contract.substring(sectionStart);
@@ -373,7 +373,7 @@ class TemplateAuditTest {
         // 那类名字不应该被要求写进契约文档。
         for (String type : declared) {
             assertTrue(section.contains("\n- `" + type + "`"),
-                    "组件类型 " + type + " 已随模板发布但未写进 docs/framework-api.md 的 Modification Components 清单");
+                    "组件类型 " + type + " 已随模板发布但未写进 COMPONENTS.md 的 Modification Components 清单");
         }
     }
 
