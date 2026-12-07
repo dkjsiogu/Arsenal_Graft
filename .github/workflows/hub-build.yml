@@ -1,0 +1,25 @@
+# 由 dev-build-hub 的 tools/onboard.sh 生成（2026-12-08）
+name: build (dev-build-hub)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: hub-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: dkjsiogu/dev-build-hub/.github/workflows/reusable-build.yml@v1
+    with:
+      gradle-tasks: 'assemble'
+      java-version: '21'
+      cache-scope: 'mc1.21.1-neoforge21.1.233'
+      project-path: '.'
+      artifact-name: 'Arsenal_Graft'
+    secrets: inherit

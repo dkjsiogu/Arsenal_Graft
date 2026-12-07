@@ -1,0 +1,25 @@
+# 由 dev-build-hub 的 tools/onboard.sh 生成（2026-12-08）
+name: warm-cache (dev-build-hub)
+
+on:
+  schedule:
+    - cron: '0 18 * * 0'      # 每周日 UTC 18:00 = 北京周一 02:00
+  workflow_dispatch:
+
+concurrency:
+  group: hub-warm
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  warm:
+    uses: dkjsiogu/dev-build-hub/.github/workflows/reusable-warm-cache.yml@v1
+    with:
+      warm-tasks: 'classes'
+      java-version: '21'
+      cache-scope: 'mc1.21.1-neoforge21.1.233'
+      project-path: '.'
+      save-warmpack: true
+    secrets: inherit
