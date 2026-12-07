@@ -80,8 +80,8 @@ public record HostModificationActionPacket(Action action, int hostId, ResourceLo
             }
             if (!host.claimControl(player.getUUID())) return;
             var data = player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-            if (data.orderCompleted(packet.orderId())) return;
-            data.completeOrder(packet.orderId());
+            if (packet.orderId() == null || data.orderCompleted(packet.orderId())) return;
+            data.completeRequestOrder(packet.orderId());
             switch (packet.action()) {
                 case INSTALL -> install(player, host, packet.templateId());
                 case REMOVE -> remove(player, host, packet.templateId());

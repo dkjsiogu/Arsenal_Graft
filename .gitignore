@@ -51,8 +51,13 @@ output/
 # 编译产物
 bin/
 
-# SSH 私钥副本（仅本地使用）
+# SSH 私钥副本与本地凭据（仅本地使用）
 .ssh_keys/
+*.pem
+*.key
+.env
+.env.*
+!.env.example
 
 # 测试实例连接参数（含主机与私钥路径，仅本地使用）
 tools/remote/ag-remote.conf

@@ -23,6 +23,9 @@ concurrency:
   group: hub-headless-${{ github.ref }}-${{ inputs.artifact_name || 'arsenal-headless-shots' }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   headless:
     uses: dkjsiogu/dev-build-hub/.github/workflows/reusable-headless.yml@v1

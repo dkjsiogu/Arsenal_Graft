@@ -76,7 +76,9 @@ class BehaviorMigrationDebtTest {
             "TidalLung",             // 潮汐肺:读流体/降雨/天气(规则语言无环境判定)
             "OwlEye",                // 夜枭眼:读世界时间(规则语言无 dayTime 读数)
             "ArcaneWings",           // 大威能:魔能飞行(世界操作:改玩家飞行能力)
-            "ArcaneSprint"           // 大威能:魔能加速(世界操作:修改移动速度属性)
+            "ArcaneSprint",          // 大威能:魔能加速(世界操作:修改移动速度属性)
+            "EchoThroat",            // 事件总线重放桥:在 tick 阶段重放已吞入的跨事件快照
+            "Synergy"                // 共鸣属性引擎:按已装模板标签动态施加/回收瞬态属性修饰器
     ));
 
     /**
@@ -103,11 +105,16 @@ class BehaviorMigrationDebtTest {
     private static final int PENDING_CEILING = 13;
 
     private static final Pattern REGISTRATION =
-            Pattern.compile("BodyOrganRegistry\\.register\\(new (\\w+)Behavior\\(\\)\\)");
+            Pattern.compile("BodyOrganRegistry\\.register\\(new (?:[\\w.]+\\.)?(\\w+)Behavior\\(\\)\\)");
+    private static final Pattern ANY_REGISTER_CALL =
+            Pattern.compile("BodyOrganRegistry\\.register\\(");
 
     @Test
     void everyRegisteredBehaviourIsAccountedFor() {
         Set<String> registered = registeredBehaviours();
+        int totalRegisterCalls = countRegisterCalls();
+        assertEquals(totalRegisterCalls - 1, registered.size(),
+                "BodyOrgans.java 中存在未被 REGISTRATION 正则识别的 BodyOrganRegistry.register(...) 调用（除 RuleDrivenOrganBehavior 桥接外）");
         Set<String> known = new LinkedHashSet<>(PRIMITIVES);
         known.addAll(PENDING_MIGRATION);
 
@@ -160,6 +167,16 @@ class BehaviorMigrationDebtTest {
             names.add(matcher.group(1));
         }
         return names;
+    }
+
+    private static int countRegisterCalls() {
+        String source = read(ROOT.resolve("src/main/java/com/arsenalgraft/body/organ/BodyOrgans.java"));
+        int count = 0;
+        Matcher matcher = ANY_REGISTER_CALL.matcher(source);
+        while (matcher.find()) {
+            count++;
+        }
+        return count;
     }
 
     private static List<Path> findSource(String simpleName) {

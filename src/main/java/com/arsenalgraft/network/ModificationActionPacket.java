@@ -97,8 +97,8 @@ public record ModificationActionPacket(
         context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player) {
                 PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-                if (data.orderCompleted(packet.orderId)) return;
-                data.completeOrder(packet.orderId);
+                if (packet.orderId == null || data.orderCompleted(packet.orderId)) return;
+                data.completeRequestOrder(packet.orderId);
                 switch (packet.action) {
                     case INSTALL -> handleInstall(player, packet.templateId);
                     case CRAFT_POD -> handleCraftPod(player, packet.templateId);

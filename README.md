@@ -72,7 +72,7 @@ node tools/mechanical-arm-auto-tune.cjs iterations=900
 实时 3D 观战页:服务器 `http://127.0.0.1:8123/`(公网需放行 8123,或用 SSH 隧道)。
 
 ```bash
-# 容器(ssh -p 7006 root@<COMBAT_SERVER_HOST>):
+# 在对战服务器容器内通过控制台 FIFO 触发：
 printf "duel status\n" > /workspace/combat-server/console.in
 printf "duel matrix mech_2arm,mech_deep|mage_deep,tank_shield|4\n" > /workspace/combat-server/console.in
 ```

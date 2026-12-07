@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -73,6 +74,26 @@ class PlayerModificationDataTest {
         assertEquals(2, restoredInventory.getSlotCount());
         assertTrue(restoredInventory.getItem(0).is(Items.SHIELD));
         assertTrue(restoredInventory.getItem(1).isEmpty());
+
+        UUID persistentReceipt = UUID.randomUUID();
+        original.completeOrder(persistentReceipt);
+        UUID firstRequest = UUID.randomUUID();
+        original.completeRequestOrder(firstRequest);
+        UUID lastRequest = firstRequest;
+        for (int i = 0; i < 600; i++) {
+            lastRequest = UUID.randomUUID();
+            original.completeRequestOrder(lastRequest);
+        }
+        assertFalse(original.orderCompleted(firstRequest));
+        assertTrue(original.orderCompleted(lastRequest));
+        assertTrue(original.orderCompleted(persistentReceipt));
+
+        CompoundTag orderTag = original.serializeNBT(provider);
+        assertEquals(1, orderTag.getList("CompletedOrders", Tag.TAG_INT_ARRAY).size());
+        PlayerModificationData afterReload = new PlayerModificationData();
+        afterReload.deserializeNBT(provider, orderTag);
+        assertTrue(afterReload.orderCompleted(persistentReceipt));
+        assertFalse(afterReload.orderCompleted(lastRequest));
     }
 
     @Test

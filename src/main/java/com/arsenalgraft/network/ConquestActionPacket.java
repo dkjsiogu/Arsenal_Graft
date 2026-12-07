@@ -84,10 +84,10 @@ public record ConquestActionPacket(Action action, int value, UUID target, String
 
     private static void resource(ServerPlayer player, ConquestActionPacket packet) {
         var own = player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        if (own.orderCompleted(packet.order)) return;
+        if (packet.order == null || own.orderCompleted(packet.order)) return;
         var id = packet.key.isEmpty() ? null : ResourceLocation.tryParse(packet.key);
         if (id == null && packet.action != Action.DEPOSIT) return;
-        own.completeOrder(packet.order);
+        own.completeRequestOrder(packet.order);
         try {
             boolean success = switch (packet.action) {
                 case WITHDRAW -> ConquestInventory.withdraw(player, id, packet.amount) > 0;

@@ -253,7 +253,7 @@ neoForge {
                 programArguments.addAll '--width', reviewWidth, '--height', reviewHeight
             }
 
-            // 无头观战/战斗模式: -Darsenalgraft.watchServer=<COMBAT_SERVER_HOST> 时直接连远程战斗服务器。
+            // 无头观战/战斗模式: -Darsenalgraft.watchServer=<server-host> 时直接连远程战斗服务器。
             // 支持多开压内存: -Darsenalgraft.watchRole=fighter|spectator
             //                  -Darsenalgraft.watchName=玩家名
             //                  -Darsenalgraft.gameDir=独立游戏目录

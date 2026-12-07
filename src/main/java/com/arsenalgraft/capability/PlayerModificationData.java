@@ -40,7 +40,13 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     /** 已付费但未装备的原实例，组件物品随实例保留。 */
     private final Map<UUID, InstalledModification> storedModifications = new LinkedHashMap<>();
 
+    private static final int MAX_RECENT_REQUEST_ORDERS = 512;
+
+    /** 服务端持久化回执（离线返还/战躯和解等），随玩家 NBT 保存。 */
     private final Set<UUID> completedOrders = new LinkedHashSet<>();
+
+    /** 客户端请求防重窗口（仅会话期有界缓存，不写入 NBT，防止恶意包膨胀存档）。 */
+    private final Set<UUID> recentRequestOrders = new LinkedHashSet<>();
 
     /** 按槽位类型索引 (SlotType -> Set<slotId>) */
     private final Map<SlotType, Set<UUID>> slotTypeIndex = new ConcurrentHashMap<>();
@@ -144,8 +150,24 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         return storedModifications.remove(id);
     }
 
-    public boolean orderCompleted(UUID order) { return completedOrders.contains(order); }
-    public void completeOrder(UUID order) { completedOrders.add(order); }
+    public boolean orderCompleted(UUID order) {
+        return order != null && (completedOrders.contains(order) || recentRequestOrders.contains(order));
+    }
+
+    public void completeOrder(UUID order) {
+        if (order != null) completedOrders.add(order);
+    }
+
+    public void completeRequestOrder(UUID order) {
+        if (order == null) return;
+        recentRequestOrders.remove(order);
+        recentRequestOrders.add(order);
+        while (recentRequestOrders.size() > MAX_RECENT_REQUEST_ORDERS) {
+            Iterator<UUID> it = recentRequestOrders.iterator();
+            it.next();
+            it.remove();
+        }
+    }
 
     /**
      * 卸载改造
@@ -627,6 +649,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         templateIndex.clear();
         storedModifications.clear();
         completedOrders.clear();
+        recentRequestOrders.clear();
 
         ListTag modList = tag.getList("InstalledModifications", Tag.TAG_COMPOUND);
         for (int i = 0; i < modList.size(); i++) {
