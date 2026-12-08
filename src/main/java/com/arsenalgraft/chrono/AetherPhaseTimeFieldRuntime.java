@@ -1,23 +1,28 @@
 package com.arsenalgraft.chrono;
 
 import com.arsenalgraft.api.InstalledModification;
-import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
+import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.core.SectionPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -64,6 +69,8 @@ public final class AetherPhaseTimeFieldRuntime {
 
     private static final ConcurrentMap<UUID, FieldState> FIELD_STATES = new ConcurrentHashMap<>();
 
+    private static final Map<ResourceKey<Level>, Long2ObjectOpenHashMap<List<FieldState>>> CELLS = new HashMap<>();
+
     private AetherPhaseTimeFieldRuntime() {}
 
     public static boolean hasActiveFieldFor(ServerPlayer player) {
@@ -72,32 +79,39 @@ public final class AetherPhaseTimeFieldRuntime {
 
     /** 每 tick 刷新在线玩家的领域状态。 */
     public static void tickAll(ServerLevel level) {
-        List<ServerPlayer> players = level.getServer().getPlayerList().getPlayers();
-        Set<UUID> online = ConcurrentHashMap.newKeySet();
-        for (ServerPlayer player : players) {
-            online.add(player.getUUID());
-            if (player.level() != level) {
-                continue;
-            }
+        for (ServerPlayer player : level.players()) {
             boolean active = hasTimeField(player);
             if (active) {
                 double satisfaction = drawCapacitorCharge(player);
-                FieldState state = FIELD_STATES.computeIfAbsent(player.getUUID(), uuid -> new FieldState());
-                state.center = player.position();
-                state.dimensionKey = level.dimension().location().toString();
-                state.ownerUuid = player.getUUID();
-                state.applyPower(satisfaction);
+                updateField(player.getUUID(), level.dimension(), player.position(), satisfaction);
                 hintStarvedChain(player, satisfaction);
                 // 每 tick 广播领域状态(10 tick 一次足够,这里用 tick 号节流)。
                 if (player.tickCount % 10 == 0) {
                     com.arsenalgraft.network.SyncAetherPhaseFieldPacket.broadcast(player);
                 }
             } else {
-                FIELD_STATES.remove(player.getUUID());
+                remove(player.getUUID());
             }
         }
-        // 清除掉线玩家的残留状态。
-        FIELD_STATES.keySet().removeIf(uuid -> !online.contains(uuid));
+    }
+
+    static void updateField(UUID owner, ResourceKey<Level> dimension, Vec3 center, double satisfaction) {
+        FieldState state = FIELD_STATES.computeIfAbsent(owner, FieldState::new);
+        state.center = center;
+        state.applyPower(satisfaction);
+        state.indexAt(dimension);
+    }
+
+    static void remove(UUID owner) {
+        FieldState state = FIELD_STATES.remove(owner);
+        if (state != null) state.unindex();
+        LAST_STARVED_HINT.remove(owner);
+    }
+
+    static void clear() {
+        FIELD_STATES.clear();
+        CELLS.clear();
+        LAST_STARVED_HINT.clear();
     }
 
     /** 玩家当前生效的场参数(已按功率满足度降效);没有领域时返回 null。 */
@@ -132,12 +146,7 @@ public final class AetherPhaseTimeFieldRuntime {
         if (entity == null || entity.level() == null || entity.level().isClientSide) {
             return 1.0;
         }
-        FieldState best = strongestField(entity.level(), entity.getX(), entity.getY(), entity.getZ(), entity.getUUID());
-        if (best == null) {
-            return 1.0;
-        }
-        return best.field.scaleAt(best.center.x, best.center.y, best.center.z,
-                entity.getX(), entity.getY(), entity.getZ());
+        return timeScaleAt(entity.level().dimension(), entity.getX(), entity.getY(), entity.getZ(), entity.getUUID());
     }
 
     /** 查询方块实体当前时间倍率。 */
@@ -148,11 +157,7 @@ public final class AetherPhaseTimeFieldRuntime {
         double x = blockEntity.getBlockPos().getX() + 0.5;
         double y = blockEntity.getBlockPos().getY() + 0.5;
         double z = blockEntity.getBlockPos().getZ() + 0.5;
-        FieldState best = nearestField(blockEntity.getLevel(), x, y, z);
-        if (best == null) {
-            return 1.0;
-        }
-        return best.field.scaleAt(best.center.x, best.center.y, best.center.z, x, y, z);
+        return timeScaleAt(blockEntity.getLevel().dimension(), x, y, z, null);
     }
 
     /** 查询世界坐标的时间倍率(服务端/工具用)。 */
@@ -160,7 +165,11 @@ public final class AetherPhaseTimeFieldRuntime {
         if (level.isClientSide) {
             return 1.0;
         }
-        FieldState best = nearestField(level, x, y, z);
+        return timeScaleAt(level.dimension(), x, y, z, null);
+    }
+
+    static double timeScaleAt(ResourceKey<Level> dimension, double x, double y, double z, UUID excludedOwner) {
+        FieldState best = strongestField(dimension, x, y, z, excludedOwner);
         return best == null ? 1.0 : best.field.scaleAt(best.center.x, best.center.y, best.center.z, x, y, z);
     }
 
@@ -194,7 +203,7 @@ public final class AetherPhaseTimeFieldRuntime {
         if (entity == null || entity.level() == null || entity.level().isClientSide) {
             return Double.MAX_VALUE;
         }
-        FieldState best = nearestField(entity.level(), entity.getX(), entity.getY(), entity.getZ());
+        FieldState best = strongestField(entity.level().dimension(), entity.getX(), entity.getY(), entity.getZ(), null);
         if (best == null) {
             return Double.MAX_VALUE;
         }
@@ -211,16 +220,18 @@ public final class AetherPhaseTimeFieldRuntime {
      *
      * <p>判据必须是 {@code scaleAt} 本身:它才是这个点最终感受到的时间倍率。</p>
      */
-    private static FieldState nearestField(Level level, double x, double y, double z) {
-        return strongestField(level, x, y, z, null);
-    }
-
-    private static FieldState strongestField(Level level, double x, double y, double z, UUID excludedOwner) {
-        String dimension = level.dimension().location().toString();
+    private static FieldState strongestField(ResourceKey<Level> dimension, double x, double y, double z, UUID excludedOwner) {
+        if (FIELD_STATES.isEmpty()) return null;
+        var cells = CELLS.get(dimension);
+        if (cells == null) return null;
+        List<FieldState> candidates = cells.get(ChunkPos.asLong(SectionPos.blockToSectionCoord(x),
+                SectionPos.blockToSectionCoord(z)));
+        if (candidates == null) return null;
         FieldState best = null;
         double strongestScale = 1.0;
-        for (FieldState state : FIELD_STATES.values()) {
-            if (!dimension.equals(state.dimensionKey) || state.ownerUuid.equals(excludedOwner)) {
+        for (int i = 0; i < candidates.size(); i++) {
+            FieldState state = candidates.get(i);
+            if (state.ownerUuid.equals(excludedOwner)) {
                 continue;
             }
             double scale = state.field.scaleAt(state.center.x, state.center.y, state.center.z, x, y, z);
@@ -321,8 +332,49 @@ public final class AetherPhaseTimeFieldRuntime {
 
     private static final class FieldState {
         Vec3 center = Vec3.ZERO;
-        String dimensionKey = "";
-        UUID ownerUuid = null;
+        ResourceKey<Level> dimension;
+        int minX, maxX, minZ, maxZ;
+        final UUID ownerUuid;
+
+        FieldState(UUID ownerUuid) {
+            this.ownerUuid = ownerUuid;
+        }
+
+        void indexAt(ResourceKey<Level> key) {
+            int x0 = SectionPos.blockToSectionCoord(center.x - DEFAULT_RADIUS);
+            int x1 = SectionPos.blockToSectionCoord(center.x + DEFAULT_RADIUS);
+            int z0 = SectionPos.blockToSectionCoord(center.z - DEFAULT_RADIUS);
+            int z1 = SectionPos.blockToSectionCoord(center.z + DEFAULT_RADIUS);
+            if (dimension == key && minX == x0 && maxX == x1 && minZ == z0 && maxZ == z1) return;
+            unindex();
+            dimension = key;
+            minX = x0;
+            maxX = x1;
+            minZ = z0;
+            maxZ = z1;
+            var cells = CELLS.computeIfAbsent(key, unused -> new Long2ObjectOpenHashMap<>());
+            for (int x = minX; x <= maxX; x++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    cells.computeIfAbsent(ChunkPos.asLong(x, z), unused -> new ArrayList<>()).add(this);
+                }
+            }
+        }
+
+        void unindex() {
+            if (dimension == null) return;
+            var cells = CELLS.get(dimension);
+            for (int x = minX; x <= maxX; x++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    long cell = ChunkPos.asLong(x, z);
+                    var fields = cells.get(cell);
+                    fields.remove(this);
+                    if (fields.isEmpty()) cells.remove(cell);
+                }
+            }
+            if (cells.isEmpty()) CELLS.remove(dimension);
+            dimension = null;
+        }
+
         AetherPhaseTimeField field = new AetherPhaseTimeField(DEFAULT_RADIUS, DEFAULT_STRENGTH);
 
         /**

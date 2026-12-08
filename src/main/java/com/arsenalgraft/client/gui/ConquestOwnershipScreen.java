@@ -81,15 +81,8 @@ public final class ConquestOwnershipScreen extends ArsenalSubScreen {
         return players.isEmpty() ? new CompoundTag() : players.get(Math.floorMod(recipientIndex, players.size()));
     }
 
-    private DimensionConquest dimension() {
-        CompoundTag state = ClientConquestState.snapshot();
-        return state.getList("Dimensions", Tag.TAG_COMPOUND).stream().map(CompoundTag.class::cast)
-                .filter(row -> row.getString("Dimension").equals(state.getString("Dimension")))
-                .findFirst().map(DimensionConquest::load).orElse(null);
-    }
-
     private UUID unit() {
-        DimensionConquest dimension = dimension();
+        DimensionConquest dimension = ClientConquestState.currentDimension();
         if (dimension == null || minecraft.player == null) return null;
         List<UUID> units = dimension.units().entrySet().stream().filter(entry -> entry.getValue().equals(minecraft.player.getUUID()))
                 .map(java.util.Map.Entry::getKey).toList();
@@ -110,7 +103,7 @@ public final class ConquestOwnershipScreen extends ArsenalSubScreen {
     }
 
     private void giveUnit() {
-        UUID unit = unit(); CompoundTag target = recipient(); DimensionConquest dimension = dimension();
+        UUID unit = unit(); CompoundTag target = recipient(); DimensionConquest dimension = ClientConquestState.currentDimension();
         if (unit == null || target.isEmpty() || dimension == null) return;
         send(Action.GIVE_UNIT, target.getUUID("Id"), unit.toString(), dimension.ownershipVersion());
     }
@@ -189,8 +182,7 @@ public final class ConquestOwnershipScreen extends ArsenalSubScreen {
     private int shares(GuiGraphics g, int y, int maxRows) {
         UUID me = minecraft == null || minecraft.player == null ? null : minecraft.player.getUUID();
         int drawn = 0;
-        for (Tag tag : ClientConquestState.snapshot().getList("Dimensions", Tag.TAG_COMPOUND)) {
-            DimensionConquest dimension = DimensionConquest.load((CompoundTag) tag);
+        for (DimensionConquest dimension : ClientConquestState.dimensions()) {
             int owned = me == null ? 0 : dimension.heldUnits(me);
             if (owned <= 0) continue;
             if (drawn >= maxRows) break;

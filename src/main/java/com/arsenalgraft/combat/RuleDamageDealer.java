@@ -1,7 +1,8 @@
 package com.arsenalgraft.combat;
 
-import com.arsenalgraft.rule.RuleDamageChain;
 import com.arsenalgraft.mixin.LivingEntityAccessor;
+import com.arsenalgraft.rule.BodyRuleContext;
+import com.arsenalgraft.rule.RuleDamageChain;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
@@ -85,6 +86,7 @@ public final class RuleDamageDealer {
             DamageSource source = ArsenalDamageTypes.of(target.level(), type, attacker);
             try (VanillaSecondaryAttackExecutor.ConcurrentDamageWindow window =
                          VanillaSecondaryAttackExecutor.ConcurrentDamageWindow.capture(target)) {
+                if (!root && BodyRuleContext.hasIncomingDamage(target)) window.preserveImmunity();
                 window.openHit();
                 boolean accepted = target.hurt(source, amount);
                 window.captureHitResult();

@@ -125,6 +125,7 @@ public final class WorldLossRuntime {
             changed = true;
         }
         VERSIONS.put(chunk, rule.version);
+        chunk.setUnsaved(true);
         if (changed) {
             finishBlocks(chunk);
             NEED_LIGHT.add(chunk);
@@ -148,6 +149,8 @@ public final class WorldLossRuntime {
             if (job.done()) {
                 CLEANUP.remove();
                 VERSIONS.put(job.chunk, job.rule.version);
+                job.chunk.setUnsaved(true);
+                if (!job.modified) continue;
                 finishBlocks(job.chunk);
                 ServerLevel level = (ServerLevel) job.chunk.getLevel();
                 level.getChunkSource().getLightEngine().lightChunk(job.chunk, false).thenAcceptAsync(ignored -> {
@@ -171,13 +174,13 @@ public final class WorldLossRuntime {
         Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.MOTION_BLOCKING, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                 Heightmap.Types.WORLD_SURFACE, Heightmap.Types.OCEAN_FLOOR));
         chunk.initializeLightSources();
-        chunk.setUnsaved(true);
         chunk.setLightCorrect(false);
     }
 
     private static final class Cleanup {
         private final LevelChunk chunk;
         private final Rule rule;
+        private boolean modified;
         private int sectionIndex;
         private int index;
         Cleanup(LevelChunk chunk, Rule rule) { this.chunk = chunk; this.rule = rule; }
@@ -192,6 +195,7 @@ public final class WorldLossRuntime {
             }
             if (index == 0 && available >= 4096 && !section.maybeHas(state -> !state.isAir() && !rule.blocks.contains(state.getBlock()))) {
                 chunk.getSections()[sectionIndex++] = empty(section);
+                modified = true;
                 return 4096;
             }
             int x = index & 15, z = index >> 4 & 15, y = index >> 8;
@@ -199,7 +203,7 @@ public final class WorldLossRuntime {
             if (rule.blocks.contains(state.getBlock())) {
                 BlockPos pos = new BlockPos(chunk.getPos().getMinBlockX() + x,
                         SectionPos.sectionToBlockCoord(chunk.getSectionYFromSectionIndex(sectionIndex)) + y, chunk.getPos().getMinBlockZ() + z);
-                chunk.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                modified |= chunk.getLevel().setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
             }
             if (++index == 4096) { sectionIndex++; index = 0; }
             return 1;

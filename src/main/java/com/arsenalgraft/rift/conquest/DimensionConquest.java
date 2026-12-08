@@ -30,6 +30,7 @@ public final class DimensionConquest {
     final Map<String, CompoundTag> losses = new LinkedHashMap<>();
     private final WorldReserve reserve = new WorldReserve();
     private final Set<String> extractedSites = new LinkedHashSet<>();
+    private final Set<String> channelSites = new LinkedHashSet<>();
     private boolean condensed;
 
     public DimensionConquest(ResourceLocation dimension, long clock) {
@@ -67,6 +68,26 @@ public final class DimensionConquest {
     public Set<String> extractedSites() { return Collections.unmodifiableSet(extractedSites); }
 
     public boolean markExtracted(String site) { return extractedSites.add(site); }
+
+    void noteChannelSite(String key) { channelSites.add(key); }
+
+    void expireChannelSites() {
+        extractedSites.removeAll(channelSites);
+        channelSites.clear();
+    }
+
+    void restoreChannelSites(long window) {
+        var legacyKey = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote("channel:" + dimension + ":")
+                + "[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}:([0-9]+):[0-9]+:[A-Z]+");
+        String current = Long.toString(window);
+        extractedSites.removeIf(site -> {
+            var match = legacyKey.matcher(site);
+            if (!match.matches()) return false;
+            if (!current.equals(match.group(1))) return true;
+            channelSites.add(site);
+            return false;
+        });
+    }
 
     /** 凝结后不得进入也不再产出；幂等。 */
     public boolean condensed() { return condensed; }
@@ -136,15 +157,25 @@ public final class DimensionConquest {
         tag.put("Presence", presence);
         CompoundTag missing = new CompoundTag();
         losses.forEach((id, record) -> {
-            CompoundTag value = record.copy();
-            if (!persistent) value.remove("InstanceData");
-            missing.put(id, value);
+            if (persistent) {
+                missing.put(id, record.copy());
+            } else {
+                CompoundTag visible = new CompoundTag();
+                for (String key : record.getAllKeys()) {
+                    if (!key.equals("InstanceData") && !key.equals("HolderPlayer") && !key.equals("HolderPod")) {
+                        visible.put(key, record.get(key).copy());
+                    }
+                }
+                missing.put(id, visible);
+            }
         });
         tag.put("Losses", missing);
         tag.put("Reserve", reserve.save());
-        ListTag sites = new ListTag();
-        extractedSites.forEach(site -> sites.add(StringTag.valueOf(site)));
-        tag.put("ExtractedSites", sites);
+        if (persistent) {
+            ListTag sites = new ListTag();
+            extractedSites.forEach(site -> sites.add(StringTag.valueOf(site)));
+            tag.put("ExtractedSites", sites);
+        }
         return tag;
     }
 

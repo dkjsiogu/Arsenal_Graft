@@ -9,6 +9,7 @@ import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.item.SealedGraftPodItem;
 import com.arsenalgraft.network.BodySignalEventPacket;
 import com.arsenalgraft.progression.ArsenalProgression;
+import com.arsenalgraft.rift.conquest.ConquestSacrifices;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -106,7 +107,7 @@ public class ClinicalSurgicalTableBlock extends Block implements EntityBlock {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.install_failed"));
             return;
         }
-        if (!player.isCreative()) {
+        if (!player.isCreative() || !installed.worldPart().isEmpty()) {
             stack.shrink(1);
         }
         alignOnTable(player, pos);
@@ -128,6 +129,7 @@ public class ClinicalSurgicalTableBlock extends Block implements EntityBlock {
             data.takeStored(carried.getSlotId());
             return null;
         }
+        ConquestSacrifices.markInPod(player, carried, false);
         ArsenalProgression.recordInstallation(player, installed.getTemplate());
         return installed;
     }
@@ -190,6 +192,7 @@ public class ClinicalSurgicalTableBlock extends Block implements EntityBlock {
             return false;
         }
         SealedGraftPodItem.writeInstance(pod, carried, player.registryAccess());
+        ConquestSacrifices.markInPod(player, carried, true);
         com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "手术台拆入培养舱");
         ClinicalSurgeryRitual.trigger(player, false);
         ArsenalProgression.recordSurgicalHub(player);

@@ -9,13 +9,13 @@ import com.arsenalgraft.body.event.BodyEventOrgan;
 import com.arsenalgraft.body.event.BodyEventRole;
 import com.arsenalgraft.body.event.BodyEventType;
 import com.arsenalgraft.body.organ.BodyContext;
+import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.energy.ArcaneEnergy;
 import com.arsenalgraft.energy.MountainScanner;
-import com.arsenalgraft.capability.ArsenalCapabilities;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -74,8 +74,18 @@ public final class MountainDeployOrgan implements BodyEventOrgan {
         if (compressed.length == 0) return;
 
         // 完整预检／还原成功后才消耗，阻挡或损坏数据不吞物品。
-        int placed = MountainScanner.decompress(player.serverLevel(), origin.above(1), compressed);
-        if (placed <= 0) return;
+        var level = player.serverLevel();
+        var owner = player.getUUID();
+        MountainScanner.deploy(level, origin.above(), compressed, () -> {
+            ServerPlayer finisher = level.getServer().getPlayerList().getPlayer(owner);
+            return finisher != null && finisher.serverLevel() == level && finisher.isAlive()
+                    && finisher.getMainHandItem() == held && !held.isEmpty() && held.get(DataComponents.CUSTOM_DATA) == data
+                    && finisher.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).hasActiveModification(TEMPLATE)
+                    && ArcaneEnergy.current(finisher) >= ENERGY_COST;
+        }, placed -> finish(level.getServer().getPlayerList().getPlayer(owner), held, placed));
+    }
+
+    private static void finish(ServerPlayer player, ItemStack held, int placed) {
         ArcaneEnergy.consume(player, ENERGY_COST);
         held.shrink(1);
 

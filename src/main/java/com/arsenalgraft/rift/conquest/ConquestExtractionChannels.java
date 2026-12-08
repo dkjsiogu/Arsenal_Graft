@@ -97,6 +97,7 @@ final class ConquestExtractionChannels {
         DimensionConquest dimension = data.known(world);
         if (dimension == null) return refuse(state, "unbound", "这个世界没有登记储量");
         if (dimension.condensed()) return refuse(state, "condensed", "世界已凝结，不再产出");
+        if (dimension.heldUnits(owner) <= 0) return refuse(state, "share", "已不再持有这个世界的产权");
         ConquestCatalog.Source match = null;
         for (ConquestCatalog.Source source : dimension.sources()) {
             if (source.resource().equals(resource)) {
@@ -121,6 +122,7 @@ final class ConquestExtractionChannels {
             return refuse(state, depleted ? "empty" : "site",
                     depleted ? "这个世界该池已抽空" : "本次请求已被结算");
         }
+        dimension.noteChannelSite(site + ":" + match.category().name());
         state.used = Math.addExact(state.used, granted);
         state.delivered = granted;
         data.setDirty();

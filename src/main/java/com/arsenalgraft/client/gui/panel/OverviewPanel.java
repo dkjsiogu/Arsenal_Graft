@@ -11,6 +11,7 @@ import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.ClientModificationCatalog;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
+import com.arsenalgraft.client.gui.SurgicalTableProximityCache;
 import com.arsenalgraft.client.gui.ClientTextUtil;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import com.arsenalgraft.block.ClinicalSurgicalTableBlock;
@@ -76,8 +77,6 @@ public class OverviewPanel extends ArsenalPanel {
     private Button toggleBtn;
     private Button uninstallBtn;
     private Button podBtn;
-    private boolean nearTable;
-    private int nearTableAge;
     private Button configureBtn;
     private Button goWorkshopBtn;
 
@@ -298,8 +297,7 @@ public class OverviewPanel extends ArsenalPanel {
         Minecraft mc = Minecraft.getInstance();
         if (sidebarShown && mc.player != null) {
             boolean nearTable = mc.player.isCreative()
-                    || com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
-                            mc.player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS);
+                    || SurgicalTableProximityCache.isNearby(mc.player);
             int maxHp = Math.round(mc.player.getMaxHealth());
             Component summary = Component.translatable("gui.arsenalgraft.overview.vitals_footer",
                     maxHp, mods.size(),
@@ -567,11 +565,7 @@ public class OverviewPanel extends ArsenalPanel {
             podBtn.visible = false;
             return;
         }
-        if (nearTableAge-- <= 0) {
-            nearTable = ClinicalSurgicalTableBlock.hasNearbyTable(mc.player, ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS);
-            nearTableAge = 20;
-        }
-        podBtn.visible = nearTable && !sel.isAssimilated();
+        podBtn.visible = SurgicalTableProximityCache.isNearby(mc.player) && !sel.isAssimilated();
         boolean hasPod = !ClinicalSurgicalTableBlock.findEmptyPod(mc.player).isEmpty();
         podBtn.active = hasPod;
         podBtn.setTooltip(Tooltip.create(Component.translatable(hasPod

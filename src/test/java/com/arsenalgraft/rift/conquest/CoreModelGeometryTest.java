@@ -20,6 +20,29 @@ import static org.junit.jupiter.api.Assertions.*;
 /** 原模型保真、精细碰撞和既有核心存档的回归。 */
 class CoreModelGeometryTest {
     @Test
+    void fourOfflineCheckingOwnersLeaveSlotsForOnlineChecksAndDismantles() {
+        var data = new ConquestSavedData();
+        var layout = new CoreLayout(BlockPos.ZERO, RiftRitualRoute.MECHANICAL, 1, true, 0);
+        var dimension = ResourceLocation.withDefaultNamespace("overworld");
+        for (int i = 0; i < 6; i++) {
+            var core = new CoreRecord(new UUID(0, i), dimension, BlockPos.ZERO, layout);
+            core.approveDestruction();
+            core.begin();
+            if (i == 5) core.dismantle();
+            data.addCore(core);
+        }
+        UUID online = new UUID(0, 4);
+        var available = data.cores().stream().filter(core -> CoreBuilder.ownerAvailable(core, data, online::equals))
+                .limit(4).map(CoreRecord::owner).toList();
+        assertEquals(List.of(online, new UUID(0, 5)), available);
+        var waiting = data.core(new UUID(0, 0), dimension);
+        assertEquals(CoreRecord.Status.CHECKING, waiting.status());
+        assertFalse(waiting.problem().isEmpty());
+        assertTrue(CoreBuilder.ownerAvailable(waiting, data, waiting.owner()::equals));
+        assertTrue(waiting.problem().isEmpty());
+    }
+
+    @Test
     void clearanceCoversTheWholeVolumeOnceAndKeepsChunkBatchesContiguous() {
         for (var route : RiftRitualRoute.values()) for (int stage = 1; stage <= 6; stage++) {
             var layout = new CoreLayout(new BlockPos(-24, -20, 40), route, stage, true, 3);
@@ -185,5 +208,20 @@ class CoreModelGeometryTest {
         assertEquals(CoreModelAssembly.REVISION, loaded.modelRevision());
         saved.remove("ModelRevision");
         assertEquals(0, CoreRecord.load(saved).modelRevision());
+
+        var data = new ConquestSavedData();
+        var retired = new CoreRecord(owner, core.dimension(), layout.center(), layout);
+        retired.status = CoreRecord.Status.RETIRED;
+        retired.placed.put(layout.center().asLong(), ResourceLocation.withDefaultNamespace("stone"));
+        data.addCore(retired);
+        data.addCore(core);
+        assertNull(data.collisionLayout(core.dimension(), layout.center()));
+        core.placed.put(layout.center().above().asLong(), ResourceLocation.withDefaultNamespace("stone"));
+        var rotated = new CoreLayout(layout.center(), layout.route(), layout.stage(), true, 1);
+        var rebuilt = new CoreRecord(UUID.randomUUID(), core.dimension(), rotated.center(), rotated);
+        rebuilt.placed.put(layout.center().asLong(), ResourceLocation.withDefaultNamespace("stone"));
+        data.addCore(rebuilt);
+        assertEquals(rotated, data.collisionLayout(core.dimension(), layout.center()));
+        assertEquals(layout, data.collisionLayout(core.dimension(), layout.center().above()));
     }
 }

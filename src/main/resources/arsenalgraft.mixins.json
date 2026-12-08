@@ -9,6 +9,7 @@
     "ServerPlayerAccessor",
     "FoodHealingMixin",
     "PlayerHealthPersistenceMixin",
+    "PlayerTimeFieldMixin",
     "LevelChunkTickerMixin",
     "WorldLossChunkMixin",
     "WorldLossFullChunkMixin",

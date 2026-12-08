@@ -1,9 +1,11 @@
 package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.api.MaterialSubstitutes;
+import com.arsenalgraft.rift.conquest.DimensionConquest;
 import com.arsenalgraft.rift.conquest.MaterialPayment;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
@@ -11,12 +13,15 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Predicate;
 
 /** 终端使用的个人库存和公共维度快照，不在客户端推算余额。 */
 public final class ClientConquestState {
     private static CompoundTag snapshot = new CompoundTag();
+    private static List<DimensionConquest> dimensions = List.of();
+    @Nullable private static DimensionConquest currentDimension;
     private static long receivedAt;
     private static java.util.List<com.arsenalgraft.rift.conquest.ConquestCatalog.Source> sources = java.util.List.of();
 
@@ -24,6 +29,11 @@ public final class ClientConquestState {
 
     public static void accept(CompoundTag state) {
         snapshot = state.copy();
+        dimensions = snapshot.getList("Dimensions", Tag.TAG_COMPOUND).stream()
+                .map(CompoundTag.class::cast).map(DimensionConquest::load).toList();
+        String current = snapshot.getString("Dimension");
+        currentDimension = dimensions.stream().filter(row -> row.dimension().toString().equals(current))
+                .findFirst().orElse(null);
         if (state.contains("Sources")) sources = state.getList("Sources", net.minecraft.nbt.Tag.TAG_COMPOUND).stream()
                 .map(tag -> com.arsenalgraft.rift.conquest.ConquestCatalog.Source.load((CompoundTag) tag)).toList();
         var level = net.minecraft.client.Minecraft.getInstance().level;
@@ -32,6 +42,9 @@ public final class ClientConquestState {
         com.arsenalgraft.rift.model.CoreModelCollision.acceptClient(state);
         ConquestTerrainVisibility.accept(state);
     }
+    /** 收到快照时一次解码并缓存的维度列表与当前维度，避免每帧重复反序列化。 */
+    public static List<DimensionConquest> dimensions() { return dimensions; }
+    @Nullable public static DimensionConquest currentDimension() { return currentDimension; }
     public static CompoundTag snapshot() { return snapshot; }
     public static java.util.List<com.arsenalgraft.rift.conquest.ConquestCatalog.Source> sources() { return sources; }
     public static long clock() {
@@ -40,6 +53,8 @@ public final class ClientConquestState {
     }
     public static void clear() {
         snapshot = new CompoundTag();
+        dimensions = List.of();
+        currentDimension = null;
         receivedAt = 0;
         sources = java.util.List.of();
         com.arsenalgraft.rift.conquest.WorldLossRuntime.clearClient();

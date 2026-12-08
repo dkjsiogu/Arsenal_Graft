@@ -45,7 +45,7 @@ public final class RuleDrivenOrganBehavior implements OrganBehavior {
     public boolean matches(@Nonnull BodyContext context) {
         // SENSE 相位即使没有规则也要跑一次,好把上一 tick 的规则属性修饰符扫掉
         // (玩家可能刚卸掉带规则的改造)。
-        return phase == BodyTickPhase.SENSE || !InstalledRules.forContext(context).isEmpty();
+        return phase == BodyTickPhase.SENSE || !context.rules().isEmpty();
     }
 
     @Override

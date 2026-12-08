@@ -1,6 +1,7 @@
 package com.arsenalgraft.body.event.organ;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.body.event.BodyMiningHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -12,6 +13,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import javax.annotation.Nonnull;
@@ -20,6 +22,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -48,7 +51,7 @@ public final class TerrainDemolisher {
 
     private static final int MAX_BLOCKS_PER_TICK = 4000;
     private static final int SET_BLOCK_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
-    private static final Deque<Job> JOBS = new ArrayDeque<>();
+    private static final Map<MinecraftServer, Deque<Job>> JOBS = new IdentityHashMap<>();
 
     private TerrainDemolisher() {}
 
@@ -62,17 +65,24 @@ public final class TerrainDemolisher {
                                       @Nonnull BlockPos center, int radius, @Nonnull Mode mode,
                                       @Nonnull ObjIntConsumer<ServerPlayer> onComplete) {
         List<BlockPos> positions = sphere(center, radius);
-        JOBS.add(new Job(level, player.getUUID(), positions, mode, center, onComplete));
+        JOBS.computeIfAbsent(level.getServer(), server -> new ArrayDeque<>())
+                .add(new Job(level, player.getUUID(), positions, mode, center, onComplete));
     }
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
-        Job job = JOBS.peek();
-        if (job == null) {
+        Deque<Job> jobs = JOBS.get(event.getServer());
+        Job job = jobs == null ? null : jobs.peek();
+        if (job == null || job.level.getServer() != event.getServer()) {
             return;
         }
         int processed = 0;
         while (job.index < job.positions.size() && processed < MAX_BLOCKS_PER_TICK) {
+            ServerPlayer player = job.player();
+            if (player == null) {
+                job.index = job.positions.size();
+                break;
+            }
             BlockPos pos = job.positions.get(job.index++);
             processed++;
             BlockState state = job.level.getBlockState(pos);
@@ -80,11 +90,14 @@ public final class TerrainDemolisher {
                     || state.getDestroySpeed(job.level, pos) < 0.0F) {
                 continue;
             }
+            if (!job.level.mayInteract(player, pos) || !BodyMiningHandler.mayBreak(job.level, pos, state, player)
+                    || job.player() != player || job.level.getBlockState(pos) != state) {
+                continue;
+            }
             List<ItemStack> drops = List.of();
             if (job.mode != Mode.CONSUME) {
-                ServerPlayer player = job.player(event.getServer());
                 drops = Block.getDrops(state, job.level, pos, null,
-                        player, player != null ? player.getMainHandItem() : ItemStack.EMPTY);
+                        player, player.getMainHandItem());
             }
             if (job.level.setBlock(pos, Blocks.AIR.defaultBlockState(), SET_BLOCK_FLAGS)) {
                 for (ItemStack drop : drops) {
@@ -94,9 +107,15 @@ public final class TerrainDemolisher {
             }
         }
         if (job.index >= job.positions.size()) {
-            JOBS.poll();
-            job.finish(event.getServer());
+            jobs.remove();
+            if (jobs.isEmpty()) JOBS.remove(event.getServer());
+            job.finish();
         }
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        JOBS.remove(event.getServer());
     }
 
     private static List<BlockPos> sphere(BlockPos center, int radius) {
@@ -137,12 +156,13 @@ public final class TerrainDemolisher {
         }
 
         @Nullable
-        private ServerPlayer player(MinecraftServer server) {
-            return server.getPlayerList().getPlayer(playerId);
+        private ServerPlayer player() {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(playerId);
+            return player != null && player.serverLevel() == level ? player : null;
         }
 
-        private void finish(MinecraftServer server) {
-            ServerPlayer player = player(server);
+        private void finish() {
+            ServerPlayer player = player();
             if (mode != Mode.CONSUME) {
                 deliverLoot();
             }

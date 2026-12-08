@@ -10,6 +10,7 @@ import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.ClientModificationCatalog;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
+import com.arsenalgraft.client.gui.SurgicalTableProximityCache;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.menu.ModificationComponentMenu;
@@ -192,8 +193,7 @@ public class WorkshopPanel extends ArsenalPanel {
         Minecraft mc = Minecraft.getInstance();
         return mc.player != null && (mc.player.isCreative()
                 || !com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant()
-                || com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
-                        mc.player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS));
+                || SurgicalTableProximityCache.isNearby(mc.player));
     }
 
     private void renderSurgicalStatusPill(GuiGraphics g, boolean creative) {

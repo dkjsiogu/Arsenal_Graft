@@ -3,7 +3,6 @@ package com.arsenalgraft.client.renderer;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.capability.RemotePlayerModifications;
-import com.arsenalgraft.client.rift.RiftVfxRenderTypes;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
@@ -113,12 +112,12 @@ public class ManaShieldLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
                 (float) (cameraPos.z - player.getZ()));
 
         // === 内层:发光穹顶(ADDITIVE) ===
-        VertexConsumer glowConsumer = buffer.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW);
+        VertexConsumer glowConsumer = buffer.getBuffer(EnergyRenderTypes.GLOW);
         renderDome(matrix, glowConsumer, localCamera, intensity, 0.0F,
                 R, G, B, 0.3F * intensity);
 
         // === 外层:六边形网格(TRANSLUCENT) ===
-        VertexConsumer meshConsumer = buffer.getBuffer(RiftVfxRenderTypes.VORTEX_TRANSLUCENT);
+        VertexConsumer meshConsumer = buffer.getBuffer(EnergyRenderTypes.VEIL);
         renderDomeMesh(matrix, meshConsumer, localCamera, intensity, flashAlpha,
                 R, G, B, FLASH_R, FLASH_G, FLASH_B);
 

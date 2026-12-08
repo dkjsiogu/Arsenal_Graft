@@ -42,6 +42,8 @@ import java.util.Set;
  */
 public final class BodyRuleContext implements RuleContext {
 
+    private static final ThreadLocal<BodyRuleContext> ACTIVE_DAMAGE = new ThreadLocal<>();
+    private BodyRuleContext previousDamageContext;
     private final BodyContext body;
     @Nullable
     private final BodyEvent event;
@@ -51,7 +53,6 @@ public final class BodyRuleContext implements RuleContext {
     private final RuleDamageChain damageChain;
 
     private BuildIndex buildIndex;
-    private List<BodyRule> rules;
     @Nullable
     private BodyRule currentRule;
 
@@ -91,10 +92,7 @@ public final class BodyRuleContext implements RuleContext {
      */
     @Nonnull
     public List<BodyRule> rules() {
-        if (rules == null) {
-            rules = InstalledRules.forContext(body);
-        }
-        return rules;
+        return body.rules();
     }
 
     @Nonnull
@@ -160,7 +158,25 @@ public final class BodyRuleContext implements RuleContext {
     }
 
     void setCurrentRule(@Nullable BodyRule rule) {
+        if (damage != null && damageChain != null) {
+            if (currentRule == null && rule != null) {
+                previousDamageContext = ACTIVE_DAMAGE.get();
+                ACTIVE_DAMAGE.set(this);
+            } else if (currentRule != null && rule == null) {
+                if (previousDamageContext == null) ACTIVE_DAMAGE.remove();
+                else ACTIVE_DAMAGE.set(previousDamageContext);
+                previousDamageContext = null;
+            }
+        }
         this.currentRule = rule;
+    }
+
+    /** 当前线程是否正处于针对同一受害者的受击规则评估中（用于避免嵌套二次伤害抢占外层免伤窗口）。 */
+    public static boolean hasIncomingDamage(LivingEntity victim) {
+        for (BodyRuleContext frame = ACTIVE_DAMAGE.get(); frame != null; frame = frame.previousDamageContext) {
+            if (frame.damage.victim() == victim) return true;
+        }
+        return false;
     }
 
     @Nonnull

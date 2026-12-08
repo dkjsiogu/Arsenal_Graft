@@ -1,8 +1,10 @@
 package com.arsenalgraft.client;
 
 import com.arsenalgraft.support.McBootstrap;
+import com.arsenalgraft.network.SyncBodyPressurePacket;
 import com.arsenalgraft.client.compat.HealthMixinCompatibility;
 import com.arsenalgraft.client.hud.HudLayout;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.GuiLayerManager;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
@@ -32,6 +34,20 @@ class ArsenalHudRendererTest {
     @BeforeEach
     void resetLayerState() {
         VanillaHealthCompression.resetForTest();
+    }
+
+    @Test
+    void remotePressureSurvivesLocalSyncAndExpiresOnLogout() {
+        var remote = new SyncBodyPressurePacket(17, 0.5f, 0, 0, 0);
+        ClientBodyPressureState.accept(remote);
+        try {
+            ClientEventHandler.invalidateLocalCaches();
+            assertEquals(remote, ClientBodyPressureState.of(remote.playerId()));
+            ClientEventHandler.onLogout(new ClientPlayerNetworkEvent.LoggingOut(null, null, null));
+            assertTrue(ClientBodyPressureState.of(remote.playerId()).isEmpty());
+        } finally {
+            ClientBodyPressureState.clear(remote.playerId());
+        }
     }
 
     @Test

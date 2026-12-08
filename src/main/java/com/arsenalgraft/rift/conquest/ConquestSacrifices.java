@@ -4,13 +4,17 @@ import com.arsenalgraft.api.LocalText;
 import net.minecraft.network.chat.Component;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.item.SealedGraftPodItem;
 import com.arsenalgraft.network.ModificationDataSync;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -18,6 +22,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /** 同意与出资绑定一份明确提案；待确认状态不扣钱，提交时统一核对。 */
 public final class ConquestSacrifices {
@@ -153,34 +158,85 @@ public final class ConquestSacrifices {
         return Set.copyOf(data.dimension(proposal.part.dimension()).units().values());
     }
 
-    /** 仅修复账本先落盘而玩家文件未落盘的绑定；已转入宿主的实例不复制回玩家。 */
+    /** 仅修复账本先落盘而玩家文件未落盘的绑定；已转入宿主或封入培养舱的实例不复制回玩家。 */
     public static void reconcile(ServerPlayer player) {
-        var data = ConquestSavedData.get(player.server);
-        var own = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        for (var dimension : data.dimensions()) for (var entry : dimension.lossRecords().entrySet()) {
-            CompoundTag record = entry.getValue();
-            if (!record.hasUUID("Beneficiary") || !record.getUUID("Beneficiary").equals(player.getUUID())
-                    || record.hasUUID("HolderHost")) continue;
-            InstalledModification mod = own.getOwnedModification(record.getUUID("InstanceId"));
-            if (mod == null) {
-                mod = InstalledModification.deserializeNBT(player.registryAccess(), record.getCompound("InstanceData"));
-                if (mod != null && (!record.getBoolean("WasInstalled") || own.installExisting(mod) == null)) own.storeManufactured(mod);
-            } else if (mod.worldPart().isEmpty()) mod.bindWorldPart(entry.getKey());
-        }
+        reconcile(ConquestSavedData.get(player.server), player.getUUID(),
+                player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA), player.registryAccess(),
+                player.getInventory(), player.getEnderChestInventory());
         WorldPartBenefits.refresh(player);
     }
 
+    static void reconcile(ConquestSavedData data, UUID player, PlayerModificationData own,
+                          HolderLookup.Provider registries, Container... inventories) {
+        for (var dimension : data.dimensions()) for (var entry : dimension.lossRecords().entrySet()) {
+            CompoundTag record = entry.getValue();
+            String ownerKey = record.hasUUID("HolderPlayer") ? "HolderPlayer" : "Beneficiary";
+            if (record.getBoolean("HolderPod") || record.hasUUID("HolderHost")
+                    || !record.hasUUID(ownerKey) || !record.getUUID(ownerKey).equals(player)) continue;
+            UUID instance = record.getUUID("InstanceId");
+            InstalledModification mod = own.getOwnedModification(instance);
+            if (mod == null) {
+                if (!record.hasUUID("HolderPlayer")) {
+                    InstalledModification sealed = findSealed(instance, registries, inventories);
+                    if (sealed != null) {
+                        record.put("InstanceData", sealed.serializeNBT(registries));
+                        record.putBoolean("HolderPod", true);
+                        data.setDirty();
+                        continue;
+                    }
+                }
+                mod = InstalledModification.deserializeNBT(registries, record.getCompound("InstanceData"));
+                if (mod != null && (!record.getBoolean("WasInstalled") || own.installExisting(mod) == null)) own.storeManufactured(mod);
+            } else if (mod.worldPart().isEmpty()) mod.bindWorldPart(entry.getKey());
+        }
+    }
+
+    private static InstalledModification findSealed(UUID instance, HolderLookup.Provider registries, Container[] inventories) {
+        for (Container inventory : inventories) for (int i = 0; i < inventory.getContainerSize(); i++) {
+            var stack = inventory.getItem(i);
+            if (!(stack.getItem() instanceof SealedGraftPodItem)) continue;
+            var carried = SealedGraftPodItem.instance(stack, registries);
+            if (carried != null && instance.equals(carried.getSlotId())) return carried;
+        }
+        return null;
+    }
+
+    /** 同步世界部件在培养舱与玩家身体之间的持仓标记，防止登录补账时重复生成实例。 */
+    public static void markInPod(ServerPlayer player, InstalledModification mod, boolean inPod) {
+        updateHolder(player.server, mod, record -> {
+            record.remove("HolderHost");
+            if (inPod) record.putBoolean("HolderPod", true);
+            else {
+                record.remove("HolderPod");
+                record.putUUID("HolderPlayer", player.getUUID());
+                record.putBoolean("WasInstalled", true);
+            }
+        });
+    }
+
     public static void moveInstance(MinecraftServer server, InstalledModification mod, UUID host) {
+        updateHolder(server, mod, record -> {
+            record.remove("HolderPod");
+            if (host == null) {
+                record.remove("HolderHost");
+                if (mod.manufacturedBy() != null) record.putUUID("HolderPlayer", mod.manufacturedBy());
+            } else record.putUUID("HolderHost", host);
+        });
+    }
+
+    private static void updateHolder(MinecraftServer server, InstalledModification mod,
+                                     Consumer<CompoundTag> update) {
         if (mod.worldPart().isEmpty()) return;
         var data = ConquestSavedData.get(server);
-        data.dimensions().forEach(dimension -> dimension.lossRecords().values().forEach(record -> {
-            if (record.hasUUID("InstanceId") && record.getUUID("InstanceId").equals(mod.getSlotId())) {
-                if (host == null) record.remove("HolderHost");
-                else record.putUUID("HolderHost", host);
+        for (DimensionConquest dimension : data.dimensions()) {
+            CompoundTag record = dimension.lossRecords().get(mod.worldPart());
+            if (record != null && record.hasUUID("InstanceId") && record.getUUID("InstanceId").equals(mod.getSlotId())) {
                 record.put("InstanceData", mod.serializeNBT(server.registryAccess()));
+                update.accept(record);
                 data.setDirty();
+                return;
             }
-        }));
+        }
     }
 
     public static ListTag snapshot(ServerPlayer player) {

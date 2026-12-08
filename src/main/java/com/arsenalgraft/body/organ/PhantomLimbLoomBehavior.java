@@ -1,5 +1,6 @@
 package com.arsenalgraft.body.organ;
 
+import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.ModificationBodyProfile;
@@ -8,6 +9,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 import javax.annotation.Nonnull;
 import java.util.Collection;
@@ -16,6 +20,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** SENSE：幻肢织机在格挡脉冲出现时预编下一次攻击(短时更强)并安排一只手,本版不做动作队列。 */
+@EventBusSubscriber(modid = ArsenalGraft.MODID)
 public final class PhantomLimbLoomBehavior implements OrganBehavior {
 
     public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "phantom_limb_loom");
@@ -41,7 +46,12 @@ public final class PhantomLimbLoomBehavior implements OrganBehavior {
 
     @Override
     public boolean matches(@Nonnull BodyContext context) {
-        return context.player() != null && matchesContract(context.profiles());
+        ServerPlayer player = context.player();
+        if (player == null) return false;
+        if (matchesContract(context.profiles()) || PREARM_EXPIRY.containsKey(player.getUUID())) return true;
+        AttributeInstance attack = player.getAttribute(Attributes.ATTACK_DAMAGE);
+        return (attack != null && attack.hasModifier(LOOM_MODIFIER_ID))
+                || context.network().read(BodySignal.FREE_LIMB).filter(value -> SOURCE.equals(value.source())).isPresent();
     }
 
     @Nonnull
@@ -58,11 +68,12 @@ public final class PhantomLimbLoomBehavior implements OrganBehavior {
     public void tick(@Nonnull BodyContext context) {
         BodySignalNetwork network = context.network();
         UUID playerId = context.player().getUUID();
-        if (!network.pulses(BodySignal.PARRY_REQUEST).isEmpty()) {
+        boolean installed = matchesContract(context.profiles());
+        if (installed && !network.pulses(BodySignal.PARRY_REQUEST).isEmpty()) {
             PREARM_EXPIRY.put(playerId, context.gameTime() + PREARM_TICKS);
         }
         long expiry = PREARM_EXPIRY.getOrDefault(playerId, -1L);
-        if (expiry <= context.gameTime()) {
+        if (!installed || expiry <= context.gameTime()) {
             PREARM_EXPIRY.remove(playerId);
             removePrearm(context.player());
             network.read(BodySignal.FREE_LIMB)
@@ -98,6 +109,11 @@ public final class PhantomLimbLoomBehavior implements OrganBehavior {
     /** 玩家登出/重生时清掉其预编窗口。 */
     static {
         com.arsenalgraft.body.PlayerCleanupRegistry.register("PhantomLimbLoomBehavior", PhantomLimbLoomBehavior::cleanupPlayer);
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        PREARM_EXPIRY.clear();
     }
 
     public static void cleanupPlayer(UUID playerId) {

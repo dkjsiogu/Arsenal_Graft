@@ -3,10 +3,26 @@ package com.arsenalgraft.integration.spell;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class IronsSpellsCompatTest {
+
+    @Test
+    void manaModifierUsesTheCurrentEventCostIncludingZero() throws ReflectiveOperationException {
+        class CastEvent {
+            int manaCost = 76;
+            public int getManaCost() { return manaCost; }
+            public void setManaCost(int cost) { manaCost = cost; }
+        }
+        CastEvent cast = new CastEvent();
+        IronsSpellApi.scaleManaCost(cast, 0.75f);
+        assertEquals(57, cast.getManaCost());
+        cast.setManaCost(0);
+        IronsSpellApi.scaleManaCost(cast, 0.5f);
+        assertEquals(0, cast.getManaCost());
+    }
 
     @Test
     void unknownCooldownDoesNotBlockManaBasedCheck() {

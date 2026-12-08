@@ -2,11 +2,13 @@ package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.model.CoreModelAsset;
+import com.arsenalgraft.rift.model.CoreModelShape;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
@@ -137,50 +139,51 @@ final class RiftCorePartTemplate {
         return ResourceLocation.withDefaultNamespace("textures/block/" + name + ".png");
     }
 
-    record Core(RiftRitualRoute.VisualSide side, List<Part> parts) {
-        Core {
-            parts = List.copyOf(parts);
+    static final class Core {
+        private final RiftRitualRoute.VisualSide side;
+        private final List<Part> parts;
+        final List<List<RenderPart>> passes;
+        private final int textureCount;
+
+        Core(RiftRitualRoute.VisualSide side, List<Part> parts) {
+            this.side = side;
+            this.parts = List.copyOf(parts);
+            var textureSlots = new HashMap<ResourceLocation, Integer>();
+            List<RenderPart> opaque = new ArrayList<>();
+            List<RenderPart> emissive = new ArrayList<>();
+            List<RenderPart> translucent = new ArrayList<>();
+            for (Part part : parts) {
+                if ((part.color() >>> 24) == 0) continue;
+                int slot = textureSlots.computeIfAbsent(part.texture(), ignored -> textureSlots.size());
+                var prepared = RenderPart.of(part, slot);
+                if (prepared.translucent()) translucent.add(prepared);
+                else if (part.fullBright()) emissive.add(prepared);
+                else opaque.add(prepared);
+            }
+            passes = List.of(List.copyOf(opaque), List.copyOf(emissive), List.copyOf(translucent));
+            textureCount = textureSlots.size();
         }
+
+        RiftRitualRoute.VisualSide side() { return side; }
+        List<Part> parts() { return parts; }
 
         void render(PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
-            // 先绘制不透明实心体，再绘制无光自发光体，最后绘制半透明片元，避免半透明遮挡实心体与状态切换抖动。
-            renderPass(poseStack, buffer, packedLight, 0);
-            renderPass(poseStack, buffer, packedLight, 1);
-            renderPass(poseStack, buffer, packedLight, 2);
-        }
-
-        private void renderPass(PoseStack poseStack, MultiBufferSource buffer, int packedLight, int pass) {
-            for (Part part : parts) {
-                if (((part.color() >>> 24) & 0xFF) == 0) continue;
-                boolean translucent = ((part.color() >>> 24) & 0xFF) < 0xFF
-                        || part.hasTag("membrane")
-                        || part.texture().getPath().endsWith("floating_page_runes.png")
-                        || part.texture().getPath().endsWith("glowing_facet.png");
-                int bucket = translucent ? 2 : (part.fullBright() ? 1 : 0);
-                if (bucket != pass) continue;
-                int light = part.fullBright() ? RiftCuboidRenderer.FULL_BRIGHT : packedLight;
-                if (com.arsenalgraft.rift.model.CoreModelShape.of(part.tags()) != com.arsenalgraft.rift.model.CoreModelShape.BOX) {
-                    CoreCurvedMesh.render(poseStack, buffer, light, part);
-                    continue;
-                }
-                RiftCuboidRenderer boxes = RiftCuboidRenderer.textured(
-                        poseStack, buffer, packedLight, part.texture());
-                boolean noCull = part.hasTag("no_cull") || part.hasTag("double_sided")
-                        || part.texture().getPath().endsWith("floating_page_runes.png");
-                if (part.hasTag("layered_solid")) {
-                    if (noCull) {
-                        boxes.layeredNoCullBoxAtRotated(light, part.color(), part.x(), part.y(), part.z(),
-                                part.pitch(), part.yaw(), part.roll(), part.sx(), part.sy(), part.sz());
-                    } else {
-                        boxes.layeredBoxAtRotated(light, part.color(), part.x(), part.y(), part.z(),
-                                part.pitch(), part.yaw(), part.roll(), part.sx(), part.sy(), part.sz());
+            var boxes = new RiftCuboidRenderer[textureCount];
+            for (List<RenderPart> pass : passes) {
+                for (RenderPart prepared : pass) {
+                    Part part = prepared.part();
+                    int light = part.fullBright() ? RiftCuboidRenderer.FULL_BRIGHT : packedLight;
+                    if (prepared.shape() != CoreModelShape.BOX) {
+                        CoreCurvedMesh.render(poseStack, buffer, light, prepared);
+                        continue;
                     }
-                } else if (noCull) {
-                    boxes.noCullBoxAtRotated(light, part.color(), part.x(), part.y(), part.z(),
-                            part.pitch(), part.yaw(), part.roll(), part.sx(), part.sy(), part.sz());
-                } else {
-                    boxes.boxAtRotated(light, part.color(), part.x(), part.y(), part.z(),
-                            part.pitch(), part.yaw(), part.roll(), part.sx(), part.sy(), part.sz());
+                    int slot = prepared.textureSlot();
+                    if (boxes[slot] == null) {
+                        boxes[slot] = RiftCuboidRenderer.textured(poseStack, buffer, packedLight, part.texture());
+                    }
+                    boxes[slot].boxAtRotated(light, part.color(), part.x(), part.y(), part.z(),
+                            part.pitch(), part.yaw(), part.roll(), part.sx(), part.sy(), part.sz(),
+                            prepared.layeredSolid(), prepared.noCull());
                 }
             }
         }
@@ -192,6 +195,21 @@ final class RiftCorePartTemplate {
             for (Part part : parts) {
                 part.validate();
             }
+        }
+    }
+
+    record RenderPart(Part part, int textureSlot, CoreModelShape shape, boolean translucent, boolean noCull,
+                      boolean layeredSolid, boolean bioOrb, boolean secondaryOrb) {
+        static RenderPart of(Part part, int textureSlot) {
+            var shape = CoreModelShape.of(part.tags());
+            String path = part.texture().getPath();
+            boolean pageRunes = path.endsWith("floating_page_runes.png");
+            boolean translucent = (part.color() >>> 24) < 255 || part.hasTag("membrane")
+                    || pageRunes || path.endsWith("glowing_facet.png");
+            boolean noCull = part.hasTag("no_cull") || shape == CoreModelShape.MEMBRANE
+                    || (shape == CoreModelShape.BOX && (part.hasTag("double_sided") || pageRunes));
+            return new RenderPart(part, textureSlot, shape, translucent, noCull, part.hasTag("layered_solid"),
+                    part.hasTag("bioluminescent"), part.hasTag("secondary_glow"));
         }
     }
 

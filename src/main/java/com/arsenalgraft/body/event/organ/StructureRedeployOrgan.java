@@ -85,9 +85,13 @@ public final class StructureRedeployOrgan implements BodyEventOrgan {
         int radius = Math.max(MIN_RADIUS, Math.min(MAX_RADIUS,
                 (int) Math.cbrt(3.0 * blocks / (4.0 * Math.PI))));
         BlockPos center = origin.above(radius + 1);
-        TerrainBuilder.buildSphere(player.serverLevel(), center, radius, Blocks.STONE.defaultBlockState(),
+        var level = player.serverLevel();
+        var owner = player.getUUID();
+        TerrainBuilder.buildSphere(level, center, radius, Blocks.STONE.defaultBlockState(),
                 placed -> {
-                    BodySignalNetwork network = PlayerBodySignalRuntime.network(player);
+                    ServerPlayer finisher = level.getServer().getPlayerList().getPlayer(owner);
+                    if (finisher == null || finisher.serverLevel() != level) return;
+                    BodySignalNetwork network = PlayerBodySignalRuntime.network(finisher);
                     network.addDecayingState(BodySignal.ARCANE_PRESSURE, Math.min(50.0, placed * 0.02),
                             "arcane_extractor", null);
                     ArsenalGraft.LOGGER.info("[structureRedeploy] rebuilt {} blocks (r={}) from a compressed structure of {}, +arcane_pressure",

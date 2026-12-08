@@ -25,6 +25,111 @@ class ConquestLedgerTest {
     }
 
     @Test
+    void loginRecoveryFollowsTheGraftOutOfThePod() {
+        var provider = com.arsenalgraft.support.McBootstrap.provider();
+        var template = com.arsenalgraft.api.ModificationTemplate.builder(IRON).build();
+        var graft = new com.arsenalgraft.api.InstalledModification(template);
+        graft.bindWorldPart("diamond_vein");
+        var record = new CompoundTag();
+        record.putUUID("Beneficiary", A);
+        record.putUUID("InstanceId", graft.getSlotId());
+        record.put("InstanceData", graft.serializeNBT(provider));
+        record.putBoolean("HolderPod", true);
+        var data = new ConquestSavedData();
+        data.recordLoss(OVERWORLD, graft.worldPart(), record);
+        data = ConquestSavedData.load(data.save(new CompoundTag(), null), null);
+        var original = new com.arsenalgraft.capability.PlayerModificationData();
+        ConquestSacrifices.reconcile(data, A, original, provider);
+        assertNull(original.getOwnedModification(graft.getSlotId()));
+
+        var holder = data.dimension(OVERWORLD).lossRecords().get(graft.worldPart());
+        holder.remove("HolderPod");
+        var oldPod = com.arsenalgraft.item.SealedGraftPodItem.create(graft.getTemplateId(), 1);
+        com.arsenalgraft.item.SealedGraftPodItem.writeInstance(oldPod, graft, provider);
+        ConquestSacrifices.reconcile(data, A, original, provider, new net.minecraft.world.SimpleContainer(oldPod));
+        assertTrue(holder.getBoolean("HolderPod"));
+        assertNull(original.getOwnedModification(graft.getSlotId()));
+        var visible = data.dimension(OVERWORLD).snapshot().getCompound("Losses").getCompound(graft.worldPart());
+        assertFalse(visible.contains("InstanceData"));
+        assertFalse(visible.contains("HolderPod"));
+
+        holder.remove("HolderPod");
+        holder.putUUID("HolderPlayer", B);
+        ConquestSacrifices.reconcile(data, A, original, provider);
+        assertNull(original.getOwnedModification(graft.getSlotId()));
+        var recipient = new com.arsenalgraft.capability.PlayerModificationData();
+        ConquestSacrifices.reconcile(data, B, recipient, provider);
+        ConquestSacrifices.reconcile(data, B, recipient, provider);
+        assertEquals(1, recipient.getStoredModifications().size());
+        assertEquals(graft.worldPart(), recipient.getOwnedModification(graft.getSlotId()).worldPart());
+    }
+
+    @Test
+    void scarceReserveIsSharedInProportionAndRoundingUsesCreditOrder() {
+        var data = new ConquestSavedData();
+        var world = data.dimension(OVERWORLD);
+        var copper = ResourceLocation.withDefaultNamespace("copper_ingot");
+        var category = ConquestCatalog.Category.COMMON;
+        var sources = List.of(new ConquestCatalog.Source(OVERWORLD, IRON, category, 1, List.of(), 2, 1, "", ""),
+                new ConquestCatalog.Source(OVERWORLD, copper, category, 1, List.of(), 1, 1, "", ""));
+        world.bindSource(OVERWORLD, new ConquestDimensions.Profile(OVERWORLD, "", false, 1, List.of(), sources, Map.of()));
+        world.units.put(A, A);
+        world.units.put(B, B);
+        world.activeOwners.addAll(List.of(A, B));
+        var pool = world.reserve().pool(category);
+        pool.voidAmount(pool.remaining() - 10);
+        var paid = ConquestProduction.creditProduction(data, world, 1, 9600);
+        assertEquals(List.of(4L, 2L, 3L, 1L), List.of(paid.get(A).count(IRON), paid.get(A).count(copper),
+                paid.get(B).count(IRON), paid.get(B).count(copper)));
+        assertEquals(10, pool.delivered());
+        assertEquals(0, pool.remaining());
+        assertEquals(pool.initial(), pool.conserved());
+    }
+
+    @Test
+    void extractionHistoryStaysServerSideAndOnlyCurrentChannelSitesSurvive() {
+        var data = new ConquestSavedData();
+        assertTrue(data.victory(OVERWORLD, 1, List.of(A)));
+        assertTrue(data.bindChannel(A, OVERWORLD));
+        assertEquals(1, data.extract(OVERWORLD, A, IRON, "landmark", 1));
+        assertEquals(1, data.pull(OVERWORLD, A, IRON, 1));
+        assertFalse(data.dimension(OVERWORLD).snapshot().contains("ExtractedSites"));
+        var disk = data.save(new CompoundTag(), null);
+        disk.putLong("Clock", ConquestSavedData.EXTRACT_WINDOW_TICKS);
+        String currentKey = "channel:" + OVERWORLD + ":" + A + ":1:0:COMMON";
+        var sites = disk.getList("Dimensions", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0)
+                .getList("ExtractedSites", net.minecraft.nbt.Tag.TAG_STRING);
+        sites.add(net.minecraft.nbt.StringTag.valueOf(currentKey));
+        var restored = ConquestSavedData.load(disk, null);
+        assertEquals(Set.of("landmark:COMMON", currentKey), restored.dimension(OVERWORLD).extractedSites());
+        assertEquals(0, restored.pull(OVERWORLD, A, IRON, 1));
+        assertEquals("site", restored.channelState(A).refusal());
+        for (int i = 0; i < ConquestSavedData.EXTRACT_WINDOW_TICKS; i++) restored.tick(Set.of(A));
+        assertEquals(Set.of("landmark:COMMON"), restored.dimension(OVERWORLD).extractedSites());
+        assertEquals(1, restored.pull(OVERWORLD, A, IRON, 1));
+        assertEquals(0, restored.extract(OVERWORLD, A, IRON, "landmark", 1));
+    }
+
+    @Test
+    void boundChannelRefusesFormerShareholderBeforeSettlement() {
+        var data = new ConquestSavedData();
+        assertTrue(data.victory(OVERWORLD, 1, List.of(A)));
+        assertTrue(data.bindChannel(A, OVERWORLD));
+        assertEquals(8, data.pull(OVERWORLD, A, IRON, 8));
+        assertTrue(data.transfer(OVERWORLD, A, A, B));
+        data.tick(Set.of(B));
+        var world = data.dimension(OVERWORLD);
+        var pool = world.reserve().pool(ConquestCatalog.Category.COMMON);
+        long remaining = pool.remaining(), balance = data.account(A).count(IRON), settled = world.lastSettlement();
+        assertEquals(0, data.pull(OVERWORLD, A, IRON, 8));
+        assertEquals("share", data.channelState(A).refusal());
+        assertEquals(8, data.channelState(A).used());
+        assertEquals(balance, data.account(A).count(IRON));
+        assertEquals(remaining, pool.remaining());
+        assertEquals(settled, world.lastSettlement());
+    }
+
+    @Test
     void ordinaryBattleHitKeepsGlobalDamageScaleAndGuideStatesTheHealthFloor() throws java.io.IOException {
         var s1 = ConquestCombat.budget(1);
         assertEquals(14F, s1.incomingHit(false, 1), 0.001F);
@@ -450,6 +555,8 @@ class ConquestLedgerTest {
     void bovineLossLeavesExactlyOneQuarterOfLeather() {
         ConquestSavedData data = new ConquestSavedData();
         for (int stage = 1; stage <= 6; stage++) data.victory(OVERWORLD, stage, List.of(A));
+        var organic = data.dimension(OVERWORLD).reserve().pool(ConquestCatalog.Category.ORGANIC);
+        organic.grant(organic.initial());
         ResourceLocation leather = ResourceLocation.withDefaultNamespace("leather");
         long before = data.account(A).count(leather);
         data.recordLoss(OVERWORLD, "bovine_life", new CompoundTag());
@@ -509,6 +616,8 @@ class ConquestLedgerTest {
     void livingOutputReplacesOnlyTheChosenSpeciesAndSurvivesSaving() {
         ConquestSavedData data = new ConquestSavedData();
         for (int stage = 1; stage <= 6; stage++) data.victory(OVERWORLD, stage, List.of(A));
+        var organic = data.dimension(OVERWORLD).reserve().pool(ConquestCatalog.Category.ORGANIC);
+        organic.grant(organic.initial());
         ResourceLocation leather = ResourceLocation.withDefaultNamespace("leather");
         ResourceLocation cow = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "living/cow");
         long before = data.account(A).count(leather);

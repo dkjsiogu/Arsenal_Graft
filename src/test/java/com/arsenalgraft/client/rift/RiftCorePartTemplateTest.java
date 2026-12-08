@@ -1,16 +1,79 @@
 package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.rift.RiftRitualRoute;
+import com.arsenalgraft.rift.model.CoreModelShape;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormatElement;
+import net.minecraft.resources.ResourceLocation;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RiftCorePartTemplateTest {
+    @Test
+    void visiblePartsKeepAuthoredOrderWithinEachPass() {
+        var solid = part("solid", 0xFFFFFFFF, false, "iron", "layered_solid", "double_sided");
+        var glow = part("glow", 0xFFFFFFFF, true, "iron");
+        var hidden = part("hidden", 0x00FFFFFF, true, "iron");
+        var page = part("page", 0xFFFFFFFF, true, "floating_page_runes");
+        var facet = part("facet", 0xFFFFFFFF, false, "glowing_facet");
+        var web = part("web", 0xFFFFFFFF, false, "tissue", "membrane");
+        var glass = part("glass", 0x80FFFFFF, false, "iron");
+        var core = new RiftCorePartTemplate.Core(RiftRitualRoute.VisualSide.MAGIC,
+                List.of(page, glow, solid, hidden, glass, web, facet));
+
+        assertEquals(List.of(List.of(solid), List.of(glow), List.of(page, glass, web, facet)),
+                core.passes.stream().map(pass -> pass.stream().map(RiftCorePartTemplate.RenderPart::part).toList()).toList());
+        var opaque = core.passes.get(0).getFirst();
+        assertTrue(opaque.layeredSolid() && opaque.noCull());
+        assertEquals(opaque.textureSlot(), core.passes.get(1).getFirst().textureSlot());
+        assertTrue(core.passes.get(2).getFirst().noCull());
+        assertEquals(CoreModelShape.MEMBRANE, core.passes.get(2).get(2).shape());
+    }
+
+    private static RiftCorePartTemplate.Part part(String group, int color, boolean bright, String texture, String... tags) {
+        return new RiftCorePartTemplate.Part(group, "steel", color, bright,
+                ResourceLocation.withDefaultNamespace("textures/" + texture + ".png"),
+                0, 0, 0, 1, 1, 1, 0, 0, 0, Set.of(tags));
+    }
+
+    @Test
+    void heartSacFacesPointAlongTheirLightingNormals() {
+        var format = DefaultVertexFormat.NEW_ENTITY;
+        int stride = format.getVertexSize();
+        try (var storage = new ByteBufferBuilder(18 * 12 * 4 * stride)) {
+            var builder = new BufferBuilder(storage, VertexFormat.Mode.QUADS, format);
+            CoreVfxMesh.organicHeartSac(new PoseStack().last(), builder, 0, 0, 0, 1.42f, 1.24f, 1.18f,
+                    5, 0.22f, 0.4f, 210, 186, 188, 255, 0);
+            try (var mesh = builder.buildOrThrow()) {
+                assertEquals(18 * 12 * 4, mesh.drawState().vertexCount());
+                var vertices = mesh.vertexBuffer();
+                for (int i = 0; i < mesh.drawState().vertexCount(); i += 4) {
+                    int pos = i * stride + format.getOffset(VertexFormatElement.POSITION);
+                    var a = new Vector3f(pos, vertices);
+                    var ab = new Vector3f(pos + stride, vertices).sub(a);
+                    var ac = new Vector3f(pos + 2 * stride, vertices).sub(a);
+                    var ad = new Vector3f(pos + 3 * stride, vertices).sub(a);
+                    int normal = i * stride + format.getOffset(VertexFormatElement.NORMAL);
+                    var outward = new Vector3f(vertices.get(normal), vertices.get(normal + 1), vertices.get(normal + 2));
+                    assertTrue(ab.cross(ac).add(ac.cross(ad)).dot(outward) > 0, "quad " + i / 4);
+                }
+            }
+        }
+    }
+
     @Test
     void expandsRadialRepeatIntoRotatedParts() {
         var root = JsonParser.parseString("""

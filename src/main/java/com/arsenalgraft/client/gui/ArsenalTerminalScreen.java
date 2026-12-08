@@ -155,8 +155,7 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         g.drawString(font, boldTitle, leftPos + 32, titleY + 4, ArsenalScreenStyle.TEXT, true);
 
         boolean nearTable = minecraft != null && minecraft.player != null
-                && (minecraft.player.isCreative() || com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
-                        minecraft.player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS));
+                && (minecraft.player.isCreative() || SurgicalTableProximityCache.isNearby(minecraft.player));
         Component modeBadge = Component.translatable(nearTable
                 ? "gui.arsenalgraft.terminal.mode_clinical"
                 : "gui.arsenalgraft.terminal.mode_remote");

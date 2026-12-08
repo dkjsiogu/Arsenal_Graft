@@ -2,7 +2,6 @@ package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
-import com.arsenalgraft.client.gui.panel.RiftPanel;
 import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.conquest.CoreLayout;
@@ -100,7 +99,7 @@ public final class ConquestVisuals {
             }
             flow(pose.last().pose(), buffers.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW), camera, layout, time);
         }
-        var dimension = RiftPanel.currentDimension(snapshot);
+        var dimension = ClientConquestState.currentDimension();
         if (dimension != null && dimension.stage() > 0) {
             fractures(pose.last().pose(), buffers.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW), camera,
                     mc.player.position(), dimension.stage(), mc.level.dimension().equals(net.minecraft.world.level.Level.NETHER));
@@ -151,7 +150,7 @@ public final class ConquestVisuals {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.isPaused()) { lastSound = 0; return; }
         ConquestTerrainVisibility.tick(mc);
-        var dimension = RiftPanel.currentDimension(ClientConquestState.snapshot());
+        var dimension = ClientConquestState.currentDimension();
         if (dimension == null || dimension.stage() == 0) return;
         long now = mc.level.getGameTime();
         if (now - lastSound < 500 || now < lastSound) { if (now < lastSound) lastSound = now; return; }

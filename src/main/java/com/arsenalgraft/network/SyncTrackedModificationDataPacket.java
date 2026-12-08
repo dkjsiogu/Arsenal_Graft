@@ -1,7 +1,9 @@
 package com.arsenalgraft.network;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.capability.ArsenalCapabilities;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -50,8 +52,17 @@ public record SyncTrackedModificationDataPacket(UUID playerId, CompoundTag data)
         context.enqueueWork(() -> ClientPacketBridge.handleSyncTrackedModificationData(packet));
     }
 
-    /** 从玩家数据创建同步包(大小防护与 {@link SyncModificationDataPacket} 共用)。 */
+    /** 仅序列化第三人称渲染所需的已安装改造外观字段，省略私人仓储与非视觉背包内容。 */
     public static SyncTrackedModificationDataPacket fromPlayer(Player player) {
-        return new SyncTrackedModificationDataPacket(player.getUUID(), SyncModificationDataPacket.buildSyncNbt(player));
+        var data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        CompoundTag tag = data.serializeForTracking(player.registryAccess());
+        if (tag.sizeInBytes() > SyncModificationDataPacket.MAX_SYNC_NBT_BYTES) {
+            for (Tag row : tag.getList("InstalledModifications", Tag.TAG_COMPOUND)) {
+                for (Tag component : ((CompoundTag) row).getList("Components", Tag.TAG_COMPOUND)) {
+                    ((CompoundTag) component).getCompound("Data").remove("Items");
+                }
+            }
+        }
+        return new SyncTrackedModificationDataPacket(player.getUUID(), tag);
     }
 }

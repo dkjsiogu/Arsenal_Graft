@@ -1,8 +1,15 @@
 package com.arsenalgraft.rule;
 
+import com.arsenalgraft.body.BodySignalNetwork;
+import com.arsenalgraft.body.organ.BodyContext;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -13,6 +20,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -41,6 +49,55 @@ class RuleDamageLayerTest {
     }
 
     // ==================== 解析契约 ====================
+
+    @Test
+    void nestedRulesOnlyPreserveImmunityOfVictimsStillOnTheStack() {
+        ArmorStand first = new ArmorStand(EntityType.ARMOR_STAND, null);
+        ArmorStand second = new ArmorStand(EntityType.ARMOR_STAND, null);
+        var body = BodyContext.detached(new BodySignalNetwork(), List.of());
+        var source = new DamageSource(Holder.direct(new DamageType("rule", 0)));
+        BodyRule rule = parse("""
+                [{"when":{"damage":"taken"},"then":[{"armor_pierce":0.5}]}]
+                """).getFirst();
+        RuleDamageChain chain = RuleDamageChain.enter();
+        var outer = new BodyRuleContext(body, null, new RuleDamage(source, first, 8), chain);
+        var inner = new BodyRuleContext(body, null, new RuleDamage(source, second, 4), chain);
+        try {
+            outer.setCurrentRule(rule);
+            assertTrue(BodyRuleContext.hasIncomingDamage(first));
+            assertFalse(BodyRuleContext.hasIncomingDamage(second));
+            try {
+                inner.setCurrentRule(rule);
+                assertTrue(BodyRuleContext.hasIncomingDamage(second));
+                assertTrue(BodyRuleContext.hasIncomingDamage(first));
+            } finally {
+                inner.setCurrentRule(null);
+            }
+            assertFalse(BodyRuleContext.hasIncomingDamage(second));
+        } finally {
+            outer.setCurrentRule(null);
+            RuleDamageChain.exit();
+        }
+        assertFalse(BodyRuleContext.hasIncomingDamage(first));
+    }
+
+    @Test
+    void ruleResolutionIsSharedAcrossPhasesAndExpiresWithTheBodyContext() {
+        List<BodyRule> previous = SharedRuleLoader.all();
+        try {
+            List<BodyRule> loaded = parse("""
+                    [{"when":{"damage":"taken"},"then":[{"scale_damage":0.5}]}]
+                    """);
+            SharedRuleLoader.setForTest(loaded);
+            BodyContext body = BodyContext.detached(new BodySignalNetwork(), List.of());
+            assertEquals(loaded, new BodyRuleContext(body, null).rules());
+            SharedRuleLoader.setForTest(List.of());
+            assertEquals(loaded, new BodyRuleContext(body, null).rules());
+            assertTrue(BodyContext.detached(body.network(), List.of()).rules().isEmpty());
+        } finally {
+            SharedRuleLoader.setForTest(previous);
+        }
+    }
 
     @Test
     void damageTriggersParse() {

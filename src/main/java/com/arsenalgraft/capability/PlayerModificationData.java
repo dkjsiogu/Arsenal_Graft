@@ -3,16 +3,25 @@ package com.arsenalgraft.capability;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.api.SlotFilter;
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.body.BodyHostProfile;
 import com.arsenalgraft.body.BodyHostType;
 import com.arsenalgraft.body.SlotCapacity;
+import com.arsenalgraft.combat.WeaponUtils;
+import com.arsenalgraft.component.IModificationComponent;
+import com.arsenalgraft.component.impl.HeterograftComponent;
+import com.arsenalgraft.component.impl.InventoryComponent;
+import com.arsenalgraft.component.impl.VoidAspectComponent;
+import com.arsenalgraft.integration.spell.SpellBridge;
 
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.util.INBTSerializable;
 
 import javax.annotation.Nonnull;
@@ -564,6 +573,81 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     }
 
     // ==================== NBT 序列化 ====================
+
+    /** 专用于远程玩家追踪包的脱敏序列化：只保留外观与第三人称可见武器/法术书，剔除仓库与私人容器。 */
+    public CompoundTag serializeForTracking(HolderLookup.Provider provider) {
+        ListTag installed = new ListTag();
+        for (InstalledModification mod : installedModifications.values()) {
+            try {
+                ListTag components = trackingComponents(mod, provider);
+                boolean shieldArm = mod.isActive() && mod.getSlotType() == SlotType.HAND
+                        && mod.getComponent(InventoryComponent.TYPE) instanceof InventoryComponent inventory
+                        && inventory.getSlotFilter() == SlotFilter.SHIELD;
+                if (components.isEmpty() && !mod.isAssimilated() && !shieldArm) continue;
+                CompoundTag row = new CompoundTag();
+                row.putUUID("SlotId", mod.getSlotId());
+                row.putString("TemplateId", mod.getTemplateId().toString());
+                row.putString("SlotType", mod.getSlotType().name());
+                row.putBoolean("Active", mod.isActive());
+                row.putBoolean("Assimilated", mod.isAssimilated());
+                row.put("Components", components);
+                installed.add(row);
+            } catch (RuntimeException e) {
+                LOGGER.warn("Skipping tracked modification {}", mod.getTemplateId(), e);
+            }
+        }
+        CompoundTag tag = new CompoundTag();
+        tag.put("InstalledModifications", installed);
+        return tag;
+    }
+
+    private static ListTag trackingComponents(InstalledModification mod, HolderLookup.Provider provider) {
+        ListTag components = new ListTag();
+        if (!mod.isActive()) return components;
+        boolean books = mod.getComponent(VoidAspectComponent.TYPE) instanceof VoidAspectComponent aspect && aspect.isActive();
+        for (var component : mod.getComponents().values()) {
+            if (component instanceof HeterograftComponent arms) {
+                var visible = new HeterograftComponent(arms.getTotalSlots(), arms.getArmConfigs());
+                visible.setActive(arms.isActive());
+                copyVisualItems(arms.getItems(), visible.getItems(), true, true);
+                addTrackingComponent(components, visible, provider);
+            } else if (component instanceof InventoryComponent inventory) {
+                boolean weapons = inventory.getSlotFilter() == SlotFilter.WEAPON;
+                if (!weapons && !books) continue;
+                var visible = new InventoryComponent(inventory.getSlotCount(), inventory.getSlotType(), inventory.getSlotFilter());
+                visible.setActive(inventory.isActive());
+                copyVisualItems(inventory.getItems(), visible.getItems(), weapons, books);
+                addTrackingComponent(components, visible, provider);
+            } else if (component instanceof VoidAspectComponent && books) {
+                addTrackingComponent(components, component, provider);
+            }
+        }
+        return components;
+    }
+
+    private static void copyVisualItems(List<ItemStack> from, List<ItemStack> to, boolean weapons, boolean books) {
+        for (int slot = 0; slot < from.size(); slot++) {
+            ItemStack item = from.get(slot);
+            if (!(weapons && WeaponUtils.isWeapon(item)) && !(books && SpellBridge.isSpellFocus(item))) continue;
+            if (item.has(DataComponents.CONTAINER) || item.has(DataComponents.BUNDLE_CONTENTS)) {
+                item = item.copy();
+                item.remove(DataComponents.CONTAINER);
+                item.remove(DataComponents.BUNDLE_CONTENTS);
+            }
+            to.set(slot, item);
+        }
+    }
+
+    private static void addTrackingComponent(ListTag components, IModificationComponent component, HolderLookup.Provider provider) {
+        CompoundTag entry = new CompoundTag();
+        entry.putString("Type", component.getComponentType());
+        CompoundTag data = component.serializeNBT(provider);
+        if (component instanceof VoidAspectComponent) {
+            data.getAllKeys().retainAll(Set.of("Active", "ActiveBookIndex", "ActiveSpellIndex", "SpellIndexesBySlot"));
+        }
+        entry.put("Data", data);
+        components.add(entry);
+    }
 
     @Override
     @Nonnull

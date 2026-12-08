@@ -6,18 +6,24 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Iron's Spells 软依赖适配层。
  *
- * <p>负责法术书施法、虚相追加通道即刻施法、超限施法等级联动、施法后魔力返还与冷却缩减监听；
+ * <p>负责法术书施法、虚相追加通道即刻施法、超限施法等级联动、施法费用与冷却缩减监听；
  * 底层反射调用与法术书槽位解析分别下沉至 {@link IronsSpellApi} 和 {@link IronsSpellbookAccess}。</p>
  */
 public class IronsSpellsCompat implements ISpellCompat {
@@ -27,6 +33,9 @@ public class IronsSpellsCompat implements ISpellCompat {
     private static final boolean STATIC_API_AVAILABLE = IronsSpellApi.STATIC_API_AVAILABLE;
 
     private static volatile boolean cooldownListenerRegistered = false;
+
+    private record ConduitCast(String spellId, @Nullable String slot, float modifier) {}
+    private static final Map<UUID, ConduitCast> CASTS = new HashMap<>();
 
     private boolean apiAvailable = false;
 
@@ -97,7 +106,8 @@ public class IronsSpellsCompat implements ISpellCompat {
             if (result) {
                 PlayerBodySignalRuntime.recordHexCoreOvercast(serverPlayer,
                         overcast.bonus(), spellId.toString());
-                refundManaAfterCast(player, spellId, conduit);
+                CASTS.put(player.getUUID(), new ConduitCast(spellId.toString(),
+                        DEFAULT_VOID_ASPECT_SLOT, conduit.getManaModifier()));
                 LOGGER.info("Iron's Spells: 成功施放法术 {} Lv.{}{}",
                         spellId,
                         overcast.finalLevel(),
@@ -125,7 +135,8 @@ public class IronsSpellsCompat implements ISpellCompat {
             if (result) {
                 PlayerBodySignalRuntime.recordHexCoreOvercast((ServerPlayer) player,
                         overcast.bonus(), spellEntry.spellId().toString());
-                refundManaAfterCast(player, spellEntry.spellId(), conduit);
+                CASTS.put(player.getUUID(), new ConduitCast(spellEntry.spellId().toString(),
+                        castingEquipmentSlot, conduit.getManaModifier()));
                 LOGGER.info("Iron's Spells: 法术书释放 {} Lv.{}{} via {}",
                         spellEntry.spellId(),
                         overcast.finalLevel(),
@@ -173,10 +184,16 @@ public class IronsSpellsCompat implements ISpellCompat {
                         spellEntry.spellId(), overcast.finalLevel());
                 return false;
             }
-            IronsSpellApi.invokeImmediateCast(spellEntry.spell(), overcast.finalLevel(), serverPlayer, castSource);
+            UUID id = player.getUUID();
+            ConduitCast previous = CASTS.put(id, new ConduitCast(spellEntry.spellId().toString(), null, conduit.getManaModifier()));
+            try {
+                IronsSpellApi.invokeImmediateCast(spellEntry.spell(), overcast.finalLevel(), serverPlayer, castSource);
+            } finally {
+                if (previous == null) CASTS.remove(id);
+                else CASTS.put(id, previous);
+            }
             PlayerBodySignalRuntime.recordHexCoreOvercast(serverPlayer,
                     overcast.bonus(), spellEntry.spellId().toString());
-            refundManaAfterCast(player, spellEntry.spellId(), conduit);
             LOGGER.debug("Iron's Spells: 虚相追加通道释放 {} Lv.{}{}",
                     spellEntry.spellId(),
                     overcast.finalLevel(),
@@ -238,7 +255,11 @@ public class IronsSpellsCompat implements ISpellCompat {
             return;
         }
         try {
-            IronsSpellApi.addCooldownModifierListener(IronsSpellsCompat::applyCooldownModifierEvent);
+            IronsSpellApi.addCastListeners(IronsSpellsCompat::applyCooldownModifierEvent, IronsSpellsCompat::applyManaModifierEvent);
+            NeoForge.EVENT_BUS.addListener(PlayerEvent.PlayerLoggedOutEvent.class, event -> {
+                if (event.getEntity() instanceof ServerPlayer player) CASTS.remove(player.getUUID());
+            });
+            NeoForge.EVENT_BUS.addListener(ServerStoppedEvent.class, event -> CASTS.clear());
             cooldownListenerRegistered = true;
             LOGGER.debug("Iron's Spells 冷却修正监听已注册");
         } catch (Exception e) {
@@ -287,23 +308,16 @@ public class IronsSpellsCompat implements ISpellCompat {
         return conduits;
     }
 
-    private static void refundManaAfterCast(Player player, ResourceLocation spellId, CastingConduit conduit) {
+    private static void applyManaModifierEvent(Object event) {
         try {
-            float modifier = conduit.getManaModifier();
-            if (modifier >= 1.0f) {
-                return;
-            }
-            int cost = IronsSpellApi.readSpellManaCost(spellId);
-            float refund = cost * (1.0f - modifier);
-            if (refund <= 0.0f) {
-                return;
-            }
-            Object magicData = IronsSpellApi.playerMagicData(player);
-            if (magicData != null) {
-                IronsSpellApi.addMana(magicData, refund);
-            }
-        } catch (Exception e) {
-            LOGGER.debug("返还 Iron's Spells 魔力失败: {}", e.toString());
+            Player player = IronsSpellApi.getCooldownEventPlayer(event);
+            if (!(player instanceof ServerPlayer)) return;
+            ConduitCast cast = CASTS.get(player.getUUID());
+            if (cast == null || !IronsSpellApi.matchesManaEvent(event, cast.spellId())) return;
+            if (cast.slot() != null && !IronsSpellApi.castingFrom(player, cast.slot())) return;
+            IronsSpellApi.scaleManaCost(event, cast.modifier());
+        } catch (ReflectiveOperationException e) {
+            LOGGER.warn("应用 Iron's Spells 导管魔力消耗修正失败", e);
         }
     }
 }

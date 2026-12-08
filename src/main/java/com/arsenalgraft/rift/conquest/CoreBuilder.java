@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /** 全服共享施工预算；先核对终局选址，再预告、清场和生长。 */
 public final class CoreBuilder {
@@ -34,6 +35,8 @@ public final class CoreBuilder {
     private static final int BLOCK_BUDGET = 1024;
     private static final long TIME_BUDGET_NS = 2_000_000L;
     private static final int MAX_JOBS = 4;
+    private static final String NEED_PERMISSION = LocalText.encode("message.arsenalgraft.conquest.need_permission");
+    private static final String OFFLINE_OWNER = LocalText.encode("message.arsenalgraft.conquest.build_owner");
     private static final Map<UUID, Job> JOBS = new LinkedHashMap<>();
     private static final java.util.Set<Refresh> REFRESH = new LinkedHashSet<>();
     private static int nextJob;
@@ -62,6 +65,18 @@ public final class CoreBuilder {
                 data.setDirty();
             }
             if (!working(core.status())) { restart(core); continue; }
+            // 撤权后必须阻止继续建核或清场，但允许已进入拆除流程的核心继续拆完并还原地形。
+            if (!core.dismantling && !CoreBuildConfirmation.mayBuild(server, core)) {
+                restart(core);
+                core.status = CoreRecord.Status.BLOCKED;
+                core.problem = NEED_PERMISSION;
+                data.setDirty();
+                continue;
+            }
+            if (!ownerAvailable(core, data, id -> server.getPlayerList().getPlayer(id) != null)) {
+                restart(core);
+                continue;
+            }
             if (JOBS.containsKey(core.id()) || JOBS.size() >= MAX_JOBS) continue;
             ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, core.dimension()));
             if (level != null) JOBS.put(core.id(), new Job(core, level));
@@ -81,6 +96,17 @@ public final class CoreBuilder {
             }
             idle = progressed ? 0 : idle + 1;
         }
+    }
+
+    static boolean ownerAvailable(CoreRecord core, ConquestSavedData data, Predicate<UUID> onlineOwners) {
+        if (core.status() != CoreRecord.Status.CHECKING) return true;
+        boolean online = onlineOwners.test(core.owner());
+        String problem = online ? "" : OFFLINE_OWNER;
+        if (!core.problem.equals(problem)) {
+            core.problem = problem;
+            data.setDirty();
+        }
+        return online;
     }
 
     /** 清场区块即使没有观察者也要重照明，随后只给实际观察者补完整视图。 */
@@ -208,7 +234,7 @@ public final class CoreBuilder {
                 return true;
             }
             ServerPlayer owner = level.getServer().getPlayerList().getPlayer(core.owner());
-            if (owner == null) { core.problem = LocalText.encode("message.arsenalgraft.conquest.build_owner"); return false; }
+            if (owner == null) return false;
             // 原版出生点保护与世界边界只依赖 X/Z；逐列检查覆盖完整三维范围。
             BlockPos pos = new BlockPos((int) bounds.minX + checked % terminal.width(),
                     (int) bounds.minY, (int) bounds.minZ + checked / terminal.width());
@@ -221,6 +247,7 @@ public final class CoreBuilder {
 
         private boolean warn(long clock) {
             if (clock >= core.warningUntil) {
+                if (!permissionToProceed()) return true;
                 announce(LocalText.encode("message.arsenalgraft.conquest.build_started"));
                 core.status = CoreRecord.Status.REMOVING;
                 return true;
@@ -246,6 +273,7 @@ public final class CoreBuilder {
             if (pendingRemoval == null && removals.hasNext()) pendingRemoval = removals.next();
             if (pendingRemoval == null) {
                 if (core.dismantling && !core.softReplaced.isEmpty()) return restoreNext();
+                if (!core.dismantling && !permissionToProceed()) return true;
                 refreshClients(); release();
                 core.layout = core.requested;
                 core.modelRevision = 0;
@@ -361,6 +389,12 @@ public final class CoreBuilder {
                 renewedAt = now;
             }
             return level.getChunkSource().getChunkNow(next.x, next.z) != null;
+        }
+
+        private boolean permissionToProceed() {
+            if (CoreBuildConfirmation.mayBuild(level.getServer(), core)) return true;
+            block(NEED_PERMISSION);
+            return false;
         }
 
         private void block(String reason) {

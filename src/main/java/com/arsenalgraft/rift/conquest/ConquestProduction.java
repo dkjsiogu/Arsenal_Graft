@@ -10,8 +10,8 @@ import java.util.UUID;
 /**
  * 维度产能的分数累积与储量池等比例分配计算。
  *
- * <p>分两遍执行：先在账户副本上完成全部大整数分数累加并汇总各储量池总需求，
- * 再按剩余储量等比例授权落账——既避免目录靠前的资源饿死靠后的资源，也保证算术溢出不污染原账户。</p>
+ * <p>先在账户副本上完成全部大整数分数累加并汇总各储量池总需求与期初余额，
+ * 再统一按期初余额等比例分配并按序补发取整余量后扣池落账——避免靠前资源克扣靠后资源，也保证算术溢出不污染原账户。</p>
  */
 final class ConquestProduction {
     private ConquestProduction() {
@@ -24,6 +24,7 @@ final class ConquestProduction {
         final ResourceAccount.Balance before;
         ResourceAccount.Balance running;
         long wanted;
+        long grant;
 
         Credit(UUID owner, ResourceLocation resource, ConquestCatalog.Category category,
                ResourceAccount.Balance before) {
@@ -72,20 +73,31 @@ final class ConquestProduction {
             }
         }
         Map<String, Long> demand = new LinkedHashMap<>();
+        Map<String, Long> initial = new LinkedHashMap<>();
         for (Credit credit : credits.values()) {
+            String category = credit.category.name();
             credit.wanted = credit.running.whole() - credit.before.whole();
-            if (credit.wanted > 0) demand.merge(credit.category.name(), credit.wanted, Math::addExact);
+            demand.merge(category, credit.wanted, Math::addExact);
+            initial.computeIfAbsent(category, key -> dimension.reserve().ensure(credit.category).remaining());
         }
-
+        Map<String, Long> unallocated = new LinkedHashMap<>(initial);
         for (Credit credit : credits.values()) {
-            WorldReserve.Pool pool = dimension.reserve().ensure(credit.category);
-            long need = demand.getOrDefault(credit.category.name(), 0L);
-            long remaining = pool.remaining();
-            long grant = credit.wanted <= 0 ? 0L
-                    : need <= remaining ? credit.wanted
-                    : BigInteger.valueOf(credit.wanted).multiply(BigInteger.valueOf(remaining))
+            String category = credit.category.name();
+            long need = demand.get(category);
+            long available = initial.get(category);
+            credit.grant = need <= available ? credit.wanted
+                    : BigInteger.valueOf(credit.wanted).multiply(BigInteger.valueOf(available))
                             .divide(BigInteger.valueOf(need)).longValueExact();
-            long taken = pool.take(grant);
+            unallocated.put(category, unallocated.get(category) - credit.grant);
+        }
+        for (Credit credit : credits.values()) {
+            String category = credit.category.name();
+            long left = unallocated.get(category);
+            if (credit.grant < credit.wanted && left > 0) {
+                credit.grant++;
+                unallocated.put(category, left - 1);
+            }
+            long taken = dimension.reserve().pool(credit.category).take(credit.grant);
             working.get(credit.owner).setBalance(credit.resource, new ResourceAccount.Balance(
                     credit.before.whole() + taken, credit.running.numerator(), credit.running.denominator()));
         }

@@ -25,7 +25,10 @@ public final class CoreModelCollision {
     public static void acceptClient(CompoundTag snapshot) {
         List<CoreLayout> layouts = new ArrayList<>();
         for (Tag entry : snapshot.getList("NearbyCores", Tag.TAG_COMPOUND)) {
-            layouts.add(CoreRecord.loadLayout(((CompoundTag) entry).getCompound("Layout")));
+            CompoundTag core = (CompoundTag) entry;
+            if (core.getInt("PlacedCount") > 0 && !CoreRecord.Status.RETIRED.name().equals(core.getString("Status"))) {
+                layouts.add(CoreRecord.loadLayout(core.getCompound("Layout")));
+            }
         }
         client = new ClientLayouts(snapshot.getString("Dimension"), List.copyOf(layouts));
     }
@@ -34,15 +37,10 @@ public final class CoreModelCollision {
 
     public static VoxelShape shape(BlockGetter world, BlockPos pos) {
         CoreLayout layout = null;
-        Vec3 point = Vec3.atCenterOf(pos);
         if (world instanceof ServerLevel level) {
-            for (CoreRecord core : ConquestSavedData.get(level.getServer()).cores()) {
-                if (core.dimension().equals(level.dimension().location()) && core.layout().bounds().contains(point)) {
-                    layout = core.layout();
-                    break;
-                }
-            }
+            layout = ConquestSavedData.get(level.getServer()).collisionLayout(level.dimension().location(), pos);
         } else if (world instanceof Level level && level.isClientSide) {
+            Vec3 point = Vec3.atCenterOf(pos);
             ClientLayouts view = client;
             if (view.dimension.equals(level.dimension().location().toString())) {
                 for (CoreLayout candidate : view.layouts) {

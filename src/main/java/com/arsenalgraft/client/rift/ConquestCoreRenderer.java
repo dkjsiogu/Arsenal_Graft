@@ -83,9 +83,9 @@ public final class ConquestCoreRenderer {
                 (relativeCamera.z * cos - relativeCamera.x * sin - assembly.shiftZ()) / assembly.scale());
         pose.translate(assembly.shiftX(), assembly.shiftY(), assembly.shiftZ());
         pose.scale(assembly.scale(), assembly.scale(), assembly.scale());
-        RiftCuboidRenderer cube = RiftCuboidRenderer.metal(pose, buffers, light);
         switch (layout.route()) {
-            case MECHANICAL -> RiftMechanicalCoreEffects.render(pose, buffers, cube, localCamera, time, state,
+            case MECHANICAL -> RiftMechanicalCoreEffects.render(pose, buffers, RiftCuboidRenderer.metal(pose, buffers, light),
+                    localCamera, time, state,
                     true, floorOffsetY);
             case FLESH -> RiftFleshCoreEffects.render(pose, buffers, localCamera, time,
                     state.extractionRate(), state.phase(), state.phase().dangerous(), false, light);

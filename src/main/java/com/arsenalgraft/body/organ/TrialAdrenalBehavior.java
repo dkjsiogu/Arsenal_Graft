@@ -1,5 +1,6 @@
 package com.arsenalgraft.body.organ;
 
+import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.BodySignalNetwork;
 import com.arsenalgraft.body.BodySignalValue;
@@ -9,6 +10,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 import javax.annotation.Nonnull;
 import java.util.Collection;
@@ -17,6 +21,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** SENSE：试炼肾上腺把连续受击/高威胁积累成试炼节奏,节奏高时进入连战强化并抬高战斗姿态。 */
+@EventBusSubscriber(modid = ArsenalGraft.MODID)
 public final class TrialAdrenalBehavior implements OrganBehavior {
 
     public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "trial_adrenal");
@@ -49,7 +54,12 @@ public final class TrialAdrenalBehavior implements OrganBehavior {
 
     @Override
     public boolean matches(@Nonnull BodyContext context) {
-        return context.player() != null && matchesContract(context.profiles());
+        ServerPlayer player = context.player();
+        if (player == null) return false;
+        if (matchesContract(context.profiles()) || RHYTHM.containsKey(player.getUUID())) return true;
+        AttributeInstance attack = player.getAttribute(Attributes.ATTACK_DAMAGE);
+        return (attack != null && attack.hasModifier(ADRENAL_MODIFIER_ID))
+                || context.network().read(BodySignal.COMBAT_STANCE).filter(value -> SOURCE.equals(value.source())).isPresent();
     }
 
     @Nonnull
@@ -66,6 +76,14 @@ public final class TrialAdrenalBehavior implements OrganBehavior {
     public void tick(@Nonnull BodyContext context) {
         BodySignalNetwork network = context.network();
         UUID playerId = context.player().getUUID();
+        if (!matchesContract(context.profiles())) {
+            RHYTHM.remove(playerId);
+            removeBoost(context.player());
+            network.read(BodySignal.COMBAT_STANCE)
+                    .filter(value -> SOURCE.equals(value.source()))
+                    .ifPresent(ignored -> network.clear(BodySignal.COMBAT_STANCE));
+            return;
+        }
         double hits = network.pulses(BodySignal.INCOMING_ATTACK).stream()
                 .mapToDouble(value -> Math.max(0.0D, value.strength()))
                 .sum();
@@ -119,6 +137,11 @@ public final class TrialAdrenalBehavior implements OrganBehavior {
     /** 玩家登出/重生时清掉其试炼节奏。 */
     static {
         com.arsenalgraft.body.PlayerCleanupRegistry.register("TrialAdrenalBehavior", TrialAdrenalBehavior::cleanupPlayer);
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        RHYTHM.clear();
     }
 
     public static void cleanupPlayer(UUID playerId) {

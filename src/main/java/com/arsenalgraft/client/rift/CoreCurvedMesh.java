@@ -20,15 +20,20 @@ final class CoreCurvedMesh {
     private CoreCurvedMesh() {}
 
     static void render(PoseStack pose, MultiBufferSource buffer, int light, RiftCorePartTemplate.Part part) {
-        CoreModelShape shape = CoreModelShape.of(part.tags());
+        render(pose, buffer, light, RiftCorePartTemplate.RenderPart.of(part, 0));
+    }
+
+    static void render(PoseStack pose, MultiBufferSource buffer, int light, RiftCorePartTemplate.RenderPart prepared) {
+        var part = prepared.part();
+        CoreModelShape shape = prepared.shape();
         var vertices = switch (shape) { case ELLIPSOID -> ORGAN; case MEMBRANE -> MEMBRANE; default -> TUBE; };
-        boolean bioOrb = part.hasTag("bioluminescent");
-        boolean secondaryOrb = part.hasTag("secondary_glow");
+        boolean bioOrb = prepared.bioOrb();
+        boolean secondaryOrb = prepared.secondaryOrb();
         // 外层孢子囊（secondary_glow）走真实受光 entitySolid + 温和内发光底噪，保留真实立体明暗体积，彻底消除荧光塑料球感；
         // 仅主液窗（fullBright && !secondary_glow）走无光自发光并克制明度。
         boolean unlitEmissive = part.fullBright() && !secondaryOrb;
         boolean translucent = ((part.color() >>> 24) & 0xFF) < 0xFF;
-        boolean noCull = shape == CoreModelShape.MEMBRANE || part.hasTag("no_cull");
+        boolean noCull = prepared.noCull();
         var renderType = unlitEmissive
                 ? (translucent
                         ? RiftVfxRenderTypes.emissiveTranslucent("curved", part.texture())

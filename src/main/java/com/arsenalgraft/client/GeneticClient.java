@@ -7,7 +7,7 @@ import com.arsenalgraft.client.gui.ClientTextUtil;
 import com.arsenalgraft.client.hud.HudLayout;
 import com.arsenalgraft.client.hud.HudSkin;
 import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
-import com.arsenalgraft.client.rift.RiftVfxRenderTypes;
+import com.arsenalgraft.client.renderer.EnergyRenderTypes;
 import com.arsenalgraft.component.impl.GeneticComponent;
 import com.arsenalgraft.component.impl.RangedWeaponComponent;
 import com.arsenalgraft.network.GeneticStatePacket;
@@ -114,7 +114,7 @@ public final class GeneticClient {
         if (mc.level == null || IMPACTS.isEmpty()) return;
         var pose = event.getPoseStack().last().pose();
         var buffers = mc.renderBuffers().bufferSource();
-        var vertices = buffers.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW);
+        var vertices = buffers.getBuffer(EnergyRenderTypes.GLOW);
         Vec3 camera = event.getCamera().getPosition();
         for (Impact impact : IMPACTS) {
             var packet = impact.packet();
@@ -130,7 +130,7 @@ public final class GeneticClient {
                         EnergyVfxPrimitives.rgb(1, 0.88f, 0.62f), (1 - progress) * 0.8f, 0.05f);
             }
         }
-        buffers.endBatch(RiftVfxRenderTypes.VORTEX_GLOW);
+        buffers.endBatch(EnergyRenderTypes.GLOW);
     }
 
     /** 是否已收到任一基因改造的状态；右侧状态栈用它决定是否给基因面板留位。 */

@@ -40,7 +40,6 @@ final class IronsSpellApi {
             && isClassPresent(ABSTRACT_SPELL_CLASS);
 
     private static Method GET_PLAYER_MAGIC_DATA;
-    private static Method ADD_MANA;
     private static volatile boolean reflectionResolved = false;
 
     private IronsSpellApi() {}
@@ -158,7 +157,6 @@ final class IronsSpellApi {
             try {
                 Class<?> magicDataClass = Class.forName(MAGIC_DATA_CLASS);
                 GET_PLAYER_MAGIC_DATA = magicDataClass.getMethod("getPlayerMagicData", LivingEntity.class);
-                ADD_MANA = magicDataClass.getMethod("addMana", float.class);
             } catch (ReflectiveOperationException e) {
                 LOGGER.warn("缓存 Iron's Spells 反射方法失败: {}", e.toString());
             }
@@ -174,19 +172,29 @@ final class IronsSpellApi {
         return GET_PLAYER_MAGIC_DATA.invoke(null, player);
     }
 
-    static void addMana(Object magicData, float amount) throws ReflectiveOperationException {
-        resolveReflection();
-        if (ADD_MANA == null) {
-            throw new ReflectiveOperationException("Iron's MagicData.addMana 反射未解析");
-        }
-        ADD_MANA.invoke(magicData, amount);
+    static void addCastListeners(Consumer<Object> cooldown, Consumer<Object> mana) throws ReflectiveOperationException {
+        Class<?> onCast = Class.forName("io.redspace.ironsspellbooks.api.events.SpellOnCastEvent");
+        Class<?> preCooldown = Class.forName(COOLDOWN_PRE_EVENT_CLASS);
+        Method register = IEventBus.class.getMethod("addListener", Class.class, Consumer.class);
+        register.invoke(NeoForge.EVENT_BUS, preCooldown, cooldown);
+        register.invoke(NeoForge.EVENT_BUS, onCast, mana);
     }
 
-    static void addCooldownModifierListener(Consumer<Object> listener) throws ReflectiveOperationException {
-        Class<?> preEventClass = Class.forName(COOLDOWN_PRE_EVENT_CLASS);
-        IEventBus bus = NeoForge.EVENT_BUS;
-        Method addListener = IEventBus.class.getMethod("addListener", Class.class, Consumer.class);
-        addListener.invoke(bus, preEventClass, listener);
+    static boolean matchesManaEvent(Object event, String spellId) throws ReflectiveOperationException {
+        return spellId.equals(event.getClass().getMethod("getSpellId").invoke(event))
+                && "SPELLBOOK".equals(((Enum<?>) event.getClass().getMethod("getCastSource").invoke(event)).name());
+    }
+
+    static boolean castingFrom(Player player, String slot) throws ReflectiveOperationException {
+        Object data = playerMagicData(player);
+        return data != null
+                && (boolean) data.getClass().getMethod("isCasting").invoke(data)
+                && slot.equals(data.getClass().getMethod("getCastingEquipmentSlot").invoke(data));
+    }
+
+    static void scaleManaCost(Object event, float modifier) throws ReflectiveOperationException {
+        int cost = (int) event.getClass().getMethod("getManaCost").invoke(event);
+        event.getClass().getMethod("setManaCost", int.class).invoke(event, Math.max(0, Math.round(cost * modifier)));
     }
 
     @Nullable

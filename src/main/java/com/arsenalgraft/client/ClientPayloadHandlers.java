@@ -97,7 +97,7 @@ public final class ClientPayloadHandlers {
                 packet.weapons()
         );
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && mc.level != null && mc.player.getUUID().equals(packet.playerId())) {
+        if (mc.player != null && mc.level != null && mc.player.getId() == packet.playerId()) {
             float weight = Math.min(2.0F, 0.65F + packet.weapons().size() * 0.25F);
             com.arsenalgraft.client.chrono.CameraSpringShake.impulse(weight * 0.55F, weight * 0.25F, weight * 0.45F);
             mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),

@@ -9,20 +9,17 @@ import com.arsenalgraft.body.event.BodyEventOrgan;
 import com.arsenalgraft.body.event.BodyEventRole;
 import com.arsenalgraft.body.event.BodyEventType;
 import com.arsenalgraft.body.organ.BodyContext;
-import com.arsenalgraft.energy.ArcaneEnergy;
-import com.arsenalgraft.energy.MountainScanner;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
-import net.minecraft.resources.ResourceLocation;
+import com.arsenalgraft.energy.ArcaneEnergy;
+import com.arsenalgraft.energy.MountainScanner;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nonnull;
 
@@ -66,15 +63,21 @@ public final class MountainCompressOrgan implements BodyEventOrgan {
         BlockPos origin = event.origin();
         if (player == null || origin == null) return;
 
-        // 扫描地形
-        byte[] compressed = MountainScanner.scan(player.serverLevel(), origin, SCAN_RADIUS);
-        if (compressed == null || compressed.length == 0) {
-            ArsenalGraft.LOGGER.warn("[mountainCompress] 扫描区域为空或未包含任何方块");
-            return;
-        }
-        // 空扫描不收费；扫描保持快照语义，不删除源地形。
-        if (ArcaneEnergy.consume(player, ENERGY_COST) < ENERGY_COST) return;
+        var level = player.serverLevel();
+        var owner = player.getUUID();
+        BlockPos anchor = origin.immutable();
+        MountainScanner.capture(level, anchor, SCAN_RADIUS, result -> {
+            ServerPlayer finisher = level.getServer().getPlayerList().getPlayer(owner);
+            if (finisher != null && finisher.serverLevel() == level && finisher.isAlive()
+                    && canCompress(finisher.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA), true, ArcaneEnergy.current(finisher))) {
+                finish(finisher, anchor, result);
+            }
+        });
+    }
 
+    private static void finish(ServerPlayer player, BlockPos origin, MountainScanner.ScanResult result) {
+        byte[] compressed = result.data();
+        ArcaneEnergy.consume(player, ENERGY_COST);
         // 生成物品
         ItemStack stack = new ItemStack(ArsenalGraft.COMPRESSED_STRUCTURE.get());
         CompoundTag tag = new CompoundTag();
@@ -82,7 +85,7 @@ public final class MountainCompressOrgan implements BodyEventOrgan {
         tag.putString("mountain_digest", MountainScanner.digest(compressed));
         tag.putInt("mountain_version", 1);
         tag.putInt("radius", SCAN_RADIUS);
-        tag.putInt("blocks", MountainScanner.blockCount(compressed));
+        tag.putInt("blocks", result.count());
         // 记录锚点位置用于缩略图渲染
         tag.putInt("originX", origin.getX());
         tag.putInt("originY", origin.getY());

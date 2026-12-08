@@ -1,5 +1,6 @@
 package com.arsenalgraft.rift.conquest;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -153,6 +154,19 @@ public final class ConquestSavedData extends SavedData {
 
     public Collection<CoreRecord> cores() { return Collections.unmodifiableCollection(cores.values()); }
 
+    public CoreLayout collisionLayout(ResourceLocation dimension, BlockPos pos) {
+        CoreLayout fallback = null;
+        long key = pos.asLong();
+        for (CoreRecord core : cores.values()) {
+            if (core.status() == CoreRecord.Status.RETIRED || !core.dimension().equals(dimension) || core.placedCount() == 0) continue;
+            if (core.placed.containsKey(key)) return core.layout();
+            if (fallback == null && core.layout().bounds().contains(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5)) {
+                fallback = core.layout();
+            }
+        }
+        return fallback;
+    }
+
     public CoreRecord core(UUID owner, ResourceLocation dimension) {
         return cores.values().stream().filter(core -> core.owner().equals(owner)
                 && core.dimension().equals(dimension) && core.status() != CoreRecord.Status.RETIRED)
@@ -207,6 +221,7 @@ public final class ConquestSavedData extends SavedData {
         closeOfflineWindow();
         clock = Math.incrementExact(clock);
         for (DimensionConquest dimension : dimensions.values()) {
+            if (clock % EXTRACT_WINDOW_TICKS == 0) dimension.expireChannelSites();
             Set<UUID> next = dimension.nextActive(clock, online);
             if (!next.equals(dimension.activeOwners)) {
                 settle(dimension);
@@ -562,6 +577,7 @@ public final class ConquestSavedData extends SavedData {
         ListTag dimensions = tag.getList("Dimensions", Tag.TAG_COMPOUND);
         for (int i = 0; i < dimensions.size(); i++) {
             DimensionConquest dimension = DimensionConquest.load(dimensions.getCompound(i));
+            dimension.restoreChannelSites(data.clock / EXTRACT_WINDOW_TICKS);
             data.dimensions.put(dimension.dimension(), dimension);
         }
         ListTag accounts = tag.getList("Accounts", Tag.TAG_COMPOUND);

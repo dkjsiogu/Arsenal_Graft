@@ -1,6 +1,10 @@
 package com.arsenalgraft.chrono;
 
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.junit.jupiter.api.Test;
+
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -13,6 +17,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code TestGrowthPolicyTest.REGISTERED_CLASSES}。</p>
  */
 class AetherPhaseTimeFieldTest {
+
+    @Test
+    void movingAndRemovingOverlappingFieldsUpdatesChunkAndDimensionLookups() {
+        UUID weak = UUID.randomUUID(), strong = UUID.randomUUID();
+        try {
+            AetherPhaseTimeFieldRuntime.updateField(weak, Level.OVERWORLD, new Vec3(-17, 0, 0), 0.4);
+            AetherPhaseTimeFieldRuntime.updateField(strong, Level.OVERWORLD, new Vec3(-15, 0, 0), 1);
+            double both = AetherPhaseTimeFieldRuntime.timeScaleAt(Level.OVERWORLD, -17, 0, 0, null);
+            double excludingStrong = AetherPhaseTimeFieldRuntime.timeScaleAt(Level.OVERWORLD, -17, 0, 0, strong);
+            assertTrue(both < excludingStrong && excludingStrong < 1);
+            AetherPhaseTimeFieldRuntime.updateField(strong, Level.NETHER, new Vec3(65, 0, 0), 1);
+            assertEquals(excludingStrong, AetherPhaseTimeFieldRuntime.timeScaleAt(Level.OVERWORLD, -17, 0, 0, null));
+            assertEquals(1, AetherPhaseTimeFieldRuntime.timeScaleAt(Level.NETHER, -17, 0, 0, null));
+            assertTrue(AetherPhaseTimeFieldRuntime.timeScaleAt(Level.NETHER, 63, 0, 0, null) < 1);
+            AetherPhaseTimeFieldRuntime.remove(strong);
+            assertEquals(1, AetherPhaseTimeFieldRuntime.timeScaleAt(Level.NETHER, 63, 0, 0, null));
+        } finally {
+            AetherPhaseTimeFieldRuntime.remove(weak);
+            AetherPhaseTimeFieldRuntime.remove(strong);
+        }
+    }
 
     @Test
     void centerIsSlowestButNotZero() {

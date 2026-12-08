@@ -308,12 +308,12 @@ final class CoreVfxMesh {
                 int cb = clamp255(b * lobeShade);
                 vertexLit(pose, m, vc, cx + c0 * rx * rad0 * m0, cy + y0, cz + s0 * rz * rad0 * m0,
                         u0 * 2.0F, v0 * 1.5F, cr, cg, cb, a, light, c0 * rad0, ny0, s0 * rad0, nScratch);
-                vertexLit(pose, m, vc, cx + c1 * rx * rad0 * m1, cy + y0, cz + s1 * rz * rad0 * m1,
-                        u1 * 2.0F, v0 * 1.5F, cr, cg, cb, a, light, c1 * rad0, ny0, s1 * rad0, nScratch);
-                vertexLit(pose, m, vc, cx + c1 * rx * rad1 * m1, cy + y1, cz + s1 * rz * rad1 * m1,
-                        u1 * 2.0F, v1 * 1.5F, cr, cg, cb, a, light, c1 * rad1, ny1, s1 * rad1, nScratch);
                 vertexLit(pose, m, vc, cx + c0 * rx * rad1 * m0, cy + y1, cz + s0 * rz * rad1 * m0,
                         u0 * 2.0F, v1 * 1.5F, cr, cg, cb, a, light, c0 * rad1, ny1, s0 * rad1, nScratch);
+                vertexLit(pose, m, vc, cx + c1 * rx * rad1 * m1, cy + y1, cz + s1 * rz * rad1 * m1,
+                        u1 * 2.0F, v1 * 1.5F, cr, cg, cb, a, light, c1 * rad1, ny1, s1 * rad1, nScratch);
+                vertexLit(pose, m, vc, cx + c1 * rx * rad0 * m1, cy + y0, cz + s1 * rz * rad0 * m1,
+                        u1 * 2.0F, v0 * 1.5F, cr, cg, cb, a, light, c1 * rad0, ny0, s1 * rad0, nScratch);
             }
         }
     }

@@ -155,6 +155,7 @@ final class VanillaSecondaryAttackExecutor {
         private int maxHurtDuration;
         private float maxLastHurt;
         private boolean lastOpenedHitDidDamage;
+        private boolean preserveImmunity;
 
         private ConcurrentDamageWindow(LivingEntity target) {
             this.target = target;
@@ -171,6 +172,10 @@ final class VanillaSecondaryAttackExecutor {
 
         static ConcurrentDamageWindow capture(LivingEntity target) {
             return new ConcurrentDamageWindow(target);
+        }
+
+        void preserveImmunity() {
+            preserveImmunity = true;
         }
 
         void openHit() {
@@ -197,10 +202,10 @@ final class VanillaSecondaryAttackExecutor {
 
         @Override
         public void close() {
-            target.invulnerableTime = maxInvulnerableTime;
+            target.invulnerableTime = preserveImmunity ? originalInvulnerableTime : maxInvulnerableTime;
             target.hurtTime = maxHurtTime;
             target.hurtDuration = maxHurtDuration;
-            targetAccess.arsenalgraft$setLastHurt(maxLastHurt);
+            targetAccess.arsenalgraft$setLastHurt(preserveImmunity ? originalLastHurt : maxLastHurt);
         }
     }
 }

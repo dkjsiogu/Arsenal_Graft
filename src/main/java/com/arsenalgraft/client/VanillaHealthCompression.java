@@ -38,6 +38,14 @@ public final class VanillaHealthCompression {
 
     @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
     public static void beforeLayer(RenderGuiLayerEvent.Pre event) {
+        Minecraft client = Minecraft.getInstance();
+        if (client != null && client.options.hideGui) {
+            healthLayerOwned = false;
+            customVitals = false;
+            armorCanceled = false;
+            foodCanceled = false;
+            return;
+        }
         boolean vanilla = event.getLayer().getClass().getNestHost() == GuiLayerManager.class;
         if (event.getName().equals(VanillaGuiLayers.PLAYER_HEALTH)) {
             boolean owned = !event.isCanceled() && vanilla && !foreignHealthRenderer;

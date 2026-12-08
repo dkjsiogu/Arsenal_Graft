@@ -95,16 +95,20 @@ public abstract class RouteMineManifestOrgan implements BodyEventOrgan {
         if (player == null || origin == null) {
             return;
         }
-        double currency = context.network().read(currencySignal())
-                .map(BodySignalValue::strength).orElse(0.0);
+        BodySignalValue current = context.network().read(currencySignal()).orElse(null);
+        double currency = current == null ? 0.0 : current.strength();
         int radius = baseRadius() + Math.min(maxRadius() - baseRadius(),
                 (int) (currency / MineTuning.currencyPerRadius()));
         // 货币要真的被扣:原实现只拿它缩放半径,从不消耗,所以"货币"名不副实——
         // 半径能一路涨到上限而代价恒为零。按半径超出基础的部分收费,想炸大就得先攒。
         double cost = (radius - baseRadius()) * MineTuning.currencyPerRadius();
-        if (cost > 0) {
-            context.network().addDecayingState(currencySignal(), -Math.min(cost, currency),
-                    "route_mine_manifest", null);
+        if (current != null && cost > 0) {
+            double remaining = currency - cost;
+            if (remaining <= 0) {
+                context.network().clear(currencySignal());
+            } else {
+                context.network().setDecayingState(currencySignal(), remaining, current.source(), current.subject());
+            }
         }
         TerrainDemolisher.demolishSphere(player.serverLevel(), player, origin, radius, demolitionMode(),
                 (finisher, blocks) -> {

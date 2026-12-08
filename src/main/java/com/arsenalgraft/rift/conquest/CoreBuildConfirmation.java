@@ -1,5 +1,7 @@
 package com.arsenalgraft.rift.conquest;
 
+import com.arsenalgraft.realm.RealmSavedData;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -37,7 +39,16 @@ public final class CoreBuildConfirmation {
         if (!eligible(player, core) || !core.id().equals(coreId) || hold == null
                 || !hold.matches(core, press) || !hold.ready(now)) return false;
         cancel(player.getUUID());
+        if (!mayBuild(player.server, core)) {
+            ConquestRuntime.tell(player, Component.translatable("message.arsenalgraft.conquest.need_permission"));
+            return false;
+        }
         return true;
+    }
+
+    static boolean mayBuild(MinecraftServer server, CoreRecord core) {
+        var realm = RealmSavedData.get(server).get(core.dimension());
+        return realm == null || realm.mayBuild(core.owner());
     }
 
     public static void tick(MinecraftServer server) {

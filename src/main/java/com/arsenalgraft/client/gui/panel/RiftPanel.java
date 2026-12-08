@@ -190,7 +190,7 @@ public final class RiftPanel extends ArsenalPanel {
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         refreshButtons();
         CompoundTag state = ClientConquestState.snapshot();
-        DimensionConquest dimension = currentDimension(state);
+        DimensionConquest dimension = ClientConquestState.currentDimension();
         renderProgress(g, dimension);
         int conditionsY = y + PROGRESS_H + 4;
         renderConditions(g, state, conditionsY);
@@ -363,6 +363,7 @@ public final class RiftPanel extends ArsenalPanel {
     }
 
     public static DimensionConquest currentDimension(CompoundTag snapshot) {
+        if (snapshot == ClientConquestState.snapshot()) return ClientConquestState.currentDimension();
         for (Tag tag : snapshot.getList("Dimensions", Tag.TAG_COMPOUND)) {
             CompoundTag row = (CompoundTag) tag;
             if (row.getString("Dimension").equals(snapshot.getString("Dimension"))) return DimensionConquest.load(row);

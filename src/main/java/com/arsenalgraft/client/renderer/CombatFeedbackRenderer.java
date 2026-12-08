@@ -4,8 +4,10 @@ import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.Level;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,10 +23,10 @@ public final class CombatFeedbackRenderer {
     private static final int STACK_GAP = 12;
     private static final List<Feedback> ACTIVE = new ArrayList<>();
 
-    private record Feedback(String text, int color, long spawnedTick, String dimensionKey) {
+    private record Feedback(String text, int color, long spawnedTick, ResourceKey<Level> dimension) {
         float age() {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.level == null || !mc.level.dimension().location().toString().equals(dimensionKey)) {
+            if (mc.level == null || mc.level.dimension() != dimension) {
                 // 跨维度后 gameTime 不同源,age 会算成负数让浮字永不消失;直接视为过期。
                 return LIFETIME_TICKS;
             }
@@ -32,7 +34,8 @@ public final class CombatFeedbackRenderer {
         }
 
         boolean expired() {
-            return age() >= LIFETIME_TICKS;
+            float age = age();
+            return age < 0 || age >= LIFETIME_TICKS;
         }
     }
 
@@ -109,7 +112,7 @@ public final class CombatFeedbackRenderer {
             }
         }
         ACTIVE.add(new Feedback(text, color, mc.level.getGameTime(),
-                mc.level.dimension().location().toString()));
+                mc.level.dimension()));
         if (sound != null) {
             mc.player.level().playSound(mc.player, mc.player.getX(), mc.player.getY(), mc.player.getZ(),
                     sound, SoundSource.PLAYERS, 0.8F, 1.1F);
@@ -119,10 +122,9 @@ public final class CombatFeedbackRenderer {
     /** 每帧渲染飘浮字(屏幕正中偏下,多条按出生顺序垂直错开,向上飘散避开准星)。 */
     public static void render(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen != null) {
+        if (mc.screen != null || ACTIVE.isEmpty()) {
             return;
         }
-        ACTIVE.removeIf(Feedback::expired);
         List<Feedback> ordered = new ArrayList<>(ACTIVE);
         ordered.sort(java.util.Comparator.comparingLong(Feedback::spawnedTick));
         int baseY = mc.getWindow().getGuiScaledHeight() / 2 + 52;
@@ -136,6 +138,10 @@ public final class CombatFeedbackRenderer {
             g.drawString(mc.font, f.text(), screenW / 2 - mc.font.width(f.text()) / 2, y, color, false);
             index++;
         }
+    }
+
+    public static void tick() {
+        ACTIVE.removeIf(Feedback::expired);
     }
 
     public static void clear() {

@@ -27,6 +27,9 @@ final class RiftCuboidRenderer {
     private final MultiBufferSource buffer;
     private final ResourceLocation texture;
     private final int packedLight;
+    private final boolean alphaCutout;
+    private final boolean overlay;
+    private final float tileScale;
     private final Vector3f normalScratch = new Vector3f();
 
     private RiftCuboidRenderer(PoseStack poseStack, MultiBufferSource buffer,
@@ -35,6 +38,9 @@ final class RiftCuboidRenderer {
         this.buffer = buffer;
         this.texture = texture;
         this.packedLight = packedLight;
+        alphaCutout = isAlphaCutoutRiftTexture(texture);
+        overlay = isRiftOverlayTexture(texture);
+        tileScale = isConquestSurfaceTexture(texture) ? 0.50F : 1.0F;
     }
 
     static RiftCuboidRenderer metal(PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
@@ -131,9 +137,9 @@ final class RiftCuboidRenderer {
         boxAtRotated(light, color, x, y, z, pitchDegrees, yawDegrees, rollDegrees, sx, sy, sz, true, true);
     }
 
-    private void boxAtRotated(int light, int color, float x, float y, float z,
-                              float pitchDegrees, float yawDegrees, float rollDegrees,
-                              float sx, float sy, float sz, boolean layered, boolean noCull) {
+    void boxAtRotated(int light, int color, float x, float y, float z,
+                      float pitchDegrees, float yawDegrees, float rollDegrees,
+                      float sx, float sy, float sz, boolean layered, boolean noCull) {
         poseStack.pushPose();
         poseStack.translate(x, y, z);
         if (yawDegrees != 0.0F) {
@@ -180,23 +186,14 @@ final class RiftCuboidRenderer {
     }
 
     private void renderCube(VertexConsumer consumer, int light, int color, float sx, float sy, float sz) {
-        int vertexColor = vertexColor(color);
-        if (isAlphaCutoutRiftTexture(texture)) {
+        int vertexColor = alphaCutout ? (color | 0x00FFFFFF) : color;
+        if (alphaCutout) {
             CuboidMeshEmitter.plate(poseStack.last(), consumer, light, vertexColor, sx, sy, sz, normalScratch);
             return;
         }
         // 符文是一整块语义面板，放大后仍只显示一份；巨构 32x32 像素表皮按 0.50F（严格 16 像素/格，与原版方块同像素密度）平铺，彻底融入 MC！
-        boolean overlay = isRiftOverlayTexture(texture);
-        float tileScale = isConquestSurfaceTexture(texture) ? 0.50F : 1.0F;
         CuboidMeshEmitter.cube(poseStack.last(), consumer, light, vertexColor,
                 sx, sy, sz, normalScratch, overlay, tileScale);
-    }
-
-    private int vertexColor(int color) {
-        if (!isAlphaCutoutRiftTexture(texture)) {
-            return color;
-        }
-        return (color & 0xFF000000) | 0x00FFFFFF;
     }
 
     private static boolean isConquestSurfaceTexture(ResourceLocation texture) {

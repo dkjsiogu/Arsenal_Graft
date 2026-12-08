@@ -8,6 +8,7 @@ import com.arsenalgraft.body.BodyHostType;
 import com.arsenalgraft.component.BaseComponent;
 import com.arsenalgraft.component.IModificationComponent;
 import com.arsenalgraft.component.impl.InventoryComponent;
+import com.arsenalgraft.component.impl.VoidAspectComponent;
 import com.arsenalgraft.support.McBootstrap;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -37,6 +38,56 @@ class PlayerModificationDataTest {
     @AfterEach
     void cleanRegistry() throws Exception {
         templates().clear();
+    }
+
+    @Test
+    void trackingIncludesVisibleWeaponsAndAssimilationWithoutPrivateInventoryOrReceipts() throws Exception {
+        var provider = McBootstrap.provider();
+        var pack = ModificationTemplate.builder(id("private_pack")).slotType(SlotType.INTERNAL)
+                .addComponent(new InventoryComponent()).build();
+        var arm = ModificationTemplate.builder(id("visible_arm")).slotType(SlotType.HAND)
+                .addComponent(new InventoryComponent(2, SlotType.HAND, com.arsenalgraft.api.SlotFilter.WEAPON)).build();
+        templates().put(pack.getId(), pack);
+        templates().put(arm.getId(), arm);
+        var data = new PlayerModificationData();
+        var backpack = data.installModification(pack);
+        backpack.setAssimilated(true);
+        var inventory = (InventoryComponent) backpack.getComponent(InventoryComponent.TYPE);
+        assertTrue(inventory.setItem(0, new ItemStack(Items.DIAMOND)));
+        var weapon = data.installModification(arm);
+        var rack = (InventoryComponent) weapon.getComponent(InventoryComponent.TYPE);
+        var sword = new ItemStack(Items.IRON_SWORD);
+        sword.setDamageValue(12);
+        ItemStack expected = sword.copy();
+        var container = net.minecraft.core.component.DataComponents.CONTAINER;
+        sword.set(container, net.minecraft.world.item.component.ItemContainerContents.fromItems(
+                java.util.List.of(new ItemStack(Items.EMERALD))));
+        assertTrue(rack.setItem(1, sword));
+        var bookTemplate = ModificationTemplate.builder(id("tracked_books")).slotType(SlotType.HEAD)
+                .addComponent(new VoidAspectComponent()).addComponent(new InventoryComponent()).build();
+        templates().put(bookTemplate.getId(), bookTemplate);
+        var books = data.installModification(bookTemplate);
+        var aspect = (VoidAspectComponent) books.getComponent(VoidAspectComponent.TYPE);
+        aspect.setActiveBookIndex(1);
+        aspect.setSpellIndexForSlot(2, 3);
+        var stored = new InstalledModification(pack);
+        data.storeManufactured(stored);
+        data.completeOrder(UUID.randomUUID());
+
+        var tag = data.serializeForTracking(provider);
+        assertEquals(java.util.Set.of("InstalledModifications"), tag.getAllKeys());
+        var remote = new PlayerModificationData();
+        remote.deserializeNBT(provider, tag);
+        assertNull(remote.getOwnedModification(stored.getSlotId()));
+        assertTrue(remote.getModification(backpack.getSlotId()).isAssimilated());
+        assertNull(remote.getModification(backpack.getSlotId()).getComponent(InventoryComponent.TYPE));
+        var visible = (InventoryComponent) remote.getModification(weapon.getSlotId()).getComponent(InventoryComponent.TYPE);
+        assertTrue(ItemStack.matches(expected, visible.getItem(1)));
+        assertTrue(rack.getItem(1).has(container));
+        var remoteAspect = (VoidAspectComponent) remote.getModification(books.getSlotId()).getComponent(VoidAspectComponent.TYPE);
+        assertEquals(1, remoteAspect.getActiveBookIndex());
+        assertEquals(3, remoteAspect.getSpellIndexForSlot(2));
+        assertTrue(inventory.getItem(0).is(Items.DIAMOND));
     }
 
     @Test
