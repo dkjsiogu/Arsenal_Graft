@@ -148,7 +148,7 @@ public final class SilentVeilBehavior implements OrganBehavior {
 
     // ==================== 黑板写入 ====================
 
-    /** 蓄能增长用累加写(与飞轮/招架入库共存);抽干保留原持有者的 source/subject(与 BuiltinEffects.consume 同口径)。 */
+    /** 蓄能增长用累加写(与飞轮/招架入库共存);抽干保留原持有者的 source/subject(与 BuiltinSignalEffects.consume 同口径)。 */
     static void write(@Nonnull BodySignalNetwork network, double next) {
         BodySignalValue existing = network.read(BodySignal.STORED_IMPACT).orElse(null);
         if (next <= 0.0D) {

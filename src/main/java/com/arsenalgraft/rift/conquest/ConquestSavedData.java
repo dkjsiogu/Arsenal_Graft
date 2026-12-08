@@ -8,7 +8,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 
-import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -18,9 +17,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** 全存档的征服账本。只按有玩家在线的模拟 tick 计时，不强制加载核心区块。 */
+/**
+ * 全存档征服账本：只按有玩家在线的模拟 tick 计时，不强制加载核心区块。
+ *
+ * <p>抽取通道状态与分数产能结算分别委托给 {@link ConquestExtractionChannels}
+ * 与 {@link ConquestProduction}，对外保持原有持久化格式和账本事务接口不变。</p>
+ */
 public final class ConquestSavedData extends SavedData {
-    /** 主动抽取的显式上限：一次请求最多交付这么多份，超过整单拒绝、不发一部分。 */
+    /** 主动抽取的单次显式上限；超过整单拒绝，不发部分数量。 */
     public static final long EXTRACT_LIMIT = 1024L;
     /** 抽取通道的额度窗口长度（模拟刻）与窗口内可交付总量。 */
     public static final long EXTRACT_WINDOW_TICKS = 1200L;
@@ -29,10 +33,7 @@ public final class ConquestSavedData extends SavedData {
     private com.arsenalgraft.realm.RealmWorkLedger realmWorks = new com.arsenalgraft.realm.RealmWorkLedger();
     private ManifestationLedger manifestations = new ManifestationLedger();
     private long clock;
-    /** 抽取通道：每名玩家同时只服务一个世界；切换前先结清旧世界尚未结算的时间分段。 */
-    private final Map<UUID, ResourceLocation> channels = new LinkedHashMap<>();
-    private final Map<UUID, Pull> pulls = new LinkedHashMap<>();
-    /** 无人在线的窗口：累计暂停刻数、窗口序号与已结清到第几个窗口。 */
+    private final ConquestExtractionChannels extractionChannels = new ConquestExtractionChannels(this);
     private long offlineTicks;
     private long offlineWindows;
     private long offlineClosed;
@@ -78,13 +79,13 @@ public final class ConquestSavedData extends SavedData {
         return java.util.Collections.unmodifiableMap(returnedInstances);
     }
 
-    /** 已返还后报废的宿主（只读）：用来区分「宿主死亡返还」与「凝结仪式返还」。 */
+    /** 已返还后报废的宿主（只读）：用于区分「宿主死亡返还」与「凝结仪式返还」。 */
     public Set<UUID> retiredHosts() { return java.util.Collections.unmodifiableSet(retiredHosts); }
 
     /**
-     * 凝结一个幻化世界：先结清产能、关闭产出，再登记唯一成果。
+     * 凝结幻化世界：先结清产能、关闭产出，再登记唯一成果。
      *
-     * <p>同一世界重复调用返回同一份成果；不写原维度缺失，也不改动其阶段与产权。</p>
+     * <p>同一世界重复调用返回同一成果；不写原维度缺失，也不改动原维度阶段与产权。</p>
      */
     public ManifestationLedger.Result condenseRealm(ResourceLocation realm, String part, UUID owner) {
         DimensionConquest dimension = dimension(realm);
@@ -168,7 +169,7 @@ public final class ConquestSavedData extends SavedData {
         return dimensions.computeIfAbsent(id, key -> new DimensionConquest(key, clock));
     }
 
-    /** 只读查询：登记过的世界；不会为陌生 ID 建档。 */
+    /** 只读查询已登记世界；不会为陌生维度 ID 自动建档。 */
     public DimensionConquest known(ResourceLocation id) { return dimensions.get(id); }
 
     public Collection<DimensionConquest> dimensions() {
@@ -233,127 +234,37 @@ public final class ConquestSavedData extends SavedData {
         setDirty();
     }
 
-    /** 抽取通道的额度与最近一次结果；窗口序号 = 模拟时钟 ÷ 窗口长度。 */
-    private static final class Pull {
-        private long window;
-        private long used;
-        private long delivered;
-        private String refusal = "";
-        private String detail = "";
-
-        CompoundTag save() {
-            CompoundTag tag = new CompoundTag();
-            tag.putLong("Window", window); tag.putLong("Used", used); tag.putLong("Delivered", delivered);
-            tag.putString("Refusal", refusal); tag.putString("Detail", detail);
-            return tag;
-        }
-
-        static Pull load(CompoundTag tag) {
-            Pull pull = new Pull();
-            pull.window = tag.getLong("Window"); pull.used = tag.getLong("Used");
-            pull.delivered = tag.getLong("Delivered");
-            pull.refusal = tag.getString("Refusal"); pull.detail = tag.getString("Detail");
-            return pull;
-        }
-    }
-
-    /** 抽取通道的只读状态，供界面与实机验收读取。 */
+    /** 抽取通道的只读状态快照，供界面与验收读取。 */
     public record Channel(ResourceLocation world, long used, long delivered, String refusal, String detail) {
         public boolean bound() { return world != null; }
         public long quotaRemaining() { return Math.max(0L, EXTRACT_WINDOW_QUOTA - used); }
     }
 
     /** 该玩家抽取通道当前绑定的世界；未绑定时为 {@code null}。 */
-    public ResourceLocation channel(UUID owner) { return channels.get(owner); }
+    public ResourceLocation channel(UUID owner) { return extractionChannels.channel(owner); }
 
-    /** 抽取通道的只读状态；从未抽取过时返回一个空状态。 */
+    /** 抽取通道的只读状态；从未抽取过时返回空状态。 */
     public Channel channelState(UUID owner) {
-        ResourceLocation world = channels.get(owner);
-        Pull pull = pulls.get(owner);
-        if (pull == null || pull.window != clock / EXTRACT_WINDOW_TICKS) {
-            return new Channel(world, 0L, pull == null ? 0L : pull.delivered,
-                    pull == null ? "" : pull.refusal, pull == null ? "" : pull.detail);
-        }
-        return new Channel(world, pull.used, pull.delivered, pull.refusal, pull.detail);
+        return extractionChannels.channelState(owner);
     }
 
-    /**
-     * 切换抽取通道到指定世界：一个通道同时只服务一个世界，改绑前先结清旧世界尚未结算的时间分段。
-     *
-     * <p>幂等：重复绑定同一世界不再结算一次，也不重置本窗额度。只有在该世界持有产权单位、
-     * 且该世界尚未凝结时才能改绑。</p>
-     *
-     * @return 是否绑定成功。
-     */
+    /** 切换抽取通道到指定世界：改绑前先结清旧世界未结算分段，同世界重复绑定幂等。 */
     public boolean bindChannel(UUID owner, ResourceLocation world) {
-        if (owner == null || world == null) return false;
-        DimensionConquest target = known(world);
-        if (target == null || target.condensed() || target.heldUnits(owner) <= 0) return false;
-        ResourceLocation previous = channels.get(owner);
-        if (world.equals(previous)) { setDirty(); return true; }
-        DimensionConquest old = previous == null ? null : known(previous);
-        if (old != null) settle(old);
-        settle(target);
-        channels.put(owner, world);
-        setDirty();
-        return true;
+        return extractionChannels.bindChannel(owner, world);
     }
 
-    /**
-     * 抽取通道的一次主动抽取：按显式上限与窗口额度交付，超限整单拒绝并留下可读理由。
-     *
-     * <p>与扫荡、首胜共用同一余额；同一窗口内额度用满后要等模拟时钟走完本窗才恢复，
-     * 切换世界不重置额度，读档也不刷新。</p>
-     *
-     * @return 实际交付量；超上限、超额度、未绑定、来源不匹配或储量耗尽时为 0。
-     */
+    /** 通过抽取通道主动提取材料：受单次上限与窗口额度约束，超限整单拒绝并记录理由。 */
     public long pull(ResourceLocation world, UUID owner, ResourceLocation resource, long amount) {
-        if (owner == null || world == null || resource == null) return 0L;
-        Pull state = pulls.computeIfAbsent(owner, ignored -> new Pull());
-        state.refusal = ""; state.detail = "";
-        if (amount <= 0L || amount > EXTRACT_LIMIT) return refuse(state, "over_limit", "单次上限 " + EXTRACT_LIMIT + " 份");
-        if (!world.equals(channels.get(owner))) return refuse(state, "unbound", "抽取通道未绑定这个世界");
-        DimensionConquest dimension = known(world);
-        if (dimension == null) return refuse(state, "unbound", "这个世界没有登记储量");
-        if (dimension.condensed()) return refuse(state, "condensed", "世界已凝结，不再产出");
-        ConquestCatalog.Source match = null;
-        for (ConquestCatalog.Source source : dimension.sources()) {
-            if (source.resource().equals(resource)) { match = source; break; }
-        }
-        if (match == null) return refuse(state, "unknown", "该世界不产出这份材料");
-        settle(dimension);
-        long window = clock / EXTRACT_WINDOW_TICKS;
-        if (state.window != window) { state.window = window; state.used = 0L; }
-        if (state.used + amount > EXTRACT_WINDOW_QUOTA)
-            return refuse(state, "quota", "本窗额度 " + EXTRACT_WINDOW_QUOTA + " 份已用 " + state.used + " 份");
-        long granted = extract(world, owner, resource, "channel:" + world + ":" + owner + ":" + window + ":" + state.used, amount);
-        if (granted <= 0L) {
-            return refuse(state, dimension.reserve().ensure(match.category()).remaining() <= 0L ? "empty" : "site",
-                    dimension.reserve().ensure(match.category()).remaining() <= 0L ? "这个世界该池已抽空" : "本次请求已被结算");
-        }
-        state.used = Math.addExact(state.used, granted);
-        state.delivered = granted;
-        setDirty();
-        return granted;
+        return extractionChannels.pull(world, owner, resource, amount);
     }
 
-    private long refuse(Pull state, String reason, String detail) {
-        state.refusal = reason; state.detail = detail;
-        setDirty();
-        return 0L;
-    }
-
-    /** 无人在线的窗口口径：时钟不推进、不补算墙钟；窗口起止与暂停刻数记入账本。 */
+    /** 无人在线窗口：时钟暂停、不补算墙钟，只记录窗口序号与累计暂停刻数。 */
     private void openOfflineWindow() {
         if (offlineSince < 0L) { offlineSince = clock; offlineWindows++; setDirty(); }
         offlineTicks++;
     }
 
-    /**
-     * 结清当前停机窗口：把停机前尚未结算的模拟分段结算一次，窗口本身不补算。
-     *
-     * <p>同一窗口重复调用不再发奖（幂等）；返回本次新交付的总份数。</p>
-     */
+    /** 结清当前停机窗口：仅结算停机前未落账的模拟分段，重复调用幂等。 */
     public long closeOfflineWindow() {
         if (offlineSince < 0L || offlineClosed >= offlineWindows) return 0L;
         offlineClosed = offlineWindows;
@@ -376,90 +287,11 @@ public final class ConquestSavedData extends SavedData {
     public long offlineWindows() { return offlineWindows; }
     public boolean offlineOpen() { return offlineSince >= 0L; }
 
-    /** 一次结算中单个（账户，资源）的累计交付需求。 */
-    private static final class Credit {
-        final UUID owner;
-        final ResourceLocation resource;
-        final ConquestCatalog.Category category;
-        final ResourceAccount.Balance before;
-        ResourceAccount.Balance running;
-        long wanted;
-
-        Credit(UUID owner, ResourceLocation resource, ConquestCatalog.Category category,
-               ResourceAccount.Balance before) {
-            this.owner = owner;
-            this.resource = resource;
-            this.category = category;
-            this.before = before;
-            this.running = before;
-        }
-    }
-
-    /**
-     * 先完成全部宽整数运算，再提交账户；溢出不丢失原时段。
-     *
-     * <p>储量是共享原料池：先累计本次结算对每个池的总需求，再按剩余储量<b>等比例</b>分配。
-     * 顺序分配会让目录靠前的资源饿死靠后的资源（例如 beef 吃干 ORGANIC 后 leather 一无所获）；
-     * 同一资源由多个来源共同产出时也必须在同一累计项上求和。</p>
-     */
     private void creditProduction(DimensionConquest dimension, int stage, long ticks) {
-        int total = dimension.activeUnits();
-        if (stage == 0 || total == 0 || ticks == 0) return;
-        if (dimension.condensed()) return;
-        Map<UUID, ResourceAccount> working = new LinkedHashMap<>();
-        for (UUID owner : dimension.activeOwners) {
-            if (dimension.heldUnits(owner) > 0) working.put(owner, account(owner).copy());
-        }
-        if (working.isEmpty()) return;
-
-        // 第一遍：纯计算，不写账户；按（账户，资源）累计。
-        Map<String, Credit> credits = new LinkedHashMap<>();
-        for (Map.Entry<UUID, ResourceAccount> entry : working.entrySet()) {
-            UUID owner = entry.getKey();
-            ResourceAccount account = entry.getValue();
-            int held = dimension.heldUnits(owner);
-            for (ConquestCatalog.Source source : dimension.sources()) {
-                if (!source.species().isEmpty() && source.living() != livingMode(owner, dimension.dimension(), source.species())) continue;
-                long rate = source.rateEighths(stage, dimension.losses());
-                if (rate == 0) continue;
-                BigInteger numerator = BigInteger.valueOf(rate).multiply(BigInteger.valueOf(ticks))
-                        .multiply(BigInteger.valueOf(held)).multiply(BigInteger.valueOf(source.numerator()));
-                BigInteger denominator = BigInteger.valueOf(9600L).multiply(BigInteger.valueOf(total))
-                        .multiply(BigInteger.valueOf(source.denominator()))
-                        .multiply(BigInteger.valueOf(source.category().timeDivisor()));
-                String key = owner + "|" + source.resource();
-                Credit credit = credits.get(key);
-                if (credit == null) {
-                    credit = new Credit(owner, source.resource(), source.category(),
-                            account.balances().getOrDefault(source.resource(), ResourceAccount.Balance.ZERO));
-                    credits.put(key, credit);
-                }
-                credit.running = credit.running.add(numerator, denominator);
-            }
-        }
-        Map<String, Long> demand = new LinkedHashMap<>();
-        for (Credit credit : credits.values()) {
-            credit.wanted = credit.running.whole() - credit.before.whole();
-            if (credit.wanted > 0) demand.merge(credit.category.name(), credit.wanted, Math::addExact);
-        }
-
-        // 第二遍：按池剩余等比例授权，再落账；分数尾量照旧推进。
-        for (Credit credit : credits.values()) {
-            WorldReserve.Pool pool = dimension.reserve().ensure(credit.category);
-            long need = demand.getOrDefault(credit.category.name(), 0L);
-            long remaining = pool.remaining();
-            long grant = credit.wanted <= 0 ? 0L
-                    : need <= remaining ? credit.wanted
-                    : BigInteger.valueOf(credit.wanted).multiply(BigInteger.valueOf(remaining))
-                            .divide(BigInteger.valueOf(need)).longValueExact();
-            long taken = pool.take(grant);
-            working.get(credit.owner).setBalance(credit.resource, new ResourceAccount.Balance(
-                    credit.before.whole() + taken, credit.running.numerator(), credit.running.denominator()));
-        }
-        accounts.putAll(working);
+        accounts.putAll(ConquestProduction.creditProduction(this, dimension, stage, ticks));
     }
 
-    /** 明确参与的产能争夺：交战双方与押注份额在进入时冻结。 */
+    /** 明确参与的产能争夺：交战双方与截止时钟在开启时冻结。 */
     public static final class Contention {
         private final ResourceLocation dimension;
         private final UUID a;
@@ -486,7 +318,7 @@ public final class ConquestSavedData extends SavedData {
 
     private final Map<String, Contention> contentions = new LinkedHashMap<>();
 
-    /** 与该玩家有关的争夺（无论他是发起方还是被挑战方）。 */
+    /** 与该玩家有关的全部争夺（不论发起方还是被挑战方）。 */
     public List<Contention> contentions(UUID player) {
         List<Contention> rows = new ArrayList<>();
         if (player == null) return rows;
@@ -503,9 +335,9 @@ public final class ConquestSavedData extends SavedData {
     }
 
     /**
-     * 开启一场明确参与的产能争夺：双方必须都是该世界的产权人。
+     * 开启明确参与的产能争夺：双方须同为该世界产权人且不同队。
      *
-     * <p>第一版每名失败者每场至多转移一份，且只转移未来产能，不动库存与改造。</p>
+     * <p>每名失败者每场至多转移一份产权，且只影响未来产能，不动既有库存与改造。</p>
      */
     public Contention openContention(ResourceLocation dimension, UUID a, UUID b, long ticks,
                                      boolean sameTeam) {
@@ -524,11 +356,7 @@ public final class ConquestSavedData extends SavedData {
         return contentions.get(contentionKey(dimension, a, b));
     }
 
-    /**
-     * 结算一次敌对击杀：必须存在未过期的争夺，且该失败者本场尚未结算过。
-     *
-     * <p>只转移一份产权（绝不调用无范围的 {@code transferAll}）。</p>
-     */
+    /** 结算一次敌对击杀：仅在未过期且未结算过时转移一份产权，绝不触发全量转移。 */
     public boolean settleContention(ResourceLocation dimension, UUID loser, UUID winner) {
         Contention contention = contention(dimension, loser, winner);
         if (contention == null || clock > contention.until) return false;
@@ -539,7 +367,7 @@ public final class ConquestSavedData extends SavedData {
         return true;
     }
 
-    /** 只转移一份产权：取失败者持有的第一份。 */
+    /** 只转移失败者名下的第一份产权。 */
     public boolean transferOne(ResourceLocation id, UUID from, UUID to) {
         DimensionConquest world = dimension(id);
         UUID origin = null;
@@ -550,13 +378,9 @@ public final class ConquestSavedData extends SavedData {
     }
 
     /**
-     * 一次性替代献祭：用一份幻化成果替代对原维度的永久献祭。
+     * 一次性替代献祭：用幻化成果替代对原维度的永久献祭。
      *
-     * <p>只消费成果并生成不可变凭据；<b>不写原维度的缺失记录</b>，其阶段、产权与缺失集合不变。
-     * 共同拥有的幻化世界必须取得全体共有人的明确同意（{@code authorized} 需覆盖全部产权人）。
-     * 同一订单重复调用返回同一凭据，不重复消费。</p>
-     *
-     * @return 订单凭据；成果不存在、尚未凝结、已被消费、目标部分不匹配或共有人未全部同意时为 {@code null}。
+     * <p>只消费成果并签发不可变凭据，不写原维度缺失；共有幻化世界须全体共有人授权，同订单幂等。</p>
      */
     public ManifestationLedger.Receipt substituteSacrifice(UUID order, UUID resultId, String part,
                                                            UUID beneficiary, UUID instance,
@@ -572,13 +396,7 @@ public final class ConquestSavedData extends SavedData {
         return receipt;
     }
 
-    /**
-     * 主动提取：从该世界剩余储量提前取出一批指定材料，按地点唯一结算。
-     *
-     * <p>与扫荡、首胜共用同一余额；同一地点重复调用不重复发奖，重载不刷新。</p>
-     *
-     * @return 实际交付量；地点已结算、来源不匹配或储量耗尽时为 0。
-     */
+    /** 主动提取：从剩余储量提前取出一批材料并按地点唯一结算，与扫荡和首胜共用同一储量池。 */
     public long extract(ResourceLocation id, UUID owner, ResourceLocation resource, String site, long amount) {
         if (amount <= 0 || site == null || site.isBlank()) return 0L;
         DimensionConquest dimension = dimension(id);
@@ -608,7 +426,7 @@ public final class ConquestSavedData extends SavedData {
         return Math.max(1L, Math.round(20L * 1200L * mult));
     }
 
-    /** 首胜由战斗结算调用；重放与新核心永远不增发该档奖励。 */
+    /** 首胜由战斗结算调用；重放与新核心永远不重复发放同档首胜奖励。 */
     public boolean victory(ResourceLocation id, int stage, Collection<UUID> participants) {
         DimensionConquest dimension = dimension(id);
         if (stage < 1 || stage > 6 || stage > dimension.stage + 1 || participants.isEmpty()) return false;
@@ -652,7 +470,7 @@ public final class ConquestSavedData extends SavedData {
         return count;
     }
 
-    /** 调用者已校验材料和受益实例；记录冻结的目标集合与事务身份。 */
+    /** 调用者已完成材料与受益实例校验；登记该次维度缺失记录。 */
     public boolean recordLoss(ResourceLocation id, String loss, CompoundTag record) {
         DimensionConquest dimension = dimension(id);
         if (dimension.losses.containsKey(loss)) return false;
@@ -718,18 +536,7 @@ public final class ConquestSavedData extends SavedData {
         ListTag transferTags = new ListTag();
         transfers.forEach(order -> transferTags.add(net.minecraft.nbt.StringTag.valueOf(order.toString())));
         tag.put("Transfers", transferTags);
-        ListTag channelTags = new ListTag();
-        channels.forEach((owner, world) -> {
-            CompoundTag entry = new CompoundTag();
-            entry.putUUID("Owner", owner); entry.putString("World", world.toString());
-            channelTags.add(entry);
-        });
-        tag.put("ExtractChannels", channelTags);
-        ListTag pullTags = new ListTag();
-        pulls.forEach((owner, pull) -> {
-            CompoundTag entry = pull.save(); entry.putUUID("Owner", owner); pullTags.add(entry);
-        });
-        tag.put("ExtractPulls", pullTags);
+        extractionChannels.save(tag);
         tag.putLong("OfflineTicks", offlineTicks);
         tag.putLong("OfflineWindows", offlineWindows);
         tag.putLong("OfflineClosed", offlineClosed);
@@ -784,14 +591,7 @@ public final class ConquestSavedData extends SavedData {
         }
         tag.getList("RetiredHosts", Tag.TAG_STRING).forEach(value -> data.retiredHosts.add(UUID.fromString(value.getAsString())));
         tag.getList("Transfers", Tag.TAG_STRING).forEach(value -> data.transfers.add(UUID.fromString(value.getAsString())));
-        for (Tag value : tag.getList("ExtractChannels", Tag.TAG_COMPOUND)) {
-            CompoundTag entry = (CompoundTag) value;
-            data.channels.put(entry.getUUID("Owner"), ResourceLocation.parse(entry.getString("World")));
-        }
-        for (Tag value : tag.getList("ExtractPulls", Tag.TAG_COMPOUND)) {
-            CompoundTag entry = (CompoundTag) value;
-            data.pulls.put(entry.getUUID("Owner"), Pull.load(entry));
-        }
+        data.extractionChannels.load(tag);
         data.offlineTicks = tag.getLong("OfflineTicks");
         data.offlineWindows = tag.getLong("OfflineWindows");
         data.offlineClosed = tag.getLong("OfflineClosed");

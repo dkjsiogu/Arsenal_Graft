@@ -11,16 +11,15 @@ import com.arsenalgraft.client.ClientModificationCatalog;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
+import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.menu.ModificationComponentMenu;
 import com.arsenalgraft.network.ModificationActionPacket;
 import com.arsenalgraft.network.OpenModificationConfigPacket;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
@@ -603,25 +602,10 @@ public class WorkshopPanel extends ArsenalPanel {
         return true;
     }
 
-    private long count(Item item) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return 0;
-        }
-        long count = com.arsenalgraft.client.rift.ClientConquestState.count(BuiltInRegistries.ITEM.getKey(item));
-        var inventory = mc.player.getInventory();
-        for (int i = 0; i < inventory.items.size(); i++) {
-            if (com.arsenalgraft.rift.conquest.MaterialPayment.fungible(inventory.getItem(i)) && inventory.getItem(i).is(item)) {
-                count += inventory.getItem(i).getCount();
-            }
-        }
-        return count;
-    }
-
     private long count(ResourceLocation requirement) {
-        return com.arsenalgraft.api.MaterialSubstitutes.accepted(requirement).stream()
-                .filter(BuiltInRegistries.ITEM::containsKey)
-                .mapToLong(id -> count(BuiltInRegistries.ITEM.get(id))).sum();
+        var player = Minecraft.getInstance().player;
+        if (player == null) return 0L;
+        return ClientConquestState.countRegisteredWithSubstitutes(requirement, player);
     }
 
     /**
@@ -633,10 +617,12 @@ public class WorkshopPanel extends ArsenalPanel {
      * 一次全背包扫描 36 格 ×3 而已,不值得为它引一层会算错的缓存。</p>
      */
     private long usableChips(GraftTier required) {
+        var player = Minecraft.getInstance().player;
+        if (player == null) return 0L;
         long total = 0;
         for (GraftTier tier : GraftTier.values()) {
             if (tier.satisfies(required)) {
-                total += count(tier.item());
+                total += ClientConquestState.countExactWithInventory(tier.item(), player);
             }
         }
         return total;

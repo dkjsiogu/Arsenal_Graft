@@ -5,7 +5,6 @@ import com.arsenalgraft.api.TemplateSummary;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.network.ModificationActionPacket;
-import com.arsenalgraft.rift.conquest.MaterialPayment;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -130,14 +129,7 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
     }
 
     private long count(ResourceLocation requirement) {
-        long count = 0;
-        for (ResourceLocation id : com.arsenalgraft.api.MaterialSubstitutes.accepted(requirement)) {
-            count += ClientConquestState.count(id);
-            if (minecraft.player != null) for (var stack : minecraft.player.getInventory().items) {
-                if (MaterialPayment.fungible(stack) && BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(id)) count += stack.getCount();
-            }
-        }
-        return count;
+        return ClientConquestState.countWithSubstitutes(requirement, minecraft.player);
     }
 
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) { scroll = Math.max(0, scroll - (int) dy); return true; }

@@ -71,7 +71,7 @@ public final class ConquestCoreRenderer {
         pose.mulPose(Axis.YP.rotationDegrees(-layout.rotation() * 90f));
         var state = visual(mc, layout, battle);
         float floorOffsetY = (1.12F - assembly.shiftY()) / assembly.scale();
-        configureCorePbrLighting(pose, layout.route(), assembly, time, state, floorOffsetY);
+        RiftCoreLighting.configureCorePbrLighting(pose, layout.route(), assembly, time, state, floorOffsetY);
         models.original.render(pose, buffers, light);
         models.additions.render(pose, buffers, light);
 
@@ -101,48 +101,6 @@ public final class ConquestCoreRenderer {
         pose.popPose();
         if (RECORDING) FRAMES.put(core.getUUID("Id"), new Frame(mc.level.getGameTime(), layout.stage(),
                 assembly.original().size(), assembly.additions().size(), assembly.scale()));
-    }
-
-    private static void configureCorePbrLighting(PoseStack pose, RiftRitualRoute route,
-                                                 CoreModelAssembly assembly, float time,
-                                                 RiftRitualVisualState state, float floorOffsetY) {
-        pose.pushPose();
-        pose.translate(assembly.shiftX(), assembly.shiftY(), assembly.shiftZ());
-        pose.scale(assembly.scale(), assembly.scale(), assembly.scale());
-        org.joml.Matrix4f m = pose.last().pose();
-        float s = assembly.scale();
-        switch (route) {
-            case MECHANICAL -> {
-                float flicker = 0.90F + 0.10F * (float) Math.sin(time * 0.24F) + 0.05F * (float) Math.sin(time * 0.67F);
-                float drillTip = Math.max(-2.60F, floorOffsetY);
-                org.joml.Vector3f mawPos = m.transformPosition(new org.joml.Vector3f(0.0F, 4.10F, 0.0F));
-                org.joml.Vector3f pitPos = m.transformPosition(new org.joml.Vector3f(0.0F, drillTip + 0.95F, 0.0F));
-                RiftCoreShaders.configureCoreLighting(RiftCoreShaders.MaterialProfile.MECHANICAL,
-                        mawPos, 6.2F * s, 2.05F * flicker, 0.72F * flicker, 0.14F * flicker,
-                        pitPos, 5.6F * s, 1.85F * flicker, 0.58F * flicker, 0.11F * flicker);
-            }
-            case FLESH -> {
-                float speed = 0.032F + Math.min(1.0F, state.extractionRate()) * 0.018F;
-                float beatCrown = RiftFleshCoreEffects.cardiacBeat(time * speed - 0.28F);
-                float beatMid = RiftFleshCoreEffects.cardiacBeat(time * speed - 0.14F);
-                float p0 = 0.74F + 0.36F * beatCrown;
-                float p1 = 0.74F + 0.32F * beatMid;
-                org.joml.Vector3f heartPos = m.transformPosition(new org.joml.Vector3f(0.0F, 7.25F, 0.0F));
-                org.joml.Vector3f spinePos = m.transformPosition(new org.joml.Vector3f(0.0F, 3.80F, 0.0F));
-                RiftCoreShaders.configureCoreLighting(RiftCoreShaders.MaterialProfile.FLESH,
-                        heartPos, 6.5F * s, 1.48F * p0, 0.38F * p0, 0.13F * p0,
-                        spinePos, 5.2F * s, 1.24F * p1, 0.28F * p1, 0.11F * p1);
-            }
-            case MAGIC -> {
-                float pulse = 0.92F + 0.12F * (float) Math.sin(time * 0.072F);
-                org.joml.Vector3f starPos = m.transformPosition(new org.joml.Vector3f(0.0F, RiftMagicCorePrimitiveRenderer.STAR_Y, 0.0F));
-                org.joml.Vector3f crownPos = m.transformPosition(new org.joml.Vector3f(0.0F, 7.35F, 0.0F));
-                RiftCoreShaders.configureCoreLighting(RiftCoreShaders.MaterialProfile.MAGIC,
-                        starPos, 8.2F * s, 0.68F * pulse, 0.92F * pulse, 2.05F * pulse,
-                        crownPos, 9.2F * s, 1.12F * pulse, 0.62F * pulse, 1.92F * pulse);
-            }
-        }
-        pose.popPose();
     }
 
     private static RiftRitualVisualState visual(Minecraft mc, CoreLayout layout, CompoundTag battle) {

@@ -6,7 +6,6 @@ import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.equipment.EquipmentGraft;
 import com.arsenalgraft.menu.EquipmentGraftMenu;
 import com.arsenalgraft.rift.RiftRitualRoute;
-import com.arsenalgraft.rift.conquest.MaterialPayment;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -183,14 +182,7 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
     }
 
     private long count(ResourceLocation requirement) {
-        long count = 0;
-        for (ResourceLocation id : com.arsenalgraft.api.MaterialSubstitutes.accepted(requirement)) {
-            count += ClientConquestState.count(id);
-            if (minecraft.player != null) for (var stack : minecraft.player.getInventory().items) {
-                if (MaterialPayment.fungible(stack) && BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(id)) count += stack.getCount();
-            }
-        }
-        return count;
+        return ClientConquestState.countWithSubstitutes(requirement, minecraft.player);
     }
 
     @Override

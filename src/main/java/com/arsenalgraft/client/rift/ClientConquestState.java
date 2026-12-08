@@ -1,10 +1,18 @@
 package com.arsenalgraft.client.rift;
 
+import com.arsenalgraft.api.MaterialSubstitutes;
+import com.arsenalgraft.rift.conquest.MaterialPayment;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
+import javax.annotation.Nullable;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /** 终端使用的个人库存和公共维度快照，不在客户端推算余额。 */
 public final class ClientConquestState {
@@ -40,6 +48,47 @@ public final class ClientConquestState {
         ConquestTerrainVisibility.clear();
     }
     public static long count(ResourceLocation item) { return snapshot.getCompound("Stock").getLong(item.toString()); }
+
+    /** 精确统计某物品的账本库存与玩家主背包可替代堆叠之和；玩家为空时仅读账本。 */
+    public static long countExactWithInventory(ResourceLocation item, @Nullable Player player) {
+        return countWithInventory(item, player, stack -> item.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())));
+    }
+
+    public static long countExactWithInventory(Item item, @Nullable Player player) {
+        return countWithInventory(BuiltInRegistries.ITEM.getKey(item), player, stack -> stack.is(item));
+    }
+
+    private static long countWithInventory(ResourceLocation item, @Nullable Player player,
+                                           Predicate<ItemStack> matches) {
+        long total = count(item);
+        if (player == null) return total;
+        for (var stack : player.getInventory().items) {
+            if (MaterialPayment.fungible(stack) && matches.test(stack)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
+    }
+
+    /** 按可替代组展开后汇总账本库存与玩家主背包，供订单与装备改造报价复用。 */
+    public static long countWithSubstitutes(ResourceLocation requirement, @Nullable Player player) {
+        long total = 0;
+        for (ResourceLocation item : MaterialSubstitutes.accepted(requirement)) {
+            total += countExactWithInventory(item, player);
+        }
+        return total;
+    }
+
+    /** 与 {@link #countWithSubstitutes} 口径相同，但跳过未注册物品 ID，供工坊模板判定使用。 */
+    public static long countRegisteredWithSubstitutes(ResourceLocation requirement, @Nullable Player player) {
+        long total = 0;
+        for (ResourceLocation item : MaterialSubstitutes.accepted(requirement)) {
+            if (BuiltInRegistries.ITEM.containsKey(item)) {
+                total += countExactWithInventory(BuiltInRegistries.ITEM.get(item), player);
+            }
+        }
+        return total;
+    }
 
     /** 服务端下发的本人争夺行；剩余时间用客户端时钟推进，不在客户端推算归属。 */
     public record ActiveContention(ResourceLocation dimension, UUID opponent, String opponentName,

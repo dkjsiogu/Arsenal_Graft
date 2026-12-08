@@ -357,7 +357,7 @@ class BodyPrimitiveScenarioTest {
 
         BodySignalValue stored = network.read(BodySignal.STORED_IMPACT).orElseThrow();
         assertEquals(4.0D, stored.strength(), 0.0001);
-        // 抽干只减量,不改写归属——溯源语义与 BuiltinEffects.consume 一致。
+        // 抽干只减量,不改写归属——溯源语义与 BuiltinSignalEffects.consume 一致。
         assertEquals("inertial_flywheel", stored.source());
     }
 

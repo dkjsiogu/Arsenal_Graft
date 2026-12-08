@@ -1,33 +1,25 @@
 package com.arsenalgraft.client.gui;
 
 import com.arsenalgraft.api.GripType;
-import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.SlotFilter;
-import com.arsenalgraft.capability.ArsenalCapabilities;
-import com.arsenalgraft.capability.PlayerModificationData;
-import com.arsenalgraft.component.VoidAspectAccess;
-import com.arsenalgraft.component.impl.InventoryComponent;
-import com.arsenalgraft.component.impl.VoidAspectComponent;
-import com.arsenalgraft.integration.spell.IronsSpellsCompat;
-import com.arsenalgraft.integration.spell.SpellBridge;
 import com.arsenalgraft.menu.ModificationComponentMenu;
-import com.arsenalgraft.network.SelectVoidAspectSpellPacket;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.network.PacketDistributor;
 
-import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
+/**
+ * 改造组件配置界面：承接通用容器、异体臂槽位配置与虚相法术通道视图。
+ *
+ * <p>当菜单为虚相组件时，背景绘制、悬停提示与左键交互统一委派给 {@link VoidAspectConfigView}。</p>
+ */
 public class ModificationComponentScreen extends AbstractContainerScreen<ModificationComponentMenu> {
 
     private static final int PANEL_W = 336;
@@ -35,41 +27,23 @@ public class ModificationComponentScreen extends AbstractContainerScreen<Modific
     private static final int SIDE_X = 188;
     private static final int SIDE_W = 140;
     private static final int RULE_ROW_H = 12;
-    /** 玩家物品栏区域高度(3 行 + 快捷栏 + 间隙) */
     private static final int PLAYER_AREA_H = 86;
-    /** 右侧规则行起始 Y(面板内坐标) */
     private static final int RULE_ROW_START_Y = 104;
-    private static final int VOID_PANEL_W = 384;
-    private static final int VOID_CHANNEL_X = 10;
-    private static final int VOID_CHANNEL_Y = 26;
-    private static final int VOID_CHANNEL_W = 176;
-    private static final int VOID_SPELL_X = 196;
-    private static final int VOID_SPELL_Y = 26;
-    private static final int VOID_SPELL_W = 178;
-    private static final int VOID_SPELL_H = 92;
-    private static final int VOID_SPELL_ROW_H = 12;
-    private static final int VOID_CHANNEL_CARD_W = 40;
-    private static final int VOID_CHANNEL_CARD_H = 54;
 
-    // ── 局部配色(通用色见 ArsenalScreenStyle)────────────────────────────
-    /** 组件槽位底色 */
     private static final int COMPONENT_SLOT_BG = 0xFF10191D;
-    /** 玩家物品栏槽位底色 */
     private static final int PLAYER_SLOT_BG = 0xFF0F1519;
-    /** 空组件槽中心的占位点 */
     private static final int EMPTY_SLOT_DOT = 0x503A474E;
-    /** 规则行悬停底色 */
     private static final int RULE_ROW_HOVER_BG = 0x6632492F;
-    /** 规则行默认底色 */
     private static final int RULE_ROW_BG = 0x38111A1F;
-    /** 槽位徽标背景 */
     private static final int BADGE_BG = 0xD00E1316;
-    /** 消耗品过滤色 */
     private static final int CONSUMABLE_COLOR = 0xFFC7B37A;
+
+    private final VoidAspectConfigView voidAspectView;
 
     public ModificationComponentScreen(ModificationComponentMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
-        this.imageWidth = isVoidAspectMenu(menu) ? VOID_PANEL_W : PANEL_W;
+        this.voidAspectView = new VoidAspectConfigView(menu);
+        this.imageWidth = isVoidAspectMenu(menu) ? VoidAspectConfigView.PANEL_W : PANEL_W;
         this.imageHeight = menu.playerInventoryTop() + PLAYER_AREA_H;
         this.titleLabelX = 8;
         this.titleLabelY = 7;
@@ -92,11 +66,11 @@ public class ModificationComponentScreen extends AbstractContainerScreen<Modific
         int slotIndex = menu.slots.indexOf(slot);
         if (slotIndex >= 0 && slotIndex < menu.componentSlots()) {
             boolean hovered = slot == hoveredSlot;
-            int border = isVoidAspectConfig()
-                    ? hovered ? ArsenalScreenStyle.MAGIC_ACCENT : ArsenalScreenStyle.MAGIC_LINE_SOFT
-                    : hovered ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.LINE_SOFT;
-            ArsenalScreenStyle.border1px(graphics, slot.x - 1, slot.y - 1, 18, 18, border);
-            if (!isVoidAspectConfig()) {
+            if (isVoidAspectConfig()) {
+                voidAspectView.renderSlotBorder(graphics, slot, hovered);
+            } else {
+                int border = hovered ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.LINE_SOFT;
+                ArsenalScreenStyle.border1px(graphics, slot.x - 1, slot.y - 1, 18, 18, border);
                 renderSlotBadge(graphics, slot, slotIndex, hovered);
             }
         }
@@ -105,7 +79,8 @@ public class ModificationComponentScreen extends AbstractContainerScreen<Modific
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         if (isVoidAspectConfig()) {
-            renderVoidAspectBg(graphics, mouseX, mouseY);
+            voidAspectView.renderBackground(graphics, font, new ScreenRectangle(leftPos, topPos, imageWidth, imageHeight),
+                    width, height, mouseX, mouseY);
             return;
         }
         graphics.fill(0, 0, width, height, 0xE8000000);
@@ -119,7 +94,8 @@ public class ModificationComponentScreen extends AbstractContainerScreen<Modific
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
         if (isVoidAspectConfig()) {
-            renderVoidAspectLabels(graphics, mouseX, mouseY);
+            voidAspectView.renderLabels(graphics, font, title, titleLabelX, titleLabelY,
+                    inventoryLabelX, inventoryLabelY, imageWidth);
             return;
         }
         String slotCount = Component.translatable("gui.arsenalgraft.config_slot_count", menu.componentSlots()).getString();
@@ -138,18 +114,8 @@ public class ModificationComponentScreen extends AbstractContainerScreen<Modific
 
     @Override
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (isVoidAspectConfig()) {
-            int spellRow = hoveredVoidSpellRow(mouseX, mouseY);
-            if (spellRow >= 0) {
-                IronsSpellsCompat.SpellEntry spell = selectedVoidSpell(spellRow);
-                if (spell != null) {
-                    graphics.renderTooltip(font, List.of(
-                            Component.literal(readableSpellName(spell.spellId())).withStyle(ChatFormatting.AQUA),
-                            Component.literal(spell.spellId().toString()).withStyle(ChatFormatting.DARK_GRAY)
-                    ), java.util.Optional.empty(), mouseX, mouseY);
-                    return;
-                }
-            }
+        if (isVoidAspectConfig() && voidAspectView.renderTooltip(graphics, font, leftPos, topPos, mouseX, mouseY)) {
+            return;
         }
         int hoveredIndex = hoveredSlot != null ? menu.slots.indexOf(hoveredSlot) : -1;
         if (hoveredIndex >= 0 && hoveredIndex < menu.componentSlots()) {
@@ -175,105 +141,6 @@ public class ModificationComponentScreen extends AbstractContainerScreen<Modific
             return;
         }
         super.renderTooltip(graphics, mouseX, mouseY);
-    }
-
-    private void renderVoidAspectBg(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.fill(0, 0, width, height, 0xF2000000);
-        ArsenalScreenStyle.drawMagicPanel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        ArsenalScreenStyle.drawMagicInset(graphics, leftPos + VOID_CHANNEL_X, topPos + VOID_CHANNEL_Y,
-                VOID_CHANNEL_W, 94);
-        ArsenalScreenStyle.drawMagicInset(graphics, leftPos + VOID_SPELL_X, topPos + VOID_SPELL_Y,
-                VOID_SPELL_W, VOID_SPELL_H);
-        ArsenalScreenStyle.drawMagicInset(graphics, leftPos + 8, topPos + menu.playerInventoryTop() - 8,
-                162, 82);
-        drawVoidAspectSlotCells(graphics);
-        drawVoidAspectChannelCards(graphics, mouseX, mouseY);
-        drawVoidAspectSpellRows(graphics, mouseX, mouseY);
-    }
-
-    private void renderVoidAspectLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        drawTrimmed(graphics, title, titleLabelX, titleLabelY, imageWidth - 16, ArsenalScreenStyle.MAGIC_TEXT);
-        graphics.drawString(font, Component.translatable("gui.arsenalgraft.void_config_spells"),
-                VOID_SPELL_X + 8, VOID_SPELL_Y + 6, ArsenalScreenStyle.MAGIC_ACCENT, false);
-        graphics.drawString(font, Component.translatable("gui.arsenalgraft.config_inventory"),
-                inventoryLabelX, inventoryLabelY, ArsenalScreenStyle.MAGIC_DIM, false);
-    }
-
-    private void drawVoidAspectSlotCells(GuiGraphics graphics) {
-        for (int i = 0; i < menu.slots.size(); i++) {
-            Slot slot = menu.slots.get(i);
-            boolean component = i < menu.componentSlots();
-            int gx = leftPos + slot.x - 1;
-            int gy = topPos + slot.y - 1;
-            int bg = component ? 0xFF1A1230 : PLAYER_SLOT_BG;
-            int border = component ? ArsenalScreenStyle.MAGIC_LINE_SOFT : ArsenalScreenStyle.LINE;
-            graphics.fill(gx, gy, gx + 18, gy + 18, bg);
-            ArsenalScreenStyle.border1px(graphics, gx, gy, 18, 18, border);
-            if (component && slot.getItem().isEmpty()) {
-                graphics.fill(gx + 7, gy + 7, gx + 11, gy + 11, 0x706F5A8A);
-            }
-        }
-    }
-
-    private void drawVoidAspectChannelCards(GuiGraphics graphics, int mouseX, int mouseY) {
-        int selectedSlot = selectedVoidBookSlot();
-        for (int i = 0; i < menu.componentSlots(); i++) {
-            Slot slot = menu.slots.get(i);
-            int cardX = leftPos + slot.x - 10;
-            int cardY = topPos + slot.y - 22;
-            boolean selected = selectedSlot == i;
-            boolean hovered = mouseX >= cardX && mouseX < cardX + VOID_CHANNEL_CARD_W
-                    && mouseY >= cardY && mouseY < cardY + VOID_CHANNEL_CARD_H;
-            int bg = selected ? 0x99302258 : hovered ? 0x66251B42 : 0x55150F25;
-            graphics.fill(cardX, cardY, cardX + VOID_CHANNEL_CARD_W, cardY + VOID_CHANNEL_CARD_H, bg);
-            ArsenalScreenStyle.border1px(graphics, cardX, cardY, VOID_CHANNEL_CARD_W, VOID_CHANNEL_CARD_H,
-                    selected ? ArsenalScreenStyle.MAGIC_ACCENT : ArsenalScreenStyle.MAGIC_LINE);
-            graphics.drawString(font, Component.translatable("gui.arsenalgraft.void_config_channel", i + 1),
-                    cardX + 4, cardY + 4, selected ? ArsenalScreenStyle.MAGIC_TEXT : ArsenalScreenStyle.MAGIC_DIM, false);
-            if (slot.getItem().isEmpty()) {
-                graphics.drawString(font, Component.translatable("gui.arsenalgraft.void_config_empty_channel"),
-                        cardX + 5, cardY + 36, ArsenalScreenStyle.TEXT_FAINT, false);
-            } else {
-                graphics.drawString(font, ClientTextUtil.trimToWidth(font, slot.getItem().getHoverName().getString(),
-                                VOID_CHANNEL_CARD_W - 6),
-                        cardX + 3, cardY + 36, ArsenalScreenStyle.MAGIC_RUNE, false);
-            }
-        }
-    }
-
-    private void drawVoidAspectSpellRows(GuiGraphics graphics, int mouseX, int mouseY) {
-        int selectedSlot = selectedVoidBookSlot();
-        if (selectedSlot < 0 || selectedSlot >= menu.componentSlots()) {
-            graphics.drawString(font, Component.translatable("gui.arsenalgraft.void_config_no_book"),
-                    leftPos + VOID_SPELL_X + 10, topPos + VOID_SPELL_Y + 28, ArsenalScreenStyle.TEXT_FAINT, false);
-            return;
-        }
-        ItemStack book = menu.slots.get(selectedSlot).getItem();
-        List<IronsSpellsCompat.SpellEntry> spells = SpellBridge.getActiveSpells(book);
-        if (spells.isEmpty()) {
-            graphics.drawString(font, Component.translatable("gui.arsenalgraft.void_config_no_spell"),
-                    leftPos + VOID_SPELL_X + 10, topPos + VOID_SPELL_Y + 28, ArsenalScreenStyle.TEXT_FAINT, false);
-            return;
-        }
-        int selectedSpell = selectedVoidSpellIndex(selectedSlot);
-        int rowX = leftPos + VOID_SPELL_X + 8;
-        int rowY = topPos + VOID_SPELL_Y + 20;
-        int rowW = VOID_SPELL_W - 16;
-        int maxRows = Math.min(spells.size(), (VOID_SPELL_H - 24) / VOID_SPELL_ROW_H);
-        for (int i = 0; i < maxRows; i++) {
-            int y = rowY + i * VOID_SPELL_ROW_H;
-            boolean selected = i == selectedSpell;
-            boolean hovered = mouseX >= rowX && mouseX < rowX + rowW && mouseY >= y && mouseY < y + VOID_SPELL_ROW_H;
-            int bg = selected ? 0x80302258 : hovered ? 0x50251B42 : 0x28150F25;
-            graphics.fill(rowX, y, rowX + rowW, y + VOID_SPELL_ROW_H - 1, bg);
-            graphics.fill(rowX, y, rowX + 2, y + VOID_SPELL_ROW_H - 1,
-                    selected ? ArsenalScreenStyle.MAGIC_RUNE : ArsenalScreenStyle.MAGIC_LINE_SOFT);
-            String name = readableSpellName(spells.get(i).spellId());
-            graphics.drawString(font, ClientTextUtil.trimToWidth(font, name, rowW - 18),
-                    rowX + 6, y + 2, selected ? ArsenalScreenStyle.MAGIC_TEXT : ArsenalScreenStyle.MAGIC_DIM, false);
-            graphics.drawString(font, Integer.toString(spells.get(i).level()), rowX + rowW - 10, y + 2,
-                    ArsenalScreenStyle.MAGIC_GOLD, false);
-        }
     }
 
     private void drawHeaderBand(GuiGraphics graphics) {
@@ -388,19 +255,6 @@ public class ModificationComponentScreen extends AbstractContainerScreen<Modific
         return -1;
     }
 
-    private int hoveredVoidChannelCard(int mouseX, int mouseY) {
-        for (int i = 0; i < menu.componentSlots(); i++) {
-            Slot slot = menu.slots.get(i);
-            int cardX = leftPos + slot.x - 10;
-            int cardY = topPos + slot.y - 22;
-            if (mouseX >= cardX && mouseX < cardX + VOID_CHANNEL_CARD_W
-                    && mouseY >= cardY && mouseY < cardY + VOID_CHANNEL_CARD_H) {
-                return i;
-            }
-        }
-        return -1;
-    }
-
     private int hoveredRuleIndex(int mouseX, int mouseY) {
         int maxRows = Math.min(menu.componentSlots(), visibleRuleRows());
         int x0 = leftPos + SIDE_X + 6;
@@ -452,96 +306,12 @@ public class ModificationComponentScreen extends AbstractContainerScreen<Modific
         return isVoidAspectMenu(menu);
     }
 
-    @Nullable
-    private VoidAspectAccess.Instance voidAspectInstance() {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null) {
-            return null;
-        }
-        PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        InstalledModification modification = data.getModification(menu.modificationId());
-        if (modification == null) {
-            return null;
-        }
-        if (modification.getComponent(VoidAspectComponent.TYPE) instanceof VoidAspectComponent aspect
-                && modification.getComponent(InventoryComponent.TYPE) instanceof InventoryComponent inventory) {
-            return new VoidAspectAccess.Instance(modification, aspect, inventory);
-        }
-        return null;
-    }
-
-    private int selectedVoidBookSlot() {
-        VoidAspectAccess.Instance instance = voidAspectInstance();
-        return instance == null ? -1 : VoidAspectAccess.selectedBookSlot(instance);
-    }
-
-    private int selectedVoidSpellIndex(int bookSlot) {
-        VoidAspectAccess.Instance instance = voidAspectInstance();
-        if (instance == null) {
-            return 0;
-        }
-        return instance.aspect().getSpellIndexForSlot(bookSlot);
-    }
-
-    @Nullable
-    private IronsSpellsCompat.SpellEntry selectedVoidSpell(int row) {
-        int selectedSlot = selectedVoidBookSlot();
-        if (selectedSlot < 0 || selectedSlot >= menu.componentSlots()) {
-            return null;
-        }
-        List<IronsSpellsCompat.SpellEntry> spells = SpellBridge.getActiveSpells(menu.slots.get(selectedSlot).getItem());
-        return row >= 0 && row < spells.size() ? spells.get(row) : null;
-    }
-
-    private int hoveredVoidSpellRow(int mouseX, int mouseY) {
-        int selectedSlot = selectedVoidBookSlot();
-        if (selectedSlot < 0 || selectedSlot >= menu.componentSlots()) {
-            return -1;
-        }
-        int rowX = leftPos + VOID_SPELL_X + 8;
-        int rowY = topPos + VOID_SPELL_Y + 20;
-        int rowW = VOID_SPELL_W - 16;
-        if (mouseX < rowX || mouseX >= rowX + rowW || mouseY < rowY) {
-            return -1;
-        }
-        int row = (mouseY - rowY) / VOID_SPELL_ROW_H;
-        ItemStack book = menu.slots.get(selectedSlot).getItem();
-        int spellCount = SpellBridge.getActiveSpells(book).size();
-        int maxRows = Math.min(spellCount, (VOID_SPELL_H - 24) / VOID_SPELL_ROW_H);
-        return row >= 0 && row < maxRows ? row : -1;
-    }
-
-    private String readableSpellName(ResourceLocation spellId) {
-        String key = "spell." + spellId.getNamespace() + "." + spellId.getPath();
-        String translated = Component.translatable(key).getString();
-        if (!key.equals(translated)) {
-            return translated;
-        }
-        String path = spellId.getPath().replace('_', ' ');
-        if (path.isBlank()) {
-            return spellId.toString();
-        }
-        return path.substring(0, 1).toUpperCase(Locale.ROOT) + path.substring(1);
-    }
-
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (isVoidAspectConfig() && button == 0) {
-            int spellRow = hoveredVoidSpellRow((int) mouseX, (int) mouseY);
-            if (spellRow >= 0) {
-                int selectedSlot = selectedVoidBookSlot();
-                if (selectedSlot >= 0) {
-                    PacketDistributor.sendToServer(new SelectVoidAspectSpellPacket(selectedSlot, spellRow));
-                }
-                return true;
-            }
-            int channel = hoveredVoidChannelCard((int) mouseX, (int) mouseY);
-            if (channel >= 0) {
-                PacketDistributor.sendToServer(new SelectVoidAspectSpellPacket(channel, -1));
-                if (hoveredComponentIndex((int) mouseX, (int) mouseY) < 0) {
-                    return true;
-                }
-            }
+        if (isVoidAspectConfig() && button == 0
+                && voidAspectView.handleLeftClick(leftPos, topPos, (int) mouseX, (int) mouseY,
+                        hoveredComponentIndex((int) mouseX, (int) mouseY) >= 0)) {
+            return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
