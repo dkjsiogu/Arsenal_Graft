@@ -1,58 +1,14 @@
 {
-  "ambientocclusion": false,
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arsenalgraft:models/block/rift_host_deployment_node.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": true,
+  "emissive_ambient": true,
   "textures": {
-    "metal": "minecraft:block/iron_block",
-    "dark": "minecraft:block/deepslate_tiles",
-    "rail": "minecraft:block/copper_block"
-  },
-  "elements": [
-    {
-      "from": [2, 0, 2],
-      "to": [14, 3, 14],
-      "faces": {
-        "north": {"texture": "#dark"},
-        "south": {"texture": "#dark"},
-        "east": {"texture": "#dark"},
-        "west": {"texture": "#dark"},
-        "up": {"texture": "#metal"},
-        "down": {"texture": "#dark"}
-      }
-    },
-    {
-      "from": [3, 3, 3],
-      "to": [5, 11, 5],
-      "faces": {
-        "north": {"texture": "#metal"},
-        "south": {"texture": "#metal"},
-        "east": {"texture": "#metal"},
-        "west": {"texture": "#metal"},
-        "up": {"texture": "#rail"},
-        "down": {"texture": "#dark"}
-      }
-    },
-    {
-      "from": [11, 3, 3],
-      "to": [13, 11, 5],
-      "faces": {
-        "north": {"texture": "#metal"},
-        "south": {"texture": "#metal"},
-        "east": {"texture": "#metal"},
-        "west": {"texture": "#metal"},
-        "up": {"texture": "#rail"},
-        "down": {"texture": "#dark"}
-      }
-    },
-    {
-      "from": [3, 3, 11],
-      "to": [13, 5, 13],
-      "faces": {
-        "north": {"texture": "#rail"},
-        "south": {"texture": "#rail"},
-        "east": {"texture": "#rail"},
-        "west": {"texture": "#rail"},
-        "up": {"texture": "#rail"},
-        "down": {"texture": "#metal"}
-      }
-    }
-  ]
+    "particle": "arsenalgraft:block/rift_host_deployment_node_body",
+    "body": "arsenalgraft:block/rift_host_deployment_node_body",
+    "emissive": "arsenalgraft:block/rift_host_deployment_node_emissive"
+  }
 }

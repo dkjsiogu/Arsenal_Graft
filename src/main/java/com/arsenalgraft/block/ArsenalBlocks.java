@@ -61,7 +61,7 @@ public final class ArsenalBlocks {
 
     public static final DeferredHolder<Block, RiftHostDeploymentNodeBlock> RIFT_HOST_DEPLOYMENT_NODE =
             BLOCKS.register("rift_host_deployment_node", () -> new RiftHostDeploymentNodeBlock(
-                    nodeProperties(SoundType.METAL, 2)));
+                    nodeProperties(SoundType.METAL, 6).noOcclusion()));
 
     public static final DeferredHolder<Block, CorePhaseBedrockBlock> CORE_PHASE_BEDROCK =
             BLOCKS.register("core_phase_bedrock", CorePhaseBedrockBlock::new);
