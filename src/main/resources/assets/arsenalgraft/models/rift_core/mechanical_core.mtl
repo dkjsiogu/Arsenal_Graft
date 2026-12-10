@@ -6,19 +6,19 @@ Ks 0.0000 0.0000 0.0000
 d 1.0000
 map_Kd arsenalgraft:textures/rift_core/monuments/mech_hull_dark.png
 
-newmtl mech_steel_rib
-Ka 0.0000 0.0000 0.0000
-Kd 1.0000 1.0000 1.0000
-Ks 0.0000 0.0000 0.0000
-d 1.0000
-map_Kd arsenalgraft:textures/rift_core/monuments/mech_steel_rib.png
-
 newmtl mech_cast_iron
 Ka 0.0000 0.0000 0.0000
 Kd 1.0000 1.0000 1.0000
 Ks 0.0000 0.0000 0.0000
 d 1.0000
 map_Kd arsenalgraft:textures/rift_core/monuments/mech_cast_iron.png
+
+newmtl mech_steel_rib
+Ka 0.0000 0.0000 0.0000
+Kd 1.0000 1.0000 1.0000
+Ks 0.0000 0.0000 0.0000
+d 1.0000
+map_Kd arsenalgraft:textures/rift_core/monuments/mech_steel_rib.png
 
 newmtl mech_brass_gear
 Ka 0.0000 0.0000 0.0000
