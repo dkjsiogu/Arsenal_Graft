@@ -126,11 +126,13 @@ public final class BlockStudioShot {
             }
             case 3 -> {
                 ResourceLocation id = TARGETS.get(targetIndex);
+                ShotSpec spec = SHOTS.get(shotIndex);
                 BlockState clientState = mc.level.getBlockState(STAGE_POS);
                 boolean synced = BuiltInRegistries.BLOCK.getKey(clientState.getBlock()).equals(id);
-                if (!synced || !mc.level.isLightUpdateQueueEmpty()) {
+                boolean timeSynced = Math.floorMod(mc.level.getDayTime(), 24000L) == spec.dayTime;
+                if (!synced || !timeSynced || !mc.level.isLightUpdateQueueEmpty()) {
                     if (++lightWaits > 80) {
-                        fail(mc, "目标方块未同步或光照队列未清空 target=" + id + " synced=" + synced);
+                        fail(mc, "目标方块或昼夜时间未同步 target=" + id + " synced=" + synced + " timeSynced=" + timeSynced);
                         return;
                     }
                     nextTick = ticks + 4;
@@ -210,6 +212,7 @@ public final class BlockStudioShot {
         }
         Block block = BuiltInRegistries.BLOCK.get(id);
         ServerLevel level = player.serverLevel();
+        level.setDayTime(6000L);
         level.setBlockAndUpdate(STAGE_POS, block.defaultBlockState());
         return null;
     }
