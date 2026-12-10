@@ -35,12 +35,13 @@ final class ConquestMagicFocus {
                 210, 234, 255, (int) (178 * activity * pulse));
 
         // 3. 唯一一条肃穆纤细的贯天圣轴（连结中央造物星核、高悬天冠与天顶主晶，零蛛网干扰）
+        float beamStartY = RiftMagicCorePrimitiveRenderer.starY() + 0.20F;
         VertexConsumer consumer = buffers.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW);
-        EnergyVfxPrimitives.cameraFacingBeam(m, consumer, camera, 0, 3.75F, 0, 0, APEX_Y + hover, 0,
+        EnergyVfxPrimitives.cameraFacingBeam(m, consumer, camera, 0, beamStartY, 0, 0, APEX_Y + hover, 0,
                 0.28F, 134, 152, 255, (int) (42 * activity * pulse));
-        EnergyVfxPrimitives.cameraFacingBeam(m, consumer, camera, 0, 3.75F, 0, 0, APEX_Y + hover, 0,
+        EnergyVfxPrimitives.cameraFacingBeam(m, consumer, camera, 0, beamStartY, 0, 0, APEX_Y + hover, 0,
                 0.095F, 186, 222, 255, (int) (158 * activity * pulse));
-        EnergyVfxPrimitives.cameraFacingBeam(m, consumer, camera, 0, 3.75F, 0, 0, APEX_Y + hover, 0,
+        EnergyVfxPrimitives.cameraFacingBeam(m, consumer, camera, 0, beamStartY, 0, 0, APEX_Y + hover, 0,
                 0.042F, 246, 250, 255, (int) (215 * activity));
     }
 }

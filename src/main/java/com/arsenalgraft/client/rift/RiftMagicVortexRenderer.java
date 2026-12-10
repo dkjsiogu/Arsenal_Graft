@@ -53,22 +53,27 @@ final class RiftMagicVortexRenderer {
         CoreVfxMesh.horizontalDisc(m, crownVc, 0.0F, crownY + hover, 0.0F, crownR, -time * 0.0034F * speed,
                 194, 206, 255, (int) ((186 + pulse * 26) * activity));
 
+        boolean sculpted = ObjMonumentMesh.hasMonument(com.arsenalgraft.rift.RiftRitualRoute.VisualSide.MAGIC);
+        float starY = RiftMagicCorePrimitiveRenderer.starY();
+        float lanternY = sculpted ? 7.45F : 6.38F;
+        float lanternR = sculpted ? 6.65F : 6.80F;
+
         // 3. 精炼实体多面晶簇：八柱标志性冰蓝晶灯 + 四正方底悬紫晶坠 + 天冠四正方星界锚晶（砍掉所有零碎浮晶！）
         VertexConsumer crystalVc = buffer.getBuffer(
                 RiftVfxRenderTypes.emissiveSolid(CoreVfxMesh.TEX_MAGIC_FACET, true));
         for (int i = 0; i < 8; i++) {
             float ang = TWO_PI * i / 8.0F;
-            float px = (float) Math.sin(ang) * 6.80F;
-            float pz = (float) Math.cos(ang) * 6.80F;
+            float px = (float) Math.sin(ang) * lanternR;
+            float pz = (float) Math.cos(ang) * lanternR;
             float bob = (float) Math.sin(time * 0.038F + i * 0.85F) * 0.07F;
             float spin = time * 0.022F + i * 0.6F;
-            CoreVfxMesh.crystalOctahedron(m, crystalVc, px, 6.38F + bob, pz,
+            CoreVfxMesh.crystalOctahedron(m, crystalVc, px, lanternY + bob, pz,
                     0.42F, 0.78F, 0.66F, 0.42F, spin, 148, 232, 255, 255);
             if (i % 2 == 0) {
                 // 仅在四正方台座底保留沉稳紫晶坠，并在高悬天冠外沿点缀 4 枚星界锚晶
-                float ux = (float) Math.sin(ang) * 6.40F;
-                float uz = (float) Math.cos(ang) * 6.40F;
-                CoreVfxMesh.crystalOctahedron(m, crystalVc, ux, -0.38F - bob * 0.6F, uz,
+                float ux = (float) Math.sin(ang) * 6.00F;
+                float uz = (float) Math.cos(ang) * 6.00F;
+                CoreVfxMesh.crystalOctahedron(m, crystalVc, ux, -0.52F - bob * 0.6F, uz,
                         0.20F, 0.28F, 0.68F, 0.20F, spin * 0.7F, 166, 128, 255, 255);
                 float anchorR = crownR * 0.88F;
                 float cx = (float) Math.sin(ang) * anchorR;
@@ -98,15 +103,15 @@ final class RiftMagicVortexRenderer {
         VertexConsumer flareVc = buffer.getBuffer(
                 RiftVfxRenderTypes.emissiveAdditive("magic_star_flare", CoreVfxMesh.TEX_MAGIC_FLARE));
         float starFlareR = 2.45F + pulse * 0.28F + fill * 0.20F;
-        CoreVfxMesh.billboard(m, flareVc, localCameraPos, 0.0F, STAR_Y, 0.0F,
+        CoreVfxMesh.billboard(m, flareVc, localCameraPos, 0.0F, starY, 0.0F,
                 starFlareR, starFlareR, time * 0.006F,
                 218, 242, 255, (int) ((192 + pulse * 28) * activity));
         for (int i = 0; i < 8; i++) {
             float ang = TWO_PI * i / 8.0F;
-            float px = (float) Math.sin(ang) * 6.80F;
-            float pz = (float) Math.cos(ang) * 6.80F;
+            float px = (float) Math.sin(ang) * lanternR;
+            float pz = (float) Math.cos(ang) * lanternR;
             float bob = (float) Math.sin(time * 0.038F + i * 0.85F) * 0.07F;
-            CoreVfxMesh.billboard(m, flareVc, localCameraPos, px, 6.38F + bob, pz,
+            CoreVfxMesh.billboard(m, flareVc, localCameraPos, px, lanternY + bob, pz,
                     0.62F + pulse * 0.08F, 0.62F + pulse * 0.08F, time * 0.008F + i,
                     156, 232, 255, (int) ((132 + pulse * 28) * activity));
         }

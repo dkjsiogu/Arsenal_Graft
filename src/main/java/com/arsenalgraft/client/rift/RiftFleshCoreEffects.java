@@ -20,6 +20,12 @@ final class RiftFleshCoreEffects {
     static void render(PoseStack pose, MultiBufferSource buffer, Vec3 camera, float time,
                        float extraction, RiftRitualPhase phase, boolean danger, boolean heterograft,
                        int packedLight) {
+        render(pose, buffer, camera, time, extraction, phase, danger, heterograft, packedLight, false, 0.0F);
+    }
+
+    static void render(PoseStack pose, MultiBufferSource buffer, Vec3 camera, float time,
+                       float extraction, RiftRitualPhase phase, boolean danger, boolean heterograft,
+                       int packedLight, boolean sculpted, float floorOffsetY) {
         float activity = phase == RiftRitualPhase.INACTIVE ? 0.32F : 0.68F + Math.min(1.0F, extraction) * 0.32F;
         float speed = 0.030F + Math.min(1.0F, extraction) * 0.016F + (danger ? 0.015F : 0.0F);
         float beat0 = cardiacBeat(time * speed);
@@ -35,6 +41,11 @@ final class RiftFleshCoreEffects {
 
         PoseStack.Pose basePose = pose.last();
         Matrix4f m = basePose.pose();
+        if (sculpted) {
+            renderSculptedLivingVfx(m, buffer, camera, time, activity, speed, beat0, beatMid, beatCrown,
+                    emberR, emberG, emberB, bloodR, bloodG, bloodB, floorOffsetY);
+            return;
+        }
         boolean pbr = RiftCoreShaders.isPbrReady();
 
         // =========================================================================
@@ -262,6 +273,60 @@ final class RiftFleshCoreEffects {
                     (float) (-Math.sin(a0) * r), y0, (float) (Math.cos(a0) * r),
                     (float) (-Math.sin(a1) * r), y1, (float) (Math.cos(a1) * r),
                     0.052F, bloodR, bloodG, bloodB, (int) (Math.sin(prog * Math.PI) * 115 * activity));
+        }
+    }
+
+    /**
+     * 雕塑级 Blender 血肉骸骨圣心专属活体氛围：保留完整雕塑骨肋与圣心剪影，
+     * 仅在心核裂隙（Y=base+5.00）与四角骨冠血珀囊（±1.85, base+8.95, ±1.85）叠加脉动辉光与漂浮孢子。
+     */
+    private static void renderSculptedLivingVfx(Matrix4f m, MultiBufferSource buffer, Vec3 camera,
+                                                float time, float activity, float speed,
+                                                float beat0, float beatMid, float beatCrown,
+                                                int emberR, int emberG, int emberB,
+                                                int bloodR, int bloodG, int bloodB, float floorOffsetY) {
+        float baseY = floorOffsetY;
+        float heartY = baseY + 5.00F;
+        float crownSacY = baseY + 8.95F;
+
+        VertexConsumer sporeVc = buffer.getBuffer(
+                RiftVfxRenderTypes.emissiveAdditive("bio_spores", CoreVfxMesh.TEX_BIO_SPORE));
+        // 圣心裂隙搏动温光
+        CoreVfxMesh.billboard(m, sporeVc, camera, 0.0F, heartY, 0.0F,
+                2.05F + beat0 * 0.36F, 2.15F + beat0 * 0.38F, 0.0F,
+                emberR, emberG, emberB, (int) ((92 + beat0 * 58) * activity));
+        // 四角骨冠血珀囊呼吸辉光
+        for (int sx : new int[]{-1, 1}) {
+            for (int sz : new int[]{-1, 1}) {
+                float r = 0.72F + beatCrown * 0.16F;
+                CoreVfxMesh.billboard(m, sporeVc, camera, sx * 1.85F, crownSacY, sz * 1.85F,
+                        r, r, 0.0F, 255, 178, 62, (int) ((112 + beatCrown * 62) * activity));
+            }
+        }
+        // 沿圣心与八骨肋缓缓上升的血珀孢子微粒
+        for (int i = 0; i < 30; i++) {
+            float life = ((time * (0.0052F + (i % 4) * 0.0016F)) + i * 0.173F) % 1.0F;
+            float fade = (float) Math.sin(life * Math.PI);
+            float ang = i * 2.39996F + (float) Math.sin(time * 0.014F + i) * 0.25F;
+            float rad = 1.65F + (i % 5) * 0.68F + (float) Math.sin(life * TWO_PI + i) * 0.26F;
+            float py = baseY + 1.40F + (i % 3) * 2.10F + life * 4.80F;
+            float sc = 0.095F + (i % 3) * 0.030F;
+            CoreVfxMesh.billboard(m, sporeVc, camera,
+                    (float) Math.cos(ang) * rad, py, (float) Math.sin(ang) * rad,
+                    sc, sc, 0.0F, emberR, emberG, emberB, (int) (fade * 168 * activity));
+        }
+        // 4 条沿八肋内缘爬升的暗血搏动脉波
+        VertexConsumer glow = buffer.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW);
+        for (int v = 0; v < 4; v++) {
+            float prog = (time * speed * 1.05F + v * 0.25F) % 1.0F;
+            float y0 = baseY + 2.00F + prog * 5.80F;
+            float y1 = Math.min(baseY + 8.20F, y0 + 0.62F);
+            float ang = (float) Math.toRadians(22.5F + v * 90.0F);
+            float r = 2.85F + (float) Math.sin(prog * Math.PI) * 0.65F;
+            EnergyVfxPrimitives.cameraFacingBeam(m, glow, camera,
+                    (float) Math.cos(ang) * r, y0, (float) Math.sin(ang) * r,
+                    (float) Math.cos(ang) * r, y1, (float) Math.sin(ang) * r,
+                    0.065F, bloodR, bloodG, bloodB, (int) ((85 + beatMid * 55) * Math.sin(prog * Math.PI) * activity));
         }
     }
 

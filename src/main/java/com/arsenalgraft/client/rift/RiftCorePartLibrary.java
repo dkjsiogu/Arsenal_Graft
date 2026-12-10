@@ -34,6 +34,7 @@ final class RiftCorePartLibrary {
     static void clearCache() {
         loadedFrom = null;
         library = new Library(Map.of(), Map.of());
+        ObjMonumentMesh.clearCache();
     }
 
     static void render(com.arsenalgraft.rift.RiftRitualRoute.VisualSide side,

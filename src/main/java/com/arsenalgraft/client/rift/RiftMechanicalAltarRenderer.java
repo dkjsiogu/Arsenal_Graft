@@ -54,16 +54,28 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
         }
         var side = visual.route().visualSide();
         RiftCoreLighting.configureAltarPbrLighting(poseStack, side, time, extraction);
-        boolean magicModularCore = side == com.arsenalgraft.rift.RiftRitualRoute.VisualSide.MAGIC;
-        if (magicModularCore) {
-            RiftCorePartLibrary.renderMagicModularCore(poseStack, buffer, packedLight, localCameraPos);
+        boolean sculpted = ObjMonumentMesh.hasMonument(side);
+        if (sculpted) {
+            float liftY = Math.max(0.0F, -ObjMonumentMesh.minY(side));
+            poseStack.pushPose();
+            if (liftY > 0.001F) {
+                poseStack.translate(0.0F, liftY, 0.0F);
+            }
+            ObjMonumentMesh.render(side, poseStack, buffer, packedLight);
+            poseStack.popPose();
         } else {
-            RiftCorePartLibrary.render(side, poseStack, buffer, packedLight);
+            boolean magicModularCore = side == com.arsenalgraft.rift.RiftRitualRoute.VisualSide.MAGIC;
+            if (magicModularCore) {
+                RiftCorePartLibrary.renderMagicModularCore(poseStack, buffer, packedLight, localCameraPos);
+            } else {
+                RiftCorePartLibrary.render(side, poseStack, buffer, packedLight);
+            }
         }
         RiftCuboidRenderer cube = RiftCuboidRenderer.metal(poseStack, buffer, packedLight);
 
         switch (side) {
-            case MECHANICAL -> RiftMechanicalCoreEffects.render(poseStack, buffer, cube, localCameraPos, time, visual);
+            case MECHANICAL -> RiftMechanicalCoreEffects.render(poseStack, buffer, cube, localCameraPos, time, visual,
+                    false, 0.0F, sculpted);
             case MAGIC -> {
                 RiftMagicVortexRenderer.render(poseStack, buffer, time, extraction,
                         visual.vesselFill(), visual.phase(), danger, localCameraPos);
@@ -71,7 +83,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             }
             case FLESH -> RiftFleshCoreEffects.render(poseStack, buffer, localCameraPos, time,
                     extraction, visual.phase(), danger,
-                    visual.route().id().equals("heterograft"), packedLight);
+                    visual.route().id().equals("heterograft"), packedLight, sculpted, 0.0F);
         }
         RiftVfxRenderTypes.flushPbr(buffer);
 

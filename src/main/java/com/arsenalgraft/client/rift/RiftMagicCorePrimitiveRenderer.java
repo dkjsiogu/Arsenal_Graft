@@ -11,6 +11,12 @@ import org.joml.Matrix4f;
 /** 魔法核心中央造物星核、双轴星仪平衡环与中空符文巨瓮口径光环（无光多面晶棱，高对比通透呈现）。 */
 final class RiftMagicCorePrimitiveRenderer {
     static final float STAR_Y = 3.54F;
+    static final float SCULPTED_STAR_Y = 5.20F;
+
+    static float starY() {
+        return ObjMonumentMesh.hasMonument(com.arsenalgraft.rift.RiftRitualRoute.VisualSide.MAGIC)
+                ? SCULPTED_STAR_Y : STAR_Y;
+    }
 
     private RiftMagicCorePrimitiveRenderer() {}
 
@@ -23,7 +29,7 @@ final class RiftMagicCorePrimitiveRenderer {
                 RiftVfxRenderTypes.emissiveAdditive("magic_vessel_rim", CoreVfxMesh.TEX_MAGIC_CROWN));
         for (float yaw : new float[]{0.0F, 90.0F}) {
             poseStack.pushPose();
-            poseStack.translate(0.0F, STAR_Y, 0.0F);
+            poseStack.translate(0.0F, starY(), 0.0F);
             poseStack.mulPose(Axis.YP.rotationDegrees(yaw));
             poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
             CoreVfxMesh.horizontalDisc(poseStack.last().pose(), ringVc, 0.0F, 0.0F, 0.0F,
@@ -43,7 +49,7 @@ final class RiftMagicCorePrimitiveRenderer {
         VertexConsumer solidVc = buffer.getBuffer(
                 RiftVfxRenderTypes.emissiveSolid(CoreVfxMesh.TEX_MAGIC_FACET, true));
         poseStack.pushPose();
-        poseStack.translate(0.0F, STAR_Y, 0.0F);
+        poseStack.translate(0.0F, starY(), 0.0F);
         poseStack.mulPose(Axis.YP.rotationDegrees(time * 0.65F));
         Matrix4f m = poseStack.last().pose();
 
@@ -79,7 +85,7 @@ final class RiftMagicCorePrimitiveRenderer {
         VertexConsumer gimbalVc = buffer.getBuffer(
                 RiftVfxRenderTypes.emissiveAdditive("magic_star_gimbal", CoreVfxMesh.TEX_MAGIC_FACET));
         poseStack.pushPose();
-        poseStack.translate(0.0F, STAR_Y, 0.0F);
+        poseStack.translate(0.0F, starY(), 0.0F);
         poseStack.mulPose(Axis.YP.rotationDegrees(time * 0.95F));
         poseStack.mulPose(Axis.XP.rotationDegrees(32.0F));
         CoreVfxMesh.tiltedRing(poseStack, gimbalVc, 1.86F, 2.04F, 0.075F, 36,
@@ -87,7 +93,7 @@ final class RiftMagicCorePrimitiveRenderer {
         poseStack.popPose();
 
         poseStack.pushPose();
-        poseStack.translate(0.0F, STAR_Y, 0.0F);
+        poseStack.translate(0.0F, starY(), 0.0F);
         poseStack.mulPose(Axis.YP.rotationDegrees(-time * 1.18F + 40.0F));
         poseStack.mulPose(Axis.ZP.rotationDegrees(54.0F));
         CoreVfxMesh.tiltedRing(poseStack, gimbalVc, 1.56F, 1.72F, 0.065F, 32,

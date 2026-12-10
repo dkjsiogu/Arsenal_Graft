@@ -60,9 +60,6 @@ public final class ConquestCoreRenderer {
     private static void renderModel(Minecraft mc, PoseStack pose, Vec3 camera, CompoundTag core,
                                     CoreLayout layout, CompoundTag battle, float time) {
         var assembly = CoreModelAssembly.of(layout);
-        Models models = MODELS.computeIfAbsent(assembly, value -> new Models(
-                RiftCorePartTemplate.fromConquestParts(layout.route().visualSide(), value.original()),
-                RiftCorePartTemplate.fromConquestParts(layout.route().visualSide(), value.additions())));
         var buffers = mc.renderBuffers().bufferSource();
         int ambient = LevelRenderer.getLightColor(mc.level, mc.player.blockPosition().above());
         int light = LightTexture.pack(Math.max(4, LightTexture.block(ambient)), LightTexture.sky(ambient));
@@ -72,8 +69,15 @@ public final class ConquestCoreRenderer {
         var state = visual(mc, layout, battle);
         float floorOffsetY = (1.12F - assembly.shiftY()) / assembly.scale();
         RiftCoreLighting.configureCorePbrLighting(pose, layout.route(), assembly, time, state, floorOffsetY);
-        models.original.render(pose, buffers, light);
-        models.additions.render(pose, buffers, light);
+        var side = layout.route().visualSide();
+        boolean sculpted = ObjMonumentMesh.hasMonument(side);
+        if (!sculpted) {
+            Models models = MODELS.computeIfAbsent(assembly, value -> new Models(
+                    RiftCorePartTemplate.fromConquestParts(side, value.original()),
+                    RiftCorePartTemplate.fromConquestParts(side, value.additions())));
+            models.original.render(pose, buffers, light);
+            models.additions.render(pose, buffers, light);
+        }
 
         Vec3 relativeCamera = camera.subtract(Vec3.atLowerCornerOf(layout.center()));
         double angle = layout.rotation() * Math.PI / 2, cos = Math.cos(angle), sin = Math.sin(angle);
@@ -83,12 +87,22 @@ public final class ConquestCoreRenderer {
                 (relativeCamera.z * cos - relativeCamera.x * sin - assembly.shiftZ()) / assembly.scale());
         pose.translate(assembly.shiftX(), assembly.shiftY(), assembly.shiftZ());
         pose.scale(assembly.scale(), assembly.scale(), assembly.scale());
+
+        if (sculpted) {
+            // 机械与血肉巨构直接扎根于工地石坪（floorOffsetY），以拱形底廊跨过四向道路；魔法圣殿则悬空凌驾于法阵之上。
+            float monumentBaseY = (layout.route() == RiftRitualRoute.MAGIC) ? 0.0F : floorOffsetY;
+            pose.pushPose();
+            pose.translate(0.0F, monumentBaseY, 0.0F);
+            ObjMonumentMesh.render(side, pose, buffers, light);
+            pose.popPose();
+        }
         switch (layout.route()) {
             case MECHANICAL -> RiftMechanicalCoreEffects.render(pose, buffers, RiftCuboidRenderer.metal(pose, buffers, light),
                     localCamera, time, state,
-                    true, floorOffsetY);
+                    true, floorOffsetY, sculpted);
             case FLESH -> RiftFleshCoreEffects.render(pose, buffers, localCamera, time,
-                    state.extractionRate(), state.phase(), state.phase().dangerous(), false, light);
+                    state.extractionRate(), state.phase(), state.phase().dangerous(), false, light,
+                    sculpted, floorOffsetY);
             case MAGIC -> {
                 RiftMagicCorePrimitiveRenderer.render(pose, buffers, localCamera);
                 RiftMagicVortexRenderer.render(pose, buffers, time, state.extractionRate(), state.vesselFill(),
@@ -116,7 +130,7 @@ public final class ConquestCoreRenderer {
     }
 
     public static Frame lastFrame(UUID core) { return FRAMES.get(core); }
-    static void clear() { FRAMES.clear(); MODELS.clear(); }
+    static void clear() { FRAMES.clear(); MODELS.clear(); ObjMonumentMesh.clearCache(); }
 
     public record Frame(long gameTime, int stage, int originalParts, int addedParts, float scale) {}
     private record Models(RiftCorePartTemplate.Core original, RiftCorePartTemplate.Core additions) {}
