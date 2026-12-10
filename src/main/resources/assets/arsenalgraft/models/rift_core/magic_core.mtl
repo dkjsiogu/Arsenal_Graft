@@ -6,6 +6,13 @@ Ks 0.0000 0.0000 0.0000
 d 1.0000
 map_Kd arsenalgraft:textures/rift_core/monuments/magic_obsidian_stone.png
 
+newmtl magic_carved_slate
+Ka 0.0000 0.0000 0.0000
+Kd 1.0000 1.0000 1.0000
+Ks 0.0000 0.0000 0.0000
+d 1.0000
+map_Kd arsenalgraft:textures/rift_core/monuments/magic_carved_slate.png
+
 newmtl magic_arcane_gold
 Ka 0.0000 0.0000 0.0000
 Kd 1.0000 1.0000 1.0000

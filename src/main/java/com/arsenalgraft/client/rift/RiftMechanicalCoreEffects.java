@@ -276,7 +276,7 @@ final class RiftMechanicalCoreEffects {
         float baseY = conquest ? floorOffsetY : 0.0F;
         float mawY = baseY + 4.80F;
         float poolY = baseY + 0.10F;
-        float chimneyY = baseY + 10.35F;
+        float chimneyY = baseY + 11.45F;
 
         // 1. 熔炉巨口内部缓慢滚转的锻铁破碎主轴
         pose.pushPose();

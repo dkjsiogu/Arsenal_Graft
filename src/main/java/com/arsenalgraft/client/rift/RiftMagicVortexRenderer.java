@@ -55,25 +55,26 @@ final class RiftMagicVortexRenderer {
 
         boolean sculpted = ObjMonumentMesh.hasMonument(com.arsenalgraft.rift.RiftRitualRoute.VisualSide.MAGIC);
         float starY = RiftMagicCorePrimitiveRenderer.starY();
-        float lanternY = sculpted ? 7.45F : 6.38F;
-        float lanternR = sculpted ? 6.65F : 6.80F;
 
-        // 3. 精炼实体多面晶簇：八柱标志性冰蓝晶灯 + 四正方底悬紫晶坠 + 天冠四正方星界锚晶（砍掉所有零碎浮晶！）
+        // 3. 精炼实体多面晶簇：四对角飞扶壁晶灯塔（r=6.65, Y=7.45）+ 四正方高位冠顶圣龛晶灯（r=4.65, Y=11.20，彻底敞开四向大阶梯视野！）
         VertexConsumer crystalVc = buffer.getBuffer(
                 RiftVfxRenderTypes.emissiveSolid(CoreVfxMesh.TEX_MAGIC_FACET, true));
         for (int i = 0; i < 8; i++) {
             float ang = TWO_PI * i / 8.0F;
-            float px = (float) Math.sin(ang) * lanternR;
-            float pz = (float) Math.cos(ang) * lanternR;
+            boolean cardinal = (i % 2 == 0);
+            float lr = sculpted ? (cardinal ? 4.65F : 6.65F) : 6.80F;
+            float ly = sculpted ? (cardinal ? 11.20F : 7.45F) : 6.38F;
+            float px = (float) Math.sin(ang) * lr;
+            float pz = (float) Math.cos(ang) * lr;
             float bob = (float) Math.sin(time * 0.038F + i * 0.85F) * 0.07F;
             float spin = time * 0.022F + i * 0.6F;
-            CoreVfxMesh.crystalOctahedron(m, crystalVc, px, lanternY + bob, pz,
-                    0.42F, 0.78F, 0.66F, 0.42F, spin, 148, 232, 255, 255);
-            if (i % 2 == 0) {
+            CoreVfxMesh.crystalOctahedron(m, crystalVc, px, ly + bob, pz,
+                    0.40F, 0.76F, 0.64F, 0.40F, spin, 148, 232, 255, 255);
+            if (cardinal) {
                 // 仅在四正方台座底保留沉稳紫晶坠，并在高悬天冠外沿点缀 4 枚星界锚晶
-                float ux = (float) Math.sin(ang) * 6.00F;
-                float uz = (float) Math.cos(ang) * 6.00F;
-                CoreVfxMesh.crystalOctahedron(m, crystalVc, ux, -0.52F - bob * 0.6F, uz,
+                float ux = (float) Math.sin(ang) * 5.60F;
+                float uz = (float) Math.cos(ang) * 5.60F;
+                CoreVfxMesh.crystalOctahedron(m, crystalVc, ux, -0.58F - bob * 0.6F, uz,
                         0.20F, 0.28F, 0.68F, 0.20F, spin * 0.7F, 166, 128, 255, 255);
                 float anchorR = crownR * 0.88F;
                 float cx = (float) Math.sin(ang) * anchorR;
@@ -108,10 +109,13 @@ final class RiftMagicVortexRenderer {
                 218, 242, 255, (int) ((192 + pulse * 28) * activity));
         for (int i = 0; i < 8; i++) {
             float ang = TWO_PI * i / 8.0F;
-            float px = (float) Math.sin(ang) * lanternR;
-            float pz = (float) Math.cos(ang) * lanternR;
+            boolean cardinal = (i % 2 == 0);
+            float lr = sculpted ? (cardinal ? 4.65F : 6.65F) : 6.80F;
+            float ly = sculpted ? (cardinal ? 11.20F : 7.45F) : 6.38F;
+            float px = (float) Math.sin(ang) * lr;
+            float pz = (float) Math.cos(ang) * lr;
             float bob = (float) Math.sin(time * 0.038F + i * 0.85F) * 0.07F;
-            CoreVfxMesh.billboard(m, flareVc, localCameraPos, px, lanternY + bob, pz,
+            CoreVfxMesh.billboard(m, flareVc, localCameraPos, px, ly + bob, pz,
                     0.62F + pulse * 0.08F, 0.62F + pulse * 0.08F, time * 0.008F + i,
                     156, 232, 255, (int) ((132 + pulse * 28) * activity));
         }
