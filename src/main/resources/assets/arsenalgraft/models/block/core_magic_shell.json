@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "minecraft:block/purpur_block"
+    "all": "arsenalgraft:block/core_ritual_inlay"
   }
 }

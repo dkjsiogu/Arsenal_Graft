@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "minecraft:block/lodestone_top"
+    "all": "arsenalgraft:block/core_cast_alloy"
   }
 }

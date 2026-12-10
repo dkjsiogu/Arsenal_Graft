@@ -2,23 +2,23 @@ package com.arsenalgraft.client.renderer;
 
 import com.arsenalgraft.body.BodyHostType;
 import com.arsenalgraft.entity.BodyHostEntity;
-import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.resources.ResourceLocation;
 
-/** Humanoid renderer for the first real non-player body host shells. */
-public class BodyHostEntityRenderer extends MobRenderer<BodyHostEntity, HumanoidModel<BodyHostEntity>> {
+/** 使用经典玩家模型和独立贴图渲染三种宿体。 */
+public class BodyHostEntityRenderer extends MobRenderer<BodyHostEntity, PlayerModel<BodyHostEntity>> {
     private static final ResourceLocation MAGIC_GOLEM_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("minecraft", "textures/entity/illager/evoker.png");
+            ResourceLocation.fromNamespaceAndPath("arsenalgraft", "textures/entity/magic_golem.png");
     private static final ResourceLocation MECHANICAL_AUTOMATON_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("minecraft", "textures/entity/zombie/drowned.png");
+            ResourceLocation.fromNamespaceAndPath("arsenalgraft", "textures/entity/mechanical_automaton.png");
     private static final ResourceLocation FLESH_GOLEM_TEXTURE =
-            ResourceLocation.fromNamespaceAndPath("minecraft", "textures/entity/zombie/zombie.png");
+            ResourceLocation.fromNamespaceAndPath("arsenalgraft", "textures/entity/flesh_golem.png");
 
     public BodyHostEntityRenderer(EntityRendererProvider.Context context) {
-        super(context, new HumanoidModel<>(context.bakeLayer(ModelLayers.ZOMBIE)), 0.5F);
+        super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.5F);
     }
 
     @Override

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "minecraft:block/copper_block"
+    "all": "arsenalgraft:block/core_pressure_copper"
   }
 }

@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "minecraft:block/crimson_stem"
+    "all": "arsenalgraft:block/core_arterial_wall"
   }
 }

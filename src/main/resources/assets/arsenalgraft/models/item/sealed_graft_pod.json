@@ -1,7 +1,23 @@
 {
-  "parent": "arsenalgraft:item/graft_base",
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arsenalgraft:models/item/sealed_graft_pod.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": true,
+  "emissive_ambient": true,
   "textures": {
-    "layer0": "arsenalgraft:item/graft_resonant",
-    "layer1": "arsenalgraft:item/graft_resonant_emissive"
+    "particle": "arsenalgraft:block/rift_host_deployment_node_body",
+    "body": "arsenalgraft:block/rift_host_deployment_node_body",
+    "stasis": "arsenalgraft:item/sealed_graft_pod_stasis"
+  },
+  "display": {
+    "gui": { "rotation": [24, 38, 0], "translation": [0, 0.25, 0], "scale": [0.82, 0.82, 0.82] },
+    "ground": { "translation": [0, 2.5, 0], "scale": [0.42, 0.42, 0.42] },
+    "fixed": { "rotation": [0, 0, 0], "scale": [0.72, 0.72, 0.72] },
+    "thirdperson_righthand": { "rotation": [25, 45, 0], "translation": [0, 2.0, 0.5], "scale": [0.48, 0.48, 0.48] },
+    "thirdperson_lefthand": { "rotation": [25, 45, 0], "translation": [0, 2.0, 0.5], "scale": [0.48, 0.48, 0.48] },
+    "firstperson_righthand": { "rotation": [0, 35, 0], "translation": [0, 2.0, 0], "scale": [0.48, 0.48, 0.48] },
+    "firstperson_lefthand": { "rotation": [0, 35, 0], "translation": [0, 2.0, 0], "scale": [0.48, 0.48, 0.48] }
   }
 }

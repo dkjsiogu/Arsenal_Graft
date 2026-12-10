@@ -1,1 +1,5 @@
-{"textures":{"particle":"minecraft:block/amethyst_block"},"elements":[]}
+{
+  "textures": {
+    "particle": "arsenalgraft:block/core_ritual_stone"
+  }
+}

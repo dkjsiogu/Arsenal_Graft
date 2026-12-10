@@ -1,1 +1,5 @@
-{"textures":{"particle":"minecraft:block/nether_wart_block"},"elements":[]}
+{
+  "textures": {
+    "particle": "arsenalgraft:block/core_living_membrane"
+  }
+}

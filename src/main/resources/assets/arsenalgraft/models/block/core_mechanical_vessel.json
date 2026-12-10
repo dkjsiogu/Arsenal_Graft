@@ -1,7 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "minecraft:block/cyan_stained_glass"
-  },
-  "render_type": "minecraft:translucent"
+    "all": "arsenalgraft:block/core_pressure_light"
+  }
 }

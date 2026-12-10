@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "minecraft:block/shroomlight"
+    "all": "arsenalgraft:block/core_ichor"
   }
 }

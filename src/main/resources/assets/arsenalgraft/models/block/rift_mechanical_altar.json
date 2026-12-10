@@ -1,75 +1,14 @@
 {
+  "parent": "minecraft:block/block",
+  "loader": "neoforge:obj",
+  "model": "arsenalgraft:models/block/rift_mechanical_altar.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": true,
+  "emissive_ambient": true,
   "textures": {
-    "base": "minecraft:block/deepslate_tiles",
-    "metal": "minecraft:block/iron_block"
-  },
-  "elements": [
-    {
-      "from": [1, 0, 1],
-      "to": [15, 2, 15],
-      "faces": {
-        "down": {"texture": "#base"},
-        "up": {"texture": "#base"},
-        "north": {"texture": "#base"},
-        "south": {"texture": "#base"},
-        "west": {"texture": "#base"},
-        "east": {"texture": "#base"}
-      }
-    },
-    {
-      "from": [1, 2, 1],
-      "to": [5, 4, 5],
-      "faces": {
-        "up": {"texture": "#metal"},
-        "north": {"texture": "#metal"},
-        "south": {"texture": "#metal"},
-        "west": {"texture": "#metal"},
-        "east": {"texture": "#metal"}
-      }
-    },
-    {
-      "from": [11, 2, 1],
-      "to": [15, 4, 5],
-      "faces": {
-        "up": {"texture": "#metal"},
-        "north": {"texture": "#metal"},
-        "south": {"texture": "#metal"},
-        "west": {"texture": "#metal"},
-        "east": {"texture": "#metal"}
-      }
-    },
-    {
-      "from": [1, 2, 11],
-      "to": [5, 4, 15],
-      "faces": {
-        "up": {"texture": "#metal"},
-        "north": {"texture": "#metal"},
-        "south": {"texture": "#metal"},
-        "west": {"texture": "#metal"},
-        "east": {"texture": "#metal"}
-      }
-    },
-    {
-      "from": [11, 2, 11],
-      "to": [15, 4, 15],
-      "faces": {
-        "up": {"texture": "#metal"},
-        "north": {"texture": "#metal"},
-        "south": {"texture": "#metal"},
-        "west": {"texture": "#metal"},
-        "east": {"texture": "#metal"}
-      }
-    },
-    {
-      "from": [6, 2, 6],
-      "to": [10, 4, 10],
-      "faces": {
-        "up": {"texture": "#metal"},
-        "north": {"texture": "#metal"},
-        "south": {"texture": "#metal"},
-        "west": {"texture": "#metal"},
-        "east": {"texture": "#metal"}
-      }
-    }
-  ]
+    "particle": "arsenalgraft:block/rift_host_deployment_node_body",
+    "body": "arsenalgraft:block/rift_host_deployment_node_body",
+    "emissive": "arsenalgraft:block/rift_mechanical_altar_emissive"
+  }
 }

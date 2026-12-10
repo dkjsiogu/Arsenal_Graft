@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "minecraft:block/tinted_glass"
+    "all": "arsenalgraft:block/core_dark_alloy"
   }
 }
