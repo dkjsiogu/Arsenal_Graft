@@ -61,7 +61,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             if (liftY > 0.001F) {
                 poseStack.translate(0.0F, liftY, 0.0F);
             }
-            ObjMonumentMesh.render(side, poseStack, buffer, packedLight);
+            ObjMonumentMesh.render(side, poseStack, buffer, packedLight, time, active, danger);
             poseStack.popPose();
         } else {
             boolean magicModularCore = side == com.arsenalgraft.rift.RiftRitualRoute.VisualSide.MAGIC;
@@ -79,7 +79,9 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             case MAGIC -> {
                 RiftMagicVortexRenderer.render(poseStack, buffer, time, extraction,
                         visual.vesselFill(), visual.phase(), danger, localCameraPos);
-                RiftMagicCorePrimitiveRenderer.renderCreationStar(poseStack, buffer);
+                if (!sculpted) {
+                    RiftMagicCorePrimitiveRenderer.renderCreationStar(poseStack, buffer);
+                }
             }
             case FLESH -> RiftFleshCoreEffects.render(poseStack, buffer, localCameraPos, time,
                     extraction, visual.phase(), danger,

@@ -286,23 +286,19 @@ final class RiftFleshCoreEffects {
                                                 int emberR, int emberG, int emberB,
                                                 int bloodR, int bloodG, int bloodB, float floorOffsetY) {
         float baseY = floorOffsetY;
-        float heartY = baseY + 5.00F;
-        float crownSacY = baseY + 8.95F;
+        float heartY = baseY + 5.15F;
+        float crownY = baseY + 7.75F;
 
         VertexConsumer sporeVc = buffer.getBuffer(
                 RiftVfxRenderTypes.emissiveAdditive("bio_spores", CoreVfxMesh.TEX_BIO_SPORE));
-        // 圣心裂隙搏动温光
-        CoreVfxMesh.billboard(m, sporeVc, camera, 0.0F, heartY, 0.0F,
-                2.05F + beat0 * 0.36F, 2.15F + beat0 * 0.38F, 0.0F,
-                emberR, emberG, emberB, (int) ((92 + beat0 * 58) * activity));
-        // 四角骨冠血珀囊呼吸辉光
-        for (int sx : new int[]{-1, 1}) {
-            for (int sz : new int[]{-1, 1}) {
-                float r = 0.72F + beatCrown * 0.16F;
-                CoreVfxMesh.billboard(m, sporeVc, camera, sx * 1.85F, crownSacY, sz * 1.85F,
-                        r, r, 0.0F, 255, 178, 62, (int) ((112 + beatCrown * 62) * activity));
-            }
-        }
+        // 活体巨心深层搏动血珀温光
+        CoreVfxMesh.billboard(m, sporeVc, camera, 0.20F, heartY, 0.14F,
+                1.85F + beat0 * 0.42F, 1.95F + beat0 * 0.44F, 0.0F,
+                emberR, emberG, emberB, (int) ((78 + beat0 * 54) * activity));
+        // 顶部主动脉裂口血珀脉动微辉
+        CoreVfxMesh.billboard(m, sporeVc, camera, 0.20F, crownY, 0.14F,
+                0.92F + beatCrown * 0.22F, 0.92F + beatCrown * 0.22F, 0.0F,
+                255, 178, 62, (int) ((96 + beatCrown * 56) * activity));
         // 沿圣心与八骨肋缓缓上升的血珀孢子微粒
         for (int i = 0; i < 30; i++) {
             float life = ((time * (0.0052F + (i % 4) * 0.0016F)) + i * 0.173F) % 1.0F;

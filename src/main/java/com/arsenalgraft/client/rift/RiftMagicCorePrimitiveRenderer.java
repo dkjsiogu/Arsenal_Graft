@@ -11,7 +11,7 @@ import org.joml.Matrix4f;
 /** 魔法核心中央造物星核、双轴星仪平衡环与中空符文巨瓮口径光环（无光多面晶棱，高对比通透呈现）。 */
 final class RiftMagicCorePrimitiveRenderer {
     static final float STAR_Y = 3.54F;
-    static final float SCULPTED_STAR_Y = 5.20F;
+    static final float SCULPTED_STAR_Y = 6.00F;
 
     static float starY() {
         return ObjMonumentMesh.hasMonument(com.arsenalgraft.rift.RiftRitualRoute.VisualSide.MAGIC)

@@ -89,11 +89,12 @@ public final class ConquestCoreRenderer {
         pose.scale(assembly.scale(), assembly.scale(), assembly.scale());
 
         if (sculpted) {
-            // 机械与血肉巨构直接扎根于工地石坪（floorOffsetY），以拱形底廊跨过四向道路；魔法圣殿则悬空凌驾于法阵之上。
+            // 机械与血肉巨构直接扎根于工地石坪（floorOffsetY），以悬臂底廊跨过四向道路；魔法巨构则悬空凌驾于法阵之上。
             float monumentBaseY = (layout.route() == RiftRitualRoute.MAGIC) ? 0.0F : floorOffsetY;
+            float animActivity = 0.55F + state.extractionRate() * 0.45F;
             pose.pushPose();
             pose.translate(0.0F, monumentBaseY, 0.0F);
-            ObjMonumentMesh.render(side, pose, buffers, light);
+            ObjMonumentMesh.render(side, pose, buffers, light, time, animActivity, state.phase().dangerous());
             pose.popPose();
         }
         switch (layout.route()) {
@@ -104,10 +105,14 @@ public final class ConquestCoreRenderer {
                     state.extractionRate(), state.phase(), state.phase().dangerous(), false, light,
                     sculpted, floorOffsetY);
             case MAGIC -> {
-                RiftMagicCorePrimitiveRenderer.render(pose, buffers, localCamera);
+                if (!sculpted) {
+                    RiftMagicCorePrimitiveRenderer.render(pose, buffers, localCamera);
+                }
                 RiftMagicVortexRenderer.render(pose, buffers, time, state.extractionRate(), state.vesselFill(),
                         state.phase(), state.phase().dangerous(), localCamera, true, floorOffsetY);
-                RiftMagicCorePrimitiveRenderer.renderCreationStar(pose, buffers);
+                if (!sculpted) {
+                    RiftMagicCorePrimitiveRenderer.renderCreationStar(pose, buffers);
+                }
                 ConquestMagicFocus.render(pose, buffers, localCamera, time, state);
             }
         }

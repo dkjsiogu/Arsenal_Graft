@@ -265,8 +265,8 @@ final class RiftMechanicalCoreEffects {
     }
 
     /**
-     * 雕塑级 Blender 机械堡垒专属动态特效：精准对齐熔炉巨口（Y=base+4.80）、
-     * 底部熔渣坑（Y=base+0.08）与顶部双斜烟囱（X=±2.20, Y=base+10.35），不叠加旧版外挂方块。
+     * V4 雕塑级裂隙陀螺压铸巨械专属动态特效：精准对齐底部熔渣坩埚（Y=base+0.84）、
+     * 悬空反应炉心（Y=base+5.60）与四角 45° 斜置排气管（±3.55, Y=base+10.95, ±3.55），不遮挡飞轮与液压锻锤。
      */
     private static void renderSculptedEffects(PoseStack pose, MultiBufferSource buffer,
                                               RiftCuboidRenderer darkAlloy, RiftCuboidRenderer glowStrip,
@@ -274,91 +274,68 @@ final class RiftMechanicalCoreEffects {
                                               float breath, float aperture, float speed, int fullBright,
                                               boolean conquest, float floorOffsetY) {
         float baseY = conquest ? floorOffsetY : 0.0F;
-        float mawY = baseY + 4.80F;
-        float poolY = baseY + 0.10F;
-        float chimneyY = baseY + 11.45F;
-
-        // 1. 熔炉巨口内部缓慢滚转的锻铁破碎主轴
-        pose.pushPose();
-        pose.translate(0.0F, mawY, 0.0F);
-        pose.mulPose(Axis.XP.rotationDegrees(time * speed * 1.65F));
-        darkAlloy.boxAt(0xFFC0BEB8, 0.0F, 0.0F, 0.0F, 4.70F, 0.34F, 0.34F);
-        for (int i = -2; i <= 2; i++) {
-            float bx = i * 0.92F;
-            darkAlloy.boxAt(0xFFC8C6C0, bx, 0.0F, 0.0F, 0.24F, 0.78F, 0.24F);
-            darkAlloy.boxAt(0xFFC0BEB8, bx, 0.0F, 0.0F, 0.24F, 0.24F, 0.78F);
-        }
-        pose.popPose();
-
-        // 2. 双层纵深像素化熔炉火幕（透出獠牙炉口，昼夜通明）
+        float coreY = baseY + 5.60F;
+        float poolY = baseY + 0.84F;
+        float exhaustY = baseY + 10.95F;
         Matrix4f baseM = pose.last().pose();
-        VertexConsumer mawVc = buffer.getBuffer(RiftVfxRenderTypes.emissiveAdditive("mech_maw", CoreVfxMesh.TEX_MECH_MAW));
-        int mawGreen = (int) (220 - stress * 68);
-        int mawBlue = (int) (142 - stress * 56);
-        int mawAlpha = (int) (218 + activity * 30 + breath * 8);
-        float mawHalfH = 0.86F + aperture * 0.16F + breath * 0.04F;
-        for (float zLayer : new float[]{-0.28F, 0.28F, -0.78F, 0.78F}) {
-            float layerScale = Math.abs(zLayer) > 0.5F ? 0.78F : 1.0F;
-            CoreVfxMesh.quad(baseM, mawVc,
-                    -2.45F, mawY - mawHalfH * layerScale, zLayer, 0, 1,
-                    2.45F, mawY - mawHalfH * layerScale, zLayer, 1, 1,
-                    2.45F, mawY + mawHalfH * layerScale, zLayer, 1, 0,
-                    -2.45F, mawY + mawHalfH * layerScale, zLayer, 0, 0,
-                    255, mawGreen, mawBlue, (int) (mawAlpha * (Math.abs(zLayer) > 0.5F ? 0.72F : 1.0F)));
-        }
 
-        // 3. 底座中央熔渣坑炽热余烬池与迸射炙热碎岩
+        // 1. 底部熔渣坩埚内炽热余烬池与迸射炙热碎岩
         VertexConsumer poolVc = buffer.getBuffer(RiftVfxRenderTypes.emissiveAdditive("mech_pool", CoreVfxMesh.TEX_MECH_POOL));
-        float poolSize = (conquest ? 2.45F : 1.85F) + breath * 0.12F;
-        CoreVfxMesh.horizontalDisc(baseM, poolVc, 0.0F, poolY, 0.0F, poolSize, time * 0.008F,
-                255, 178, 76, (int) (188 + activity * 44));
-        CoreVfxMesh.horizontalDisc(baseM, poolVc, 0.0F, poolY + 0.02F, 0.0F, poolSize * 0.52F, -time * 0.015F,
-                255, 242, 176, (int) (204 + breath * 36));
+        float poolSize = 1.62F + breath * 0.12F;
+        CoreVfxMesh.horizontalDisc(baseM, poolVc, 0.0F, poolY, 0.0F, poolSize, time * 0.010F,
+                255, 178, 76, (int) (176 + activity * 44));
+        CoreVfxMesh.horizontalDisc(baseM, poolVc, 0.0F, poolY + 0.02F, 0.0F, poolSize * 0.52F, -time * 0.018F,
+                255, 242, 176, (int) (192 + breath * 36));
         for (int chunk = 0; chunk < 6; chunk++) {
             float life = ((time * (0.013F + (chunk % 3) * 0.003F) * speed) + chunk * 0.167F) % 1.0F;
-            float ang = chunk * 1.047F + time * 0.018F;
-            float rad = 0.55F + life * 1.45F;
-            float cy = poolY + 0.14F + (float) Math.sin(life * Math.PI) * (0.72F + (chunk % 3) * 0.28F);
-            float sz = (0.13F + (chunk % 2) * 0.04F) * (1.0F - life * 0.45F);
+            float ang = chunk * 1.047F + time * 0.020F;
+            float rad = 0.42F + life * 1.15F;
+            float cy = poolY + 0.10F + (float) Math.sin(life * Math.PI) * (0.68F + (chunk % 3) * 0.24F);
+            float sz = (0.11F + (chunk % 2) * 0.035F) * (1.0F - life * 0.45F);
             glowStrip.boxAtRotated(fullBright, chunk % 2 == 0 ? 0xFFFFB442 : 0xFFFF6E24,
                     (float) Math.cos(ang) * rad, cy, (float) Math.sin(ang) * rad,
                     time * 2.2F + chunk * 45, time * 1.7F, 0, sz, sz, sz);
         }
 
-        // 4. 顶部双斜烟囱飘散的像素化营火黑烟羽
+        // 2. 四角 45° 倾斜排气烟囱口飘散的像素蒸汽与黑烟羽
         VertexConsumer smokeVc = buffer.getBuffer(
                 RiftVfxRenderTypes.emissiveTranslucent("mech_smoke", CoreVfxMesh.TEX_MECH_SMOKE));
         for (int i = 0; i < 16; i++) {
-            float life = ((time * (0.0085F + (i % 3) * 0.002F) * speed) + i * 0.213F) % 1.0F;
+            float life = ((time * (0.0090F + (i % 3) * 0.002F) * speed) + i * 0.213F) % 1.0F;
             float fade = (float) Math.sin(life * Math.PI) * (1.0F - life * 0.35F);
-            float sideX = (i % 2 == 0 ? -1.0F : 1.0F) * 2.20F;
-            float sx = sideX + (float) Math.sin(time * 0.035F + i * 1.7F) * (0.08F + life * 0.26F) + life * 0.24F;
-            float sz = (float) Math.cos(time * 0.030F + i * 2.1F) * (0.08F + life * 0.22F);
-            float sy = chimneyY + life * 2.45F;
-            float sc = 0.28F + life * 0.38F;
+            int stack = i % 4;
+            float sxSign = (stack % 2 == 0) ? 1.0F : -1.0F;
+            float szSign = (stack < 2) ? 1.0F : -1.0F;
+            float sx = sxSign * (3.45F + life * 0.95F) + (float) Math.sin(time * 0.035F + i * 1.7F) * 0.14F;
+            float sz = szSign * (3.45F + life * 0.95F) + (float) Math.cos(time * 0.030F + i * 2.1F) * 0.14F;
+            float sy = exhaustY + life * 2.35F;
+            float sc = 0.26F + life * 0.36F;
             CoreVfxMesh.billboard(baseM, smokeVc, camera, sx, sy, sz, sc, sc, 0.0F,
-                    212, 206, 198, (int) (fade * 116 * activity));
+                    212, 206, 198, (int) (fade * 108 * activity));
         }
 
-        // 5. 炉口与双烟囱迸发的像素铁砧火星
+        // 3. 悬空反应炉心、飞轮涡流与四向液压冲压点迸发的像素火星
         VertexConsumer sparkVc = buffer.getBuffer(RiftVfxRenderTypes.emissiveAdditive("mech_sparks", CoreVfxMesh.TEX_MECH_SPARK));
-        for (int i = 0; i < 24; i++) {
-            float life = ((time * (0.015F + (i % 4) * 0.004F) * speed) + i * 0.173F) % 1.0F;
+        for (int i = 0; i < 28; i++) {
+            float life = ((time * (0.016F + (i % 4) * 0.004F) * speed) + i * 0.173F) % 1.0F;
             float fade = (float) Math.sin(life * Math.PI);
-            if (i < 12) {
-                float face = (i % 2 == 0) ? -1.0F : 1.0F;
-                float sx = ((i * 1.37F % 4.4F) - 2.2F) * (1.0F + life * 0.15F);
-                float sy = mawY - 0.35F + life * 2.35F;
-                float sz = face * (2.15F + life * 0.95F);
-                float sc = 0.10F + (i % 3) * 0.025F;
+            if (i < 16) {
+                float ang = i * 0.785F + time * 0.045F * speed;
+                float rad = 1.45F + life * 2.35F;
+                float sx = (float) Math.cos(ang) * rad;
+                float sz = (float) Math.sin(ang) * rad;
+                float sy = coreY - 0.55F + (float) Math.sin(life * Math.PI) * 1.45F + life * 0.85F;
+                float sc = 0.095F + (i % 3) * 0.025F;
                 CoreVfxMesh.billboard(baseM, sparkVc, camera, sx, sy, sz, sc, sc, 0.0F,
-                        255, 196, 86, (int) (fade * 225 * activity));
+                        255, 194, 82, (int) (fade * 225 * activity));
             } else {
-                float sideX = (i % 2 == 0 ? -1.0F : 1.0F) * 2.20F;
-                float sx = sideX + (float) Math.sin(time * 0.05F + i * 1.9F) * (0.09F + life * 0.24F);
-                float sz = (float) Math.cos(time * 0.04F + i * 2.3F) * (0.09F + life * 0.22F);
-                float sy = chimneyY + 0.05F + life * 2.15F;
-                float sc = 0.095F + (i % 2) * 0.025F;
+                int stack = i % 4;
+                float sxSign = (stack % 2 == 0) ? 1.0F : -1.0F;
+                float szSign = (stack < 2) ? 1.0F : -1.0F;
+                float sx = sxSign * (3.45F + life * 0.85F) + (float) Math.sin(time * 0.05F + i * 1.9F) * 0.14F;
+                float sz = szSign * (3.45F + life * 0.85F) + (float) Math.cos(time * 0.04F + i * 2.3F) * 0.14F;
+                float sy = exhaustY + 0.05F + life * 1.95F;
+                float sc = 0.090F + (i % 2) * 0.025F;
                 CoreVfxMesh.billboard(baseM, sparkVc, camera, sx, sy, sz, sc, sc, 0.0F,
                         255, 168, 52, (int) (fade * 215 * activity));
             }

@@ -256,4 +256,93 @@ class RiftCorePartTemplateTest {
         assertTrue(exception.getMessage().contains("art-audit data"));
         assertTrue(exception.getMessage().contains("out of runtime assets"));
     }
+
+    @Test
+    void objMonumentMeshEvaluatesHierarchicalRigAndWaveforms() throws Exception {
+        ObjMonumentMesh.MtlLoader stubMtl = mtl -> Map.of(
+                "steel", new ObjMonumentMesh.MaterialSpec(ResourceLocation.fromNamespaceAndPath("arsenalgraft", "textures/test.png"), false),
+                "glow", new ObjMonumentMesh.MaterialSpec(ResourceLocation.fromNamespaceAndPath("arsenalgraft", "textures/glow.png"), true)
+        );
+        String obj = """
+                mtllib stub.mtl
+                # rig_part inner_ring parent=outer_ring pivot=2.0,5.0,0.0
+                # rig_anim inner_ring spin axis=0,1,0 speed=90 phase=0 activity=0
+                # rig_anim inner_ring glow min=0.5 max=1.0 freq=0.5 phase=0 wave=sine activity=0
+                # rig_part outer_ring parent=none pivot=0.0,5.0,0.0
+                # rig_anim outer_ring spin axis=0,1,0 speed=90 phase=0 activity=0
+                v 0 0 0 0.8 0.8 0.8
+                v 1 0 0 0.8 0.8 0.8
+                v 1 1 0 0.8 0.8 0.8
+                v 2 5 0
+                v 3 5 0
+                v 3 6 0
+                vt 0 0
+                vt 1 0
+                vt 1 1
+                vn 0 0 1
+                o outer_ring
+                usemtl steel
+                f 1/1/1 2/2/1 3/3/1
+                o inner_ring
+                usemtl glow
+                f 4/1/1 5/2/1 6/3/1
+                """;
+        ObjMonumentMesh.Monument m = ObjMonumentMesh.parseMonument(new java.io.StringReader(obj), "rig.obj", stubMtl);
+        assertTrue(m != null && m.parts.length == 2 && m.animatedPartCount() == 2);
+        assertEquals("outer_ring", m.parts[0].name);
+        assertEquals(0, m.parts[1].parentIndex);
+
+        m.evaluateTransforms(20.0F, 0.5F, false);
+        Vector3f p = new Vector3f(3.0F, 5.0F, 0.0F);
+        m.worldDeltas[1].transformPosition(p);
+        assertEquals(-1.0F, p.x, 1e-3F);
+        assertEquals(5.0F, p.y, 1e-3F);
+        assertEquals(-2.0F, p.z, 1e-3F);
+        assertTrue(ObjMonumentMesh.pistonWave(0.20F) > 0.99F && ObjMonumentMesh.pistonWave(0.92F) < 0.01F);
+        assertTrue(ObjMonumentMesh.cardiacWave(0.15F) > 0.95F && ObjMonumentMesh.cardiacWave(0.75F) < 0.05F);
+    }
+
+    @Test
+    void loadsAllThreeSculptedV4MonumentsWithLiveAnimationRig() throws Exception {
+        for (String name : new String[]{"mechanical_core", "magic_core", "flesh_core"}) {
+            String base = "/assets/arsenalgraft/models/rift_core/" + name;
+            Map<String, ObjMonumentMesh.MaterialSpec> mats = new java.util.HashMap<>();
+            try (var in = RiftCorePartTemplateTest.class.getResourceAsStream(base + ".mtl")) {
+                assertTrue(in != null, "Missing classpath resource " + base + ".mtl");
+                String cur = null;
+                boolean em = false;
+                for (String line : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) {
+                    line = line.trim();
+                    if (line.startsWith("newmtl ")) {
+                        cur = line.substring(7).trim();
+                        em = false;
+                    } else if (line.startsWith("Ka ")) {
+                        String[] tok = line.split("\\s+");
+                        em = tok.length >= 4 && Float.parseFloat(tok[1]) >= 0.5F;
+                    } else if (line.startsWith("map_Kd ") && cur != null) {
+                        mats.put(cur, new ObjMonumentMesh.MaterialSpec(
+                                ResourceLocation.fromNamespaceAndPath("arsenalgraft", "textures/test.png"), em));
+                    }
+                }
+            }
+            try (var in = RiftCorePartTemplateTest.class.getResourceAsStream(base + ".obj")) {
+                assertTrue(in != null, "Missing classpath resource " + base + ".obj");
+                var reader = new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8);
+                ObjMonumentMesh.Monument m = ObjMonumentMesh.parseMonument(reader, name + ".obj", f -> mats);
+                assertTrue(m != null && m.parts.length >= 7 && m.animatedPartCount() >= 6 && m.totalQuads >= 9000,
+                        "Unexpected monument structure for " + name);
+                m.evaluateTransforms(35.0F, 0.9F, false);
+                int moved = 0;
+                for (int i = 0; i < m.parts.length; i++) {
+                    if (m.partMoved[i]) {
+                        moved++;
+                        Vector3f probe = new Vector3f(1.0F, 5.0F, 1.0F);
+                        m.worldDeltas[i].transformPosition(probe);
+                        assertTrue(Float.isFinite(probe.x) && Float.isFinite(probe.y) && Float.isFinite(probe.z));
+                    }
+                }
+                assertTrue(moved >= 6, name + " expected >=6 moving parts");
+            }
+        }
+    }
 }
