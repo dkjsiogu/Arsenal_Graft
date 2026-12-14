@@ -66,7 +66,7 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
     @Override
     protected void init() {
         super.init();
-        this.leftPos = (this.width - RiftPanelLayout.TERMINAL_W) / 2;
+        this.leftPos = GuidanceSidebar.terminalLeft(this.width, RiftPanelLayout.TERMINAL_W);
         this.topPos = (this.height - RiftPanelLayout.TERMINAL_H) / 2;
 
         this.tabBarX = RiftPanelLayout.contentX(leftPos);

@@ -10,6 +10,7 @@ import com.arsenalgraft.api.TemplateRequirement;
 import com.arsenalgraft.body.SlotCapacity;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
+import com.arsenalgraft.combat.CombatSurvivalScaling;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -405,6 +406,7 @@ public record ModificationActionPacket(
     }
 
     private static void syncAfterModificationStateChange(ServerPlayer player) {
+        CombatSurvivalScaling.apply(player);
         MechanicalArmWeaponCache.invalidate(player.getUUID());
         com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "改造开关");
     }

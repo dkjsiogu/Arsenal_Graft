@@ -297,7 +297,8 @@ public final class ConquestRuntime {
             ServerPlayer member = player.server.getPlayerList().getPlayer(id);
             if (member == null) continue;
             if (member.getMaxHealth() < floor) tell(member, Component.translatable(
-                    "message.arsenalgraft.conquest.health_floor_warning", (int) member.getMaxHealth(), floor, stage)
+                    "message.arsenalgraft.conquest.health_floor_warning",
+                    ConquestCombat.displayHealth(member.getMaxHealth(), floor), floor, stage)
                     .withStyle(net.minecraft.ChatFormatting.RED));
             OutputCheck output = outputCheck(member, ConquestCombat.budget(stage), battle.difficulty());
             if (output.lacking()) tell(member, Component.translatable(output.measured()
