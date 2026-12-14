@@ -24,6 +24,12 @@ public final class ConquestCombat {
 
     public static Budget budget(int stage) { return BUDGETS.get(stage - 1); }
 
+    /** 门槛显示:实际值未达标但四舍五入后看着达标时显示 "<floor",避免面板说够、服务端说不够。 */
+    public static String displayHealth(float health, int floor) {
+        long shown = Math.round((double) health);
+        return health < floor && shown >= floor ? "<" + floor : Long.toString(shown);
+    }
+
     public static double difficulty(ResourceLocation dimension) {
         return switch (dimension.toString()) {
             case "minecraft:the_nether" -> 1.5;

@@ -42,6 +42,22 @@ public final class GuidanceSidebar {
     private GuidanceSidebar() {
     }
 
+    /**
+     * 终端左边缘:默认居中;居中时侧栏两边都塞不下、但屏幕总宽够终端+侧栏时,
+     * 把终端往左挪到刚好给侧栏留出位置(右边留一点呼吸),而不是整块不画。
+     */
+    public static int terminalLeft(int screenWidth, int terminalWidth) {
+        int centered = (screenWidth - terminalWidth) / 2;
+        if (x(centered, centered + terminalWidth, screenWidth) != NO_ROOM) {
+            return centered;
+        }
+        int spare = screenWidth - terminalWidth - GAP - WIDTH;
+        if (spare < 0) {
+            return centered;
+        }
+        return spare - Math.min(GAP, spare / 2);
+    }
+
     /** 优先放主窗口右外侧；右边塞不下就放左外侧；两边都塞不下就整块不画，宁缺不叠。 */
     public static int x(int terminalLeft, int terminalRightEdge, int screenWidth) {
         int right = terminalRightEdge + GAP;

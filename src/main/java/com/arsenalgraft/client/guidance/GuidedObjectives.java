@@ -7,6 +7,7 @@ import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
 import com.arsenalgraft.client.ClientModificationCatalog;
 import com.arsenalgraft.client.rift.ClientConquestState;
+import com.arsenalgraft.client.gui.SurgicalTableProximityCache;
 import com.arsenalgraft.client.gui.panel.RiftPanel;
 import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.component.impl.InventoryComponent;
@@ -136,7 +137,18 @@ public final class GuidedObjectives {
         if (idx == -1) {
             return Component.translatable(PREFIX + "done.body").getString();
         }
-        return Component.translatable(PREFIX + idx + ".body").getString();
+        return objectiveBody(idx).getString();
+    }
+
+    /** 目标正文:第 1 步(植入)在手术台旁时换成已连接版本,免得玩家对着台子还被告知去找台子。 */
+    private static Component objectiveBody(int objective) {
+        LocalPlayer player = objective == 1 ? Minecraft.getInstance().player : null;
+        return Component.translatable(objectiveBodyKey(objective,
+                player != null && SurgicalTableProximityCache.isNearby(player)));
+    }
+
+    public static String objectiveBodyKey(int objective, boolean tableNearby) {
+        return PREFIX + objective + (objective == 1 && tableNearby ? ".body.connected" : ".body");
     }
 
     private static boolean hasGraft(LocalPlayer player) {
@@ -224,7 +236,7 @@ public final class GuidedObjectives {
             return out;
         }
         out.add(Component.translatable(PREFIX + idx + ".title"));
-        out.add(Component.translatable(PREFIX + idx + ".body"));
+        out.add(objectiveBody(idx));
         if (idx <= GATHERING_HINT_UNTIL) {
             out.add(Component.translatable("gui.arsenalgraft.gathering_hints"));
             MaterialSources.OPENING_KEYS.forEach(key -> out.add(Component.translatable(key)));
@@ -254,7 +266,7 @@ public final class GuidedObjectives {
             upcoming.add(Component.translatable(PREFIX + i + ".title"));
         }
         return new SidebarCard(idx + 1, MAX_OBJECTIVES, Component.translatable(PREFIX + idx + ".title"),
-                Component.translatable(PREFIX + idx + ".body"), hints, upcoming);
+                objectiveBody(idx), hints, upcoming);
     }
 
 }

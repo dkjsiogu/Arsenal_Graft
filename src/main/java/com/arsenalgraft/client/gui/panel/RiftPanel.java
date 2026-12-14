@@ -11,6 +11,7 @@ import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.network.ConquestActionPacket;
 import com.arsenalgraft.network.ConquestActionPacket.Action;
 import com.arsenalgraft.rift.conquest.CoreRecord;
+import com.arsenalgraft.rift.conquest.ConquestCombat;
 import com.arsenalgraft.rift.conquest.DimensionConquest;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -226,8 +227,10 @@ public final class RiftPanel extends ArsenalPanel {
                 x + 6, cy + 5, ArsenalScreenStyle.ACCENT, false);
         var player = Minecraft.getInstance().player;
         if (state.contains("HealthFloor") && player != null) {
+            float health = player.getMaxHealth();
+            int floor = state.getInt("HealthFloor");
             requirement(g, cy + 17, "gui.arsenalgraft.rift_panel.stat_health",
-                    (int) player.getMaxHealth(), state.getInt("HealthFloor"));
+                    health, floor, ConquestCombat.displayHealth(health, floor));
         }
         if (state.getInt("OutputFloor") > 0) {
             requirement(g, cy + 34, state.getBoolean("OutputMeasured")
@@ -238,13 +241,17 @@ public final class RiftPanel extends ArsenalPanel {
 
     /** 一行门槛:名称、当前/要求、达成进度条;负值表示这套构筑还没测过。 */
     private void requirement(GuiGraphics g, int cy, String key, int value, int floor) {
+        requirement(g, cy, key, value, floor, Integer.toString(value));
+    }
+
+    private void requirement(GuiGraphics g, int cy, String key, double value, int floor, String displayedValue) {
         boolean unknown = value < 0;
         boolean met = !unknown && value >= floor;
         int color = unknown ? ArsenalScreenStyle.COPPER : met ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER;
         g.drawString(font, Component.translatable(key), x + 6, cy, ArsenalScreenStyle.TEXT_DIM, false);
         Component amount = unknown
                 ? Component.translatable("gui.arsenalgraft.rift_panel.stat_unmeasured", floor)
-                : Component.literal(value + " / " + floor);
+                : Component.literal(displayedValue + " / " + floor);
         g.drawString(font, amount, x + LEFT_W - 6 - font.width(amount), cy, color, false);
         ArsenalScreenStyle.drawProgressBar(g, x + 6, cy + 10, LEFT_W - 12, 4,
                 unknown || floor <= 0 ? 0 : (float) value / floor, color);
