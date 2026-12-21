@@ -1,5 +1,5 @@
 {
-  "_comment": "生命力指数律:每件 vitality 血装把最大生命抬一个底数(2^n,底数与上限见 CombatTuning)。SENSE 相位每 tick 刷新修饰符;durationTicks=2 让修饰符跨过下一次 sweep,避免'掉上限→当前血被钳低→再按比例补满'的每 tick 满血循环。",
+  "_comment": "压平后的血装协同：移除 2^n 指数翻倍，每件血装通过固定 ADDITION 生命值提供主干血量，装满 2 件及以上时仅给予温和固定协同生命(+4/件,封顶 +32)。",
   "rules": [
     {
       "when": {
@@ -9,21 +9,29 @@
         "count": {
           "organs_with_tag": "vitality"
         },
-        ">=": 1
+        ">=": 2
       },
       "then": [
         {
           "attribute": {
             "id": "minecraft:max_health",
             "amount": {
-              "sub": [
-                {
-                  "vitality_multiplier": {}
+              "clamp": {
+                "value": {
+                  "mul": [
+                    {
+                      "count": {
+                        "organs_with_tag": "vitality"
+                      }
+                    },
+                    4
+                  ]
                 },
-                1
-              ]
+                "min": 0,
+                "max": 32
+              }
             },
-            "operation": "multiply_total",
+            "operation": "add_value",
             "durationTicks": 2
           }
         }

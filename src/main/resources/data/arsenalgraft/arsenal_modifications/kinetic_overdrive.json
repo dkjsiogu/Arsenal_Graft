@@ -1,56 +1,44 @@
 {
-  "_comment": "动能超频器:蓄能满了才翻倍,不是常驻加成。它把'攒'变成一个要打的时机——蓄能低于 12 时这件东西完全不存在,攒够了一击翻倍,代价是把蓄能烧掉大半并回热。规则是条件触发,不是词条。",
+  "_comment": "动能超频器(超频重锤破姿):蓄能≥12时消耗75%蓄能并产4热,触发超音速碎地冲击波,将前方5格敌人轰飞撞墙(撞墙追加25物理钝击与2.5s眩晕硬直)并直接击碎镇守相位护盾。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
-  "chipCost": 8,
+  "chipCost": 5,
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 262144
+      "count": 2048
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 196608
-    },
-    {
-      "item": "minecraft:coal",
-      "count": 131072
+      "count": 1536
     },
     {
       "item": "minecraft:redstone",
-      "count": 16384
-    },
-    {
-      "item": "minecraft:amethyst_shard",
-      "count": 8192
-    },
-    {
-      "item": "minecraft:cobblestone",
-      "count": 2097152
+      "count": 512
     },
     {
       "item": "minecraft:quartz",
-      "count": 131072
-    },
-    {
-      "item": "minecraft:netherite_scrap",
-      "count": 512
+      "count": 1024
     },
     {
       "item": "minecraft:diamond",
-      "count": 512
+      "count": 48
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 9
     },
     {
       "item": "minecraft:echo_shard",
-      "count": 32
+      "count": 8
     }
   ],
   "body": {
     "route": "mechanical",
     "stage": "endgame",
-    "role": "converter",
+    "role": "actuator",
     "resources": {
-      "structural_load": 1
+      "structural_load": 2
     },
     "listens": [
       "attack_request",
@@ -67,9 +55,10 @@
   ],
   "rules": [
     {
+      "priority": -15,
       "when": {
         "bus": "attack",
-        "role": "amplifier"
+        "role": "modifier"
       },
       "if": {
         "signal": "stored_impact",
@@ -77,20 +66,16 @@
       },
       "then": [
         {
-          "multiply_event": 2.0
-        }
-      ]
-    },
-    {
-      "when": {
-        "bus": "attack",
-        "role": "reactor"
-      },
-      "if": {
-        "signal": "stored_impact",
-        ">=": 12
-      },
-      "then": [
+          "ground_slam": {
+            "amount": 28,
+            "wallBonus": 25,
+            "radius": 5.0,
+            "stunTicks": 50,
+            "knockback": 1.55,
+            "forwardOffset": 2.2,
+            "cooldownTicks": 10
+          }
+        },
         {
           "consume_signal": {
             "signal": "stored_impact",

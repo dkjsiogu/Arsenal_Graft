@@ -1,56 +1,44 @@
 {
-  "_comment": "奥术护盾:受击时烧掉当前法力抵消伤害。比例上限决定它最多挡掉一击的多少,法力池决定它能挡多久——蓝空了就真的裸奔。与旧实现是两个东西:旧版读 max_mana 算出一个恒等于 min 钳位的减伤(法师 5 万蓝时永久 90% 减伤),而且一点法力都不花。兑换率挂在 vitality_multiplier 上,所以它随指数律阶梯一起长,不会在后期变成白板。",
+  "_comment": "奥术护盾:受击时消耗当前法力,固定每1点法力吸收1.5点伤害(单次最多抵消50%入站伤害)。",
   "slotType": "FEET",
   "maxInstallCount": 1,
-  "chipCost": 5,
+  "chipCost": 4,
   "requirements": [
     {
       "item": "minecraft:lapis_lazuli",
-      "count": 32768
+      "count": 256
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 32768
+      "count": 256
     },
     {
       "item": "minecraft:redstone",
-      "count": 16384
+      "count": 224
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 131072
+      "count": 704
     },
     {
       "item": "minecraft:ender_pearl",
-      "count": 8192
-    },
-    {
-      "item": "minecraft:bone",
-      "count": 32768
+      "count": 128
     },
     {
       "item": "minecraft:quartz",
-      "count": 196608
-    },
-    {
-      "item": "minecraft:echo_shard",
-      "count": 64
+      "count": 256
     },
     {
       "item": "minecraft:diamond",
-      "count": 512
-    },
-    {
-      "item": "minecraft:ghast_tear",
-      "count": 1024
+      "count": 32
     }
   ],
   "body": {
     "route": "magic",
-    "stage": "endgame",
+    "stage": "late",
     "role": "converter",
     "resources": {
-      "arcane_stability": 3,
+      "arcane_stability": 2,
       "structural_load": 1
     },
     "listens": [
@@ -61,6 +49,7 @@
       "arcane_pressure"
     ]
   },
+  "components": [],
   "tags": [
     "arcane",
     "defensive"
@@ -77,14 +66,7 @@
       "then": [
         {
           "mana_shield": {
-            "absorb_per_mana": {
-              "mul": [
-                {
-                  "vitality_multiplier": {}
-                },
-                0.025
-              ]
-            },
+            "absorb_per_mana": 1.5,
             "max_absorb_ratio": 0.5
           }
         },

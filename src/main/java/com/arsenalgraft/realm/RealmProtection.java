@@ -4,8 +4,8 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.entity.RealmGateEntity;
 import com.arsenalgraft.rift.conquest.ConquestPvP;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.ICancellableEvent;
@@ -36,7 +36,14 @@ public final class RealmProtection {
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void rightItem(PlayerInteractEvent.RightClickItem event) { interact(event); }
     @SubscribeEvent(priority = EventPriority.HIGHEST)
-    public static void leftBlock(PlayerInteractEvent.LeftClickBlock event) { interact(event); }
+    public static void leftBlock(PlayerInteractEvent.LeftClickBlock event) {
+        interact(event);
+        if (!event.isCanceled() && event.getLevel() instanceof ServerLevel level
+                && event.getEntity() instanceof ServerPlayer player
+                && level.getServer().isUnderSpawnProtection(level, event.getPos(), player)) {
+            RealmFeedback.send(player, "message.arsenalgraft.spawn_protected", true);
+        }
+    }
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void entity(PlayerInteractEvent.EntityInteract event) { interact(event); }
     @SubscribeEvent(priority = EventPriority.HIGHEST)
@@ -53,7 +60,7 @@ public final class RealmProtection {
                 locked |= RealmConstruction.locked(level, hit.getBlockPos()) || RealmConstruction.locked(level, hit.getBlockPos().relative(hit.getDirection()));
             if (locked) {
                 cancellable.setCanceled(true);
-                if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player
+                if (event.getEntity() instanceof ServerPlayer player
                         && (event instanceof PlayerInteractEvent.RightClickBlock || event instanceof PlayerInteractEvent.RightClickItem))
                     player.containerMenu.sendAllDataToRemote();
                 RealmFeedback.send(event.getEntity(), "realm.arsenalgraft.work_protected", true); return;
@@ -64,7 +71,7 @@ public final class RealmProtection {
                 || event instanceof PlayerInteractEvent.EntityInteractSpecific precise && precise.getTarget() instanceof RealmGateEntity
                 || event instanceof PlayerInteractEvent.RightClickItem && event.getItemStack().has(DataComponents.FOOD)) return;
         cancellable.setCanceled(true);
-        if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player
+        if (event.getEntity() instanceof ServerPlayer player
                 && (event instanceof PlayerInteractEvent.RightClickBlock || event instanceof PlayerInteractEvent.RightClickItem))
             player.containerMenu.sendAllDataToRemote();
         RealmFeedback.send(event.getEntity(), "realm.arsenalgraft.visit_only", true);
@@ -72,12 +79,25 @@ public final class RealmProtection {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void breaking(BlockEvent.BreakEvent event) {
-        if (!mayBuild(event.getPlayer()) || event.getLevel() instanceof ServerLevel level && RealmConstruction.locked(level, event.getPos())) event.setCanceled(true);
+        if (!mayBuild(event.getPlayer())) {
+            event.setCanceled(true);
+            RealmFeedback.send(event.getPlayer(), "realm.arsenalgraft.visit_only", true);
+        } else if (event.getLevel() instanceof ServerLevel level && RealmConstruction.locked(level, event.getPos())) {
+            event.setCanceled(true);
+            RealmFeedback.send(event.getPlayer(), "realm.arsenalgraft.work_protected", true);
+        }
     }
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void placing(BlockEvent.EntityPlaceEvent event) {
-        if (event.getEntity() instanceof Player player && !mayBuild(player)
-                || event.getLevel() instanceof ServerLevel level && RealmConstruction.locked(level, event.getPos())) event.setCanceled(true);
+        if (event.getEntity() instanceof Player player && !mayBuild(player)) {
+            event.setCanceled(true);
+            RealmFeedback.send(player, "realm.arsenalgraft.visit_only", true);
+        } else if (event.getLevel() instanceof ServerLevel level && RealmConstruction.locked(level, event.getPos())) {
+            event.setCanceled(true);
+            if (event.getEntity() instanceof Player player) {
+                RealmFeedback.send(player, "realm.arsenalgraft.work_protected", true);
+            }
+        }
     }
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void trampling(BlockEvent.FarmlandTrampleEvent event) {

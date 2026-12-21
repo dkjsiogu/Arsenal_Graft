@@ -120,9 +120,9 @@ public final class MonsterRuleBuilds {
 
     public enum Build {
         ARC_WARRIOR("arc_warrior", List.of("chain_arc_coil", "bleeding_edge")),
-        THUNDER_TANK("thunder_tank", List.of("thunderstrike_heart", "bane_of_tank", "static_carapace")),
+        THUNDER_TANK("thunder_tank", List.of("thunderstrike_heart", "shatter_pulse", "static_carapace")),
         REAPER_OVERLORD("reaper_overlord", List.of(
-                "percent_reaper", "executioner_contract", "wound_opener", "cascade_lens"));
+                "wound_opener", "bleeding_edge", "death_bloom_spore", "executioner_contract"));
 
         private final String id;
         private final List<String> templateIds;

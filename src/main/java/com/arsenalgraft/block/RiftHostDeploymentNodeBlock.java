@@ -60,26 +60,35 @@ public class RiftHostDeploymentNodeBlock extends Block {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** 手持宿主适配器/生成蛋时生成宿主并消耗一个;否则返回 false。 */
-    private static boolean trySpawnHostFromHand(ServerPlayer player, Level level, BlockPos pos) {
+    /** 手持宿主适配器/生成蛋时生成宿主、绑定控制权并消耗一个;否则返回 false。 */
+    public static boolean trySpawnHostFromHand(ServerPlayer player, Level level, BlockPos pos) {
         ItemStack stack = player.getMainHandItem();
         BodyHostEntitySpec spec = specForItem(stack);
-        if (spec == null) {
+        if (spec == null || !(level instanceof ServerLevel serverLevel)) {
             return false;
         }
-        BodyHostEntity host = ArsenalEntityTypes.type(spec).get().create((ServerLevel) level);
+        BodyHostEntity host = ArsenalEntityTypes.type(spec).get().create(serverLevel);
         if (host == null) {
             return false;
         }
-        double x = pos.getX() + 0.5D;
-        double z = pos.getZ() + 0.5D;
+        BlockPos spawnBlock = pos.above();
+        if (!serverLevel.getBlockState(spawnBlock).getCollisionShape(serverLevel, spawnBlock).isEmpty()) {
+            spawnBlock = spawnBlock.above();
+        }
+        double x = spawnBlock.getX() + 0.5D;
+        double z = spawnBlock.getZ() + 0.5D;
         float yaw = yawToward(x, z, player.getX(), player.getZ());
-        host.moveTo(x, pos.getY() + 1.0D, z, yaw, 0.0F);
+        host.moveTo(x, spawnBlock.getY(), z, yaw, 0.0F);
         host.setYBodyRot(yaw);
         host.setYHeadRot(yaw);
         host.setPersistenceRequired();
-        ((ServerLevel) level).addFreshEntity(host);
-        stack.shrink(1);
+        host.claimControl(player.getUUID());
+        if (!serverLevel.addFreshEntity(host)) {
+            return false;
+        }
+        if (!player.isCreative()) {
+            stack.shrink(1);
+        }
         ArsenalGraft.LOGGER.info("[riftHostNode] spawned host type={} at {} by {}", spec.entityId(), pos,
                 player.getGameProfile().getName());
         return true;
@@ -87,7 +96,7 @@ public class RiftHostDeploymentNodeBlock extends Block {
 
     /** 适配器 item → 宿主 spec;宿主生成蛋 → 宿主 spec;其他返回 null。 */
     @Nullable
-    private static BodyHostEntitySpec specForItem(ItemStack stack) {
+    public static BodyHostEntitySpec specForItem(ItemStack stack) {
         if (stack.isEmpty()) {
             return null;
         }

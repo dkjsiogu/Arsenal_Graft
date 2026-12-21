@@ -63,7 +63,7 @@ class EquipmentGraftTest {
         assertTrue(event.getModifiers().containsAll(original.modifiers()));
         double bonus = event.getModifiers().stream().filter(entry -> entry.attribute().equals(Attributes.ATTACK_DAMAGE)
                 && !entry.modifier().id().equals(foreignId)).mapToDouble(entry -> entry.modifier().amount()).sum();
-        assertEquals(2.5, bonus);
+        assertEquals(1.5, bonus, 1e-6);
         var once = event.build();
         EquipmentGraftEvents.attributes(event);
         assertEquals(once, event.build());

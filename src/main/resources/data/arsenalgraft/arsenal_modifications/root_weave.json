@@ -5,11 +5,11 @@
   "requirements": [
     {
       "item": "minecraft:wheat",
-      "count": 1024
+      "count": 256
     },
     {
       "item": "minecraft:kelp",
-      "count": 1024
+      "count": 112
     },
     {
       "item": "minecraft:feather",
@@ -54,7 +54,7 @@
       "type": "attribute",
       "modifiers": {
         "minecraft:max_health": {
-          "amount": 50.0,
+          "amount": 20.0,
           "operation": "ADDITION"
         }
       }

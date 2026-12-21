@@ -1,53 +1,41 @@
 {
-  "_comment": "玛那饥渴:法力烧在拳头上。每次造成伤害烧掉当前法力的一部分,按实际烧掉的量放大这次伤害——与超载施法共用同一池,所以'蓝拿去轰法术还是拿去砍人'是实时取舍。池子越空倍率越低,自带衰减曲线,直到回蓝跟上。旧版读的是 max_mana(上限)而不是当前法力,注释却写着'当前魔力的 2%':它只是把一个静态属性换算成攻击力,永不枯竭、无取舍。",
+  "_comment": "玛那饥渴(奥术刃芒):近战命中消耗12点法力在锋刃凝聚奥术刃芒,本击追加22点固定奥术伤害并平复1点奥术压力。",
   "slotType": "HAND",
   "maxInstallCount": 1,
-  "chipCost": 5,
+  "chipCost": 4,
   "requirements": [
     {
       "item": "minecraft:lapis_lazuli",
-      "count": 32768
+      "count": 256
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 32768
+      "count": 256
     },
     {
       "item": "minecraft:redstone",
-      "count": 16384
+      "count": 224
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 131072
+      "count": 704
     },
     {
       "item": "minecraft:ender_pearl",
-      "count": 8192
-    },
-    {
-      "item": "minecraft:bone",
-      "count": 32768
+      "count": 128
     },
     {
       "item": "minecraft:quartz",
-      "count": 196608
-    },
-    {
-      "item": "minecraft:echo_shard",
-      "count": 64
+      "count": 256
     },
     {
       "item": "minecraft:diamond",
-      "count": 512
-    },
-    {
-      "item": "minecraft:ghast_tear",
-      "count": 1024
+      "count": 24
     }
   ],
   "body": {
     "route": "magic",
-    "stage": "endgame",
+    "stage": "late",
     "role": "converter",
     "resources": {
       "arcane_stability": 2,
@@ -58,14 +46,13 @@
       "attack_request"
     ],
     "outputs": [
-      "arcane_pressure"
+      "stabilizing"
     ]
   },
   "components": [],
   "tags": [
     "arcane",
-    "sustain",
-    "attack_bridge"
+    "sustain"
   ],
   "rules": [
     {
@@ -73,29 +60,40 @@
         "damage": "dealt"
       },
       "if": {
-        "self": "mana_ratio",
-        ">": 0.1
+        "all": [
+          {
+            "not": {
+              "damage_type": "arsenalgraft:arcane"
+            }
+          },
+          {
+            "self": "mana",
+            ">=": 12
+          }
+        ]
       },
       "then": [
         {
-          "mana_burn": {
-            "mana": {
-              "mul": [
-                {
-                  "self": "mana"
-                },
-                0.08
-              ]
-            },
-            "payout": {
-              "mul": [
-                {
-                  "self": "max_mana"
-                },
-                0.1
-              ]
-            },
-            "reserve": 0.1
+          "consume_mana": 12
+        },
+        {
+          "damage": {
+            "type": "arsenalgraft:arcane",
+            "target": "victim",
+            "amount": 22
+          }
+        },
+        {
+          "consume_signal": {
+            "signal": "arcane_pressure",
+            "amount": 1
+          }
+        },
+        {
+          "emit_signal": {
+            "signal": "stabilizing",
+            "amount": 1,
+            "source": "mana_thirst"
           }
         }
       ]

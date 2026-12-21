@@ -1,19 +1,20 @@
 {
+  "_comment": "液压粉碎肢(高压蒸汽爆破拳):保留潜行挖掘震碎岩层;近战命中且蒸汽≥8时倾泻全部蒸汽,在落点炸开半径2.5~5.5格高温白雾冲击球,掀翻周围怪群并吹散敌方飞行弹幕。",
   "slotType": "HAND",
   "maxInstallCount": 1,
   "chipCost": 3,
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 2048
+      "count": 512
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 1536
+      "count": 384
     },
     {
       "item": "minecraft:coal",
-      "count": 1024
+      "count": 256
     },
     {
       "item": "minecraft:redstone",
@@ -25,7 +26,7 @@
     },
     {
       "item": "minecraft:cobblestone",
-      "count": 16384
+      "count": 2048
     }
   ],
   "body": {
@@ -52,10 +53,8 @@
   ],
   "rules": [
     {
-      "_comment": "蒸汽终端=**蓄力一击**:倍率随当前蒸汽量增长,然后一次烧光。效果顺序关键——先读倍率再清空,反过来就永远是 1 倍。与另两个终端的分野在于它是'攒'的:攒满 40 蒸汽约 2.3 倍,但打完归零。",
       "when": {
-        "bus": "attack",
-        "role": "amplifier"
+        "damage": "dealt"
       },
       "if": {
         "signal": "steam_charge",
@@ -63,24 +62,63 @@
       },
       "then": [
         {
-          "multiply_event": {
-            "clamp": {
-              "value": {
-                "add": [
-                  1.0,
-                  {
-                    "div": [
-                      {
-                        "signal": "steam_charge"
-                      },
-                      30.0
-                    ]
-                  }
-                ]
-              },
-              "min": 1.0,
-              "max": 2.4
-            }
+          "steam_blast": {
+            "amount": {
+              "clamp": {
+                "value": {
+                  "add": [
+                    12.0,
+                    {
+                      "mul": [
+                        {
+                          "signal": "steam_charge"
+                        },
+                        0.65
+                      ]
+                    }
+                  ]
+                },
+                "min": 16.0,
+                "max": 38.0
+              }
+            },
+            "radius": {
+              "clamp": {
+                "value": {
+                  "add": [
+                    2.5,
+                    {
+                      "div": [
+                        {
+                          "signal": "steam_charge"
+                        },
+                        12.0
+                      ]
+                    }
+                  ]
+                },
+                "min": 2.5,
+                "max": 5.5
+              }
+            },
+            "knockback": 1.25,
+            "center": "victim"
+          }
+        },
+        {
+          "emit_signal": {
+            "signal": "kinetic_output",
+            "amount": {
+              "signal": "steam_charge"
+            },
+            "source": "hydraulic_pulverizer"
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "heat",
+            "amount": 3.0,
+            "source": "hydraulic_pulverizer"
           }
         },
         {

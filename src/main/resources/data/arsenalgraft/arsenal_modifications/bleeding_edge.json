@@ -1,40 +1,36 @@
 {
-  "_comment": "流血刃：每次有效攻击追加血肉追击，伤害为自身最大生命的 0.1%，最低 6。生命构筑为昂贵的后期血肉路线提供输出成长，沿用规则链的重复触发限制。",
+  "_comment": "流血刃(撕裂动脉喷溅):每次有效命中叠加1层撕裂(上限5层,每层6点血肉流血伤害并洒出可见血雾);叠满5层触发半径3格28点动脉破裂血爆并重置层数。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "chipCost": 3,
   "requirements": [
     {
       "item": "minecraft:bone",
-      "count": 12288
+      "count": 1536
     },
     {
       "item": "minecraft:rotten_flesh",
-      "count": 12288
+      "count": 1536
     },
     {
       "item": "minecraft:leather",
-      "count": 6144
+      "count": 768
     },
     {
       "item": "minecraft:string",
-      "count": 6144
+      "count": 768
     },
     {
       "item": "minecraft:beef",
-      "count": 12288
+      "count": 1024
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 6144
+      "count": 768
     },
     {
       "item": "minecraft:blaze_rod",
-      "count": 1536
-    },
-    {
-      "item": "minecraft:magma_cream",
-      "count": 1536
+      "count": 56
     }
   ],
   "body": {
@@ -61,22 +57,12 @@
       },
       "then": [
         {
-          "damage": {
-            "type": "arsenalgraft:flesh",
-            "target": "victim",
-            "amount": {
-              "max": [
-                6,
-                {
-                  "mul": [
-                    {
-                      "self": "max_health"
-                    },
-                    0.2
-                  ]
-                }
-              ]
-            }
+          "bleed_stack": {
+            "perStack": 6,
+            "burstAmount": 28,
+            "radius": 3.0,
+            "maxStacks": 5,
+            "cooldownTicks": 4
           }
         }
       ]

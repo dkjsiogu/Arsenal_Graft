@@ -1,16 +1,16 @@
 {
-  "_comment": "铁磁回响线圈(铁魔法联动):Iron's 的回声打击法术生效时,近战伤害×2;充能法术生效时,每次伤害追加50%奥术(5-80)。改造 × 增幅法术。",
+  "_comment": "铁磁回响线圈(电磁链式跃迁):铁魔法回声打击或充能状态生效期间,近战命中在目标与周围6格最多4名敌人间拉出高亮折线电弧(每跳12点奥术伤害并打断拉弓/蓄力)。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "chipCost": 3,
   "requirements": [
     {
       "item": "minecraft:lapis_lazuli",
-      "count": 256
+      "count": 88
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 256
+      "count": 88
     },
     {
       "item": "minecraft:redstone",
@@ -18,7 +18,7 @@
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 1024
+      "count": 288
     },
     {
       "item": "minecraft:ender_pearl",
@@ -53,42 +53,24 @@
         "damage": "dealt"
       },
       "if": {
-        "effect": "irons_spellbooks:echoing_strikes",
-        ">=": 1
+        "any": [
+          {
+            "effect": "irons_spellbooks:echoing_strikes",
+            ">=": 1
+          },
+          {
+            "effect": "irons_spellbooks:charged",
+            ">=": 1
+          }
+        ]
       },
       "then": [
         {
-          "scale_damage": 2.0
-        }
-      ]
-    },
-    {
-      "when": {
-        "damage": "dealt"
-      },
-      "if": {
-        "effect": "irons_spellbooks:charged",
-        ">=": 1
-      },
-      "then": [
-        {
-          "damage": {
-            "type": "arsenalgraft:arcane",
-            "target": "victim",
-            "amount": {
-              "clamp": {
-                "value": {
-                  "mul": [
-                    {
-                      "event": "damage"
-                    },
-                    0.5
-                  ]
-                },
-                "min": 5,
-                "max": 80
-              }
-            }
+          "chain_arc": {
+            "amount": 12,
+            "jumps": 4,
+            "range": 6.0,
+            "cooldownTicks": 6
           }
         }
       ]

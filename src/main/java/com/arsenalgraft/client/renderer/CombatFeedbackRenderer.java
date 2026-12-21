@@ -53,18 +53,21 @@ public final class CombatFeedbackRenderer {
         net.minecraft.sounds.SoundEvent sound = null;
         switch (kind) {
             case PARRY -> {
+                if (amount < 0.5F) return;
                 text = Component.translatable("feedback.arsenalgraft.parry",
                         Math.round(amount)).getString();
                 color = ArsenalScreenStyle.TEXT;
                 sound = SoundEvents.SHIELD_BLOCK;
             }
             case STORED_IMPACT_ATTACK -> {
+                if (amount < 0.5F) return;
                 text = Component.translatable("feedback.arsenalgraft.stored_impact",
                         Math.round(amount)).getString();
                 color = 0xFFD8B45A;
                 sound = SoundEvents.IRON_GOLEM_ATTACK;
             }
             case MANA_SHIELD_ABSORB -> {
+                if (amount < 0.5F) return;
                 text = Component.translatable("feedback.arsenalgraft.mana_shield",
                         Math.round(amount)).getString();
                 color = 0xFFAA66FF;
@@ -111,6 +114,10 @@ public final class CombatFeedbackRenderer {
                 return;
             }
         }
+        ACTIVE.removeIf(f -> f.expired() || f.text().equals(text) && f.age() < 4);
+        while (ACTIVE.size() >= 3) {
+            ACTIVE.removeFirst();
+        }
         ACTIVE.add(new Feedback(text, color, mc.level.getGameTime(),
                 mc.level.dimension()));
         if (sound != null) {
@@ -119,21 +126,22 @@ public final class CombatFeedbackRenderer {
         }
     }
 
-    /** 每帧渲染飘浮字(屏幕正中偏下,多条按出生顺序垂直错开,向上飘散避开准星)。 */
+    /** 每帧渲染飘浮字(屏幕正中偏下,最新条目在下、旧条目向上拉开间距且绝不压过准星)。 */
     public static void render(GuiGraphics g) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || ACTIVE.isEmpty()) {
             return;
         }
         List<Feedback> ordered = new ArrayList<>(ACTIVE);
-        ordered.sort(java.util.Comparator.comparingLong(Feedback::spawnedTick));
-        int baseY = mc.getWindow().getGuiScaledHeight() / 2 + 52;
+        ordered.sort(java.util.Comparator.comparingLong(Feedback::spawnedTick).reversed());
+        int baseY = mc.getWindow().getGuiScaledHeight() / 2 + 44;
+        int minY = mc.getWindow().getGuiScaledHeight() / 2 + 16;
         int screenW = mc.getWindow().getGuiScaledWidth();
         int index = 0;
         for (Feedback f : ordered) {
             float age = f.age();
             float alpha = 1.0F - Math.max(0.0F, age / LIFETIME_TICKS);
-            int y = baseY - index * STACK_GAP - (int) (age * 1.2F);
+            int y = Math.max(minY, baseY - index * STACK_GAP - (int) (age * 0.35F));
             int color = withAlpha(f.color(), alpha);
             g.drawString(mc.font, f.text(), screenW / 2 - mc.font.width(f.text()) / 2, y, color, false);
             index++;

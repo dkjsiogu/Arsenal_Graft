@@ -3,34 +3,74 @@
   "maxInstallCount": 1,
   "chipCost": 2,
   "requirements": [
-    { "item": "minecraft:lapis_lazuli", "count": 8 },
-    { "item": "minecraft:copper_ingot", "count": 4 }
+    {
+      "item": "minecraft:lapis_lazuli",
+      "count": 8
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 4
+    }
   ],
   "body": {
     "route": "magic",
     "stage": "early",
     "role": "support",
-    "resources": { "arcane_stability": 2 },
-    "listens": ["incoming_attack", "incoming_projectile"]
+    "resources": {
+      "arcane_stability": 2
+    },
+    "listens": [
+      "incoming_attack",
+      "incoming_projectile"
+    ]
   },
   "components": [
     {
       "type": "attribute",
       "modifiers": {
-        "arsenalgraft:max_arcane_energy": { "amount": 50, "operation": "ADDITION" }
+        "minecraft:max_health": {
+          "amount": 25.0,
+          "operation": "ADDITION"
+        },
+        "arsenalgraft:max_arcane_energy": {
+          "amount": 50.0,
+          "operation": "ADDITION"
+        }
       }
     }
   ],
-  "tags": ["arcane", "defensive", "vitality"],
+  "tags": [
+    "arcane",
+    "defensive",
+    "vitality"
+  ],
   "rules": [
     {
-      "when": { "damage": "taken" },
-      "if": { "not": { "damage_type": "#minecraft:bypasses_invulnerability" } },
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "not": {
+          "damage_type": "#minecraft:bypasses_invulnerability"
+        }
+      },
       "then": [
         {
           "mana_shield": {
             "resource": "arcane_energy",
-            "absorb_per_mana": { "div": [{ "self": "max_health" }, 200] },
+            "absorb_per_mana": {
+              "max": [
+                1.2,
+                {
+                  "div": [
+                    {
+                      "self": "max_health"
+                    },
+                    120
+                  ]
+                }
+              ]
+            },
             "max_absorb_ratio": 0.35
           }
         }

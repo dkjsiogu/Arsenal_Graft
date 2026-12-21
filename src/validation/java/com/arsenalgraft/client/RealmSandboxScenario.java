@@ -196,7 +196,7 @@ final class RealmSandboxScenario {
     private static String[] templatesFor(String route) {
         return switch (route) {
             case "mechanical" -> new String[]{"mechanical_arm", "ironhide_plating", "hydraulic_compressor", "kinetic_reservoir"};
-            case "magic" -> new String[]{"arcane_wings", "void_aspect", "cascade_lens", "arcane_sprint"};
+            case "magic" -> new String[]{"arcane_wings", "void_aspect", "arcane_echo_membrane", "arcane_sprint"};
             case "flesh" -> new String[]{"predator_marking", "blood_rage_gland", "vengeful_suture", "necrotic_feeder"};
             case "mixed" -> new String[]{"mechanical_arm", "ironhide_plating", "arcane_wings", "void_aspect"};
             default -> new String[0];

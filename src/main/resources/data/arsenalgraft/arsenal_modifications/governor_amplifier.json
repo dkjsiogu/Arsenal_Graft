@@ -1,40 +1,36 @@
 {
-  "_comment": "调速放大器:身上产压的器官越多,它把治理件的减压能力放得越大。**修了一处死路**:GovernorAmplifierBehavior 的契约门控读 amplifies.governor,而全仓库没有任何模板声明过这个类目——这个名叫'治理放大器'的件从来没激活过它自己的治理通道。现在补上 governor 类目(治理减压没有事件总线,只能走 GOVERN 相位,是规则语言表达不了、必须留在 Java 的那一类原语)。defend/move 的静态率减半到 0.25/0.15 只负责强化图拓扑,差额由按压力源器官数推导的乘区补回(封顶 1.5/1.3)——身体越吵,调速器越忙也越强。",
+  "_comment": "治理调速中枢(高压泄压排障环):移除全局乘区;当废热/排异/奥压任一超过35时,每3秒喷出半径随压力源器官数扩展(3~7格)的灼热排障气浪,推开近身敌人并泄除12点复合压力。",
   "slotType": "INTERNAL",
-  "maxInstallCount": 2,
-  "chipCost": 5,
+  "maxInstallCount": 1,
+  "chipCost": 4,
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 36864
+      "count": 1536
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 27648
+      "count": 1024
     },
     {
       "item": "minecraft:coal",
-      "count": 18432
+      "count": 768
     },
     {
       "item": "minecraft:redstone",
-      "count": 2304
+      "count": 384
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 1152
-    },
-    {
-      "item": "minecraft:cobblestone",
-      "count": 294912
+      "count": 256
     },
     {
       "item": "minecraft:quartz",
-      "count": 18432
+      "count": 224
     },
     {
       "item": "minecraft:netherite_scrap",
-      "count": 80
+      "count": 6
     }
   ],
   "body": {
@@ -44,19 +40,17 @@
     "resources": {
       "structural_load": 1
     },
-    "amplifies": {
-      "defend": 0.25,
-      "move": 0.15,
-      "governor": 0.5
-    },
-    "selfClass": "defend",
     "listens": [
       "heat",
       "rejection",
       "arcane_pressure",
       "neural_overload"
     ],
-    "outputs": []
+    "outputs": [
+      "cooling",
+      "suppression",
+      "stabilizing"
+    ]
   },
   "components": [],
   "tags": [
@@ -65,93 +59,112 @@
   ],
   "rules": [
     {
-      "_comment": "承伤减免按压力源器官数推导:身体越吵,调速器越忙也越强。",
       "when": {
-        "bus": "defend",
-        "role": "amplifier"
+        "tick": "govern"
       },
-      "then": [
-        {
-          "multiply_event": {
-            "clamp": {
-              "value": {
-                "add": [
-                  1,
-                  {
-                    "mul": [
-                      {
-                        "add": [
-                          {
-                            "count": {
-                              "organs_outputting": "heat"
-                            }
-                          },
-                          {
-                            "count": {
-                              "organs_outputting": "rejection"
-                            }
-                          },
-                          {
-                            "count": {
-                              "organs_outputting": "arcane_pressure"
-                            }
-                          }
-                        ]
-                      },
-                      0.06
-                    ]
-                  }
-                ]
+      "if": {
+        "all": [
+          {
+            "any": [
+              {
+                "signal": "heat",
+                ">=": 35
               },
-              "min": 1,
-              "max": 1.5
-            }
+              {
+                "signal": "rejection",
+                ">=": 35
+              },
+              {
+                "signal": "arcane_pressure",
+                ">=": 35
+              }
+            ]
+          },
+          {
+            "every_ticks": 60
           }
-        }
-      ]
-    },
-    {
-      "_comment": "位移侧同一口径,封顶更低——调速器的主业是防御不是机动。",
-      "when": {
-        "bus": "move",
-        "role": "amplifier"
+        ]
       },
       "then": [
         {
-          "multiply_event": {
-            "clamp": {
-              "value": {
-                "add": [
-                  1,
-                  {
-                    "mul": [
-                      {
-                        "add": [
-                          {
-                            "count": {
-                              "organs_outputting": "heat"
+          "pulse_ring": {
+            "style": "thermal",
+            "amount": 16,
+            "radius": {
+              "clamp": {
+                "value": {
+                  "add": [
+                    3.0,
+                    {
+                      "mul": [
+                        {
+                          "add": [
+                            {
+                              "count": {
+                                "organs_outputting": "heat"
+                              }
+                            },
+                            {
+                              "count": {
+                                "organs_outputting": "rejection"
+                              }
+                            },
+                            {
+                              "count": {
+                                "organs_outputting": "arcane_pressure"
+                              }
                             }
-                          },
-                          {
-                            "count": {
-                              "organs_outputting": "rejection"
-                            }
-                          },
-                          {
-                            "count": {
-                              "organs_outputting": "arcane_pressure"
-                            }
-                          }
-                        ]
-                      },
-                      0.04
-                    ]
-                  }
-                ]
-              },
-              "min": 1,
-              "max": 1.3
-            }
+                          ]
+                        },
+                        0.5
+                      ]
+                    }
+                  ]
+                },
+                "min": 3.0,
+                "max": 7.0
+              }
+            },
+            "knockback": 1.15
+          }
+        },
+        {
+          "consume_signal": {
+            "signal": "heat",
+            "amount": 12
+          }
+        },
+        {
+          "consume_signal": {
+            "signal": "rejection",
+            "amount": 12
+          }
+        },
+        {
+          "consume_signal": {
+            "signal": "arcane_pressure",
+            "amount": 12
+          }
+        },
+        {
+          "emit_signal": {
+            "signal": "cooling",
+            "amount": 4,
+            "source": "governor_amplifier"
+          }
+        },
+        {
+          "emit_signal": {
+            "signal": "suppression",
+            "amount": 4,
+            "source": "governor_amplifier"
+          }
+        },
+        {
+          "emit_signal": {
+            "signal": "stabilizing",
+            "amount": 4,
+            "source": "governor_amplifier"
           }
         }
       ]

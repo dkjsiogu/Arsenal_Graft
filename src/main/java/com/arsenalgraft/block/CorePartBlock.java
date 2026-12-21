@@ -59,7 +59,15 @@ public final class CorePartBlock extends Block {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
+        boolean blockedByHeldItem = !player.getMainHandItem().isEmpty()
+                || (!player.getOffhandItem().isEmpty() && !player.isSecondaryUseActive());
+        if (blockedByHeldItem) {
+            return InteractionResult.PASS;
+        }
         if (player instanceof ServerPlayer serverPlayer) {
+            if (com.arsenalgraft.rift.conquest.ConquestRuntime.battle(serverPlayer.getUUID()) != null) {
+                return InteractionResult.PASS;
+            }
             com.arsenalgraft.rift.conquest.ConquestRuntime.selectCore(serverPlayer, pos);
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer,
                     new com.arsenalgraft.network.OpenRiftConsolePacket());

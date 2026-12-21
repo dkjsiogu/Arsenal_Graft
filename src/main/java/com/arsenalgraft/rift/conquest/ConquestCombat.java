@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** 六档固定战斗预算，不读玩家当前生命、世界天数或出生点距离。 */
+/** 六档固定战斗预算，不读玩家当前生命、世界天数或出生点距离；跨高维时按接力曲线平滑抬升低阶底盘。 */
 public final class ConquestCombat {
     public static final int MAX_ADDS = 12;
     public static final int MAX_PROJECTILES = 6;
@@ -23,6 +23,46 @@ public final class ConquestCombat {
     private ConquestCombat() {}
 
     public static Budget budget(int stage) { return BUDGETS.get(stage - 1); }
+
+    /**
+     * 跨维度接力预算：
+     * 主世界（difficulty <= 1.0）保持原表 S1..S6（360 -> 18,000）；
+     * 高维（如下界 1.5、末地 2.0）不再在 S1 退回 540 / 720 血的空白起跑线，
+     * 而是把低阶起点平滑锚定到前一维度的中高阶战斗力区间（下界 S1 对齐主世界 S3.5 约 3,000 首领血量，
+     * 末地 S1 对齐下界 S3.5 约 9,390 首领血量），并在 S6 精确收敛回 18,000 × difficulty（零终局数值膨胀）。
+     * 返回值已按 {@code 1 / dimensionDifficulty} 预归一化，供下游统一乘回 {@code battle.difficulty()}。
+     */
+    public static Budget relayBudget(int stage, double dimensionDifficulty) {
+        Budget base = budget(stage);
+        if (!Double.isFinite(dimensionDifficulty) || dimensionDifficulty <= 1.0001D) {
+            return base;
+        }
+        double tierShift = dimensionDifficulty - 1.0D;
+        double startStage = 1.0D + Math.min(3.2D, tierShift * 4.0D);
+        double progress = Math.clamp((stage - 1) / 5.0D, 0.0D, 1.0D);
+        double effStage = startStage + (6.0D - startStage) * progress;
+        double startScale = 1.0D + tierShift * 0.5D;
+        double effScale = startScale + (dimensionDifficulty - startScale) * progress;
+        double norm = effScale / dimensionDifficulty;
+
+        int loIdx = Math.clamp((int) Math.floor(effStage), 1, 6);
+        int hiIdx = Math.clamp(loIdx + 1, 1, 6);
+        double frac = effStage - loIdx;
+        Budget lo = budget(loIdx);
+        Budget hi = budget(hiIdx);
+
+        double addHp = lerp(lo.addHealth(), hi.addHealth(), frac) * norm;
+        double bossHp = lerp(lo.bossHealth(), hi.bossHealth(), frac) * norm;
+        double hit = lerp(lo.hit(), hi.hit(), frac) * norm;
+        double heavyHit = lerp(lo.heavyHit(), hi.heavyHit(), frac) * norm;
+        int adds = (int) Math.round(lerp(lo.adds(), hi.adds(), frac));
+        return new Budget(base.stage(), base.name(), base.playerHealth(), adds,
+                addHp, bossHp, hit, heavyHit, base.limitTicks(), base.outputFloor(), base.measuredFloor());
+    }
+
+    private static double lerp(double a, double b, double t) {
+        return a + (b - a) * t;
+    }
 
     /** 门槛显示:实际值未达标但四舍五入后看着达标时显示 "<floor",避免面板说够、服务端说不够。 */
     public static String displayHealth(float health, int floor) {

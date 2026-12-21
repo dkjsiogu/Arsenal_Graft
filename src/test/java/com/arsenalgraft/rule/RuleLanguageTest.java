@@ -147,7 +147,7 @@ class RuleLanguageTest {
         double five = eval("{\"vitality_multiplier\": {}}",
                 new FakeRuleContext().build(new BuildIndex(List.of(),
                         Collections.nCopies(5, "vitality"))));
-        assertTrue(five >= 30.0D, "五件血装应把生命抬到 30 倍以上(两三万生命的地基)");
+        assertTrue(five > 1.3D && five <= CombatTuning.VITALITY_CAP, "去指数化后血装倍率严格受控在2倍上限内,杜绝万血膨胀");
     }
 
     @Test

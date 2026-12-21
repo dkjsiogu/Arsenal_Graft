@@ -46,7 +46,6 @@ public final class ConquestCoreRenderer {
         var buffers = mc.renderBuffers().bufferSource();
         buffers.endBatch();
         try {
-            // 巨核与魔法远距法阵的远端可以跨出地形视距雾线；只延长本次模型绘制的雾距，随后恢复世界雾。
             com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(clearDistance + 16);
             com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(clearDistance + 64);
             renderModel(mc, pose, camera, core, layout, battle, time);
@@ -89,7 +88,6 @@ public final class ConquestCoreRenderer {
         pose.scale(assembly.scale(), assembly.scale(), assembly.scale());
 
         if (sculpted) {
-            // 机械与血肉巨构直接扎根于工地石坪（floorOffsetY），以悬臂底廊跨过四向道路；魔法巨构则悬空凌驾于法阵之上。
             float monumentBaseY = (layout.route() == RiftRitualRoute.MAGIC) ? 0.0F : floorOffsetY;
             float animActivity = 0.55F + state.extractionRate() * 0.45F;
             pose.pushPose();
@@ -124,13 +122,20 @@ public final class ConquestCoreRenderer {
 
     private static RiftRitualVisualState visual(Minecraft mc, CoreLayout layout, CompoundTag battle) {
         boolean fighting = !battle.isEmpty() && !battle.getBoolean("Done");
-        float integrity = fighting ? battle.getInt("Integrity") / 100f : 1;
-        RiftRitualPhase phase = integrity < 0.35f ? RiftRitualPhase.CRITICAL
+        float integrity = fighting ? battle.getInt("Integrity") / 100f : 1f;
+        float progress = fighting ? Math.clamp(battle.getInt("ExtractionPermille") / 1000f, 0f, 1f)
+                : 0.18f + layout.stage() * 0.09f;
+        int anchors = fighting ? battle.getInt("ActiveAnchors") : 0;
+        float extractionRate = fighting
+                ? (anchors > 0 ? 0.06f : Math.clamp(battle.getInt("ExtractionRatePct") / 120f, 0.15f, 1.35f))
+                : 0.2f + layout.stage() * 0.11f;
+        boolean critical = fighting && (integrity < 0.35f || progress >= 0.85f || anchors > 0);
+        RiftRitualPhase phase = critical ? RiftRitualPhase.CRITICAL
                 : fighting ? RiftRitualPhase.STRAINED : RiftRitualPhase.RUNNING;
         RiftRitualRoute route = layout.route();
         return new RiftRitualVisualState(mc.level.dimension().location(), route, phase,
-                0.2f + layout.stage() * 0.11f, layout.stage() / 6f,
-                0.18f + layout.stage() * 0.09f, 0.35f, 1, integrity, 0, 0,
+                extractionRate, layout.stage() / 6f,
+                progress, 0.35f, 1, integrity, anchors * 5, 0,
                 route.primaryColor(), route.accentColor());
     }
 

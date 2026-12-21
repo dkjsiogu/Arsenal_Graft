@@ -131,12 +131,12 @@ class MonsterPressureScalingTest {
         assertEquals(0.0D, CombatSurvivalScaling.progressiveHealthBonus(java.util.List.of()), 1e-6);
         assertEquals(1.00D, CombatSurvivalScaling.incomingDamageScale(java.util.List.of()), 1e-6);
         assertEquals(20.0D, CombatSurvivalScaling.GrowthStage.VANILLA.targetMaxHealth(), 1e-6);
-        assertEquals(45.0D, CombatSurvivalScaling.GrowthStage.EARLY_CYBERNETIC.targetMaxHealth(), 1e-6);
-        assertEquals(0.85D, CombatSurvivalScaling.GrowthStage.EARLY_CYBERNETIC.incomingDamageScale(), 1e-6);
-        assertEquals(95.0D, CombatSurvivalScaling.GrowthStage.HIGH_ASSIMILATION.targetMaxHealth(), 1e-6);
-        assertEquals(0.65D, CombatSurvivalScaling.GrowthStage.HIGH_ASSIMILATION.incomingDamageScale(), 1e-6);
-        assertEquals(160.0D, CombatSurvivalScaling.GrowthStage.ENDGAME_MEGASTRUCTURE.targetMaxHealth(), 1e-6);
-        assertEquals(0.45D, CombatSurvivalScaling.GrowthStage.ENDGAME_MEGASTRUCTURE.incomingDamageScale(), 1e-6);
+        assertEquals(35.0D, CombatSurvivalScaling.GrowthStage.EARLY_CYBERNETIC.targetMaxHealth(), 1e-6);
+        assertEquals(0.90D, CombatSurvivalScaling.GrowthStage.EARLY_CYBERNETIC.incomingDamageScale(), 1e-6);
+        assertEquals(65.0D, CombatSurvivalScaling.GrowthStage.HIGH_ASSIMILATION.targetMaxHealth(), 1e-6);
+        assertEquals(0.78D, CombatSurvivalScaling.GrowthStage.HIGH_ASSIMILATION.incomingDamageScale(), 1e-6);
+        assertEquals(100.0D, CombatSurvivalScaling.GrowthStage.ENDGAME_MEGASTRUCTURE.targetMaxHealth(), 1e-6);
+        assertEquals(0.65D, CombatSurvivalScaling.GrowthStage.ENDGAME_MEGASTRUCTURE.incomingDamageScale(), 1e-6);
 
         double baseNight = com.arsenalgraft.body.organ.OwlEyeBehavior.nightDamageBonus(6.0D, 0.25D);
         double lateNight = com.arsenalgraft.body.organ.OwlEyeBehavior.nightDamageBonus(120.0D, 2.0D);

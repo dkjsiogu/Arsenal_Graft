@@ -2,52 +2,28 @@
   "_comment": "以太相·时间缓滞领域:以玩家为中心的时间场——越靠近玩家,一切时间越慢。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
-  "chipCost": 8,
+  "chipCost": 3,
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 262144
+      "count": 256
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 196608
-    },
-    {
-      "item": "minecraft:coal",
-      "count": 131072
-    },
-    {
-      "item": "minecraft:redstone",
-      "count": 16384
+      "count": 256
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 8192
+      "count": 64
     },
     {
-      "item": "minecraft:cobblestone",
-      "count": 2097152
-    },
-    {
-      "item": "minecraft:quartz",
-      "count": 131072
-    },
-    {
-      "item": "minecraft:netherite_scrap",
-      "count": 512
-    },
-    {
-      "item": "minecraft:diamond",
-      "count": 512
-    },
-    {
-      "item": "minecraft:echo_shard",
-      "count": 32
+      "item": "minecraft:redstone",
+      "count": 128
     }
   ],
   "body": {
     "route": "mechanical",
-    "stage": "endgame",
+    "stage": "mid",
     "role": "actuator",
     "resources": {
       "structural_load": 3,

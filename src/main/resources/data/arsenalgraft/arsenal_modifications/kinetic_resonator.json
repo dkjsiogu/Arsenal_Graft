@@ -1,54 +1,42 @@
 {
-  "_comment": "动能共振腔:主干共振。倍率不是常数,是数你有多少器官接在 stored_impact 这条主干上——你装的每一件蓄能相关器官都在喂它,而它自己也接在这条线上(自指)。n 件同类 → n² 量级。",
+  "_comment": "动能谐振器(多段机械残影齐振):每接线3件 stored_impact 蓄能器官,机械臂挥击额外生成一道青铜残影自动追斩(单次8点固定动能伤害,上限+2道残影)。",
   "slotType": "INTERNAL",
-  "maxInstallCount": 2,
-  "chipCost": 6,
+  "maxInstallCount": 1,
+  "chipCost": 4,
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 393216
+      "count": 1536
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 294912
-    },
-    {
-      "item": "minecraft:coal",
-      "count": 196608
+      "count": 1024
     },
     {
       "item": "minecraft:redstone",
-      "count": 24576
+      "count": 384
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 12288
-    },
-    {
-      "item": "minecraft:cobblestone",
-      "count": 3145728
+      "count": 192
     },
     {
       "item": "minecraft:quartz",
-      "count": 196608
-    },
-    {
-      "item": "minecraft:netherite_scrap",
-      "count": 768
+      "count": 224
     },
     {
       "item": "minecraft:diamond",
-      "count": 768
+      "count": 32
     },
     {
-      "item": "minecraft:echo_shard",
-      "count": 48
+      "item": "minecraft:netherite_scrap",
+      "count": 6
     }
   ],
   "body": {
     "route": "mechanical",
-    "stage": "endgame",
-    "role": "support",
+    "stage": "late",
+    "role": "actuator",
     "resources": {
       "structural_load": 1
     },
@@ -56,40 +44,81 @@
       "stored_impact",
       "attack_request"
     ],
-    "outputs": []
+    "outputs": [
+      "secondary_attack"
+    ]
   },
   "components": [],
   "tags": [
-    "kinetic"
+    "kinetic",
+    "multihit"
   ],
   "rules": [
     {
       "when": {
         "bus": "attack",
-        "role": "amplifier"
+        "role": "reactor"
+      },
+      "if": {
+        "all": [
+          {
+            "event": "magnitude",
+            ">": 0
+          },
+          {
+            "count": {
+              "organs_wired": "stored_impact"
+            },
+            ">=": 3
+          }
+        ]
       },
       "then": [
         {
-          "multiply_event": {
-            "clamp": {
-              "value": {
-                "add": [
-                  1,
-                  {
-                    "mul": [
-                      {
-                        "count": {
-                          "organs_wired": "stored_impact"
-                        }
-                      },
-                      0.25
-                    ]
-                  }
-                ]
-              },
-              "min": 1,
-              "max": 4
-            }
+          "blade_wave": {
+            "amount": 8,
+            "range": 4.5,
+            "width": 1.2,
+            "knockback": 0.35,
+            "cooldownTicks": 3
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "bus": "attack",
+        "role": "reactor"
+      },
+      "if": {
+        "all": [
+          {
+            "event": "magnitude",
+            ">": 0
+          },
+          {
+            "count": {
+              "organs_wired": "stored_impact"
+            },
+            ">=": 6
+          }
+        ]
+      },
+      "then": [
+        {
+          "blade_wave": {
+            "amount": 8,
+            "range": 5.5,
+            "width": 1.4,
+            "knockback": 0.45,
+            "cooldownTicks": 3
+          }
+        },
+        {
+          "emit_signal": {
+            "signal": "secondary_attack",
+            "amount": 1,
+            "source": "kinetic_resonator"
           }
         }
       ]

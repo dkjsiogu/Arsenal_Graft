@@ -5,43 +5,43 @@
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 262144
+      "count": 2560
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 196608
+      "count": 2560
     },
     {
       "item": "minecraft:coal",
-      "count": 131072
+      "count": 2304
     },
     {
       "item": "minecraft:redstone",
-      "count": 16384
+      "count": 704
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 8192
+      "count": 640
     },
     {
       "item": "minecraft:cobblestone",
-      "count": 2097152
+      "count": 15104
     },
     {
       "item": "minecraft:quartz",
-      "count": 131072
+      "count": 928
     },
     {
       "item": "minecraft:netherite_scrap",
-      "count": 512
+      "count": 15
     },
     {
       "item": "minecraft:diamond",
-      "count": 512
+      "count": 56
     },
     {
       "item": "minecraft:echo_shard",
-      "count": 32
+      "count": 9
     }
   ],
   "body": {

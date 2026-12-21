@@ -1,54 +1,42 @@
 {
-  "_comment": "动能动量矩阵:乘区构件。蓄能≥2时,攻击输出×(1+0.2×接在 stored_impact 上的器官数),单件上限×3;与动能谐振器、还击线圈等所有乘区叠乘——构筑越深,输出越是指数。",
+  "_comment": "动能动量矩阵(破空实体剑压):蓄能≥2时,近战挥击沿视线射出弧形破空气刃,射程随蓄能接线器官数扩展为 3+1.5×N 格(上限12格),贯通并击退路径上全部敌人。",
   "slotType": "INTERNAL",
-  "maxInstallCount": 2,
-  "chipCost": 5,
+  "maxInstallCount": 1,
+  "chipCost": 4,
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 393216
+      "count": 1024
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 294912
-    },
-    {
-      "item": "minecraft:coal",
-      "count": 196608
+      "count": 768
     },
     {
       "item": "minecraft:redstone",
-      "count": 24576
+      "count": 256
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 12288
-    },
-    {
-      "item": "minecraft:cobblestone",
-      "count": 3145728
+      "count": 128
     },
     {
       "item": "minecraft:quartz",
-      "count": 196608
-    },
-    {
-      "item": "minecraft:netherite_scrap",
-      "count": 768
+      "count": 512
     },
     {
       "item": "minecraft:diamond",
-      "count": 768
+      "count": 32
     },
     {
-      "item": "minecraft:echo_shard",
-      "count": 48
+      "item": "minecraft:netherite_scrap",
+      "count": 6
     }
   ],
   "body": {
     "route": "mechanical",
-    "stage": "endgame",
-    "role": "converter",
+    "stage": "late",
+    "role": "actuator",
     "resources": {
       "structural_load": 2
     },
@@ -64,9 +52,10 @@
   ],
   "rules": [
     {
+      "priority": -10,
       "when": {
         "bus": "attack",
-        "role": "amplifier"
+        "role": "modifier"
       },
       "if": {
         "signal": "stored_impact",
@@ -74,26 +63,50 @@
       },
       "then": [
         {
-          "multiply_event": {
-            "clamp": {
-              "value": {
-                "add": [
-                  1,
-                  {
-                    "mul": [
-                      {
-                        "count": {
-                          "organs_wired": "stored_impact"
-                        }
-                      },
-                      0.2
-                    ]
-                  }
-                ]
-              },
-              "min": 1,
-              "max": 3
-            }
+          "blade_wave": {
+            "amount": {
+              "clamp": {
+                "value": {
+                  "add": [
+                    14,
+                    {
+                      "mul": [
+                        {
+                          "signal": "stored_impact"
+                        },
+                        0.8
+                      ]
+                    }
+                  ]
+                },
+                "min": 14,
+                "max": 34
+              }
+            },
+            "range": {
+              "clamp": {
+                "value": {
+                  "add": [
+                    3.0,
+                    {
+                      "mul": [
+                        {
+                          "count": {
+                            "organs_wired": "stored_impact"
+                          }
+                        },
+                        1.5
+                      ]
+                    }
+                  ]
+                },
+                "min": 3.0,
+                "max": 12.0
+              }
+            },
+            "width": 1.6,
+            "knockback": 0.85,
+            "cooldownTicks": 4
           }
         }
       ]

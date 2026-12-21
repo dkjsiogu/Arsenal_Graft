@@ -121,7 +121,7 @@ public final class ConquestBattleAutoShot {
                     damageTaken = 0; damageDealt = 0; lowestHealth = 1; attacks = 0; maxUnits = 0; heavyHits = ordinaryHits = 0; rescues = 0;
                     ordinaryTaken = heavyTaken = maxOrdinaryTaken = maxHeavyTaken = peakWindow = 0;
                     RECENT_DAMAGE.clear(); lastIntegrity = 100; integrityLog.setLength(0);
-                    front = battle.fronts()[0]; prelude = battle.prelude();
+                    front = battle.priorityFront(); prelude = battle.prelude();
                     output = ConquestRuntime.outputCheck(player, battle.budget(), battle.difficulty());
                     outputParts = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) + " × "
                             + player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED) + " × (1 + "
@@ -288,7 +288,7 @@ public final class ConquestBattleAutoShot {
             verifyEnderTeleport(player);
             teleportChecked = true;
         }
-        front = battle.fronts()[0]; prelude = battle.prelude();
+        front = battle.priorityFront(); prelude = battle.prelude();
         maxUnits = Math.max(maxUnits, battle.unitIds().size());
         lowestHealth = Math.min(lowestHealth, player.getHealth() / player.getMaxHealth());
         if (!battle.unitIds().isEmpty()) lastUnits = describeUnits(player);

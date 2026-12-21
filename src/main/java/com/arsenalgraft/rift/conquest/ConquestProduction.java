@@ -55,7 +55,7 @@ final class ConquestProduction {
             for (ConquestCatalog.Source source : dimension.sources()) {
                 if (!source.species().isEmpty()
                         && source.living() != data.livingMode(owner, dimension.dimension(), source.species())) continue;
-                long rate = source.rateEighths(stage, dimension.losses());
+                long rate = source.rateEighths(stage, dimension.losses(), dimension.seededSamples());
                 if (rate == 0) continue;
                 BigInteger numerator = BigInteger.valueOf(rate).multiply(BigInteger.valueOf(ticks))
                         .multiply(BigInteger.valueOf(held)).multiply(BigInteger.valueOf(source.numerator()));

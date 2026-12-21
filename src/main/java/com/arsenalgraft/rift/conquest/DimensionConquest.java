@@ -22,12 +22,14 @@ public final class DimensionConquest {
     private ConquestDimensions.Profile profile;
     int stage;
     int firstClears;
+    int mountainFeeds;
     long lastSettlement;
     long ownershipVersion;
     final Map<UUID, UUID> units = new LinkedHashMap<>();
     final Map<UUID, Long> lastSeen = new LinkedHashMap<>();
     final Set<UUID> activeOwners = new LinkedHashSet<>();
     final Map<String, CompoundTag> losses = new LinkedHashMap<>();
+    private final Set<ResourceLocation> seededSamples = new LinkedHashSet<>();
     private final WorldReserve reserve = new WorldReserve();
     private final Set<String> extractedSites = new LinkedHashSet<>();
     private final Set<String> channelSites = new LinkedHashSet<>();
@@ -64,6 +66,21 @@ public final class DimensionConquest {
 
     public WorldReserve reserve() { return reserve; }
 
+    /** 该世界已通过实物投喂或搬山精炼完成定标的母本频段。 */
+    public Set<ResourceLocation> seededSamples() { return Collections.unmodifiableSet(seededSamples); }
+
+    public boolean isSeeded(ResourceLocation resource) {
+        return resource != null && seededSamples.contains(resource);
+    }
+
+    public boolean seedSample(ResourceLocation resource) {
+        return resource != null && seededSamples.add(resource);
+    }
+
+    public int mountainFeeds() { return mountainFeeds; }
+
+    public void recordMountainFeed() { mountainFeeds++; }
+
     /** 该世界已经结算过的主动提取地点；同一地点不重复发奖。 */
     public Set<String> extractedSites() { return Collections.unmodifiableSet(extractedSites); }
 
@@ -94,6 +111,7 @@ public final class DimensionConquest {
 
     public void condense() { condensed = true; }
     public int stage() { return stage; }
+    public void setStageForValidation(int s) { this.stage = Math.clamp(s, 0, 6); }
     public long ownershipVersion() { return ownershipVersion; }
     public long lastSettlement() { return lastSettlement; }
     public Map<UUID, UUID> units() { return Collections.unmodifiableMap(units); }
@@ -135,9 +153,13 @@ public final class DimensionConquest {
         if (persistent && profile() != null) tag.put("Profile", profile.save());
         tag.putInt("Stage", stage);
         tag.putInt("FirstClears", firstClears);
+        tag.putInt("MountainFeeds", mountainFeeds);
         tag.putBoolean("Condensed", condensed);
         tag.putLong("LastSettlement", lastSettlement);
         tag.putLong("OwnershipVersion", ownershipVersion);
+        ListTag seeded = new ListTag();
+        seededSamples.forEach(item -> seeded.add(StringTag.valueOf(item.toString())));
+        tag.put("SeededSamples", seeded);
         ListTag ownership = new ListTag();
         units.forEach((origin, owner) -> {
             CompoundTag entry = new CompoundTag();
@@ -186,8 +208,14 @@ public final class DimensionConquest {
         if (tag.contains("Profile")) data.profile = ConquestDimensions.Profile.load(tag.getCompound("Profile"));
         data.stage = tag.getInt("Stage");
         data.firstClears = tag.getInt("FirstClears");
+        data.mountainFeeds = tag.getInt("MountainFeeds");
         data.condensed = tag.getBoolean("Condensed");
         data.ownershipVersion = tag.getLong("OwnershipVersion");
+        ListTag seeded = tag.getList("SeededSamples", Tag.TAG_STRING);
+        for (int i = 0; i < seeded.size(); i++) {
+            ResourceLocation parsed = ResourceLocation.tryParse(seeded.getString(i));
+            if (parsed != null) data.seededSamples.add(parsed);
+        }
         ListTag units = tag.getList("Units", Tag.TAG_COMPOUND);
         for (int i = 0; i < units.size(); i++) {
             CompoundTag unit = units.getCompound(i);

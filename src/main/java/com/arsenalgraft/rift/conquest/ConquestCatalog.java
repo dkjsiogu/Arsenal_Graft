@@ -91,9 +91,47 @@ public final class ConquestCatalog {
                     tag.getInt("Numerator"), tag.getInt("Denominator"), tag.getString("Origin"), tag.getString("Species"));
         }
 
+        /** 中深层晶脉、稀有矿床与禁物战利品需先存入或投炉精炼至少 1 件实物完成母本定标，巨构方可连续扫荡。 */
+        public boolean requiresSample() {
+            return resource.getNamespace().equals("minecraft")
+                    && (category == Category.UNCOMMON || category == Category.RARE
+                        || category == Category.TREASURE || category == Category.SINGULAR);
+        }
+
+        /**
+         * 有效阶梯产能（每分钟 1/8 个）：
+         * - 翻倍指数从 {@code Math.max(stage, category.firstStage())} 起算，避免高阶解锁物刚解锁即跳过首档；
+         * - 需母本定标的稀有晶脉与深渊/跨维禁物（RARE / S4+ TREASURE）收敛首通暴富：
+         *   S3 稀有矿脉首通 +80（随 S4..S6 递进 +160/+320/+640），
+         *   S4+ 跨维核心禁物（回响碎片/下界合金碎片/潜影壳）首通 +50（原 +640，随 S5..S6 递进 +100/+200），
+         *   让玩家在 S4->S5->S6 做出明确的公理器官构筑路线取舍或配合搬山投炉主动提炼。
+         */
+        public long effectiveSourceRateEighths(int unlockedStage) {
+            if (unlockedStage < stage) return 0;
+            if (category == Category.BOSS) return unlockedStage >= 6 ? 8 : 0;
+            int originStage = Math.max(stage, category.firstStage());
+            if (unlockedStage < originStage) return 0;
+            int shift = Math.min(unlockedStage, 6) - originStage;
+            long baseRate = category.firstRate();
+            if (requiresSample() && stage >= 4) {
+                if (category == Category.RARE) {
+                    baseRate = 20L;
+                } else if (category == Category.TREASURE) {
+                    baseRate = 4L;
+                }
+            }
+            return baseRate << shift;
+        }
+
         public long rateEighths(int unlockedStage, Set<String> losses) {
             if (unlockedStage < stage || lostWith.stream().anyMatch(losses::contains)) return 0;
-            return category.effectiveRateEighths(unlockedStage);
+            return effectiveSourceRateEighths(unlockedStage);
+        }
+
+        public long rateEighths(int unlockedStage, Set<String> losses, Set<ResourceLocation> seededSamples) {
+            if (unlockedStage < stage || lostWith.stream().anyMatch(losses::contains)) return 0;
+            if (requiresSample() && (seededSamples == null || !seededSamples.contains(resource))) return 0;
+            return effectiveSourceRateEighths(unlockedStage);
         }
 
         public boolean living() { return category == Category.LIVING || category == Category.BOSS; }
@@ -112,10 +150,13 @@ public final class ConquestCatalog {
             this.firstStage = firstStage;
         }
 
-        /** 以每分钟的八分之一份为单位，避免稀有物品的向上取整。 */
+        public long firstRate() { return firstRate; }
+        public int firstStage() { return firstStage; }
+
+        /** 以每分钟的八分之一份为单位；每升一阶产能翻倍（S1..S6 最高 32 倍），替代旧版每阶 8 倍指数膨胀。 */
         public long rateEighths(int stage) {
             if (stage < firstStage) return 0;
-            return firstRate << (3 * (Math.min(stage, 6) - firstStage));
+            return firstRate << (Math.min(stage, 6) - firstStage);
         }
 
         public int timeDivisor() {

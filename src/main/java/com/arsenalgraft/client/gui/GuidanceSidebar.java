@@ -26,8 +26,8 @@ public final class GuidanceSidebar {
     public static final int NO_ROOM = Integer.MIN_VALUE;
 
     private static final int LINE_H = 10;
-    private static final int PADDING = 6;
-    private static final int SECTION_GAP = 5;
+    private static final int PADDING = 5;
+    private static final int SECTION_GAP = 4;
     private static final int CARD_PAD = 4;
     private static final int HINT_INDENT = 14;
 
@@ -195,7 +195,7 @@ public final class GuidanceSidebar {
             g.drawString(font, line, x + HINT_INDENT, y, ArsenalScreenStyle.TEXT_DIM, false);
             y += LINE_H;
         }
-        return y + 1;
+        return y;
     }
 
     /** 「铜:地下 Y0~112 …」拆成材料名与出处；没有冒号就整句当出处。 */
@@ -222,7 +222,7 @@ public final class GuidanceSidebar {
                 for (Component hint : card.hints()) {
                     String[] parts = splitHint(hint.getString());
                     if (font.width(parts[0]) > HINT_INDENT - 3) h += LINE_H;
-                    h += font.split(Component.literal(parts[1]), inner - HINT_INDENT).size() * LINE_H + 1;
+                    h += font.split(Component.literal(parts[1]), inner - HINT_INDENT).size() * LINE_H;
                 }
             }
         }

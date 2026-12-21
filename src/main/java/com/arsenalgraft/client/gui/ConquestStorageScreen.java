@@ -4,8 +4,10 @@ import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.network.ConquestActionPacket;
 import com.arsenalgraft.network.ConquestActionPacket.Action;
+import com.arsenalgraft.rift.conquest.ConquestCatalog;
 import com.arsenalgraft.rift.conquest.ConquestCrafting;
 import com.arsenalgraft.rift.conquest.ConquestDelivery;
+import com.arsenalgraft.rift.conquest.DimensionConquest;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -21,7 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-/** 64 位资源仓库与批量加工界面:左边挑资源,右边看详情、定数量、执行。 */
+/** 64 位资源仓库与批量加工界面:左边挑资源,右边看详情、母本定标状态、定数量、执行。 */
 public final class ConquestStorageScreen extends ArsenalBaseScreen {
     private enum Page { STOCK, SOURCES, CRAFT }
     private static final long[] AMOUNTS = {1, 64, 4096, 65536, 1048576};
@@ -130,13 +132,16 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
                     Component.translatable("gui.arsenalgraft.storage.empty").getString());
             return;
         }
+        DimensionConquest currentDim = ClientConquestState.currentDimension();
+        int dimStage = currentDim == null ? 0 : currentDim.stage();
         for (int i = 0; i < visible && i + scroll < rows.size(); i++) {
             ResourceLocation id = rows.get(i + scroll);
             ResourceLocation display = display(id);
             int cy = y + 2 + i * ROW_H;
             boolean hovered = mouseX >= x && mouseX < x + listW && mouseY >= cy && mouseY < cy + ROW_H;
-            ArsenalScreenStyle.drawListRow(g, x + 2, cy, listW - 8, ROW_H - 1, id.equals(selected), hovered,
-                    ClientConquestState.count(display) > 0 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT_DIM);
+            ConquestCatalog.Source src = page == Page.SOURCES ? sourceFor(id) : null;
+            int indicator = rowIndicatorColor(display, src, currentDim, dimStage);
+            ArsenalScreenStyle.drawListRow(g, x + 2, cy, listW - 8, ROW_H - 1, id.equals(selected), hovered, indicator);
             icon(g, display, x + 6, cy + 2);
             int right = x + listW - 10;
             if (page == Page.STOCK) {
@@ -144,11 +149,63 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
                 right -= font.width(amount);
                 g.drawString(font, amount, right, cy + 6, ArsenalScreenStyle.COPPER, false);
                 right -= 6;
+            } else if (page == Page.SOURCES && src != null) {
+                Component badge = sourceBadge(src, currentDim, dimStage);
+                int badgeColor = sourceBadgeColor(src, currentDim, dimStage);
+                right -= font.width(badge);
+                g.drawString(font, badge, right, cy + 6, badgeColor, false);
+                right -= 6;
             }
-            g.drawString(font, font.plainSubstrByWidth(name(display), right - x - 26), x + 26, cy + 6,
+            g.drawString(font, font.plainSubstrByWidth(name(display), Math.max(24, right - x - 26)), x + 26, cy + 6,
                     ArsenalScreenStyle.TEXT, false);
         }
         ArsenalScreenStyle.drawScrollbar(g, x + listW - 4, y + 2, listH() - 4, scroll * ROW_H, rows.size() * ROW_H);
+    }
+
+    private static ConquestCatalog.Source sourceFor(ResourceLocation resource) {
+        ConquestCatalog.Source best = null;
+        for (ConquestCatalog.Source row : ClientConquestState.sources()) {
+            if (!row.resource().equals(resource)) continue;
+            if (best == null || row.stage() < best.stage()) best = row;
+        }
+        return best;
+    }
+
+    private static int rowIndicatorColor(ResourceLocation display, ConquestCatalog.Source src,
+                                         DimensionConquest dim, int dimStage) {
+        if (src != null) {
+            boolean seeded = !src.requiresSample() || (dim != null && dim.isSeeded(src.resource()));
+            if (dimStage >= src.stage() && seeded) return ArsenalScreenStyle.OK;
+            if (src.requiresSample() && !seeded) return ArsenalScreenStyle.COPPER;
+            return seeded ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.ACCENT_DIM;
+        }
+        return ClientConquestState.count(display) > 0 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT_DIM;
+    }
+
+    private static Component sourceBadge(ConquestCatalog.Source src, DimensionConquest dim, int dimStage) {
+        boolean seeded = !src.requiresSample() || (dim != null && dim.isSeeded(src.resource()));
+        if (dimStage >= src.stage()) {
+            return Component.translatable(seeded
+                    ? "gui.arsenalgraft.storage.badge_sweeping"
+                    : "gui.arsenalgraft.storage.badge_unseeded");
+        }
+        if (src.requiresSample()) {
+            return Component.translatable(seeded
+                    ? "gui.arsenalgraft.storage.badge_seeded_stage"
+                    : "gui.arsenalgraft.storage.badge_need_sample_stage", src.stage());
+        }
+        return Component.translatable("gui.arsenalgraft.storage.badge_stage", src.stage());
+    }
+
+    private static int sourceBadgeColor(ConquestCatalog.Source src, DimensionConquest dim, int dimStage) {
+        boolean seeded = !src.requiresSample() || (dim != null && dim.isSeeded(src.resource()));
+        if (dimStage >= src.stage()) {
+            return seeded ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER;
+        }
+        if (src.requiresSample()) {
+            return seeded ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.COPPER;
+        }
+        return ArsenalScreenStyle.TEXT_FAINT;
     }
 
     private void renderDetail(GuiGraphics g) {
@@ -182,7 +239,7 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         }
         cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.available_quota", number(ClientConquestState.count(selected))),
                 x + 6, cy, w - 12, ArsenalScreenStyle.COPPER);
-        var source = ClientConquestState.sources().stream().filter(row -> row.resource().equals(selected)).findFirst().orElse(null);
+        var source = sourceFor(selected);
         if (source != null) {
             String catKey = switch (source.category()) {
                 case LIVING, BOSS -> "gui.arsenalgraft.storage.cat_living";
@@ -192,9 +249,25 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
             };
             cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.source_stage",
                     source.stage(), Component.translatable(catKey)), x + 6, cy + 3, w - 12, ArsenalScreenStyle.TEXT_DIM);
+            DimensionConquest dim = ClientConquestState.currentDimension();
+            int dimStage = dim == null ? 0 : dim.stage();
+            if (cy <= bottom - 10) {
+                if (!source.requiresSample()) {
+                    cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.seed_auto", source.stage()),
+                            x + 6, cy + 2, w - 12, dimStage >= source.stage() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.TEXT_FAINT);
+                } else if (dim != null && dim.isSeeded(selected)) {
+                    cy = wrapped(g, Component.translatable(dimStage >= source.stage()
+                                    ? "gui.arsenalgraft.storage.seed_active"
+                                    : "gui.arsenalgraft.storage.seed_ready_stage", source.stage()),
+                            x + 6, cy + 2, w - 12, dimStage >= source.stage() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT);
+                } else {
+                    cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.seed_needed"),
+                            x + 6, cy + 2, w - 12, ArsenalScreenStyle.COPPER);
+                }
+            }
         }
-        if (special("block/") || special("living/")) {
-            wrapped(g, Component.translatable("gui.arsenalgraft.storage.place_hint"), x + 6, cy + 3, w - 12, ArsenalScreenStyle.TEXT_DIM);
+        if (cy <= bottom - 10 && (special("block/") || special("living/"))) {
+            wrapped(g, Component.translatable("gui.arsenalgraft.storage.place_hint"), x + 6, cy + 2, w - 12, ArsenalScreenStyle.TEXT_DIM);
         }
     }
 
@@ -228,7 +301,14 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         String query = search == null ? "" : search.getValue().toLowerCase(Locale.ROOT);
         return ids.stream().filter(id -> id.toString().contains(query) || name(page == Page.CRAFT
                         ? ConquestCrafting.recipe(id).output() : id).toLowerCase(Locale.ROOT).contains(query))
-                .sorted(Comparator.comparing(id -> name(page == Page.CRAFT ? ConquestCrafting.recipe(id).output() : id))).toList();
+                .sorted(Comparator.comparing((ResourceLocation id) -> page == Page.SOURCES ? sourceOrder(id) : 0)
+                        .thenComparing(id -> name(page == Page.CRAFT ? ConquestCrafting.recipe(id).output() : id)))
+                .toList();
+    }
+
+    private static int sourceOrder(ResourceLocation id) {
+        ConquestCatalog.Source src = sourceFor(id);
+        return src == null ? 99 : src.stage();
     }
 
     private void updateButtons() {
@@ -243,7 +323,12 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
             amounts[i].setPrimary(i == quantity);
         }
         Component action = Component.translatable("gui.arsenalgraft.storage.btn_withdraw", number(AMOUNTS[quantity]));
-        Component second = Component.translatable("gui.arsenalgraft.storage.btn_deposit_item");
+        ConquestCatalog.Source source = selected == null || page == Page.CRAFT ? null : sourceFor(selected);
+        DimensionConquest dim = ClientConquestState.currentDimension();
+        boolean needsCalibration = source != null && source.requiresSample() && (dim == null || !dim.isSeeded(selected));
+        Component second = Component.translatable(needsCalibration
+                ? "gui.arsenalgraft.storage.btn_calibrate_sample"
+                : "gui.arsenalgraft.storage.btn_deposit_item");
         Component choice = Component.empty();
         if (page == Page.CRAFT) {
             action = Component.translatable("gui.arsenalgraft.storage.btn_craft", number(AMOUNTS[quantity]));
@@ -263,8 +348,8 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         } else if (special("enchanted/") || special("potion/")) {
             action = Component.translatable("gui.arsenalgraft.storage.btn_claim_variant");
             second = Component.translatable("gui.arsenalgraft.storage.btn_next_variant");
-            var source = ResourceLocation.tryParse(ClientConquestState.snapshot().getString("DimensionSource"));
-            var options = ConquestDelivery.variants(selected, source == null ? dimension() : source, minecraft.level.registryAccess());
+            var dimSource = ResourceLocation.tryParse(ClientConquestState.snapshot().getString("DimensionSource"));
+            var options = ConquestDelivery.variants(selected, dimSource == null ? dimension() : dimSource, minecraft.level.registryAccess());
             if (!options.isEmpty()) {
                 variant = Math.floorMod(variant, options.size());
                 choice = Component.literal(font.plainSubstrByWidth(Component.translatable((special("enchanted/") ? "enchantment.minecraft." : "item.minecraft.potion.effect.")

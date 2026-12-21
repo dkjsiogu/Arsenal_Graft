@@ -97,7 +97,8 @@ public final class ClientModificationCatalog {
                 s.componentTypes(),
                 s.bodyProfile(),
                 s.tags(),
-                s.expandsSlots()
+                s.expandsSlots(),
+                s.maxInstallCount()
         );
     }
 

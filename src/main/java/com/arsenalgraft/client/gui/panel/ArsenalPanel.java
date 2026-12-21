@@ -25,6 +25,9 @@ public abstract class ArsenalPanel {
         this.font = Minecraft.getInstance().font;
     }
 
+    public int panelX() { return x; }
+    public int panelY() { return y; }
+
     public void setBounds(int x, int y, int w, int h) {
         this.x = x;
         this.y = y;
@@ -54,4 +57,6 @@ public abstract class ArsenalPanel {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         return false;
     }
+
+    public void renderOverlay(GuiGraphics g, int mouseX, int mouseY) {}
 }

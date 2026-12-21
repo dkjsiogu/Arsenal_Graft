@@ -77,6 +77,7 @@ public final class WorldLossEvents {
         var dim = level.dimension().location();
         for (CoreRecord core : ConquestSavedData.get(level.getServer()).cores()) {
             if (!core.ready() || !core.dimension().equals(dim)) continue;
+            if (pos.getY() < core.layout().bounds().minY - 6) continue;
             BlockPos center = core.layout().center();
             int halfChunks = Math.max(1, core.layout().width() / 32) + Math.max(1, radiusChunks);
             if (Math.abs(chunkX - (center.getX() >> 4)) <= halfChunks

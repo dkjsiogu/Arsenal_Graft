@@ -5,15 +5,15 @@
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 2048
+      "count": 320
     },
     {
       "item": "minecraft:bone",
-      "count": 1024
+      "count": 256
     },
     {
       "item": "minecraft:leather",
-      "count": 1024
+      "count": 256
     },
     {
       "item": "minecraft:redstone",
@@ -21,7 +21,7 @@
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 1024
+      "count": 288
     },
     {
       "item": "minecraft:string",

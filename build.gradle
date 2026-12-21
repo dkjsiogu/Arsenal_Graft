@@ -96,6 +96,7 @@ def VALIDATION_SCENARIOS = [
         coreStudioShot               : [contract: true, window: true],
         blockStudioShot              : [contract: true, window: true],
         modelSoakShot                : [contract: true, window: false],
+        overhaulAcceptanceShot       : [contract: true, window: true],
         // 纯视觉预览：只跑三视角截图给人看，src/validation 里没有任何结果写入器，
         // 因此**不能**标 contract（标了则 runClient 必然要求 run/validation/<名>.json ⇒ BUILD FAILED）。
         modularResourcePreview       : [contract: false, window: false],

@@ -57,6 +57,7 @@ public final class ArsenalBlocks {
                             .strength(4.0F, 8.0F)
                             .requiresCorrectToolForDrops()
                             .sound(SoundType.METAL)
+                            .noOcclusion()
                             .lightLevel(state -> 4)));
 
     public static final DeferredHolder<Block, RiftHostDeploymentNodeBlock> RIFT_HOST_DEPLOYMENT_NODE =

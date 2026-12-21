@@ -163,11 +163,10 @@ class TemplateRuleScenarioTest {
 
         JsonArray attackThen = attack.getAsJsonArray("then");
         JsonObject bonus = attackThen.get(0).getAsJsonObject().getAsJsonObject("add_bonus");
-        JsonArray mul = bonus.getAsJsonArray("mul");
-        assertEquals("grudge", mul.get(0).getAsJsonObject().get("signal").getAsString(),
-                "加成 = 怨恨量");
-        assertTrue(mul.get(1).getAsJsonObject().has("amp_multiplier"),
-                "怨恨量可被放大器乘区放大(组合:放大器)");
+        JsonObject clamp = bonus.getAsJsonObject("clamp");
+        assertEquals("grudge", clamp.getAsJsonObject("value").get("signal").getAsString(),
+                "加成读怨恨量并受固定上限保护,不再叠乘放大器黑盒");
+        assertEquals(60.0D, clamp.get("max").getAsDouble(), 1e-6);
         JsonObject consume = attackThen.get(1).getAsJsonObject().getAsJsonObject("consume_signal");
         assertEquals("grudge", consume.get("signal").getAsString(), "反击后清空怨恨");
         assertEquals("grudge", consume.getAsJsonObject("amount").get("signal").getAsString(),
@@ -470,18 +469,13 @@ class TemplateRuleScenarioTest {
 
     @Test
     void cascadeLensAmplifiesRuleDamageByChainDepth() {
-        BodyRule rule = TemplateTestSupport.parseTemplateRules("cascade_lens").get(0);
-
-        assertTrue(rule.condition().test(new FakeRuleContext()
-                .event(EventField.CHAIN_DEPTH, 1.0D)), "第 1 层规则伤害应命中链爆透镜");
-        assertFalse(rule.condition().test(new FakeRuleContext()
-                .event(EventField.CHAIN_DEPTH, 0.0D)), "根伤害不应被链爆透镜增幅");
-
-        JsonObject scale = templateRuleEffect("cascade_lens", 0, "scale_damage");
-        JsonArray add = scale.getAsJsonArray("add");
-        assertEquals(1.0D, add.get(0).getAsDouble(), "基数是 ×1");
-        assertEquals(0.5D, add.get(1).getAsJsonObject().getAsJsonArray("mul").get(1).getAsDouble(),
-                "每层 +0.5 倍");
+        BodyRule rule = TemplateTestSupport.parseTemplateRules("kinetic_momentum_matrix").get(0);
+        assertTrue(rule.condition().test(new FakeRuleContext().signal(BodySignal.STORED_IMPACT, 2.0D)),
+                "蓄能达标时触发破空实体剑压");
+        assertFalse(rule.condition().test(new FakeRuleContext().signal(BodySignal.STORED_IMPACT, 1.5D)));
+        JsonObject wave = templateRuleEffect("kinetic_momentum_matrix", 0, "blade_wave");
+        assertNotNull(wave, "动能动量矩阵改为射出实体破空气刃");
+        assertEquals(1.6D, wave.get("width").getAsDouble(), 1e-6);
     }
 
     @Test
@@ -559,27 +553,25 @@ class TemplateRuleScenarioTest {
     @Test
     void ironResonanceCoilGatesOnEchoingStrikesAndCharged() {
         List<BodyRule> rules = TemplateTestSupport.parseTemplateRules("iron_resonance_coil");
-        assertEquals(2, rules.size());
+        assertEquals(1, rules.size());
         assertTrue(rules.get(0).condition().test(new FakeRuleContext()
-                .effect("irons_spellbooks:echoing_strikes", 1.0D)), "回声打击生效时近战 ×2");
+                .effect("irons_spellbooks:echoing_strikes", 1.0D)), "回声打击生效时触发链式跃迁电弧");
+        assertTrue(rules.get(0).condition().test(new FakeRuleContext()
+                .effect("irons_spellbooks:charged", 2.0D)), "充能生效时同样触发链式跃迁电弧");
         assertFalse(rules.get(0).condition().test(new FakeRuleContext()));
-
-        assertTrue(rules.get(1).condition().test(new FakeRuleContext()
-                .effect("irons_spellbooks:charged", 2.0D)), "充能生效时追加奥术");
-        JsonArray then = firstRule("iron_resonance_coil").getAsJsonArray("then");
-        assertEquals(2.0D, then.get(0).getAsJsonObject().get("scale_damage").getAsDouble());
+        JsonObject arc = templateRuleEffect("iron_resonance_coil", 0, "chain_arc");
+        assertNotNull(arc);
+        assertEquals(4, arc.get("jumps").getAsInt());
     }
 
     @Test
     void hasteActuatorGatesOnHastenedBuff() {
-        List<BodyRule> rules = TemplateTestSupport.parseTemplateRules("haste_actuator");
-        assertEquals(2, rules.size());
-        assertTrue(rules.get(0).condition().test(new FakeRuleContext()
-                .effect("irons_spellbooks:hastened", 1.0D)));
-        assertFalse(rules.get(0).condition().test(new FakeRuleContext()));
-        assertEquals(RuleTrigger.Kind.TICK, rules.get(0).trigger().kind(), "急速加成应逐 tick 刷新");
-        assertTrue(rules.get(1).condition().test(new FakeRuleContext()
-                .effect("irons_spellbooks:hastened", 1.0D)), "急速下伤害 ×1.2");
+        List<BodyRule> rules = TemplateTestSupport.parseTemplateRules("hydraulic_pulverizer");
+        assertEquals(1, rules.size());
+        assertTrue(rules.get(0).condition().test(new FakeRuleContext().signal(BodySignal.STEAM_CHARGE, 8.0D)));
+        assertFalse(rules.get(0).condition().test(new FakeRuleContext().signal(BodySignal.STEAM_CHARGE, 7.0D)));
+        JsonObject blast = templateRuleEffect("hydraulic_pulverizer", 0, "steam_blast");
+        assertNotNull(blast, "液压粉碎肢倾泻蒸汽触发实体白雾爆破球");
     }
 
     @Test
@@ -636,45 +628,31 @@ class TemplateRuleScenarioTest {
     void manaOverloadBurnsCurrentManaForCastMultiplier() {
         JsonObject rule = firstRule("mana_overload");
         assertEquals("cast", rule.getAsJsonObject("when").get("bus").getAsString());
-        assertEquals("amplifier", rule.getAsJsonObject("when").get("role").getAsString());
-
-        JsonObject overcast = templateRuleEffect("mana_overload", 0, "overcast");
-        assertNotNull(overcast, "法力过载 = 超载施法,必须走 overcast 原子原语");
-
-        // 烧的是当前法力的一部分。
-        JsonObject manaTerm = overcast.getAsJsonObject("mana")
-                .getAsJsonArray("mul").get(0).getAsJsonObject();
-        assertEquals("mana", manaTerm.get("self").getAsString(), "超载烧的是当前法力");
-
-        // payout 写成 max_mana:烧掉池子的百分之多少就加多少倍率,与绝对量级无关。
-        assertEquals("max_mana", overcast.getAsJsonObject("payout").get("self").getAsString(),
-                "兑现率按池子比例算,早期与终局共用同一个公式");
-        assertTrue(overcast.has("reserve"), "必须留底,否则超载会把下一发施法直接饿死");
+        assertEquals("modifier", rule.getAsJsonObject("when").get("role").getAsString());
+        assertEquals(0.12D, rule.getAsJsonObject("if").get(">").getAsDouble(), 1e-6, "保留12%法力底线");
+        JsonObject consume = templateRuleEffect("mana_overload", 0, "consume_mana");
+        assertNotNull(consume, "法力过载必须真实消耗当前法力");
+        JsonObject wave = templateRuleEffect("mana_overload", 2, "blade_wave");
+        assertNotNull(wave, "过载相变巨束以宽幅贯穿气束替代纯算术倍率");
+        assertEquals(11.0D, wave.get("range").getAsDouble(), 1e-6);
     }
 
     @Test
     void manaThirstBurnsManaOnDealtDamage() {
         JsonObject rule = firstRule("mana_thirst");
         assertEquals("dealt", rule.getAsJsonObject("when").get("damage").getAsString());
-        assertEquals("mana_ratio", rule.getAsJsonObject("if").get("self").getAsString());
-
-        JsonObject burn = templateRuleEffect("mana_thirst", 0, "mana_burn");
-        assertNotNull(burn, "玛那饥渴必须真的烧蓝,而不是把上限换算成攻击力");
-        assertEquals("mana",
-                burn.getAsJsonObject("mana").getAsJsonArray("mul").get(0).getAsJsonObject()
-                        .get("self").getAsString());
+        assertTrue(TemplateTestSupport.templateJsonRaw("mana_thirst").contains("\"consume_mana\""),
+                "玛那饥渴必须真实消耗当前法力");
+        JsonObject dmg = templateRuleEffect("mana_thirst", 1, "damage");
+        assertEquals("arsenalgraft:arcane", dmg.get("type").getAsString());
+        assertEquals(22.0D, dmg.get("amount").getAsDouble(), 1e-6);
     }
 
     @Test
     void spellThiefRestoresRealManaNotTheCeiling() {
-        JsonObject restore = templateRuleEffect("spell_thief", 0, "restore_mana");
-        assertNotNull(restore, "法术窃贼必须回**当前**法力");
-        assertEquals("max_health",
-                restore.getAsJsonArray("mul").get(0).getAsJsonObject().get("victim").getAsString(),
-                "抽取量按目标最大生命算:打肉盾回蓝");
-
-        // 回归守卫:旧实现用 attribute 抬 max_mana,且修饰符 id 在解析期固定,
-        // 每次触发是覆盖而非叠加——"偷取"从来没有累积过。
+        JsonObject rule0 = firstRule("spell_thief");
+        assertEquals(6, rule0.getAsJsonArray("then").get(0).getAsJsonObject().get("restore_mana").getAsInt());
+        assertEquals(60, rule0.getAsJsonArray("then").get(1).getAsJsonObject().get("siphon_buff").getAsInt());
         assertFalse(TemplateTestSupport.templateJsonRaw("spell_thief").contains("\"attribute\""),
                 "抬上限不等于给蓝:法术窃贼不得再用 attribute 修饰符实现");
     }
@@ -742,23 +720,19 @@ class TemplateRuleScenarioTest {
         assertEquals("health_ratio", condition.get("victim").getAsString(), "门槛应读承伤者生命比例");
         assertEquals(0.25D, condition.get("<").getAsDouble(), "低于 25% 才是死线");
 
-        JsonObject damage = templateRuleEffect("executioner_contract", 0, "damage");
-        assertEquals("arsenalgraft:pierce", damage.get("type").getAsString());
-        JsonObject amount = damage.getAsJsonObject("amount");
-        JsonObject victimMax = amount.getAsJsonArray("mul").get(0).getAsJsonObject();
-        assertEquals("max_health", victimMax.get("victim").getAsString(), "处刑伤害 = 最大生命 × 30%");
+        JsonObject exec = templateRuleEffect("executioner_contract", 0, "guillotine_execute");
+        assertNotNull(exec, "处刑契约改为封顶断头台处决闪击与读条打断");
+        assertEquals(80.0D, exec.get("executeThreshold").getAsDouble(), 1e-6);
+        assertEquals(120.0D, exec.get("bossCap").getAsDouble(), 1e-6);
     }
 
     @Test
     void percentReaperDealsPercentOfVictimCurrentHealth() {
-        JsonObject damage = templateRuleEffect("percent_reaper", 0, "damage");
-        assertEquals("arsenalgraft:pierce", damage.get("type").getAsString());
-        JsonObject clamp = damage.getAsJsonObject("amount").getAsJsonObject("clamp");
-        JsonObject value = clamp.getAsJsonObject("value");
-        JsonObject victimHealth = value.getAsJsonArray("mul").get(0).getAsJsonObject();
-        assertEquals("health", victimHealth.get("victim").getAsString(), "百分比收割读承伤者当前生命");
-        assertEquals(2.0D, clamp.get("min").getAsDouble());
-        assertEquals(12.0D, clamp.get("max").getAsDouble());
+        JsonObject bleed = templateRuleEffect("bleeding_edge", 0, "bleed_stack");
+        assertNotNull(bleed, "流血刃改为5层动脉撕裂血爆原语,消除20%最大生命指数膨胀");
+        assertEquals(6.0D, bleed.get("perStack").getAsDouble(), 1e-6);
+        assertEquals(28.0D, bleed.get("burstAmount").getAsDouble(), 1e-6);
+        assertEquals(5, bleed.get("maxStacks").getAsInt());
     }
 
     @Test

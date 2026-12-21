@@ -257,7 +257,7 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:bee_nest",
-    "category": "bulk",
+    "category": "uncommon",
     "stage": 3,
     "lost_with": [],
     "origin": "vanilla/builtin_feature_or_structure",
@@ -334,7 +334,7 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:bell",
-    "category": "bulk",
+    "category": "uncommon",
     "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/ruined_portal.json",
@@ -545,8 +545,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:blue_ice",
-    "category": "bulk",
-    "stage": 1,
+    "category": "uncommon",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/village/village_snowy_house.json",
     "origins": [
@@ -677,8 +677,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:breeze_rod",
-    "category": "organic",
-    "stage": 2,
+    "category": "rare",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/entities/breeze.json",
     "origins": [
@@ -788,7 +788,7 @@
     "dimension": "minecraft:overworld",
     "resource": "minecraft:calcite",
     "category": "bulk",
-    "stage": 1,
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/worldgen/configured_feature/amethyst_geode.json",
     "origins": [
@@ -1397,7 +1397,7 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:damaged_anvil",
-    "category": "bulk",
+    "category": "uncommon",
     "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/structure/trail_ruins/buildings/group_hall_1.nbt",
@@ -1576,7 +1576,7 @@
     "dimension": "minecraft:overworld",
     "resource": "minecraft:deepslate",
     "category": "bulk",
-    "stage": 1,
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/structure/ancient_city/city/entrance/entrance_connector.nbt",
     "origins": [
@@ -2131,8 +2131,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:disc_fragment_5",
-    "category": "treasure",
-    "stage": 3,
+    "category": "rare",
+    "stage": 4,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/ancient_city.json",
     "origins": [
@@ -2153,8 +2153,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:echo_shard",
-    "category": "treasure",
-    "stage": 3,
+    "category": "rare",
+    "stage": 4,
     "lost_with": [
       "sculk_memory"
     ],
@@ -2276,7 +2276,7 @@
     "dimension": "minecraft:overworld",
     "resource": "minecraft:enchanted_golden_apple",
     "category": "treasure",
-    "stage": 3,
+    "stage": 5,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/abandoned_mineshaft.json",
     "origins": [
@@ -2556,8 +2556,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:glow_berries",
-    "category": "treasure",
-    "stage": 1,
+    "category": "organic",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/abandoned_mineshaft.json",
     "origins": [
@@ -2572,7 +2572,7 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:glow_ink_sac",
-    "category": "organic",
+    "category": "uncommon",
     "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/entities/glow_squid.json",
@@ -2612,8 +2612,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:gold_ingot",
-    "category": "common",
-    "stage": 1,
+    "category": "uncommon",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/abandoned_mineshaft.json",
     "origins": [
@@ -3079,8 +3079,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:heavy_core",
-    "category": "bulk",
-    "stage": 3,
+    "category": "singular",
+    "stage": 5,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/trial_chambers/reward_ominous_unique.json",
     "origins": [
@@ -3502,8 +3502,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:large_amethyst_bud",
-    "category": "bulk",
-    "stage": 1,
+    "category": "uncommon",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/worldgen/configured_feature/amethyst_geode.json",
     "origins": [
@@ -3817,8 +3817,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:medium_amethyst_bud",
-    "category": "bulk",
-    "stage": 1,
+    "category": "uncommon",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/worldgen/configured_feature/amethyst_geode.json",
     "origins": [
@@ -3828,8 +3828,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:melon_slice",
-    "category": "treasure",
-    "stage": 1,
+    "category": "organic",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/structure/village/savanna/houses/savanna_small_farm.nbt",
     "origins": [
@@ -4052,8 +4052,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:mycelium",
-    "category": "bulk",
-    "stage": 1,
+    "category": "uncommon",
+    "stage": 2,
     "lost_with": [],
     "origin": "terrain/overworld",
     "origins": [
@@ -4315,8 +4315,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:obsidian",
-    "category": "bulk",
-    "stage": 1,
+    "category": "rare",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/ruined_portal.json",
     "origins": [
@@ -4345,8 +4345,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:ominous_bottle",
-    "category": "organic",
-    "stage": 2,
+    "category": "rare",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/trial_chambers/reward_common.json",
     "origins": [
@@ -4412,7 +4412,7 @@
     "dimension": "minecraft:overworld",
     "resource": "minecraft:packed_ice",
     "category": "bulk",
-    "stage": 1,
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/ancient_city_ice_box.json",
     "origins": [
@@ -4483,7 +4483,7 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:piston",
-    "category": "bulk",
+    "category": "uncommon",
     "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/structure/ancient_city/city_center/city_center_1.nbt",
@@ -4693,8 +4693,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:prismarine_crystals",
-    "category": "organic",
-    "stage": 2,
+    "category": "uncommon",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/buried_treasure.json",
     "origins": [
@@ -4708,8 +4708,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:prismarine_shard",
-    "category": "organic",
-    "stage": 2,
+    "category": "uncommon",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/entities/elder_guardian.json",
     "origins": [
@@ -4781,7 +4781,7 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:rabbit_foot",
-    "category": "organic",
+    "category": "uncommon",
     "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/entities/rabbit.json",
@@ -4924,8 +4924,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:reinforced_deepslate",
-    "category": "bulk",
-    "stage": 3,
+    "category": "singular",
+    "stage": 5,
     "lost_with": [],
     "origin": "data/minecraft/structure/ancient_city/city_center/city_center_1.nbt",
     "origins": [
@@ -5068,8 +5068,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:saddle",
-    "category": "organic",
-    "stage": 2,
+    "category": "rare",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/ancient_city.json",
     "origins": [
@@ -5211,8 +5211,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:sculk",
-    "category": "bulk",
-    "stage": 3,
+    "category": "rare",
+    "stage": 4,
     "lost_with": [
       "sculk_memory"
     ],
@@ -5225,8 +5225,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:sculk_catalyst",
-    "category": "bulk",
-    "stage": 2,
+    "category": "rare",
+    "stage": 4,
     "lost_with": [
       "sculk_memory"
     ],
@@ -5243,8 +5243,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:sculk_sensor",
-    "category": "bulk",
-    "stage": 3,
+    "category": "rare",
+    "stage": 4,
     "lost_with": [
       "sculk_memory"
     ],
@@ -5262,8 +5262,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:sculk_shrieker",
-    "category": "bulk",
-    "stage": 3,
+    "category": "rare",
+    "stage": 4,
     "lost_with": [
       "sculk_memory"
     ],
@@ -5275,8 +5275,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:sculk_vein",
-    "category": "bulk",
-    "stage": 3,
+    "category": "rare",
+    "stage": 4,
     "lost_with": [
       "sculk_memory"
     ],
@@ -5451,8 +5451,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:skeleton_skull",
-    "category": "bulk",
-    "stage": 3,
+    "category": "treasure",
+    "stage": 4,
     "lost_with": [],
     "origin": "data/minecraft/structure/ancient_city/structures/barracks.nbt",
     "origins": [
@@ -5474,7 +5474,7 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:slime_ball",
-    "category": "organic",
+    "category": "uncommon",
     "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/entities/slime.json",
@@ -5490,8 +5490,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:small_amethyst_bud",
-    "category": "bulk",
-    "stage": 1,
+    "category": "uncommon",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/worldgen/configured_feature/amethyst_geode.json",
     "origins": [
@@ -5512,8 +5512,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:sniffer_egg",
-    "category": "bulk",
-    "stage": 3,
+    "category": "treasure",
+    "stage": 4,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/archaeology/ocean_ruin_warm.json",
     "origins": [
@@ -5635,8 +5635,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:spore_blossom",
-    "category": "bulk",
-    "stage": 1,
+    "category": "uncommon",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/worldgen/configured_feature/spore_blossom.json",
     "origins": [
@@ -5922,7 +5922,7 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:suspicious_gravel",
-    "category": "bulk",
+    "category": "uncommon",
     "stage": 3,
     "lost_with": [],
     "origin": "vanilla/builtin_feature_or_structure",
@@ -5933,7 +5933,7 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:suspicious_sand",
-    "category": "bulk",
+    "category": "uncommon",
     "stage": 3,
     "lost_with": [],
     "origin": "vanilla/builtin_feature_or_structure",
@@ -5957,8 +5957,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:sweet_berries",
-    "category": "treasure",
-    "stage": 1,
+    "category": "organic",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/village/village_taiga_house.json",
     "origins": [
@@ -6006,8 +6006,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:tide_armor_trim_smithing_template",
-    "category": "organic",
-    "stage": 2,
+    "category": "treasure",
+    "stage": 4,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/entities/elder_guardian.json",
     "origins": [
@@ -6020,8 +6020,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:tipped_arrow",
-    "category": "organic",
-    "stage": 2,
+    "category": "uncommon",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/trial_chambers/reward_common.json",
     "origins": [
@@ -6039,8 +6039,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:tipped_arrow",
-    "category": "organic",
-    "stage": 2,
+    "category": "uncommon",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/trial_chambers/reward_common.json",
     "origins": [
@@ -6325,7 +6325,7 @@
     "dimension": "minecraft:overworld",
     "resource": "minecraft:totem_of_undying",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/entities/evoker.json",
     "origins": [
@@ -6378,7 +6378,7 @@
     "dimension": "minecraft:overworld",
     "resource": "minecraft:trident",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/trial_chambers/reward_unique.json",
     "origins": [
@@ -6405,7 +6405,7 @@
     "dimension": "minecraft:overworld",
     "resource": "minecraft:tuff",
     "category": "bulk",
-    "stage": 1,
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/trial_chambers/corridor.json",
     "origins": [
@@ -6605,8 +6605,8 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:wet_sponge",
-    "category": "bulk",
-    "stage": 2,
+    "category": "rare",
+    "stage": 4,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/entities/elder_guardian.json",
     "origins": [
@@ -6778,8 +6778,8 @@
   {
     "dimension": "minecraft:the_end",
     "resource": "minecraft:chorus_fruit",
-    "category": "organic",
-    "stage": 2,
+    "category": "rare",
+    "stage": 4,
     "lost_with": [
       "end_stone",
       "chorus_growth"
@@ -6815,8 +6815,8 @@
   {
     "dimension": "minecraft:the_end",
     "resource": "minecraft:dragon_breath",
-    "category": "treasure",
-    "stage": 4,
+    "category": "singular",
+    "stage": 5,
     "lost_with": [],
     "origin": "java/net/minecraft/world/item/BottleItem.java",
     "origins": [
@@ -6838,8 +6838,8 @@
   {
     "dimension": "minecraft:the_end",
     "resource": "minecraft:dragon_head",
-    "category": "bulk",
-    "stage": 3,
+    "category": "treasure",
+    "stage": 5,
     "lost_with": [],
     "origin": "data/minecraft/structure/end_city/ship.nbt",
     "origins": [
@@ -6850,7 +6850,7 @@
     "dimension": "minecraft:the_end",
     "resource": "minecraft:elytra",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "java/net/minecraft/world/level/levelgen/structure/structures/EndCityPieces.java",
     "origins": [
@@ -6921,8 +6921,8 @@
   {
     "dimension": "minecraft:the_end",
     "resource": "minecraft:gold_ingot",
-    "category": "common",
-    "stage": 1,
+    "category": "uncommon",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/end_city_treasure.json",
     "origins": [
@@ -6976,8 +6976,8 @@
   {
     "dimension": "minecraft:the_end",
     "resource": "minecraft:obsidian",
-    "category": "bulk",
-    "stage": 1,
+    "category": "rare",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/structure/end_city/ship.nbt",
     "origins": [
@@ -7000,7 +7000,7 @@
     "dimension": "minecraft:the_end",
     "resource": "minecraft:shulker_shell",
     "category": "rare",
-    "stage": 3,
+    "stage": 4,
     "lost_with": [
       "shulker_life"
     ],
@@ -7153,7 +7153,7 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:bell",
-    "category": "bulk",
+    "category": "uncommon",
     "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/ruined_portal.json",
@@ -7420,7 +7420,7 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:crying_obsidian",
-    "category": "bulk",
+    "category": "uncommon",
     "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/bastion_bridge.json",
@@ -7459,7 +7459,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:enchanted_golden_apple",
     "category": "treasure",
-    "stage": 3,
+    "stage": 5,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/bastion_treasure.json",
     "origins": [
@@ -7522,7 +7522,7 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:gilded_blackstone",
-    "category": "bulk",
+    "category": "uncommon",
     "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/bastion_bridge.json",
@@ -7563,8 +7563,8 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:glow_berries",
-    "category": "treasure",
-    "stage": 1,
+    "category": "organic",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/worldgen/configured_feature/cave_vine.json",
     "origins": [
@@ -7574,8 +7574,8 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:gold_ingot",
-    "category": "common",
-    "stage": 1,
+    "category": "uncommon",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/bastion_bridge.json",
     "origins": [
@@ -7800,8 +7800,8 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:nether_star",
-    "category": "treasure",
-    "stage": 4,
+    "category": "singular",
+    "stage": 5,
     "lost_with": [],
     "origin": "java/net/minecraft/world/entity/boss/wither/WitherBoss.java",
     "origins": [
@@ -7811,8 +7811,8 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:nether_wart",
-    "category": "organic",
-    "stage": 2,
+    "category": "uncommon",
+    "stage": 3,
     "lost_with": [
       "soul_sand"
     ],
@@ -7829,7 +7829,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:netherite_scrap",
     "category": "rare",
-    "stage": 3,
+    "stage": 4,
     "lost_with": [
       "ancient_debris"
     ],
@@ -7846,7 +7846,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:netherite_upgrade_smithing_template",
     "category": "treasure",
-    "stage": 3,
+    "stage": 4,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/bastion_bridge.json",
     "origins": [
@@ -7888,8 +7888,8 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:obsidian",
-    "category": "bulk",
-    "stage": 1,
+    "category": "rare",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/bastion_other.json",
     "origins": [
@@ -7916,8 +7916,8 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:ochre_froglight",
-    "category": "bulk",
-    "stage": 2,
+    "category": "uncommon",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/entities/magma_cube.json",
     "origins": [
@@ -7930,8 +7930,8 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:pearlescent_froglight",
-    "category": "bulk",
-    "stage": 2,
+    "category": "uncommon",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/entities/magma_cube.json",
     "origins": [
@@ -7971,8 +7971,8 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:quartz",
-    "category": "common",
-    "stage": 1,
+    "category": "uncommon",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/bastion_treasure.json",
     "origins": [
@@ -8120,8 +8120,8 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:spore_blossom",
-    "category": "bulk",
-    "stage": 1,
+    "category": "uncommon",
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/worldgen/configured_feature/spore_blossom.json",
     "origins": [
@@ -8161,8 +8161,8 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:verdant_froglight",
-    "category": "bulk",
-    "stage": 2,
+    "category": "uncommon",
+    "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/entities/magma_cube.json",
     "origins": [
@@ -8233,8 +8233,8 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:wither_skeleton_skull",
-    "category": "bulk",
-    "stage": 2,
+    "category": "treasure",
+    "stage": 4,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/entities/wither_skeleton.json",
     "origins": [
@@ -8957,7 +8957,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/bow",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -8965,7 +8965,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/crossbow",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -8973,7 +8973,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/diamond_axe",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -8981,7 +8981,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/diamond_chestplate",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -8989,7 +8989,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/diamond_hoe",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -8997,7 +8997,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/diamond_leggings",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9005,7 +9005,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/fishing_rod",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9013,7 +9013,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/golden_axe",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9021,7 +9021,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/golden_boots",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9029,7 +9029,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/golden_chestplate",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9037,7 +9037,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/golden_helmet",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9045,7 +9045,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/golden_hoe",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9053,7 +9053,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/golden_leggings",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9061,7 +9061,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/golden_pickaxe",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9069,7 +9069,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/golden_shovel",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9077,7 +9077,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/golden_sword",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9085,7 +9085,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/iron_axe",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9093,7 +9093,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/iron_chestplate",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9101,7 +9101,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/iron_leggings",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9109,7 +9109,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/leather_boots",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9117,7 +9117,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/leather_chestplate",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9125,7 +9125,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/leather_helmet",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9133,7 +9133,7 @@
     "dimension": "minecraft:overworld",
     "resource": "arsenalgraft:enchanted/leather_leggings",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9141,7 +9141,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/diamond_boots",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9149,7 +9149,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/diamond_chestplate",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9157,7 +9157,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/diamond_helmet",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9165,7 +9165,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/diamond_leggings",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9173,7 +9173,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/diamond_pickaxe",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9181,7 +9181,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/diamond_shovel",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9189,7 +9189,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/diamond_sword",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9197,7 +9197,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/iron_boots",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9205,7 +9205,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/iron_chestplate",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9213,7 +9213,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/iron_helmet",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9221,7 +9221,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/iron_leggings",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9229,7 +9229,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/iron_pickaxe",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9237,7 +9237,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/iron_shovel",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9245,7 +9245,7 @@
     "dimension": "minecraft:the_end",
     "resource": "arsenalgraft:enchanted/iron_sword",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9261,7 +9261,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/crossbow",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9269,7 +9269,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/diamond_boots",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9277,7 +9277,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/diamond_chestplate",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9285,7 +9285,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/diamond_helmet",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9293,7 +9293,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/diamond_leggings",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9301,7 +9301,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/diamond_pickaxe",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9309,7 +9309,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/diamond_shovel",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9317,7 +9317,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/diamond_sword",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9325,7 +9325,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/golden_axe",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9333,7 +9333,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/golden_boots",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9341,7 +9341,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/golden_chestplate",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9349,7 +9349,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/golden_helmet",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9357,7 +9357,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/golden_hoe",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9365,7 +9365,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/golden_leggings",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9373,7 +9373,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/golden_pickaxe",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9381,7 +9381,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/golden_shovel",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9389,7 +9389,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/golden_sword",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9397,7 +9397,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/iron_boots",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9405,7 +9405,7 @@
     "dimension": "minecraft:the_nether",
     "resource": "arsenalgraft:enchanted/iron_sword",
     "category": "treasure",
-    "stage": 4,
+    "stage": 5,
     "lost_with": [],
     "origin": "vanilla/enchanted_loot"
   },
@@ -9468,7 +9468,7 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:brewing_stand",
-    "category": "bulk",
+    "category": "rare",
     "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/structure/igloo/bottom.nbt",
@@ -9488,7 +9488,7 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:comparator",
-    "category": "bulk",
+    "category": "uncommon",
     "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/structure/ancient_city/city_center/city_center_1.nbt",
@@ -9596,7 +9596,7 @@
     "dimension": "minecraft:overworld",
     "resource": "minecraft:smooth_basalt",
     "category": "bulk",
-    "stage": 1,
+    "stage": 2,
     "lost_with": [],
     "origin": "data/minecraft/structure/ancient_city/city/entrance/entrance_connector.nbt",
     "origins": [
@@ -9612,7 +9612,7 @@
   {
     "dimension": "minecraft:overworld",
     "resource": "minecraft:waxed_copper_bulb",
-    "category": "bulk",
+    "category": "uncommon",
     "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/structure/trial_chambers/chamber/addon/c1_breeze.nbt",
@@ -9711,7 +9711,7 @@
   {
     "dimension": "minecraft:the_end",
     "resource": "minecraft:brewing_stand",
-    "category": "bulk",
+    "category": "rare",
     "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/structure/end_city/ship.nbt",
@@ -9736,8 +9736,8 @@
   {
     "dimension": "minecraft:the_end",
     "resource": "minecraft:end_rod",
-    "category": "bulk",
-    "stage": 3,
+    "category": "rare",
+    "stage": 4,
     "lost_with": [],
     "origin": "data/minecraft/structure/end_city/base_roof.nbt",
     "origins": [
@@ -9760,8 +9760,8 @@
   {
     "dimension": "minecraft:the_end",
     "resource": "minecraft:ender_chest",
-    "category": "bulk",
-    "stage": 3,
+    "category": "treasure",
+    "stage": 5,
     "lost_with": [],
     "origin": "data/minecraft/structure/end_city/third_floor_2.nbt",
     "origins": [
@@ -9837,7 +9837,7 @@
   {
     "dimension": "minecraft:the_nether",
     "resource": "minecraft:glowstone",
-    "category": "bulk",
+    "category": "uncommon",
     "stage": 3,
     "lost_with": [],
     "origin": "data/minecraft/loot_table/chests/bastion_hoglin_stable.json",

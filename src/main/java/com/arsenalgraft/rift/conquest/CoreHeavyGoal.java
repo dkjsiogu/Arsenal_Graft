@@ -86,9 +86,14 @@ final class CoreHeavyGoal extends Goal {
     }
 
     private void telegraph(boolean charging) {
-        mob.setGlowingTag(charging);
-        mob.setCustomName(Component.translatable("conquest.arsenalgraft.unit." + (boss ? "boss" : "elite")
-                + (charging ? ".charging" : ""), battle.stage()));
+        mob.setGlowingTag(charging || boss);
+        if (charging) {
+            mob.setCustomName(Component.translatable("conquest.arsenalgraft.unit." + (boss ? "boss" : "elite")
+                    + ".charging", battle.stage(), mob.getType().getDescription()));
+        } else {
+            mob.setCustomName(DimensionalEcology.nativeDefenderTitle(
+                    battle.ecologyKind(), battle.stage(), mob, elite, boss));
+        }
     }
 
     private void warn(Vec3 center, double radius) {

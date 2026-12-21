@@ -25,10 +25,15 @@
     {
       "type": "attribute",
       "modifiers": {
+        "minecraft:max_health": {
+          "amount": 30.0,
+          "operation": "ADDITION"
+        },
         "minecraft:armor": {
           "amount": 6.0,
           "operation": "ADDITION"
-        }}
+        }
+      }
     }
   ],
   "tags": [
@@ -66,7 +71,7 @@
       ]
     },
     {
-      "_comment": "液压终端=**按需消耗**:减伤幅度随当前压力(压力足时最多减 30%),而消耗随**这一击的伤害量**——扛大招掉压快、挨小刀几乎不掉。与蓄力一击相反:它是'流'的,不清零、按需扣,所以要的是持续保压而非攒满。",
+      "_comment": "液压缓冲:消耗液压按当前压力减免重击伤害(最多减 30%)。",
       "when": {
         "damage": "taken"
       },
@@ -76,7 +81,7 @@
       },
       "then": [
         {
-          "multiply_event": {
+          "scale_damage": {
             "clamp": {
               "value": {
                 "sub": [
@@ -104,9 +109,9 @@
                 "value": {
                   "mul": [
                     {
-                      "event": "magnitude"
+                      "event": "damage"
                     },
-                    0.5
+                    0.4
                   ]
                 },
                 "min": 1.0,

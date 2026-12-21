@@ -65,8 +65,10 @@ public final class BodyDefenseSignalHandler {
             PlayerBodySignalRuntime.logSnapshot(player,
                     projectile ? "shield_projectile_parry" : "shield_attack_parry");
             // 格挡成功 → 战斗浮字(服务端事件)。
-            com.arsenalgraft.network.BodySignalEventPacket.send(player,
-                    com.arsenalgraft.network.BodySignalEventPacket.EventKind.PARRY, (float) absorbed);
+            if (absorbed >= 0.5D) {
+                com.arsenalgraft.network.BodySignalEventPacket.send(player,
+                        com.arsenalgraft.network.BodySignalEventPacket.EventKind.PARRY, (float) absorbed);
+            }
         }
 
     }

@@ -26,7 +26,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import java.lang.reflect.Field;
 import java.util.Collection;
 
-/** 四阶段渐进战斗生存数值面：原版初生期保持 20 血与 1.00 承伤，生命与减伤随躯干核心、装甲器官与同化阶段解锁。 */
+/** 四阶段渐进战斗生存数值面：原版初生期保持 20 血与 1.00 承伤，终局满配底座收敛至 100 HP（配合血装总血量落在 260~380 HP）。 */
 public final class CombatSurvivalScaling {
 
     public static final CombatSurvivalScaling INSTANCE = new CombatSurvivalScaling();
@@ -35,10 +35,10 @@ public final class CombatSurvivalScaling {
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "combat_base_health");
 
     public enum GrowthStage {
-        VANILLA(20.0D, 1.00D, 1.0D, 3.0D),
-        EARLY_CYBERNETIC(45.0D, 0.85D, 5.0D, 30.0D),
-        HIGH_ASSIMILATION(95.0D, 0.65D, 100.0D, 2_500.0D),
-        ENDGAME_MEGASTRUCTURE(160.0D, 0.45D, 10_000.0D, 250_000.0D);
+        VANILLA(20.0D, 1.00D, 1.0D, 1.0D),
+        EARLY_CYBERNETIC(35.0D, 0.90D, 1.0D, 1.5D),
+        HIGH_ASSIMILATION(65.0D, 0.78D, 1.0D, 2.0D),
+        ENDGAME_MEGASTRUCTURE(100.0D, 0.65D, 1.0D, 3.0D);
 
         private final double targetMaxHealth;
         private final double incomingDamageScale;
@@ -123,11 +123,11 @@ public final class CombatSurvivalScaling {
         }
         double floor = switch (stage) {
             case VANILLA -> 0.0D;
-            case EARLY_CYBERNETIC -> 10.0D;
-            case HIGH_ASSIMILATION -> 45.0D;
-            case ENDGAME_MEGASTRUCTURE -> 95.0D;
+            case EARLY_CYBERNETIC -> 6.0D;
+            case HIGH_ASSIMILATION -> 25.0D;
+            case ENDGAME_MEGASTRUCTURE -> 55.0D;
         };
-        double span = stage.healthBonus() - floor;
+        double span = Math.max(0.0D, stage.healthBonus() - floor);
         double ratio = Math.min(1.0D, Math.max(0.0D, torsoArmorProgress / Math.max(2.0D, activeCount)));
         return Math.round((floor + span * ratio) * 2.0D) / 2.0D;
     }

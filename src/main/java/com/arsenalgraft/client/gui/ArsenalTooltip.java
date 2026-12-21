@@ -38,6 +38,9 @@ public final class ArsenalTooltip {
         x = Math.min(Math.max(2, x), g.guiWidth() - w - 2);
         y = Math.min(Math.max(2, y), g.guiHeight() - h - 2);
 
+        g.pose().pushPose();
+        g.pose().translate(0.0F, 0.0F, 400.0F);
+        try {
         g.fill(x + 2, y + 3, x + w + 2, y + h + 3, 0x66000000);
         g.fill(x, y, x + w, y + h, 0xFA0B1116);
         ArsenalScreenStyle.border1px(g, x, y, w, h, ArsenalScreenStyle.LINE_SOFT);
@@ -50,6 +53,9 @@ public final class ArsenalTooltip {
             int color = i == 0 ? ArsenalScreenStyle.TEXT : colorFor(line);
             g.drawString(font, line, x + PAD, ty, color, i == 0);
             ty += LINE_H;
+        }
+        } finally {
+            g.pose().popPose();
         }
     }
 

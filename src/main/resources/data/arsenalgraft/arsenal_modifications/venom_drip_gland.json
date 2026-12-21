@@ -6,11 +6,11 @@
   "requirements": [
     {
       "item": "minecraft:bone",
-      "count": 1024
+      "count": 256
     },
     {
       "item": "minecraft:rotten_flesh",
-      "count": 1024
+      "count": 256
     },
     {
       "item": "minecraft:leather",
@@ -22,7 +22,7 @@
     },
     {
       "item": "minecraft:beef",
-      "count": 1024
+      "count": 256
     },
     {
       "item": "minecraft:copper_ingot",

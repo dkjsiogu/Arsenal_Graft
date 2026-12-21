@@ -25,7 +25,16 @@
     ]
   },
   "components": [
-    ],
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:max_health": {
+          "amount": 35.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
   "tags": [
     "defensive",
     "flesh",

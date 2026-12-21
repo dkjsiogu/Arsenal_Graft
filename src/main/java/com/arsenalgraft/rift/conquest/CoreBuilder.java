@@ -13,10 +13,14 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
 import java.util.Iterator;
@@ -83,6 +87,9 @@ public final class CoreBuilder {
         }
         List<Job> jobs = List.copyOf(JOBS.values());
         if (jobs.isEmpty()) return;
+        for (Job job : jobs) {
+            job.protectPlayersAndCenterPad(data);
+        }
         long deadline = System.nanoTime() + TIME_BUDGET_NS;
         int remaining = BLOCK_BUDGET, idle = 0;
         while (remaining > 0 && idle < jobs.size() && System.nanoTime() < deadline) {
@@ -192,6 +199,102 @@ public final class CoreBuilder {
             };
         }
 
+        /** 末地虚空与高空升阶保护：保留中枢与种核 3×3 安全垫直到新甲板覆盖，并缓降／拉回失足跌向虚空的玩家。 */
+        private void protectPlayersAndCenterPad(ConquestSavedData data) {
+            if (core.dismantling || !prepared) return;
+            CoreRecord.Status status = core.status();
+            if (status != CoreRecord.Status.REMOVING && status != CoreRecord.Status.CLEARING
+                    && status != CoreRecord.Status.BUILDING) {
+                return;
+            }
+            if (core.builtStage() > 0) {
+                ensureCenterSafetyPad(data);
+            }
+            AABB watch = core.requested().bounds().inflate(4.0D);
+            double deckMinY = core.requested().bounds().minY;
+            int voidFloor = level.getMinBuildHeight() + 8;
+            for (ServerPlayer player : level.players()) {
+                if (!player.isAlive() || player.isSpectator()) continue;
+                boolean inHorizontalBounds = player.getX() >= watch.minX && player.getX() <= watch.maxX
+                        && player.getZ() >= watch.minZ && player.getZ() <= watch.maxZ;
+                if (!inHorizontalBounds) continue;
+                if (player.getY() >= deckMinY - 36.0D && player.getY() <= watch.maxY + 4.0D) {
+                    MobEffectInstance existing = player.getEffect(MobEffects.SLOW_FALLING);
+                    if (existing == null || existing.getDuration() < 60) {
+                        player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 200, 0, true, false, true));
+                    }
+                }
+                boolean fallingIntoVoid = !player.onGround() && player.getY() < voidFloor
+                        && hasDeepDropBelow(player.blockPosition());
+                boolean fellThroughDeck = !player.onGround()
+                        && player.getY() < deckMinY - 1.5D && player.getY() >= deckMinY - 36.0D
+                        && hasDeepDropBelow(player.blockPosition());
+                if (fallingIntoVoid || fellThroughDeck) {
+                    ensureCenterSafetyPad(data);
+                    Vec3 safe = core.requested().arrival(0);
+                    player.resetFallDistance();
+                    player.setDeltaMovement(Vec3.ZERO);
+                    player.teleportTo(level, safe.x, safe.y, safe.z, player.getYRot(), player.getXRot());
+                }
+            }
+        }
+
+        private boolean hasDeepDropBelow(BlockPos feet) {
+            int floor = Math.max(level.getMinBuildHeight(), feet.getY() - 14);
+            for (int y = feet.getY(); y >= floor; y--) {
+                BlockPos check = new BlockPos(feet.getX(), y, feet.getZ());
+                if (!level.hasChunkAt(check)) return false;
+                BlockState state = level.getBlockState(check);
+                if (!state.isAir() && !state.getCollisionShape(level, check).isEmpty()) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private void ensureCenterSafetyPad(ConquestSavedData data) {
+            BlockPos hubFloor = core.requested().node(0).below();
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    BlockPos pad = hubFloor.offset(dx, 0, dz);
+                    if (pad.equals(core.seed) || !level.hasChunkAt(pad)) continue;
+                    BlockState current = level.getBlockState(pad);
+                    if (!current.isAir()) continue;
+                    BlockState wanted = target.get(pad);
+                    if (wanted == null) continue;
+                    level.setBlock(pad, wanted, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                    core.placed.put(pad.asLong(), BuiltInRegistries.BLOCK.getKey(wanted.getBlock()));
+                    data.setDirty();
+                }
+            }
+        }
+
+        private boolean isSafetyPadFloor(BlockPos pos) {
+            if (core.dismantling) return false;
+            BlockPos hubFloor = core.requested().node(0).below();
+            if (pos.getY() == hubFloor.getY()
+                    && Math.abs(pos.getX() - hubFloor.getX()) <= 1
+                    && Math.abs(pos.getZ() - hubFloor.getZ()) <= 1) {
+                return true;
+            }
+            BlockPos seedFloor = core.seed.below();
+            return pos.getY() == seedFloor.getY()
+                    && Math.abs(pos.getX() - seedFloor.getX()) <= 1
+                    && Math.abs(pos.getZ() - seedFloor.getZ()) <= 1;
+        }
+
+        private boolean onCenterSafeZone(net.minecraft.world.entity.Entity player) {
+            if (core.dismantling || core.builtStage() <= 0) return false;
+            BlockPos hub = core.requested().node(0);
+            boolean nearHub = Math.abs(player.getX() - (hub.getX() + 0.5D)) <= 3.5D
+                    && Math.abs(player.getZ() - (hub.getZ() + 0.5D)) <= 3.5D
+                    && player.getY() >= hub.getY() - 2.0D && player.getY() <= hub.getY() + 6.0D;
+            boolean nearSeed = Math.abs(player.getX() - (core.seed.getX() + 0.5D)) <= 3.5D
+                    && Math.abs(player.getZ() - (core.seed.getZ() + 0.5D)) <= 3.5D
+                    && player.getY() >= core.seed.getY() - 2.0D && player.getY() <= core.seed.getY() + 6.0D;
+            return nearHub || nearSeed;
+        }
+
         private boolean prepare() {
             if (!blueprint.isDone()) return false;
             if (parts == null) {
@@ -215,7 +318,7 @@ public final class CoreBuilder {
             var bounds = terminal.bounds();
             if (!core.destructionApproved()) { core.begin(); return false; }
             if (checked == 0) {
-                if (bounds.minY < level.getMinBuildHeight() || bounds.maxY > level.getMaxBuildHeight()) {
+                if (bounds.minY < level.getMinBuildHeight() || bounds.minY + 24 > level.getMaxBuildHeight()) {
                     block(LocalText.encode("message.arsenalgraft.conquest.build_height")); return false;
                 }
                 for (CoreRecord other : data.cores()) {
@@ -228,7 +331,7 @@ public final class CoreBuilder {
             }
             if (checked >= terminal.width() * terminal.width()) {
                 core.status = CoreRecord.Status.WARNING;
-                core.warningUntil = data.clock() + WARNING_TICKS;
+                core.warningUntil = data.clock() + (core.builtStage() > 0 ? 40 : WARNING_TICKS);
                 core.problem = "";
                 announce(LocalText.encode("message.arsenalgraft.conquest.build_warning"));
                 return true;
@@ -282,7 +385,8 @@ public final class CoreBuilder {
             }
             BlockPos pos = BlockPos.of(pendingRemoval);
             BlockState wanted = target.get(pos);
-            if (wanted != null && BuiltInRegistries.BLOCK.getKey(wanted.getBlock()).equals(core.placed.get(pendingRemoval))) {
+            if (wanted != null && (BuiltInRegistries.BLOCK.getKey(wanted.getBlock()).equals(core.placed.get(pendingRemoval))
+                    || isSafetyPadFloor(pos))) {
                 pendingRemoval = null;
                 return true;
             }
@@ -315,7 +419,9 @@ public final class CoreBuilder {
             if (sweepAt >= 0) {
                 BlockPos pos = volume.position(sweepAt);
                 if (!loaded(pos)) return false;
-                if (sweep == null) sweep = new CoreDestruction.Sweep(level, CoreDestruction.slice(new ChunkPos(pos), core.requested().bounds()));
+                if (sweep == null) sweep = new CoreDestruction.Sweep(level,
+                        CoreDestruction.slice(new ChunkPos(pos), core.requested().bounds()),
+                        this::onCenterSafeZone);
                 if (sweep.step()) { sweep = null; sweepAt = -1; refreshClients(); }
                 return true;
             }
@@ -325,9 +431,15 @@ public final class CoreBuilder {
                 return true;
             }
             BlockPos pos = volume.position(core.cleared);
+            if (pos.getY() >= level.getMaxBuildHeight()) {
+                core.cleared++;
+                if (core.cleared % volume.chunkVolume() == 0) sweepAt = core.cleared - 1;
+                return true;
+            }
             if (!loaded(pos)) return false;
             BlockState state = level.getBlockState(pos);
-            if (!state.isAir() && !pos.equals(core.seed) && !(owned(pos, state) && target.containsKey(pos))) {
+            if (!state.isAir() && !pos.equals(core.seed) && !isSafetyPadFloor(pos)
+                    && !(owned(pos, state) && target.containsKey(pos))) {
                 clearTerrain(pos);
             }
             core.cleared++;
@@ -347,10 +459,15 @@ public final class CoreBuilder {
                 return true;
             }
             BlockPos pos = pendingPlacement.getKey();
+            if (pos.getY() >= level.getMaxBuildHeight()) {
+                if (placements != null) placements.remove();
+                pendingPlacement = null;
+                return true;
+            }
             if (!loaded(pos)) return false;
             BlockState wanted = pendingPlacement.getValue();
             if (!level.getBlockState(pos).equals(wanted)) {
-                if (sweep == null) sweep = new CoreDestruction.Sweep(level, new net.minecraft.world.phys.AABB(pos));
+                if (sweep == null) sweep = new CoreDestruction.Sweep(level, new net.minecraft.world.phys.AABB(pos), this::onCenterSafeZone);
                 if (!sweep.step()) return true;
                 sweep = null;
                 BlockState current = level.getBlockState(pos);

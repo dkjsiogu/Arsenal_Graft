@@ -1,40 +1,36 @@
 {
-  "_comment": "奥术复调核:数源多样性——本 tick 有几个**不同的源**在往奥压里写。装一件狂写奥压的器官没用,要装好几件性质不同的施法件,复调才成立。它奖励的是'来源多样'而不是'数值大'。",
+  "_comment": "奥术放大器(复调浮游棱镜阵):保留3通道咒核;删去乘区,每存在1个产出奥压的器官点亮1枚浮游棱镜(上限4枚),施法时同步朝目标齐射奥术光针(每枚6点固定奥术伤害)。",
   "slotType": "INTERNAL",
-  "maxInstallCount": 2,
+  "maxInstallCount": 1,
   "chipCost": 4,
   "requirements": [
     {
       "item": "minecraft:lapis_lazuli",
-      "count": 4608
+      "count": 224
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 4608
+      "count": 224
     },
     {
       "item": "minecraft:redstone",
-      "count": 2304
+      "count": 512
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 18432
+      "count": 1536
     },
     {
       "item": "minecraft:ender_pearl",
-      "count": 1152
-    },
-    {
-      "item": "minecraft:bone",
-      "count": 4608
+      "count": 128
     },
     {
       "item": "minecraft:quartz",
-      "count": 27648
+      "count": 256
     },
     {
       "item": "minecraft:echo_shard",
-      "count": 9
+      "count": 6
     }
   ],
   "body": {
@@ -44,11 +40,6 @@
     "resources": {
       "arcane_stability": 2
     },
-    "amplifies": {
-      "arcane": 0.5,
-      "amplifier": 0.2
-    },
-    "selfClass": "arcane",
     "listens": [
       "cast_request",
       "arcane_pressure"
@@ -72,30 +63,37 @@
     {
       "when": {
         "bus": "cast",
-        "role": "amplifier"
+        "role": "modifier"
+      },
+      "if": {
+        "count": {
+          "organs_outputting": "arcane_pressure"
+        },
+        ">=": 1
       },
       "then": [
         {
-          "multiply_event": {
-            "clamp": {
-              "value": {
-                "add": [
-                  1,
-                  {
-                    "mul": [
-                      {
-                        "count": {
-                          "organs_outputting": "arcane_pressure"
-                        }
-                      },
-                      0.3
-                    ]
-                  }
-                ]
-              },
-              "min": 1,
-              "max": 3
-            }
+          "chain_arc": {
+            "type": "arsenalgraft:arcane",
+            "amount": {
+              "clamp": {
+                "value": {
+                  "mul": [
+                    {
+                      "count": {
+                        "organs_outputting": "arcane_pressure"
+                      }
+                    },
+                    6
+                  ]
+                },
+                "min": 6,
+                "max": 24
+              }
+            },
+            "jumps": 2,
+            "range": 12.0,
+            "cooldownTicks": 8
           }
         }
       ]
@@ -103,42 +101,26 @@
   ],
   "levelable": {
     "maxLevel": 5,
-    "growth": 1.5,
+    "growth": 1.32,
     "upgrades": [
       {
         "level": 2,
         "requirements": [
           {
             "item": "minecraft:lapis_lazuli",
-            "count": 4608
+            "count": 100
           },
           {
             "item": "minecraft:amethyst_shard",
-            "count": 4608
-          },
-          {
-            "item": "minecraft:redstone",
-            "count": 2304
-          },
-          {
-            "item": "minecraft:copper_ingot",
-            "count": 18432
-          },
-          {
-            "item": "minecraft:ender_pearl",
-            "count": 1152
-          },
-          {
-            "item": "minecraft:bone",
-            "count": 4608
+            "count": 100
           },
           {
             "item": "minecraft:quartz",
-            "count": 27648
+            "count": 100
           },
           {
-            "item": "minecraft:echo_shard",
-            "count": 9
+            "item": "minecraft:ender_pearl",
+            "count": 32
           }
         ]
       },
@@ -147,35 +129,19 @@
         "requirements": [
           {
             "item": "minecraft:lapis_lazuli",
-            "count": 9216
+            "count": 288
           },
           {
             "item": "minecraft:amethyst_shard",
-            "count": 9216
-          },
-          {
-            "item": "minecraft:redstone",
-            "count": 4608
-          },
-          {
-            "item": "minecraft:copper_ingot",
-            "count": 36864
-          },
-          {
-            "item": "minecraft:ender_pearl",
-            "count": 2304
-          },
-          {
-            "item": "minecraft:bone",
-            "count": 9216
+            "count": 288
           },
           {
             "item": "minecraft:quartz",
-            "count": 55296
+            "count": 288
           },
           {
-            "item": "minecraft:echo_shard",
-            "count": 18
+            "item": "minecraft:ender_pearl",
+            "count": 128
           }
         ]
       },
@@ -184,35 +150,19 @@
         "requirements": [
           {
             "item": "minecraft:lapis_lazuli",
-            "count": 18432
+            "count": 672
           },
           {
             "item": "minecraft:amethyst_shard",
-            "count": 18432
-          },
-          {
-            "item": "minecraft:redstone",
-            "count": 9216
-          },
-          {
-            "item": "minecraft:copper_ingot",
-            "count": 73728
-          },
-          {
-            "item": "minecraft:ender_pearl",
-            "count": 4608
-          },
-          {
-            "item": "minecraft:bone",
-            "count": 18432
+            "count": 672
           },
           {
             "item": "minecraft:quartz",
-            "count": 110592
+            "count": 672
           },
           {
             "item": "minecraft:echo_shard",
-            "count": 36
+            "count": 16
           }
         ]
       },
@@ -221,35 +171,19 @@
         "requirements": [
           {
             "item": "minecraft:lapis_lazuli",
-            "count": 36864
+            "count": 800
           },
           {
             "item": "minecraft:amethyst_shard",
-            "count": 36864
-          },
-          {
-            "item": "minecraft:redstone",
-            "count": 18432
-          },
-          {
-            "item": "minecraft:copper_ingot",
-            "count": 147456
-          },
-          {
-            "item": "minecraft:ender_pearl",
-            "count": 9216
-          },
-          {
-            "item": "minecraft:bone",
-            "count": 36864
+            "count": 800
           },
           {
             "item": "minecraft:quartz",
-            "count": 221184
+            "count": 800
           },
           {
-            "item": "minecraft:echo_shard",
-            "count": 72
+            "item": "minecraft:shulker_shell",
+            "count": 64
           }
         ]
       }

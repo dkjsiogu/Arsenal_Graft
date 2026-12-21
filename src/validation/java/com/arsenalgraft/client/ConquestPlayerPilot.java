@@ -71,8 +71,11 @@ final class ConquestPlayerPilot {
                     if (!mc.player.onGround()) return 0;
                     var path = ConquestSurvivalPilot.path(mc.level, mc.player.blockPosition(), layout.node(closest), false);
                     if (path == null) {
-                        // 单位挡路或刚被击退时会暂时无路；连续数秒都找不到才算断路。
-                        if (++pathFailures > PATH_RETRIES) throw new IllegalStateException("无法回到核心通行节点：" + mc.player.position() + " → " + layout.node(closest));
+                        if (++pathFailures > 15 && ticks - travelAt > 60) {
+                            send(ConquestActionPacket.Action.TRAVEL, front);
+                            travelAt = ticks;
+                        }
+                        if (pathFailures > PATH_RETRIES) throw new IllegalStateException("无法回到核心通行节点：" + mc.player.position() + " → " + layout.node(closest));
                         return 0;
                     }
                     pathFailures = 0;
@@ -83,6 +86,13 @@ final class ConquestPlayerPilot {
             return 0;
         }
         LivingEntity target = nearestUnit(mc, arrival, 24 * 24);
+        if (prelude == 0 && ticks - lastAttack > 70 && ticks - travelAt > 70
+                && (mc.player.horizontalCollision || (target != null && !mc.player.hasLineOfSight(target)))) {
+            release(mc);
+            send(ConquestActionPacket.Action.TRAVEL, front);
+            travelAt = ticks;
+            return 0;
+        }
         Vec3 stance = stance(mc, arrival, target);
         Vec3 offset = mc.player.position().subtract(arrival);
         if (Math.max(Math.abs(offset.x), Math.abs(offset.z)) > 3.4 || target == null) {
@@ -105,15 +115,34 @@ final class ConquestPlayerPilot {
         return 0;
     }
 
+    static boolean isConquestHostile(LivingEntity living) {
+        if (living == null || !living.isAlive() || !living.hasCustomName()) return false;
+        if (living instanceof net.minecraft.world.entity.player.Player
+                || living instanceof com.arsenalgraft.entity.BodyHostEntity
+                || living instanceof net.minecraft.world.entity.decoration.ArmorStand) return false;
+        String name = living.getCustomName().getString();
+        return name.startsWith("◆") || name.startsWith("★") || name.startsWith("[")
+                || name.startsWith("维度") || name.startsWith("反抗")
+                || name.startsWith("Dimension ") || name.startsWith("Resistance ");
+    }
+
+    static boolean isConquestBlocker(LivingEntity living) {
+        return isConquestHostile(living) && living.getCustomName().getString().startsWith("◆");
+    }
+
     private static LivingEntity nearestUnit(Minecraft mc, Vec3 around, double radiusSqr) {
         LivingEntity nearest = null;
+        boolean nearestIsBlocker = false;
         for (var entity : mc.level.entitiesForRendering()) {
-            if (!(entity instanceof LivingEntity living) || !living.isAlive() || !living.hasCustomName()) continue;
-            String name = living.getCustomName().getString();
-            if (!name.startsWith("维度反抗") && !name.startsWith("反抗精英") && !name.startsWith("维度首领")
-                    && !name.startsWith("Dimension ") && !name.startsWith("Resistance ")) continue;
+            if (!(entity instanceof LivingEntity living) || !isConquestHostile(living)) continue;
             if (around != null && living.position().distanceToSqr(around) > radiusSqr) continue;
-            if (nearest == null || mc.player.distanceToSqr(entity) < mc.player.distanceToSqr(nearest)) nearest = living;
+            boolean blocker = isConquestBlocker(living);
+            if (nearest == null
+                    || (blocker && !nearestIsBlocker)
+                    || (blocker == nearestIsBlocker && mc.player.distanceToSqr(entity) < mc.player.distanceToSqr(nearest))) {
+                nearest = living;
+                nearestIsBlocker = blocker;
+            }
         }
         return nearest;
     }

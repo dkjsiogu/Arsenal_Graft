@@ -1,9 +1,11 @@
 package com.arsenalgraft.rift.conquest;
 
 import com.arsenalgraft.ArsenalGraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -19,17 +21,42 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 /** 挑战实体与维度产权使用实际服务端生死事件。 */
 @EventBusSubscriber(modid = ArsenalGraft.MODID)
 public final class ConquestEvents {
+    private static final double MAX_ENDER_TELEPORT_NODE_DIST_SQR = 12.0D * 12.0D;
+
     private ConquestEvents() {}
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void nativeTeleport(EntityTeleportEvent.EnderEntity event) {
-        if (!event.getEntity().getTags().contains(ConquestBattle.ENTITY_TAG)) return;
-        ConquestBattle battle = ConquestRuntime.battleForUnit(event.getEntity().getUUID());
-        if (battle == null && event.getEntity().getPersistentData().hasUUID("ConquestBattle")) {
-            battle = ConquestRuntime.battleById(event.getEntity().getPersistentData().getUUID("ConquestBattle"));
+        Entity entity = event.getEntity();
+        if (!entity.getTags().contains(ConquestBattle.ENTITY_TAG)) return;
+        ConquestBattle battle = ConquestRuntime.battleForUnit(entity.getUUID());
+        if (battle == null && entity.getPersistentData().hasUUID("ConquestBattle")) {
+            battle = ConquestRuntime.battleById(entity.getPersistentData().getUUID("ConquestBattle"));
         }
-        if (battle != null && battle.core().layout().challengeBounds().contains(event.getTarget())) return;
-        event.setCanceled(true);
+        if (battle == null || battle.level().isRaining() || entity.isInWaterOrRain()) {
+            event.setCanceled(true);
+            return;
+        }
+        Vec3 target = event.getTarget();
+        CoreLayout layout = battle.core().layout();
+        if (!layout.bounds().contains(target) || !withinCombatNodeRadius(layout, battle.fronts(), target)) {
+            event.setCanceled(true);
+        }
+    }
+
+    private static boolean withinCombatNodeRadius(CoreLayout layout, int[] fronts, Vec3 target) {
+        if (nearNode(layout.node(0), target)) return true;
+        for (int front : fronts) {
+            if (nearNode(layout.node(front), target)) return true;
+        }
+        return false;
+    }
+
+    private static boolean nearNode(BlockPos node, Vec3 target) {
+        double dx = target.x - (node.getX() + 0.5D);
+        double dz = target.z - (node.getZ() + 0.5D);
+        double dy = target.y - node.getY();
+        return dx * dx + dz * dz <= MAX_ENDER_TELEPORT_NODE_DIST_SQR && dy >= -1.0D && dy <= 6.0D;
     }
 
     /** 最先执行：之后的格挡与规则作用在阶段预算上；按原始伤害比例换算，与全局承伤系数谁先执行都得到同一结果。 */

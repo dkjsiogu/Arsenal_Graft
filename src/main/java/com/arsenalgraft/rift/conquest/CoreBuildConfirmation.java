@@ -14,6 +14,7 @@ public final class CoreBuildConfirmation {
     public static final int HOLD_TICKS = 60;
     private static final int MAX_GAP = 15;
     private static final Map<UUID, Hold> HOLDS = new HashMap<>();
+    private static final Map<UUID, Long> TOO_FAR_WARNED = new HashMap<>();
 
     private CoreBuildConfirmation() {}
 
@@ -24,8 +25,19 @@ public final class CoreBuildConfirmation {
             return;
         }
         CoreRecord core = ConquestRuntime.core(player);
-        if (!eligible(player, core) || !core.id().equals(coreId)) { cancel(player.getUUID()); return; }
         long now = ConquestSavedData.get(player.server).clock();
+        if (core != null && core.owner().equals(player.getUUID()) && core.id().equals(coreId)
+                && (!core.dimension().equals(player.level().dimension().location())
+                    || !core.requested().bounds().inflate(32).contains(player.position()))) {
+            long lastWarn = TOO_FAR_WARNED.getOrDefault(player.getUUID(), Long.MIN_VALUE);
+            if (now - lastWarn >= 20) {
+                TOO_FAR_WARNED.put(player.getUUID(), now);
+                player.displayClientMessage(Component.translatable("message.arsenalgraft.conquest.too_far_to_confirm"), true);
+            }
+            cancel(player.getUUID());
+            return;
+        }
+        if (!eligible(player, core) || !core.id().equals(coreId)) { cancel(player.getUUID()); return; }
         Hold old = HOLDS.get(player.getUUID());
         if (old == null || !old.matches(core, press) || !old.continuous(now)) {
             HOLDS.put(player.getUUID(), new Hold(core.id(), core.requested(), core.seed(), press, now));
@@ -62,7 +74,7 @@ public final class CoreBuildConfirmation {
     }
 
     public static void cancel(UUID player) { HOLDS.remove(player); }
-    public static void reset() { HOLDS.clear(); }
+    public static void reset() { HOLDS.clear(); TOO_FAR_WARNED.clear(); }
 
     private static boolean eligible(ServerPlayer player, CoreRecord core) {
         return core != null && core.owner().equals(player.getUUID()) && player.isAlive() && !player.isSpectator()

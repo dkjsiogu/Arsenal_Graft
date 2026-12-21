@@ -1,53 +1,37 @@
 {
-  "_comment": "法术窃贼:打人回蓝。每次造成伤害按目标最大生命的 0.2% 恢复**当前**法力——目标越厚,抽得越多。这是法师在战斗中唯一能主动加速装填的路径,让超载/护盾的持续开销有得补,持久战流派因此成立。旧版用 attribute 抬 max_mana(上限)且 durationTicks=100:一是抬上限不等于给蓝,二是同一条规则的修饰符 id 在解析期就固定了,每次触发是覆盖而不是叠加,所谓'偷取'从来没有累积过。",
+  "_comment": "法术窃贼:每次有效命中固定窃取6点法力(对生命≥120的精英或首领窃取15点),并夺取目标身上的增益药水效果持续3秒。",
   "slotType": "HAND",
   "maxInstallCount": 1,
-  "chipCost": 4,
+  "chipCost": 3,
   "requirements": [
     {
       "item": "minecraft:lapis_lazuli",
-      "count": 32768
+      "count": 224
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 32768
+      "count": 224
     },
     {
       "item": "minecraft:redstone",
-      "count": 16384
-    },
-    {
-      "item": "minecraft:copper_ingot",
-      "count": 131072
-    },
-    {
-      "item": "minecraft:ender_pearl",
-      "count": 8192
-    },
-    {
-      "item": "minecraft:bone",
-      "count": 32768
-    },
-    {
-      "item": "minecraft:quartz",
-      "count": 196608
-    },
-    {
-      "item": "minecraft:echo_shard",
-      "count": 64
-    },
-    {
-      "item": "minecraft:diamond",
       "count": 512
     },
     {
-      "item": "minecraft:ghast_tear",
-      "count": 1024
+      "item": "minecraft:copper_ingot",
+      "count": 1536
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 96
+    },
+    {
+      "item": "minecraft:quartz",
+      "count": 256
     }
   ],
   "body": {
     "route": "magic",
-    "stage": "endgame",
+    "stage": "late",
     "role": "reservoir",
     "resources": {
       "arcane_stability": 1,
@@ -61,6 +45,7 @@
       "arcane_pressure"
     ]
   },
+  "components": [],
   "tags": [
     "arcane",
     "sustain"
@@ -72,18 +57,32 @@
       },
       "if": {
         "victim": "max_health",
-        ">": 0
+        ">": 0,
+        "<": 120
       },
       "then": [
         {
-          "restore_mana": {
-            "mul": [
-              {
-                "victim": "max_health"
-              },
-              0.002
-            ]
-          }
+          "restore_mana": 6
+        },
+        {
+          "siphon_buff": 60
+        }
+      ]
+    },
+    {
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "victim": "max_health",
+        ">=": 120
+      },
+      "then": [
+        {
+          "restore_mana": 15
+        },
+        {
+          "siphon_buff": 60
         }
       ]
     }

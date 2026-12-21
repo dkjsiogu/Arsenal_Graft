@@ -1,47 +1,40 @@
 {
+  "_comment": "超限回响(天顶回响法环):无需乘区通胀;当 spell_signature 叠满4层且奥压活跃时,每1.2秒在头顶展开巨型法环,降下半径7格的广域二段余震冲击并刷新施法通道。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
-  "chipCost": 6,
+  "chipCost": 5,
   "requirements": [
     {
       "item": "minecraft:lapis_lazuli",
-      "count": 49152
+      "count": 480
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 49152
+      "count": 480
     },
     {
       "item": "minecraft:redstone",
-      "count": 24576
+      "count": 1024
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 196608
+      "count": 3072
     },
     {
       "item": "minecraft:ender_pearl",
-      "count": 12288
-    },
-    {
-      "item": "minecraft:bone",
-      "count": 49152
+      "count": 256
     },
     {
       "item": "minecraft:quartz",
-      "count": 294912
-    },
-    {
-      "item": "minecraft:echo_shard",
-      "count": 96
+      "count": 512
     },
     {
       "item": "minecraft:diamond",
-      "count": 768
+      "count": 48
     },
     {
-      "item": "minecraft:ghast_tear",
-      "count": 1536
+      "item": "minecraft:echo_shard",
+      "count": 12
     }
   ],
   "body": {
@@ -66,9 +59,8 @@
   ],
   "rules": [
     {
-      "_comment": "超限判定:有真实通道、印记 >=4 且达到通道两倍(⟺ 乘区把施法强度通胀到通道容量之外)、奥压还在烧。命中后印记指数步进、通道临时翻倍、烧奥压——停手即压力耗尽,超限自然回落。",
       "when": {
-        "tick": "sense"
+        "tick": "act"
       },
       "if": {
         "all": [
@@ -81,40 +73,25 @@
             ">=": 4
           },
           {
-            "signal": "spell_signature",
-            ">=": {
-              "mul": [
-                {
-                  "signal": "spell_channel_ready"
-                },
-                2
-              ]
-            }
-          },
-          {
             "signal": "arcane_pressure",
             ">=": 1
+          },
+          {
+            "every_ticks": 24
           }
         ]
       },
       "then": [
         {
-          "emit_signal": {
+          "consume_signal": {
             "signal": "spell_signature",
-            "amount": {
-              "clamp": {
-                "value": {
-                  "mul": [
-                    {
-                      "signal": "spell_signature"
-                    },
-                    1.35
-                  ]
-                },
-                "max": 2048
-              }
-            },
-            "source": "overlimit_echo"
+            "amount": 4
+          }
+        },
+        {
+          "consume_signal": {
+            "signal": "arcane_pressure",
+            "amount": 2
           }
         },
         {
@@ -123,23 +100,28 @@
             "amount": {
               "clamp": {
                 "value": {
-                  "mul": [
+                  "add": [
                     {
                       "signal": "spell_channel_ready"
                     },
-                    2
+                    1
                   ]
                 },
-                "max": 32
+                "min": 1,
+                "max": 6
               }
             },
             "source": "overlimit_echo"
           }
         },
         {
-          "consume_signal": {
-            "signal": "arcane_pressure",
-            "amount": 0.75
+          "pulse_ring": {
+            "style": "arcane",
+            "radius": 7.0,
+            "amount": 26,
+            "knockback": 0.8,
+            "levitateTicks": 10,
+            "cooldownTicks": 20
           }
         }
       ]

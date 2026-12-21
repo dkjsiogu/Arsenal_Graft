@@ -1,16 +1,16 @@
 {
-  "_comment": "苦行脊:受击 → 存怨 → 反击。DEFEND 总线把入站伤害全额写入 grudge(读 magnitude 而非扣掉招架后的净伤——盾臂招架不减存怨量,招架蓄怨成立);下一次真实落地的身体攻击把怨恨全额花成加成(放大器乘区放大花出去的怨恨)并清空。grudge 是 DECAYING_STATE,每 tick 自然消散——记仇,但怨气留不久,趁热打铁。装它 = 选择挨打流:结构负载是'硬扛'的代价,战斗中的受击-反击是自然循环,玩家不需要故意挨打。",
+  "_comment": "苦行脊:受击把入站伤害写入 grudge;下一次真实落地的身体攻击把怨恨兑现为附加伤害(封顶60)并清空。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "chipCost": 3,
   "requirements": [
     {
       "item": "minecraft:bone",
-      "count": 1024
+      "count": 256
     },
     {
       "item": "minecraft:rotten_flesh",
-      "count": 1024
+      "count": 256
     },
     {
       "item": "minecraft:leather",
@@ -22,7 +22,7 @@
     },
     {
       "item": "minecraft:beef",
-      "count": 1024
+      "count": 256
     },
     {
       "item": "minecraft:copper_ingot",
@@ -75,7 +75,7 @@
       ]
     },
     {
-      "_comment": "有怨 → 反击:至少命中一下的真实身体攻击,把怨恨全额加成(放大器乘区放大),然后清空。",
+      "_comment": "有怨 → 反击:把累积怨恨兑现为固定上限附加伤害(1~60)并清空。",
       "when": {
         "bus": "attack",
         "role": "modifier"
@@ -95,14 +95,13 @@
       "then": [
         {
           "add_bonus": {
-            "mul": [
-              {
+            "clamp": {
+              "value": {
                 "signal": "grudge"
               },
-              {
-                "amp_multiplier": {}
-              }
-            ]
+              "min": 1,
+              "max": 60
+            }
           }
         },
         {

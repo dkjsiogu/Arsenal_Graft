@@ -132,14 +132,14 @@ class ConquestLedgerTest {
     @Test
     void ordinaryBattleHitKeepsGlobalDamageScaleAndGuideStatesTheHealthFloor() throws java.io.IOException {
         var s1 = ConquestCombat.budget(1);
-        assertEquals(14F, s1.incomingHit(false, 1), 0.001F);
-        assertEquals(56F, s1.incomingHit(true, 1), 0.001F);
-        assertEquals(4F, s1.incomingHit(true, 2) / s1.incomingHit(false, 2), 0.001F);
-        assertEquals(333, s1.healthFloor());
-        assertTrue(380 >= s1.healthFloor(), "S1 标准构筑（380 血）在三个维度都应过生命门槛");
+        assertEquals(6F, s1.incomingHit(false, 1), 0.001F);
+        assertEquals(18F, s1.incomingHit(true, 1), 0.001F);
+        assertEquals(3F, s1.incomingHit(true, 2) / s1.incomingHit(false, 2), 0.001F);
+        assertEquals(59, s1.healthFloor());
+        assertTrue(85 >= s1.healthFloor(), "压平后 S1 标准构筑（85 血）在三个维度都应过生命门槛");
         float vanilla = 3F, scale = (float) com.arsenalgraft.combat.CombatTuning.DAMAGE_TAKEN_SCALE;
-        assertEquals(14F * scale, s1.budgetedAmount(vanilla * scale, vanilla, 1), 0.001F, "全局系数先执行");
-        assertEquals(14F * scale, s1.budgetedAmount(vanilla, vanilla, 1) * scale, 0.001F, "全局系数后执行");
+        assertEquals(6F * scale, s1.budgetedAmount(vanilla * scale, vanilla, 1), 0.001F, "全局系数先执行");
+        assertEquals(6F * scale, s1.budgetedAmount(vanilla, vanilla, 1) * scale, 0.001F, "全局系数后执行");
         String events = java.nio.file.Files.readString(projectFile(
                 "src/main/java/com/arsenalgraft/rift/conquest/ConquestEvents.java"));
         assertTrue(events.contains("budgetedAmount(event.getAmount(), event.getContainer().getOriginalDamage()")
@@ -163,18 +163,15 @@ class ConquestLedgerTest {
         double kineticOverdrive = 1.15, swingsPerSecond = 1.6 * 1.1, arm = 1.25;
         long oneArm = Math.round(ConquestCombat.meleeOutput(6 * kineticOverdrive * arm, swingsPerSecond, 1));
         long twoArm = Math.round(ConquestCombat.meleeOutput(6 * kineticOverdrive * arm * arm, swingsPerSecond, 2));
-        long twoArmDiamond = Math.round(ConquestCombat.meleeOutput(8 * kineticOverdrive * arm * arm, swingsPerSecond, 2));
         assertEquals(30, oneArm);
         assertEquals(57, twoArm);
-        assertTrue(oneArm < s1.outputFloor(1), "单手臂构筑必须收到输出警告");
-        assertTrue(twoArm >= s1.outputFloor(1), "双手臂标准构筑不该收到输出警告");
-        assertTrue(twoArm >= s1.outputFloor(1.5), "下界敌人血量 ×1.5，双手臂铁剑仍够");
-        assertTrue(twoArm < s1.outputFloor(2) && twoArmDiamond >= s1.outputFloor(2), "末地要换钻石剑");
-        assertTrue(twoArm < ConquestCombat.budget(2).outputFloor(1), "S1 构筑直接打 S2 也要提示输出不够");
+        assertEquals(0, s1.outputFloor(1), "去RPG化后取消硬性秒伤封锁门,允许物理机制越级挑战");
+        assertTrue(oneArm >= 25 && twoArm >= 55 && s1.bossHealth() == 360.0D,
+                "压平后单/双机械臂输出可在 12~15 秒内击杀 360 血 S1 首领");
         String runtime = java.nio.file.Files.readString(projectFile(
                 "src/main/java/com/arsenalgraft/rift/conquest/ConquestRuntime.java"));
         assertTrue(runtime.contains("outputCheck(member, ConquestCombat.budget(stage)") && runtime.contains("outputCheck(player, ConquestCombat.budget(nextStage)"),
-                "开战聊天与终端镇守页都要读同一个输出门槛");
+                "开战聊天与终端镇守页都要读同一个输出预算接口");
         for (String language : List.of("zh_cn", "en_us")) {
             var lang = com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(projectFile(
                     "src/main/resources/assets/arsenalgraft/lang/" + language + ".json"))).getAsJsonObject();
@@ -183,27 +180,18 @@ class ConquestLedgerTest {
                     "message.arsenalgraft.conquest.output_floor_measured_warning", "message.arsenalgraft.conquest.output_unmeasured")) {
                 assertTrue(lang.has(key), language + " 缺输出门槛文案 " + key);
             }
-            assertTrue(lang.get("objective.arsenalgraft.5.body").getAsString().contains(String.valueOf(s1.outputFloor(1))),
-                    language + " 的目标 5 没写输出门槛 " + s1.outputFloor(1));
+            assertTrue(lang.get("objective.arsenalgraft.5.body").getAsString().contains("25"),
+                    language + " 的目标 5 应包含 S1 参考输出 25");
         }
     }
 
     @Test
     void laterStagesCompareTheMeasuredPeakOfTheCurrentBuildWithTierFloors() {
+        double[] expectedBossHp = {360, 960, 2400, 5200, 10500, 18000};
         for (int stage = 1; stage <= 6; stage++) {
-            assertEquals(stage >= 3, ConquestCombat.budget(stage).measuredOutput(), "S3 起输出主要来自规则，近战估算看不到，改用实测");
-        }
-        int[] peaks = {45, 159, 98195, 228376, 932285};
-        int[][] lostWonByStage = {{2, 3}, {2, 3}, {4, 5}, {4, 5}};
-        for (int stage = 3; stage <= 6; stage++) {
-            int floor = ConquestCombat.budget(stage).outputFloor(1);
-            int lost = lostWonByStage[stage - 3][0], won = lostWonByStage[stage - 3][1];
-            assertEquals(floor, ConquestCombat.budget(stage).outputFloor(2), "实测档按构筑分档，不随维度放大");
-            assertTrue(peaks[lost - 1] < floor, "S" + lost + " 构筑打不下 S" + stage + "，要提示：峰值 " + peaks[lost - 1] + "，门槛 " + floor);
-            assertTrue(peaks[won - 1] >= floor, "S" + won + " 构筑能守住 S" + stage + "，不该提示");
-        }
-        for (int routePeak : new int[]{509564, 604882}) {
-            assertTrue(routePeak >= ConquestCombat.budget(6).outputFloor(1), "血肉、混合路线的 S5 构筑打 S6 不该提示：峰值 " + routePeak);
+            var b = ConquestCombat.budget(stage);
+            assertEquals(0, b.outputFloor(1), "全阶段零硬性秒伤门槛锁");
+            assertEquals(expectedBossHp[stage - 1], b.bossHealth(), 0.001, "压平后 S" + stage + " 首领基础血量");
         }
         var meter = new ConquestOutputMeter.Meter("build");
         for (int tick = 0; tick < 100; tick += 20) meter.add(tick, 1000);
@@ -231,6 +219,47 @@ class ConquestLedgerTest {
         assertEquals(near, ConquestBattle.tether(near, node), "节点附近低处的悬浮单位不动");
         assertTrue(ConquestBattle.strayed(new net.minecraft.world.phys.Vec3(bounds.minX - 60, node.getY() + 60, node.getZ()), node, bounds),
                 "飞出镇守区域的恶魂近战够不着，也要召回");
+
+        // 维度同化抽吸 vs 世界免疫排异数学不变量回归
+        assertEquals(0, ConquestBattle.computeExtractionStep(3, 1, new int[]{0, 0}, new boolean[]{true, true}),
+                "场上存在存活的【维度排异晶核】时必须硬锁抽吸进度为 0");
+        int jammedStep = ConquestBattle.computeExtractionStep(3, 0, new int[]{3, 3}, new boolean[]{false, false});
+        int nominalStep = ConquestBattle.computeExtractionStep(3, 0, new int[]{0, 0}, new boolean[]{false, false});
+        int overclockStep = ConquestBattle.computeExtractionStep(3, 0, new int[]{0, 0}, new boolean[]{true, true});
+        assertTrue(jammedStep < nominalStep && nominalStep < overclockStep,
+                "抗体占领堵塞应显著压低抽吸速率，玩家与副体傀儡驻防节点应触发稳相增压: "
+                        + jammedStep + " < " + nominalStep + " < " + overclockStep);
+        assertEquals(1, ConquestBattle.desiredFrontCount(1, 10_000, 1), "S1 前段单裂隙引导空间走位");
+        assertEquals(2, ConquestBattle.desiredFrontCount(2, 50_000, 1), "S2 中段撕开双裂隙");
+        assertEquals(3, ConquestBattle.desiredFrontCount(4, 90_000, 1), "S4 临界排异三路合围");
+        assertEquals(4, ConquestBattle.desiredFrontCount(6, 90_000, 1), "S6 临界全维排异四方裂隙齐开");
+
+        // 三维度本土生态梯队与【世界献祭】永久残缺联动回归
+        com.arsenalgraft.support.McBootstrap.ensureBootstrap();
+        var owS2 = DimensionalEcology.stageRoster(DimensionalEcology.Kind.OVERWORLD, 2, Set.of(), false, List.of());
+        assertTrue(owS2.contains(net.minecraft.world.entity.EntityType.WOLF)
+                && owS2.contains(net.minecraft.world.entity.EntityType.COW)
+                && owS2.contains(net.minecraft.world.entity.EntityType.IRON_GOLEM),
+                "主世界 S2 夺取生息必须调动苍狼、牛群与铁傀儡等本土生灵护世");
+        var owNoBovine = DimensionalEcology.stageRoster(DimensionalEcology.Kind.OVERWORLD, 2, Set.of("bovine_life"), false, List.of());
+        assertFalse(owNoBovine.contains(net.minecraft.world.entity.EntityType.COW)
+                || owNoBovine.contains(net.minecraft.world.entity.EntityType.MOOSHROOM),
+                "献祭主世界牛科生灵后，牛群永久从主世界抵抗序列消失");
+        assertEquals(net.minecraft.world.entity.EntityType.WARDEN,
+                DimensionalEcology.chooseSovereignType(DimensionalEcology.Kind.OVERWORLD, 6, Set.of(), false, List.of()),
+                "主世界 S6 终局由深暗监守者作为世界脊梁出战");
+        assertEquals(net.minecraft.world.entity.EntityType.IRON_GOLEM,
+                DimensionalEcology.chooseSovereignType(DimensionalEcology.Kind.OVERWORLD, 6, Set.of("sculk_memory"), false, List.of()),
+                "献祭幽匿记忆后，主世界痛失监守者与幽匿尖啸瘤");
+        assertEquals(DimensionalEcology.BlockerFlavor.GEODE_CLUSTER,
+                DimensionalEcology.blockerFlavor(DimensionalEcology.Kind.OVERWORLD, 6, Set.of("sculk_memory")));
+
+        var netherNoBlaze = DimensionalEcology.stageRoster(DimensionalEcology.Kind.NETHER, 4, Set.of("blaze_life"), false, List.of());
+        assertFalse(netherNoBlaze.contains(net.minecraft.world.entity.EntityType.BLAZE), "献祭烈焰人后下界不再派出烈焰人");
+        var endS4 = DimensionalEcology.stageRoster(DimensionalEcology.Kind.END, 4, Set.of(), false, List.of());
+        assertTrue(endS4.contains(net.minecraft.world.entity.EntityType.SHULKER), "末地 S4 派出真实潜影贝矩阵");
+        var endNoShulker = DimensionalEcology.stageRoster(DimensionalEcology.Kind.END, 4, Set.of("shulker_life"), false, List.of());
+        assertFalse(endNoShulker.contains(net.minecraft.world.entity.EntityType.SHULKER), "献祭潜影贝后末地不再出现潜影贝");
     }
 
     @Test
@@ -539,15 +568,25 @@ class ConquestLedgerTest {
         ConquestSavedData data = new ConquestSavedData();
         for (int stage = 1; stage <= 6; stage++) data.victory(OVERWORLD, stage, List.of(A));
         ResourceLocation diamond = ResourceLocation.withDefaultNamespace("diamond");
+        assertEquals(0, data.account(A).count(diamond), "未完成实物母本定标前，稀有矿脉即使通关 S6 也不凭空扫荡");
+        for (int i = 0; i < 600; i++) data.tick(Set.of(A));
+        data.settleAll();
+        assertEquals(0, data.account(A).count(diamond), "未定标时段不累计稀有矿脉产出");
+
+        assertTrue(data.seedSample(OVERWORLD, diamond), "首次投喂实物母本应成功定标");
+        assertFalse(data.seedSample(OVERWORLD, diamond), "重复定标幂等");
+        data = ConquestSavedData.load(data.save(new CompoundTag(), null), null);
+        assertTrue(data.dimension(OVERWORLD).isSeeded(diamond), "母本定标状态随存档持久化往返");
+
         long start = data.account(A).count(diamond);
         for (int i = 0; i < 600; i++) data.tick(Set.of(A));
         assertTrue(data.recordLoss(OVERWORLD, "diamond_vein", new CompoundTag()));
-        assertEquals(start + 4096, data.account(A).count(diamond));
+        assertEquals(start + 64, data.account(A).count(diamond), "每阶×2压平后 S6 半分钟定标钻石产出为 64");
         long iron = data.account(A).count(IRON);
         for (int i = 0; i < 1200; i++) data.tick(Set.of(A));
         data.settleAll();
-        assertEquals(start + 4096, data.account(A).count(diamond));
-        assertEquals(iron + 1_048_576, data.account(A).count(IRON));
+        assertEquals(start + 64, data.account(A).count(diamond));
+        assertEquals(iron + 1024, data.account(A).count(IRON), "每阶×2压平后 S6 每分钟基础铁锭产出为 1024");
         assertFalse(data.recordLoss(OVERWORLD, "diamond_vein", new CompoundTag()));
     }
 
@@ -562,7 +601,7 @@ class ConquestLedgerTest {
         data.recordLoss(OVERWORLD, "bovine_life", new CompoundTag());
         for (int i = 0; i < 1200; i++) data.tick(Set.of(A));
         data.settleAll();
-        assertEquals(before + 131_072, data.account(A).count(leather));
+        assertEquals(before + 512, data.account(A).count(leather));
     }
 
     @Test
@@ -627,7 +666,7 @@ class ConquestLedgerTest {
         for (int i = 0; i < 1200; i++) data.tick(Set.of(A));
         data.settleAll();
         assertEquals(1, data.account(A).count(cow));
-        assertEquals(before + 327_680, data.account(A).count(leather));
+        assertEquals(before + 1_280, data.account(A).count(leather));
         assertFalse(data.setLivingMode(A, OVERWORLD, "not_a_species", true));
         data.recordLoss(OVERWORLD, "bovine_life", new CompoundTag());
         long liveBefore = data.account(A).count(cow);
@@ -640,18 +679,18 @@ class ConquestLedgerTest {
     void worldPartsKeepTheirCostsIdentityAndNonStackingCapacity() {
         assertEquals(9, WorldPart.ALL.size());
         WorldPart end = WorldPart.ALL.get("end_stone");
-        assertEquals(2_147_483_648L, end.costs().get(ResourceLocation.withDefaultNamespace("end_stone")));
+        assertEquals(65_536L, end.costs().get(ResourceLocation.withDefaultNamespace("end_stone")));
         assertTrue(end.blocks().containsAll(Set.of("minecraft:end_stone", "minecraft:chorus_plant", "minecraft:chorus_flower")));
         assertFalse(end.blocks().contains("minecraft:bedrock"));
         assertFalse(WorldPart.ALL.get("soul_sand").blocks().contains("minecraft:soul_soil"));
         assertTrue(WorldPart.ALL.get("chorus_growth").unavailable(Set.of("end_stone")));
-        var template = com.arsenalgraft.api.ModificationTemplate.builder(ResourceLocation.fromNamespaceAndPath("arsenalgraft", "governance_relay")).build();
+        var template = com.arsenalgraft.api.ModificationTemplate.builder(ResourceLocation.fromNamespaceAndPath("arsenalgraft", "extra_storage")).build();
         var first = new com.arsenalgraft.api.InstalledModification(template);
         var second = new com.arsenalgraft.api.InstalledModification(template);
         first.bindWorldPart("sculk_memory"); second.bindWorldPart("shulker_life");
         var base = com.arsenalgraft.body.BodyHostProfile.PLAYER;
         var enhanced = WorldPartBenefits.capacity(base, List.of(first, second));
-        base.capacity().forEach((key, value) -> assertEquals(value * 4, enhanced.capacity(key)));
+        base.capacity().forEach((key, value) -> assertEquals(value * 2, enhanced.capacity(key)));
         assertEquals(base.slots(), enhanced.slots());
         assertThrows(IllegalStateException.class, () -> first.bindWorldPart("diamond_vein"));
         first.setActive(false); second.setActive(false);
@@ -777,7 +816,74 @@ class ConquestLedgerTest {
         assertTrue(data.victory(OVERWORLD, 1, List.of(A)));
         assertTrue(data.victory(OVERWORLD, 2, List.of(A)));
         assertTrue(data.victory(OVERWORLD, 3, List.of(A)));
-        assertTrue(data.account(A).count(IRON) >= 36864L, "S1-S3 单轮首胜账本产出应覆盖同阶核心放大器升满所需铁锭");
+        assertEquals(4480L, data.account(A).count(IRON), "每阶×2压平后 S1-S3 单轮首胜铁锭应稳定为 640+1280+2560=4480");
+
+        // S1-S6 去 RPG 化机体与巨构工程就绪度检定回归
+        var emptyCheck = ConquestStageReadiness.evaluate(1,
+                new ConquestStageReadiness.Inputs(List.of(), Set.of(), 0, false, 0, 0));
+        assertEquals(3, emptyCheck.size());
+        assertTrue(emptyCheck.stream().noneMatch(ConquestStageReadiness.CheckItem::met));
+
+        var armMod = new com.arsenalgraft.api.InstalledModification(com.arsenalgraft.api.ModificationTemplate
+                .builder(ResourceLocation.fromNamespaceAndPath("arsenalgraft", "mechanical_arm"))
+                .slotType(com.arsenalgraft.api.SlotType.HAND)
+                .bodyProfile(new com.arsenalgraft.body.ModificationBodyProfile(
+                        com.arsenalgraft.body.BodyRoute.MECHANICAL, com.arsenalgraft.body.BodyStage.EARLY,
+                        com.arsenalgraft.body.BodyOrganRole.ACTUATOR, Map.of(), Map.of(), List.of(), List.of()))
+                .build());
+        var engineMod = new com.arsenalgraft.api.InstalledModification(com.arsenalgraft.api.ModificationTemplate
+                .builder(ResourceLocation.fromNamespaceAndPath("arsenalgraft", "aether_phase_engine"))
+                .slotType(com.arsenalgraft.api.SlotType.CHEST)
+                .bodyProfile(new com.arsenalgraft.body.ModificationBodyProfile(
+                        com.arsenalgraft.body.BodyRoute.MECHANICAL, com.arsenalgraft.body.BodyStage.MID,
+                        com.arsenalgraft.body.BodyOrganRole.CONVERTER, Map.of(), Map.of(), List.of(), List.of()))
+                .build());
+        var sensorMod = new com.arsenalgraft.api.InstalledModification(com.arsenalgraft.api.ModificationTemplate
+                .builder(ResourceLocation.fromNamespaceAndPath("arsenalgraft", "bone_stethoscope_array"))
+                .slotType(com.arsenalgraft.api.SlotType.HEAD)
+                .bodyProfile(new com.arsenalgraft.body.ModificationBodyProfile(
+                        com.arsenalgraft.body.BodyRoute.FLESH, com.arsenalgraft.body.BodyStage.EARLY,
+                        com.arsenalgraft.body.BodyOrganRole.SENSOR, Map.of(), Map.of(), List.of(), List.of()))
+                .build());
+        var timeFieldMod = new com.arsenalgraft.api.InstalledModification(com.arsenalgraft.api.ModificationTemplate
+                .builder(ResourceLocation.fromNamespaceAndPath("arsenalgraft", "aether_phase_time_field"))
+                .slotType(com.arsenalgraft.api.SlotType.INTERNAL)
+                .bodyProfile(new com.arsenalgraft.body.ModificationBodyProfile(
+                        com.arsenalgraft.body.BodyRoute.MECHANICAL, com.arsenalgraft.body.BodyStage.LATE,
+                        com.arsenalgraft.body.BodyOrganRole.GOVERNOR, Map.of(), Map.of(), List.of(), List.of()))
+                .build());
+        armMod.setLevel(3);
+        engineMod.setLevel(3);
+        timeFieldMod.setAssimilated(true);
+        timeFieldMod.setLevel(4);
+
+        var s1Ready = ConquestStageReadiness.evaluate(1,
+                new ConquestStageReadiness.Inputs(List.of(armMod, engineMod), Set.of(), 0, true, 1, 0));
+        assertTrue(s1Ready.stream().allMatch(ConquestStageReadiness.CheckItem::met), "双槽位+执行器+核心就绪应通过 S1 工程检定");
+
+        Set<ResourceLocation> seeded = Set.of(
+                ResourceLocation.withDefaultNamespace("redstone"),
+                ResourceLocation.withDefaultNamespace("amethyst_shard"),
+                ResourceLocation.withDefaultNamespace("diamond"),
+                ResourceLocation.withDefaultNamespace("obsidian"),
+                ResourceLocation.withDefaultNamespace("quartz"),
+                ResourceLocation.withDefaultNamespace("echo_shard")
+        );
+        var s2Ready = ConquestStageReadiness.evaluate(2,
+                new ConquestStageReadiness.Inputs(List.of(armMod, engineMod, sensorMod), seeded, 0, true, 2, 0));
+        assertTrue(s2Ready.stream().allMatch(ConquestStageReadiness.CheckItem::met), "动力闭环+感知器+2项浅层晶脉定标应通过 S2 工程检定");
+
+        var s3Ready = ConquestStageReadiness.evaluate(3,
+                new ConquestStageReadiness.Inputs(List.of(armMod, engineMod, sensorMod, timeFieldMod), seeded, 1, true, 3, 0));
+        assertTrue(s3Ready.stream().allMatch(ConquestStageReadiness.CheckItem::met), "内腔同化+搬山投炉+深岩重矿定标应通过 S3 工程检定");
+
+        var s4Ready = ConquestStageReadiness.evaluate(4,
+                new ConquestStageReadiness.Inputs(List.of(armMod, engineMod, sensorMod, timeFieldMod), seeded, 1, true, 4, 0));
+        assertTrue(s4Ready.stream().allMatch(ConquestStageReadiness.CheckItem::met), "时间缓滞+调速器+跨维深渊母本应通过 S4 工程检定");
+
+        var s5Ready = ConquestStageReadiness.evaluate(5,
+                new ConquestStageReadiness.Inputs(List.of(armMod, engineMod, sensorMod, timeFieldMod), seeded, 1, true, 5, 1));
+        assertTrue(s5Ready.stream().allMatch(ConquestStageReadiness.CheckItem::met), "2件Lv3形态裂变+副体傀儡战友+6项产线定标应通过 S5 工程检定");
     }
 
     @Test
@@ -879,5 +985,54 @@ class ConquestLedgerTest {
         for (String other : new String[]{"armor_furnace", "alarm_gland", "harmonic_lung"}) {
             assertFalse(com.arsenalgraft.progression.ArsenalProgression.isArmTemplate(other, tags), other);
         }
+    }
+
+    @Test
+    void crossDimensionRelayScalingAndProgressiveSampleYieldTightenPacing() {
+        // 1. 主世界 (1.0) 保持原表；下界 (1.5) 与末地 (2.0) 低阶接力抬升、单调递增且 S6 精确收敛无膨胀
+        double prevOw = 0, prevNether = 0, prevEnd = 0;
+        for (int stage = 1; stage <= 6; stage++) {
+            double owBoss = ConquestCombat.relayBudget(stage, 1.0D).bossHealth() * 1.0D;
+            double netherBoss = ConquestCombat.relayBudget(stage, 1.5D).bossHealth() * 1.5D;
+            double endBoss = ConquestCombat.relayBudget(stage, 2.0D).bossHealth() * 2.0D;
+            assertEquals(ConquestCombat.budget(stage).bossHealth(), owBoss, 1e-6, "主世界 S" + stage + " 预算不变");
+            assertTrue(owBoss > prevOw && netherBoss > prevNether && endBoss > prevEnd, "各维度内部单调递增 S" + stage);
+            prevOw = owBoss;
+            prevNether = netherBoss;
+            prevEnd = endBoss;
+        }
+        assertEquals(3000.0D, ConquestCombat.relayBudget(1, 1.5D).bossHealth() * 1.5D, 1e-3, "下界 S1 接力主世界 S3.5 (3000)");
+        assertEquals(27000.0D, ConquestCombat.relayBudget(6, 1.5D).bossHealth() * 1.5D, 1e-3, "下界 S6 精确收敛 18000×1.5");
+        assertEquals(9390.0D, ConquestCombat.relayBudget(1, 2.0D).bossHealth() * 2.0D, 1e-3, "末地 S1 接力下界 S3.5 (9390)");
+        assertEquals(36000.0D, ConquestCombat.relayBudget(6, 2.0D).bossHealth() * 2.0D, 1e-3, "末地 S6 精确收敛 18000×2.0");
+
+        // 2. 母本定标与渐进首通产出：S4 跨维稀有禁物首通从 +640 收紧为 +50（S5 +100 / S6 +200），S3 钻石首通收紧为 +80
+        ResourceLocation nether = ResourceLocation.withDefaultNamespace("the_nether");
+        ResourceLocation scrap = ResourceLocation.withDefaultNamespace("netherite_scrap");
+        ResourceLocation diamond = ResourceLocation.withDefaultNamespace("diamond");
+        var data = new ConquestSavedData();
+        data.dimension(OVERWORLD).seedSample(diamond);
+        data.dimension(nether).seedSample(scrap);
+
+        ResourceLocation echo = ResourceLocation.withDefaultNamespace("echo_shard");
+        data.dimension(OVERWORLD).seedSample(echo);
+        for (int s = 1; s <= 4; s++) assertTrue(data.victory(OVERWORLD, s, List.of(A)));
+        assertEquals(50L, data.account(A).count(echo), "主世界 S4 已定标回响碎片首通从 +640 收紧为 +50");
+
+        for (int s = 1; s <= 3; s++) assertTrue(data.victory(nether, s, List.of(A)));
+        assertEquals(0L, data.account(A).count(scrap), "S1-S3 未达下界合金碎片解锁阶段不产出");
+        assertTrue(data.victory(nether, 4, List.of(A)));
+        assertEquals(50L, data.account(A).count(scrap), "下界 S4 首通合金碎片从 +640 收紧至 +50");
+        assertTrue(data.victory(nether, 5, List.of(A)));
+        assertEquals(150L, data.account(A).count(scrap), "下界 S5 首通合金碎片递进 +100（累计 150）");
+        assertTrue(data.victory(nether, 6, List.of(A)));
+        assertEquals(350L, data.account(A).count(scrap), "下界 S6 首通合金碎片递进 +200（累计 350）");
+
+        // 3. 高维常态环境压制豁免检定
+        assertFalse(ConquestEncounterMechanics.netherThermalMitigated(List.of(), List.of()));
+        assertTrue(ConquestEncounterMechanics.netherThermalMitigated(List.of("cooling_module"), List.of()));
+        assertFalse(ConquestEncounterMechanics.voidPhaseShearMitigated(List.of(), List.of(), false, false));
+        assertTrue(ConquestEncounterMechanics.voidPhaseShearMitigated(List.of(), List.of(), true, false));
+        assertTrue(ConquestEncounterMechanics.voidPhaseShearMitigated(List.of("aether_phase_engine"), List.of(), false, false));
     }
 }

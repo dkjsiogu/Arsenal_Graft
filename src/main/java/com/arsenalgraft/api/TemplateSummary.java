@@ -32,9 +32,33 @@ public record TemplateSummary(
         List<String> componentTypes,
         ModificationBodyProfile bodyProfile,
         List<String> tags,
-        Map<SlotType, Integer> expandsSlots
+        Map<SlotType, Integer> expandsSlots,
+        int maxInstallCount
 ) {
     private static final int MAX_STRING_LIST_SIZE = 128;
+
+    public TemplateSummary {
+        maxInstallCount = Math.max(1, maxInstallCount);
+    }
+
+    public TemplateSummary(
+            net.minecraft.resources.ResourceLocation id,
+            String name,
+            String nameKey,
+            List<String> description,
+            List<String> descriptionKeys,
+            SlotType slot,
+            int chipCost,
+            List<TemplateRequirement> requirements,
+            List<String> requiredMods,
+            List<String> componentTypes,
+            ModificationBodyProfile bodyProfile,
+            List<String> tags,
+            Map<SlotType, Integer> expandsSlots
+    ) {
+        this(id, name, nameKey, description, descriptionKeys, slot, chipCost, requirements,
+                requiredMods, componentTypes, bodyProfile, tags, expandsSlots, 1);
+    }
 
     /** 从完整模板生成摘要。 */
     public static TemplateSummary from(ModificationTemplate template) {
@@ -58,7 +82,8 @@ public record TemplateSummary(
                 comps,
                 template.getBodyProfile(),
                 List.copyOf(template.getTags()),
-                Map.copyOf(template.getExpandsSlots())
+                Map.copyOf(template.getExpandsSlots()),
+                template.getMaxInstallCount()
         );
     }
 
@@ -94,6 +119,7 @@ public record TemplateSummary(
             buf.writeEnum(entry.getKey());
             buf.writeVarInt(entry.getValue());
         }
+        buf.writeVarInt(maxInstallCount);
     }
 
     public int encodedTextChars() {
@@ -149,8 +175,9 @@ public record TemplateSummary(
         for (int i = 0; i < expandsSize; i++) {
             expandsSlots.put(buf.readEnum(SlotType.class), buf.readVarInt());
         }
+        int maxInstallCount = buf.readableBytes() > 0 ? buf.readVarInt() : 1;
         return new TemplateSummary(id, name, nameKey, desc, descKeys, slot, chipCost, requirements,
-                requiredMods, comps, bodyProfile, tags, expandsSlots);
+                requiredMods, comps, bodyProfile, tags, expandsSlots, maxInstallCount);
     }
 
     private static void writeStringList(FriendlyByteBuf buf, List<String> list) {

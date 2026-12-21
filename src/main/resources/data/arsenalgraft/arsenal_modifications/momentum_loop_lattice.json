@@ -1,53 +1,41 @@
 {
-  "_comment": "追风晶格:跑得越久,存进来的位移越猛(tetra 式位移转换)。倍率读的是身上已经攒了多少蓄能——静止站桩时它是 1.0,持续机动才把它喂大。移动本身成为一种输出来源。",
+  "_comment": "动量环晶格(纯粹动量冲撞场):不参与伤害乘区;积攒的 stored_impact 越高冲刺步幅与跨障高度越高,高速机动时如重型机车般将迎面敌人撞飞眩晕。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
-  "chipCost": 6,
+  "chipCost": 4,
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 262144
+      "count": 1536
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 32768
-    },
-    {
-      "item": "minecraft:redstone",
-      "count": 16384
-    },
-    {
-      "item": "minecraft:ender_pearl",
-      "count": 16384
-    },
-    {
-      "item": "minecraft:blaze_rod",
-      "count": 16384
-    },
-    {
-      "item": "minecraft:end_stone",
-      "count": 2097152
-    },
-    {
-      "item": "minecraft:netherite_scrap",
       "count": 512
     },
     {
+      "item": "minecraft:redstone",
+      "count": 384
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 128
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 128
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 6
+    },
+    {
       "item": "minecraft:shulker_shell",
-      "count": 1024
-    },
-    {
-      "item": "minecraft:echo_shard",
-      "count": 64
-    },
-    {
-      "item": "minecraft:dragon_breath",
-      "count": 64
+      "count": 16
     }
   ],
   "body": {
     "route": "hybrid",
-    "stage": "endgame",
+    "stage": "late",
     "role": "support",
     "resources": {
       "neural_capacity": 1
@@ -59,7 +47,17 @@
     ],
     "outputs": []
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:step_height": {
+          "amount": 0.5,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
   "tags": [
     "mobility",
     "kinetic"
@@ -67,29 +65,108 @@
   "rules": [
     {
       "when": {
-        "bus": "move",
-        "role": "amplifier"
+        "tick": "act"
+      },
+      "if": {
+        "signal": "stored_impact",
+        ">=": 2
       },
       "then": [
         {
-          "multiply_event": {
-            "clamp": {
-              "value": {
-                "add": [
-                  1,
-                  {
-                    "mul": [
-                      {
-                        "signal": "stored_impact"
-                      },
-                      0.05
-                    ]
-                  }
-                ]
-              },
-              "min": 1,
-              "max": 2.5
-            }
+          "attribute": {
+            "id": "minecraft:movement_speed",
+            "amount": {
+              "clamp": {
+                "value": {
+                  "mul": [
+                    {
+                      "signal": "stored_impact"
+                    },
+                    0.015
+                  ]
+                },
+                "min": 0.05,
+                "max": 0.35
+              }
+            },
+            "operation": "add_multiplied_base",
+            "durationTicks": 4
+          }
+        },
+        {
+          "attribute": {
+            "id": "minecraft:step_height",
+            "amount": {
+              "clamp": {
+                "value": {
+                  "mul": [
+                    {
+                      "signal": "stored_impact"
+                    },
+                    0.04
+                  ]
+                },
+                "min": 0.2,
+                "max": 1.0
+              }
+            },
+            "operation": "add_value",
+            "durationTicks": 4
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "bus": "move",
+        "role": "reactor"
+      },
+      "if": {
+        "all": [
+          {
+            "signal": "stored_impact",
+            ">=": 6
+          },
+          {
+            "event": "magnitude",
+            ">": 0.2
+          }
+        ]
+      },
+      "then": [
+        {
+          "ground_slam": {
+            "amount": {
+              "clamp": {
+                "value": {
+                  "add": [
+                    12,
+                    {
+                      "mul": [
+                        {
+                          "signal": "stored_impact"
+                        },
+                        0.8
+                      ]
+                    }
+                  ]
+                },
+                "min": 14,
+                "max": 30
+              }
+            },
+            "wallBonus": 14,
+            "radius": 2.8,
+            "stunTicks": 30,
+            "knockback": 1.35,
+            "forwardOffset": 1.4,
+            "cooldownTicks": 24
+          }
+        },
+        {
+          "consume_signal": {
+            "signal": "stored_impact",
+            "amount": 3
           }
         }
       ]

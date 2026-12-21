@@ -194,6 +194,9 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
 
         // 控件（按钮）
         super.render(g, mouseX, mouseY, partialTick);
+        if (activePanel != null) {
+            activePanel.renderOverlay(g, mouseX, mouseY);
+        }
     }
 
     private void renderTabs(GuiGraphics g, int mouseX, int mouseY) {

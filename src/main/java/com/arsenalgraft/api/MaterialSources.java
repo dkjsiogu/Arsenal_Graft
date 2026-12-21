@@ -11,7 +11,7 @@ import java.util.TreeSet;
 /**
  * 「这类材料从哪来」的唯一真源:开局引导面板与缺料理由都从这里取。
  *
- * <p>铜/煤/铁的产地本来要在两处各写一遍——引导面板教玩家去哪挖,改造被拒时又要说清
+ * <p>铜/煤/铁/羊毛的产地本来要在两处各写一遍——引导面板教玩家去哪挖,改造被拒时又要说清
  * 缺的那一样去哪找。两处一旦分叉,玩家会先按面板去挖、再被报价说成另一种材料,
  * 而这两处恰好是开局最需要看懂的地方。所以按物品注册 ID 建一张表,文案全部走语言键。</p>
  *
@@ -28,13 +28,14 @@ public final class MaterialSources {
     public static final String COPPER_KEY = PREFIX + "copper";
     public static final String COAL_KEY = PREFIX + "coal";
     public static final String IRON_KEY = PREFIX + "iron";
+    public static final String WOOL_KEY = PREFIX + "wool";
     public static final String BASIC_CHIP_KEY = PREFIX + "graft_basic";
     public static final String RESONANT_CHIP_KEY = PREFIX + "graft_resonant";
     public static final String AXIOM_CHIP_KEY = PREFIX + "graft_axiom";
 
-    /** 首个改造要的三样基础材料,引导面板按这个顺序教"去哪找"。 */
+    /** 首个改造与临床手术台要的基础材料,引导面板按这个顺序教"去哪找"。 */
     public static final List<String> OPENING_KEYS =
-            List.of(COPPER_KEY, COAL_KEY, IRON_KEY, BASIC_CHIP_KEY);
+            List.of(COPPER_KEY, COAL_KEY, IRON_KEY, WOOL_KEY, BASIC_CHIP_KEY);
 
     private static final Map<ResourceLocation, String> BY_ITEM = buildTable();
 
@@ -46,6 +47,10 @@ public final class MaterialSources {
         put(table, COPPER_KEY, "copper_ore", "deepslate_copper_ore", "raw_copper", "copper_ingot");
         put(table, COAL_KEY, "coal_ore", "deepslate_coal_ore", "coal");
         put(table, IRON_KEY, "iron_ore", "deepslate_iron_ore", "raw_iron", "iron_ingot");
+        put(table, WOOL_KEY, "white_wool", "light_gray_wool", "gray_wool", "black_wool",
+                "brown_wool", "red_wool", "orange_wool", "yellow_wool",
+                "lime_wool", "green_wool", "cyan_wool", "light_blue_wool",
+                "blue_wool", "purple_wool", "magenta_wool", "pink_wool");
         put(table, BASIC_CHIP_KEY, "arsenalgraft:graft");
         put(table, RESONANT_CHIP_KEY, "arsenalgraft:graft_resonant");
         put(table, AXIOM_CHIP_KEY, "arsenalgraft:graft_axiom");

@@ -5,31 +5,31 @@
   "requirements": [
     {
       "item": "minecraft:lapis_lazuli",
-      "count": 4608
+      "count": 320
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 4608
+      "count": 320
     },
     {
       "item": "minecraft:redstone",
-      "count": 2304
+      "count": 288
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 18432
+      "count": 1024
     },
     {
       "item": "minecraft:ender_pearl",
-      "count": 1152
+      "count": 80
     },
     {
       "item": "minecraft:bone",
-      "count": 4608
+      "count": 832
     },
     {
       "item": "minecraft:quartz",
-      "count": 27648
+      "count": 416
     },
     {
       "item": "minecraft:echo_shard",

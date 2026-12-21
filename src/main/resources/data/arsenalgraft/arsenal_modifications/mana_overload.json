@@ -1,54 +1,46 @@
 {
-  "_comment": "法力过载:超载施法。每次法术命中烧掉当前法力的一部分,烧掉池子的百分之多少就给这一发多少倍率(满池梭哈≈×2)。这是法力真正成为'伤害赌注'的那件改造:蓝可以拿去轰、拿去挡、拿去砍,三个出口抢同一池。留底 12% 防止超载把下一次施法本身饿死。旧版读 arcane_pressure 给乘区,而 CAST 总线的规则乘区当时根本进不了法术伤害(SpellDamageAmplifier 只读 body.amplifies 静态数据),所以它是个不做事的空气件。",
+  "_comment": "法力过载(过载相变巨束):法力比例>12%时烧掉20%当前法力并产2奥压,将术式扩展为宽幅无限实体贯穿的电离相变巨束。",
   "slotType": "HAND",
   "maxInstallCount": 1,
   "chipCost": 4,
   "requirements": [
     {
       "item": "minecraft:lapis_lazuli",
-      "count": 49152
+      "count": 480
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 49152
+      "count": 480
     },
     {
       "item": "minecraft:redstone",
-      "count": 24576
+      "count": 1024
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 196608
+      "count": 2560
     },
     {
       "item": "minecraft:ender_pearl",
-      "count": 12288
-    },
-    {
-      "item": "minecraft:bone",
-      "count": 49152
+      "count": 192
     },
     {
       "item": "minecraft:quartz",
-      "count": 294912
-    },
-    {
-      "item": "minecraft:echo_shard",
-      "count": 96
+      "count": 512
     },
     {
       "item": "minecraft:diamond",
-      "count": 768
+      "count": 32
     },
     {
       "item": "minecraft:ghast_tear",
-      "count": 1536
+      "count": 48
     }
   ],
   "body": {
     "route": "magic",
     "stage": "endgame",
-    "role": "amplifier",
+    "role": "actuator",
     "resources": {
       "arcane_stability": 3,
       "neural_capacity": 2
@@ -61,6 +53,7 @@
       "arcane_pressure"
     ]
   },
+  "components": [],
   "tags": [
     "arcane",
     "sustain"
@@ -69,7 +62,7 @@
     {
       "when": {
         "bus": "cast",
-        "role": "amplifier"
+        "role": "modifier"
       },
       "if": {
         "self": "mana_ratio",
@@ -77,19 +70,19 @@
       },
       "then": [
         {
-          "overcast": {
-            "mana": {
-              "mul": [
-                {
-                  "self": "mana"
-                },
-                0.2
-              ]
-            },
-            "payout": {
-              "self": "max_mana"
-            },
-            "reserve": 0.12
+          "consume_mana": {
+            "clamp": {
+              "value": {
+                "mul": [
+                  {
+                    "self": "mana"
+                  },
+                  0.2
+                ]
+              },
+              "min": 8,
+              "max": 80
+            }
           }
         },
         {
@@ -97,6 +90,16 @@
             "signal": "arcane_pressure",
             "amount": 2,
             "source": "mana_overload"
+          }
+        },
+        {
+          "blade_wave": {
+            "type": "arsenalgraft:arcane",
+            "amount": 22,
+            "range": 11.0,
+            "width": 2.4,
+            "knockback": 0.55,
+            "cooldownTicks": 10
           }
         }
       ]

@@ -14,6 +14,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -30,6 +31,11 @@ public final class ConquestSavedData extends SavedData {
     /** 抽取通道的额度窗口长度（模拟刻）与窗口内可交付总量。 */
     public static final long EXTRACT_WINDOW_TICKS = 1200L;
     public static final long EXTRACT_WINDOW_QUOTA = 4096L;
+    private static final List<ResourceLocation> CANONICAL_DIMENSIONS = List.of(
+            ResourceLocation.withDefaultNamespace("overworld"),
+            ResourceLocation.withDefaultNamespace("the_nether"),
+            ResourceLocation.withDefaultNamespace("the_end")
+    );
     private com.arsenalgraft.realm.RealmCreationLedger realmCreations = new com.arsenalgraft.realm.RealmCreationLedger();
     private com.arsenalgraft.realm.RealmWorkLedger realmWorks = new com.arsenalgraft.realm.RealmWorkLedger();
     private ManifestationLedger manifestations = new ManifestationLedger();
@@ -45,8 +51,8 @@ public final class ConquestSavedData extends SavedData {
     private final Map<UUID, Set<String>> livingModes = new LinkedHashMap<>();
     final Map<UUID, CompoundTag> offlineBodies = new LinkedHashMap<>();
     final Map<UUID, Map<UUID, CompoundTag>> returnedInstances = new LinkedHashMap<>();
-    final Set<UUID> retiredHosts = new java.util.LinkedHashSet<>();
-    private final Set<UUID> transfers = new java.util.LinkedHashSet<>();
+    final Set<UUID> retiredHosts = new LinkedHashSet<>();
+    private final Set<UUID> transfers = new LinkedHashSet<>();
 
     public boolean giveResource(UUID order, UUID from, UUID to, ResourceLocation item, long amount) {
         if (amount <= 0 || from.equals(to) || transfers.contains(order)) return false;
@@ -147,10 +153,12 @@ public final class ConquestSavedData extends SavedData {
         realmWorks.add(work); accounts.put(work.payer(), paid); setDirty();
         try { commit.run(); }
         catch (RuntimeException failure) {
-            accounts.put(work.payer(), before); realmWorks.rollback(work.id()); setDirty(); throw failure;
+            accounts.put(owner(work), before); realmWorks.rollback(work.id()); setDirty(); throw failure;
         }
         return true;
     }
+
+    private static UUID owner(com.arsenalgraft.realm.RealmWorkLedger.Work work) { return work.payer(); }
 
     public Collection<CoreRecord> cores() { return Collections.unmodifiableCollection(cores.values()); }
 
@@ -190,6 +198,45 @@ public final class ConquestSavedData extends SavedData {
         return Collections.unmodifiableCollection(dimensions.values());
     }
 
+    /** 为指定维度登记母本定标：在定标前先结清旧时段产能，防止倒追补发。 */
+    public boolean seedSample(ResourceLocation dimensionId, ResourceLocation resource) {
+        if (dimensionId == null || resource == null) return false;
+        DimensionConquest dim = dimension(dimensionId);
+        boolean matches = dim.sources().stream().anyMatch(s -> s.resource().equals(resource) && s.requiresSample());
+        if (!matches || dim.isSeeded(resource)) return false;
+        settle(dim);
+        dim.seedSample(resource);
+        setDirty();
+        return true;
+    }
+
+    /** 玩家在仓库存入实物或搬山投炉时，为所有产出该母本的原版维度及已建档世界同步定标。 */
+    public boolean seedSampleAcrossDimensions(ResourceLocation activeDimension, ResourceLocation resource) {
+        if (resource == null) return false;
+        boolean newlySeeded = false;
+        Set<ResourceLocation> candidates = new LinkedHashSet<>();
+        if (activeDimension != null) candidates.add(activeDimension);
+        candidates.addAll(CANONICAL_DIMENSIONS);
+        candidates.addAll(dimensions.keySet());
+        for (ResourceLocation dimId : candidates) {
+            DimensionConquest existing = dimensions.get(dimId);
+            var sources = existing != null ? existing.sources() : ConquestCatalog.sources(dimId);
+            if (sources.stream().anyMatch(s -> s.resource().equals(resource) && s.requiresSample())) {
+                if (seedSample(dimId, resource)) newlySeeded = true;
+            }
+        }
+        return newlySeeded;
+    }
+
+    /** 汇总全存档各已建档维度中已完成定标的母本并集（供跨维工程就绪度检定使用）。 */
+    public Set<ResourceLocation> allSeededSamples() {
+        Set<ResourceLocation> all = new LinkedHashSet<>();
+        for (DimensionConquest dim : dimensions.values()) {
+            all.addAll(dim.seededSamples());
+        }
+        return Collections.unmodifiableSet(all);
+    }
+
     public ResourceAccount account(UUID owner) {
         return accounts.computeIfAbsent(owner, ignored -> new ResourceAccount());
     }
@@ -204,7 +251,7 @@ public final class ConquestSavedData extends SavedData {
         if (dimension(dimension).stage() < 6 || dimension(dimension).sources().stream()
                 .noneMatch(source -> source.living() && source.species().equals(species))) return false;
         settleAll();
-        var modes = livingModes.computeIfAbsent(owner, ignored -> new java.util.LinkedHashSet<>());
+        var modes = livingModes.computeIfAbsent(owner, ignored -> new LinkedHashSet<>());
         if (live) modes.add(dimension + "|" + species);
         else modes.remove(dimension + "|" + species);
         setDirty();
@@ -312,7 +359,7 @@ public final class ConquestSavedData extends SavedData {
         private final UUID a;
         private final UUID b;
         private long until;
-        private final Set<UUID> settled = new java.util.LinkedHashSet<>();
+        private final Set<UUID> settled = new LinkedHashSet<>();
 
         Contention(ResourceLocation dimension, UUID a, UUID b, long until) {
             this.dimension = dimension;
@@ -592,7 +639,7 @@ public final class ConquestSavedData extends SavedData {
         }
         for (Tag value : tag.getList("LivingModes", Tag.TAG_COMPOUND)) {
             CompoundTag entry = (CompoundTag) value;
-            Set<String> modes = new java.util.LinkedHashSet<>();
+            Set<String> modes = new LinkedHashSet<>();
             entry.getList("Modes", Tag.TAG_STRING).forEach(mode -> modes.add(mode.getAsString()));
             data.livingModes.put(entry.getUUID("Owner"), modes);
         }

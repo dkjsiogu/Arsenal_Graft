@@ -5,11 +5,11 @@
   "requirements": [
     {
       "item": "minecraft:wheat",
-      "count": 1024
+      "count": 256
     },
     {
       "item": "minecraft:kelp",
-      "count": 1024
+      "count": 112
     },
     {
       "item": "minecraft:feather",

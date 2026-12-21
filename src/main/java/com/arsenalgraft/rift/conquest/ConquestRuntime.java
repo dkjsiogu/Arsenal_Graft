@@ -6,7 +6,6 @@ import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.network.SyncConquestPacket;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
@@ -54,7 +53,13 @@ public final class ConquestRuntime {
         List.copyOf(BATTLES.values()).forEach(ConquestBattle::tick);
         tickTravel(server, data.clock());
         WorldLossRuntime.tick();
-        if (data.clock() % 20 == 0) server.getPlayerList().getPlayers().forEach(ConquestRuntime::sync);
+        if (data.clock() % 20 == 0) {
+            server.getPlayerList().getPlayers().forEach(ConquestRuntime::sync);
+        } else if (data.clock() % 5 == 0 && !BATTLES.isEmpty()) {
+            for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+                if (battle(sp.getUUID()) != null) sync(sp);
+            }
+        }
     }
 
     public static void stop() {
@@ -177,8 +182,11 @@ public final class ConquestRuntime {
             tell(player, Component.translatable("message.arsenalgraft.conquest.no_catalog")); return;
         }
         int stage = Math.max(1, data.dimension(dimension).stage());
-        CoreLayout layout = new CoreLayout(CoreLayout.align(seed), route, stage,
-                player.level().dimensionType().hasCeiling(), 0);
+        BlockPos aligned = CoreLayout.align(seed);
+        boolean compactSky = player.level().dimensionType().hasCeiling()
+                || (player.level().getMaxBuildHeight() - aligned.getY())
+                < new CoreLayout(aligned, route, 6, false, 0).height();
+        CoreLayout layout = new CoreLayout(aligned, route, stage, compactSky, 0);
         CoreRecord core = data.core(player.getUUID(), dimension);
         if (core == null) {
             core = new CoreRecord(player.getUUID(), dimension, seed, layout);
@@ -259,7 +267,7 @@ public final class ConquestRuntime {
                 player.getAttributeValue(Attributes.ATTACK_SPEED), armWeapons));
     }
 
-    /** 开战提示与终端共用：近战档读估算，实测档读当前构筑的实测峰值（-1 表示还没实测）。 */
+    /** 保留实测计量查询接口（去 RPG 化后 outputFloor 为 0，不再弹传统秒伤锁警告）。 */
     public static OutputCheck outputCheck(ServerPlayer player, ConquestCombat.Budget budget, double difficulty) {
         boolean measured = budget.measuredOutput();
         return new OutputCheck(budget.outputFloor(difficulty), measured ? ConquestOutputMeter.peak(player) : meleeOutput(player), measured);
@@ -292,22 +300,22 @@ public final class ConquestRuntime {
             return;
         }
         ConquestBattle battle = new ConquestBattle(core, player.serverLevel(), stage, party);
-        int floor = ConquestCombat.budget(stage).healthFloor();
         for (UUID id : party) {
             ServerPlayer member = player.server.getPlayerList().getPlayer(id);
             if (member == null) continue;
-            if (member.getMaxHealth() < floor) tell(member, Component.translatable(
-                    "message.arsenalgraft.conquest.health_floor_warning",
-                    ConquestCombat.displayHealth(member.getMaxHealth(), floor), floor, stage)
-                    .withStyle(net.minecraft.ChatFormatting.RED));
-            OutputCheck output = outputCheck(member, ConquestCombat.budget(stage), battle.difficulty());
-            if (output.lacking()) tell(member, Component.translatable(output.measured()
-                            ? "message.arsenalgraft.conquest.output_floor_measured_warning"
-                            : "message.arsenalgraft.conquest.output_floor_warning", output.value(), output.floor(), stage)
-                    .withStyle(net.minecraft.ChatFormatting.RED));
-            else if (!output.known()) tell(member, Component.translatable(
-                    "message.arsenalgraft.conquest.output_unmeasured", output.floor(), stage)
-                    .withStyle(net.minecraft.ChatFormatting.GOLD));
+            outputCheck(member, ConquestCombat.budget(stage), battle.difficulty());
+            List<ConquestStageReadiness.CheckItem> checks =
+                    ConquestStageReadiness.evaluateForStage(member, stage, data, dimension, core);
+            List<ConquestStageReadiness.CheckItem> missing = checks.stream()
+                    .filter(item -> !item.met()).toList();
+            if (!missing.isEmpty()) {
+                var first = missing.getFirst();
+                tell(member, Component.translatable(
+                        "message.arsenalgraft.conquest.readiness_advisory",
+                        stage, Component.translatable(first.labelKey()),
+                        checks.size() - missing.size(), checks.size())
+                        .withStyle(net.minecraft.ChatFormatting.GOLD));
+            }
         }
         BATTLES.put(core.id(), battle);
         for (UUID id : party) {
@@ -327,11 +335,17 @@ public final class ConquestRuntime {
         sync(player);
     }
 
+    public static void cancelTravel(UUID playerId) {
+        Travel removed = TRAVEL.remove(playerId);
+        if (removed != null) removed.release();
+    }
+
     public static void travel(ServerPlayer player, int destination) {
         CoreRecord core = core(player);
         if (core == null || !core.ready() || destination < 0 || destination > 4 || TRAVEL.containsKey(player.getUUID())) return;
-        boolean nearNode = false;
-        for (int node = 0; node <= 4; node++) {
+        boolean nearNode = battle(player.getUUID()) != null
+                && core.layout().challengeBounds().contains(player.position());
+        for (int node = 0; node <= 4 && !nearNode; node++) {
             if (core.layout().arrival(node).distanceToSqr(player.position()) <= 36) nearNode = true;
         }
         if (!nearNode) { tell(player, Component.translatable("message.arsenalgraft.conquest.travel_far")); return; }
@@ -349,6 +363,7 @@ public final class ConquestRuntime {
             Travel travel = entry.getValue();
             ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
             if (player == null || !player.isAlive() || player.serverLevel() != travel.level
+                    || !travel.core.ready()
                     || !travel.core.layout().challengeBounds().contains(player.position())) {
                 travel.release();
                 iterator.remove();
@@ -380,11 +395,13 @@ public final class ConquestRuntime {
         int nextStage = current.qualified(player.getUUID()) ? Math.min(6, current.stage() + 1) : 1;
         snapshot.putInt("NextStage", nextStage);
         double difficulty = current.profile() == null ? 1 : current.profile().difficulty();
-        snapshot.putInt("HealthFloor", ConquestCombat.budget(nextStage).healthFloor());
         OutputCheck output = outputCheck(player, ConquestCombat.budget(nextStage), difficulty);
         snapshot.putInt("OutputFloor", output.floor());
         snapshot.putInt("OutputValue", output.value());
         snapshot.putBoolean("OutputMeasured", output.measured());
+        CoreRecord core = core(player);
+        snapshot.put("Readiness", ConquestStageReadiness.toTag(
+                ConquestStageReadiness.evaluate(player, data, current, core)));
         SourceSent sent = new SourceSent(player.connection, current.profile(), current.dimension());
         if (!sent.equals(SOURCES_SENT.put(player.getUUID(), sent))) {
             ListTag sources = new ListTag();
@@ -421,8 +438,9 @@ public final class ConquestRuntime {
         data.dimensions().stream().filter(dimension -> activeDimensions.contains(dimension.dimension()))
                 .forEach(dimension -> dimensions.add(dimension.snapshot()));
         snapshot.put("Dimensions", dimensions);
-        CoreRecord core = core(player);
         if (core != null) snapshot.put("Core", core.save(false));
+        BlockPos activeSeed = seed(player);
+        if (activeSeed != null) snapshot.putLong("SelectedSeed", activeSeed.asLong());
         ListTag nearby = new ListTag();
         data.cores().stream().filter(other -> other.dimension().equals(player.level().dimension().location())
                 && (other.placedCount() > 0 || CoreBuilder.working(other.status()))

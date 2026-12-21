@@ -5,35 +5,35 @@
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 24576
+      "count": 1024
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 3072
+      "count": 288
     },
     {
       "item": "minecraft:redstone",
-      "count": 1536
+      "count": 256
     },
     {
       "item": "minecraft:ender_pearl",
-      "count": 1536
+      "count": 84
     },
     {
       "item": "minecraft:blaze_rod",
-      "count": 1536
+      "count": 84
     },
     {
       "item": "minecraft:end_stone",
-      "count": 196608
+      "count": 5888
     },
     {
       "item": "minecraft:netherite_scrap",
-      "count": 48
+      "count": 7
     },
     {
       "item": "minecraft:shulker_shell",
-      "count": 96
+      "count": 24
     }
   ],
   "body": {

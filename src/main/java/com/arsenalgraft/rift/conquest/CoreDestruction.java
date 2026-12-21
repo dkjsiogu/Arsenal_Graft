@@ -17,6 +17,7 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.EnumSet;
 import java.util.Iterator;
+import java.util.function.Predicate;
 
 /** 核心的无产物消退；清场不派发玩家挖掘事件，避免触发采矿改造和额外掉落。 */
 final class CoreDestruction {
@@ -121,27 +122,39 @@ final class CoreDestruction {
     static final class Sweep {
         private final ServerLevel level;
         private final AABB bounds;
+        private final Predicate<Entity> exempt;
         private final Iterator<ServerPlayer> players;
         private Iterator<Entity> entities;
 
         Sweep(ServerLevel level, AABB bounds) {
-            this.level = level; this.bounds = bounds;
+            this(level, bounds, entity -> false);
+        }
+
+        Sweep(ServerLevel level, AABB bounds, Predicate<Entity> exempt) {
+            this.level = level; this.bounds = bounds; this.exempt = exempt;
             players = level.getEntitiesOfClass(ServerPlayer.class, bounds,
-                    player -> player.isAlive() && !player.isCreative() && !player.isSpectator()).iterator();
+                    player -> player.isAlive() && !player.isCreative() && !player.isSpectator()
+                            && !exempt.test(player)).iterator();
         }
 
         boolean step() {
             if (players.hasNext()) {
                 ServerPlayer player = players.next();
-                if (player.isAlive() && player.getBoundingBox().intersects(bounds))
+                if (player.isAlive() && !exempt.test(player) && player.getBoundingBox().intersects(bounds))
                     player.hurt(level.damageSources().genericKill(), Float.MAX_VALUE);
                 return false;
             }
             if (entities == null) entities = level.getEntities((Entity) null, bounds,
-                    entity -> !(entity instanceof ServerPlayer)).iterator();
+                    entity -> !(entity instanceof ServerPlayer)
+                            && !(entity instanceof com.arsenalgraft.entity.BodyHostEntity host && exempt.test(host))).iterator();
             if (entities.hasNext()) {
                 Entity entity = entities.next();
-                if (!entity.isRemoved() && entity.getBoundingBox().intersects(bounds)) entity.discard();
+                if (!entity.isRemoved() && entity.getBoundingBox().intersects(bounds)) {
+                    if (entity instanceof com.arsenalgraft.entity.BodyHostEntity host) {
+                        ConquestHostRecovery.died(host);
+                    }
+                    entity.discard();
+                }
                 return false;
             }
             return true;

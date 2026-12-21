@@ -6,10 +6,10 @@
     "kind": "mineral",
     "template": "kinetic_momentum_matrix",
     "cost": {
-      "diamond": 1048576,
-      "iron_ingot": 134217728,
-      "redstone": 16777216,
-      "echo_shard": 65536
+      "diamond": 256,
+      "iron_ingot": 4096,
+      "redstone": 1024,
+      "echo_shard": 12
     },
     "production_loss": {
       "diamond": 1
@@ -18,7 +18,7 @@
       "minecraft:diamond_ore",
       "minecraft:deepslate_diamond_ore"
     ],
-    "reward": "该模板激活时，最终机械伤害×4"
+    "reward": "金刚石相变镀层：主手与机械臂挂载武器永不损耗耐久，攻击直接击穿首领与精英的相位护盾及地形岩壳"
   },
   {
     "id": "bovine_life",
@@ -27,10 +27,10 @@
     "kind": "species",
     "template": "blood_bastion",
     "cost": {
-      "beef": 67108864,
-      "leather": 67108864,
-      "bone": 67108864,
-      "heart_of_the_sea": 65536
+      "beef": 2048,
+      "leather": 2048,
+      "bone": 2048,
+      "wheat": 1024
     },
     "production_loss": {
       "beef": 1,
@@ -40,19 +40,19 @@
       "minecraft:cow",
       "minecraft:mooshroom"
     ],
-    "reward": "该模板激活时，最大生命×4；既有被动固定治疗×4"
+    "reward": "反刍永动胃囊：饥饿值与饱和度永久锁满，持续净化基因器官与细胞重建的代谢疲劳债务"
   },
   {
     "id": "sculk_memory",
     "dimension": "overworld",
     "name": "主世界幽匿记忆",
     "kind": "block",
-    "template": "governance_relay",
+    "template": "echo_cartography_eye",
     "cost": {
-      "echo_shard": 65536,
-      "amethyst_shard": 16777216,
-      "redstone": 16777216,
-      "diamond": 524288
+      "echo_shard": 16,
+      "amethyst_shard": 1024,
+      "redstone": 1024,
+      "diamond": 128
     },
     "production_loss": {
       "echo_shard": 1
@@ -65,7 +65,7 @@
       "minecraft:calibrated_sculk_sensor",
       "minecraft:sculk_shrieker"
     ],
-    "reward": "该模板激活时，神经、结构、代谢、奥术四项身体负载容量×4"
+    "reward": "回声空间折叠：潜行并疾跑时沿视线相位瞬移最多 20 格，在落点震出幽匿音爆冲击波"
   },
   {
     "id": "ancient_debris",
@@ -74,10 +74,10 @@
     "kind": "mineral",
     "template": "aether_phase_engine",
     "cost": {
-      "netherite_scrap": 1048576,
-      "quartz": 134217728,
-      "gold_ingot": 134217728,
-      "nether_star": 65536
+      "netherite_scrap": 32,
+      "quartz": 2048,
+      "gold_ingot": 1536,
+      "blaze_rod": 256
     },
     "production_loss": {
       "netherite_scrap": 1
@@ -85,7 +85,7 @@
     "targets": [
       "minecraft:ancient_debris"
     ],
-    "reward": "该模板激活时，引擎功率×4、热量容纳与冷却吞吐×4、机械最终伤害×4；与钻石献祭同组不叠乘"
+    "reward": "超临界无热引擎：以太相引擎输出功率翻倍（×2），且全身机械废热每刻归零，臂炮与时间场永不过热"
   },
   {
     "id": "blaze_life",
@@ -94,10 +94,10 @@
     "kind": "species",
     "template": "blood_furnace",
     "cost": {
-      "blaze_rod": 16777216,
-      "nether_wart": 67108864,
-      "magma_cream": 16777216,
-      "ghast_tear": 1048576
+      "blaze_rod": 384,
+      "nether_wart": 1024,
+      "magma_cream": 256,
+      "ghast_tear": 48
     },
     "production_loss": {
       "blaze_rod": 1
@@ -105,7 +105,7 @@
     "targets": [
       "minecraft:blaze"
     ],
-    "reward": "该模板激活时，最终伤害×4；由模板当前输出类型决定，机械组与钻石献祭取最大值"
+    "reward": "熔核等离子体：完全免疫火焰与熔岩，熔岩推进速度大幅提升，近战与法术命中喷发熔岩火柱"
   },
   {
     "id": "soul_sand",
@@ -114,10 +114,10 @@
     "kind": "block",
     "template": "bastion_resonator",
     "cost": {
-      "nether_wart": 67108864,
-      "ghast_tear": 1048576,
-      "nether_star": 65536,
-      "gold_ingot": 134217728
+      "nether_wart": 1024,
+      "ghast_tear": 48,
+      "quartz": 2048,
+      "gold_ingot": 1536
     },
     "production_loss": {
       "nether_wart": 1
@@ -125,7 +125,7 @@
     "targets": [
       "minecraft:soul_sand"
     ],
-    "reward": "该模板激活时，最大生命×4、击退抵抗固定为1；生命组与牛科献祭取最大值"
+    "reward": "亡魂引力锚：完全免疫击退与浮空，周围 12 格内空中敌对生物强制下拽坠地并陷入迟缓"
   },
   {
     "id": "end_stone",
@@ -134,10 +134,10 @@
     "kind": "block",
     "template": "arcane_warframe",
     "cost": {
-      "end_stone": 2147483648,
-      "shulker_shell": 1048576,
-      "chorus_fruit": 67108864,
-      "dragon_breath": 65536
+      "end_stone": 65536,
+      "shulker_shell": 64,
+      "chorus_fruit": 512,
+      "dragon_breath": 4
     },
     "production_loss": {
       "end_stone": 1,
@@ -146,19 +146,19 @@
     "targets": [
       "minecraft:end_stone"
     ],
-    "reward": "该模板激活时，最大生命×4，并被动获得悬浮行走；生命组不叠乘"
+    "reward": "虚空踏空主权：任意维度获得无消耗踏空行走，跌入虚空底部时自动反重力托底弹回安全高度"
   },
   {
     "id": "shulker_life",
     "dimension": "the_end",
     "name": "末地潜影贝",
     "kind": "species",
-    "template": "governance_relay",
+    "template": "extra_storage",
     "cost": {
-      "shulker_shell": 1048576,
-      "end_stone": 2147483648,
-      "chorus_fruit": 67108864,
-      "elytra": 65536
+      "shulker_shell": 128,
+      "end_stone": 32768,
+      "chorus_fruit": 512,
+      "ender_pearl": 256
     },
     "production_loss": {
       "shulker_shell": 1
@@ -166,7 +166,7 @@
     "targets": [
       "minecraft:shulker"
     ],
-    "reward": "该模板激活时，神经、结构、代谢、奥术四项身体负载容量×4；与幽匿献祭同组不叠乘"
+    "reward": "折叠口袋维度：神经、结构、代谢、奥术四项身体负载容量翻倍（×2），维持随身临床稳定与补给"
   },
   {
     "id": "chorus_growth",
@@ -175,10 +175,10 @@
     "kind": "block",
     "template": "overlimit_echo",
     "cost": {
-      "chorus_fruit": 67108864,
-      "shulker_shell": 1048576,
-      "dragon_breath": 65536,
-      "elytra": 65536
+      "chorus_fruit": 1024,
+      "shulker_shell": 64,
+      "end_stone": 32768,
+      "dragon_breath": 4
     },
     "production_loss": {
       "chorus_fruit": 1
@@ -187,6 +187,6 @@
       "minecraft:chorus_plant",
       "minecraft:chorus_flower"
     ],
-    "reward": "该模板激活时，最终伤害×4；按当前攻击类型归入机械或法术组，各组取最大值"
+    "reward": "紫颂相位回响：攻击与施法激荡相位折跃余震，生命危急时自动激发虚空相位护体"
   }
 ]

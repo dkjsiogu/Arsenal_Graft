@@ -6,35 +6,35 @@
   "requirements": [
     {
       "item": "minecraft:bone",
-      "count": 12288
+      "count": 960
     },
     {
       "item": "minecraft:rotten_flesh",
-      "count": 12288
+      "count": 960
     },
     {
       "item": "minecraft:leather",
-      "count": 6144
+      "count": 864
     },
     {
       "item": "minecraft:string",
-      "count": 6144
+      "count": 864
     },
     {
       "item": "minecraft:beef",
-      "count": 12288
+      "count": 960
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 6144
+      "count": 864
     },
     {
       "item": "minecraft:blaze_rod",
-      "count": 1536
+      "count": 84
     },
     {
       "item": "minecraft:magma_cream",
-      "count": 1536
+      "count": 84
     }
   ],
   "body": {

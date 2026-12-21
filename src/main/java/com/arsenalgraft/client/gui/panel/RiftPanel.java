@@ -5,14 +5,16 @@ import net.minecraft.client.gui.components.Button;
 import com.arsenalgraft.client.ClientRealmState;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
+import com.arsenalgraft.client.gui.ArsenalTooltip;
 import com.arsenalgraft.client.gui.ClientTextUtil;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.network.ConquestActionPacket;
 import com.arsenalgraft.network.ConquestActionPacket.Action;
+import com.arsenalgraft.rift.conquest.ConquestStageReadiness;
 import com.arsenalgraft.rift.conquest.CoreRecord;
-import com.arsenalgraft.rift.conquest.ConquestCombat;
 import com.arsenalgraft.rift.conquest.DimensionConquest;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.nbt.CompoundTag;
@@ -26,7 +28,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-/** 三类巨构核心共享选址、镇守与节点通行面板:左栏看状态,右栏按「选址 → 镇守 → 通行」排动作。 */
+/** 三类巨构核心共享选址、镇守与节点通行面板:左栏看工程就绪度与核心状态,右栏按「选址 → 镇守 → 通行」排动作。 */
 public final class RiftPanel extends ArsenalPanel {
     private static final long DISMANTLE_CONFIRM_MS = 3000;
     private static final int LEFT_W = 178;
@@ -34,7 +36,7 @@ public final class RiftPanel extends ArsenalPanel {
     private static final int COL_GAP = 4;
     private static final int BTN_H = 18;
     private static final int PROGRESS_H = 34;
-    private static final int CONDITIONS_H = 52;
+    private static final int CONDITIONS_H = 54;
     private static final int SUMMARY_H = 29;
     private static final int STAGES = 6;
     private static final int SITE_Y = 0;
@@ -59,6 +61,7 @@ public final class RiftPanel extends ArsenalPanel {
     private Button dismantleBtn;
     private Button realmBtn;
     private long dismantleArmedAt;
+    private List<Component> pendingTooltip = List.of();
 
     public RiftPanel(ArsenalTerminalScreen screen) { super(screen); }
 
@@ -190,15 +193,23 @@ public final class RiftPanel extends ArsenalPanel {
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         refreshButtons();
+        pendingTooltip = List.of();
         CompoundTag state = ClientConquestState.snapshot();
         DimensionConquest dimension = ClientConquestState.currentDimension();
         renderProgress(g, dimension);
         int conditionsY = y + PROGRESS_H + 4;
-        renderConditions(g, state, conditionsY);
+        renderConditions(g, state, conditionsY, mouseX, mouseY);
         int coreY = conditionsY + CONDITIONS_H + 4;
         renderCore(g, state, dimension, coreY, y + h - coreY);
         renderSummary(g, state, dimension, y + h - SUMMARY_H);
         renderActionColumn(g, state);
+    }
+
+    @Override
+    public void renderOverlay(GuiGraphics g, int mouseX, int mouseY) {
+        if (!pendingTooltip.isEmpty()) {
+            ArsenalTooltip.render(g, font, pendingTooltip, mouseX, mouseY);
+        }
     }
 
     private void renderProgress(GuiGraphics g, DimensionConquest dimension) {
@@ -220,41 +231,53 @@ public final class RiftPanel extends ArsenalPanel {
         }
     }
 
-    private void renderConditions(GuiGraphics g, CompoundTag state, int cy) {
+    private void renderConditions(GuiGraphics g, CompoundTag state, int cy, int mouseX, int mouseY) {
         ArsenalScreenStyle.drawCard(g, x, cy, LEFT_W, CONDITIONS_H, false);
         int next = Math.max(1, state.getInt("NextStage"));
-        g.drawString(font, Component.translatable("gui.arsenalgraft.rift_panel.conditions", next),
+        List<ConquestStageReadiness.CheckItem> checks = ConquestStageReadiness.fromSnapshot(state);
+        long doneCount = checks.stream().filter(ConquestStageReadiness.CheckItem::met).count();
+        String summary = checks.isEmpty() ? "" : doneCount + "/" + checks.size();
+        int summaryW = summary.isEmpty() ? 0 : font.width(summary);
+        Component title = Component.translatable("gui.arsenalgraft.rift_panel.conditions", next);
+        g.drawString(font, ClientTextUtil.trimToWidth(font, title.getString(), LEFT_W - 14 - summaryW),
                 x + 6, cy + 5, ArsenalScreenStyle.ACCENT, false);
-        var player = Minecraft.getInstance().player;
-        if (state.contains("HealthFloor") && player != null) {
-            float health = player.getMaxHealth();
-            int floor = state.getInt("HealthFloor");
-            requirement(g, cy + 17, "gui.arsenalgraft.rift_panel.stat_health",
-                    health, floor, ConquestCombat.displayHealth(health, floor));
+        if (!summary.isEmpty()) {
+            g.drawString(font, summary, x + LEFT_W - 6 - summaryW, cy + 5,
+                    doneCount == checks.size() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER, false);
         }
-        if (state.getInt("OutputFloor") > 0) {
-            requirement(g, cy + 34, state.getBoolean("OutputMeasured")
-                            ? "gui.arsenalgraft.rift_panel.stat_output_peak" : "gui.arsenalgraft.rift_panel.stat_output",
-                    state.getInt("OutputValue"), state.getInt("OutputFloor"));
+        for (int i = 0; i < Math.min(3, checks.size()); i++) {
+            var item = checks.get(i);
+            int rowY = cy + 17 + i * 11;
+            String counter = item.current() + "/" + item.target();
+            int counterW = font.width(counter);
+            int color = item.met() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER;
+            Component label = Component.translatable(
+                    item.met() ? "gui.arsenalgraft.rift_panel.readiness_done"
+                            : "gui.arsenalgraft.rift_panel.readiness_pending",
+                    Component.translatable(item.labelKey()));
+            g.drawString(font, ClientTextUtil.trimToWidth(font, label.getString(), LEFT_W - 16 - counterW),
+                    x + 6, rowY, item.met() ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM, false);
+            g.drawString(font, counter, x + LEFT_W - 6 - counterW, rowY, color, false);
+            if (mouseX >= x + 2 && mouseX < x + LEFT_W - 2 && mouseY >= rowY - 1 && mouseY < rowY + 10) {
+                pendingTooltip = buildReadinessTooltip(item);
+            }
         }
     }
 
-    /** 一行门槛:名称、当前/要求、达成进度条;负值表示这套构筑还没测过。 */
-    private void requirement(GuiGraphics g, int cy, String key, int value, int floor) {
-        requirement(g, cy, key, value, floor, Integer.toString(value));
-    }
-
-    private void requirement(GuiGraphics g, int cy, String key, double value, int floor, String displayedValue) {
-        boolean unknown = value < 0;
-        boolean met = !unknown && value >= floor;
-        int color = unknown ? ArsenalScreenStyle.COPPER : met ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER;
-        g.drawString(font, Component.translatable(key), x + 6, cy, ArsenalScreenStyle.TEXT_DIM, false);
-        Component amount = unknown
-                ? Component.translatable("gui.arsenalgraft.rift_panel.stat_unmeasured", floor)
-                : Component.literal(displayedValue + " / " + floor);
-        g.drawString(font, amount, x + LEFT_W - 6 - font.width(amount), cy, color, false);
-        ArsenalScreenStyle.drawProgressBar(g, x + 6, cy + 10, LEFT_W - 12, 4,
-                unknown || floor <= 0 ? 0 : (float) value / floor, color);
+    private List<Component> buildReadinessTooltip(ConquestStageReadiness.CheckItem item) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable(item.labelKey()).copy()
+                .append(" (" + item.current() + "/" + item.target() + ")"));
+        String tip = Component.translatable(item.tipKey()).getString();
+        for (var wrapped : font.split(Component.literal(tip), 192)) {
+            StringBuilder sb = new StringBuilder();
+            wrapped.accept((idx, style, codePoint) -> {
+                sb.appendCodePoint(codePoint);
+                return true;
+            });
+            lines.add(Component.literal(sb.toString()).withStyle(ChatFormatting.GRAY));
+        }
+        return lines;
     }
 
     private void renderCore(GuiGraphics g, CompoundTag state, DimensionConquest dimension, int top, int height) {
@@ -266,12 +289,21 @@ public final class RiftPanel extends ArsenalPanel {
             cy = line(g, com.arsenalgraft.api.LocalText.decode(battle.getString("Result")), cy, bottom,
                     battle.getBoolean("Won") ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT);
             if (!battle.getBoolean("Done")) {
+                int permille = battle.getInt("ExtractionPermille");
+                int anchors = battle.getInt("ActiveAnchors");
+                String pct = String.format(java.util.Locale.ROOT, "%.1f", permille / 10.0F);
+                cy = line(g, Component.translatable("gui.arsenalgraft.rift_panel.battle_extraction",
+                        pct, battle.getInt("ExtractionRatePct")), cy, bottom,
+                        anchors > 0 ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.ACCENT);
+                ArsenalScreenStyle.drawProgressBar(g, x + 6, cy, LEFT_W - 12, 4, permille / 1000.0F,
+                        anchors > 0 ? ArsenalScreenStyle.DANGER : ArsenalScreenStyle.ACCENT);
+                cy += 8;
                 int integrity = battle.getInt("Integrity");
                 cy = line(g, Component.translatable("gui.arsenalgraft.rift_panel.battle_integrity",
                         integrity, battle.getInt("Elapsed") / 20), cy, bottom, ArsenalScreenStyle.TEXT);
-                ArsenalScreenStyle.drawProgressBar(g, x + 6, cy, LEFT_W - 12, 5, integrity / 100.0F,
+                ArsenalScreenStyle.drawProgressBar(g, x + 6, cy, LEFT_W - 12, 4, integrity / 100.0F,
                         integrity > 35 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.DANGER);
-                cy += 9;
+                cy += 8;
             }
         }
         if (dimension != null) {
@@ -287,9 +319,14 @@ public final class RiftPanel extends ArsenalPanel {
         CompoundTag core = state.getCompound("Core");
         if (core.isEmpty()) {
             if (battle.isEmpty()) {
+                boolean hasSeed = state.contains("SelectedSeed");
                 ArsenalScreenStyle.drawEmptyState(g, font, x, top, LEFT_W, height - SUMMARY_H,
-                        Component.translatable("gui.arsenalgraft.rift_panel.no_core_title").getString(),
-                        Component.translatable("gui.arsenalgraft.rift_panel.no_core_hint").getString());
+                        Component.translatable(hasSeed
+                                ? "gui.arsenalgraft.rift_panel.seed_ready_title"
+                                : "gui.arsenalgraft.rift_panel.no_core_title").getString(),
+                        Component.translatable(hasSeed
+                                ? "gui.arsenalgraft.rift_panel.seed_ready_hint"
+                                : "gui.arsenalgraft.rift_panel.no_core_hint").getString());
             }
             return;
         }
@@ -315,11 +352,14 @@ public final class RiftPanel extends ArsenalPanel {
                 cy, bottom, ArsenalScreenStyle.COPPER);
     }
 
-    /** 左栏底部固定两行:这一档带来了什么产出、下一场有谁出战。 */
+    /** 左栏底部固定两行:这一档实际扫荡多少条已定标/基础产线、下一场有谁出战。 */
     private void renderSummary(GuiGraphics g, CompoundTag state, DimensionConquest dimension, int top) {
         ArsenalScreenStyle.hLine(g, x + 6, top, LEFT_W - 12, ArsenalScreenStyle.LINE);
         int stage = dimension == null ? 0 : dimension.stage();
-        long supplied = ClientConquestState.sources().stream().filter(source -> source.stage() <= stage).count();
+        long supplied = ClientConquestState.sources().stream()
+                .filter(source -> source.stage() <= stage
+                        && (!source.requiresSample() || (dimension != null && dimension.isSeeded(source.resource()))))
+                .count();
         Component supply = stage == 0
                 ? Component.translatable("gui.arsenalgraft.rift_panel.supply_none")
                 : Component.translatable("gui.arsenalgraft.rift_panel.supply", supplied);
@@ -327,8 +367,11 @@ public final class RiftPanel extends ArsenalPanel {
                 x + 6, top + 5, ArsenalScreenStyle.TEXT_DIM, false);
         List<String> members = state.getList("Party", Tag.TAG_COMPOUND).stream()
                 .map(row -> ((CompoundTag) row).getString("Name")).toList();
-        Component party = Component.translatable("gui.arsenalgraft.rift_panel.party",
-                Math.max(1, members.size()), String.join(", ", members));
+        int partySize = Math.max(1, members.size());
+        Component party = partySize == 1
+                ? Component.translatable("gui.arsenalgraft.rift_panel.party_solo")
+                : Component.translatable("gui.arsenalgraft.rift_panel.party",
+                        partySize, String.join(", ", members));
         g.drawString(font, ClientTextUtil.trimToWidth(font, party.getString(), LEFT_W - 12),
                 x + 6, top + 16, ArsenalScreenStyle.TEXT_FAINT, false);
     }
@@ -352,12 +395,30 @@ public final class RiftPanel extends ArsenalPanel {
             g.fill(route.getX() + 2, route.getY() + BTN_H + 1, route.getX() + route.getWidth() - 2,
                     route.getY() + BTN_H + 3, ROUTE_COLORS[selected]);
         }
-        int tipY = y + TRANSIT_Y + 35;
+        int tipY = y + TRANSIT_Y + 33;
+        Component stageTip = stageGuidance(state, core);
+        for (var row : font.split(stageTip, rightW())) {
+            if (tipY + 9 > y + h) break;
+            g.drawString(font, row, rx, tipY, ArsenalScreenStyle.COPPER, false);
+            tipY += 10;
+        }
         for (var row : font.split(Component.translatable("gui.arsenalgraft.rift_panel.idle_tip"), rightW())) {
             if (tipY + 9 > y + h) break;
             g.drawString(font, row, rx, tipY, ArsenalScreenStyle.TEXT_FAINT, false);
-            tipY += 11;
+            tipY += 10;
         }
+    }
+
+    private static Component stageGuidance(CompoundTag state, CompoundTag core) {
+        if (core.isEmpty()) {
+            return Component.translatable("gui.arsenalgraft.rift_panel.stage_tip_setup");
+        }
+        String status = core.getString("Status");
+        if ("READY".equals(status)) {
+            return Component.translatable("gui.arsenalgraft.rift_panel.stage_tip_ready",
+                    Math.max(1, state.getInt("NextStage")));
+        }
+        return Component.translatable("gui.arsenalgraft.rift_panel.stage_tip_preview");
     }
 
     private int line(GuiGraphics g, Component text, int cy, int bottom, int color) {

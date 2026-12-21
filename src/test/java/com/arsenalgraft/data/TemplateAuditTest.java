@@ -272,7 +272,10 @@ class TemplateAuditTest {
     private static final java.util.Set<String> RULE_COMBAT_FEEDBACK = java.util.Set.of(
             "damage", "heal", "scale_damage", "set_damage",
             "armor_pierce", "convert_damage", "add_bonus", "multiply_event",
-            "apply_effect", "burst_signal", "damage_area");
+            "apply_effect", "burst_signal", "damage_area",
+            "blade_wave", "ground_slam", "steam_blast", "chain_arc",
+            "pulse_ring", "deflect_field", "bleed_stack", "guillotine_execute",
+            "siphon_buff", "grant_absorption", "spend_health");
 
     /** 某个模板全部规则效果键的并集。 */
     private static java.util.Set<String> ruleEffectKeys(String templateName) {
@@ -485,8 +488,7 @@ class TemplateAuditTest {
             "assimilated_myelin", "AssimilatedMyelinBehavior",
             "lodestone_navel", "LodestoneNavelBehavior",
             "pneumatic_lung_sac", "PneumaticLungSacBehavior",
-            "wing_membrane_scapula", "WingMembraneScapulaBehavior",
-            "impact_overdrive_core", "ImpactOverdriveAttackReactor"
+            "wing_membrane_scapula", "WingMembraneScapulaBehavior"
     );
 
     @Test

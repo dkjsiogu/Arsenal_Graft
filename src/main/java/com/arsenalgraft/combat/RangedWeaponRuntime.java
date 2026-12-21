@@ -11,12 +11,14 @@ import com.arsenalgraft.component.impl.RangedWeaponComponent;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import com.arsenalgraft.entity.GuidedMissileEntity;
 import com.arsenalgraft.network.RangedWeaponStatePacket;
+import com.arsenalgraft.rift.conquest.ConquestEncounterMechanics;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
@@ -26,13 +28,16 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** 把现有攻击输入转换成经过视线、弹药、动力和热量结算的真实武装动作。 */
+/** 把现有攻击输入转换成经过视线、弹药、动力和热量结算的真实武装动作，并承载等级物理形态进化。 */
 public final class RangedWeaponRuntime {
+    public static final double MAX_WEAPON_LEVEL_GROWTH = 1.32D;
     private static final Map<UUID, Request> REQUESTS = new HashMap<>();
 
     private RangedWeaponRuntime() {}
@@ -63,6 +68,7 @@ public final class RangedWeaponRuntime {
                 && request.dimension().equals(player.level().dimension())
                 && player.level().getGameTime() - request.tick() <= 8 && (request.held() || automatic);
         CombatTargeting.Options options = options(weapon.range(), chip);
+        int level = weaponLevel(player, weapon);
         Aim aim = aim(player, weapon, held ? request : null, chip, options);
         double power = strength(network, weapon.resource());
         double heat = strength(network, BodySignal.HEAT);
@@ -70,36 +76,100 @@ public final class RangedWeaponRuntime {
         boolean shot = weapon.advance(held, aim.target() == null ? -1 : aim.target().getId(), power, ammo, heat);
         if (shot) {
             consume(network, weapon.resource(), weapon.powerCost());
-            network.addDecayingState(BodySignal.HEAT, weapon.heatPerShot(), weapon.kind().name().toLowerCase(java.util.Locale.ROOT), null);
+            // Lv5 聚束臂炮双散热通道使单发净升温下降，等效过热阈值提升至 ~110
+            double effectiveHeat = weapon.kind() == RangedWeaponComponent.Kind.LASER && level >= 5
+                    ? weapon.heatPerShot() * 0.72D : weapon.heatPerShot();
+            network.addDecayingState(BodySignal.HEAT, effectiveHeat, weapon.kind().name().toLowerCase(java.util.Locale.ROOT), null);
             network.pulse(BodySignal.ATTACK_REQUEST, 1, "ranged_weapon",
                     aim.target() == null ? null : PlayerBodySignalRuntime.subject(aim.target()));
             float damage = scaledDamage(player, weapon);
             if (weapon.kind() == RangedWeaponComponent.Kind.LASER) {
-                if (aim.target() != null) {
+                if (level >= 3) {
+                    aim = firePiercingLaser(player, weapon, aim, request, options, damage, level);
+                } else if (aim.target() != null) {
                     RuleDamageDealer.dealWithOwnCooldown(player, aim.target(), ArsenalDamageTypes.KINETIC, damage);
                 }
                 if (player.tickCount % 12 < 4) player.serverLevel().playSound(null, player.blockPosition(),
                         SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.35f, 1.8f);
             } else {
                 consumeAmmunition(player, weapon.ammunition());
+                int salvoCount = level >= 5 ? 7 : (level >= 3 ? 5 : weapon.ammunition());
                 List<LivingEntity> targets = chip != null && chip.getTargetMode() == TargetMode.AOE
                         ? CombatTargeting.findTargetsAroundPlayer(player, aim.target().getId(), options)
                         : List.of(aim.target());
-                for (int i = 0; i < weapon.ammunition(); i++) {
+                Vec3 forward = Vec3.directionFromRotation(0, player.getYRot());
+                Vec3 right = new Vec3(-forward.z, 0, forward.x);
+                Vec3 baseMuzzle = muzzle(player, weapon.kind());
+                for (int i = 0; i < salvoCount; i++) {
                     LivingEntity target = targets.isEmpty() ? aim.target() : targets.get(i % targets.size());
+                    if (level >= 3 && target instanceof Mob mob) {
+                        ConquestEncounterMechanics.shatterEliteShield(mob, player, 80);
+                    }
                     GuidedMissileEntity missile = new GuidedMissileEntity(ArsenalEntityTypes.GUIDED_MISSILE.get(), player.level());
-                    Vec3 origin = muzzle(player, weapon.kind()).add(0, i * 0.18, 0);
+                    double lateral = (i - (salvoCount - 1) * 0.5D) * 0.22D;
+                    double vertical = (i % 2 == 0 ? 0.16D : 0.34D) + (i / 3) * 0.10D;
+                    Vec3 origin = baseMuzzle.add(right.scale(lateral)).add(0, vertical * 0.5D, 0);
                     boolean chosen = target == aim.target();
                     missile.launch(player, target, origin, damage,
-                            options.targetPlayers() || chosen && target instanceof net.minecraft.world.entity.player.Player,
-                            options.targetNeutralMobs() || chosen && !(target instanceof net.minecraft.world.entity.player.Player));
+                            options.targetPlayers() || chosen && target instanceof Player,
+                            options.targetNeutralMobs() || chosen && !(target instanceof Player));
+                    // Macross 式扇形微弹道展开，随后由制导寻的收束
+                    Vec3 arcVel = player.getLookAngle().add(right.scale(lateral * 0.75D)).add(0, 0.24D + vertical * 0.45D, 0)
+                            .normalize().scale(0.85D);
+                    missile.setDeltaMovement(arcVel);
                     player.serverLevel().addFreshEntity(missile);
                 }
                 player.serverLevel().playSound(null, player.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH,
-                        SoundSource.PLAYERS, 1.0f, 0.65f);
+                        SoundSource.PLAYERS, 1.0f, level >= 5 ? 0.55f : 0.65f);
             }
         }
         if (shot || player.tickCount % 4 == 0) sync(player, weapon, aim, power, heat, ammo, shot);
+    }
+
+    /** Lv3+ 聚束臂炮：粗光束沿射线直线贯穿最多 3 个目标（Lv5 双肩交叉电离粒子束）。 */
+    private static Aim firePiercingLaser(ServerPlayer player, RangedWeaponComponent weapon, Aim baseAim,
+                                         Request request, CombatTargeting.Options options, float damage, int level) {
+        Vec3 origin = baseAim.origin();
+        Vec3 rayDir = baseAim.end().subtract(origin);
+        Vec3 dir = rayDir.lengthSqr() > 1e-4 ? rayDir.normalize() : player.getLookAngle();
+        Vec3 maxEnd = origin.add(dir.scale(weapon.range()));
+        HitResult blockHit = player.level().clip(new ClipContext(origin, maxEnd, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, player));
+        Vec3 beamEnd = blockHit.getLocation();
+
+        double beamThickness = level >= 5 ? 0.42D : 0.30D;
+        List<LivingEntity> candidates = new ArrayList<>(player.level().getEntitiesOfClass(
+                LivingEntity.class, new AABB(origin, beamEnd).inflate(beamThickness + 0.15D),
+                entity -> entity != player && entity.isAlive() && entity.isPickable()));
+        candidates.sort(Comparator.comparingDouble(entity -> entity.distanceToSqr(origin)));
+
+        int maxPierce = 3;
+        int pierced = 0;
+        LivingEntity primaryHit = baseAim.target();
+        for (LivingEntity target : candidates) {
+            if (pierced >= maxPierce) break;
+            var clip = target.getBoundingBox().inflate(beamThickness).clip(origin, beamEnd);
+            if (clip.isEmpty()) continue;
+            boolean aimedByHand = request != null && target.getId() == request.preferred()
+                    && CombatTargeting.isValidTarget(player, target, manualOptions(weapon.range()), false);
+            if (!aimedByHand && !CombatTargeting.isValidTarget(player, target, options, false)) continue;
+
+            RuleDamageDealer.dealWithOwnCooldown(player, target, ArsenalDamageTypes.KINETIC, damage);
+            if (level >= 3) {
+                target.igniteForSeconds(2.0F);
+            }
+            if (primaryHit == null) primaryHit = target;
+            pierced++;
+        }
+
+        if (level >= 5 && player.tickCount % 2 == 0) {
+            // 双肩副联装交叉电离束视觉点缀
+            Vec3 altOrigin = muzzle(player, RangedWeaponComponent.Kind.MISSILE);
+            Vec3 mid = altOrigin.lerp(beamEnd, 0.5D);
+            player.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z,
+                    4, 0.15, 0.15, 0.15, 0.02);
+        }
+        return new Aim(origin, beamEnd, primaryHit);
     }
 
     /** 准星亲手指着的目标不受自动索敌范围限制。 */
@@ -155,10 +225,22 @@ public final class RangedWeaponRuntime {
                 .add(right.scale(side)).add(player.getLookAngle().scale(kind == RangedWeaponComponent.Kind.LASER ? 0.6 : 0.15));
     }
 
+    private static int weaponLevel(ServerPlayer player, RangedWeaponComponent weapon) {
+        for (InstalledModification mod : ModificationRegistry.getPlayerModifications(player)) {
+            if (mod.getComponent(RangedWeaponComponent.TYPE) == weapon) {
+                return Math.max(1, mod.getLevel());
+            }
+        }
+        return 1;
+    }
+
     private static float scaledDamage(ServerPlayer player, RangedWeaponComponent weapon) {
         for (InstalledModification mod : ModificationRegistry.getPlayerModifications(player)) {
             if (mod.getComponent(RangedWeaponComponent.TYPE) == weapon) {
-                return (float) (weapon.damage() * Math.pow(mod.getTemplate().getLevelable().growth(), mod.getLevel() - 1));
+                var template = mod.getTemplate();
+                double rawGrowth = template == null ? 1.0D : template.getLevelable().growth();
+                double effectiveGrowth = rawGrowth > 1.0D ? Math.min(MAX_WEAPON_LEVEL_GROWTH, rawGrowth) : 1.0D;
+                return (float) (weapon.damage() * Math.pow(effectiveGrowth, Math.max(0, mod.getLevel() - 1)));
             }
         }
         return weapon.damage();

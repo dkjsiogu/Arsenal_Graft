@@ -10,7 +10,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -72,11 +71,16 @@ public final class ConquestCrafting {
         Map<ResourceLocation, Recipe> result = new LinkedHashMap<>();
         var vanilla = ConquestCatalog.readData("vanilla-recipes").getAsJsonObject();
         vanilla.entrySet().forEach(entry -> add(result, ResourceLocation.withDefaultNamespace(entry.getKey()), entry.getValue().getAsJsonObject()));
-        String[] own = {"graft", "graft_arcane", "graft_resonant", "graft_axiom", "rift_mechanical_altar", "rift_vessel",
+        String[] own = {"graft", "graft_arcane", "graft_resonant", "graft_axiom", "rift_mechanical_altar",
+                "clinical_surgical_table", "sealed_graft_pod",
                 "rift_host_deployment_node", "magic_golem_adapter", "mechanical_automaton_adapter", "flesh_golem_adapter"};
         for (String name : own) {
-            try (var reader = new InputStreamReader(ConquestCrafting.class.getResourceAsStream(
-                    "/data/arsenalgraft/recipe/" + name + ".json"), StandardCharsets.UTF_8)) {
+            var stream = ConquestCrafting.class.getResourceAsStream("/data/arsenalgraft/recipe/" + name + ".json");
+            if (stream == null) {
+                com.arsenalgraft.ArsenalGraft.LOGGER.warn("[conquest] Missing workshop recipe resource: {}", name);
+                continue;
+            }
+            try (var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
                 add(result, ResourceLocation.fromNamespaceAndPath("arsenalgraft", name), JsonParser.parseReader(reader).getAsJsonObject());
             } catch (java.io.IOException e) { throw new IllegalStateException("Cannot read workshop recipe", e); }
         }

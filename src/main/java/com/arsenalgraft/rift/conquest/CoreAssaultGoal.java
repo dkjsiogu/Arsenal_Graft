@@ -6,6 +6,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
@@ -49,13 +51,25 @@ final class CoreAssaultGoal extends Goal {
     public void tick() {
         Vec3 core = Vec3.atBottomCenterOf(battle.core().layout().node(front));
         mob.getNavigation().moveTo(core.x, core.y, core.z, 1.0D);
-        if (mob.position().distanceToSqr(core) < 10) {
+        if (mob.position().distanceToSqr(core) < 10 && hasLineOfSight(core)) {
             warn(core, 2);
-            if (++channel >= CHANNEL_TICKS) {
-                battle.damageCore(boss ? 20 : elite ? 10 : 5);
+            int excessFronts = Math.max(0, battle.fronts().length - Math.max(1, battle.participants().size()));
+            int requiredTicks = CHANNEL_TICKS + excessFronts * 75;
+            if (++channel >= requiredTicks) {
+                battle.damageCore(boss ? 18 : elite ? 8 : 4);
                 channel = 0;
             }
         } else channel = 0;
+    }
+
+    private boolean hasLineOfSight(Vec3 core) {
+        Vec3 eye = mob.getEyePosition();
+        Vec3 target = core.add(0.0D, 1.0D, 0.0D);
+        var hit = battle.level().clip(new ClipContext(
+                eye, target, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mob));
+        return hit.getType() == HitResult.Type.MISS
+                || hit.getLocation().distanceToSqr(target) <= 1.44D
+                || hit.getLocation().distanceToSqr(core) <= 1.44D;
     }
 
     @Override

@@ -10,10 +10,6 @@ import java.util.List;
 
 /**
  * 内置专用条件——**不能**表达成"值表达式 + 比较符"的那些(非数值判定)。
- *
- * <p>数值判定不在这里:{@code {"signal":"heat", ">=":40}}、
- * {@code {"count":{"organs_wired":"stored_impact"}, ">=":3}} 由 {@link RuleParser} 的
- * 比较符路径直接处理,所以每加一个新的值表达式,它自动也能当条件用,不必配套再写一个条件类型。</p>
  */
 final class BuiltinConditions {
 
@@ -21,24 +17,19 @@ final class BuiltinConditions {
     }
 
     static void register() {
-        // 当前是否有在飞的身体事件。tick 规则想区分"战斗中/平时"时用。
         RuleRegistries.registerCondition("has_event", (arg, frame) ->
                 expectBoolean(arg, frame) ? RuleContext::hasEvent : context -> !context.hasEvent());
 
-        // 事件路线:mechanical / magic / flesh / ...
         RuleRegistries.registerCondition("event_route", (arg, frame) -> {
             String route = RuleParser.expectString(arg, frame).trim();
             return context -> context.eventRoute().equalsIgnoreCase(route);
         });
 
-        // 事件旗标:projectile / consume_stored_impact
         RuleRegistries.registerCondition("event_flag", (arg, frame) -> {
             String flag = RuleParser.expectString(arg, frame).trim();
             return context -> context.eventFlag(flag);
         });
 
-        // 伤害类型:id 或以 # 开头的伤害类型标签。
-        // 例:{"damage_type": "#minecraft:is_fire"} / {"damage_type": "arsenalgraft:kinetic"}
         RuleRegistries.registerCondition("damage_type", (arg, frame) -> {
             String type = RuleParser.expectString(arg, frame).trim();
             if (type.isEmpty()) {
@@ -47,9 +38,22 @@ final class BuiltinConditions {
             return context -> context.damageTypeMatches(type);
         });
 
-        // 契约门控:存在**同一个**器官同时满足这组 listens/outputs。
-        // 与 count 的区别是关键的:count 会把"A 监听、B 输出"误判成契约成立。
-        // 例:{"organ_contract": {"listens": ["free_limb"], "outputs": ["stored_impact", "heat"]}}
+        RuleRegistries.registerCondition("every_ticks", (arg, frame) -> {
+            if (!arg.isJsonPrimitive() || !arg.getAsJsonPrimitive().isNumber()) {
+                throw frame.fail("every_ticks 必须是正整数 tick 周期");
+            }
+            long period = Math.max(1L, arg.getAsLong());
+            return context -> (context.gameTime() % period) == 0L;
+        });
+
+        RuleRegistries.registerCondition("cooldown_gate", (arg, frame) -> {
+            if (!arg.isJsonPrimitive() || !arg.getAsJsonPrimitive().isNumber()) {
+                throw frame.fail("cooldown_gate 必须是正整数 tick 冷却");
+            }
+            int ticks = Math.max(1, arg.getAsInt());
+            return context -> context.tryAcquireCooldown(ticks);
+        });
+
         RuleRegistries.registerCondition("organ_contract", (arg, frame) -> {
             JsonObject json = RuleParser.expectObject(arg, frame);
             List<BodySignal> listens = signalList(json, "listens", frame);

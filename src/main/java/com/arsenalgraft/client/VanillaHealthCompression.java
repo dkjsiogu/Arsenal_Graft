@@ -3,6 +3,7 @@ package com.arsenalgraft.client;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.client.hud.HudLayout;
 import com.arsenalgraft.client.hud.VitalsHud;
+import com.arsenalgraft.integration.spell.IronsManaBarCompat;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -44,6 +45,16 @@ public final class VanillaHealthCompression {
             customVitals = false;
             armorCanceled = false;
             foodCanceled = false;
+            return;
+        }
+        if ("irons_spellbooks".equals(event.getName().getNamespace())
+                && event.getName().getPath().contains("mana")) {
+            IronsManaBarCompat.ensureRelocated();
+            if (client == null || client.player == null || client.player.isDeadOrDying()
+                    || client.player.tickCount < 5
+                    || (customVitals && IronsManaBarCompat.overlapsVitals())) {
+                event.setCanceled(true);
+            }
             return;
         }
         boolean vanilla = event.getLayer().getClass().getNestHost() == GuiLayerManager.class;

@@ -2,7 +2,11 @@ package com.arsenalgraft.rule;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.google.gson.JsonObject;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 
@@ -11,7 +15,7 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 内置规则效果注册入口，并负责身体属性与生命恢复类效果。
+ * 内置规则效果注册入口，并负责身体属性、护盾吸收与生命恢复类效果。
  *
  * <p>按“事件 → 信号 → 身体 → 伤害 → 战斗 → 魔力”的固定顺序分块注册，便于排查与审计。</p>
  */
@@ -76,6 +80,42 @@ final class BuiltinEffects {
                 if (fixedAmount) healed *= com.arsenalgraft.rift.conquest.WorldPartBenefits.fixedHealing(entity);
                 if (healed > 0.0F && entity.getHealth() < entity.getMaxHealth()) {
                     entity.heal(healed);
+                }
+            };
+        });
+
+        RuleRegistries.registerEffect("grant_absorption", (arg, frame) -> {
+            RuleValue amount = RuleParser.parseValue(arg, frame);
+            return context -> {
+                LivingEntity entity = context.entity();
+                if (entity == null) {
+                    return;
+                }
+                float shield = (float) Math.max(0.0D, Math.min(200.0D, amount.eval(context)));
+                if (shield <= 0.0F) {
+                    return;
+                }
+                entity.setAbsorptionAmount(Math.max(entity.getAbsorptionAmount(), shield));
+                if (entity.level() instanceof ServerLevel serverLevel) {
+                    serverLevel.sendParticles(ParticleTypes.END_ROD,
+                            entity.getX(), entity.getY() + 1.0D, entity.getZ(),
+                            16, 0.5D, 0.6D, 0.5D, 0.05D);
+                    serverLevel.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
+                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.2F);
+                }
+            };
+        });
+
+        RuleRegistries.registerEffect("spend_health", (arg, frame) -> {
+            RuleValue cost = RuleParser.parseValue(arg, frame);
+            return context -> {
+                LivingEntity entity = context.entity();
+                if (entity == null) {
+                    return;
+                }
+                float spent = (float) Math.max(0.0D, cost.eval(context));
+                if (spent > 0.0F && entity.getHealth() > spent + 2.0F) {
+                    entity.setHealth(entity.getHealth() - spent);
                 }
             };
         });

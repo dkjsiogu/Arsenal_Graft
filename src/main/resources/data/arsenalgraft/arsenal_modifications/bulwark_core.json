@@ -6,15 +6,15 @@
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 2048
+      "count": 320
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 1536
+      "count": 320
     },
     {
       "item": "minecraft:coal",
-      "count": 1024
+      "count": 288
     },
     {
       "item": "minecraft:redstone",
@@ -26,7 +26,7 @@
     },
     {
       "item": "minecraft:cobblestone",
-      "count": 16384
+      "count": 1280
     }
   ],
   "body": {
@@ -49,8 +49,8 @@
       "type": "attribute",
       "modifiers": {
         "minecraft:max_health": {
-          "amount": 1.0,
-          "operation": "MULTIPLY_TOTAL"
+          "amount": 80.0,
+          "operation": "ADDITION"
         },
         "minecraft:armor": {
           "amount": 8.0,
@@ -66,7 +66,7 @@
   ],
   "rules": [
     {
-      "_comment": "壁垒吸收:门槛是'这一下达到最大生命的 2%'——擦伤不触发,重击才吸。吸收量 = 本次伤害 15%,同时写进 impact_absorbed 供蓄能类器官入库。",
+      "_comment": "壁垒吸收:单次入站伤害超过最大生命5%时吸收20%伤害并写入 impact_absorbed 喂给蓄能反击链。",
       "when": {
         "damage": "taken"
       },
@@ -77,13 +77,13 @@
             {
               "self": "max_health"
             },
-            0.02
+            0.05
           ]
         }
       },
       "then": [
         {
-          "scale_damage": 0.85
+          "scale_damage": 0.8
         },
         {
           "add_signal": {
@@ -93,7 +93,7 @@
                 {
                   "event": "damage"
                 },
-                0.15
+                0.2
               ]
             },
             "source": "bulwark_core"

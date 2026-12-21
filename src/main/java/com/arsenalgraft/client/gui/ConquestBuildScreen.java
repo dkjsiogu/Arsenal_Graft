@@ -59,12 +59,15 @@ public final class ConquestBuildScreen extends ArsenalSubScreen {
             warningsY += RANGE_H + 4;
         }
         renderWarnings(g, warningsY, contentY() + contentH() - warningsY);
-        Component label = press == null
+        boolean tooFar = validCoreState() && !inConfirmRange();
+        Component label = tooFar
+                ? Component.translatable("gui.arsenalgraft.conquest_build.too_far")
+                : press == null
                 ? Component.translatable("gui.arsenalgraft.conquest_build.hold_prompt")
-                : held < 60
-                ? Component.translatable("gui.arsenalgraft.conquest_build.hold_progress", held * 100 / 60)
+                : held < CoreBuildConfirmation.HOLD_TICKS
+                ? Component.translatable("gui.arsenalgraft.conquest_build.hold_progress", held * 100 / CoreBuildConfirmation.HOLD_TICKS)
                 : Component.translatable("gui.arsenalgraft.conquest_build.hold_waiting");
-        drawHoldBar(g, holdX(), footerY(), holdW(), 20, current(), press == null ? 0 : held / 60.0F, label);
+        drawHoldBar(g, holdX(), footerY(), holdW(), 20, current(), press == null ? 0 : Math.min(1.0F, held / 60.0F), label);
         super.render(g, mouseX, mouseY, partialTick);
     }
 
@@ -116,13 +119,25 @@ public final class ConquestBuildScreen extends ArsenalSubScreen {
 
     private static String size(CoreLayout value) { return value.width() + " x " + value.width() + " x " + value.height(); }
 
-    private boolean current() {
+    private boolean validCoreState() {
         CompoundTag core = ClientConquestState.snapshot().getCompound("Core");
         if (layout == null || minecraft.player == null || !core.hasUUID("Id") || !coreId.equals(core.getUUID("Id"))) return false;
         return core.getUUID("Owner").equals(minecraft.player.getUUID())
                 && layout.equals(CoreRecord.loadLayout(core.getCompound("Requested")))
                 && (core.getString("Status").equals("PREVIEW") || core.getString("Status").equals("BLOCKED")
                     || core.getString("Status").equals("READY"));
+    }
+
+    private boolean inConfirmRange() {
+        CompoundTag core = ClientConquestState.snapshot().getCompound("Core");
+        if (layout == null || minecraft.player == null || minecraft.level == null || core.isEmpty()) return false;
+        String dim = core.getString("Dimension");
+        if (!dim.isEmpty() && !dim.equals(minecraft.level.dimension().location().toString())) return false;
+        return layout.bounds().inflate(32).contains(minecraft.player.position());
+    }
+
+    private boolean current() {
+        return validCoreState() && inConfirmRange();
     }
 
     private boolean inside(double x, double y) {
@@ -144,7 +159,10 @@ public final class ConquestBuildScreen extends ArsenalSubScreen {
         if (core.hasUUID("Id") && core.getUUID("Id").equals(coreId) && CoreBuilder.working(CoreRecord.Status.valueOf(core.getString("Status")))) {
             onClose(); return;
         }
-        if (!minecraft.isWindowActive() || !current()) { cancelHold(); return; }
+        if (!minecraft.isWindowActive() || !current() || held >= CoreBuildConfirmation.HOLD_TICKS + 40) {
+            cancelHold();
+            return;
+        }
         held++;
         if (held % 5 == 0) {
             send(Action.BUILD_ARM, 1);

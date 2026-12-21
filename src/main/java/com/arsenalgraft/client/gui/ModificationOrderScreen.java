@@ -17,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** 购买前展示整单大额报价的改造订单界面。 */
+/** 手术与封装前展示整单耗材明细的改造确认界面。 */
 public final class ModificationOrderScreen extends ArsenalSubScreen {
     private static final int ROW_H = 20;
     private static final int CANCEL_W = 140;
@@ -52,8 +52,11 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
                 ? "gui.arsenalgraft.order.confirm_upgrade"
                 : craftAsPod ? "gui.arsenalgraft.workshop.craft_pod"
                              : "gui.arsenalgraft.order.confirm");
+        Component cancelLabel = Component.translatable(craftAsPod
+                ? "gui.arsenalgraft.order.cancel_pod"
+                : "gui.arsenalgraft.order.cancel");
         addRenderableWidget(ArsenalButton.of(contentX(), footerY(), CANCEL_W, 18,
-                Component.translatable("gui.arsenalgraft.order.cancel"), b -> onClose()));
+                cancelLabel, b -> onClose()));
         addRenderableWidget(ArsenalButton.primary(contentX() + CANCEL_W + GAP, footerY(), contentW() - CANCEL_W - GAP, 18,
                 confirmLabel, b -> {
                     PacketDistributor.sendToServer(order);

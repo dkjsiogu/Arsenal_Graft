@@ -31,10 +31,10 @@ final class ConquestLoadouts {
         mods.addAll(List.of("blood_pump_heart", "root_weave", "shield_arm", "cooling_module"));
         if (route.equals("mechanical")) {
             mods.addAll(List.of("mechanical_arm", "hydraulic_compressor", "hydraulic_pulverizer"));
-            if (stage >= 4) mods.addAll(List.of("heterograft_six_arms", "giant_slayer", "governor_amplifier"));
+            if (stage >= 4) mods.addAll(List.of("heterograft_six_arms", "kinetic_momentum_matrix", "governor_amplifier"));
             if (stage >= 5) {
                 mods.remove("governor_amplifier");
-                mods.addAll(List.of("kinetic_resonator", "kinetic_resonator", "kinetic_loop_coupler"));
+                mods.addAll(List.of("kinetic_resonator", "kinetic_overdrive", "momentum_loop_lattice"));
             }
         } else if (route.equals("flesh")) {
             mods.remove("aether_phase_engine"); mods.remove("thermal_boiler_core"); mods.remove("kinetic_reservoir");
@@ -44,9 +44,9 @@ final class ConquestLoadouts {
             if (stage >= 5) { mods.remove("blood_rage_gland"); mods.addAll(List.of("blood_bastion", "bastion_resonator")); }
         } else {
             mods.addAll(List.of("heterograft_combat", "predator_marking", "necrotic_feeder", "vengeful_suture"));
-            if (stage >= 4) mods.addAll(List.of("heterograft_six_arms", "giant_slayer", "bleeding_edge"));
+            if (stage >= 4) mods.addAll(List.of("heterograft_six_arms", "executioner_contract", "bleeding_edge"));
             if (stage >= 5) {
-                mods.remove("giant_slayer");
+                mods.remove("executioner_contract");
                 mods.addAll(List.of("kinetic_resonator", "blood_bastion", "arcane_warframe"));
             }
         }

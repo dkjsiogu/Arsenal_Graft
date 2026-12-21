@@ -1,6 +1,7 @@
 package com.arsenalgraft.sim;
 
 import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.support.TemplateTestSupport;
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.body.BodyOrganRole;
 import com.arsenalgraft.body.BodyRoute;
@@ -125,8 +126,9 @@ class BuildDpsModelRuleAmplifierTest {
         List<ModificationTemplate> charged = List.of(overdrive,
                 producer("p1"), producer("p2"), producer("p3"),
                 producer("p4"), producer("p5"), producer("p6"));
-        assertEquals(2.0D, BuildDpsModel.ruleMultiplier(charged, "attack", "mechanical"), 1e-9,
-                "攒够蓄能后超频器生效,模拟器应当给出 ×2");
+        assertEquals(1.0D, BuildDpsModel.ruleMultiplier(charged, "attack", "mechanical"), 1e-9,
+                "去纯倍率化后超频器改为 ground_slam 物理震地破盾,不再输出算术乘区");
+        assertTrue(TemplateTestSupport.templateJsonRaw("kinetic_overdrive").contains("ground_slam"));
 
         // 差一件就点不着——门槛是真的门槛,不是四舍五入。
         List<ModificationTemplate> almost = List.of(overdrive,

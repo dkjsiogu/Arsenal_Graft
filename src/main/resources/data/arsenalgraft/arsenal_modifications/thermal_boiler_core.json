@@ -18,11 +18,11 @@
     },
     {
       "item": "minecraft:oak_log",
-      "count": 3072
+      "count": 1024
     },
     {
       "item": "minecraft:cobblestone",
-      "count": 3072
+      "count": 1024
     },
     {
       "item": "minecraft:sand",
@@ -126,15 +126,15 @@
         "requirements": [
           {
             "item": "minecraft:iron_ingot",
-            "count": 2048
+            "count": 320
           },
           {
             "item": "minecraft:copper_ingot",
-            "count": 1536
+            "count": 320
           },
           {
             "item": "minecraft:coal",
-            "count": 1024
+            "count": 288
           },
           {
             "item": "minecraft:redstone",
@@ -146,7 +146,7 @@
           },
           {
             "item": "minecraft:cobblestone",
-            "count": 16384
+            "count": 1280
           }
         ]
       },
@@ -155,15 +155,15 @@
         "requirements": [
           {
             "item": "minecraft:iron_ingot",
-            "count": 4096
+            "count": 800
           },
           {
             "item": "minecraft:copper_ingot",
-            "count": 3072
+            "count": 768
           },
           {
             "item": "minecraft:coal",
-            "count": 2048
+            "count": 704
           },
           {
             "item": "minecraft:redstone",
@@ -175,7 +175,7 @@
           },
           {
             "item": "minecraft:cobblestone",
-            "count": 32768
+            "count": 4352
           }
         ]
       }

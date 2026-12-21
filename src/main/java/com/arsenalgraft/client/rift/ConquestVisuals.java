@@ -3,7 +3,6 @@ package com.arsenalgraft.client.rift;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
-import com.arsenalgraft.rift.RiftRitualRoute;
 import com.arsenalgraft.rift.conquest.CoreLayout;
 import com.arsenalgraft.rift.conquest.CoreRecord;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -15,6 +14,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.AABB;
@@ -26,7 +26,9 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
-/** 真实巨构上的选址、物流、前线和世界裂痕；体积与碰撞仍由世界构件提供。 */
+import java.util.Locale;
+
+/** 真实巨构上的选址、物流、前线、排异晶核锁链与世界裂痕；体积与碰撞仍由世界构件提供。 */
 @EventBusSubscriber(modid = ArsenalGraft.MODID, value = Dist.CLIENT)
 public final class ConquestVisuals {
     private static long lastSound;
@@ -74,13 +76,25 @@ public final class ConquestVisuals {
             }
         }
         CompoundTag battle = snapshot.getCompound("Battle");
-        if (!selected.isEmpty() && !battle.isEmpty() && !battle.getBoolean("Done")) {
+        boolean activeBattle = !selected.isEmpty() && !battle.isEmpty() && !battle.getBoolean("Done");
+        if (activeBattle) {
             var layout = CoreRecord.loadLayout(selected.getCompound("Layout"));
             var lines = buffers.getBuffer(RenderType.lines());
+            int[] jammed = battle.getIntArray("JammedFronts");
             for (int front : battle.getIntArray("Fronts")) {
+                boolean isJammed = containsInt(jammed, front);
+                int frontColor = isJammed ? 0xff3b4e : 0xffb44a;
                 BlockPos node = layout.node(front);
-                outline(pose, lines, new AABB(Vec3.atLowerCornerOf(node.offset(-5, 0, -5)), Vec3.atLowerCornerOf(node.offset(6, 0, 6))).inflate(0, 0.1, 0), 0xffb44a);
-                outline(pose, lines, new AABB(Vec3.atLowerCornerOf(node.offset(-1, 0, -1)), Vec3.atLowerCornerOf(node.offset(2, 8, 2))), 0xffb44a);
+                outline(pose, lines, new AABB(Vec3.atLowerCornerOf(node.offset(-5, 0, -5)),
+                        Vec3.atLowerCornerOf(node.offset(6, 0, 6))).inflate(0, 0.1, 0), frontColor);
+                outline(pose, lines, new AABB(Vec3.atLowerCornerOf(node.offset(-1, 0, -1)),
+                        Vec3.atLowerCornerOf(node.offset(2, 8, 2))), frontColor);
+            }
+            int blockerColor = battle.contains("BlockerBeamColor") ? battle.getInt("BlockerBeamColor") : 0xff2e63;
+            for (long packed : battle.getLongArray("AnchorPositions")) {
+                BlockPos anchorPos = BlockPos.of(packed);
+                outline(pose, lines, new AABB(Vec3.atLowerCornerOf(anchorPos.offset(-1, 0, -1)),
+                        Vec3.atLowerCornerOf(anchorPos.offset(2, 3, 2))).inflate(0.15), blockerColor);
             }
         }
         buffers.endBatch(RenderType.lines());
@@ -91,13 +105,16 @@ public final class ConquestVisuals {
             CoreLayout layout = CoreRecord.loadLayout(core.getCompound("Layout"));
             if (layout.center().distSqr(mc.player.blockPosition()) > 512 * 512) continue;
             boolean ownBattle = selected.hasUUID("Id") && selected.getUUID("Id").equals(core.getUUID("Id"));
-            // 巨构本体与魔法远距天幕大法阵可远超地面工地范围，大幅扩宽视锥包围盒防止抬头或斜视时被误裁剪
             double inflateXZ = Math.max(layout.bodyWidth() * 1.70, 128.0);
             double inflateY = Math.max(layout.height() * 1.05, 96.0);
             if (event.getFrustum().isVisible(layout.bounds().inflate(inflateXZ, inflateY, inflateXZ))) {
                 ConquestCoreRenderer.render(mc, pose, camera, core, layout, ownBattle ? battle : new CompoundTag(), time);
             }
-            flow(pose.last().pose(), buffers.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW), camera, layout, time);
+            var vortex = buffers.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW);
+            flow(pose.last().pose(), vortex, camera, layout, ownBattle ? battle : new CompoundTag(), time);
+            if (ownBattle && activeBattle) {
+                renderAnchorLockBeams(pose.last().pose(), vortex, camera, layout, battle, time);
+            }
         }
         var dimension = ClientConquestState.currentDimension();
         if (dimension != null && dimension.stage() > 0) {
@@ -108,22 +125,53 @@ public final class ConquestVisuals {
         buffers.endBatch();
     }
 
+    private static boolean containsInt(int[] arr, int target) {
+        for (int v : arr) if (v == target) return true;
+        return false;
+    }
+
     private static void outline(PoseStack pose, VertexConsumer lines, AABB box, int color) {
         LevelRenderer.renderLineBox(pose, lines, box, (color >> 16 & 255) / 255f,
                 (color >> 8 & 255) / 255f, (color & 255) / 255f, 0.8f);
     }
 
-    private static void flow(Matrix4f matrix, VertexConsumer vertices, Vec3 camera, CoreLayout layout, float time) {
-        int color = switch (layout.route()) { case FLESH -> 0xe84764; case MECHANICAL -> 0xffbd62; case MAGIC -> 0xb9a2ff; };
+    private static void flow(Matrix4f matrix, VertexConsumer vertices, Vec3 camera,
+                             CoreLayout layout, CompoundTag battle, float time) {
+        boolean fighting = !battle.isEmpty() && !battle.getBoolean("Done");
+        boolean anchorLocked = fighting && battle.getInt("ActiveAnchors") > 0;
+        int[] jammed = fighting ? battle.getIntArray("JammedFronts") : new int[0];
+        int baseColor = switch (layout.route()) {
+            case FLESH -> 0xe84764;
+            case MECHANICAL -> 0xffbd62;
+            case MAGIC -> 0xb9a2ff;
+        };
+        float speedDiv = anchorLocked ? 420f : fighting ? 64f : 120f;
         Vec3 center = Vec3.atCenterOf(layout.center()).add(0, layout.height() * 0.4, 0);
         for (int side = 1; side <= 4; side++) {
+            boolean sideJammed = containsInt(jammed, side);
+            int color = anchorLocked || sideJammed ? 0xff3b56 : baseColor;
             Vec3 source = layout.arrival(side).add(0, 1.5, 0);
             for (int pulse = 0; pulse < 3; pulse++) {
-                double progress = (time / 120 + pulse / 3.0) % 1;
+                double progress = (time / speedDiv + pulse / 3.0) % 1;
                 Vec3 from = source.lerp(center, progress);
-                Vec3 to = source.lerp(center, Math.min(1, progress + 0.055));
-                beam(matrix, vertices, camera, from, to, 0.10f + layout.stage() * 0.018f, color, 155);
+                Vec3 to = source.lerp(center, Math.min(1, progress + (fighting ? 0.085 : 0.055)));
+                beam(matrix, vertices, camera, from, to, 0.10f + layout.stage() * 0.018f, color, fighting ? 195 : 155);
             }
+        }
+    }
+
+    /** 为场上每一颗存活的【维度排异晶核】绘制直指巨构核心的高亮猩红锁相光束，玩家抬头即可循线定位晶核方位。 */
+    private static void renderAnchorLockBeams(Matrix4f matrix, VertexConsumer vertices, Vec3 camera,
+                                              CoreLayout layout, CompoundTag battle, float time) {
+        Vec3 coreFocus = Vec3.atCenterOf(layout.center()).add(0, Math.max(4.0, layout.height() * 0.36), 0);
+        float pulseWidth = 0.22f + 0.05f * (float) Math.sin(time * 0.25f);
+        int beamColor = battle.contains("BlockerBeamColor") ? battle.getInt("BlockerBeamColor") : 0xff2452;
+        int pillarColor = battle.contains("BlockerPillarColor") ? battle.getInt("BlockerPillarColor") : 0xff7597;
+        for (long packed : battle.getLongArray("AnchorPositions")) {
+            BlockPos pos = BlockPos.of(packed);
+            Vec3 anchorCenter = Vec3.atCenterOf(pos).add(0, 0.85, 0);
+            beam(matrix, vertices, camera, anchorCenter, coreFocus, pulseWidth, beamColor, 215);
+            beam(matrix, vertices, camera, anchorCenter, anchorCenter.add(0, 14.0, 0), 0.14f, pillarColor, 175);
         }
     }
 
@@ -173,31 +221,60 @@ public final class ConquestVisuals {
             }
         }
         if (!fighting && !preview && warning == null) return;
-        int width = 210, x = Math.max(4, mc.getWindow().getGuiScaledWidth() - width - 8);
-        int y = Math.max(4, mc.getWindow().getGuiScaledHeight() - 167);
-        ArsenalScreenStyle.drawInset(g, x, y, width, fighting || warning != null ? 59 : 51);
+        int boxH = fighting ? 68 : warning != null ? 59 : 51;
+        int width = 214, x = Math.max(4, mc.getWindow().getGuiScaledWidth() - width - 8);
+        int y = Math.max(4, mc.getWindow().getGuiScaledHeight() - 176);
+        ArsenalScreenStyle.drawInset(g, x, y, width, boxH);
         if (fighting) {
+            int permille = battle.getInt("ExtractionPermille");
+            int ratePct = battle.getInt("ExtractionRatePct");
+            int anchors = battle.getInt("ActiveAnchors");
             int integrity = battle.getInt("Integrity");
-            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.core_stage",
-                    integrity, battle.getInt("Stage")), x + 6, y + 6, 0xffcf80, false);
-            ArsenalScreenStyle.drawProgressBar(g, x + 6, y + 18, width - 12, 4, integrity / 100f, integrity < 30 ? 0xff6655 : 0x65d3bc);
-            g.drawString(mc.font, mc.font.plainSubstrByWidth(com.arsenalgraft.api.LocalText.decode(battle.getString("Result")).getString(), width - 12), x + 6, y + 28, 0xffffff, false);
-            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.time_left",
-                    Math.max(0, (battle.getInt("Limit") - battle.getInt("Elapsed")) / 20)), x + 6, y + 43, 0xaec4cb, false);
+            String pctStr = String.format(Locale.ROOT, "%.1f", permille / 10.0f);
+
+            Component extractTitle = Component.translatable("gui.arsenalgraft.conquest_hud.extraction_title",
+                    battle.getInt("Stage"), pctStr);
+            g.drawString(mc.font, extractTitle, x + 6, y + 5,
+                    anchors > 0 ? 0xff6677 : permille >= 850 ? 0xffcf80 : 0x65d3bc, false);
+
+            Component rateBadge = anchors > 0
+                    ? Component.translatable("gui.arsenalgraft.conquest_hud.anchor_clamped", anchors)
+                    : Component.translatable("gui.arsenalgraft.conquest_hud.extraction_rate", ratePct);
+            g.drawString(mc.font, rateBadge, x + width - 6 - mc.font.width(rateBadge), y + 5,
+                    anchors > 0 ? 0xff4d6d : ratePct >= 100 ? 0x65d3bc : 0xffcf80, false);
+
+            int extractBarColor = anchors > 0 ? 0xff3b56 : permille >= 850 ? 0xffcf80 : 0x65d3bc;
+            ArsenalScreenStyle.drawProgressBar(g, x + 6, y + 16, width - 12, 4, permille / 1000f, extractBarColor);
+
+            Component integrityLabel = Component.translatable("gui.arsenalgraft.conquest_hud.integrity_short", integrity);
+            g.drawString(mc.font, integrityLabel, x + 6, y + 23, integrity < 35 ? 0xff6655 : 0xd8e2e6, false);
+            Component timeLabel = Component.translatable("gui.arsenalgraft.conquest_hud.time_left",
+                    Math.max(0, (battle.getInt("Limit") - battle.getInt("Elapsed")) / 20));
+            g.drawString(mc.font, timeLabel, x + width - 6 - mc.font.width(timeLabel), y + 23, 0xaec4cb, false);
+            ArsenalScreenStyle.drawProgressBar(g, x + 6, y + 34, width - 12, 3, integrity / 100f,
+                    integrity < 30 ? 0xff6655 : 0x5aa897);
+
+            String statusText = com.arsenalgraft.api.LocalText.decode(battle.getString("Result")).getString();
+            int lineY = y + 41;
+            for (var row : mc.font.split(Component.literal(statusText), width - 12)) {
+                if (lineY + 9 > y + boxH - 2) break;
+                g.drawString(mc.font, row, x + 6, lineY, 0xffffff, false);
+                lineY += 10;
+            }
         } else if (warning != null) {
             var label = warning.getString("Status").equals("WARNING")
-                    ? net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.warn_countdown",
+                    ? Component.translatable("gui.arsenalgraft.conquest_hud.warn_countdown",
                             Math.max(0, (warning.getLong("WarningUntil") - ClientConquestState.clock() + 19) / 20))
-                    : net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.warn_clearing");
+                    : Component.translatable("gui.arsenalgraft.conquest_hud.warn_clearing");
             g.drawString(mc.font, label, x + 6, y + 6, 0xff6655, false);
-            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.warn_evacuate"), x + 6, y + 23, 0xffcf80, false);
-            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.warn_no_home"), x + 6, y + 40, 0xaec4cb, false);
+            g.drawString(mc.font, Component.translatable("gui.arsenalgraft.conquest_hud.warn_evacuate"), x + 6, y + 23, 0xffcf80, false);
+            g.drawString(mc.font, Component.translatable("gui.arsenalgraft.conquest_hud.warn_no_home"), x + 6, y + 40, 0xaec4cb, false);
         } else {
             var layout = CoreRecord.loadLayout(core.getCompound("Requested"));
-            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.preview_size",
+            g.drawString(mc.font, Component.translatable("gui.arsenalgraft.conquest_hud.preview_size",
                     layout.width(), layout.width(), layout.height()), x + 6, y + 6, 0x65d3bc, false);
-            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.preview_terminal"), x + 6, y + 21, 0xffcf80, false);
-            g.drawString(mc.font, net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.conquest_hud.preview_hint"), x + 6, y + 36, 0xaec4cb, false);
+            g.drawString(mc.font, Component.translatable("gui.arsenalgraft.conquest_hud.preview_terminal"), x + 6, y + 21, 0xffcf80, false);
+            g.drawString(mc.font, Component.translatable("gui.arsenalgraft.conquest_hud.preview_hint"), x + 6, y + 36, 0xaec4cb, false);
         }
     }
 

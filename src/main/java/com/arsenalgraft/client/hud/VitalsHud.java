@@ -10,14 +10,6 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * 自绘生命/护甲/饥饿仪表。
- *
- * <p>原版是“左红心、右鸡腿”两套图标各占半边；高生命值时红心还要压缩成一行，玩家看到
- * 的数字与图标数量对不上。这里把同一行拆成两条同尺寸仪表：左半生命（含受伤残影与吸收盾），
- * 右半饥饿（含饱和度细线），护甲读数抬到生命条上方一行——正好是原版护甲层让出来的位置。
- * 两条仪表拼起来仍与快捷栏同宽，视觉上是一条完整的“生命体征带”。</p>
- *
- * <p>血条不改变任何生命/吸收/饥饿/闪烁数值，只改变显示。生命、护甲、食物三层是否被
- * 第三方模组接管由 {@link VanillaHealthCompression} 判断；被接管的那一段让位，不重复画。</p>
  */
 public final class VitalsHud {
 
@@ -27,6 +19,7 @@ public final class VitalsHud {
     private static final int ARMOR_COLOR = 0xFF9FB6BE;
     private static final int BONE = 0xFFE6E1D8;
 
+    private static int lastPlayerId = Integer.MIN_VALUE;
     private static float ghostHealth = -1.0F;
     private static float lastHealth = -1.0F;
     private static float flash = 0.0F;
@@ -45,10 +38,9 @@ public final class VitalsHud {
         int y = HudLayout.vitalsY(g.guiHeight());
         float max = Math.max(1.0F, player.getMaxHealth());
         float health = Mth.clamp(player.getHealth(), 0.0F, max);
-        update(health, max);
+        update(player.getId(), health, max);
 
         HudSkin.panel(g, x, y, HudLayout.VITALS_W, HudLayout.VITALS_H);
-        // 一条很轻的铜色顶线，给“器械”一点温度；不压过内容。
         g.fill(x + 6, y + 2, x + HudLayout.VITALS_W - 6, y + 3, 0x667A5232);
 
         drawHealth(g, mc.font, player, HudLayout.healthX(screenW), y + 5,
@@ -74,7 +66,6 @@ public final class VitalsHud {
             int shieldW = Math.round((w - 2) * absorbRatio);
             g.fill(x + 1, y + h - 2, x + 1 + shieldW, y + h - 1, 0xE0D8B45A);
         }
-        // 低血量不整条闪烁，只让心形与数字变暖，避免战斗时抢视线。
         boolean low = ratio <= 0.25F;
         HudSkin.icon(g, HudSkin.ICON_HEART, x + 4, y + 2, 8, low ? 0.7F + 0.3F * lowPulse() : 1.0F);
         String value = Mth.ceil(health) + "/" + Mth.ceil(max);
@@ -105,7 +96,6 @@ public final class VitalsHud {
         int armor = player.getArmorValue();
         int color = armor > 0 ? ARMOR_COLOR : 0xFF3F4A4E;
         g.fill(x - 1, y + 5, x, y + 17, 0xFF2A363C);
-        // 4x5 的小盾形，比一条色条更容易读成“护甲”。
         g.fill(x + 2, y + 7, x + 6, y + 8, color);
         g.fill(x + 1, y + 8, x + 7, y + 10, color);
         g.fill(x + 2, y + 10, x + 6, y + 12, color);
@@ -123,8 +113,17 @@ public final class VitalsHud {
         return com.arsenalgraft.client.gui.ClientTextUtil.trimToWidth(font, text, width);
     }
 
-    /** 掉血闪白、回血淡绿、残影缓慢回落，帧率无关。 */
-    private static void update(float health, float max) {
+    /** 掉血闪白、回血淡绿、残影缓慢回落，重生换实体时立刻归零旧残影。 */
+    private static void update(int playerId, float health, float max) {
+        if (playerId != lastPlayerId) {
+            lastPlayerId = playerId;
+            ghostHealth = health;
+            lastHealth = health;
+            flash = 0.0F;
+            healing = false;
+            lastFrameNanos = System.nanoTime();
+            return;
+        }
         long now = System.nanoTime();
         float dt = lastFrameNanos == 0L ? 0.0F : Math.min(0.1F, (now - lastFrameNanos) / 1_000_000_000.0F);
         lastFrameNanos = now;
@@ -136,7 +135,6 @@ public final class VitalsHud {
         }
         healing = lastHealth >= 0.0F && health > lastHealth + 0.01F;
         lastHealth = health;
-        // 残影每秒回落 18 点，高血量下也不会拖太久。
         ghostHealth = Math.max(health, ghostHealth - dt * 18.0F);
         flash = Math.max(0.0F, flash - dt * 2.6F);
     }
@@ -144,10 +142,6 @@ public final class VitalsHud {
     private static float lowPulse() {
         double phase = (System.currentTimeMillis() % 900L) / 900.0;
         return (float) (0.5 + 0.5 * Math.sin(phase * Math.PI * 2.0));
-    }
-
-    private static int withAlpha(int argb, int alpha) {
-        return (Mth.clamp(alpha, 0, 255) << 24) | (argb & 0x00FFFFFF);
     }
 
     /** 供布局验收/测试读取。 */

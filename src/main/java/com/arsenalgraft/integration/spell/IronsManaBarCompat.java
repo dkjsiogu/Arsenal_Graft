@@ -20,13 +20,25 @@ public final class IronsManaBarCompat {
     private static final Logger LOGGER = LoggerFactory.getLogger(IronsManaBarCompat.class);
     private static final String MOD_ID = "irons_spellbooks";
     private static final String CLIENT_CONFIGS = "io.redspace.ironsspellbooks.config.ClientConfigs";
+    private static final long RECHECK_INTERVAL_NS = 500_000_000L;
 
     private static boolean relocated;
+    private static long lastCheckNanos;
 
     private IronsManaBarCompat() {
     }
 
-    /** 客户端启动时调用一次；Iron's 缺席、配置已自定义或反射失败都安全跳过。 */
+    /** 周期性轻量复核：防止配置重载或重生重连后 Iron's 默认锚点回退到 Hunger 造成双条叠画。 */
+    public static void ensureRelocated() {
+        long now = System.nanoTime();
+        if (now - lastCheckNanos < RECHECK_INTERVAL_NS) {
+            return;
+        }
+        lastCheckNanos = now;
+        relocateForVitalsHud();
+    }
+
+    /** 客户端启动时调用；Iron's 缺席、配置已自定义或反射失败都安全跳过。 */
     public static void relocateForVitalsHud() {
         if (!ModList.get().isLoaded(MOD_ID)) {
             return;

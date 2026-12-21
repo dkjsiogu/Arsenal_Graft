@@ -293,9 +293,7 @@ public final class ArcaneSurvivalAutoShot {
         for (var entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof LivingEntity living) || !living.isAlive() || !living.hasCustomName()
                     || !mc.player.hasLineOfSight(living) || mc.player.distanceToSqr(living) > 40 * 40) continue;
-            String name = living.getCustomName().getString();
-            if (!name.startsWith("维度反抗") && !name.startsWith("反抗精英") && !name.startsWith("维度首领")
-                    && !name.startsWith("Dimension ") && !name.startsWith("Resistance ")) continue;
+            if (!ConquestPlayerPilot.isConquestHostile(living)) continue;
             if (target == null || mc.player.distanceToSqr(living) < mc.player.distanceToSqr(target)) target = living;
         }
         if (target == null && kind != ArcaneArtComponent.Kind.INCARNATION) return;

@@ -5,35 +5,35 @@
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 49152
+      "count": 1024
     },
     {
       "item": "minecraft:bone",
-      "count": 24576
+      "count": 1024
     },
     {
       "item": "minecraft:leather",
-      "count": 24576
+      "count": 1024
     },
     {
       "item": "minecraft:redstone",
-      "count": 3072
+      "count": 288
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 24576
+      "count": 1024
     },
     {
       "item": "minecraft:string",
-      "count": 12288
+      "count": 960
     },
     {
       "item": "minecraft:netherite_scrap",
-      "count": 96
+      "count": 8
     },
     {
       "item": "minecraft:blaze_rod",
-      "count": 3072
+      "count": 92
     }
   ],
   "expandsSlots": {

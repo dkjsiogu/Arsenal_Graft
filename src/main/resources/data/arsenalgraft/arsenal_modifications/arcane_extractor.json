@@ -5,11 +5,11 @@
   "requirements": [
     {
       "item": "minecraft:lapis_lazuli",
-      "count": 256
+      "count": 88
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 256
+      "count": 88
     },
     {
       "item": "minecraft:redstone",
@@ -17,7 +17,7 @@
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 1024
+      "count": 288
     },
     {
       "item": "minecraft:ender_pearl",

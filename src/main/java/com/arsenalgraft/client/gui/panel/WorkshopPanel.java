@@ -27,7 +27,6 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * 工坊:躯体图(左) + 改造库(右) + 详情卡片,改造的单一浏览与安装入口。
@@ -70,7 +69,7 @@ public class WorkshopPanel extends ArsenalPanel {
         installBtn = screen.addWidget(ArsenalButton.primary(rightX, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.install"), b -> primaryAction()));
         podBtn = screen.addWidget(ArsenalButton.of(rightX + btnW + 4, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
-                Component.translatable("gui.arsenalgraft.workshop.craft_pod"), b -> review(false, true)));
+                Component.translatable("gui.arsenalgraft.workshop.craft_pod"), b -> craftSecondaryAction()));
         toggleBtn = screen.addWidget(ArsenalButton.of(rightX + btnW + 4, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
                 Component.translatable("gui.arsenalgraft.activate"), b -> toggleSelected()));
         uninstallBtn = screen.addWidget(ArsenalButton.of(rightX + (btnW + 4) * 2, btnY, btnW, ArsenalScreenStyle.BUTTON_H,
@@ -179,7 +178,7 @@ public class WorkshopPanel extends ArsenalPanel {
         renderSurgicalStatusPill(g, creative);
 
         TemplateSummary hovered = library.hovered();
-        if (hovered != null) {
+        if (hovered != null && !hovered.id().equals(selectedTemplateId)) {
             com.arsenalgraft.client.gui.ArsenalTooltip.render(g, font,
                     ModificationDetailCard.tooltip(hovered), mouseX, mouseY);
         } else if (statusPillW > 0 && mouseX >= statusPillX && mouseX < statusPillX + statusPillW
@@ -256,6 +255,7 @@ public class WorkshopPanel extends ArsenalPanel {
         toggleBtn.visible = false;
         uninstallBtn.visible = false;
         assimilateBtn.visible = false;
+        boolean podInFooter = false;
 
         if (hasInstalled) {
             boolean configurable = ModificationComponentMenu.hasConfigurableComponent(installed);
@@ -265,6 +265,23 @@ public class WorkshopPanel extends ArsenalPanel {
                     ? "gui.arsenalgraft.configure"
                     : "gui.arsenalgraft.workshop.craft_another"));
             row.add(installBtn);
+
+            boolean canCraftAnother = configurable && hasTemplate
+                    && ownedInstances(template.id()).size() < template.maxInstallCount();
+            boolean showAssimilate = installed.getSlotType() == SlotType.INTERNAL && !installed.isAssimilated();
+
+            if (canCraftAnother) {
+                podBtn.visible = true;
+                podBtn.active = template.hasRequiredMods();
+                podBtn.setMessage(Component.translatable(nearTable
+                        ? "gui.arsenalgraft.workshop.craft_another"
+                        : "gui.arsenalgraft.workshop.craft_pod"));
+                if (!showAssimilate) {
+                    row.add(podBtn);
+                } else {
+                    podInFooter = true;
+                }
+            }
 
             toggleBtn.visible = true;
             toggleBtn.active = !installed.isAssimilated();
@@ -276,7 +293,7 @@ public class WorkshopPanel extends ArsenalPanel {
             uninstallBtn.active = true;
             row.add(uninstallBtn);
 
-            if (installed.getSlotType() == SlotType.INTERNAL && !installed.isAssimilated()) {
+            if (showAssimilate) {
                 assimilateBtn.visible = true;
                 assimilateBtn.active = true;
                 row.add(assimilateBtn);
@@ -338,6 +355,13 @@ public class WorkshopPanel extends ArsenalPanel {
         if (multiInstance) {
             cursor -= instanceBtn.getWidth();
             instanceBtn.setX(cursor);
+            cursor -= 4;
+        }
+        if (podInFooter) {
+            podBtn.setWidth(60);
+            cursor -= podBtn.getWidth();
+            podBtn.setX(cursor);
+            podBtn.setY(screen.footerY());
         }
     }
 
@@ -359,6 +383,15 @@ public class WorkshopPanel extends ArsenalPanel {
         if (template != null) {
             review(false, !atSurgicalTable());
         }
+    }
+
+    private void craftSecondaryAction() {
+        InstalledModification installed = selectedInstalled();
+        if (installed != null && equipped(installed) && ModificationComponentMenu.hasConfigurableComponent(installed)) {
+            review(false, !atSurgicalTable());
+            return;
+        }
+        review(false, true);
     }
 
     private void toggleSelected() {
@@ -461,7 +494,6 @@ public class WorkshopPanel extends ArsenalPanel {
         if (mc.player == null) {
             return null;
         }
-        PlayerModificationData data = mc.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         if (selectedInstalledId == null && selectedTemplateId != null) {
             var first = ownedInstances(selectedTemplateId).stream().findFirst().orElse(null);
             if (first != null) selectedInstalledId = first.getId();
@@ -610,11 +642,6 @@ public class WorkshopPanel extends ArsenalPanel {
 
     /**
      * 手里能用于该门槛的芯片总数(高品级顶替低品级),语义与服务端 GraftTier.countUsable 一致。
-     *
-     * <p>原先这里走一个"按 tick 缓存"的 {@code cachedCount},但缓存只按 tick 判有效、
-     * <b>不按物品</b>——同一 tick 里连问三个品级会拿到第一次算出的那个数,
-     * 于是三级芯片一律显示成基础芯片的数量,按钮的可用性也跟着错。
-     * 一次全背包扫描 36 格 ×3 而已,不值得为它引一层会算错的缓存。</p>
      */
     private long usableChips(GraftTier required) {
         var player = Minecraft.getInstance().player;

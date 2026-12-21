@@ -21,8 +21,8 @@ import java.util.UUID;
 public final class EquipmentGraft {
     public static final int MAX_LEVEL = 6;
     private static final String KEY = "ArsenalGraftEquipment";
-    private static final long[] MATERIALS = {4, 64, 512, 4096, 32768, 262144};
-    private static final double[] WEAPON_GAIN = {0.25, 0.6, 1.2, 2.0, 3.5, 5.0};
+    private static final long[] MATERIALS = {4, 24, 96, 384, 1536, 6144};
+    private static final double[] WEAPON_GAIN = {0.15, 0.30, 0.50, 0.75, 1.00, 1.30};
 
     public record Imprint(UUID id, RiftRitualRoute route, int level, int baseDurability) {}
     public record Quote(RiftRitualRoute route, int level, List<TemplateRequirement> materials,

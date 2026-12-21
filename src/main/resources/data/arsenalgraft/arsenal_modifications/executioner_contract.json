@@ -1,48 +1,40 @@
 {
-  "_comment": "处刑契约(匠魂 Severing/Execute 系):承伤者生命低于 25% 时,追加其最大生命 30% 的贯穿处刑伤害——低血线就是死线。",
+  "_comment": "处刑契约(断头台处决闪击):目标生命比例<25%时触发黑红斩击:对当前生命≤80HP的普通/精英单位直接瞬杀,对首领封顶追加120点真实处刑伤害并强制打断读条与相位护盾(冷却6秒)。",
   "slotType": "INTERNAL",
   "maxInstallCount": 1,
   "chipCost": 5,
   "requirements": [
     {
       "item": "minecraft:iron_ingot",
-      "count": 262144
+      "count": 2048
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 32768
-    },
-    {
-      "item": "minecraft:redstone",
-      "count": 16384
-    },
-    {
-      "item": "minecraft:ender_pearl",
-      "count": 16384
-    },
-    {
-      "item": "minecraft:blaze_rod",
-      "count": 16384
-    },
-    {
-      "item": "minecraft:end_stone",
-      "count": 2097152
-    },
-    {
-      "item": "minecraft:netherite_scrap",
-      "count": 512
-    },
-    {
-      "item": "minecraft:shulker_shell",
       "count": 1024
     },
     {
-      "item": "minecraft:echo_shard",
-      "count": 64
+      "item": "minecraft:redstone",
+      "count": 512
     },
     {
-      "item": "minecraft:dragon_breath",
-      "count": 64
+      "item": "minecraft:ender_pearl",
+      "count": 256
+    },
+    {
+      "item": "minecraft:blaze_rod",
+      "count": 256
+    },
+    {
+      "item": "minecraft:netherite_scrap",
+      "count": 9
+    },
+    {
+      "item": "minecraft:shulker_shell",
+      "count": 32
+    },
+    {
+      "item": "minecraft:echo_shard",
+      "count": 8
     }
   ],
   "body": {
@@ -73,17 +65,10 @@
       },
       "then": [
         {
-          "damage": {
-            "type": "arsenalgraft:pierce",
-            "target": "victim",
-            "amount": {
-              "mul": [
-                {
-                  "victim": "max_health"
-                },
-                0.3
-              ]
-            }
+          "guillotine_execute": {
+            "executeThreshold": 80,
+            "bossCap": 120,
+            "cooldownTicks": 120
           }
         }
       ]

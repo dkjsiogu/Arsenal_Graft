@@ -36,7 +36,10 @@ public final class ConquestEnemyPool {
                     .map(BuiltInRegistries.ENTITY_TYPE::get).forEach(result::add);
         }
         Set<EntityType<?>> lost = lost(level, dimension);
-        List<EntityType<?>> pool = result.stream().filter(type -> !lost.contains(type))
+        boolean raining = level.isRaining();
+        List<EntityType<?>> pool = result.stream()
+                .filter(type -> !lost.contains(type))
+                .filter(type -> !raining || type != EntityType.ENDERMAN)
                 .sorted(Comparator.comparing(type -> BuiltInRegistries.ENTITY_TYPE.getKey(type).toString()))
                 .toList();
         ArsenalGraft.LOGGER.info("[conquest] {} 镇守单位池：{} 种", dimension, pool.size());
