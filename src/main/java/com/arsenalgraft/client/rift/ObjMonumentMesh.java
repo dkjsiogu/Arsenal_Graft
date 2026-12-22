@@ -2,12 +2,19 @@ package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.rift.RiftRitualRoute;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
@@ -15,6 +22,7 @@ import net.minecraft.server.packs.resources.ResourceManager;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import org.lwjgl.opengl.GL11;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -48,12 +56,23 @@ final class ObjMonumentMesh {
     private static ResourceManager loadedFrom;
     private static final Map<RiftRitualRoute.VisualSide, Monument> CACHE =
             new EnumMap<>(RiftRitualRoute.VisualSide.class);
+    private static final Map<ResourceLocation, AnimatedTex> ANIM_TEX_CACHE = new HashMap<>();
+    private static final List<ResourceLocation> REGISTERED_DYNAMIC_TEXTURES = new ArrayList<>();
 
     private ObjMonumentMesh() {}
 
     static void clearCache() {
         loadedFrom = null;
         CACHE.clear();
+        ANIM_TEX_CACHE.clear();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc != null && !REGISTERED_DYNAMIC_TEXTURES.isEmpty()) {
+            var tm = mc.getTextureManager();
+            for (ResourceLocation id : REGISTERED_DYNAMIC_TEXTURES) {
+                tm.release(id);
+            }
+        }
+        REGISTERED_DYNAMIC_TEXTURES.clear();
     }
 
     /** 检查指定路线是否已具备雕塑级 OBJ 巨构资产。 */
@@ -118,10 +137,11 @@ final class ObjMonumentMesh {
                 float glowMul = wantEmissive ? monument.partGlow[pi] : 1.0F;
                 for (MaterialBatch batch : part.batches) {
                     if (batch.emissive != wantEmissive || batch.quadCount == 0) continue;
+                    ResourceLocation activeTex = batch.animTex.select(timeTicks, clampedActivity, danger);
                     RenderType rt = batch.emissive
-                            ? RiftVfxRenderTypes.emissiveSolid(batch.texture, false)
-                            : (pbr ? RiftVfxRenderTypes.corePbrSolid(batch.texture, false)
-                                    : RenderType.entitySolid(batch.texture));
+                            ? RiftVfxRenderTypes.emissiveSolid(activeTex, false)
+                            : (pbr ? RiftVfxRenderTypes.corePbrSolid(activeTex, false)
+                                    : RenderType.entitySolid(activeTex));
                     VertexConsumer vc = buffers.getBuffer(rt);
                     int light = batch.emissive ? LightTexture.FULL_BRIGHT : packedLight;
                     emitBatch(drawPosMat, drawNormMat, vc, batch, light, glowMul, nScratch);
@@ -174,7 +194,7 @@ final class ObjMonumentMesh {
         if (mc == null) return null;
         ResourceManager rm = mc.getResourceManager();
         if (rm != loadedFrom) {
-            CACHE.clear();
+            clearCache();
             loadedFrom = rm;
         }
         if (CACHE.containsKey(side)) {
@@ -525,7 +545,7 @@ final class ObjMonumentMesh {
                 line = line.trim();
                 if (line.isEmpty() || line.startsWith("#")) continue;
                 if (line.startsWith("newmtl ")) {
-                    commitMaterial(out, name, texture, emissive);
+                    commitMaterial(rm, out, name, texture, emissive);
                     name = line.substring(7).trim();
                     emissive = false;
                     texture = null;
@@ -540,18 +560,133 @@ final class ObjMonumentMesh {
                     texture = resolveTexture(line.substring(7).trim());
                 }
             }
-            commitMaterial(out, name, texture, emissive);
+            commitMaterial(rm, out, name, texture, emissive);
         } catch (Exception ex) {
             ArsenalGraft.LOGGER.error("Failed to parse monument MTL {}", mtlId, ex);
         }
         return out;
     }
 
-    private static void commitMaterial(Map<String, MaterialSpec> out, String name,
+    private static void commitMaterial(ResourceManager rm, Map<String, MaterialSpec> out, String name,
                                        ResourceLocation texture, boolean emissive) {
         if (name != null && texture != null) {
-            out.put(name, new MaterialSpec(texture, emissive));
+            AnimatedTex animTex = rm != null ? resolveAnimatedTexture(rm, texture) : AnimatedTex.single(texture);
+            out.put(name, new MaterialSpec(texture, animTex, emissive));
         }
+    }
+
+    private static AnimatedTex resolveAnimatedTexture(ResourceManager rm, ResourceLocation baseTex) {
+        AnimatedTex cached = ANIM_TEX_CACHE.get(baseTex);
+        if (cached != null) return cached;
+
+        ResourceLocation metaId = ResourceLocation.fromNamespaceAndPath(
+                baseTex.getNamespace(), baseTex.getPath() + ".mcmeta");
+        Optional<Resource> metaOpt = rm.getResource(metaId);
+        if (metaOpt.isEmpty()) {
+            AnimatedTex single = AnimatedTex.single(baseTex);
+            ANIM_TEX_CACHE.put(baseTex, single);
+            return single;
+        }
+
+        Optional<Resource> imgOpt = rm.getResource(baseTex);
+        Minecraft mc = Minecraft.getInstance();
+        if (imgOpt.isEmpty() || mc == null) {
+            AnimatedTex single = AnimatedTex.single(baseTex);
+            ANIM_TEX_CACHE.put(baseTex, single);
+            return single;
+        }
+
+        try {
+            String metaJson;
+            try (var in = metaOpt.get().open()) {
+                metaJson = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            }
+            try (NativeImage strip = NativeImage.read(imgOpt.get().open())) {
+                int w = strip.getWidth();
+                int h = strip.getHeight();
+                int frameCount = (w > 0 && h >= w * 2) ? (h / w) : 1;
+                if (frameCount <= 1) {
+                    AnimatedTex single = AnimatedTex.single(baseTex);
+                    ANIM_TEX_CACHE.put(baseTex, single);
+                    return single;
+                }
+                AnimMeta meta = parseAnimationMeta(metaJson, frameCount);
+                String safeKey = (baseTex.getNamespace() + "_" + baseTex.getPath())
+                        .replace('/', '_').replace('.', '_').toLowerCase(Locale.ROOT);
+                ResourceLocation[] frameIds = new ResourceLocation[frameCount];
+                var tm = mc.getTextureManager();
+                for (int f = 0; f < frameCount; f++) {
+                    NativeImage frameImg = new NativeImage(w, w, false);
+                    int yOff = f * w;
+                    for (int y = 0; y < w; y++) {
+                        for (int x = 0; x < w; x++) {
+                            frameImg.setPixelRGBA(x, y, strip.getPixelRGBA(x, yOff + y));
+                        }
+                    }
+                    DynamicTexture dyn = new DynamicTexture(frameImg);
+                    dyn.setFilter(false, false);
+                    dyn.bind();
+                    GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_S, GL11.GL_REPEAT);
+                    GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
+                    ResourceLocation fid = ResourceLocation.fromNamespaceAndPath(
+                            ArsenalGraft.MODID, "dynamic/monument_anim/" + safeKey + "_f" + f);
+                    tm.register(fid, dyn);
+                    REGISTERED_DYNAMIC_TEXTURES.add(fid);
+                    frameIds[f] = fid;
+                }
+                AnimatedTex resolved = new AnimatedTex(frameIds, meta.order, meta.frameTimeTicks);
+                ANIM_TEX_CACHE.put(baseTex, resolved);
+                ArsenalGraft.LOGGER.info("Sliced animated monument strip {} into {}x{} ({} frames, frametime={})",
+                        baseTex, w, w, frameCount, meta.frameTimeTicks);
+                return resolved;
+            }
+        } catch (Exception ex) {
+            ArsenalGraft.LOGGER.warn("Failed to load animated monument strip {}, falling back to static", baseTex, ex);
+            AnimatedTex single = AnimatedTex.single(baseTex);
+            ANIM_TEX_CACHE.put(baseTex, single);
+            return single;
+        }
+    }
+
+    /** 解析标准 Minecraft {@code .png.mcmeta} 动画描述（可独立单测）。 */
+    static AnimMeta parseAnimationMeta(String json, int stripFrames) {
+        int frameTime = 3;
+        int[] order = null;
+        try {
+            JsonObject root = JsonParser.parseString(json).getAsJsonObject();
+            JsonObject anim = root.has("animation") && root.get("animation").isJsonObject()
+                    ? root.getAsJsonObject("animation") : root;
+            if (anim.has("frametime") && anim.get("frametime").isJsonPrimitive()) {
+                frameTime = Math.max(1, anim.get("frametime").getAsInt());
+            }
+            if (anim.has("frames") && anim.get("frames").isJsonArray()) {
+                JsonArray arr = anim.getAsJsonArray("frames");
+                List<Integer> seq = new ArrayList<>(arr.size());
+                for (JsonElement el : arr) {
+                    int idx = -1;
+                    if (el.isJsonPrimitive()) {
+                        idx = el.getAsInt();
+                    } else if (el.isJsonObject() && el.getAsJsonObject().has("index")) {
+                        idx = el.getAsJsonObject().get("index").getAsInt();
+                    }
+                    if (idx >= 0 && idx < stripFrames) {
+                        seq.add(idx);
+                    }
+                }
+                if (!seq.isEmpty()) {
+                    order = new int[seq.size()];
+                    for (int i = 0; i < seq.size(); i++) order[i] = seq.get(i);
+                }
+            }
+        } catch (Exception ignored) {
+            // 非法 mcmeta 回退到线性全帧播放
+        }
+        if (order == null) {
+            int n = Math.max(1, stripFrames);
+            order = new int[n];
+            for (int i = 0; i < n; i++) order[i] = i;
+        }
+        return new AnimMeta(order, frameTime);
     }
 
     private static ResourceLocation siblingLocation(ResourceLocation base, String fileName) {
@@ -637,7 +772,39 @@ final class ObjMonumentMesh {
         Map<String, MaterialSpec> load(String mtlFileName);
     }
 
-    record MaterialSpec(ResourceLocation texture, boolean emissive) {}
+    record AnimMeta(int[] order, int frameTimeTicks) {}
+
+    static final class AnimatedTex {
+        final ResourceLocation[] frames;
+        final int[] order;
+        final int frameTimeTicks;
+
+        AnimatedTex(ResourceLocation[] frames, int[] order, int frameTimeTicks) {
+            this.frames = frames;
+            this.order = order;
+            this.frameTimeTicks = Math.max(1, frameTimeTicks);
+        }
+
+        static AnimatedTex single(ResourceLocation texture) {
+            return new AnimatedTex(new ResourceLocation[]{texture}, new int[]{0}, 1);
+        }
+
+        ResourceLocation select(float timeTicks, float activity, boolean danger) {
+            if (frames.length <= 1 || order.length <= 1) {
+                return frames[0];
+            }
+            float speed = danger ? 1.45F : (0.85F + activity * 0.25F);
+            int step = (int) Math.floor((Math.max(0.0F, timeTicks) * speed) / frameTimeTicks);
+            int idx = order[Math.floorMod(step, order.length)];
+            return frames[idx >= 0 && idx < frames.length ? idx : 0];
+        }
+    }
+
+    record MaterialSpec(ResourceLocation texture, AnimatedTex animTex, boolean emissive) {
+        MaterialSpec(ResourceLocation texture, boolean emissive) {
+            this(texture, AnimatedTex.single(texture), emissive);
+        }
+    }
 
     enum AnimKind {
         SPIN, SWAY, BOB, PULSE, GLOW;
@@ -833,7 +1000,7 @@ final class ObjMonumentMesh {
         }
     }
 
-    record MaterialBatch(ResourceLocation texture, boolean emissive, int quadCount,
+    record MaterialBatch(ResourceLocation texture, AnimatedTex animTex, boolean emissive, int quadCount,
                          float[] pos, float[] uv, float[] norm, int[] col) {
         static final MaterialBatch[] EMPTY = new MaterialBatch[0];
     }
@@ -913,7 +1080,7 @@ final class ObjMonumentMesh {
             for (int i = 0; i < nArr.length; i++) nArr[i] = norm.get(i);
             int[] cArr = new int[col.size()];
             for (int i = 0; i < cArr.length; i++) cArr[i] = col.get(i);
-            return new MaterialBatch(spec.texture, spec.emissive, quads, pArr, tArr, nArr, cArr);
+            return new MaterialBatch(spec.texture, spec.animTex, spec.emissive, quads, pArr, tArr, nArr, cArr);
         }
     }
 }

@@ -300,6 +300,20 @@ class RiftCorePartTemplateTest {
         assertEquals(-2.0F, p.z, 1e-3F);
         assertTrue(ObjMonumentMesh.pistonWave(0.20F) > 0.99F && ObjMonumentMesh.pistonWave(0.92F) < 0.01F);
         assertTrue(ObjMonumentMesh.cardiacWave(0.15F) > 0.95F && ObjMonumentMesh.cardiacWave(0.75F) < 0.05F);
+
+        // Verify .png.mcmeta vertical-strip animated texture parsing & danger speed-up
+        ObjMonumentMesh.AnimMeta meta = ObjMonumentMesh.parseAnimationMeta(
+                "{\"animation\":{\"frametime\":2,\"frames\":[0,2,4,2]}}", 8);
+        assertEquals(2, meta.frameTimeTicks());
+        assertEquals(4, meta.order().length);
+        ResourceLocation f0 = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "f0");
+        ResourceLocation f2 = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "f2");
+        ResourceLocation f4 = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "f4");
+        ObjMonumentMesh.AnimatedTex anim = new ObjMonumentMesh.AnimatedTex(
+                new ResourceLocation[]{f0, f0, f2, f0, f4}, meta.order(), meta.frameTimeTicks());
+        assertEquals(f0, anim.select(0.0F, 0.6F, false));
+        assertEquals(f2, anim.select(2.5F, 0.6F, false));
+        assertEquals(f4, anim.select(4.5F, 0.6F, false));
     }
 
     @Test
