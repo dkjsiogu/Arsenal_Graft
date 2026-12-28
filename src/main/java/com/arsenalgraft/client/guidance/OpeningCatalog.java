@@ -1,0 +1,89 @@
+package com.arsenalgraft.client.guidance;
+
+import com.arsenalgraft.api.TemplateSummary;
+import com.arsenalgraft.body.BodyOrganRole;
+import com.arsenalgraft.body.BodyRoute;
+import com.arsenalgraft.body.BodySignal;
+import com.arsenalgraft.body.BodyStage;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.client.ClientModificationCatalog;
+import com.arsenalgraft.client.rift.ClientConquestState;
+import com.arsenalgraft.progression.OpeningJourney;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+/** 从同步模板、背包、仓库、已装器官和可升级实例构建首章目录。排序不指定流派或模板。 */
+public final class OpeningCatalog {
+    private static final Set<BodySignal> SUPPLIES = EnumSet.of(BodySignal.CAPACITOR_CHARGE,
+            BodySignal.STEAM_CHARGE, BodySignal.AETHER_POWER, BodySignal.STORED_IMPACT,
+            BodySignal.HYDRAULIC_PRESSURE);
+
+    private OpeningCatalog() {}
+
+    public record Choice(TemplateSummary template, String upgrade, List<OpeningPlan.Material> costs,
+                         String blocked, BodySignal supply, boolean linked) {
+        public boolean ready() { return blocked.isEmpty() && missing() == 0; }
+        public int missing() { return (int) costs.stream().filter(m -> !m.enough()).count(); }
+        public boolean matches(ResourceLocation id, String instance) {
+            return template.id().equals(id) && java.util.Objects.equals(upgrade, instance);
+        }
+    }
+
+    public static boolean included(TemplateSummary template, OpeningJourney.Offer offer) {
+        return (offer != null || template.bodyProfile().stage() == BodyStage.EARLY)
+                && OpeningJourney.eligible(template.id(), template.bodyProfile().stage());
+    }
+
+    public static List<Choice> list(LocalPlayer player, OpeningJourney.Offer offer, BodyRoute route) {
+        var body = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        var upgrades = ClientConquestState.snapshot().getCompound("UpgradeOffers");
+        var supplied = EnumSet.noneOf(BodySignal.class);
+        for (var installed : body.getAllModifications()) {
+            var def = ClientModificationCatalog.get(installed.getTemplateId());
+            if (installed.isActive() && def != null) supplied.addAll(def.bodyProfile().outputs());
+        }
+        List<Choice> choices = new ArrayList<>();
+        for (var template : ClientModificationCatalog.all()) {
+            if (!included(template, offer) || !template.hasRequiredMods()
+                    || route != null && template.bodyProfile().route() != route) continue;
+            var costs = OpeningPlan.materials(template, offer, player);
+            var profile = template.bodyProfile();
+            BodySignal supply = profile.listens().stream().filter(SUPPLIES::contains)
+                    .filter(s -> !supplied.contains(s)).findFirst().orElse(null);
+            if (template.tags().contains("needs_capacitor") && !supplied.contains(BodySignal.CAPACITOR_CHARGE)) {
+                supply = BodySignal.CAPACITOR_CHARGE;
+            }
+            boolean linked = profile.listens().stream().anyMatch(supplied::contains);
+            if (offer == OpeningJourney.Offer.REINVEST) {
+                for (var instance : body.getAllModifications()) {
+                    if (!instance.getTemplateId().equals(template.id()) || instance.getLevel() != 1) continue;
+                    var next = upgrades.getCompound(instance.getId());
+                    if (next.getBoolean("Available") && next.getInt("Level") == 2
+                            && next.getString("Chip").equals("arsenalgraft:graft")) {
+                        choices.add(new Choice(template, instance.getId(), costs, "", supply, linked));
+                    }
+                }
+            }
+            String blocked = "";
+            if (body.getInstallCountByTemplate(template.id()) >= template.maxInstallCount()) blocked = "limit";
+            else if (body.slotUsage(template.slot()) >= body.effectiveSlotCapacity(template.slot())
+                    || body.getInstalledCount() >= body.getMaxModifications()) blocked = "slot";
+            choices.add(new Choice(template, null, costs, blocked, supply, linked));
+        }
+        choices.sort(Comparator.comparingInt((Choice row) -> row.blocked.isEmpty() ? 0 : 1)
+                .thenComparingInt(row -> row.upgrade == null ? 1 : 0)
+                .thenComparingInt(Choice::missing)
+                .thenComparingInt(row -> row.supply == null || row.linked ? 0 : 1)
+                .thenComparingInt(row -> row.template.bodyProfile().role() == BodyOrganRole.ACTUATOR ? 0 : 1)
+                .thenComparingInt(row -> row.linked ? 0 : 1)
+                .thenComparingInt(row -> row.template.bodyProfile().stage() == BodyStage.EARLY && offer != null ? 1 : 0)
+                .thenComparing(row -> row.template.id().toString()));
+        return List.copyOf(choices);
+    }
+}

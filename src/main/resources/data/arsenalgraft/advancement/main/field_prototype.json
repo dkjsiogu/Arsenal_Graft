@@ -1,0 +1,23 @@
+{
+  "parent": "arsenalgraft:main/implant_first_organ",
+  "display": {
+    "icon": {
+      "id": "minecraft:spyglass"
+    },
+    "title": {
+      "translate": "advancements.arsenalgraft.main.field_prototype.title"
+    },
+    "description": {
+      "translate": "advancements.arsenalgraft.main.field_prototype.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

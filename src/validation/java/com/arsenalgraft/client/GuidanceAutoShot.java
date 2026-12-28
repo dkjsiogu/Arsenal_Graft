@@ -5,6 +5,7 @@ import com.arsenalgraft.api.MaterialSources;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
 import com.arsenalgraft.client.gui.GuidanceSidebar;
+import com.arsenalgraft.client.gui.OpeningJourneyScreen;
 import com.arsenalgraft.client.gui.panel.RiftPanelLayout;
 import com.arsenalgraft.client.guidance.ArsenalGuidanceToast;
 import com.arsenalgraft.client.guidance.GuidedObjectives;
@@ -142,6 +143,32 @@ public final class GuidanceAutoShot {
                     }
                     checkSidebar(mc, terminal);
                     AutoShotSupport.grab(mc, PREFIX, "guidance_terminal_sidebar");
+                    click(mc, "opening.arsenalgraft.title");
+                    next = ticks + 10;
+                    phase = 21;
+                }
+                case 21 -> {
+                    AutoShotSupport.check(PREFIX, "opening_recipe_book", mc.screen instanceof OpeningJourneyScreen,
+                            "S1 opens via the terminal header");
+                    AutoShotSupport.grab(mc, PREFIX, "guidance_s1_recipes");
+                    click(mc, "opening.arsenalgraft.page.start");
+                    next = ticks + 8;
+                    phase = 22;
+                }
+                case 22 -> {
+                    AutoShotSupport.grab(mc, PREFIX, "guidance_s1_start");
+                    click(mc, "opening.arsenalgraft.page.field");
+                    next = ticks + 8;
+                    phase = 23;
+                }
+                case 23 -> {
+                    AutoShotSupport.grab(mc, PREFIX, "guidance_s1_field");
+                    click(mc, "opening.arsenalgraft.page.return");
+                    next = ticks + 8;
+                    phase = 24;
+                }
+                case 24 -> {
+                    AutoShotSupport.grab(mc, PREFIX, "guidance_s1_reinvest");
                     mc.setScreen(null);
                     // 清空聊天再提交，截图上就只剩这一条理由，旧文案对照看得干净。
                     mc.gui.getChat().clearMessages(true);
@@ -236,6 +263,17 @@ public final class GuidanceAutoShot {
         var restored = GuidanceSidebar.layout(mc.font, RiftPanelLayout.TERMINAL_H);
         AutoShotSupport.check(PREFIX, "sidebar_sections_toggle", body.body() && body.fits() && restored.equals(shown),
                 "点开正文后正文可见且放得下（采集指引展开 " + body.hints() + "），再点采集指引回到初始排版 " + restored.equals(shown));
+    }
+
+    private static void click(Minecraft mc, String key) {
+        String label = Component.translatable(key).getString();
+        var button = mc.screen.children().stream()
+                .filter(net.minecraft.client.gui.components.Button.class::isInstance)
+                .map(net.minecraft.client.gui.components.Button.class::cast)
+                .filter(b -> b.visible && b.active && b.getMessage().getString().startsWith(label))
+                .findFirst().orElseThrow(() -> new IllegalStateException("Missing button " + label));
+        if (!mc.screen.mouseClicked(button.getX() + 3, button.getY() + 3, 0))
+            throw new IllegalStateException("Button ignored " + label);
     }
 
     /** 可读理由必须点名缺什么、要多少、现在多少、这类材料从哪来。 */

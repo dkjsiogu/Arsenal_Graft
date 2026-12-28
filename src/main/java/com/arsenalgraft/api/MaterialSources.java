@@ -54,6 +54,16 @@ public final class MaterialSources {
         put(table, BASIC_CHIP_KEY, "arsenalgraft:graft");
         put(table, RESONANT_CHIP_KEY, "arsenalgraft:graft_resonant");
         put(table, AXIOM_CHIP_KEY, "arsenalgraft:graft_axiom");
+        for (String id : List.of(
+                "amethyst_shard", "apple", "beef", "bone", "chest",
+                "cobblestone", "compass", "ender_pearl", "feather", "glass",
+                "glistering_melon_slice", "gold_ingot", "golden_apple", "gunpowder", "ink_sac",
+                "iron_sword", "kelp", "lapis_lazuli", "leather", "oak_log",
+                "paper", "phantom_membrane", "pointed_dripstone", "pufferfish", "rabbit_hide",
+                "redstone", "rotten_flesh", "sand", "string", "sugar",
+                "wheat", "writable_book")) {
+            put(table, PREFIX + id, id);
+        }
         return Map.copyOf(table);
     }
 

@@ -45,6 +45,14 @@ public final class ArsenalProgression {
         award(player, ACTIVATE_FIRST_MEGASTRUCTURE);
     }
 
+    public static void recordFirstDefense(ServerPlayer player) {
+        award(player, id("main/first_defense"));
+    }
+
+    public static void recordOpeningChoice(ServerPlayer player, OpeningJourney.Offer offer) {
+        award(player, id(offer == OpeningJourney.Offer.PROTOTYPE ? "main/field_prototype" : "main/first_reinvestment"));
+    }
+
     public static void recordConfiguration(ServerPlayer player) {
         award(player, FIRST_CONFIG);
     }

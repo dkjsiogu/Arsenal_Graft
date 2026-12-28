@@ -79,6 +79,7 @@ public final class ConquestBattle {
     private final ConquestDimensions.Profile profile;
     private final DimensionalEcology.Kind ecologyKind;
     private final Map<UUID, Integer> heavyHits = new HashMap<>();
+    private final OpeningDefense opening;
     private List<EntityType<?>> enemyTypes;
 
     private int elapsed;
@@ -115,6 +116,7 @@ public final class ConquestBattle {
         profile = dimState.profile();
         double rawDifficulty = profile == null ? 1.0D : profile.difficulty();
         budget = ConquestCombat.relayBudget(stage, rawDifficulty);
+        opening = OpeningDefense.enabled(core.dimension(), stage) ? new OpeningDefense() : null;
         ecologyKind = DimensionalEcology.kindOf(dimState.source());
         announceFront();
     }
@@ -329,6 +331,14 @@ public final class ConquestBattle {
             announceFront();
         }
 
+        if (opening != null && !anchors.isEmpty()) {
+            Mob dismantled = opening.tick(this, anchors.values());
+            if (dismantled != null) {
+                killed(dismantled.getUUID());
+                dismantled.discard();
+                if (done) return;
+            }
+        }
         tickBlockersAndSovereign();
         tickDimensionalPhenomenon();
         tickAmbientDimensionPressure();
@@ -474,6 +484,9 @@ public final class ConquestBattle {
                     .withStyle(criticalClimax ? ChatFormatting.RED : ChatFormatting.GOLD);
             player.displayClientMessage(msg, true);
             player.sendSystemMessage(msg);
+            if (opening != null && spawnedBlockers > 0) {
+                player.sendSystemMessage(Component.translatable("opening.arsenalgraft.crystal").withStyle(ChatFormatting.AQUA));
+            }
             ConquestRuntime.sync(player);
         }
     }
@@ -1239,7 +1252,12 @@ public final class ConquestBattle {
         if (won) {
             extractionSubunits = MAX_EXTRACTION_SUBUNITS;
             var data = ConquestSavedData.get(level.getServer());
-            data.victory(core.dimension(), stage(), party.stream().filter(player -> !withdrawn.contains(player)).toList());
+            var winners = party.stream().filter(player -> !withdrawn.contains(player)).toList();
+            var before = opening != null ? OpeningDefense.beforeWin(data, winners) : Map.<UUID, OpeningDefense.Stock>of();
+            boolean accepted = data.victory(core.dimension(), stage(), winners);
+            if (opening != null && accepted) {
+                for (var player : partyPlayers) OpeningDefense.receipt(data, player, before.get(player.getUUID()));
+            }
             for (CoreRecord other : data.cores()) {
                 if (other.dimension().equals(core.dimension()) && other.ready() && other.builtStage() < stage()) {
                     CoreLayout old = other.layout();
@@ -1266,6 +1284,9 @@ public final class ConquestBattle {
             }
             data.setDirty();
             WorldLossRuntime.refresh(level.getServer());
+        } else if (opening != null) {
+            for (var player : partyPlayers) player.sendSystemMessage(Component.translatable(
+                    "opening.arsenalgraft.retry", extractionPermille() / 10).withStyle(ChatFormatting.YELLOW));
         }
         for (ServerPlayer player : participants()) {
             player.sendSystemMessage(LocalText.decode(message));

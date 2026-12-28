@@ -312,8 +312,8 @@ public final class ConquestRuntime {
                 var first = missing.getFirst();
                 tell(member, Component.translatable(
                         "message.arsenalgraft.conquest.readiness_advisory",
-                        stage, Component.translatable(first.labelKey()),
-                        checks.size() - missing.size(), checks.size())
+                        stage, checks.size() - missing.size(), checks.size(),
+                        Component.translatable(first.labelKey()))
                         .withStyle(net.minecraft.ChatFormatting.GOLD));
             }
         }
@@ -322,6 +322,9 @@ public final class ConquestRuntime {
             ServerPlayer member = player.server.getPlayerList().getPlayer(id);
             if (member != null) {
                 com.arsenalgraft.progression.ArsenalProgression.recordMegastructureActivation(member);
+                if (OpeningDefense.enabled(core.dimension(), stage)) {
+                    tell(member, Component.translatable("opening.arsenalgraft.intro").withStyle(net.minecraft.ChatFormatting.AQUA));
+                }
                 com.arsenalgraft.network.BodySignalEventPacket.send(member,
                         com.arsenalgraft.network.BodySignalEventPacket.EventKind.CORE_EXPAND, stage);
                 sync(member);
@@ -387,6 +390,7 @@ public final class ConquestRuntime {
         data.settleAll();
         CompoundTag snapshot = new CompoundTag();
         snapshot.putLong("Clock", data.clock());
+        snapshot.put(com.arsenalgraft.progression.OpeningJourney.KEY, data.journey(player.getUUID()).save());
         snapshot.putInt("CleanupChunks", WorldLossRuntime.queuedChunks());
         snapshot.putString("World", player.server.getWorldData().getLevelName());
         snapshot.putString("Dimension", player.level().dimension().location().toString());

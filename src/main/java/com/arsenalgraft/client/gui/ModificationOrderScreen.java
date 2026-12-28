@@ -5,6 +5,7 @@ import com.arsenalgraft.api.TemplateSummary;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.network.ModificationActionPacket;
+import com.arsenalgraft.progression.OpeningJourney;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,6 +26,7 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
     private final String instance;
     private final boolean craftAsPod;
     private final ModificationActionPacket order;
+    private final OpeningJourney.Offer offer;
     private int scroll;
 
     public ModificationOrderScreen(Screen parent, TemplateSummary template, String instance) {
@@ -32,6 +34,11 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
     }
 
     public ModificationOrderScreen(Screen parent, TemplateSummary template, String instance, boolean craftAsPod) {
+        this(parent, template, instance, craftAsPod, null);
+    }
+
+    ModificationOrderScreen(Screen parent, TemplateSummary template, String instance, boolean craftAsPod,
+                            OpeningJourney.Offer offer) {
         super(Component.translatable(instance != null
                 ? "gui.arsenalgraft.order.title_upgrade"
                 : craftAsPod ? "gui.arsenalgraft.order.title_pod"
@@ -39,8 +46,12 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
                 .append(" · " + template.name()), parent);
         this.template = template;
         this.instance = instance;
+        this.offer = offer;
         this.craftAsPod = instance == null && craftAsPod;
-        this.order = instance != null
+        this.order = offer != null
+                ? (instance == null ? ModificationActionPacket.opening(offer, template.id())
+                        : ModificationActionPacket.reinvestUpgrade(instance))
+                : instance != null
                 ? ModificationActionPacket.upgrade(instance)
                 : this.craftAsPod ? ModificationActionPacket.craftPod(template.id())
                                   : ModificationActionPacket.install(template.id());
@@ -48,7 +59,10 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
 
     @Override protected void init() {
         layoutPanel();
-        Component confirmLabel = Component.translatable(instance != null
+        Component confirmLabel = Component.translatable(offer == OpeningJourney.Offer.PROTOTYPE
+                ? "opening.arsenalgraft.confirm_field"
+                : offer == OpeningJourney.Offer.REINVEST ? "opening.arsenalgraft.confirm_reward"
+                : instance != null
                 ? "gui.arsenalgraft.order.confirm_upgrade"
                 : craftAsPod ? "gui.arsenalgraft.workshop.craft_pod"
                              : "gui.arsenalgraft.order.confirm");
@@ -73,7 +87,7 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
         g.drawString(font, Component.translatable("gui.arsenalgraft.order.payment_rule"), contentX(), contentY() + 2,
                 ArsenalScreenStyle.TEXT_DIM, false);
         ArsenalScreenStyle.drawInset(g, contentX(), listY(), contentW(), listH());
-        Component note = Component.translatable(craftAsPod
+        Component note = Component.translatable(offer != null ? "opening.arsenalgraft.confirm_note" : craftAsPod
                 ? "gui.arsenalgraft.order.pod_note"
                 : "gui.arsenalgraft.order.footer_note");
         g.drawString(font, font.plainSubstrByWidth(note.getString(), contentW()), contentX(), listY() + listH() + 4,
@@ -85,7 +99,12 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
     private void renderCosts(GuiGraphics g) {
         Map<ResourceLocation, Long> costs = new LinkedHashMap<>();
         ResourceLocation chip;
-        if (instance == null) {
+        if (offer != null) {
+            var price = OpeningJourney.cost(offer, template.requirements());
+            price.materials().forEach(row -> costs.merge(row.itemId(), row.count(), Long::sum));
+            chip = ResourceLocation.fromNamespaceAndPath("arsenalgraft", GraftTier.BASIC.itemName());
+            if (price.chips() > 0) costs.merge(chip, (long) price.chips(), Long::sum);
+        } else if (instance == null) {
             template.requirements().forEach(row -> costs.merge(row.itemId(), row.count(), Long::sum));
             chip = ResourceLocation.fromNamespaceAndPath("arsenalgraft", GraftTier.requiredFor(template.id(), template.bodyProfile().stage(), 1).itemName());
             costs.put(chip, (long) template.chipCost());

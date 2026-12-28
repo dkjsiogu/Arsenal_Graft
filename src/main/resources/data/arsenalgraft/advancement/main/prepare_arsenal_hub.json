@@ -1,5 +1,5 @@
 {
-  "parent": "arsenalgraft:main/calibrate_mechanical_arm",
+  "parent": "arsenalgraft:main/implant_first_organ",
   "display": {
     "icon": {
       "id": "arsenalgraft:clinical_surgical_table"

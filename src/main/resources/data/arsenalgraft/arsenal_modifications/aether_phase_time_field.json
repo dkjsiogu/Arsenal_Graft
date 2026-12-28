@@ -41,6 +41,7 @@
   "tags": [
     "kinetic",
     "aether",
+    "needs_capacitor",
     "mobility"
   ],
   "rules": []

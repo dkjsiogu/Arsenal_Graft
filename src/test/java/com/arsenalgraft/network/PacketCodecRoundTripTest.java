@@ -31,6 +31,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * 非 ServerPlayer 上下文下 handle 不抛异常、不进入服务端处理分支。
  */
 class PacketCodecRoundTripTest {
+    @Test
+    void openingOrdersRetainExactOfferAndTarget() {
+        for (var offer : com.arsenalgraft.progression.OpeningJourney.Offer.values()) {
+            var packet = ModificationActionPacket.opening(offer, id("opening"));
+            assertEquals(packet, roundTrip(packet, ModificationActionPacket.STREAM_CODEC));
+        }
+        var upgrade = ModificationActionPacket.reinvestUpgrade(java.util.UUID.randomUUID().toString());
+        assertEquals(upgrade, roundTrip(upgrade, ModificationActionPacket.STREAM_CODEC));
+    }
 
     // ---------- codec round-trip ----------
 

@@ -1,0 +1,23 @@
+{
+  "parent": "arsenalgraft:main/first_defense",
+  "display": {
+    "icon": {
+      "id": "arsenalgraft:sealed_graft_pod"
+    },
+    "title": {
+      "translate": "advancements.arsenalgraft.main.first_reinvestment.title"
+    },
+    "description": {
+      "translate": "advancements.arsenalgraft.main.first_reinvestment.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

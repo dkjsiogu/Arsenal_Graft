@@ -4,14 +4,11 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.MaterialSources;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
-import com.arsenalgraft.client.gui.ArsenalTerminalScreen;
+import com.arsenalgraft.progression.OpeningJourney;
 import com.arsenalgraft.client.ClientModificationCatalog;
 import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.client.gui.SurgicalTableProximityCache;
 import com.arsenalgraft.client.gui.panel.RiftPanel;
-import com.arsenalgraft.body.BodyStage;
-import com.arsenalgraft.component.impl.InventoryComponent;
-import com.arsenalgraft.component.impl.HeterograftComponent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
@@ -20,18 +17,13 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 目标清单:按玩家进度驱动一条「下一步」引导链,把零散的系统串成一条清晰的游玩路径。
- *
- * <p>会话内存(不存档)——目的是让新玩家知道下一步该干嘛,不是做任务系统。每完成一步
- * 弹一次 toast;当前目标在概览标签与 HUD 显示。目标链:
- * 获得芯片 → 植入 → 装武器 → 造种核 → 展开巨构 → 首胜扫荡 → 中期改造 → S2。
- */
+/** 根据真实身体、个人经历和主世界资格派生当前建议。界面只给指引，不拦截玩家跳步。 */
 public final class GuidedObjectives {
-    private static final int MAX_OBJECTIVES = 8;
+    private static final int MAX_OBJECTIVES = 7;
     private static final String PREFIX = "objective.arsenalgraft.";
 
-    private static boolean[] done = new boolean[MAX_OBJECTIVES];
+    private static int current;
+    private static boolean chipSeen;
     private static boolean seeded = false;
     private static boolean openingToastPending = false;
     private static boolean modificationsReady;
@@ -42,83 +34,49 @@ public final class GuidedObjectives {
     public static final ResourceLocation ALTAR_BLOCK =
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "rift_mechanical_altar");
 
-    /** 每 tick 评估目标完成度;新完成弹 toast。 */
+    public static OpeningJourney journey() {
+        return OpeningJourney.load(ClientConquestState.snapshot().getCompound(OpeningJourney.KEY));
+    }
+
     public static void tick(LocalPlayer player) {
+        var snapshot = ClientConquestState.snapshot();
+        if (!modificationsReady || ClientModificationCatalog.size() == 0
+                || !snapshot.getString("Dimension").equals(player.level().dimension().location().toString())) return;
+        if (!OpeningJourney.OVERWORLD.equals(player.level().dimension().location())) return;
+        var state = journey();
+        OpeningPlan.tick(player, state);
+        var dimension = RiftPanel.currentDimension(snapshot);
+        boolean legacy = dimension != null && dimension.qualified(player.getUUID()) && !state.won();
+        var core = snapshot.getCompound("Core");
+        boolean implanted = installedCount(player) > 0;
+        if (!chipSeen && !implanted) chipSeen = hasGraft(player)
+                || hasItem(player, "clinical_surgical_table") || SurgicalTableProximityCache.isNearby(player);
+        int next = state.objective(chipSeen, implanted,
+                !core.isEmpty() || hasItem(player, "rift_mechanical_altar"), core.getString("Status").equals("READY"), legacy);
         if (!seeded) {
-            if (!modificationsReady || ClientModificationCatalog.size() == 0
-                    || !ClientConquestState.snapshot().getString("Dimension").equals(player.level().dimension().location().toString())) return;
             seeded = true;
-            done = new boolean[MAX_OBJECTIVES];
-            for (int i = 0; i < MAX_OBJECTIVES; i++) done[i] = isComplete(player, i);
             ArsenalGuidance.seed(player);
             openingToastPending = true;
-        } else {
-            for (int i = 0; i < MAX_OBJECTIVES; i++) {
-                if (!done[i] && isComplete(player, i)) {
-                    done[i] = true;
-                    Minecraft mc = Minecraft.getInstance();
-                    // 终端开着时不弹 toast:原版 toast 固定在右上角且盖在界面之上,会压住面板文字
-                    // (实机反馈的"很多文字重叠")。此时引导由 GuidanceSidebar 与终端同层绘制。
-                    if (mc.screen == null) {
-                        mc.getToasts().addToast(new ArsenalGuidanceToast(
-                                Component.translatable(PREFIX + i + ".title"),
-                                Component.translatable(PREFIX + i + ".body")));
-                    }
-                }
-            }
+        } else if (next != current && next > 1 && Minecraft.getInstance().screen == null) {
+            openingToastPending = true;
         }
+        current = next;
         pushOpeningToast();
     }
 
-    /**
-     * 开局进世界就把"下一步"推给玩家,而不是等他做完了才弹。
-     *
-     * <p>原来引导只在目标<b>完成</b>时弹 toast,第一个目标因此永远不出现——试玩实测"前 30 分钟
-     * 纯原版"就是这么来的。这里在引导就绪的那一 tick 补上首个目标;若此刻还压着加载/暂停界面,
-     * 就先攒着等画面交回玩家再弹,免得提示落在看不见的地方白白浪费。</p>
-     *
-     * <p>正文用专门的一句短文案,不挂目标长正文:toast 高 48、只画得下两行正文,
-     * 目标正文实测会被截在半句话上("…按 J" 就没了),而这条恰好是玩家看到的第一句话。</p>
-     */
     private static void pushOpeningToast() {
         if (!openingToastPending) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null) return;
         openingToastPending = false;
-        int idx = currentObjective();
-        if (idx == -1) return;
+        if (current == -1) return;
         mc.getToasts().addToast(new ArsenalGuidanceToast(
-                Component.translatable(PREFIX + idx + ".title"),
-                Component.translatable(idx <= GATHERING_HINT_UNTIL ? "toast.arsenalgraft.opening.body" : "toast.arsenalgraft.opening.next")));
+                Component.translatable(PREFIX + current + ".title"),
+                Component.translatable(current <= GATHERING_HINT_UNTIL
+                        ? "toast.arsenalgraft.opening.body" : "toast.arsenalgraft.opening.next")));
     }
 
-    private static boolean isComplete(LocalPlayer player, int objective) {
-        var snapshot = ClientConquestState.snapshot();
-        var dimension = RiftPanel.currentDimension(snapshot);
-        boolean firstVictory = dimension != null && dimension.qualified(player.getUUID());
-        boolean built = snapshot.getCompound("Core").getString("Status").equals("READY") || firstVictory;
-        return switch (objective) {
-            case 0 -> hasGraft(player) || installedCount(player) > 0 || firstVictory;
-            case 1 -> installedCount(player) >= 1;
-            case 2 -> hasConfiguredItem(player) || firstVictory;
-            case 3 -> hasItem(player, "rift_mechanical_altar") || !snapshot.getCompound("Core").isEmpty() || firstVictory;
-            case 4 -> built;
-            case 5 -> firstVictory;
-            case 6 -> firstVictory && hasMidgameModification(player);
-            case 7 -> firstVictory && dimension.stage() >= 2;
-            default -> false;
-        };
-    }
-
-    /** 当前进行中的目标索引,或 -1 表示全部完成。 */
-    public static int currentObjective() {
-        for (int i = 0; i < MAX_OBJECTIVES; i++) {
-            if (!done[i]) {
-                return i;
-            }
-        }
-        return -1;
-    }
+    public static int currentObjective() { return current; }
 
     public static boolean allComplete() {
         return currentObjective() == -1;
@@ -142,6 +100,10 @@ public final class GuidedObjectives {
 
     /** 目标正文:第 1 步(植入)在手术台旁时换成已连接版本,免得玩家对着台子还被告知去找台子。 */
     private static Component objectiveBody(int objective) {
+        if (objective == 2) return Component.translatable(PREFIX + "2.body", journey().count(), OpeningJourney.REQUIRED);
+        if (objective == 3 && journey().available(OpeningJourney.Offer.PROTOTYPE)) {
+            return Component.translatable(PREFIX + "3.body.prototype");
+        }
         LocalPlayer player = objective == 1 ? Minecraft.getInstance().player : null;
         return Component.translatable(objectiveBodyKey(objective,
                 player != null && SurgicalTableProximityCache.isNearby(player)));
@@ -169,28 +131,6 @@ public final class GuidedObjectives {
         return data.getInstalledCount();
     }
 
-    /** 引导检查实际配置的组件物品，单纯拥有一个空武器槽还没有准备好。 */
-    private static boolean hasConfiguredItem(LocalPlayer player) {
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        for (var modification : data.getAllModifications()) {
-            if (!modification.isActive()) continue;
-            for (var component : modification.getComponents().values()) {
-                if (component instanceof InventoryComponent inventory)
-                    for (int slot = 0; slot < inventory.getSlotCount(); slot++) if (!inventory.getItem(slot).isEmpty()) return true;
-                if (component instanceof HeterograftComponent arms)
-                    for (int slot = 0; slot < arms.getTotalSlots(); slot++) if (!arms.getItem(slot).isEmpty()) return true;
-            }
-        }
-        return false;
-    }
-
-    private static boolean hasMidgameModification(LocalPlayer player) {
-        return player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications().stream().anyMatch(mod -> {
-            var template = ClientModificationCatalog.get(mod.getTemplateId());
-            return template != null && template.bodyProfile().stage() != BodyStage.EARLY;
-        });
-    }
-
     private static boolean hasItem(LocalPlayer player, String path) {
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, path);
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
@@ -203,10 +143,12 @@ public final class GuidedObjectives {
     }
 
     public static void resetSession() {
+        OpeningPlan.reset();
         seeded = false;
         modificationsReady = false;
         openingToastPending = false;
-        done = new boolean[MAX_OBJECTIVES];
+        current = 0;
+        chipSeen = false;
     }
 
     public static void modificationsSynced() { modificationsReady = true; }
@@ -255,6 +197,11 @@ public final class GuidedObjectives {
 
     public static SidebarCard sidebarCard() {
         int idx = currentObjective();
+        if (OpeningPlan.tracked() != null) {
+            return new SidebarCard(idx == -1 ? MAX_OBJECTIVES : idx + 1, MAX_OBJECTIVES,
+                    Component.translatable("opening.arsenalgraft.pinned"), OpeningPlan.summary(),
+                    List.of(), List.of(Component.literal(currentTitle())));
+        }
         if (idx == -1) {
             return new SidebarCard(0, MAX_OBJECTIVES, Component.translatable(PREFIX + "done.title"),
                     Component.empty(), java.util.List.of(), java.util.List.of());

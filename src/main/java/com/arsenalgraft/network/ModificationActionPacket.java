@@ -12,6 +12,10 @@ import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.combat.CombatSurvivalScaling;
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
+import com.arsenalgraft.progression.OpeningJourney;
+import com.arsenalgraft.rift.conquest.ConquestRuntime;
+import com.arsenalgraft.rift.conquest.ConquestSavedData;
+import com.arsenalgraft.rift.conquest.MaterialPayment;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
@@ -56,7 +60,14 @@ public record ModificationActionPacket(
         UPGRADE,
         ASSIMILATE, // 同化进基线（内腔器官的终局出口，不可逆）
         CRAFT_POD,  // 制造并封装为密封培养舱物品，带往临床手术台植入
-        EXTRACT_POD // 手术台旁把指定实例整个搬进一枚空培养舱
+        EXTRACT_POD,
+        FIELD_PROTOTYPE,
+        REINVEST_INSTALL,
+        REINVEST_UPGRADE;
+
+        boolean carriesTemplate() {
+            return this == INSTALL || this == CRAFT_POD || this == FIELD_PROTOTYPE || this == REINVEST_INSTALL;
+        }
     }
 
     public static final CustomPacketPayload.Type<ModificationActionPacket> TYPE =
@@ -70,7 +81,7 @@ public record ModificationActionPacket(
 
     private static void encode(FriendlyByteBuf buf, ModificationActionPacket packet) {
         buf.writeEnum(packet.action);
-        if (packet.action == Action.INSTALL || packet.action == Action.CRAFT_POD) {
+        if (packet.action.carriesTemplate()) {
             buf.writeResourceLocation(packet.templateId);
         }
         buf.writeUtf(packet.modificationId != null ? packet.modificationId : "");
@@ -79,7 +90,7 @@ public record ModificationActionPacket(
 
     private static ModificationActionPacket decode(FriendlyByteBuf buf) {
         Action action = buf.readEnum(Action.class);
-        ResourceLocation templateId = (action == Action.INSTALL || action == Action.CRAFT_POD)
+        ResourceLocation templateId = action.carriesTemplate()
                 ? buf.readResourceLocation() : null;
         String modificationId = buf.readUtf();
         return new ModificationActionPacket(action, templateId, modificationId.isEmpty() ? null : modificationId,
@@ -101,7 +112,10 @@ public record ModificationActionPacket(
                 if (packet.orderId == null || data.orderCompleted(packet.orderId)) return;
                 data.completeRequestOrder(packet.orderId);
                 switch (packet.action) {
-                    case INSTALL -> handleInstall(player, packet.templateId);
+                    case INSTALL -> handleInstall(player, packet.templateId, null);
+                    case FIELD_PROTOTYPE -> handleInstall(player, packet.templateId, OpeningJourney.Offer.PROTOTYPE);
+                    case REINVEST_INSTALL -> handleInstall(player, packet.templateId, OpeningJourney.Offer.REINVEST);
+                    case REINVEST_UPGRADE -> handleReinvestmentUpgrade(player, data, packet.modificationId);
                     case CRAFT_POD -> handleCraftPod(player, packet.templateId);
                     case EXTRACT_POD -> handleExtractPod(player, packet.modificationId);
                     case UNINSTALL -> handleUninstall(player, packet.modificationId);
@@ -173,7 +187,7 @@ public record ModificationActionPacket(
                 .anyMatch(mod -> mod.getId().equals(modificationId));
     }
 
-    private static void handleInstall(ServerPlayer player, ResourceLocation templateId) {
+    private static void handleInstall(ServerPlayer player, ResourceLocation templateId, @Nullable OpeningJourney.Offer offer) {
         // 验证模板是否存在
         ModificationTemplate template = ModificationRegistry.getTemplate(templateId);
         if (template == null) {
@@ -198,11 +212,12 @@ public record ModificationActionPacket(
             return;
         }
 
-        var payment = com.arsenalgraft.rift.conquest.MaterialPayment.prepare(player, template.getRequirements(),
-                GraftTier.requiredFor(template, 1), template.getChipCost());
+        if (offer != null && !canRedeem(player, template, offer)) return;
+        var cost = offer == null ? new OpeningJourney.Cost(template.getRequirements(), template.getChipCost())
+                : OpeningJourney.cost(offer, template.getRequirements());
+        var payment = MaterialPayment.prepare(player, cost.materials(), GraftTier.requiredFor(template, 1), cost.chips());
         if (payment == null) {
-            com.arsenalgraft.rift.conquest.MaterialPayment.reportShortfall(
-                    player, template.getRequirements(), GraftTier.requiredFor(template, 1), template.getChipCost());
+            MaterialPayment.reportShortfall(player, cost.materials(), GraftTier.requiredFor(template, 1), cost.chips());
             return;
         }
         boolean nearTable = com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
@@ -211,7 +226,10 @@ public record ModificationActionPacket(
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.table_required"));
             return;
         }
-        var installed = payment.execute(() -> ModificationRegistry.grantModification(player, templateId));
+        var installed = payment.execute(() -> offer == null
+                ? ModificationRegistry.grantModification(player, templateId)
+                : ConquestSavedData.get(player.server).redeemOpening(player.getUUID(), offer, templateId,
+                        () -> ModificationRegistry.grantModification(player, templateId)));
         if (installed != null) {
             if (!player.isCreative() && nearTable) {
                 com.arsenalgraft.body.ClinicalSurgeryRitual.trigger(player, true);
@@ -220,11 +238,73 @@ public record ModificationActionPacket(
             ArsenalGraft.LOGGER.info("玩家 {} 安装改造 {}", player.getName().getString(), templateId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.modification_installed",
                     template.getDisplayName()));
+            if (offer != null) announceOpening(player, template, offer);
+            ConquestRuntime.sync(player);
         } else {
             ArsenalGraft.LOGGER.warn("玩家 {} 安装改造 {} 失败（可能已达上限）",
                     player.getName().getString(), templateId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.install_failed"));
         }
+    }
+
+    private static boolean canRedeem(ServerPlayer player, ModificationTemplate template, OpeningJourney.Offer offer) {
+        if (!player.isAlive() || player.isCreative() || player.isSpectator()
+                || !player.level().dimension().location().equals(OpeningJourney.OVERWORLD)
+                || !template.hasRequiredMods()
+                || !OpeningJourney.eligible(template.getId(), template.getBodyProfile().stage())
+                || !ConquestSavedData.get(player.server).journey(player.getUUID()).available(offer)) {
+            player.sendSystemMessage(Component.translatable("opening.arsenalgraft.unavailable"));
+            return false;
+        }
+        return true;
+    }
+
+    private static void handleReinvestmentUpgrade(ServerPlayer player, PlayerModificationData data, String instance) {
+        InstalledModification mod;
+        try {
+            mod = instance == null ? null : data.getModification(java.util.UUID.fromString(instance));
+        } catch (IllegalArgumentException invalid) {
+            mod = null;
+        }
+        var template = mod == null ? null : mod.getTemplate();
+        if (template == null || mod.getLevel() != 1 || !template.getLevelable().canUpgrade()
+                || GraftTier.requiredFor(template, 2) != GraftTier.BASIC) {
+            player.sendSystemMessage(Component.translatable("opening.arsenalgraft.unavailable"));
+            return;
+        }
+        var offer = OpeningJourney.Offer.REINVEST;
+        if (!canRedeem(player, template, offer)) return;
+        if (com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant()
+                && !com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
+                        player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS)) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.table_required"));
+            return;
+        }
+        var cost = OpeningJourney.REINVEST_COST;
+        var payment = MaterialPayment.prepare(player, cost.materials(), GraftTier.BASIC, cost.chips());
+        if (payment == null) {
+            MaterialPayment.reportShortfall(player, cost.materials(), GraftTier.BASIC, cost.chips());
+            return;
+        }
+        var target = mod;
+        var result = payment.execute(() -> ConquestSavedData.get(player.server).redeemOpening(
+                player.getUUID(), offer, template.getId(), () -> {
+                    target.setLevel(2);
+                    return target;
+                }));
+        if (result == null) return;
+        syncAfterModificationStateChange(player);
+        announceOpening(player, template, offer);
+        ConquestRuntime.sync(player);
+    }
+
+    private static void announceOpening(ServerPlayer player, ModificationTemplate template, OpeningJourney.Offer offer) {
+        com.arsenalgraft.progression.ArsenalProgression.recordOpeningChoice(player, offer);
+        player.sendSystemMessage(Component.translatable(offer == OpeningJourney.Offer.PROTOTYPE
+                        ? "opening.arsenalgraft.prototyped" : "opening.arsenalgraft.graduated", template.getDisplayName())
+                .withStyle(net.minecraft.ChatFormatting.GOLD));
+        player.playNotifySound(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP,
+                net.minecraft.sounds.SoundSource.PLAYERS, 0.55F, 1.2F);
     }
 
     private static void handleCraftPod(ServerPlayer player, ResourceLocation templateId) {
@@ -471,6 +551,15 @@ public record ModificationActionPacket(
 
     public static ModificationActionPacket upgrade(String modificationId) {
         return new ModificationActionPacket(Action.UPGRADE, null, modificationId, java.util.UUID.randomUUID());
+    }
+
+    public static ModificationActionPacket opening(OpeningJourney.Offer offer, ResourceLocation templateId) {
+        return new ModificationActionPacket(offer == OpeningJourney.Offer.PROTOTYPE
+                ? Action.FIELD_PROTOTYPE : Action.REINVEST_INSTALL, templateId, null, java.util.UUID.randomUUID());
+    }
+
+    public static ModificationActionPacket reinvestUpgrade(String instance) {
+        return new ModificationActionPacket(Action.REINVEST_UPGRADE, null, instance, java.util.UUID.randomUUID());
     }
 
     /**

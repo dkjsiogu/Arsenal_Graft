@@ -1,0 +1,23 @@
+{
+  "parent": "arsenalgraft:main/activate_first_megastructure",
+  "display": {
+    "icon": {
+      "id": "minecraft:amethyst_cluster"
+    },
+    "title": {
+      "translate": "advancements.arsenalgraft.main.first_defense.title"
+    },
+    "description": {
+      "translate": "advancements.arsenalgraft.main.first_defense.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

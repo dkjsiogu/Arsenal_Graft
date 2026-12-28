@@ -1,5 +1,6 @@
 package com.arsenalgraft.rift.conquest;
 
+import com.arsenalgraft.progression.OpeningJourney;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -53,6 +54,37 @@ public final class ConquestSavedData extends SavedData {
     final Map<UUID, Map<UUID, CompoundTag>> returnedInstances = new LinkedHashMap<>();
     final Set<UUID> retiredHosts = new LinkedHashSet<>();
     private final Set<UUID> transfers = new LinkedHashSet<>();
+    private final Map<UUID, OpeningJourney> journeys = new LinkedHashMap<>();
+
+    public OpeningJourney journey(UUID owner) {
+        return journeys.getOrDefault(owner, OpeningJourney.EMPTY);
+    }
+
+    public boolean discover(UUID owner, OpeningJourney.Discovery discovery) {
+        OpeningJourney before = journey(owner);
+        OpeningJourney after = before.discover(discovery);
+        if (before == after) return false;
+        journeys.put(owner, after);
+        setDirty();
+        return true;
+    }
+
+    /** 只在实际植入或升级成功时核销。用服务端记录挡住重发、重登及不同订单号的重复领取。 */
+    public <T> T redeemOpening(UUID owner, OpeningJourney.Offer offer, ResourceLocation template,
+                               java.util.function.Supplier<T> action) {
+        OpeningJourney previous = journey(owner);
+        if (!previous.available(offer)) return null;
+        journeys.put(owner, previous.redeem(offer, template));
+        boolean success = false;
+        try {
+            T result = action.get();
+            success = result != null;
+            if (success) setDirty();
+            return result;
+        } finally {
+            if (!success) journeys.put(owner, previous);
+        }
+    }
 
     public boolean giveResource(UUID order, UUID from, UUID to, ResourceLocation item, long amount) {
         if (amount <= 0 || from.equals(to) || transfers.contains(order)) return false;
@@ -496,7 +528,12 @@ public final class ConquestSavedData extends SavedData {
         settle(dimension);
         if (stage == 1) {
             for (UUID participant : participants) {
-                if (dimension.units.putIfAbsent(participant, participant) == null) dimension.ownershipVersion++;
+                if (dimension.units.putIfAbsent(participant, participant) == null) {
+                    dimension.ownershipVersion++;
+                    if (id.equals(OpeningJourney.OVERWORLD)) {
+                        journeys.put(participant, journey(participant).victory());
+                    }
+                }
                 dimension.lastSeen.put(participant, clock);
                 if (dimension.heldUnits(participant) > 0) dimension.activeOwners.add(participant);
             }
@@ -546,6 +583,13 @@ public final class ConquestSavedData extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putInt("Schema", 2);
+        ListTag openings = new ListTag();
+        journeys.forEach((owner, journey) -> {
+            CompoundTag entry = journey.save();
+            entry.putUUID("Owner", owner);
+            openings.add(entry);
+        });
+        tag.put(OpeningJourney.KEY, openings);
         tag.put("RealmCreations", realmCreations.save());
         tag.put("RealmWorks", realmWorks.save());
         tag.put("Manifestations", manifestations.save());
@@ -627,6 +671,16 @@ public final class ConquestSavedData extends SavedData {
             DimensionConquest dimension = DimensionConquest.load(dimensions.getCompound(i));
             dimension.restoreChannelSites(data.clock / EXTRACT_WINDOW_TICKS);
             data.dimensions.put(dimension.dimension(), dimension);
+        }
+        for (Tag value : tag.getList(OpeningJourney.KEY, Tag.TAG_COMPOUND)) {
+            CompoundTag entry = (CompoundTag) value;
+            if (entry.hasUUID("Owner")) data.journeys.put(entry.getUUID("Owner"), OpeningJourney.load(entry));
+        }
+        if (!tag.contains(OpeningJourney.KEY)) {
+            DimensionConquest home = data.dimensions.get(OpeningJourney.OVERWORLD);
+            if (home != null && home.stage() == 1) {
+                home.units().keySet().forEach(owner -> data.journeys.put(owner, OpeningJourney.EMPTY.victory()));
+            }
         }
         ListTag accounts = tag.getList("Accounts", Tag.TAG_COMPOUND);
         for (int i = 0; i < accounts.size(); i++) {

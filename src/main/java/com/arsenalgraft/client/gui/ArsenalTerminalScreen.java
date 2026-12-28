@@ -53,6 +53,7 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
     private List<Tab> visibleTabs = List.of();
     private Tab activeTab = Tab.OVERVIEW;
     private ArsenalPanel activePanel;
+    private ArsenalButton opening;
 
     public ArsenalTerminalScreen() {
         super(Component.translatable("gui.arsenalgraft.modification_manager"));
@@ -89,6 +90,9 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
     /** 切换标签时清空并重建按钮 + 重新 init 当前面板。 */
     private void rebuild() {
         clearWidgets();
+        opening = addRenderableWidget(ArsenalButton.primary(leftPos + 181, topPos + 4, 102, 16,
+                Component.translatable("opening.arsenalgraft.title"),
+                b -> minecraft.setScreen(new OpeningJourneyScreen(this))));
 
         // 关闭按钮（底部右侧）
         addRenderableWidget(ArsenalButton.of(
@@ -150,9 +154,20 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         GuidanceSidebar.render(g, leftPos, rightEdge(), topPos, Math.max(RiftPanelLayout.TERMINAL_H, height - topPos - 4), width);
 
         int titleY = topPos + 5;
+        opening.visible = minecraft.player != null && !minecraft.player.isCreative() && !minecraft.player.isSpectator()
+                && minecraft.player.level().dimension().location().equals(com.arsenalgraft.progression.OpeningJourney.OVERWORLD);
+        if (opening.visible) {
+            var journey = com.arsenalgraft.client.guidance.GuidedObjectives.journey();
+            opening.setMessage(Component.translatable(journey.available(com.arsenalgraft.progression.OpeningJourney.Offer.REINVEST)
+                    ? "opening.arsenalgraft.banner_return" : journey.available(com.arsenalgraft.progression.OpeningJourney.Offer.PROTOTYPE)
+                    ? "opening.arsenalgraft.banner_field" : "opening.arsenalgraft.title"));
+        }
         HudSkin.icon(g, HudSkin.ICON_GRAFT, leftPos + 12, titleY, 16);
         Component boldTitle = screenTitle.copy().withStyle(ChatFormatting.BOLD);
-        g.drawString(font, boldTitle, leftPos + 32, titleY + 4, ArsenalScreenStyle.TEXT, true);
+        if (opening.visible && font.width(boldTitle) > 145) {
+            g.drawString(font, ClientTextUtil.trimToWidth(font, boldTitle.getString(), 145), leftPos + 32,
+                    titleY + 4, ArsenalScreenStyle.TEXT, true);
+        } else g.drawString(font, boldTitle, leftPos + 32, titleY + 4, ArsenalScreenStyle.TEXT, true);
 
         boolean nearTable = minecraft != null && minecraft.player != null
                 && (minecraft.player.isCreative() || SurgicalTableProximityCache.isNearby(minecraft.player));
@@ -162,7 +177,7 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         int badgeW = font.width(modeBadge) + 18;
         int badgeX = rightEdge() - 32 - badgeW;
         int badgeY = titleY + 2;
-        if (badgeX > leftPos + 38 + font.width(boldTitle)) {
+        if (badgeX > (opening.visible ? opening.getX() + opening.getWidth() + 3 : leftPos + 38 + font.width(boldTitle))) {
             int badgeAccent = nearTable ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER;
             g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 12, nearTable ? 0xFF102420 : 0xFF221A12);
             ArsenalScreenStyle.border1px(g, badgeX, badgeY, badgeW, 12, nearTable ? 0xFF2D6654 : 0xFF6B4B2A);
