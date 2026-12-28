@@ -46,6 +46,10 @@ public record OpeningJourney(int discoveries, String prototype, boolean won, Str
         return GraftTier.requiredFor(template, stage, 1) == GraftTier.BASIC;
     }
 
+    public static boolean canPrototype(ResourceLocation template, BodyStage stage) {
+        return stage != BodyStage.EARLY && eligible(template, stage);
+    }
+
     public boolean seen(Discovery discovery) { return (discoveries & discovery.bit) != 0; }
     public int count() { return Integer.bitCount(discoveries); }
     public boolean graduated() { return !reinvested.isEmpty(); }

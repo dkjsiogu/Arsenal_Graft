@@ -240,7 +240,7 @@ public final class OpeningJourneyAutoShot {
             case 11 -> {
                 check("prototype", body.hasActiveModification(id(PROTOTYPE)) && progress.prototype().equals(id(PROTOTYPE).toString())
                         && ClientConquestState.count(id("graft")) == 3, PROTOTYPE + " paid one sample of each and one chip");
-                PacketDistributor.sendToServer(ModificationActionPacket.opening(OpeningJourney.Offer.PROTOTYPE, id("extra_storage")));
+                PacketDistributor.sendToServer(ModificationActionPacket.opening(OpeningJourney.Offer.PROTOTYPE, id("arc_capacitor_bank")));
                 if (ROUTE.equals("flesh")) PacketDistributor.sendToServer(ModificationActionPacket.install(id("high_density_musculature")));
                 if (ROUTE.equals("mechanical")) {
                     var arm = body.getAllModifications().stream().filter(m -> m.getTemplateId().equals(id(PROTOTYPE))).findFirst().orElseThrow();
@@ -250,7 +250,7 @@ public final class OpeningJourneyAutoShot {
             }
             case 12 -> {
                 if (ROUTE.equals("mechanical") && !fillArm(mc)) return;
-                check("independent_build", !body.hasModification(id("extra_storage")) && !body.hasModification(id("reinforced_arm"))
+                check("independent_build", !body.hasModification(id("arc_capacitor_bank")) && !body.hasModification(id("reinforced_arm"))
                         && (!ROUTE.equals("flesh") || body.hasActiveModification(id("high_density_musculature"))),
                         "No shared mechanical base. Replayed prototype denied");
                 server(mc, p -> {
@@ -362,10 +362,13 @@ public final class OpeningJourneyAutoShot {
             case 25 -> {
                 check("return_order", progress.graduated() && progress.reinvested().equals(id(REWARD).toString())
                         && body.hasActiveModification(id(REWARD)) && GuidedObjectives.allComplete(), "Reinvested in " + REWARD);
-                PacketDistributor.sendToServer(ModificationActionPacket.opening(OpeningJourney.Offer.REINVEST, id("extra_storage")));
+                PacketDistributor.sendToServer(ModificationActionPacket.opening(OpeningJourney.Offer.REINVEST, id("arc_capacitor_bank")));
                 if (ROUTE.equals("flesh")) {
                     check("level2", body.getModification(UUID.fromString(rewardedInstance)).getLevel() == 2
-                            && player.getAbilities().mayfly, "Inertia flight unlocked, original instance kept");
+                            && player.mayFly() && !player.getAbilities().mayfly
+                            && com.arsenalgraft.body.genetic.GeneticMovement.controlsFlight(player),
+                            "level=" + body.getModification(UUID.fromString(rewardedInstance)).getLevel()
+                                    + ", flight=" + player.mayFly() + ", vanilla override=" + player.getAbilities().mayfly);
                     mc.options.keyJump.setDown(true);
                 }
                 if (ROUTE.equals("magic")) {
@@ -389,9 +392,9 @@ public final class OpeningJourneyAutoShot {
             }
             case 28 -> {
                 mc.options.keyJump.setDown(false);
-                check("repeat_denied", !body.hasModification(id("extra_storage")), "Second order with a new nonce denied");
+                check("repeat_denied", !body.hasModification(id("arc_capacitor_bank")), "Second order with a new nonce denied");
                 if (ROUTE.equals("flesh")) check("takeoff", player.getAbilities().flying && player.getY() > BASE.getY() + 1,
-                        "Took off by double jump in survival");
+                        "Double jump in survival · flying=" + player.getAbilities().flying + ", y=" + player.getY());
                 if (ROUTE.equals("magic")) check("cast_after_return", ArcaneArts.entries(player).stream()
                                 .anyMatch(e -> e.art().kind() == ArcaneArtComponent.Kind.GRAVITY && !e.art().ready()),
                         "Cast gravity after battle");
@@ -400,7 +403,13 @@ public final class OpeningJourneyAutoShot {
                 AutoShotSupport.grab(mc, PREFIX, "s1_" + ROUTE + "_graduated");
                 advance(12);
             }
-            case 29 -> {
+            case 29 -> server(mc, p -> {
+                if (ROUTE.equals("flesh")) check("server_takeoff", p.getAbilities().flying
+                                && p.getY() > BASE.getY() + 1 && p.gameMode.isSurvival() && !p.getAbilities().mayfly,
+                        "Server observes survival flight at y=" + p.getY());
+                return null;
+            });
+            case 30 -> {
                 AutoShotSupport.complete(mc, PREFIX, ROUTE + " · 控制原料、穿戴、矿田、场地和战前战后转场。"
                         + "真实合成、手术、两类经历、试制、建造、S1 实战、回投。不代表自然采集用时。");
                 done = true;
@@ -429,6 +438,9 @@ public final class OpeningJourneyAutoShot {
         player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
         var bag = player.getInventory();
         bag.add(new ItemStack(Items.IRON_INGOT, 24));
+        bag.add(new ItemStack(Items.SPRUCE_LOG, 2));
+        bag.add(new ItemStack(Items.SAND, 2));
+        bag.add(new ItemStack(Items.COBBLESTONE, 2));
         bag.add(new ItemStack(Items.COPPER_INGOT, 28));
         bag.add(new ItemStack(Items.COAL, 20));
         bag.add(new ItemStack(Items.WHITE_WOOL, 2));
@@ -445,9 +457,6 @@ public final class OpeningJourneyAutoShot {
                 bag.add(new ItemStack(Items.AMETHYST_SHARD));
             }
             case "mechanical" -> {
-                bag.add(new ItemStack(Items.SPRUCE_LOG));
-                bag.add(new ItemStack(Items.SAND));
-                bag.add(new ItemStack(Items.COBBLESTONE));
                 for (int i = 0; i < 3; i++) bag.add(new ItemStack(Items.IRON_SWORD));
             }
             default -> throw new IllegalArgumentException("unknown route " + ROUTE);

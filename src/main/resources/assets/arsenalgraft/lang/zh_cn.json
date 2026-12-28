@@ -1393,8 +1393,8 @@
   "gui.arsenalgraft.overview.vitals_footer": "生命上限 %s · 已装 %s 件 · %s",
   "gui.arsenalgraft.overview.empty_left_hint": "按右侧三步完成首次手术植入",
   "gui.arsenalgraft.overview.quickstart_title": "第一次改造 · 点顶部 S1 查看配方",
-  "gui.arsenalgraft.overview.quickstart_1": "1. 合成基础移植芯片（铜×2 + 煤×2 + 铁×1）",
-  "gui.arsenalgraft.overview.quickstart_2": "2. 放置临床手术台（羊毛×2 + 芯片 + 铁×4 + 铜）",
+  "gui.arsenalgraft.overview.quickstart_1": "1. 芯片用铜锭×2、煤×2、铁锭×1",
+  "gui.arsenalgraft.overview.quickstart_2": "2. 手术台用羊毛×2、芯片、铁锭×4、铜锭",
   "gui.arsenalgraft.overview.quickstart_3": "3. 靠近手术台，任选一件初阶改造",
   "message.arsenalgraft.surgery.choose_extraction": "在概览里选中要拆的改造，点「拆入培养舱」（需要一枚空培养舱）",
   "message.arsenalgraft.surgery.need_empty_pod": "背包里需要一枚空培养舱",
@@ -1733,5 +1733,16 @@
   "advancements.arsenalgraft.main.first_defense.title": "撬开地表",
   "advancements.arsenalgraft.main.first_defense.description": "在主世界赢下自己的首场 S1 镇守",
   "advancements.arsenalgraft.main.first_reinvestment.title": "把世界装进身体",
-  "advancements.arsenalgraft.main.first_reinvestment.description": "在手术台完成一次主世界首胜回投，掌握新能力或强化已有改造"
+  "advancements.arsenalgraft.main.first_reinvestment.description": "在手术台完成一次主世界首胜回投，掌握新能力或强化已有改造",
+  "opening.arsenalgraft.crystal_target": "晶核 · %1$s · %2$s 格",
+  "opening.arsenalgraft.front_target": "前线 · %1$s · %2$s 格",
+  "opening.arsenalgraft.dir.here": "附近",
+  "opening.arsenalgraft.dir.left": "向左转",
+  "opening.arsenalgraft.dir.right": "向右转",
+  "opening.arsenalgraft.dir.ahead": "正前方",
+  "opening.arsenalgraft.dir.behind": "身后",
+  "opening.arsenalgraft.break_hint": "击碎晶核，或带改造贴近潜行 3 秒",
+  "opening.arsenalgraft.hold_hint": "守住节点，清掉靠近的守卫",
+  "opening.arsenalgraft.go_hint": "靠近前线加速，可用镇守页通行",
+  "opening.arsenalgraft.finish_hint": "守到同化完成，或击败主宰"
 }

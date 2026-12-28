@@ -212,6 +212,10 @@ public record ModificationActionPacket(
             return;
         }
 
+        if (offer != null && !OpeningJourney.canPrototype(templateId, template.getBodyProfile().stage())) {
+            player.sendSystemMessage(Component.translatable("opening.arsenalgraft.unavailable"));
+            return;
+        }
         if (offer != null && !canRedeem(player, template, offer)) return;
         var cost = offer == null ? new OpeningJourney.Cost(template.getRequirements(), template.getChipCost())
                 : OpeningJourney.cost(offer, template.getRequirements());

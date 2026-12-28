@@ -226,7 +226,7 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         } else {
             wrapped(g, Component.literal(GuidedObjectives.currentBody()), x + 2, yText, contentW() - 4, cardsY - 1, TEXT);
         }
-        if (my >= y && my < cardsY - 18 && mx >= x && mx < x + contentW()) {
+        if (inside(mx, my, x, y, font.width(title) + 5, 12)) {
             tooltip = List.of(title, Component.literal(GuidedObjectives.currentBody()));
         }
         for (int i = 0; i < RECIPES.length; i++) {
@@ -320,7 +320,7 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
                 ? tr("supply", Component.translatable(selected.supply().translationKey())).getString()
                 : tr(selected.linked() ? "linked" : "source_hint").getString();
         g.drawString(font, fit(helper, w - 9), x + 7, itemY - 12, selected.supply() != null ? COPPER : ACCENT, false);
-        if (inside(mx, my, x, y, w, h - 44)) tooltip = List.of(Component.literal(label).withStyle(ChatFormatting.GOLD),
+        if (inside(mx, my, x, y, w, 28)) tooltip = List.of(Component.literal(label).withStyle(ChatFormatting.GOLD),
                 description, Component.literal(helper).withStyle(ChatFormatting.AQUA));
 
         int slots = Math.max(1, selected.costs().size());

@@ -125,6 +125,13 @@ public final class ConquestVisuals {
         buffers.endBatch();
     }
 
+    static String directionKey(int distance, float degrees) {
+        if (distance <= 3) return "here";
+        if (Math.abs(degrees) <= 25) return "ahead";
+        if (Math.abs(degrees) >= 145) return "behind";
+        return degrees < 0 ? "left" : "right";
+    }
+
     private static boolean containsInt(int[] arr, int target) {
         for (int v : arr) if (v == target) return true;
         return false;
@@ -257,6 +264,22 @@ public final class ConquestVisuals {
             ArsenalScreenStyle.drawProgressBar(g, x + 6, y + 34, width - 12, 3, integrity / 100f,
                     integrity < 30 ? 0xff6655 : 0x5aa897);
 
+            if (battle.contains("OpeningTarget") && mc.player != null) {
+                Vec3 to = Vec3.atCenterOf(BlockPos.of(battle.getLong("OpeningTarget"))).subtract(mc.player.position());
+                int distance = (int) Math.round(to.length());
+                float degrees = net.minecraft.util.Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-to.x, to.z))
+                        - mc.player.getYRot());
+                String direction = directionKey(distance, degrees);
+                Component target = Component.translatable(anchors > 0 ? "opening.arsenalgraft.crystal_target"
+                        : "opening.arsenalgraft.front_target", Component.translatable("opening.arsenalgraft.dir." + direction), distance);
+                String hint = anchors > 0 ? "break_hint" : permille >= 850 ? "finish_hint"
+                        : distance > 10 ? "go_hint" : "hold_hint";
+                g.drawString(mc.font, mc.font.plainSubstrByWidth(target.getString(), width - 12), x + 6, y + 42,
+                        anchors > 0 ? 0xffcf80 : 0x79e7d7, false);
+                g.drawString(mc.font, mc.font.plainSubstrByWidth(Component.translatable(
+                        "opening.arsenalgraft." + hint).getString(), width - 12), x + 6, y + 54, 0xffffff, false);
+                return;
+            }
             String statusText = com.arsenalgraft.api.LocalText.decode(battle.getString("Result")).getString();
             int lineY = y + 41;
             for (var row : mc.font.split(Component.literal(statusText), width - 12)) {

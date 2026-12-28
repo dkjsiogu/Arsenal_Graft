@@ -1331,6 +1331,11 @@ public final class ConquestBattle {
                 .mapToLong(m -> m.blockPosition().asLong())
                 .toArray();
         tag.putLongArray("AnchorPositions", anchorPos);
+        if (opening != null && !done) {
+            int priority = priorityFront();
+            tag.putLong("OpeningTarget", anchorPos.length > 0 ? anchorPos[0] : core.layout().node(priority).asLong());
+            tag.putInt("OpeningFront", priority);
+        }
         tag.putIntArray("JammedFronts", jammedFronts);
         tag.putInt("Elapsed", elapsed);
         tag.putInt("Limit", budget.limitTicks());

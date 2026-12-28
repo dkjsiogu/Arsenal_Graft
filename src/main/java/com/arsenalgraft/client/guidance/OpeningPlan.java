@@ -3,7 +3,6 @@ package com.arsenalgraft.client.guidance;
 import com.arsenalgraft.api.GraftTier;
 import com.arsenalgraft.api.MaterialSources;
 import com.arsenalgraft.api.MaterialSubstitutes;
-import com.arsenalgraft.api.TemplateRequirement;
 import com.arsenalgraft.api.TemplateSummary;
 import com.arsenalgraft.client.ClientModificationCatalog;
 import com.arsenalgraft.client.gui.ConquestStorageScreen;
@@ -88,7 +87,8 @@ public record OpeningPlan(ResourceLocation id, OpeningJourney.Offer offer) {
         var now = materials(template, tracked.offer, player);
         boolean newlyReady = now.stream().allMatch(Material::enough) && previous.stream().anyMatch(row -> !row.enough());
         previous = now;
-        if (newlyReady && !ClientConquestState.snapshot().contains("Battle")) {
+        var battle = ClientConquestState.snapshot().getCompound("Battle");
+        if (newlyReady && (battle.isEmpty() || battle.getBoolean("Done"))) {
             player.displayClientMessage(summary(), true);
         }
     }

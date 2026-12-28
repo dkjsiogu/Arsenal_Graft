@@ -110,6 +110,7 @@ class OpeningJourneyTest {
         assertEquals(List.of(new TemplateRequirement(req.itemId(), 1)), price.materials());
         assertEquals(1, price.chips());
         assertTrue(OpeningJourney.eligible(TEMPLATE, BodyStage.MID));
+        assertFalse(OpeningJourney.canPrototype(TEMPLATE, BodyStage.EARLY));
         assertFalse(OpeningJourney.eligible(TEMPLATE, BodyStage.LATE));
         assertFalse(OpeningJourney.eligible(TEMPLATE, BodyStage.ENDGAME));
         var routes = EnumSet.noneOf(BodyRoute.class);
@@ -120,7 +121,8 @@ class OpeningJourneyTest {
                 assertEquals(1L, material.count());
                 assertNotEquals(MaterialSources.GENERIC_KEY, MaterialSources.keyFor(material.itemId()), t.getId().toString());
             }
-            if (t.getRequiredMods().isEmpty()) routes.add(t.getBodyProfile().route());
+            if (t.getRequiredMods().isEmpty() && OpeningJourney.canPrototype(t.getId(), t.getBodyProfile().stage()))
+                routes.add(t.getBodyProfile().route());
         }
         assertTrue(routes.containsAll(List.of(BodyRoute.MECHANICAL, BodyRoute.MAGIC, BodyRoute.FLESH,
                 BodyRoute.HETEROGRAFT, BodyRoute.SURVIVAL, BodyRoute.HYBRID)));

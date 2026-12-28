@@ -36,8 +36,9 @@ public final class OpeningCatalog {
     }
 
     public static boolean included(TemplateSummary template, OpeningJourney.Offer offer) {
-        return (offer != null || template.bodyProfile().stage() == BodyStage.EARLY)
-                && OpeningJourney.eligible(template.id(), template.bodyProfile().stage());
+        var stage = template.bodyProfile().stage();
+        if (offer == OpeningJourney.Offer.PROTOTYPE) return OpeningJourney.canPrototype(template.id(), stage);
+        return (offer != null || stage == BodyStage.EARLY) && OpeningJourney.eligible(template.id(), stage);
     }
 
     public static List<Choice> list(LocalPlayer player, OpeningJourney.Offer offer, BodyRoute route) {
@@ -70,20 +71,39 @@ public final class OpeningCatalog {
                     }
                 }
             }
+            if (offer != null && !OpeningJourney.canPrototype(template.id(), profile.stage())) continue;
             String blocked = "";
             if (body.getInstallCountByTemplate(template.id()) >= template.maxInstallCount()) blocked = "limit";
             else if (body.slotUsage(template.slot()) >= body.effectiveSlotCapacity(template.slot())
                     || body.getInstalledCount() >= body.getMaxModifications()) blocked = "slot";
             choices.add(new Choice(template, null, costs, blocked, supply, linked));
         }
+        return arrange(choices);
+    }
+
+    static List<Choice> arrange(List<Choice> choices) {
         choices.sort(Comparator.comparingInt((Choice row) -> row.blocked.isEmpty() ? 0 : 1)
                 .thenComparingInt(row -> row.upgrade == null ? 1 : 0)
-                .thenComparingInt(Choice::missing)
+                .thenComparingInt(row -> row.missing() == 0 ? 0 : 1)
+                .thenComparingInt(row -> row.template.componentTypes().contains("genetic")
+                        || row.template.componentTypes().contains("arcane_art")
+                        || row.template.componentTypes().contains("heterograft")
+                        || row.template.tags().contains("multihit") ? 0 : 1)
                 .thenComparingInt(row -> row.supply == null || row.linked ? 0 : 1)
                 .thenComparingInt(row -> row.template.bodyProfile().role() == BodyOrganRole.ACTUATOR ? 0 : 1)
+                .thenComparingInt(Choice::missing)
                 .thenComparingInt(row -> row.linked ? 0 : 1)
-                .thenComparingInt(row -> row.template.bodyProfile().stage() == BodyStage.EARLY && offer != null ? 1 : 0)
                 .thenComparing(row -> row.template.id().toString()));
+        var shown = EnumSet.noneOf(BodyRoute.class);
+        var leads = new java.util.HashSet<Choice>();
+        for (Choice row : choices) {
+            if (row.upgrade == null && row.blocked.isEmpty() && shown.add(row.template.bodyProfile().route())) {
+                leads.add(row);
+            }
+        }
+        choices.sort(Comparator.comparingInt((Choice row) -> row.upgrade != null ? 0 : row.ready() ? 1
+                        : row.blocked.isEmpty() ? 2 : 3)
+                .thenComparingInt(row -> leads.contains(row) ? 0 : 1));
         return List.copyOf(choices);
     }
 }

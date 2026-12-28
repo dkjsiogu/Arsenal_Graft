@@ -1393,8 +1393,8 @@
   "gui.arsenalgraft.overview.vitals_footer": "Max HP %s · %s Grafts · %s",
   "gui.arsenalgraft.overview.empty_left_hint": "Follow the 3 starter steps on the right",
   "gui.arsenalgraft.overview.quickstart_title": "Your first graft · S1 has recipes",
-  "gui.arsenalgraft.overview.quickstart_1": "1. Craft Basic Graft Chip (2 Copper + 2 Coal + 1 Iron)",
-  "gui.arsenalgraft.overview.quickstart_2": "2. Place Clinical Surgical Table (2 Wool + Chip + 4 Iron + Copper)",
+  "gui.arsenalgraft.overview.quickstart_1": "1. Chip · 2 copper, 2 coal, 1 iron",
+  "gui.arsenalgraft.overview.quickstart_2": "2. Table · 2 wool, chip, 4 iron, 1 copper",
   "gui.arsenalgraft.overview.quickstart_3": "3. Implant any early graft at the table.",
   "message.arsenalgraft.surgery.choose_extraction": "Pick the graft in Overview and press \"To Pod\" (needs an empty pod)",
   "message.arsenalgraft.surgery.need_empty_pod": "You need an empty culture pod in your inventory",
@@ -1733,5 +1733,16 @@
   "advancements.arsenalgraft.main.first_defense.title": "A Foothold",
   "advancements.arsenalgraft.main.first_defense.description": "Win your first S1 defense in the Overworld",
   "advancements.arsenalgraft.main.first_reinvestment.title": "A World Within",
-  "advancements.arsenalgraft.main.first_reinvestment.description": "Reinvest your S1 victory in a new graft or a level-two upgrade"
+  "advancements.arsenalgraft.main.first_reinvestment.description": "Reinvest your S1 victory in a new graft or a level-two upgrade",
+  "opening.arsenalgraft.crystal_target": "Crystal · %1$s · %2$s m",
+  "opening.arsenalgraft.front_target": "Front · %1$s · %2$s m",
+  "opening.arsenalgraft.dir.here": "nearby",
+  "opening.arsenalgraft.dir.left": "turn left",
+  "opening.arsenalgraft.dir.right": "turn right",
+  "opening.arsenalgraft.dir.ahead": "ahead",
+  "opening.arsenalgraft.dir.behind": "behind",
+  "opening.arsenalgraft.break_hint": "Break or sneak nearby for 3s",
+  "opening.arsenalgraft.hold_hint": "Guard the node and clear mobs",
+  "opening.arsenalgraft.go_hint": "Reach it faster via Defense",
+  "opening.arsenalgraft.finish_hint": "Hold to full or kill the sovereign"
 }

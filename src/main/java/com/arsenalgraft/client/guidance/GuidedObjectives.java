@@ -52,7 +52,8 @@ public final class GuidedObjectives {
         if (!chipSeen && !implanted) chipSeen = hasGraft(player)
                 || hasItem(player, "clinical_surgical_table") || SurgicalTableProximityCache.isNearby(player);
         int next = state.objective(chipSeen, implanted,
-                !core.isEmpty() || hasItem(player, "rift_mechanical_altar"), core.getString("Status").equals("READY"), legacy);
+                snapshot.contains("SelectedSeed") || !core.isEmpty() || hasItem(player, "rift_mechanical_altar"),
+                core.getString("Status").equals("READY"), legacy);
         if (!seeded) {
             seeded = true;
             ArsenalGuidance.seed(player);
