@@ -1123,7 +1123,7 @@ public final class ConquestBattle {
             mob.goalSelector.addGoal(2, new CoreAssaultGoal(mob, this, front, false, elite));
         }
         mob.setCustomName(DimensionalEcology.nativeDefenderTitle(ecologyKind, stage(), mob, elite, false));
-        mob.setCustomNameVisible(opening == null || elite);
+        mob.setCustomNameVisible(elite);
 
         if (type != EntityType.SHULKER) {
             ConquestEncounterMechanics.Affix affix = ConquestEncounterMechanics.assignAffix(stage(), Math.min(2, phase), spawned);
