@@ -67,19 +67,20 @@ public final class ConquestSurvivalAutoShot {
     private static final boolean MECHANICAL_SHOT = Boolean.getBoolean("arsenalgraft.conquestSurvivalShot");
     private static final boolean FLESH_SHOT = Boolean.getBoolean("arsenalgraft.geneticOpeningShot");
     private static final boolean ARCANE_SHOT = Boolean.getBoolean("arsenalgraft.arcaneOpeningShot");
-    private static final boolean ENABLED = MECHANICAL_SHOT || FLESH_SHOT || ARCANE_SHOT;
+    private static final boolean OPENING_GATHER = Boolean.getBoolean("arsenalgraft.openingGatherShot");
+    private static final boolean ENABLED = MECHANICAL_SHOT || FLESH_SHOT || ARCANE_SHOT || OPENING_GATHER;
     static final Route ROUTE = FLESH_SHOT ? Route.FLESH : ARCANE_SHOT ? Route.ARCANE : Route.MECHANICAL;
-    static final String PREFIX = switch (ROUTE) {
+    static final String PREFIX = OPENING_GATHER ? "openingGatherShot" : switch (ROUTE) {
         case MECHANICAL -> "conquestSurvivalShot";
         case FLESH -> "geneticOpeningShot";
         case ARCANE -> "arcaneOpeningShot";
     };
-    private static final String WORLD = switch (ROUTE) {
+    private static final String WORLD = OPENING_GATHER ? "s1-natural-first-graft" : switch (ROUTE) {
         case MECHANICAL -> "conquest-natural-survival";
         case FLESH -> "genetic-natural-survival";
         case ARCANE -> "arcane-natural-survival";
     };
-    static final int RESUME_PHASE = Integer.getInteger("arsenalgraft.conquestSurvivalResumePhase", 0);
+    static final int RESUME_PHASE = OPENING_GATHER ? 0 : Integer.getInteger("arsenalgraft.conquestSurvivalResumePhase", 0);
     private static final int WATCHDOG_TICKS = ROUTE == Route.MECHANICAL ? 72000 : 288000;
     private static final int PHASE_TICKS = ROUTE == Route.MECHANICAL ? 24000 : 90000;
     private static final int ROUTE_ROAM_LEGS = 24;
@@ -127,6 +128,7 @@ public final class ConquestSurvivalAutoShot {
         Minecraft mc = Minecraft.getInstance(); ticks++;
         try {
             if (ticks > WATCHDOG_TICKS) throw new IllegalStateException("自然生存超时，阶段 " + phase);
+            if (OPENING_GATHER && ticks - phaseBegan > 8000) throw new IllegalStateException("Natural opening stalled at " + phase);
             if (mc.player == null || mc.level == null) {
                 if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc)) return;
                 if (!requested && mc.screen instanceof TitleScreen) {
@@ -225,6 +227,16 @@ public final class ConquestSurvivalAutoShot {
                 MINER.accept(null); ConquestPlayerPilot.release(mc);
             }
             if (ticks < next || mc.getOverlay() != null) return;
+            if (OPENING_GATHER && phase == 18) {
+                AutoShotSupport.check(PREFIX, "no_grants", granted.isEmpty() && grantedWhy.isEmpty(),
+                        "All resources collected in survival without injections or position changes");
+                AutoShotSupport.grab(mc, PREFIX, "natural_first_implant");
+                AutoShotSupport.complete(mc, PREFIX, "空背包新世界，正常采集、追猎、加工和放置手术台，付费植入第一件。"
+                        + "不含镇守。客户端用时 " + ticks + " tick");
+                done = true;
+                mc.stop();
+                return;
+            }
             if (phase == FINAL_PHASE) {
                 AutoShotSupport.grab(mc, PREFIX, "natural_s3_outcome");
                 AutoShotSupport.complete(mc, PREFIX, ConquestSurvivalProgression.s3Summary()
@@ -242,6 +254,7 @@ public final class ConquestSurvivalAutoShot {
     private static String advance(ServerPlayer player) {
         if (!player.gameMode.isSurvival() || player.getAbilities().instabuild || player.getAbilities().flying)
             return "自然生存模式不成立";
+        if (OPENING_GATHER && phase >= 6) return naturalOpening(player);
         int phaseBudget = phase == 24 || phase == 25 ? 2400 : PHASE_TICKS;
         if (ticks - phaseBegan > phaseBudget) return "自然步骤停滞 " + phase;
         if (phase >= 11 && phase <= 24) {
@@ -609,6 +622,84 @@ public final class ConquestSurvivalAutoShot {
         return null;
     }
 
+    private static String naturalOpening(ServerPlayer player) {
+        String table = "arsenalgraft:clinical_surgical_table";
+        switch (phase) {
+            case 6 -> {
+                if (!tool(player, "stone_pickaxe")) return "WAIT";
+                if (!gather(player, 4, Set.of(Blocks.STONE), Set.of(Items.COBBLESTONE))) return "WAIT";
+                if (!tool(player, "stone_sword")) return "WAIT";
+            }
+            case 7 -> {
+                Set<Item> padding = new LinkedHashSet<>(tagDrops(BlockTags.WOOL));
+                padding.add(Items.LEATHER);
+                padding.add(Items.PAPER);
+                if (padding.stream().mapToLong(item -> ConquestCrafting.available(player,
+                        BuiltInRegistries.ITEM.getKey(item))).sum() < 2) {
+                    if (available(player, "sugar_cane") >= 3) {
+                        if (!craft(player, "paper", "paper", 2)) return "WAIT";
+                    } else return huntDrops(player, padding, Set.of(EntityType.SHEEP, EntityType.COW));
+                }
+            }
+            case 8 -> {
+                if (!gather(player, 8, Set.of(Blocks.COAL_ORE, Blocks.DEEPSLATE_COAL_ORE), Set.of(Items.COAL))) return "WAIT";
+            }
+            case 9 -> {
+                if (!tool(player, "stone_pickaxe")) return "WAIT";
+                if (!gather(player, 10, Set.of(Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE), Set.of(Items.RAW_IRON))) return "WAIT";
+            }
+            case 10 -> {
+                if (!tool(player, "stone_pickaxe")) return "WAIT";
+                if (!gather(player, 5, Set.of(Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE), Set.of(Items.RAW_COPPER))) return "WAIT";
+            }
+            case 11 -> { if (!craft(player, "iron_ingot_from_smelting_raw_iron", "iron_ingot", 10)) return "WAIT"; }
+            case 12 -> { if (!craft(player, "copper_ingot_from_smelting_raw_copper", "copper_ingot", 5)) return "WAIT"; }
+            case 13 -> { if (!craft(player, "arsenalgraft:graft", "arsenalgraft:graft", 2)) return "WAIT"; }
+            case 14 -> { if (!craft(player, table, table, 1)) return "WAIT"; }
+            case 15 -> {
+                if (inventory(player, com.arsenalgraft.block.ArsenalBlocks.CLINICAL_SURGICAL_TABLE_ITEM.get()) == 0) {
+                    action("WITHDRAW", table, 1);
+                    return "WAIT";
+                }
+            }
+            case 16 -> {
+                if (com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(player, 8)) return null;
+                if (!MINER.idle() || !player.onGround()) return "WAIT";
+                BlockPos here = player.blockPosition();
+                for (BlockPos pos : BlockPos.betweenClosed(here.offset(-2, -1, -2), here.offset(2, 1, 2))) {
+                    if (pos.distSqr(here) < 1 || !player.serverLevel().getBlockState(pos).isAir()
+                            || !player.serverLevel().getBlockState(pos.below()).isFaceSturdy(player.serverLevel(), pos.below(), Direction.UP)
+                            || player.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(pos))) continue;
+                    BlockPos at = pos.immutable();
+                    var hit = player.serverLevel().clip(new net.minecraft.world.level.ClipContext(player.getEyePosition(),
+                            Vec3.atBottomCenterOf(at).add(0, -0.01, 0), net.minecraft.world.level.ClipContext.Block.OUTLINE,
+                            net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+                    if (!hit.getBlockPos().equals(at.below()) || hit.getDirection() != Direction.UP) continue;
+                    Minecraft.getInstance().execute(() -> {
+                        var mc = Minecraft.getInstance();
+                        if (!ConquestSurvivalPilot.select(mc, com.arsenalgraft.block.ArsenalBlocks.CLINICAL_SURGICAL_TABLE_ITEM.get())) return;
+                        ConquestSurvivalPilot.look(mc, hit.getLocation());
+                        mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+                    });
+                    return "WAIT";
+                }
+                for (Direction dir : Direction.Plane.HORIZONTAL) {
+                    BlockPos side = here.relative(dir);
+                    if (player.serverLevel().getBlockState(side).isAir()) continue;
+                    walk = new ConquestSurvivalPilot.Plan(List.of(), side);
+                    return "WAIT";
+                }
+                return "WAIT";
+            }
+            case 17 -> {
+                if (!install(player, "reinforced_arm", 1)) return "WAIT";
+                require(available(player, "arsenalgraft:graft") == 0 && own(player).size() == 1, "首件实际入账与扣款");
+            }
+            default -> throw new IllegalStateException("Unknown natural phase " + phase);
+        }
+        return null;
+    }
+
     private static boolean gather(ServerPlayer player, long count, Set<Block> blocks, Set<Item> drops) {
         if (drops.stream().mapToLong(item -> ConquestCrafting.available(player, BuiltInRegistries.ITEM.getKey(item))).sum() >= count) return true;
         if (MINER.idle() && walk == null) walk = ConquestSurvivalPilot.gather(player, blocks, drops);
@@ -888,6 +979,7 @@ public final class ConquestSurvivalAutoShot {
     private static final Map<String, String> grantedWhy = new LinkedHashMap<>();
 
     static boolean nudge(ServerPlayer player, String item, long count, int limit, String why) {
+        if (OPENING_GATHER) throw new IllegalStateException("No assistance is allowed in the natural opening");
         long have = ConquestCrafting.available(player, id(item));
         if (have >= count) {
             Long added = granted.remove(item);
