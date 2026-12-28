@@ -623,7 +623,7 @@ public final class ConquestSurvivalAutoShot {
         return null;
     }
 
-    private static boolean armored, gearPaid, fuelReady, swordsPrepared, extrasInstalled, beforeSeed;
+    private static boolean armored, gearPaid, ironSmelted, chipsReady, fuelReady, swordsPrepared, extrasInstalled, beforeSeed;
     private static String naturalOpening(ServerPlayer player) {
         String table = "arsenalgraft:clinical_surgical_table";
         var tableItem = com.arsenalgraft.block.ArsenalBlocks.CLINICAL_SURGICAL_TABLE_ITEM.get();
@@ -698,9 +698,16 @@ public final class ConquestSurvivalAutoShot {
                     if (!gather(player, 22, Set.of(Blocks.IRON_ORE, Blocks.DEEPSLATE_IRON_ORE), Set.of(Items.RAW_IRON))) return "WAIT";
                     gearPaid = true;
                 }
-                if (!fuelReady) {
+                // 工坊请求在后续 tick 才入账。后一步会花掉前一步的产物，不能再拿原目标数补单。
+                if (!ironSmelted) {
                     if (!craft(player, "iron_ingot_from_smelting_raw_iron", "iron_ingot", 22)) return "WAIT";
+                    ironSmelted = true;
+                }
+                if (!chipsReady) {
                     if (!craft(player, "arsenalgraft:graft", "arsenalgraft:graft", 4)) return "WAIT";
+                    chipsReady = true;
+                }
+                if (!fuelReady) {
                     if (!craft(player, "arsenalgraft:rift_mechanical_altar", "arsenalgraft:rift_mechanical_altar", 1)) return "WAIT";
                     if (!tool(player, "arsenalgraft:rift_mechanical_altar")) return "WAIT";
                     fuelReady = true;
