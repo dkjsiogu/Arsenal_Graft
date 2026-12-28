@@ -1123,7 +1123,7 @@ public final class ConquestBattle {
             mob.goalSelector.addGoal(2, new CoreAssaultGoal(mob, this, front, false, elite));
         }
         mob.setCustomName(DimensionalEcology.nativeDefenderTitle(ecologyKind, stage(), mob, elite, false));
-        mob.setCustomNameVisible(true);
+        mob.setCustomNameVisible(opening == null || elite);
 
         if (type != EntityType.SHULKER) {
             ConquestEncounterMechanics.Affix affix = ConquestEncounterMechanics.assignAffix(stage(), Math.min(2, phase), spawned);
@@ -1309,7 +1309,7 @@ public final class ConquestBattle {
         };
         for (ServerPlayer player : participants()) {
             player.sendSystemMessage(LocalText.decode(LocalText.encode(key, frontLabel())));
-            if (elapsed == 0) player.sendSystemMessage(Component.translatable("message.arsenalgraft.conquest.front_hint"));
+            if (elapsed == 0 && opening == null) player.sendSystemMessage(Component.translatable("message.arsenalgraft.conquest.front_hint"));
         }
     }
 
@@ -1334,7 +1334,6 @@ public final class ConquestBattle {
         if (opening != null && !done) {
             int priority = priorityFront();
             tag.putLong("OpeningTarget", anchorPos.length > 0 ? anchorPos[0] : core.layout().node(priority).asLong());
-            tag.putInt("OpeningFront", priority);
         }
         tag.putIntArray("JammedFronts", jammedFronts);
         tag.putInt("Elapsed", elapsed);

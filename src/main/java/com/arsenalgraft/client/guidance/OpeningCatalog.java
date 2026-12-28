@@ -41,11 +41,25 @@ public final class OpeningCatalog {
     public static Component providers(BodySignal signal) {
         String names = ClientModificationCatalog.all().stream()
                 .filter(t -> t.hasRequiredMods() && t.bodyProfile().outputs().contains(signal))
-                .filter(t -> OpeningJourney.eligible(t.id(), t.bodyProfile().stage()))
+                .filter(t -> com.arsenalgraft.api.GraftTier.requiredFor(t.id(), t.bodyProfile().stage(), 1)
+                        == com.arsenalgraft.api.GraftTier.BASIC)
                 .sorted(Comparator.comparing(t -> t.id().toString()))
                 .map(TemplateSummary::name).limit(3).collect(Collectors.joining(" / "));
         return names.isBlank() ? Component.translatable(signal.translationKey())
                 : Component.translatable("opening.arsenalgraft.provider", Component.translatable(signal.translationKey()), names);
+    }
+
+    public static BodySignal missingSupport(TemplateSummary template, Set<BodySignal> supplied) {
+        for (BodySignal resource : SUPPLIES) {
+            boolean required = template.tags().contains("needs_" + resource.id());
+            if (required && !supplied.contains(resource)) return resource;
+        }
+        if (template.componentTypes().contains("ranged_weapon")
+                || template.bodyProfile().role() == BodyOrganRole.CONVERTER) {
+            return template.bodyProfile().listens().stream().filter(SUPPLIES::contains)
+                    .filter(s -> !supplied.contains(s)).findFirst().orElse(null);
+        }
+        return null;
     }
 
     public record Choice(TemplateSummary template, String upgrade, List<OpeningPlan.Material> costs,
@@ -77,11 +91,7 @@ public final class OpeningCatalog {
                     || route != null && template.bodyProfile().route() != route) continue;
             var costs = OpeningPlan.materials(template, offer, player);
             var profile = template.bodyProfile();
-            BodySignal supply = profile.listens().stream().filter(SUPPLIES::contains)
-                    .filter(s -> !supplied.contains(s)).findFirst().orElse(null);
-            if (template.tags().contains("needs_capacitor") && !supplied.contains(BodySignal.CAPACITOR_CHARGE)) {
-                supply = BodySignal.CAPACITOR_CHARGE;
-            }
+            BodySignal supply = missingSupport(template, supplied);
             boolean linked = profile.listens().stream().anyMatch(supplied::contains);
             if (offer == OpeningJourney.Offer.REINVEST) {
                 for (var instance : body.getAllModifications()) {
@@ -111,7 +121,7 @@ public final class OpeningCatalog {
                         || row.template.componentTypes().contains("arcane_art")
                         || row.template.componentTypes().contains("heterograft")
                         || row.template.tags().contains("multihit") ? 0 : 1)
-                .thenComparingInt(row -> row.supply == null || row.linked ? 0 : 1)
+                .thenComparingInt(row -> row.supply == null ? 0 : 1)
                 .thenComparingInt(row -> row.template.bodyProfile().role() == BodyOrganRole.ACTUATOR ? 0 : 1)
                 .thenComparingInt(Choice::missing)
                 .thenComparingInt(row -> row.linked ? 0 : 1)

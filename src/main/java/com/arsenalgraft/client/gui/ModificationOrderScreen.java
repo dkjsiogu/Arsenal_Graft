@@ -27,6 +27,7 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
     private final boolean craftAsPod;
     private final ModificationActionPacket order;
     private final OpeningJourney.Offer offer;
+    private final com.arsenalgraft.body.BodySignal supply;
     private int scroll;
 
     public ModificationOrderScreen(Screen parent, TemplateSummary template, String instance) {
@@ -34,11 +35,11 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
     }
 
     public ModificationOrderScreen(Screen parent, TemplateSummary template, String instance, boolean craftAsPod) {
-        this(parent, template, instance, craftAsPod, null);
+        this(parent, template, instance, craftAsPod, null, null);
     }
 
     ModificationOrderScreen(Screen parent, TemplateSummary template, String instance, boolean craftAsPod,
-                            OpeningJourney.Offer offer) {
+                            OpeningJourney.Offer offer, com.arsenalgraft.body.BodySignal supply) {
         super(Component.translatable(instance != null
                 ? "gui.arsenalgraft.order.title_upgrade"
                 : craftAsPod ? "gui.arsenalgraft.order.title_pod"
@@ -47,6 +48,7 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
         this.template = template;
         this.instance = instance;
         this.offer = offer;
+        this.supply = supply;
         this.craftAsPod = instance == null && craftAsPod;
         this.order = offer != null
                 ? (instance == null ? ModificationActionPacket.opening(offer, template.id())
@@ -80,7 +82,7 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
 
     private int listY() { return contentY() + 14; }
 
-    private int listH() { return contentH() - 30; }
+    private int listH() { return contentH() - 30 - (offer == null ? 0 : 41); }
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         drawFrame(g);
@@ -91,8 +93,18 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
         Component note = Component.translatable(offer != null ? "opening.arsenalgraft.confirm_note" : craftAsPod
                 ? "gui.arsenalgraft.order.pod_note"
                 : "gui.arsenalgraft.order.footer_note");
-        g.drawString(font, font.plainSubstrByWidth(note.getString(), contentW()), contentX(), listY() + listH() + 4,
-                craftAsPod ? ArsenalScreenStyle.COPPER : ArsenalScreenStyle.TEXT_DIM, false);
+        int noteY = listY() + listH() + 4;
+        if (offer != null) {
+            Component advice = supply == null
+                    ? com.arsenalgraft.client.guidance.OpeningCatalog.tryIt(template)
+                    : com.arsenalgraft.client.guidance.OpeningCatalog.providers(supply);
+            wrapped(g, advice, contentX(), noteY, contentW(), noteY + 22, supply == null
+                    ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.COPPER);
+            wrapped(g, note, contentX(), noteY + 23, contentW(), footerY() - 5, ArsenalScreenStyle.TEXT);
+        } else {
+            g.drawString(font, font.plainSubstrByWidth(note.getString(), contentW()), contentX(), noteY,
+                    craftAsPod ? ArsenalScreenStyle.COPPER : ArsenalScreenStyle.TEXT_DIM, false);
+        }
         renderCosts(g);
         super.render(g, mouseX, mouseY, partialTick);
     }

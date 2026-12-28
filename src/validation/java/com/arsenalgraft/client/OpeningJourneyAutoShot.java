@@ -95,6 +95,8 @@ public final class OpeningJourneyAutoShot {
     private static volatile ConquestBattle battle;
     private static volatile int front, prelude;
     private static volatile long beforeIron;
+    private static LivingEntity trainingTarget;
+    private static float initialTargetHealth;
 
     private OpeningJourneyAutoShot() {}
 
@@ -428,9 +430,36 @@ public final class OpeningJourneyAutoShot {
                 if (ROUTE.equals("flesh")) check("server_takeoff", p.getAbilities().flying
                                 && p.getY() > BASE.getY() + 1 && p.gameMode.isSurvival() && !p.getAbilities().mayfly,
                         "Server observes survival flight at y=" + p.getY());
+                if (ROUTE.equals("mechanical")) {
+                    var target = net.minecraft.world.entity.EntityType.HUSK.create(p.serverLevel());
+                    if (target == null) return "No training target";
+                    target.setNoAi(true);
+                    target.moveTo(p.getX() + 2.25, p.getY(), p.getZ(), 0, 0);
+                    if (!p.serverLevel().addFreshEntity(target)) return "Training target could not spawn";
+                    trainingTarget = target;
+                    initialTargetHealth = target.getHealth();
+                }
                 return null;
             });
             case 30 -> {
+                if (ROUTE.equals("mechanical")) {
+                    player.setXRot(-50);
+                    player.setYRot(180);
+                    mc.options.keyAttack.setDown(true);
+                }
+                advance(20);
+            }
+            case 31 -> server(mc, p -> {
+                if (ROUTE.equals("mechanical")) {
+                    if (trainingTarget.getHealth() >= initialTargetHealth && tick - since < 55) return "WAIT";
+                    check("smart_side_attack", trainingTarget.getHealth() < initialTargetHealth,
+                            "Held attack while looking away. Target HP " + initialTargetHealth + " -> " + trainingTarget.getHealth());
+                    trainingTarget.discard();
+                }
+                return null;
+            });
+            case 32 -> {
+                ConquestPlayerPilot.release(mc);
                 AutoShotSupport.complete(mc, PREFIX, ROUTE + " · 控制原料、穿戴、矿田、场地和战前战后转场。"
                         + "真实合成、手术、两类经历、试制、建造、S1 实战、回投。不代表自然采集用时。");
                 done = true;

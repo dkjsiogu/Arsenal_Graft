@@ -41,7 +41,8 @@
   "tags": [
     "kinetic",
     "aether",
-    "needs_capacitor",
+    "needs_aether_power",
+    "needs_capacitor_charge",
     "mobility"
   ],
   "rules": []

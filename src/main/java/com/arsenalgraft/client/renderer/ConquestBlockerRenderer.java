@@ -199,7 +199,10 @@ public final class ConquestBlockerRenderer {
 
         // 5. 头顶自定义铭牌（保持清晰的生态封锁名称可读）
         Component name = entity.getCustomName();
-        if (name != null && entity.isCustomNameVisible()) {
+        boolean closeOpening = com.arsenalgraft.client.rift.ClientConquestState.snapshot()
+                .getCompound("Battle").contains("OpeningTarget")
+                && entity.distanceToSqr(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()) < 36;
+        if (!closeOpening && name != null && entity.isCustomNameVisible()) {
             renderFloatingLabel(pose, buffers, name, 2.38F);
         }
     }

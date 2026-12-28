@@ -231,6 +231,11 @@ public final class ConquestVisuals {
         int boxH = fighting ? 68 : warning != null ? 59 : 51;
         int width = 214, x = Math.max(4, mc.getWindow().getGuiScaledWidth() - width - 8);
         int y = Math.max(4, mc.getWindow().getGuiScaledHeight() - 176);
+        if (fighting && battle.contains("OpeningTarget") && mc.player != null) {
+            y = Math.max(4, com.arsenalgraft.client.hud.HudLayout.riftY(mc.getWindow().getGuiScaledHeight(),
+                    com.arsenalgraft.client.RangedWeaponClient.activeCount(mc.player),
+                    com.arsenalgraft.client.GeneticClient.present(mc.player)));
+        }
         ArsenalScreenStyle.drawInset(g, x, y, width, boxH);
         if (fighting) {
             int permille = battle.getInt("ExtractionPermille");

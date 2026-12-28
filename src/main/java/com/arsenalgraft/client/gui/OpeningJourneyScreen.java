@@ -130,10 +130,10 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         revision = ClientModificationCatalog.revision();
         inventoryRevision = minecraft.player.getInventory().getTimesChanged();
         snapshot = ClientConquestState.snapshot();
-        routes = ClientModificationCatalog.all().stream().filter(s -> OpeningCatalog.included(s, page.offer))
-                .filter(TemplateSummary::hasRequiredMods).map(s -> s.bodyProfile().route()).distinct().sorted().toList();
+        List<Choice> all = page == Page.GUIDE ? List.of() : OpeningCatalog.list(minecraft.player, page.offer, null);
+        routes = all.stream().map(row -> row.template().bodyProfile().route()).distinct().sorted().toList();
         if (route != null && !routes.contains(route)) route = null;
-        rows = page == Page.GUIDE ? List.of() : OpeningCatalog.list(minecraft.player, page.offer, route);
+        rows = route == null ? all : all.stream().filter(row -> row.template().bodyProfile().route() == route).toList();
         var previous = selected;
         var pin = OpeningPlan.tracked();
         var state = GuidedObjectives.journey();
@@ -147,7 +147,9 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
             selected = rows.stream().filter(row -> row.template().id().toString().equals(claimed))
                     .findFirst().orElse(selected);
         }
-        if (selected != null && previous == null) scroll = Math.min(maxScroll(), rows.indexOf(selected));
+        if (selected != null && (previous == null || !previous.matches(selected.template().id(), selected.upgrade()))) {
+            scroll = Math.min(maxScroll(), rows.indexOf(selected));
+        }
         scroll = Math.clamp(scroll, 0, maxScroll());
         updateActions();
     }
@@ -168,7 +170,8 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
             else if (current == 5 || current == 4) toTab(ArsenalTerminalScreen.Tab.RIFT);
             else change(current == 6 ? Page.RETURN : current == 2 || current == 3 ? Page.FIELD : Page.START);
         } else if (selected != null && action.active) {
-            minecraft.setScreen(new ModificationOrderScreen(this, selected.template(), selected.upgrade(), false, page.offer));
+            minecraft.setScreen(new ModificationOrderScreen(this, selected.template(), selected.upgrade(), false,
+                    page.offer, selected.supply()));
         }
     }
 

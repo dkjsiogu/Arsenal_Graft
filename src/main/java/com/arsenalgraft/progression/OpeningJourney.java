@@ -43,11 +43,12 @@ public record OpeningJourney(int discoveries, String prototype, boolean won, Str
     }
 
     public static boolean eligible(ResourceLocation template, BodyStage stage) {
-        return GraftTier.requiredFor(template, stage, 1) == GraftTier.BASIC;
+        return (stage == BodyStage.EARLY || stage == BodyStage.MID)
+                && GraftTier.requiredFor(template, stage, 1) == GraftTier.BASIC;
     }
 
     public static boolean canPrototype(ResourceLocation template, BodyStage stage) {
-        return stage != BodyStage.EARLY && eligible(template, stage);
+        return stage == BodyStage.MID && eligible(template, stage);
     }
 
     public boolean seen(Discovery discovery) { return (discoveries & discovery.bit) != 0; }

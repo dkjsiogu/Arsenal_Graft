@@ -1,0 +1,60 @@
+package com.arsenalgraft.client.guidance;
+
+import com.arsenalgraft.api.TemplateSummary;
+import com.arsenalgraft.body.BodySignal;
+import com.arsenalgraft.progression.OpeningJourney;
+import com.arsenalgraft.rift.conquest.ConquestCrafting;
+import com.arsenalgraft.support.TemplateTestSupport;
+import net.minecraft.resources.ResourceLocation;
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class OpeningCatalogTest {
+    private static TemplateSummary summary(String path) {
+        return TemplateSummary.from(TemplateTestSupport.loadTemplate(path));
+    }
+
+    @Test void startingChoicesDoNotCompeteWithPrototypeOrFirstReward() {
+        var arm = summary("reinforced_arm");
+        assertTrue(OpeningCatalog.included(arm, null));
+        assertFalse(OpeningCatalog.included(arm, OpeningJourney.Offer.PROTOTYPE));
+        assertFalse(OpeningCatalog.included(summary("cataclysm_conduit"), null));
+        assertTrue(OpeningCatalog.included(summary("mechanical_arm"), OpeningJourney.Offer.PROTOTYPE));
+        assertFalse(OpeningCatalog.included(summary("arcane_incarnation"), OpeningJourney.Offer.REINVEST));
+        assertFalse(OpeningCatalog.included(summary("aether_phase_engine"), OpeningJourney.Offer.PROTOTYPE));
+    }
+
+    @Test void choiceWarnsOfMissingSourcesButNeverLocksOtherwiseValidCombinations() {
+        var field = summary("aether_phase_time_field");
+        assertEquals(BodySignal.AETHER_POWER, OpeningCatalog.missingSupport(field, Set.of()));
+        assertEquals(BodySignal.CAPACITOR_CHARGE, OpeningCatalog.missingSupport(field, Set.of(BodySignal.AETHER_POWER)));
+        assertNull(OpeningCatalog.missingSupport(field, Set.of(BodySignal.CAPACITOR_CHARGE, BodySignal.AETHER_POWER)));
+        assertEquals(BodySignal.STEAM_CHARGE, OpeningCatalog.missingSupport(summary("shoulder_missile_pod"), Set.of()));
+        assertNull(OpeningCatalog.missingSupport(summary("mechanical_arm"), Set.of()));
+        assertNull(OpeningCatalog.missingSupport(summary("ironhide_plating"), Set.of()));
+    }
+
+    @Test void equallyAffordableCatalogShowsDifferentRoutesBeforeRepeats() {
+        var choices = new ArrayList<OpeningCatalog.Choice>();
+        for (String key : List.of("cataclysm_conduit", "gravitic_lattice", "adaptive_epidermis",
+                "reinforced_arm", "mechanical_arm", "wing_membrane_scapula", "speed_boost")) {
+            choices.add(new OpeningCatalog.Choice(summary(key), null, List.of(), "", null, false));
+        }
+        var list = OpeningCatalog.arrange(choices);
+        assertEquals(4, list.stream().limit(4).map(row -> row.template().bodyProfile().route()).distinct().count());
+        assertEquals(7, list.size());
+    }
+
+    @Test void tablePadsAcceptMixedOrdinaryMaterialsInTheStorageRecipeToo() {
+        var recipe = ConquestCrafting.recipe(ResourceLocation.parse("arsenalgraft:clinical_surgical_table"));
+        var padding = recipe.ingredients().stream().filter(ingredient -> ingredient.count() == 2).findFirst().orElseThrow();
+        for (var key : List.of("white_wool", "blue_wool", "paper", "leather")) {
+            assertTrue(padding.options().contains(ResourceLocation.withDefaultNamespace(key)));
+        }
+    }
+}
