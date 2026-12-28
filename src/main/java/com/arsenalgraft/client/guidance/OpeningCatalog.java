@@ -74,6 +74,9 @@ public final class OpeningCatalog {
     public static boolean included(TemplateSummary template, OpeningJourney.Offer offer) {
         var stage = template.bodyProfile().stage();
         if (offer == OpeningJourney.Offer.PROTOTYPE) return OpeningJourney.canPrototype(template.id(), stage);
+        if (offer == OpeningJourney.Offer.S2) {
+            return stage == BodyStage.MID && OpeningJourney.eligible(template.id(), stage);
+        }
         return (offer != null || stage == BodyStage.EARLY) && OpeningJourney.eligible(template.id(), stage);
     }
 

@@ -64,6 +64,7 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
         Component confirmLabel = Component.translatable(offer == OpeningJourney.Offer.PROTOTYPE
                 ? "opening.arsenalgraft.confirm_field"
                 : offer == OpeningJourney.Offer.REINVEST ? "opening.arsenalgraft.confirm_reward"
+                : offer == OpeningJourney.Offer.S2 ? "opening.arsenalgraft.confirm_s2"
                 : instance != null
                 ? "gui.arsenalgraft.order.confirm_upgrade"
                 : craftAsPod ? "gui.arsenalgraft.workshop.craft_pod"

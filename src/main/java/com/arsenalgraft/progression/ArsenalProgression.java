@@ -50,7 +50,9 @@ public final class ArsenalProgression {
     }
 
     public static void recordOpeningChoice(ServerPlayer player, OpeningJourney.Offer offer) {
-        award(player, id(offer == OpeningJourney.Offer.PROTOTYPE ? "main/field_prototype" : "main/first_reinvestment"));
+        String node = offer == OpeningJourney.Offer.PROTOTYPE ? "main/field_prototype"
+                : offer == OpeningJourney.Offer.REINVEST ? "main/first_reinvestment" : "main/s2_reinvestment";
+        award(player, id(node));
     }
 
     public static void recordConfiguration(ServerPlayer player) {

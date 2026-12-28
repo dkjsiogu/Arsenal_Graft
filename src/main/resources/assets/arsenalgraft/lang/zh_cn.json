@@ -464,8 +464,8 @@
   "objective.arsenalgraft.5.body": "靠近核心挑战。击碎晶核或带改造贴近潜行 3 秒。守到满或击败主宰。59 生命、25 秒伤仅作参考。",
   "objective.arsenalgraft.6.title": "首胜后，重塑身体",
   "objective.arsenalgraft.6.body": "回手术台，按 J → S1 → 首胜回投。用铁、铜和煤选新改造，或把一件已装改造升到二级。仓库可直接扣料。",
-  "objective.arsenalgraft.7.title": "继续探索",
-  "objective.arsenalgraft.7.body": "下一阶段可在镇守页查看动力供给、感知和实物定标建议。",
+  "objective.arsenalgraft.7.title": "把 S2 变成下一种能力",
+  "objective.arsenalgraft.7.body": "S2 首胜后，按 J → S2 突破。用新的生息资源选一件中期改造。",
   "objective.arsenalgraft.done.title": "S1 毕业",
   "objective.arsenalgraft.done.body": "带上新能力去试试。仓库里的产物也能用于常规制造，已造实例可免费换装。",
   "advancements.arsenalgraft.root.title": "身体工程",
@@ -1755,5 +1755,13 @@
   "opening.arsenalgraft.need_support": "此改造还需要配套器官才能发挥作用。",
   "opening.arsenalgraft.guide_meter": "已体验 %1$s/%2$s · 任意两种经历可试制",
   "opening.arsenalgraft.choice_detail": "本次选择 · %s",
-  "opening.arsenalgraft.build_warning": "建造会清理范围内的方块和容器，请远离基地。"
+  "opening.arsenalgraft.build_warning": "建造会清理范围内的方块和容器，请远离基地。",
+  "opening.arsenalgraft.banner_s2": "S2 · 突破",
+  "opening.arsenalgraft.page.s2": "S2 突破",
+  "opening.arsenalgraft.s2_tip": "S2 首胜后，用 32 铁、32 铜、16 煤、16 红石、8 青金石，选择一件中期改造。",
+  "opening.arsenalgraft.s2_locked": "先在主世界赢下 S2。",
+  "advancements.arsenalgraft.main.s2_reinvestment.title": "把生息变成身体",
+  "advancements.arsenalgraft.main.s2_reinvestment.description": "用 S2 首胜回报选择一件中期改造",
+  "opening.arsenalgraft.confirm_s2": "使用唯一一次 S2 回报",
+  "opening.arsenalgraft.s2_graduated": "S2 突破完成 · %s。下一步是把这个能力带去世界。"
 }

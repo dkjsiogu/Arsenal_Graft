@@ -464,8 +464,8 @@
   "objective.arsenalgraft.5.body": "Start near the core. Break crystals or sneak close for 3s with a graft. Hold to full or beat the sovereign. 59 HP and 25 DPS are optional.",
   "objective.arsenalgraft.6.title": "Use your S1 reward",
   "objective.arsenalgraft.6.body": "At a surgical table, open J → S1 → Reinvest. Spend iron, copper and coal on a graft or Lv.2 upgrade. Stock pays directly.",
-  "objective.arsenalgraft.7.title": "Keep exploring",
-  "objective.arsenalgraft.7.body": "See Defense for advice on power, sensing and samples.",
+  "objective.arsenalgraft.7.title": "Turn S2 into a new ability",
+  "objective.arsenalgraft.7.body": "After S2, open J → S2 Breakthrough and choose one mid-game graft with the new life resources.",
   "objective.arsenalgraft.done.title": "S1 complete",
   "objective.arsenalgraft.done.body": "Try your new ability. Use your stock for normal crafting and switch owned grafts freely.",
   "advancements.arsenalgraft.root.title": "Body Engineering",
@@ -1755,5 +1755,13 @@
   "opening.arsenalgraft.need_support": "This choice needs a supporting graft to work.",
   "opening.arsenalgraft.guide_meter": "Discoveries %1$s/%2$s · Try two to prototype",
   "opening.arsenalgraft.choice_detail": "Your choice · %s",
-  "opening.arsenalgraft.build_warning": "Build far from home. Construction clears blocks and containers."
+  "opening.arsenalgraft.build_warning": "Build far from home. Construction clears blocks and containers.",
+  "opening.arsenalgraft.banner_s2": "S2 · Breakthrough",
+  "opening.arsenalgraft.page.s2": "S2 Breakthrough",
+  "opening.arsenalgraft.s2_tip": "After S2, spend 32 iron, 32 copper, 16 coal, 16 redstone and 8 lapis on one mid-game graft.",
+  "opening.arsenalgraft.s2_locked": "Win Overworld S2 first.",
+  "advancements.arsenalgraft.main.s2_reinvestment.title": "Turn Life into Body",
+  "advancements.arsenalgraft.main.s2_reinvestment.description": "Choose a mid-game graft with your S2 reward",
+  "opening.arsenalgraft.confirm_s2": "Use unique S2 reward",
+  "opening.arsenalgraft.s2_graduated": "S2 breakthrough complete · %s. Now take this ability into the world"
 }

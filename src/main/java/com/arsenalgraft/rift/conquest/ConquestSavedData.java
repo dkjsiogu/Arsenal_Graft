@@ -538,6 +538,9 @@ public final class ConquestSavedData extends SavedData {
                 if (dimension.heldUnits(participant) > 0) dimension.activeOwners.add(participant);
             }
         }
+        if (stage == 2 && id.equals(OpeningJourney.OVERWORLD)) {
+            for (UUID participant : participants) journeys.put(participant, journey(participant).s2Victory());
+        }
         int flag = 1 << (stage - 1);
         if ((dimension.firstClears & flag) == 0) {
             creditProduction(dimension, stage, firstVictoryPayoutTicks(stage));

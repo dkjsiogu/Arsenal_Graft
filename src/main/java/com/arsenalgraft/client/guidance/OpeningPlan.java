@@ -80,7 +80,8 @@ public record OpeningPlan(ResourceLocation id, OpeningJourney.Offer offer) {
         var body = player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         if (template == null || (tracked.offer == null && body.getInstallCountByTemplate(tracked.id) > initialCount)
                 || (tracked.offer == OpeningJourney.Offer.PROTOTYPE && !state.prototype().isEmpty())
-                || (tracked.offer == OpeningJourney.Offer.REINVEST && state.graduated())) {
+                || (tracked.offer == OpeningJourney.Offer.REINVEST && state.graduated())
+                || (tracked.offer == OpeningJourney.Offer.S2 && state.s2Graduated())) {
             reset();
             return;
         }

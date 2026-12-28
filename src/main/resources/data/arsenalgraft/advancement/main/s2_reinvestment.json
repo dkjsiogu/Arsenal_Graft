@@ -1,0 +1,13 @@
+{
+  "parent": "arsenalgraft:main/first_defense",
+  "display": {
+    "icon": { "id": "arsenalgraft:graft_resonant" },
+    "title": { "translate": "advancements.arsenalgraft.main.s2_reinvestment.title" },
+    "description": { "translate": "advancements.arsenalgraft.main.s2_reinvestment.description" },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": { "done": { "trigger": "minecraft:impossible" } }
+}

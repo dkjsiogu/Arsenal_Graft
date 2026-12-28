@@ -35,7 +35,7 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
     private static final String[] RECIPES = {"graft", "clinical_surgical_table", "rift_mechanical_altar"};
     private static final String PREFIX = "opening.arsenalgraft.";
     private enum Page {
-        GUIDE(null), START(null), FIELD(Offer.PROTOTYPE), RETURN(Offer.REINVEST);
+        GUIDE(null), START(null), FIELD(Offer.PROTOTYPE), RETURN(Offer.REINVEST), S2(Offer.S2);
         final Offer offer;
         Page(Offer offer) { this.offer = offer; }
     }
@@ -58,11 +58,12 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
     public OpeningJourneyScreen(ArsenalTerminalScreen parent) {
         super(tr("title"), parent);
         var state = GuidedObjectives.journey();
-        page = state.available(Offer.REINVEST) ? Page.RETURN : state.available(Offer.PROTOTYPE)
-                ? Page.FIELD : Page.GUIDE;
+        page = state.available(Offer.S2) ? Page.S2 : state.available(Offer.REINVEST) ? Page.RETURN
+                : state.available(Offer.PROTOTYPE) ? Page.FIELD : Page.GUIDE;
         var pin = OpeningPlan.tracked();
         if (pin != null && page != Page.RETURN) {
-            page = pin.offer() == null ? Page.START : pin.offer() == Offer.PROTOTYPE ? Page.FIELD : Page.RETURN;
+            page = pin.offer() == null ? Page.START : pin.offer() == Offer.PROTOTYPE ? Page.FIELD
+                    : pin.offer() == Offer.REINVEST ? Page.RETURN : Page.S2;
         }
     }
 
@@ -73,7 +74,7 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
     @Override protected void init() {
         layoutPanel();
         tabs.clear();
-        int tw = (contentW() - 9) / 4;
+        int tw = (contentW() - 12) / 5;
         for (Page p : Page.values()) {
             var btn = ArsenalButton.of(contentX() + p.ordinal() * (tw + 3), contentY(), tw, 17, Component.empty(),
                     b -> change(p));
@@ -137,7 +138,8 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         var previous = selected;
         var pin = OpeningPlan.tracked();
         var state = GuidedObjectives.journey();
-        String claimed = page == Page.FIELD ? state.prototype() : page == Page.RETURN ? state.reinvested() : "";
+        String claimed = page == Page.FIELD ? state.prototype() : page == Page.RETURN ? state.reinvested()
+                : page == Page.S2 ? state.s2Reward() : "";
         selected = rows.stream().filter(row -> previous != null
                 ? row.matches(previous.template().id(), previous.upgrade())
                 : !claimed.isEmpty() ? row.template().id().toString().equals(claimed)
@@ -193,7 +195,9 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
             return;
         }
         filter.setMessage(route == null ? tr("all_routes") : Component.translatable(route.shortTranslationKey()));
-        boolean spent = page == Page.RETURN && state.graduated() || page == Page.FIELD && !state.prototype().isEmpty();
+        boolean spent = page == Page.RETURN && state.graduated()
+                || page == Page.FIELD && !state.prototype().isEmpty()
+                || page == Page.S2 && state.s2Graduated();
         track.visible = selected != null && !spent && selected.upgrade() == null;
         if (track.visible) track.setMessage(tr(plan().equals(OpeningPlan.tracked()) ? "unpin" : "pin"));
         boolean near = !ArsenalConfig.requireSurgicalTableForImplant() || SurgicalTableProximityCache.isNearby(minecraft.player);
@@ -298,10 +302,12 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
     private void drawChoices(GuiGraphics g, int mx, int my) {
         int x = contentX(), y = listY(), w = listW();
         var state = GuidedObjectives.journey();
-        String chosen = page == Page.RETURN ? state.reinvested() : page == Page.FIELD ? state.prototype() : "";
+        String chosen = page == Page.RETURN ? state.reinvested()
+                : page == Page.FIELD ? state.prototype() : page == Page.S2 ? state.s2Reward() : "";
         Component tip = !chosen.isEmpty() ? tr("chosen", ClientModificationCatalog.displayName(ResourceLocation.parse(chosen)))
                 : page == Page.START ? tr("start_tip") : page == Page.FIELD ? tr("field_tip")
-                : tr(state.won() ? "return_tip" : "return_locked");
+                : page == Page.RETURN ? tr(state.won() ? "return_tip" : "return_locked")
+                : tr(state.s2Won() ? "s2_tip" : "s2_locked");
         if (page == Page.FIELD && state.researching()) {
             g.drawString(font, fit(tr("try", state.count(), OpeningJourney.REQUIRED).getString(), contentW()),
                     x, contentY() + 20, COPPER, false);

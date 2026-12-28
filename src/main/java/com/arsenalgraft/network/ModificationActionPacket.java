@@ -63,10 +63,12 @@ public record ModificationActionPacket(
         EXTRACT_POD,
         FIELD_PROTOTYPE,
         REINVEST_INSTALL,
+        S2_INSTALL,
         REINVEST_UPGRADE;
 
         boolean carriesTemplate() {
-            return this == INSTALL || this == CRAFT_POD || this == FIELD_PROTOTYPE || this == REINVEST_INSTALL;
+            return this == INSTALL || this == CRAFT_POD || this == FIELD_PROTOTYPE
+                    || this == REINVEST_INSTALL || this == S2_INSTALL;
         }
     }
 
@@ -115,6 +117,7 @@ public record ModificationActionPacket(
                     case INSTALL -> handleInstall(player, packet.templateId, null);
                     case FIELD_PROTOTYPE -> handleInstall(player, packet.templateId, OpeningJourney.Offer.PROTOTYPE);
                     case REINVEST_INSTALL -> handleInstall(player, packet.templateId, OpeningJourney.Offer.REINVEST);
+                    case S2_INSTALL -> handleInstall(player, packet.templateId, OpeningJourney.Offer.S2);
                     case REINVEST_UPGRADE -> handleReinvestmentUpgrade(player, data, packet.modificationId);
                     case CRAFT_POD -> handleCraftPod(player, packet.templateId);
                     case EXTRACT_POD -> handleExtractPod(player, packet.modificationId);
@@ -212,7 +215,8 @@ public record ModificationActionPacket(
             return;
         }
 
-        if (offer != null && !OpeningJourney.canPrototype(templateId, template.getBodyProfile().stage())) {
+        if (offer != null && offer != OpeningJourney.Offer.S2
+                && !OpeningJourney.canPrototype(templateId, template.getBodyProfile().stage())) {
             player.sendSystemMessage(Component.translatable("opening.arsenalgraft.unavailable"));
             return;
         }
@@ -255,7 +259,8 @@ public record ModificationActionPacket(
         if (!player.isAlive() || player.isCreative() || player.isSpectator()
                 || !player.level().dimension().location().equals(OpeningJourney.OVERWORLD)
                 || !template.hasRequiredMods()
-                || !OpeningJourney.eligible(template.getId(), template.getBodyProfile().stage())
+                || (offer != OpeningJourney.Offer.S2
+                    && !OpeningJourney.eligible(template.getId(), template.getBodyProfile().stage()))
                 || !ConquestSavedData.get(player.server).journey(player.getUUID()).available(offer)) {
             player.sendSystemMessage(Component.translatable("opening.arsenalgraft.unavailable"));
             return false;
@@ -304,8 +309,10 @@ public record ModificationActionPacket(
 
     private static void announceOpening(ServerPlayer player, ModificationTemplate template, OpeningJourney.Offer offer) {
         com.arsenalgraft.progression.ArsenalProgression.recordOpeningChoice(player, offer);
-        player.sendSystemMessage(Component.translatable(offer == OpeningJourney.Offer.PROTOTYPE
-                        ? "opening.arsenalgraft.prototyped" : "opening.arsenalgraft.graduated", template.getDisplayName())
+        String key = offer == OpeningJourney.Offer.PROTOTYPE ? "opening.arsenalgraft.prototyped"
+                : offer == OpeningJourney.Offer.REINVEST ? "opening.arsenalgraft.graduated"
+                : "opening.arsenalgraft.s2_graduated";
+        player.sendSystemMessage(Component.translatable(key, template.getDisplayName())
                 .withStyle(net.minecraft.ChatFormatting.GOLD));
         player.playNotifySound(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP,
                 net.minecraft.sounds.SoundSource.PLAYERS, 0.55F, 1.2F);
@@ -558,8 +565,9 @@ public record ModificationActionPacket(
     }
 
     public static ModificationActionPacket opening(OpeningJourney.Offer offer, ResourceLocation templateId) {
-        return new ModificationActionPacket(offer == OpeningJourney.Offer.PROTOTYPE
-                ? Action.FIELD_PROTOTYPE : Action.REINVEST_INSTALL, templateId, null, java.util.UUID.randomUUID());
+        Action action = offer == OpeningJourney.Offer.PROTOTYPE ? Action.FIELD_PROTOTYPE
+                : offer == OpeningJourney.Offer.REINVEST ? Action.REINVEST_INSTALL : Action.S2_INSTALL;
+        return new ModificationActionPacket(action, templateId, null, java.util.UUID.randomUUID());
     }
 
     public static ModificationActionPacket reinvestUpgrade(String instance) {

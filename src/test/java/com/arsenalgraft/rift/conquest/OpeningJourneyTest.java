@@ -88,6 +88,20 @@ class OpeningJourneyTest {
         assertEquals(2, grants.get());
     }
 
+    @Test void secondVictoryOpensOneDifferentMidgameChoice() {
+        var state = OpeningJourney.EMPTY.victory().s2Victory();
+        assertTrue(state.available(S2));
+        assertEquals(OpeningJourney.S2_COST, OpeningJourney.cost(S2, List.of()));
+        var chosen = state.redeem(S2, TEMPLATE);
+        assertTrue(chosen.s2Graduated());
+        assertFalse(chosen.available(S2));
+        assertEquals(-1, chosen.objective(false, true, true, true, false));
+        var ledger = new ConquestSavedData();
+        assertTrue(ledger.victory(OVERWORLD, 1, List.of(A)));
+        assertTrue(ledger.victory(OVERWORLD, 2, List.of(A)));
+        assertTrue(ledger.journey(A).available(S2));
+    }
+
     @Test void migrationOnlyCreditsQualifiedStageOnePlayersOnce() {
         var data = new ConquestSavedData();
         data.victory(OVERWORLD, 1, List.of(A));
