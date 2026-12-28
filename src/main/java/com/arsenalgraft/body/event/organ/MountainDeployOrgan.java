@@ -89,19 +89,29 @@ public final class MountainDeployOrgan implements BodyEventOrgan {
 
         var level = player.serverLevel();
         var owner = player.getUUID();
-        MountainScanner.deploy(level, origin.above(), compressed, () -> {
+        BlockPos target = origin.above().immutable();
+        int radius = tag.contains("radius") ? tag.getInt("radius") : 16;
+        com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                com.arsenalgraft.network.WorldVfxPacket.Kind.MOUNTAIN_DEPLOY,
+                target.getX() + 0.5D, target.getY() + 0.1D, target.getZ() + 0.5D,
+                0.0F, 1.0F, 0.0F, Math.max(8.0F, Math.min(20.0F, radius)), 1.0F, 0x80ECFF, 0, 28);
+        level.playSound(null, target, net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.15F, 0.72F);
+        MountainScanner.deploy(level, target, compressed, () -> {
             ServerPlayer finisher = level.getServer().getPlayerList().getPlayer(owner);
             return finisher != null && finisher.serverLevel() == level && finisher.isAlive()
                     && finisher.getMainHandItem() == held && !held.isEmpty() && held.get(DataComponents.CUSTOM_DATA) == data
                     && hasDeployCapability(finisher.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA))
                     && ArcaneEnergy.current(finisher) >= ENERGY_COST;
-        }, placed -> finish(level.getServer().getPlayerList().getPlayer(owner), held, placed));
+        }, placed -> finish(level.getServer().getPlayerList().getPlayer(owner), held, target, placed));
     }
 
-    private static void finish(ServerPlayer player, ItemStack held, int placed) {
+    private static void finish(ServerPlayer player, ItemStack held, BlockPos target, int placed) {
         if (player == null) return;
         ArcaneEnergy.consume(player, ENERGY_COST);
         held.shrink(1);
+        player.serverLevel().playSound(null, target, net.minecraft.sounds.SoundEvents.ANVIL_LAND,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.1F, 0.62F);
 
         BodySignalNetwork network = PlayerBodySignalRuntime.network(player);
         network.addDecayingState(BodySignal.ARCANE_PRESSURE, 3.0, "mountain_deploy", null);

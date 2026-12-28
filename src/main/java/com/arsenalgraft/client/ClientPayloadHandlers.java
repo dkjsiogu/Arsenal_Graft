@@ -183,6 +183,10 @@ public final class ClientPayloadHandlers {
         MiningManifestEffects.accept(packet);
     }
 
+    public static void handleWorldVfx(com.arsenalgraft.network.WorldVfxPacket packet) {
+        com.arsenalgraft.client.renderer.WorldVfxRenderer.accept(packet);
+    }
+
     /** 魔能当前值 → HUD 缓存。 */
     public static void handleSyncArcaneEnergy(com.arsenalgraft.network.SyncArcaneEnergyPacket packet) {
         com.arsenalgraft.client.ArsenalHudRenderer.acceptArcaneEnergy(packet.current(), packet.max());

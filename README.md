@@ -143,9 +143,9 @@ node tools/mechanical-arm-auto-tune.cjs iterations=900
 
 ## 自动构建与发布
 
-向 `main` 推送代码、运行资源或工作流改动，会自动运行 `.github/workflows/release.yml`：补丁版本号自动加一、执行 `./gradlew build`、保存 JAR 制品、推送版本标签并发布 GitHub Release。发布说明取自根目录 [CHANGELOG.md](CHANGELOG.md) 的 `## [Unreleased]` 段（由 `tools/release-notes.cjs --check` 校验非空）。
+向 `main` 推送代码、运行资源或工作流改动，会自动运行 `.github/workflows/release.yml`：当根目录 [CHANGELOG.md](CHANGELOG.md) 的 `## [Unreleased]` 段非空时，补丁版本号自动加一、执行 `./gradlew build`、保存 JAR 制品、推送版本标签并发布 GitHub Release；若 `[Unreleased]` 段为空，则仅执行完整构建与测试校验、跳过自动发版而不报错。
 
-仅涉及 Markdown（`COMPONENTS.md` 除外）、`.github/images/**`、`.gitignore` 或许可证的改动不会触发发布；提交信息包含 `[skip release]` 或 `[skip ci]` 也会跳过。
+仅涉及 Markdown（`COMPONENTS.md` 除外）、`.github/images/**`、`.gitignore` 或许可证的改动不会触发该工作流；提交信息包含 `[skip release]` 或 `[skip ci]` 也会跳过。
 
 ## 许可证
 

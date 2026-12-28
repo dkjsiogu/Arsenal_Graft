@@ -56,8 +56,13 @@ public final class ArcaneIncarnationRenderer extends EntityRenderer<ArcaneIncarn
         model.renderToBuffer(pose, buffer.getBuffer(RenderType.entityTranslucent(skin.texture())),
                 0xF000F0, OverlayTexture.NO_OVERLAY, tint);
         pose.popPose();
-        ArcaneGlyphRenderer.ring(pose, buffer, 0.55f, 0.05f, age * 0.025f, 0.7f, ArcaneGlyphRenderer.GOLD, true);
-        ArcaneGlyphRenderer.ring(pose, buffer, 0.28f, 2.03f, -age * 0.04f, 0.55f, ArcaneGlyphRenderer.VIOLET, true);
+        var sigilVc = buffer.getBuffer(com.arsenalgraft.client.rift.RiftVfxRenderTypes.emissiveAdditive(
+                "incarnation_sigil", net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                        com.arsenalgraft.ArsenalGraft.MODID, "textures/vfx/arcane_cataclysm_sigil.png")));
+        WorldVfxRenderer.horizontalDisc(pose.last().pose(), sigilVc, 0.0F, 0.06F, 0.0F,
+                0.72F, age * 0.028F, 255, 224, 146, 185);
+        WorldVfxRenderer.horizontalDisc(pose.last().pose(), sigilVc, 0.0F, 2.08F, 0.0F,
+                0.36F, -age * 0.045F, 186, 152, 255, 165);
         super.render(entity, yaw, partialTick, pose, buffer, light);
     }
 }

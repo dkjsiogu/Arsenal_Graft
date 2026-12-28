@@ -143,6 +143,17 @@ class PacketCodecRoundTripTest {
         assertEquals(16, decoded.targets().size());
     }
 
+    @Test
+    void worldVfxPacketRoundTripsAndClampsDuration() {
+        WorldVfxPacket original = new WorldVfxPacket(
+                WorldVfxPacket.Kind.MOUNTAIN_SMASH_IMPACT,
+                12.5D, 64.0D, -18.25D,
+                0.0F, 1.0F, 0.0F,
+                6.8F, 1.75F, 0xFFCE76, 2, 28);
+        WorldVfxPacket decoded = roundTrip(original, WorldVfxPacket.STREAM_CODEC);
+        assertEquals(original, decoded);
+    }
+
     // ---------- handle() 守卫 ----------
 
     @Test

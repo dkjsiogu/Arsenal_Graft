@@ -502,8 +502,12 @@ public final class ConquestEncounterMechanics {
 
         ServerLevel level = player.serverLevel();
         Vec3 center = Vec3.atCenterOf(altarPos);
-        level.sendParticles(ParticleTypes.LAVA, center.x, center.y + 0.6, center.z, 28, 0.55, 0.45, 0.55, 0.05);
-        level.sendParticles(ParticleTypes.FLAME, center.x, center.y + 0.7, center.z, 24, 0.5, 0.5, 0.5, 0.04);
+        int rockVariant = "minecraft:the_nether".equals(dim) ? 1 : ("minecraft:the_end".equals(dim) ? 2 : 0);
+        com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                com.arsenalgraft.network.WorldVfxPacket.Kind.MOUNTAIN_FURNACE_FEED,
+                center.x, center.y, center.z,
+                0.0F, 1.0F, 0.0F, 4.5F, 1.0F, 0xFFB248, rockVariant, 28);
+        level.sendParticles(ParticleTypes.LAVA, center.x, center.y + 0.7, center.z, 8, 0.45, 0.35, 0.45, 0.04);
         level.playSound(null, altarPos, SoundEvents.BLASTFURNACE_FIRE_CRACKLE, SoundSource.BLOCKS, 1.4F, 0.75F);
         level.playSound(null, altarPos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.95F, 0.75F);
 

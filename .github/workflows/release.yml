@@ -40,8 +40,6 @@ jobs:
          !contains(github.event.head_commit.message, '[skip ci]')))
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    env:
-      PUBLISH_RELEASE: ${{ github.event_name == 'push' || inputs.publish }}
 
     steps:
       - name: Checkout
@@ -56,21 +54,46 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Set up Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v5
 
-      - name: Require main for release
-        if: env.PUBLISH_RELEASE == 'true'
+      - name: Decide release mode
+        id: mode
         shell: bash
         run: |
           set -euo pipefail
-          if [[ "${GITHUB_REF_NAME}" != "main" ]]; then
-            echo "release 只允许从 main 发布,当前分支: ${GITHUB_REF_NAME}" >&2
-            exit 1
+          # 手动 workflow_dispatch(publish=true) 强制校验 [Unreleased] 非空；
+          # 普通 push 到 main 时，若 [Unreleased] 为空则自动降级为纯构建测试（不标红报错），
+          # 等写好更新日志再自动发版。
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            if [[ "${{ inputs.publish }}" == "true" ]]; then
+              if [[ "${GITHUB_REF_NAME}" != "main" ]]; then
+                echo "release 只允许从 main 发布,当前分支: ${GITHUB_REF_NAME}" >&2
+                exit 1
+              fi
+              node tools/release-notes.cjs --check
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            if [[ "${GITHUB_REF_NAME}" == "main" ]] && node tools/release-notes.cjs --check >/dev/null 2>&1; then
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::notice::CHANGELOG.md 的 [Unreleased] 段为空，本次 push 仅执行完整构建与测试校验，跳过自动发版。"
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+            fi
           fi
 
       - name: Prepare version
         id: version
+        env:
+          PUBLISH_RELEASE: ${{ steps.mode.outputs.publish }}
         shell: bash
         run: |
           set -euo pipefail
@@ -91,16 +114,8 @@ jobs:
           echo "version=${version}" >> "$GITHUB_OUTPUT"
           echo "tag=v${version}" >> "$GITHUB_OUTPUT"
 
-      - name: Require changelog entry
-        if: env.PUBLISH_RELEASE == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          # 发布必须有说明：根目录 CHANGELOG.md 的 [Unreleased] 段为空就拒绝发布。
-          node tools/release-notes.cjs --check
-
       - name: Generate release notes
-        if: env.PUBLISH_RELEASE == 'true'
+        if: steps.mode.outputs.publish == 'true'
         id: notes
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
@@ -174,7 +189,7 @@ jobs:
           compression-level: 0
 
       - name: Commit version and tag
-        if: env.PUBLISH_RELEASE == 'true'
+        if: steps.mode.outputs.publish == 'true'
         id: release
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}

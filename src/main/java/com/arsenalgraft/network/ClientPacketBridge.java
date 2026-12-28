@@ -83,6 +83,10 @@ public final class ClientPacketBridge {
         invoke("handleMiningManifest", MiningManifestPacket.class, packet);
     }
 
+    public static void handleWorldVfx(WorldVfxPacket packet) {
+        invoke("handleWorldVfx", WorldVfxPacket.class, packet);
+    }
+
     public static void handleSyncBodyPressure(SyncBodyPressurePacket packet) {
         invoke("handleSyncBodyPressure", SyncBodyPressurePacket.class, packet);
     }

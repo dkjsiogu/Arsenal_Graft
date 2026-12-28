@@ -46,54 +46,36 @@ public final class ArcaneMovementVfx {
         if (!player.getAbilities().flying) {
             return;
         }
-        var random = player.getRandom();
-        var look = player.getLookAngle();
-        double eyeY = player.getEyeY();
-        // 准星前方一圈持续散出紫色魔法星屑——飞行状态的视觉锚点。
-        ParticleOptions color = ParticleTypes.ELECTRIC_SPARK;
-        for (int i = 0; i < 8; i++) {
-            double angle = i * Math.PI / 4;
-            double side = Math.sin(angle) * 0.5;
-            double vertical = Math.cos(angle) * 0.5;
-            double x = player.getX() + look.x * 1.6
-                    - look.z * side
-                    + (random.nextDouble() - 0.5) * 0.2;
-            double y = eyeY + vertical + (random.nextDouble() - 0.5) * 0.2;
-            double z = player.getZ() + look.z * 1.6
-                    + look.x * side
-                    + (random.nextDouble() - 0.5) * 0.2;
-            player.level().addParticle(color,
-                    x, y, z,
-                    random.nextDouble() * 0.04,
-                    random.nextDouble() * 0.04,
-                    random.nextDouble() * 0.04);
-        }
-    }
-
-    private static void tickSprintTrail(LocalPlayer player) {
-        if (!player.isSprinting()) {
+        // 每 2 tick 在身后双翼末端留下 2 颗极克制的星屑，不挡第一人称视野
+        if ((player.tickCount & 1) != 0) {
             return;
         }
         var random = player.getRandom();
         var look = player.getLookAngle();
-        double eyeY = player.getEyeY();
-        // 疾走时在身前两翼持续飘出金色/紫电余烬，形成第一人称可见的速度轨迹。
-        ParticleOptions color = ParticleTypes.ELECTRIC_SPARK;
-        for (int i = 0; i < 6; i++) {
-            int dir = i - 2;
-            double side = dir * 0.45;
-            double x = player.getX() + look.x * (1.0 + random.nextDouble() * 0.9)
-                    - look.z * side
-                    + (random.nextDouble() - 0.5) * 0.2;
-            double y = player.getY() + 0.3 + random.nextDouble() * 0.5;
-            double z = player.getZ() + look.z * (1.0 + random.nextDouble() * 0.9)
-                    + look.x * side
-                    + (random.nextDouble() - 0.5) * 0.2;
-            player.level().addParticle(color,
-                    x, y, z,
-                    random.nextDouble() * 0.05,
-                    random.nextDouble() * 0.06,
-                    random.nextDouble() * 0.05);
+        double backX = -look.x * 0.75;
+        double backZ = -look.z * 0.75;
+        double rightX = -look.z;
+        double rightZ = look.x;
+        for (int side = -1; side <= 1; side += 2) {
+            double x = player.getX() + backX + rightX * (side * 0.95) + (random.nextDouble() - 0.5) * 0.18;
+            double y = player.getY() + 1.15 + (random.nextDouble() - 0.5) * 0.16;
+            double z = player.getZ() + backZ + rightZ * (side * 0.95) + (random.nextDouble() - 0.5) * 0.18;
+            player.level().addParticle(ParticleTypes.END_ROD, x, y, z, 0.0, -0.01, 0.0);
+        }
+    }
+
+    private static void tickSprintTrail(LocalPlayer player) {
+        if (!player.isSprinting() || (player.tickCount & 1) != 0) {
+            return;
+        }
+        var random = player.getRandom();
+        var look = player.getLookAngle();
+        // 疾走仅在足后留下稀疏余烬，彻底消除眼前粒子污染
+        for (int side = -1; side <= 1; side += 2) {
+            double x = player.getX() - look.x * 0.65 - look.z * (side * 0.35) + (random.nextDouble() - 0.5) * 0.12;
+            double y = player.getY() + 0.18 + random.nextDouble() * 0.25;
+            double z = player.getZ() - look.z * 0.65 + look.x * (side * 0.35) + (random.nextDouble() - 0.5) * 0.12;
+            player.level().addParticle(ParticleTypes.ELECTRIC_SPARK, x, y, z, 0.0, 0.02, 0.0);
         }
     }
 }

@@ -265,11 +265,18 @@ final class BuiltinDamageEffects {
                 level.playSound(null, actor.getX(), actor.getY(), actor.getZ(),
                         SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.9F, arcaneStyle ? 1.35F : 1.1F);
 
-                for (double d = 1.0D; d <= maxRange + 0.01D; d += 1.0D) {
+                com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                        com.arsenalgraft.network.WorldVfxPacket.Kind.BLADE_WAVE,
+                        origin.x, origin.y, origin.z,
+                        (float) forward.x, (float) forward.y, (float) forward.z,
+                        (float) maxRange, (float) halfWidth,
+                        arcaneStyle ? 0xB888FF : 0x8CEAFF,
+                        (int) (level.getGameTime() & 1L), 10);
+                // 仅保留少量沿线星屑/微尘点缀，主体由 3D 弯月刀波承载
+                for (double d = 2.0D; d <= maxRange; d += 3.0D) {
                     Vec3 pt = origin.add(forward.scale(d));
-                    level.sendParticles(ParticleTypes.SWEEP_ATTACK, pt.x, pt.y, pt.z, 1, 0.12D, 0.05D, 0.12D, 0.0D);
-                    level.sendParticles(arcaneStyle ? ParticleTypes.END_ROD : ParticleTypes.CLOUD,
-                            pt.x, pt.y, pt.z, 3, halfWidth * 0.35D, 0.12D, halfWidth * 0.35D, 0.02D);
+                    level.sendParticles(arcaneStyle ? ParticleTypes.END_ROD : ParticleTypes.CRIT,
+                            pt.x, pt.y, pt.z, 2, halfWidth * 0.25D, 0.1D, halfWidth * 0.25D, 0.04D);
                 }
 
                 LivingEntity primary = resolvePrimaryVictim(context, level);
@@ -338,15 +345,12 @@ final class BuiltinDamageEffects {
                 horiz = horiz.lengthSqr() > 1.0e-4D ? horiz.normalize() : new Vec3(0.0D, 0.0D, 1.0D);
                 Vec3 slamPos = actor.position().add(horiz.scale(offset));
 
-                level.sendParticles(ParticleTypes.EXPLOSION, slamPos.x, slamPos.y + 0.5D, slamPos.z,
-                        2, 0.5D, 0.2D, 0.5D, 0.0D);
-                for (int i = 0; i < 16; i++) {
-                    double angle = (Math.PI * 2.0D * i) / 16.0D;
-                    double px = slamPos.x + Math.cos(angle) * r * 0.8D;
-                    double pz = slamPos.z + Math.sin(angle) * r * 0.8D;
-                    level.sendParticles(ParticleTypes.CRIT, px, slamPos.y + 0.3D, pz, 2, 0.15D, 0.15D, 0.15D, 0.12D);
-                    level.sendParticles(ParticleTypes.CLOUD, px, slamPos.y + 0.15D, pz, 1, 0.1D, 0.05D, 0.1D, 0.04D);
-                }
+                com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                        com.arsenalgraft.network.WorldVfxPacket.Kind.GROUND_SLAM,
+                        slamPos.x, slamPos.y, slamPos.z,
+                        0.0F, 1.0F, 0.0F, (float) r, 1.0F, 0xFFBC64, 0, 20);
+                level.sendParticles(ParticleTypes.CRIT, slamPos.x, slamPos.y + 0.35D, slamPos.z,
+                        10, r * 0.35D, 0.2D, r * 0.35D, 0.15D);
                 level.playSound(null, slamPos.x, slamPos.y, slamPos.z,
                         SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.8F, 1.15F);
                 level.playSound(null, slamPos.x, slamPos.y, slamPos.z,
@@ -413,10 +417,12 @@ final class BuiltinDamageEffects {
                 double kb = Math.clamp(finiteOr(knockback.eval(context), 1.15D), 0.0D, 3.0D);
                 float dealt = (float) Math.max(0.0D, finiteOr(amount.eval(context), 0.0D));
 
-                level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, blastPos.x, blastPos.y, blastPos.z,
-                        18, r * 0.42D, r * 0.35D, r * 0.42D, 0.03D);
-                level.sendParticles(ParticleTypes.POOF, blastPos.x, blastPos.y, blastPos.z,
-                        24, r * 0.48D, r * 0.38D, r * 0.48D, 0.08D);
+                com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                        com.arsenalgraft.network.WorldVfxPacket.Kind.STEAM_BLAST,
+                        blastPos.x, blastPos.y, blastPos.z,
+                        0.0F, 1.0F, 0.0F, (float) r, 1.0F, 0xD8F2FF, 0, 14);
+                level.sendParticles(ParticleTypes.CLOUD, blastPos.x, blastPos.y, blastPos.z,
+                        8, r * 0.30D, r * 0.22D, r * 0.30D, 0.06D);
                 level.playSound(null, blastPos.x, blastPos.y, blastPos.z,
                         SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 1.0F, 0.85F);
 
@@ -532,18 +538,13 @@ final class BuiltinDamageEffects {
                 int levTicks = Math.clamp((int) Math.round(finiteOr(levitateTicks.eval(context), 0.0D)), 0, 100);
 
                 Vec3 center = actor.position().add(0.0D, 0.55D, 0.0D);
-                for (int i = 0; i < 24; i++) {
-                    double angle = (Math.PI * 2.0D * i) / 24.0D;
-                    double px = center.x + Math.cos(angle) * r * 0.85D;
-                    double pz = center.z + Math.sin(angle) * r * 0.85D;
-                    if (thermal) {
-                        level.sendParticles(ParticleTypes.FLAME, px, center.y, pz, 2, 0.12D, 0.1D, 0.12D, 0.03D);
-                        level.sendParticles(ParticleTypes.LARGE_SMOKE, px, center.y + 0.1D, pz, 1, 0.1D, 0.08D, 0.1D, 0.02D);
-                    } else {
-                        level.sendParticles(ParticleTypes.END_ROD, px, center.y, pz, 1, 0.06D, 0.06D, 0.06D, 0.01D);
-                        level.sendParticles(ParticleTypes.WITCH, px, center.y + 0.05D, pz, 1, 0.08D, 0.08D, 0.08D, 0.01D);
-                    }
-                }
+                com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                        com.arsenalgraft.network.WorldVfxPacket.Kind.PULSE_RING,
+                        actor.getX(), actor.getY(), actor.getZ(),
+                        0.0F, 1.0F, 0.0F, (float) r, 1.0F,
+                        thermal ? 0xFF8C3C : 0xA892FF, thermal ? 1 : 0, 16);
+                level.sendParticles(thermal ? ParticleTypes.FLAME : ParticleTypes.END_ROD,
+                        center.x, center.y, center.z, 8, r * 0.38D, 0.2D, r * 0.38D, 0.04D);
                 level.playSound(null, center.x, center.y, center.z,
                         thermal ? SoundEvents.FIRE_EXTINGUISH : SoundEvents.AMETHYST_BLOCK_CHIME,
                         SoundSource.PLAYERS, 0.85F, thermal ? 0.95F : 1.15F);
@@ -641,6 +642,18 @@ final class BuiltinDamageEffects {
                 }
 
                 if (playedFeedback) {
+                    Vec3 shieldDir = actor.getLookAngle();
+                    if (damage != null && damage.attacker() != null) {
+                        Vec3 toAttacker = damage.attacker().getBoundingBox().getCenter()
+                                .subtract(actor.getBoundingBox().getCenter());
+                        if (toAttacker.lengthSqr() > 1e-4) shieldDir = toAttacker.normalize();
+                    }
+                    Vec3 shieldPos = actor.getBoundingBox().getCenter().add(shieldDir.scale(0.95D));
+                    com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                            com.arsenalgraft.network.WorldVfxPacket.Kind.DEFLECT_SHIELD,
+                            shieldPos.x, shieldPos.y, shieldPos.z,
+                            (float) shieldDir.x, (float) shieldDir.y, (float) shieldDir.z,
+                            1.0F, 1.05F, 0x8CF0FF, 0, 11);
                     level.playSound(null, actor.getX(), actor.getY(), actor.getZ(),
                             SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.85F, 1.2F);
                 }
@@ -691,10 +704,12 @@ final class BuiltinDamageEffects {
                     double r = Math.clamp(finiteOr(radius.eval(context), 3.0D), 1.0D, 8.0D);
                     float burst = (float) Math.max(0.0D, finiteOr(burstAmount.eval(context), 28.0D));
                     Vec3 vPos = victim.getBoundingBox().getCenter();
-                    level.sendParticles(ParticleTypes.CRIMSON_SPORE, vPos.x, vPos.y, vPos.z,
-                            28, r * 0.45D, 0.5D, r * 0.45D, 0.1D);
+                    com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                            com.arsenalgraft.network.WorldVfxPacket.Kind.BLEED_BURST,
+                            vPos.x, victim.getY() + 0.15D, vPos.z,
+                            0.0F, 1.0F, 0.0F, (float) r, 1.15F, 0xE82438, 1, 16);
                     level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, vPos.x, vPos.y, vPos.z,
-                            10, 0.45D, 0.45D, 0.45D, 0.15D);
+                            6, 0.35D, 0.35D, 0.35D, 0.12D);
                     level.playSound(null, vPos.x, vPos.y, vPos.z,
                             SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.0F, 0.75F);
                     if (burst > 0.0F) {
@@ -709,6 +724,11 @@ final class BuiltinDamageEffects {
                 } else {
                     data.putInt("ArsenalBleedStacks", stacks);
                     data.putLong("ArsenalBleedExpiresAt", now + expireTicks);
+                    Vec3 vPos = victim.getBoundingBox().getCenter();
+                    com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                            com.arsenalgraft.network.WorldVfxPacket.Kind.BLEED_BURST,
+                            vPos.x, vPos.y, vPos.z,
+                            (float) (stacks * 1.1F), 0.0F, 0.0F, 1.0F, 0.85F, 0xD92638, 0, 8);
                 }
             };
         });
@@ -735,12 +755,14 @@ final class BuiltinDamageEffects {
                 float cap = (float) Math.max(1.0D, finiteOr(bossCap.eval(context), 120.0D));
 
                 Vec3 pos = victim.getBoundingBox().getCenter();
-                level.sendParticles(ParticleTypes.SQUID_INK, pos.x, pos.y, pos.z,
-                        16, 0.35D, 0.45D, 0.35D, 0.08D);
-                level.sendParticles(ParticleTypes.CRIMSON_SPORE, pos.x, pos.y, pos.z,
-                        20, 0.4D, 0.5D, 0.4D, 0.06D);
-                level.sendParticles(ParticleTypes.SWEEP_ATTACK, pos.x, pos.y, pos.z,
-                        2, 0.2D, 0.2D, 0.2D, 0.0D);
+                Vec3 faceDir = pos.subtract(actor.position());
+                com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                        com.arsenalgraft.network.WorldVfxPacket.Kind.GUILLOTINE_SLASH,
+                        pos.x, pos.y, pos.z,
+                        (float) faceDir.x, 0.0F, (float) faceDir.z,
+                        2.6F, 1.45F, 0xF02A3C, 0, 14);
+                level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, pos.x, pos.y, pos.z,
+                        6, 0.3D, 0.4D, 0.3D, 0.08D);
                 level.playSound(null, pos.x, pos.y, pos.z,
                         SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.0F, 0.65F);
 
@@ -788,19 +810,15 @@ final class BuiltinDamageEffects {
 
     private static void spawnArcSegment(ServerLevel level, Vec3 from, Vec3 to) {
         Vec3 diff = to.subtract(from);
-        double len = diff.length();
-        if (len < 1.0e-3D) {
+        if (diff.lengthSqr() < 1.0e-4D) {
             return;
         }
-        int steps = Math.max(2, Math.min(24, (int) Math.ceil(len / 0.45D)));
-        for (int i = 1; i <= steps; i++) {
-            double t = (double) i / (double) steps;
-            Vec3 p = from.add(diff.scale(t));
-            level.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.x, p.y, p.z, 2, 0.05D, 0.05D, 0.05D, 0.02D);
-            if ((i & 1) == 0) {
-                level.sendParticles(ParticleTypes.END_ROD, p.x, p.y, p.z, 1, 0.02D, 0.02D, 0.02D, 0.0D);
-            }
-        }
+        com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                com.arsenalgraft.network.WorldVfxPacket.Kind.CHAIN_ARC,
+                from.x, from.y, from.z,
+                (float) diff.x, (float) diff.y, (float) diff.z,
+                (float) diff.length(), 1.0F, 0x78E4FF, 0, 8);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK, to.x, to.y, to.z, 3, 0.15D, 0.15D, 0.15D, 0.05D);
     }
 
     @Nullable

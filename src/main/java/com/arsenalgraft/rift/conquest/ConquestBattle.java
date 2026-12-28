@@ -1163,8 +1163,12 @@ public final class ConquestBattle {
         resolved++;
         if (anchors.remove(unitId) != null) {
             Vec3 pos = removed.position();
-            level.sendParticles(ParticleTypes.EXPLOSION, pos.x, pos.y + 0.8, pos.z, 3, 0.3, 0.3, 0.3, 0.05);
-            level.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y + 0.8, pos.z, 28, 0.6, 0.6, 0.6, 0.18);
+            DimensionalEcology.BlockerFlavor flavor = currentBlockerFlavor();
+            com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                    com.arsenalgraft.network.WorldVfxPacket.Kind.BLOCKER_SHATTER,
+                    pos.x, pos.y + 0.5D, pos.z,
+                    0.0F, 1.0F, 0.0F, 4.4F, 1.0F, flavor.beamColor(), 0, 22);
+            level.sendParticles(ParticleTypes.END_ROD, pos.x, pos.y + 0.8, pos.z, 10, 0.5, 0.6, 0.5, 0.14);
             level.playSound(null, removed.blockPosition(), SoundEvents.AMETHYST_CLUSTER_BREAK,
                     SoundSource.HOSTILE, 1.4F, 0.85F);
             if (anchors.isEmpty() && apexId != null) {

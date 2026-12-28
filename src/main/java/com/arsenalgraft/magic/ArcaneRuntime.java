@@ -76,14 +76,19 @@ public final class ArcaneRuntime {
         final Vec3 target;
         final int blocks;
         final float damage;
+        final int rockVariant;
+        final float peakScale;
         int tick;
 
-        PendingMountainDrop(UUID ownerId, ServerLevel level, Vec3 target, int blocks, float damage) {
+        PendingMountainDrop(UUID ownerId, ServerLevel level, Vec3 target, int blocks, float damage,
+                            int rockVariant, float peakScale) {
             this.ownerId = ownerId;
             this.level = level;
             this.target = target;
             this.blocks = blocks;
             this.damage = damage;
+            this.rockVariant = rockVariant;
+            this.peakScale = peakScale;
         }
     }
 
@@ -190,9 +195,15 @@ public final class ArcaneRuntime {
         }
         signal(player, null);
 
-        // 第 1 阶段立即在高空显化巨岩虚影并锁定落点
-        PendingMountainDrop drop = new PendingMountainDrop(player.getUUID(), level, targetPos, blocks, damage);
-        spawnMountainDescentStage(drop, 14.0D, 3.8D);
+        // 第 1 阶段：在 25 格高空撕裂空间显化 3D 巨峰蓄力并下坠（14 tick：4t 蓄力停顿 + 10t 三次方重力坠落）
+        int rockVariant = level.dimension().location().getPath().contains("nether") ? 1
+                : (level.dimension().location().getPath().contains("end") ? 2 : 0);
+        float peakScale = 1.45F + Math.min(1.15F, (float) Math.sqrt(blocks) * 0.012F);
+        PendingMountainDrop drop = new PendingMountainDrop(player.getUUID(), level, targetPos, blocks, damage, rockVariant, peakScale);
+        com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                com.arsenalgraft.network.WorldVfxPacket.Kind.MOUNTAIN_SMASH_DROP,
+                targetPos.x, targetPos.y, targetPos.z,
+                0.0F, -1.0F, 0.0F, 6.5F, peakScale, 0x84E8FF, rockVariant, 14);
         level.playSound(null, BlockPos.containing(targetPos), SoundEvents.BEACON_DEACTIVATE,
                 SoundSource.PLAYERS, 1.3F, 0.55F);
         MOUNTAIN_DROPS.add(drop);
@@ -205,38 +216,13 @@ public final class ArcaneRuntime {
         while (it.hasNext()) {
             PendingMountainDrop drop = it.next();
             drop.tick++;
-            if (drop.tick <= 4) {
-                double height = 14.0D - drop.tick * 1.8D;
-                spawnMountainDescentStage(drop, height, 3.5D);
-            } else if (drop.tick < 8) {
-                double height = Math.max(1.2D, 14.0D - drop.tick * 1.85D);
-                spawnMountainDescentStage(drop, height, 2.8D);
-                drop.level.sendParticles(ParticleTypes.CLOUD, drop.target.x, drop.target.y + height, drop.target.z,
-                        10, 1.8, 0.3, 1.8, 0.04);
-            } else {
+            if (drop.tick == 5) {
+                drop.level.playSound(null, BlockPos.containing(drop.target), SoundEvents.ELYTRA_FLYING,
+                        SoundSource.PLAYERS, 1.0F, 0.65F);
+            } else if (drop.tick >= 14) {
                 resolveMountainSmashImpact(drop);
                 it.remove();
             }
-        }
-    }
-
-    private static void spawnMountainDescentStage(PendingMountainDrop drop, double yOffset, double ringRadius) {
-        ServerLevel level = drop.level;
-        Vec3 pos = drop.target;
-        BlockState primaryBlock = drop.blocks >= 8000 ? Blocks.OBSIDIAN.defaultBlockState()
-                : drop.blocks >= 2500 ? Blocks.DEEPSLATE.defaultBlockState() : Blocks.STONE.defaultBlockState();
-        BlockParticleOption rockParticle = new BlockParticleOption(ParticleTypes.BLOCK, primaryBlock);
-        BlockParticleOption slateParticle = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE.defaultBlockState());
-
-        double skyY = pos.y + yOffset;
-        level.sendParticles(rockParticle, pos.x, skyY, pos.z, 26, ringRadius * 0.45, 1.1, ringRadius * 0.45, 0.15);
-        for (int i = 0; i < 8; i++) {
-            double angle = i * (Math.PI / 4.0D) + drop.tick * 0.25D;
-            double rx = pos.x + Math.cos(angle) * ringRadius;
-            double rz = pos.z + Math.sin(angle) * ringRadius;
-            level.sendParticles(slateParticle, rx, skyY, rz, 4, 0.25, 0.45, 0.25, 0.08);
-            level.sendParticles(ParticleTypes.END_ROD, pos.x + Math.cos(angle) * 6.0D, pos.y + 0.15,
-                    pos.z + Math.sin(angle) * 6.0D, 1, 0.02, 0.02, 0.02, 0.0);
         }
     }
 
@@ -245,25 +231,18 @@ public final class ArcaneRuntime {
         Vec3 pos = drop.target;
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(drop.ownerId);
 
-        // 第 3 阶段：巨岩轰然砸地——碎岩柱 + 巨爆核心 + 6.5 格环形烟尘激波（不破坏任何真实方块或巨构）
-        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, pos.x, pos.y + 0.6, pos.z, 2, 0.8, 0.3, 0.8, 0.0);
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.STONE.defaultBlockState()),
-                pos.x, pos.y + 0.8, pos.z, 70, 2.6, 1.2, 2.6, 0.35);
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DEEPSLATE.defaultBlockState()),
-                pos.x, pos.y + 1.0, pos.z, 55, 2.4, 1.3, 2.4, 0.32);
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OBSIDIAN.defaultBlockState()),
-                pos.x, pos.y + 1.2, pos.z, 30, 1.8, 1.0, 1.8, 0.25);
+        // 第 2 阶段：3D 巨峰触地压扁顿挫 + 裂岩冲击圆盘 + 12 块抛物线飞溅棱岩 + 相机强震（去掉糊屏灰白爆炸烟）
+        com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                com.arsenalgraft.network.WorldVfxPacket.Kind.MOUNTAIN_SMASH_IMPACT,
+                pos.x, pos.y, pos.z,
+                0.0F, 1.0F, 0.0F, 6.8F, drop.peakScale, 0xFFCE76, drop.rockVariant, 28);
+        BlockState debrisBlock = drop.rockVariant == 1 ? Blocks.BLACKSTONE.defaultBlockState()
+                : (drop.rockVariant == 2 ? Blocks.OBSIDIAN.defaultBlockState() : Blocks.DEEPSLATE.defaultBlockState());
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, debrisBlock),
+                pos.x, pos.y + 0.6, pos.z, 18, 2.4, 0.6, 2.4, 0.28);
 
-        for (int i = 0; i < 24; i++) {
-            double angle = i * (Math.PI * 2.0D / 24.0D);
-            double sx = pos.x + Math.cos(angle) * 6.2D;
-            double sz = pos.z + Math.sin(angle) * 6.2D;
-            level.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, sx, pos.y + 0.35, sz,
-                    2, 0.25, 0.15, 0.25, 0.015);
-        }
-
-        level.playSound(null, BlockPos.containing(pos), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.6F, 0.55F);
-        level.playSound(null, BlockPos.containing(pos), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.8F, 0.68F);
+        level.playSound(null, BlockPos.containing(pos), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.6F, 0.52F);
+        level.playSound(null, BlockPos.containing(pos), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 1.65F, 0.65F);
 
         if (player == null || !player.isAlive() || player.level() != level) return;
 

@@ -108,6 +108,9 @@ public class ClientEventHandler {
         ClientBodyPressureState.clearAll();
         CombatFeedbackRenderer.clear();
         SurgicalTableProximityCache.clear();
+        com.arsenalgraft.client.renderer.WorldVfxRenderer.clear();
+        com.arsenalgraft.client.renderer.ArcaneWingsLayer.clearStates();
+        com.arsenalgraft.client.renderer.ArcaneSpellRenderer.clearShakeCache();
     }
 
     @SubscribeEvent

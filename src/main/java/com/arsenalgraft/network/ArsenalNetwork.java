@@ -14,7 +14,7 @@ import java.util.Objects;
  */
 public class ArsenalNetwork {
 
-    public static final String PROTOCOL_VERSION = "23";
+    public static final String PROTOCOL_VERSION = "24";
 
     /**
      * 注册网络处理器
@@ -176,6 +176,8 @@ public class ArsenalNetwork {
         );
         registrar.playToClient(MiningManifestPacket.TYPE, MiningManifestPacket.STREAM_CODEC,
                 MiningManifestPacket::handle);
+        registrar.playToClient(WorldVfxPacket.TYPE, WorldVfxPacket.STREAM_CODEC,
+                WorldVfxPacket::handle);
 
         // 身体压力信号快照(服务端 → 客户端):周期下发过热/排异/奥压/神经过载,驱动身体特效。
         registrar.playToClient(

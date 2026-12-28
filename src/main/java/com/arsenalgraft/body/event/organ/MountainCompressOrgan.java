@@ -66,6 +66,12 @@ public final class MountainCompressOrgan implements BodyEventOrgan {
         var level = player.serverLevel();
         var owner = player.getUUID();
         BlockPos anchor = origin.immutable();
+        com.arsenalgraft.network.WorldVfxPacket.broadcast(level,
+                com.arsenalgraft.network.WorldVfxPacket.Kind.MOUNTAIN_COMPRESS,
+                anchor.getX() + 0.5D, anchor.getY() + 0.5D, anchor.getZ() + 0.5D,
+                0.0F, 1.0F, 0.0F, SCAN_RADIUS, 1.0F, 0x7CE8FF, 0, 26);
+        level.playSound(null, anchor, net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.05F, 0.65F);
         MountainScanner.capture(level, anchor, SCAN_RADIUS, result -> {
             ServerPlayer finisher = level.getServer().getPlayerList().getPlayer(owner);
             if (finisher != null && finisher.serverLevel() == level && finisher.isAlive()
@@ -78,6 +84,8 @@ public final class MountainCompressOrgan implements BodyEventOrgan {
     private static void finish(ServerPlayer player, BlockPos origin, MountainScanner.ScanResult result) {
         byte[] compressed = result.data();
         ArcaneEnergy.consume(player, ENERGY_COST);
+        player.serverLevel().playSound(null, origin, net.minecraft.sounds.SoundEvents.END_PORTAL_FRAME_FILL,
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.1F, 1.25F);
         // 生成物品
         ItemStack stack = new ItemStack(ArsenalGraft.COMPRESSED_STRUCTURE.get());
         CompoundTag tag = new CompoundTag();
