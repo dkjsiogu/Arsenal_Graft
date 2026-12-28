@@ -41,15 +41,13 @@ public final class ConquestBlockerRenderer {
             ArsenalGraft.MODID, "textures/rift_core/monuments/mech_hull_dark.png");
     private static final ResourceLocation TEX_BONE = ResourceLocation.fromNamespaceAndPath(
             ArsenalGraft.MODID, "textures/rift_core/monuments/flesh_ossified_bone.png");
-    private static final ResourceLocation TEX_TENDON = ResourceLocation.fromNamespaceAndPath(
-            ArsenalGraft.MODID, "textures/rift_core/monuments/flesh_dark_sinew.png");
     private static final ResourceLocation TEX_MOLTEN = ResourceLocation.fromNamespaceAndPath(
             ArsenalGraft.MODID, "textures/rift_core/monuments/mech_molten_emissive.png");
     private static final ResourceLocation TEX_CRYSTAL = ResourceLocation.fromNamespaceAndPath(
             ArsenalGraft.MODID, "textures/rift_core/monuments/magic_astral_crystal.png");
 
     private enum Style {
-        ROOT_TUMOR(TEX_TENDON, TEX_FACET, 0xFF3E6B42, 0xFF4CD97B, 0x4CD97B),
+        ROOT_TUMOR(WorldVfxRenderer.TEX_ROCK_FACADE, TEX_FACET, 0xFF3C8252, 0xFF56EE88, 0x4CD97B),
         GEODE_CLUSTER(TEX_OBSIDIAN, TEX_CRYSTAL, 0xFF6A4E99, 0xFFB57CFF, 0xB57CFF),
         SCULK_NODE(TEX_HULL, TEX_FACET, 0xFF1A3A44, 0xFF19E4D8, 0x19C4C9),
         MAGMA_VENT(TEX_HULL, TEX_MOLTEN, 0xFF3A2C2A, 0xFFFF6622, 0xFF5522),
