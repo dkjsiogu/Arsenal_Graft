@@ -120,10 +120,8 @@ public final class ConquestBlockerRenderer {
         int shellTint = hurt > 0.45F ? 0xFFE8EEF5 : style.shellTint;
 
         Vector3f normal = new Vector3f();
-        VertexConsumer shellVc = buffers.getBuffer(RenderType.entitySolid(style.shellTex));
-        VertexConsumer coreVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(style.coreTex, true));
 
-        // 1. 底座地脉锁相环（贴近地面，标识晶核锚点）
+        // 1. 底座地脉锁相环（独立批次画完，避免与后续 RenderType 共用缓冲区冲突）
         VertexConsumer sigilVc = buffers.getBuffer(
                 RiftVfxRenderTypes.emissiveAdditive("blocker_base_" + style.name(), WorldVfxRenderer.TEX_LOCK_SIGIL));
         WorldVfxRenderer.horizontalDisc(pose.last().pose(), sigilVc, 0.0F, 0.08F, 0.0F,
@@ -133,7 +131,42 @@ public final class ConquestBlockerRenderer {
         pose.translate(shakeX, 1.05F + bob, shakeZ);
         pose.scale(hurtKick, hurtKick, hurtKick);
 
-        // 2. 中央自发光搏动多面晶核（双层反向旋转交叉八面棱体）
+        // 2. 先统一绘制所有外层生态护甲瓣与双轴星仪环（同一 shellTex 批次）
+        VertexConsumer shellVc = buffers.getBuffer(RenderType.entitySolid(style.shellTex));
+        int petals = (style == Style.VOID_CRYSTAL || style == Style.MAGMA_VENT) ? 6 : 5;
+        float petalRadius = 0.72F + hurt * 0.18F + stress * 0.08F;
+        for (int i = 0; i < petals; i++) {
+            float ang = i * (Mth.TWO_PI / petals) + age * spinSpeed * 0.024F;
+            float yWave = Mth.sin(age * 0.10F + i * 1.3F) * 0.12F;
+            float tall = (i % 2 == 0) ? 0.96F : 0.72F;
+            float tilt = (style == Style.ROOT_TUMOR || style == Style.SCULK_NODE) ? 20.0F : 12.0F;
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotation(ang));
+            pose.translate(petalRadius, yWave, 0.0F);
+            pose.mulPose(Axis.ZP.rotationDegrees(tilt + hurt * 14.0F));
+            CuboidMeshEmitter.cube(pose.last(), shellVc, packedLight, shellTint,
+                    0.22F, tall, 0.28F, normal, true);
+            pose.popPose();
+        }
+        for (int ring = 0; ring < 2; ring++) {
+            pose.pushPose();
+            float sign = ring == 0 ? 1.0F : -1.0F;
+            pose.mulPose(Axis.YP.rotationDegrees(sign * age * spinSpeed * 1.1F + ring * 60.0F));
+            pose.mulPose(Axis.XP.rotationDegrees(ring == 0 ? 28.0F : -32.0F));
+            float ringR = 0.96F + ring * 0.10F;
+            for (int seg = 0; seg < 4; seg++) {
+                pose.pushPose();
+                pose.mulPose(Axis.YP.rotationDegrees(seg * 90.0F));
+                pose.translate(ringR, 0.0F, 0.0F);
+                CuboidMeshEmitter.cube(pose.last(), shellVc, packedLight, shellTint,
+                        0.10F, 0.10F, ringR * 1.15F, normal, true);
+                pose.popPose();
+            }
+            pose.popPose();
+        }
+
+        // 3. 再统一绘制所有自发光核心与护瓣尖端晶粒（同一 coreTex 批次）
+        VertexConsumer coreVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(style.coreTex, true));
         float corePulse = 1.0F + 0.09F * Mth.sin(age * (0.16F + stress * 0.14F));
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(age * spinSpeed * 1.4F));
@@ -149,9 +182,6 @@ public final class ConquestBlockerRenderer {
         CuboidMeshEmitter.cube(pose.last(), coreVc, FULL_BRIGHT, coreTint, 0.34F, 0.62F, 0.34F, normal, true);
         pose.popPose();
 
-        // 3. 外层生态护甲瓣（6 瓣不对称斜倾浮柱：受击瞬间向外弹开！）
-        int petals = (style == Style.VOID_CRYSTAL || style == Style.MAGMA_VENT) ? 6 : 5;
-        float petalRadius = 0.72F + hurt * 0.18F + stress * 0.08F;
         for (int i = 0; i < petals; i++) {
             float ang = i * (Mth.TWO_PI / petals) + age * spinSpeed * 0.024F;
             float yWave = Mth.sin(age * 0.10F + i * 1.3F) * 0.12F;
@@ -161,30 +191,9 @@ public final class ConquestBlockerRenderer {
             pose.mulPose(Axis.YP.rotation(ang));
             pose.translate(petalRadius, yWave, 0.0F);
             pose.mulPose(Axis.ZP.rotationDegrees(tilt + hurt * 14.0F));
-            CuboidMeshEmitter.cube(pose.last(), shellVc, packedLight, shellTint,
-                    0.22F, tall, 0.28F, normal, true);
-            // 护瓣尖端内嵌自发光节点
             pose.translate(0.0F, tall * 0.45F, 0.0F);
             CuboidMeshEmitter.cube(pose.last(), coreVc, FULL_BRIGHT, coreTint,
                     0.12F, 0.16F, 0.12F, normal, true);
-            pose.popPose();
-        }
-
-        // 4. 双轴星仪锁相环（上下两根反向旋转倾斜外箍，一眼区分于普通小怪）
-        for (int ring = 0; ring < 2; ring++) {
-            pose.pushPose();
-            float sign = ring == 0 ? 1.0F : -1.0F;
-            pose.mulPose(Axis.YP.rotationDegrees(sign * age * spinSpeed * 1.1F + ring * 60.0F));
-            pose.mulPose(Axis.XP.rotationDegrees(ring == 0 ? 28.0F : -32.0F));
-            float ringR = 0.96F + ring * 0.10F;
-            for (int seg = 0; seg < 4; seg++) {
-                pose.pushPose();
-                pose.mulPose(Axis.YP.rotationDegrees(seg * 90.0F));
-                pose.translate(ringR, 0.0F, 0.0F);
-                CuboidMeshEmitter.cube(pose.last(), shellVc, packedLight, shellTint,
-                        0.10F, 0.10F, ringR * 1.15F, normal, true);
-                pose.popPose();
-            }
             pose.popPose();
         }
 

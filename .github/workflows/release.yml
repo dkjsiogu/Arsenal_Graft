@@ -180,7 +180,7 @@ jobs:
           echo "jar=${jar}" >> "$GITHUB_OUTPUT"
 
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: arsenalgraft-${{ steps.version.outputs.version }}
           path: ${{ steps.artifact.outputs.jar }}

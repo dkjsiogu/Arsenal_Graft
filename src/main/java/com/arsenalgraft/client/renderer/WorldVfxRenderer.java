@@ -239,17 +239,18 @@ public final class WorldVfxRenderer {
         float radius = Math.max(5.5F, p.radius());
         float peakScale = Math.max(1.3F, p.scale());
 
-        // 1. 触地山体压扁顿挫 + 崩解淡出（前 52% 留在落点呈现真实撞击质量感）
-        if (t < 0.55F) {
-            float mt = t / 0.55F;
+        // 1. 触地山体压扁顿挫 + 快速崩解收缩（前 42% 保持 100% 不透明厚重深岩，绝不显成玻璃幽灵！）
+        if (t < 0.58F) {
+            float mt = t / 0.58F;
             float squashY = VfxEasings.impactSquashY(mt);
             float spreadXZ = 1.0F + (1.0F - squashY) * 0.42F;
-            float fade = VfxEasings.holdThenFade(mt, 0.26F);
+            float shrinkOut = mt < 0.70F ? 1.0F : Math.max(0.05F, 1.0F - VfxEasings.easeInCubic((mt - 0.70F) / 0.30F));
+            float solidAlpha = mt < 0.72F ? 1.0F : Math.max(0.05F, 1.0F - (mt - 0.72F) / 0.28F);
             pose.pushPose();
-            pose.translate(p.x(), p.y() + 0.1F, p.z());
+            pose.translate(p.x(), p.y() + 0.08F, p.z());
             pose.mulPose(Axis.YP.rotationDegrees((seed % 360) + 18.0F));
-            pose.scale(peakScale * spreadXZ, peakScale * squashY, peakScale * spreadXZ);
-            emitMountainPeakMesh(pose, buffers, light, p.variant(), fade);
+            pose.scale(peakScale * spreadXZ * shrinkOut, peakScale * squashY * shrinkOut, peakScale * spreadXZ * shrinkOut);
+            emitMountainPeakMesh(pose, buffers, light, p.variant(), solidAlpha);
             pose.popPose();
         }
 
@@ -568,8 +569,8 @@ public final class WorldVfxRenderer {
 
     private static void renderBleedBurst(PoseStack pose, MultiBufferSource buffers,
                                          WorldVfxPacket p, float age, float t, int r, int g, int b) {
-        VertexConsumer slashVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveAdditive("vfx_bleed_slash", TEX_GUILLOTINE));
         if (p.variant() == 0) {
+            VertexConsumer slashVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveAdditive("vfx_bleed_slash", TEX_GUILLOTINE));
             // 普通叠层：一道干脆利落的斜切猩红锋痕
             float s = Math.max(0.75F, p.scale()) * (0.75F + 0.35F * VfxEasings.easeOutQuart(t));
             int a = (int) (225 * VfxEasings.holdThenFade(t, 0.20F));
@@ -594,6 +595,7 @@ public final class WorldVfxRenderer {
         float fade = VfxEasings.holdThenFade(bt, 0.16F);
         horizontalDisc(pose.last().pose(), ringVc, (float) p.x(), (float) p.y(), (float) p.z(),
                 rad * (0.20F + 0.92F * VfxEasings.easeOutQuart(bt)), -bt * 0.45F, r, g, b, (int) (245 * fade));
+        VertexConsumer slashVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveAdditive("vfx_bleed_slash", TEX_GUILLOTINE));
         pose.pushPose();
         pose.translate(p.x(), p.y() + 0.4F, p.z());
         emitCrossSlash(pose.last().pose(), slashVc, rad * 0.55F * (0.65F + 0.45F * VfxEasings.easeOutQuart(bt)),
@@ -622,29 +624,34 @@ public final class WorldVfxRenderer {
                                              int light, int variant, float alpha) {
         if (alpha <= 0.04F) return;
         int a = Math.max(0, Math.min(255, Math.round(alpha * 255.0F)));
-        // 按山体规模/维度区分自然岩色（0=深板岩灰, 1=下界玄武暗褐, 2=末地黑曜紫灰）
-        int tint = switch (variant) {
-            case 1 -> (a << 24) | 0xB8988E;
-            case 2 -> (a << 24) | 0xA896C4;
-            default -> (a << 24) | 0xD2D8E2;
+        // 按山体规模/维度区分厚重深岩本色（高对比不发灰白，0=深板岩、1=下界黑石、2=末地黑曜岩）
+        int baseTint = switch (variant) {
+            case 1 -> (a << 24) | 0x8F6E66;
+            case 2 -> (a << 24) | 0x7A6899;
+            default -> (a << 24) | 0x98A2B2;
+        };
+        int darkTint = switch (variant) {
+            case 1 -> (a << 24) | 0x6A4E48;
+            case 2 -> (a << 24) | 0x564872;
+            default -> (a << 24) | 0x727C8C;
         };
         RenderType rt = alpha >= 0.98F ? RenderType.entitySolid(TEX_ROCK_FACADE)
                 : RenderType.entityTranslucent(TEX_ROCK_FACADE);
         VertexConsumer vc = buffers.getBuffer(rt);
         Vector3f normal = new Vector3f();
 
-        // 底部宽岩盘 + 倒锥岩根（像刚从山脉拔起）
-        rockBlock(pose, vc, light, tint, 0.0F, 0.35F, 0.0F, 3.2F, 1.1F, 3.0F, 0.0F, 0.0F, normal);
-        rockBlock(pose, vc, light, tint, 0.0F, -0.45F, 0.0F, 1.85F, 0.95F, 1.75F, 18.0F, 0.0F, normal);
+        // 底部宽岩盘 + 倒锥岩根（更暗沉，托出上峰层次）
+        rockBlock(pose, vc, light, darkTint, 0.0F, 0.35F, 0.0F, 3.2F, 1.1F, 3.0F, 0.0F, 0.0F, normal);
+        rockBlock(pose, vc, light, darkTint, 0.0F, -0.45F, 0.0F, 1.85F, 0.95F, 1.75F, 18.0F, 0.0F, normal);
         // 中层主峰体
-        rockBlock(pose, vc, light, tint, 0.10F, 1.55F, -0.08F, 2.35F, 1.85F, 2.25F, 8.0F, 3.0F, normal);
+        rockBlock(pose, vc, light, baseTint, 0.10F, 1.55F, -0.08F, 2.35F, 1.85F, 2.25F, 8.0F, 3.0F, normal);
         // 顶层尖棱主峰
-        rockBlock(pose, vc, light, tint, 0.18F, 2.85F, -0.14F, 1.35F, 1.55F, 1.28F, 22.0F, -5.0F, normal);
+        rockBlock(pose, vc, light, baseTint, 0.18F, 2.85F, -0.14F, 1.35F, 1.55F, 1.28F, 22.0F, -5.0F, normal);
         // 四向错落棱岩肩（打破方盒单调感，呈现真实嶙峋山岳剪影）
-        rockBlock(pose, vc, light, tint, 1.38F, 0.95F, 0.72F, 1.35F, 1.45F, 1.25F, 31.0F, 9.0F, normal);
-        rockBlock(pose, vc, light, tint, -1.42F, 1.15F, 0.45F, 1.28F, 1.75F, 1.32F, -24.0F, -8.0F, normal);
-        rockBlock(pose, vc, light, tint, -0.82F, 0.85F, -1.36F, 1.42F, 1.32F, 1.18F, 42.0F, 7.0F, normal);
-        rockBlock(pose, vc, light, tint, 0.96F, 1.28F, -1.18F, 1.15F, 1.88F, 1.22F, -36.0F, -6.0F, normal);
+        rockBlock(pose, vc, light, darkTint, 1.38F, 0.95F, 0.72F, 1.35F, 1.45F, 1.25F, 31.0F, 9.0F, normal);
+        rockBlock(pose, vc, light, baseTint, -1.42F, 1.15F, 0.45F, 1.28F, 1.75F, 1.32F, -24.0F, -8.0F, normal);
+        rockBlock(pose, vc, light, darkTint, -0.82F, 0.85F, -1.36F, 1.42F, 1.32F, 1.18F, 42.0F, 7.0F, normal);
+        rockBlock(pose, vc, light, baseTint, 0.96F, 1.28F, -1.18F, 1.15F, 1.88F, 1.22F, -36.0F, -6.0F, normal);
     }
 
     private static void rockBlock(PoseStack pose, VertexConsumer vc, int light, int argb,

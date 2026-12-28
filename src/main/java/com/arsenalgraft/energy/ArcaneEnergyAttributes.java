@@ -10,6 +10,7 @@ import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
  * 把魔能属性注册到玩家实体类型上,否则服务器会崩溃:
  * {@code Can't find attribute arsenalgraft:max_arcane_energy}
  */
+@SuppressWarnings("removal")
 @EventBusSubscriber(modid = ArsenalGraft.MODID, bus = EventBusSubscriber.Bus.MOD)
 public final class ArcaneEnergyAttributes {
 

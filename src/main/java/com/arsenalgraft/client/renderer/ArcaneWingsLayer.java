@@ -116,11 +116,14 @@ public final class ArcaneWingsLayer extends RenderLayer<AbstractClientPlayer, Pl
         // 锚定肩胛骨后侧，避开背部机械臂中轴
         pose.translate(0.0F, 0.18F, 0.19F);
 
+        // 分两遍绘制（先全部翼骨、再全部羽膜），避免 BufferSource 共享缓冲切换触发 Not building!
         VertexConsumer boneVc = buffers.getBuffer(RenderType.entitySolid(TEX_BONE));
-        VertexConsumer vaneVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveAdditive("wing_vane_" + palette.name(), TEX_VANE));
-
         for (int side = -1; side <= 1; side += 2) {
-            renderOneWing(pose, boneVc, vaneVc, packedLight, palette, state, flapAmp, side);
+            renderOneWing(pose, boneVc, null, packedLight, palette, state, flapAmp, side);
+        }
+        VertexConsumer vaneVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveAdditive("wing_vane_" + palette.name(), TEX_VANE));
+        for (int side = -1; side <= 1; side += 2) {
+            renderOneWing(pose, null, vaneVc, packedLight, palette, state, flapAmp, side);
         }
 
         pose.popPose();
@@ -145,16 +148,17 @@ public final class ArcaneWingsLayer extends RenderLayer<AbstractClientPlayer, Pl
         pose.mulPose(Axis.ZP.rotationDegrees(rootRoll));
         pose.mulPose(Axis.XP.rotationDegrees(8.0F + sweep * 14.0F));
 
-        // 肩部短翼骨
-        pose.pushPose();
-        pose.translate(side * 0.22F, -0.04F, 0.0F);
-        CuboidMeshEmitter.cube(pose.last(), boneVc, light, palette.strutArgb, 0.46F, 0.055F, 0.055F, normal, true);
-        pose.popPose();
-
-        // 内翼羽膜（次级羽）
+        if (boneVc != null) {
+            pose.pushPose();
+            pose.translate(side * 0.22F, -0.04F, 0.0F);
+            CuboidMeshEmitter.cube(pose.last(), boneVc, light, palette.strutArgb, 0.46F, 0.055F, 0.055F, normal, true);
+            pose.popPose();
+        }
         int innerAlpha = (int) (135 + open * 85);
-        emitWingVane(pose.last().pose(), vaneVc, side, 0.04F, -0.02F, 0.56F, 0.46F,
-                palette.r2, palette.g2, palette.b2, innerAlpha);
+        if (vaneVc != null) {
+            emitWingVane(pose.last().pose(), vaneVc, side, 0.04F, -0.02F, 0.56F, 0.46F,
+                    palette.r2, palette.g2, palette.b2, innerAlpha);
+        }
 
         // 2. 中翼节（肘折关节：滞后 0.45 rad 产生柔性波浪拍打）
         pose.translate(side * 0.44F, -0.06F, 0.0F);
@@ -163,22 +167,26 @@ public final class ArcaneWingsLayer extends RenderLayer<AbstractClientPlayer, Pl
         pose.mulPose(Axis.YP.rotationDegrees(midYaw));
         pose.mulPose(Axis.ZP.rotationDegrees(midRoll));
 
-        pose.pushPose();
-        pose.translate(side * 0.30F, -0.02F, 0.0F);
-        CuboidMeshEmitter.cube(pose.last(), boneVc, light, palette.strutArgb, 0.62F, 0.045F, 0.045F, normal, true);
-        pose.popPose();
-
-        // 中段主能量羽簇
+        if (boneVc != null) {
+            pose.pushPose();
+            pose.translate(side * 0.30F, -0.02F, 0.0F);
+            CuboidMeshEmitter.cube(pose.last(), boneVc, light, palette.strutArgb, 0.62F, 0.045F, 0.045F, normal, true);
+            pose.popPose();
+        }
         int mainAlpha = (int) (165 + open * 80);
-        emitWingVane(pose.last().pose(), vaneVc, side, 0.02F, 0.0F, 0.78F, 0.56F,
-                palette.r1, palette.g1, palette.b1, mainAlpha);
+        if (vaneVc != null) {
+            emitWingVane(pose.last().pose(), vaneVc, side, 0.02F, 0.0F, 0.78F, 0.56F,
+                    palette.r1, palette.g1, palette.b1, mainAlpha);
+        }
 
         // 3. 外翼飞羽尖（滞后 0.90 rad，尾羽鞭梢延迟余韵）
         pose.translate(side * 0.58F, -0.02F, 0.0F);
         pose.mulPose(Axis.YP.rotationDegrees(side * (sweep * 14.0F + stroke2 * flapAmp * 0.65F)));
         pose.mulPose(Axis.ZP.rotationDegrees(side * (8.0F + stroke2 * flapAmp * 0.30F)));
-        emitWingVane(pose.last().pose(), vaneVc, side, -0.04F, 0.02F, 0.72F * (0.65F + 0.35F * open), 0.40F,
-                palette.r1, palette.g1, palette.b1, (int) (mainAlpha * 0.92F));
+        if (vaneVc != null) {
+            emitWingVane(pose.last().pose(), vaneVc, side, -0.04F, 0.02F, 0.72F * (0.65F + 0.35F * open), 0.40F,
+                    palette.r1, palette.g1, palette.b1, (int) (mainAlpha * 0.92F));
+        }
 
         pose.popPose();
     }

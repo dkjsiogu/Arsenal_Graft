@@ -98,7 +98,7 @@ public final class ArcaneSpellRenderer extends EntityRenderer<ArcaneSpellEntity>
         float sigilScale = release <= 0.0F
                 ? radius * Mth.lerp(VfxEasings.easeOutQuart(charge), 1.32F, 1.0F)
                 : radius * (1.0F + 0.24F * VfxEasings.easeOutQuart(releaseNorm));
-        int sigilAlpha = (int) ((release <= 0.0F ? (110 + 135 * charge) : 245 * fade));
+        int sigilAlpha = (int) ((release <= 0.0F ? (145 + 100 * charge) : 245 * fade));
         WorldVfxRenderer.horizontalDisc(m, sigilVc, 0.0F, 0.08F, 0.0F,
                 sigilScale, age * 0.024F, 255, 224, 152, sigilAlpha);
         // 高悬天顶星盘（随前摇下压蓄力）

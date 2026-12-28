@@ -9,6 +9,7 @@ import net.neoforged.neoforge.event.entity.EntityAttributeModificationEvent;
 /**
  * 把以太相引擎属性注册到玩家实体类型上。
  */
+@SuppressWarnings("removal")
 @EventBusSubscriber(modid = ArsenalGraft.MODID, bus = EventBusSubscriber.Bus.MOD)
 public final class AetherPhaseEnergyAttributes {
 
