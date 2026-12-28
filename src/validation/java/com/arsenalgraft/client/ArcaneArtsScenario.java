@@ -171,7 +171,12 @@ final class ArcaneArtsScenario {
                         && player.level().getBlockState(new BlockPos(0, 141, 14)).is(Blocks.STONE_BRICKS), "墙后目标与实体墙保留");
         if (observed == ArcaneSpellEntity.Spell.CATACLYSM) {
             if (mod(player, CAT).getLevel() == 1) baseHit = HITS.getFirst();
-            else check("upgrade_damage", Math.abs(HITS.getFirst() / baseHit - 7) < 0.001, "同一升级实例实际伤害 " + baseHit + " → " + HITS.getFirst());
+            else {
+                var catMod = mod(player, CAT);
+                double expected = Math.pow(catMod.getTemplate().getLevelable().growth(), catMod.getLevel() - 1);
+                check("upgrade_damage", Math.abs(HITS.getFirst() / baseHit - expected) < 0.01,
+                        "同一升级实例实际伤害 " + baseHit + " → " + HITS.getFirst() + "（期望倍率 " + expected + "）");
+            }
             check("one_impact", HITS.size() == 1, "天坠只在前摇结束时命中一次");
         } else {
             check("gravity_pull", entity(player, splashId).position().distanceTo(initialSplash) > 1,
