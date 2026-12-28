@@ -215,12 +215,17 @@ public final class RiftPanel extends ArsenalPanel {
     private void renderProgress(GuiGraphics g, DimensionConquest dimension) {
         ArsenalScreenStyle.drawCard(g, x, y, LEFT_W, PROGRESS_H, false);
         int stage = dimension == null ? 0 : dimension.stage();
-        g.drawString(font, Component.translatable("gui.arsenalgraft.rift_panel.header", stage),
-                x + 6, y + 6, ArsenalScreenStyle.TEXT, false);
         var player = Minecraft.getInstance().player;
-        if (dimension != null && player != null) {
-            Component share = Component.translatable("gui.arsenalgraft.conquest.rift_share",
-                    dimension.heldUnits(player.getUUID()), dimension.activeUnits());
+        Component share = dimension != null && player != null
+                ? Component.translatable("gui.arsenalgraft.conquest.rift_share",
+                        dimension.heldUnits(player.getUUID()), dimension.activeUnits())
+                : null;
+        int shareW = share == null ? 0 : font.width(share) + 6;
+        String header = font.plainSubstrByWidth(
+                Component.translatable("gui.arsenalgraft.rift_panel.header", stage).getString(),
+                Math.max(32, LEFT_W - 12 - shareW));
+        g.drawString(font, header, x + 6, y + 6, ArsenalScreenStyle.TEXT, false);
+        if (share != null) {
             g.drawString(font, share, x + LEFT_W - 6 - font.width(share), y + 6, ArsenalScreenStyle.TEXT_FAINT, false);
         }
         int pipW = (LEFT_W - 12 - (STAGES - 1) * 3) / STAGES;

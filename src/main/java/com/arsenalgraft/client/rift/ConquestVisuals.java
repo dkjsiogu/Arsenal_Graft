@@ -246,11 +246,14 @@ public final class ConquestVisuals {
             int extractBarColor = anchors > 0 ? 0xff3b56 : permille >= 850 ? 0xffcf80 : 0x65d3bc;
             ArsenalScreenStyle.drawProgressBar(g, x + 6, y + 16, width - 12, 4, permille / 1000f, extractBarColor);
 
-            Component integrityLabel = Component.translatable("gui.arsenalgraft.conquest_hud.integrity_short", integrity);
-            g.drawString(mc.font, integrityLabel, x + 6, y + 23, integrity < 35 ? 0xff6655 : 0xd8e2e6, false);
             Component timeLabel = Component.translatable("gui.arsenalgraft.conquest_hud.time_left",
                     Math.max(0, (battle.getInt("Limit") - battle.getInt("Elapsed")) / 20));
-            g.drawString(mc.font, timeLabel, x + width - 6 - mc.font.width(timeLabel), y + 23, 0xaec4cb, false);
+            int timeW = mc.font.width(timeLabel);
+            String integrityText = mc.font.plainSubstrByWidth(
+                    Component.translatable("gui.arsenalgraft.conquest_hud.integrity_short", integrity).getString(),
+                    Math.max(24, width - 16 - timeW));
+            g.drawString(mc.font, integrityText, x + 6, y + 23, integrity < 35 ? 0xff6655 : 0xd8e2e6, false);
+            g.drawString(mc.font, timeLabel, x + width - 6 - timeW, y + 23, 0xaec4cb, false);
             ArsenalScreenStyle.drawProgressBar(g, x + 6, y + 34, width - 12, 3, integrity / 100f,
                     integrity < 30 ? 0xff6655 : 0x5aa897);
 

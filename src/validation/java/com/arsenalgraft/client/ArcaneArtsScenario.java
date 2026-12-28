@@ -61,6 +61,8 @@ final class ArcaneArtsScenario {
         level.getGameRules().getRule(GameRules.RULE_KEEPINVENTORY).set(true, player.server);
         for (BlockPos pos : BlockPos.betweenClosed(-24, 139, -24, 40, 143, 40))
             level.setBlock(pos, pos.getY() == 139 ? Blocks.SMOOTH_STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(new BlockPos(2, 140, 0),
+                com.arsenalgraft.block.ArsenalBlocks.CLINICAL_SURGICAL_TABLE.get().defaultBlockState(), 3);
         player.teleportTo(level, 0.5, 140, 0.5, 0, 0);
         player.setRespawnPosition(level.dimension(), new BlockPos(0, 140, 0), 0, true, false);
         player.setGameMode(GameType.SURVIVAL);
