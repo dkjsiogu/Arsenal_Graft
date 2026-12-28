@@ -80,6 +80,13 @@ public final class GuidanceAutoShot {
                 guidanceTick = -1;
                 if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc)) return;
                 if (!requested && mc.screen instanceof TitleScreen) {
+                    if (Boolean.getBoolean("arsenalgraft.openingChinese") &&
+                            !"zh_cn".equals(mc.getLanguageManager().getSelected())) {
+                        mc.getLanguageManager().setSelected("zh_cn");
+                        mc.options.languageCode = "zh_cn";
+                        mc.reloadResourcePacks();
+                        return;
+                    }
                     requested = true;
                     AutoShotSupport.configureGuiScale(mc);
                     AutoShotSupport.createFreshWorld(mc, WORLD);

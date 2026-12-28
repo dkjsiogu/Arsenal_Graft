@@ -23,6 +23,7 @@ public final class GuidedObjectives {
     private static final String PREFIX = "objective.arsenalgraft.";
 
     private static int current;
+    private static int priorSeedTick;
     private static boolean chipSeen;
     private static boolean seeded = false;
     private static boolean openingToastPending = false;
@@ -49,10 +50,12 @@ public final class GuidedObjectives {
         boolean legacy = dimension != null && dimension.qualified(player.getUUID()) && !state.won();
         var core = snapshot.getCompound("Core");
         boolean implanted = installedCount(player) > 0;
+        boolean hasSeed = snapshot.contains("SelectedSeed") || !core.isEmpty() || hasItem(player, "rift_mechanical_altar");
+        if (hasSeed) priorSeedTick = player.tickCount;
         if (!chipSeen && !implanted) chipSeen = hasGraft(player)
                 || hasItem(player, "clinical_surgical_table") || SurgicalTableProximityCache.isNearby(player);
         int next = state.objective(chipSeen, implanted,
-                snapshot.contains("SelectedSeed") || !core.isEmpty() || hasItem(player, "rift_mechanical_altar"),
+                hasSeed || priorSeedTick > 0 && player.tickCount >= priorSeedTick && player.tickCount - priorSeedTick < 30,
                 core.getString("Status").equals("READY"), legacy);
         if (!seeded) {
             seeded = true;
@@ -149,6 +152,7 @@ public final class GuidedObjectives {
         modificationsReady = false;
         openingToastPending = false;
         current = 0;
+        priorSeedTick = 0;
         chipSeen = false;
     }
 
@@ -201,7 +205,7 @@ public final class GuidedObjectives {
         if (OpeningPlan.tracked() != null) {
             return new SidebarCard(idx == -1 ? MAX_OBJECTIVES : idx + 1, MAX_OBJECTIVES,
                     Component.translatable("opening.arsenalgraft.pinned"), OpeningPlan.summary(),
-                    List.of(), List.of(Component.literal(currentTitle())));
+                    List.of(), List.of());
         }
         if (idx == -1) {
             return new SidebarCard(0, MAX_OBJECTIVES, Component.translatable(PREFIX + "done.title"),

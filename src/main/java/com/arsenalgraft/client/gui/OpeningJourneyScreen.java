@@ -136,10 +136,17 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         rows = page == Page.GUIDE ? List.of() : OpeningCatalog.list(minecraft.player, page.offer, route);
         var previous = selected;
         var pin = OpeningPlan.tracked();
+        var state = GuidedObjectives.journey();
+        String claimed = page == Page.FIELD ? state.prototype() : page == Page.RETURN ? state.reinvested() : "";
         selected = rows.stream().filter(row -> previous != null
                 ? row.matches(previous.template().id(), previous.upgrade())
+                : !claimed.isEmpty() ? row.template().id().toString().equals(claimed)
                 : pin != null && pin.offer() == page.offer && row.matches(pin.id(), null)).findFirst()
                 .orElse(rows.isEmpty() ? null : rows.getFirst());
+        if (previous != null && !claimed.isEmpty() && previous.upgrade() != null && !rows.contains(previous)) {
+            selected = rows.stream().filter(row -> row.template().id().toString().equals(claimed))
+                    .findFirst().orElse(selected);
+        }
         if (selected != null && previous == null) scroll = Math.min(maxScroll(), rows.indexOf(selected));
         scroll = Math.clamp(scroll, 0, maxScroll());
         updateActions();
@@ -157,7 +164,8 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
     private void review() {
         if (page == Page.GUIDE) {
             int current = GuidedObjectives.currentObjective();
-            if (current == 5 || current == 4) toTab(ArsenalTerminalScreen.Tab.RIFT);
+            if (current == -1) change(Page.RETURN);
+            else if (current == 5 || current == 4) toTab(ArsenalTerminalScreen.Tab.RIFT);
             else change(current == 6 ? Page.RETURN : current == 2 || current == 3 ? Page.FIELD : Page.START);
         } else if (selected != null && action.active) {
             minecraft.setScreen(new ModificationOrderScreen(this, selected.template(), selected.upgrade(), false, page.offer));
@@ -177,7 +185,7 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
             filter.setMessage(tr("workshop"));
             track.visible = true;
             track.setMessage(tr("battle"));
-            action.setMessage(tr("next"));
+            action.setMessage(tr(GuidedObjectives.allComplete() ? "look_back" : "next"));
             action.active = true;
             return;
         }
@@ -222,7 +230,14 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         int yText = y + 15;
         if (cardsY - yText >= 41) {
             drawMemories(g, x, cardsY - 17, contentW(), mx, my, state);
-            wrapped(g, Component.literal(GuidedObjectives.currentBody()), x + 2, yText, contentW() - 4, cardsY - 19, TEXT);
+            int after = wrapped(g, Component.literal(GuidedObjectives.currentBody()), x + 2, yText, contentW() - 4, cardsY - 19, TEXT);
+            if (after + 12 <= cardsY - 19) {
+                Component note = state.graduated() ? tr("choice_detail", ClientModificationCatalog.displayName(
+                        ResourceLocation.parse(state.reinvested())))
+                        : GuidedObjectives.currentObjective() >= 3 ? tr("build_warning")
+                        : tr("guide_meter", state.count(), OpeningJourney.REQUIRED);
+                g.drawString(font, fit(note.getString(), contentW() - 2), x + 2, cardsY - 30, COPPER, false);
+            }
         } else {
             wrapped(g, Component.literal(GuidedObjectives.currentBody()), x + 2, yText, contentW() - 4, cardsY - 1, TEXT);
         }
@@ -244,7 +259,17 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
                 g.fill(sx, sy, sx + 18, sy + 18, BG_CONTENT);
                 var choices = recipe.getIngredients().get(slot).getItems();
                 if (choices.length == 0) continue;
-                ItemStack stack = choices[(minecraft.player.tickCount / 25) % choices.length];
+                int cycle = minecraft.player.tickCount / 25;
+                ItemStack stack = choices[cycle % choices.length];
+                if (choices.length >= 3 && choices[0].is(net.minecraft.tags.ItemTags.WOOL)) {
+                    stack = choices[cycle % 3 == 0 ? 0 : choices.length - cycle % 3];
+                }
+                for (var candidate : choices) {
+                    if (ClientConquestState.countExactWithInventory(candidate.getItem(), minecraft.player) > 0) {
+                        stack = candidate;
+                        break;
+                    }
+                }
                 g.renderItem(stack, sx + 1, sy + 1);
                 if (inside(mx, my, sx, sy, 18, 18)) tooltip = List.of(stack.getHoverName(),
                         Component.translatable(MaterialSources.keyFor(BuiltInRegistries.ITEM.getKey(stack.getItem()))));
@@ -318,8 +343,11 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         wrapped(g, description, x + 7, y + 32, w - 14, itemY - 16, TEXT_DIM);
         String helper = selected.supply() != null
                 ? tr("supply", Component.translatable(selected.supply().translationKey())).getString()
-                : tr(selected.linked() ? "linked" : "source_hint").getString();
+                : OpeningCatalog.tryIt(t).getString();
         g.drawString(font, fit(helper, w - 9), x + 7, itemY - 12, selected.supply() != null ? COPPER : ACCENT, false);
+        if (inside(mx, my, x, itemY - 14, w, 14) && selected.supply() != null) {
+            tooltip = List.of(OpeningCatalog.providers(selected.supply()), OpeningCatalog.tryIt(t));
+        }
         if (inside(mx, my, x, y, w, 28)) tooltip = List.of(Component.literal(label).withStyle(ChatFormatting.GOLD),
                 description, Component.literal(helper).withStyle(ChatFormatting.AQUA));
 

@@ -84,7 +84,8 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
 
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         drawFrame(g);
-        g.drawString(font, Component.translatable("gui.arsenalgraft.order.payment_rule"), contentX(), contentY() + 2,
+        g.drawString(font, ClientTextUtil.trimToWidth(font,
+                Component.translatable("gui.arsenalgraft.order.payment_rule").getString(), contentW()), contentX(), contentY() + 2,
                 ArsenalScreenStyle.TEXT_DIM, false);
         ArsenalScreenStyle.drawInset(g, contentX(), listY(), contentW(), listH());
         Component note = Component.translatable(offer != null ? "opening.arsenalgraft.confirm_note" : craftAsPod

@@ -6,9 +6,11 @@
     "I I"
   ],
   "key": {
-    "W": {
-      "tag": "minecraft:wool"
-    },
+    "W": [
+      { "tag": "minecraft:wool" },
+      { "item": "minecraft:paper" },
+      { "item": "minecraft:leather" }
+    ],
     "G": {
       "item": "arsenalgraft:graft"
     },

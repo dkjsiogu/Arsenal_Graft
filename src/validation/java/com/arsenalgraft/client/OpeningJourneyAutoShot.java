@@ -131,6 +131,13 @@ public final class OpeningJourneyAutoShot {
             if (mc.player == null || mc.level == null) {
                 if (mc.getOverlay() != null || AutoShotSupport.confirmProceedButton(mc)) return;
                 if (!started && mc.screen instanceof TitleScreen) {
+                    if (Boolean.getBoolean("arsenalgraft.openingChinese")
+                            && !"zh_cn".equals(mc.getLanguageManager().getSelected())) {
+                        mc.getLanguageManager().setSelected("zh_cn");
+                        mc.options.languageCode = "zh_cn";
+                        mc.reloadResourcePacks();
+                        return;
+                    }
                     started = true;
                     String world = PREFIX + "-" + ROUTE;
                     mc.options.pauseOnLostFocus = false;
@@ -178,11 +185,15 @@ public final class OpeningJourneyAutoShot {
                 server(mc, OpeningJourneyAutoShot::prepare);
             }
             case 1 -> {
+                if (!player.onGround() || player.position().distanceToSqr(Vec3.atBottomCenterOf(BASE)) > 4
+                        || !player.getInventory().contains(new ItemStack(Items.COPPER_INGOT))) return;
                 send(Action.CRAFT, "graft", 8);
                 advance(12);
             }
             case 2 -> {
-                check("chip_recipe", ClientConquestState.count(id("graft")) == 8, "8 crafted from ingots and coal");
+                long chips = ClientConquestState.count(id("graft"));
+                if (chips == 0 && tick - since < 200) return;
+                check("chip_recipe", chips == 8, "8 crafted from ingots and coal, received " + chips);
                 send(Action.CRAFT, "clinical_surgical_table", 1);
                 send(Action.CRAFT, "rift_mechanical_altar", 1);
                 send(Action.WITHDRAW, "clinical_surgical_table", 1);
@@ -190,17 +201,21 @@ public final class OpeningJourneyAutoShot {
                 advance(16);
             }
             case 3 -> {
+                if (!player.getInventory().contains(new ItemStack(ArsenalBlocks.CLINICAL_SURGICAL_TABLE_ITEM.get()))
+                        || !player.getInventory().contains(new ItemStack(ArsenalBlocks.RIFT_MECHANICAL_ALTAR_ITEM.get()))) return;
                 check("table_recipe", ClientConquestState.count(id("graft")) == 6, "Surgical table and seed paid");
                 place(mc, ArsenalBlocks.CLINICAL_SURGICAL_TABLE_ITEM.get(), BASE.east(2));
                 advance(15);
             }
             case 4 -> {
+                if (!mc.level.getBlockState(BASE.east(2)).is(ArsenalBlocks.CLINICAL_SURGICAL_TABLE.get()) && tick - since < 100) return;
                 check("placed_table", mc.level.getBlockState(BASE.east(2)).is(ArsenalBlocks.CLINICAL_SURGICAL_TABLE.get()),
                         "Table placed via Use Item");
                 PacketDistributor.sendToServer(ModificationActionPacket.install(id(FIRST)));
                 advance(20);
             }
             case 5 -> {
+                if (!body.hasActiveModification(id(FIRST)) && tick - since < 150) return;
                 check("first_implant", body.hasActiveModification(id(FIRST)) && !progress.available(OpeningJourney.Offer.PROTOTYPE),
                         FIRST + " paid and installed");
                 PacketDistributor.sendToServer(ModificationActionPacket.opening(OpeningJourney.Offer.PROTOTYPE, id(PROTOTYPE)));
@@ -238,6 +253,7 @@ public final class OpeningJourneyAutoShot {
                 advance(20);
             }
             case 11 -> {
+                if ((!body.hasActiveModification(id(PROTOTYPE)) || progress.prototype().isEmpty()) && tick - since < 150) return;
                 check("prototype", body.hasActiveModification(id(PROTOTYPE)) && progress.prototype().equals(id(PROTOTYPE).toString())
                         && ClientConquestState.count(id("graft")) == 3, PROTOTYPE + " paid one sample of each and one chip");
                 PacketDistributor.sendToServer(ModificationActionPacket.opening(OpeningJourney.Offer.PROTOTYPE, id("arc_capacitor_bank")));
@@ -249,6 +265,7 @@ public final class OpeningJourneyAutoShot {
                 advance(15);
             }
             case 12 -> {
+                if (ROUTE.equals("flesh") && !body.hasActiveModification(id("high_density_musculature")) && tick - since < 150) return;
                 if (ROUTE.equals("mechanical") && !fillArm(mc)) return;
                 check("independent_build", !body.hasModification(id("arc_capacitor_bank")) && !body.hasModification(id("reinforced_arm"))
                         && (!ROUTE.equals("flesh") || body.hasActiveModification(id("high_density_musculature"))),
@@ -261,11 +278,13 @@ public final class OpeningJourneyAutoShot {
                 });
             }
             case 13 -> {
-                if (!mc.level.getBlockState(SITE.below()).is(Blocks.STONE)) return;
+                if (player.position().distanceToSqr(Vec3.atBottomCenterOf(SITE)) > 2
+                        || !mc.level.getBlockState(SITE.below()).is(Blocks.STONE)) return;
                 place(mc, ArsenalBlocks.RIFT_MECHANICAL_ALTAR_ITEM.get(), SITE.south(2));
                 advance(18);
             }
             case 14 -> {
+                if (!mc.level.getBlockState(SITE.south(2)).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get()) && tick - since < 100) return;
                 check("placed_seed", mc.level.getBlockState(SITE.south(2)).is(ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get()),
                         "Seed placed in survival");
                 var action = switch (ROUTE) {
@@ -278,7 +297,7 @@ public final class OpeningJourneyAutoShot {
             }
             case 15 -> server(mc, p -> {
                 var core = ConquestRuntime.core(p);
-                if (core == null) return "No preview";
+                if (core == null) return "WAIT";
                 coreId = core.id();
                 return null;
             });
@@ -316,7 +335,7 @@ public final class OpeningJourneyAutoShot {
             case 20 -> server(mc, p -> {
                 if (battle == null) {
                     battle = ConquestRuntime.battle(p.getUUID());
-                    if (battle == null) return "No S1 battle";
+                    if (battle == null) return tick - since < 100 ? "WAIT" : "No S1 battle";
                     beforeIron = ConquestSavedData.get(p.server).account(p.getUUID())
                             .count(ResourceLocation.withDefaultNamespace("iron_ingot"));
                 }
@@ -360,6 +379,8 @@ public final class OpeningJourneyAutoShot {
                 advance(20);
             }
             case 25 -> {
+                if ((!progress.graduated() || !body.hasActiveModification(id(REWARD))) && tick - since < 200) return;
+                if (ROUTE.equals("flesh") && !player.mayFly() && tick - since < 200) return;
                 check("return_order", progress.graduated() && progress.reinvested().equals(id(REWARD).toString())
                         && body.hasActiveModification(id(REWARD)) && GuidedObjectives.allComplete(), "Reinvested in " + REWARD);
                 PacketDistributor.sendToServer(ModificationActionPacket.opening(OpeningJourney.Offer.REINVEST, id("arc_capacitor_bank")));
@@ -443,7 +464,8 @@ public final class OpeningJourneyAutoShot {
         bag.add(new ItemStack(Items.COBBLESTONE, 2));
         bag.add(new ItemStack(Items.COPPER_INGOT, 28));
         bag.add(new ItemStack(Items.COAL, 20));
-        bag.add(new ItemStack(Items.WHITE_WOOL, 2));
+        if (ROUTE.equals("magic")) bag.add(new ItemStack(Items.PAPER, 2));
+        else bag.add(new ItemStack(Items.WHITE_WOOL, 2));
         bag.add(new ItemStack(Items.IRON_SWORD));
         switch (ROUTE) {
             case "flesh" -> {

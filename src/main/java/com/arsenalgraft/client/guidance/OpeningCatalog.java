@@ -10,6 +10,7 @@ import com.arsenalgraft.client.ClientModificationCatalog;
 import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.progression.OpeningJourney;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /** 从同步模板、背包、仓库、已装器官和可升级实例构建首章目录。排序不指定流派或模板。 */
 public final class OpeningCatalog {
@@ -25,6 +27,26 @@ public final class OpeningCatalog {
             BodySignal.HYDRAULIC_PRESSURE);
 
     private OpeningCatalog() {}
+
+    public static Component tryIt(TemplateSummary template) {
+        var types = template.componentTypes();
+        String key = types.contains("arcane_art") ? "cast"
+                : types.contains("heterograft") || types.contains("inventory") ? "configure"
+                : types.contains("auto_attack") ? "target"
+                : types.contains("ranged_weapon") ? "power"
+                : "inspect";
+        return Component.translatable("opening.arsenalgraft.try_" + key);
+    }
+
+    public static Component providers(BodySignal signal) {
+        String names = ClientModificationCatalog.all().stream()
+                .filter(t -> t.hasRequiredMods() && t.bodyProfile().outputs().contains(signal))
+                .filter(t -> OpeningJourney.eligible(t.id(), t.bodyProfile().stage()))
+                .sorted(Comparator.comparing(t -> t.id().toString()))
+                .map(TemplateSummary::name).limit(3).collect(Collectors.joining(" / "));
+        return names.isBlank() ? Component.translatable(signal.translationKey())
+                : Component.translatable("opening.arsenalgraft.provider", Component.translatable(signal.translationKey()), names);
+    }
 
     public record Choice(TemplateSummary template, String upgrade, List<OpeningPlan.Material> costs,
                          String blocked, BodySignal supply, boolean linked) {

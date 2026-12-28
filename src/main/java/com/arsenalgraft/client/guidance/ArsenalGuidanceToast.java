@@ -43,6 +43,11 @@ public class ArsenalGuidanceToast implements Toast {
 
     @Override
     public Visibility render(GuiGraphics graphics, ToastComponent toastComponent, long timeSinceLastVisible) {
+        var battle = com.arsenalgraft.client.rift.ClientConquestState.snapshot().getCompound("Battle");
+        if (!battle.isEmpty() && !battle.getBoolean("Done")) return Visibility.HIDE;
+        if (title.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents translated
+                && translated.getKey().startsWith("objective.arsenalgraft.")
+                && !title.getString().equals(GuidedObjectives.currentTitle())) return Visibility.HIDE;
         if (toastComponent.getMinecraft().screen != null
                 && toastComponent.getMinecraft().screen.getClass().getPackageName().startsWith("com.arsenalgraft.client.gui")) {
             return Visibility.HIDE;
