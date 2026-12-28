@@ -265,8 +265,16 @@ public final class GuidanceAutoShot {
                 "引导面板高 " + shown.height() + "，一屏 " + RiftPanelLayout.TERMINAL_H + "；凑料这一步采集指引默认展开 " + shown.hints()
                         + "，正文展开 " + shown.body());
         GuidanceSidebar.toggle(GuidanceSidebar.Section.BODY, shown);
+        var toggled = GuidanceSidebar.layout(mc.font, RiftPanelLayout.TERMINAL_H);
+        AutoShotSupport.check(PREFIX, "sidebar_body_toggled", toggled.body() != shown.body() && toggled.fits(),
+                "切换正文的可见性 " + shown.body() + " → " + toggled.body());
+        if (!toggled.body()) GuidanceSidebar.toggle(GuidanceSidebar.Section.BODY, toggled);
         var body = GuidanceSidebar.layout(mc.font, RiftPanelLayout.TERMINAL_H);
         GuidanceSidebar.toggle(GuidanceSidebar.Section.HINTS, body);
+        var switched = GuidanceSidebar.layout(mc.font, RiftPanelLayout.TERMINAL_H);
+        AutoShotSupport.check(PREFIX, "sidebar_hints_toggled", switched.hints() != body.hints() && switched.fits(),
+                "切换采集指引的可见性 " + body.hints() + " → " + switched.hints());
+        if (!switched.hints()) GuidanceSidebar.toggle(GuidanceSidebar.Section.HINTS, switched);
         var restored = GuidanceSidebar.layout(mc.font, RiftPanelLayout.TERMINAL_H);
         AutoShotSupport.check(PREFIX, "sidebar_sections_toggle", body.body() && body.fits() && restored.equals(shown),
                 "点开正文后正文可见且放得下（采集指引展开 " + body.hints() + "），再点采集指引回到初始排版 " + restored.equals(shown));

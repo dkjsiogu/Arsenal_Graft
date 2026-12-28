@@ -17,7 +17,8 @@ final class ConquestBuildPilot {
         if (mc.screen instanceof ConquestBuildScreen) return;
         mc.setScreen(new ArsenalTerminalScreen(ArsenalTerminalScreen.Tab.RIFT));
         for (var child : mc.screen.children()) {
-            if (child instanceof AbstractWidget button && button.getMessage().getString().equals("确认侵占范围")) {
+            if (child instanceof AbstractWidget button && button.getMessage().getString().equals(
+                    net.minecraft.network.chat.Component.translatable("gui.arsenalgraft.rift_panel.confirm_bounds").getString())) {
                 mc.screen.mouseClicked(button.getX() + 3, button.getY() + 3, 0);
                 break;
             }
