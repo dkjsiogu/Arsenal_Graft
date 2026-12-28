@@ -53,16 +53,14 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
             return;
         }
         var side = visual.route().visualSide();
-        RiftCoreLighting.configureAltarPbrLighting(poseStack, side, time, extraction);
         boolean sculpted = ObjMonumentMesh.hasMonument(side);
+        float liftY = sculpted ? Math.max(0.0F, -ObjMonumentMesh.minY(side)) : 0.0F;
+        poseStack.pushPose();
+        poseStack.translate(0.0F, liftY, 0.0F);
+        localCameraPos = localCameraPos.subtract(0.0D, liftY, 0.0D);
+        RiftCoreLighting.configureAltarPbrLighting(poseStack, side, time, extraction);
         if (sculpted) {
-            float liftY = Math.max(0.0F, -ObjMonumentMesh.minY(side));
-            poseStack.pushPose();
-            if (liftY > 0.001F) {
-                poseStack.translate(0.0F, liftY, 0.0F);
-            }
             ObjMonumentMesh.render(side, poseStack, buffer, packedLight, time, active, danger);
-            poseStack.popPose();
         } else {
             boolean magicModularCore = side == com.arsenalgraft.rift.RiftRitualRoute.VisualSide.MAGIC;
             if (magicModularCore) {
@@ -78,7 +76,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                     false, 0.0F, sculpted);
             case MAGIC -> {
                 RiftMagicVortexRenderer.render(poseStack, buffer, time, extraction,
-                        visual.vesselFill(), visual.phase(), danger, localCameraPos);
+                        visual.vesselFill(), visual.phase(), danger, localCameraPos, false, 0.14F - liftY);
                 if (!sculpted) {
                     RiftMagicCorePrimitiveRenderer.renderCreationStar(poseStack, buffer);
                 }
@@ -88,6 +86,7 @@ public class RiftMechanicalAltarRenderer implements BlockEntityRenderer<RiftMech
                     visual.route().id().equals("heterograft"), packedLight, sculpted, 0.0F);
         }
         RiftVfxRenderTypes.flushPbr(buffer);
+        poseStack.popPose();
 
         long ledgerStock = com.arsenalgraft.client.renderer.LedgerCrystalClusterRenderer.totalLedgerStock(
                 ClientConquestState.snapshot());

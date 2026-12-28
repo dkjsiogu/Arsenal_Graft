@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * BodyContractCoverageTest / OrganContractUniquenessTest,并吸收
  * SurvivalProgressionDataTest 的模板材料门槛断言。装载统一走
  * {@link TemplateTestSupport#loadAllTemplates()},禁止再出现第二个遍历全部模板的
- * {@code @BeforeAll}(见 TestGrowthPolicyTest)。</p>
+ * {@code @BeforeAll}。</p>
  *
  * <p>合并时删除:</p>
  * <ul>
@@ -50,7 +50,7 @@ class TemplateAuditTest {
 
     /**
      * 合并自原 everyTemplateHasDisplayName / everyTemplateHasCostOrRequirement。
-     * 方法数预算已满(TestGrowthPolicyTest.TEST_METHOD_BUDGET),两条同形断言共享一个名额,
+     * 两条同形断言共享同一个数据审计入口,
      * 腾出的名额给组件类型契约闸门 {@link #everyDeclaredComponentTypeIsRegisteredAndDocumented}。
      */
     @Test

@@ -56,6 +56,15 @@ public final class ConquestCoreRenderer {
         }
     }
 
+    static float floorOffset(CoreModelAssembly model) {
+        return (1.12F - model.shiftY()) / model.scale();
+    }
+
+    /** 为 V5 吊摆的最大向下振幅（0.12 × 1.18）留出净空。 */
+    static float magicBaseY(float floorY, float minY) {
+        return floorY - minY + 0.15F;
+    }
+
     private static void renderModel(Minecraft mc, PoseStack pose, Vec3 camera, CompoundTag core,
                                     CoreLayout layout, CompoundTag battle, float time) {
         var assembly = CoreModelAssembly.of(layout);
@@ -66,10 +75,12 @@ public final class ConquestCoreRenderer {
         pose.translate(layout.center().getX(), layout.center().getY(), layout.center().getZ());
         pose.mulPose(Axis.YP.rotationDegrees(-layout.rotation() * 90f));
         var state = visual(mc, layout, battle);
-        float floorOffsetY = (1.12F - assembly.shiftY()) / assembly.scale();
-        RiftCoreLighting.configureCorePbrLighting(pose, layout.route(), assembly, time, state, floorOffsetY);
+        float floorOffsetY = floorOffset(assembly);
         var side = layout.route().visualSide();
         boolean sculpted = ObjMonumentMesh.hasMonument(side);
+        float magicOrigin = sculpted && layout.route() == RiftRitualRoute.MAGIC
+                ? magicBaseY(floorOffsetY, ObjMonumentMesh.minY(side)) : 0.0F;
+        RiftCoreLighting.configureCorePbrLighting(pose, layout.route(), assembly, time, state, floorOffsetY, magicOrigin);
         if (!sculpted) {
             Models models = MODELS.computeIfAbsent(assembly, value -> new Models(
                     RiftCorePartTemplate.fromConquestParts(side, value.original()),
@@ -87,11 +98,14 @@ public final class ConquestCoreRenderer {
         pose.translate(assembly.shiftX(), assembly.shiftY(), assembly.shiftZ());
         pose.scale(assembly.scale(), assembly.scale(), assembly.scale());
 
+        if (layout.route() == RiftRitualRoute.MAGIC) {
+            pose.translate(0.0F, magicOrigin, 0.0F);
+            localCamera = localCamera.subtract(0.0D, magicOrigin, 0.0D);
+        }
         if (sculpted) {
-            float monumentBaseY = (layout.route() == RiftRitualRoute.MAGIC) ? 0.0F : floorOffsetY;
             float animActivity = 0.55F + state.extractionRate() * 0.45F;
             pose.pushPose();
-            pose.translate(0.0F, monumentBaseY, 0.0F);
+            if (layout.route() != RiftRitualRoute.MAGIC) pose.translate(0.0F, floorOffsetY, 0.0F);
             ObjMonumentMesh.render(side, pose, buffers, light, time, animActivity, state.phase().dangerous());
             pose.popPose();
         }
@@ -107,7 +121,7 @@ public final class ConquestCoreRenderer {
                     RiftMagicCorePrimitiveRenderer.render(pose, buffers, localCamera);
                 }
                 RiftMagicVortexRenderer.render(pose, buffers, time, state.extractionRate(), state.vesselFill(),
-                        state.phase(), state.phase().dangerous(), localCamera, true, floorOffsetY);
+                        state.phase(), state.phase().dangerous(), localCamera, true, floorOffsetY - magicOrigin);
                 if (!sculpted) {
                     RiftMagicCorePrimitiveRenderer.renderCreationStar(pose, buffers);
                 }

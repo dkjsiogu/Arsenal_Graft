@@ -51,9 +51,9 @@ public final class CombatSimulatorMain {
         // -PsimLeveled 显式开启设计预演(报告头部会标注)。
         templates = LeveledTemplateFactory.expand(templates);
         if (Boolean.getBoolean("arsenalgraft.sim.levels")) {
-            System.out.println("[模式] 等级化预演:开启(-PsimLeveled),构筑可含 lv2-5 放大器");
+            System.out.println("[模式] 等级化展开:开启(-PsimLeveled),构筑包含 Lv1–5 改造实例");
         } else {
-            System.out.println("[模式] 当前真实:等级化关闭(upgradeModification 未落地),无 lv>1 放大器");
+            System.out.println("[模式] 基础等级(Lv1):仅评估 1 级构筑基线（加 -PsimLeveled 可展开 Lv2–5）");
         }
         SimDataLoader.applySynergies();
         System.out.println("加载模板 " + templates.size() + " 个,协同规则 "

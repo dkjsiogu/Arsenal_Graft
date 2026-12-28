@@ -199,6 +199,26 @@ class RiftCuboidRendererTest {
         assertEquals(24, ringRuneBuffer.consumer.vertices.size());
     }
 
+    @Test
+    void magicPlinthVerticesStayAboveThePlatformAtEveryScale() {
+        for (boolean low : new boolean[]{false, true}) for (int stage = 1; stage <= 6; stage++) {
+            var layout = new com.arsenalgraft.rift.conquest.CoreLayout(net.minecraft.core.BlockPos.ZERO,
+                    com.arsenalgraft.rift.RiftRitualRoute.MAGIC, stage, low, 0);
+            var model = com.arsenalgraft.rift.model.CoreModelAssembly.of(layout);
+            float floor = ConquestCoreRenderer.floorOffset(model);
+            float origin = ConquestCoreRenderer.magicBaseY(floor, -1.98F);
+            var pose = new PoseStack();
+            pose.translate(model.shiftX(), model.shiftY(), model.shiftZ());
+            pose.scale(model.scale(), model.scale(), model.scale());
+            pose.translate(0, origin, 0);
+            var buffer = new CapturingBufferSource();
+            RiftMagicVortexRenderer.render(pose, buffer, 0F, 1F, 1F,
+                    com.arsenalgraft.rift.RiftRitualPhase.RUNNING, false,
+                    new net.minecraft.world.phys.Vec3(0, 1, 10), true, floor - origin);
+            for (var v : buffer.consumer.vertices.subList(0, 4)) assertEquals(1.12F, v.y, 1.0e-4F);
+        }
+    }
+
     private static void assertHasTransparentPixels(String path) throws Exception {
         BufferedImage image = ImageIO.read(Thread.currentThread().getContextClassLoader().getResource(path));
         int transparentPixels = 0;

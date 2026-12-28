@@ -191,7 +191,7 @@ public final class OverhaulAcceptanceAutoShot {
                     pending = AutoShotSupport.runOnServer(mc, OverhaulAcceptanceAutoShot::verifyUnseededHoldback);
                 }
 
-                // ---- Step 5-9: 打开 ConquestStorageScreen 实机点击页签、搜索 redstone、截「[待定标]」、点击「[存入实物母本定标]」 ----
+                // ---- Step 5-9: 打开 ConquestStorageScreen 实机点击页签、搜索 redstone、截「[待定标]」、点击「[母本定标]」 ----
                 case 5 -> {
                     mc.setScreen(new ConquestStorageScreen(null));
                     step++;
@@ -225,7 +225,7 @@ public final class OverhaulAcceptanceAutoShot {
                         throw new IllegalStateException("ConquestStorageScreen 意外关闭");
                     }
                     boolean calibratedClick = clickButtonContaining(storage, "母本定标", "Calibrate");
-                    check("storage_click_calibrate_sample", calibratedClick, "实机点击 [存入实物母本定标] 按钮");
+                    check("storage_click_calibrate_sample", calibratedClick, "实机点击 [母本定标] 按钮");
                     step++;
                     waitUntil = ticks + 20;
                 }
@@ -519,6 +519,30 @@ public final class OverhaulAcceptanceAutoShot {
     private static boolean mountainCaptureStarted, grabbedSeededStorage, grabbedSacrificeUi, mountainSmashLaunched;
     private static UUID smashTargetId;
 
+    private static void verifyEquipmentSample(ServerPlayer player, BlockPos coreBlock, ConquestSavedData data) {
+        var trident = ResourceLocation.withDefaultNamespace("trident");
+        var sample = new ItemStack(Items.TRIDENT);
+        sample.setDamageValue(42);
+        sample.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,
+                net.minecraft.network.chat.Component.literal("Storm"));
+        sample.enchant(player.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
+                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING), 3);
+        var original = sample.copy();
+        player.setItemInHand(InteractionHand.MAIN_HAND, sample);
+        long balance = data.account(player.getUUID()).count(trident);
+        player.setShiftKeyDown(true);
+        try {
+            fireRightClickBlock(player, coreBlock);
+        } finally {
+            player.setShiftKeyDown(false);
+        }
+        check("altar_equipment_sample_retained",
+                data.dimension(player.level().dimension().location()).isSeeded(trident)
+                        && ItemStack.matches(original, player.getMainHandItem())
+                        && data.account(player.getUUID()).count(trident) == balance,
+                "祭坛验证带附魔、名称和损耗的三叉戟后保留原物，不增加余额");
+    }
+
     private static String beginAltarAndMountainCapture(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         ConquestSavedData data = ConquestSavedData.get(player.server);
@@ -529,6 +553,7 @@ public final class OverhaulAcceptanceAutoShot {
 
         if (!mountainCaptureStarted) {
             mountainCaptureStarted = true;
+            verifyEquipmentSample(player, coreBlock, data);
             // ① 潜行 + 手持紫水晶碎片右键巨构方块奉纳母本定标
             ResourceLocation amethyst = ResourceLocation.withDefaultNamespace("amethyst_shard");
             player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.AMETHYST_SHARD, 2));
@@ -730,7 +755,24 @@ public final class OverhaulAcceptanceAutoShot {
 
     private static String verifyWorldSacrificeAmputation(ServerPlayer player) {
         ConquestBattle existing = ConquestRuntime.battle(player.getUUID());
-        if (existing != null) existing.finish(false, "验收切换献祭实验");
+        if (existing == null) return "S6 临界战斗提前结束";
+        var anchors = existing.unitIds().stream().map(player.serverLevel()::getEntity)
+                .filter(Mob.class::isInstance).map(Mob.class::cast)
+                .filter(mob -> mob.getPersistentData().getBoolean(ConquestBattle.ANCHOR_TAG)).toList();
+        anchors.forEach(Mob::kill);
+        check("critical_crystals_leave_defense_window",
+                anchors.size() == 2 && existing.activeAnchorCount() == 0
+                        && !existing.done() && existing.extractionPermille() == 925,
+                "S6 两颗晶核合计推进到 92.5%，保留主宰反击与继续驻守的时间");
+        var sovereign = existing.unitIds().stream().map(player.serverLevel()::getEntity)
+                .filter(Mob.class::isInstance).map(Mob.class::cast)
+                .filter(mob -> mob.getPersistentData().getBoolean(ConquestBattle.APEX_TAG)).findFirst().orElseThrow();
+        sovereign.discard();
+        existing.tick();
+        check("discarded_sovereign_does_not_award_victory",
+                !existing.done() && !existing.unitIds().contains(sovereign.getUUID()),
+                "直接移除主宰后下一刻可正常清理，不发放斩首奖励");
+        existing.finish(false, "验收切换献祭实验");
 
         ConquestSavedData data = ConquestSavedData.get(player.server);
         ResourceLocation ow = player.level().dimension().location();

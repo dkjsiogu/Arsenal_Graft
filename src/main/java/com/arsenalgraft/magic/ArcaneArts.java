@@ -21,7 +21,10 @@ public final class ArcaneArts {
     public record Entry(InstalledModification modification, ArcaneArtComponent art) {
         public int level() { return modification.getLevel(); }
         public float damage() {
-            return (float) (art.damage() * Math.pow(modification.getTemplate().getLevelable().growth(), level() - 1));
+            var template = modification.getTemplate();
+            double growth = template != null && template.getLevelable() != null
+                    ? template.getLevelable().growth() : 1.0D;
+            return (float) (art.damage() * Math.pow(growth, level() - 1));
         }
         public String key() { return "art:" + modification.getSlotId(); }
         public Component name() {

@@ -37,17 +37,18 @@ final class RiftCoreLighting {
             case MAGIC -> {
                 float pulse = magicPulse(time);
                 submitLights(matrix, MaterialProfile.MAGIC,
-                        RiftMagicCorePrimitiveRenderer.STAR_Y, 7.8F, 0.66F * pulse, 0.88F * pulse, 1.95F * pulse,
+                        RiftMagicCorePrimitiveRenderer.starY(), 7.8F, 0.66F * pulse, 0.88F * pulse, 1.95F * pulse,
                         7.35F, 8.8F, 1.05F * pulse, 0.58F * pulse, 1.85F * pulse);
             }
         }
     }
 
     static void configureCorePbrLighting(PoseStack pose, RiftRitualRoute route, CoreModelAssembly assembly,
-                                         float time, RiftRitualVisualState state, float floorOffsetY) {
+                                         float time, RiftRitualVisualState state, float floorOffsetY, float magicOrigin) {
         pose.pushPose();
         pose.translate(assembly.shiftX(), assembly.shiftY(), assembly.shiftZ());
         pose.scale(assembly.scale(), assembly.scale(), assembly.scale());
+        pose.translate(0.0F, magicOrigin, 0.0F);
         Matrix4f matrix = pose.last().pose();
         float scale = assembly.scale();
         switch (route) {
@@ -69,7 +70,7 @@ final class RiftCoreLighting {
             case MAGIC -> {
                 float pulse = magicPulse(time);
                 submitLights(matrix, MaterialProfile.MAGIC,
-                        RiftMagicCorePrimitiveRenderer.STAR_Y, 8.2F * scale, 0.68F * pulse, 0.92F * pulse, 2.05F * pulse,
+                        RiftMagicCorePrimitiveRenderer.starY(), 8.2F * scale, 0.68F * pulse, 0.92F * pulse, 2.05F * pulse,
                         7.35F, 9.2F * scale, 1.12F * pulse, 0.62F * pulse, 1.92F * pulse);
             }
         }

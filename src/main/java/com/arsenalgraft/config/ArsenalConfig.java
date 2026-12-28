@@ -111,9 +111,9 @@ public final class ArsenalConfig {
 
         Common(ModConfigSpec.Builder builder) {
             builder.push("balance");
-            amplifierClassCap = builder.comment("Upper convergence cap per amplifier category in AmplifierSolver.")
+            amplifierClassCap = builder.comment("Upper convergence cap per category in AmplifierSolver (currently used by governor amplification; global combat damage multiplier pass is retired).")
                     .defineInRange("amplifierClassCap", 128.0D, 2.0D, 512.0D);
-            amplifierEventCap = builder.comment("Maximum combined damage/event amplification multiplier.")
+            amplifierEventCap = builder.comment("Legacy config kept for compatibility with existing server configs; global event amplification pass is retired since 3.0.129.")
                     .defineInRange("amplifierEventCap", 250_000.0D, 16.0D, 1_000_000.0D);
             conquestWaveMultiplier = builder.comment("Multiplier applied to megastructure defense wave monster health.")
                     .defineInRange("conquestWaveMultiplier", 1.0D, 0.25D, 5.0D);

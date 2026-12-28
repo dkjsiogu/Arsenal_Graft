@@ -20,6 +20,23 @@ import java.util.Set;
 public final class ConquestInventory {
     private ConquestInventory() {}
 
+    /** 先收普通材料，指定物品且无普通材料时才检查背包、副手与盔甲栏里的装备样本。 */
+    public static boolean depositOrCalibrate(ServerPlayer player, ResourceLocation selected) {
+        if (deposit(player, selected) > 0) return true;
+        if (selected == null || !selected.getNamespace().equals("minecraft")) return false;
+        var data = ConquestSavedData.get(player.server);
+        var inv = player.getInventory();
+        for (var list : List.of(inv.items, inv.offhand, inv.armor)) {
+            for (ItemStack stack : list) {
+                if (!selected.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())) || !stack.isDamageableItem()) continue;
+                if (!calibrateEquipment(data, player.level().dimension().location(), stack)) return false;
+                tellEquipmentCalibrated(player, stack);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static int deposit(ServerPlayer player, ResourceLocation selected) {
         var data = ConquestSavedData.get(player.server);
         data.settleAll();
@@ -34,35 +51,16 @@ public final class ConquestInventory {
             count += stack.getCount();
             depositedIds.add(id);
         }
-        int damagedSampleSlot = -1;
-        if (count == 0 && selected != null && selected.getNamespace().equals("minecraft")
-                && !data.dimension(player.level().dimension().location()).isSeeded(selected)) {
-            for (int i = 0; i < player.getInventory().items.size(); i++) {
-                ItemStack stack = player.getInventory().items.get(i);
-                if (!stack.isEmpty() && stack.isDamageableItem()
-                        && selected.equals(BuiltInRegistries.ITEM.getKey(stack.getItem()))) {
-                    damagedSampleSlot = i;
-                    account.credit(selected, 1);
-                    count = 1;
-                    depositedIds.add(selected);
-                    break;
-                }
-            }
-        }
-        if (count <= 0) return 0;
-        data.replaceAccount(player.getUUID(), account);
-        if (damagedSampleSlot >= 0) {
-            player.getInventory().items.get(damagedSampleSlot).shrink(1);
-        } else {
-            for (int i = 0; i < player.getInventory().items.size(); i++) {
-                ItemStack stack = player.getInventory().items.get(i);
-                if (MaterialPayment.fungible(stack)
-                        && (selected == null || selected.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())))) {
-                    player.getInventory().items.set(i, ItemStack.EMPTY);
-                }
-            }
-        }
+        if (count == 0) return 0;
         ResourceLocation activeDim = player.level().dimension().location();
+        data.replaceAccount(player.getUUID(), account);
+        for (int i = 0; i < player.getInventory().items.size(); i++) {
+            ItemStack stack = player.getInventory().items.get(i);
+            if (MaterialPayment.fungible(stack)
+                    && (selected == null || selected.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())))) {
+                player.getInventory().items.set(i, ItemStack.EMPTY);
+            }
+        }
         List<Component> newlyCalibrated = new ArrayList<>();
         for (ResourceLocation id : depositedIds) {
             if (data.seedSampleAcrossDimensions(activeDim, id)) {
@@ -82,6 +80,19 @@ public final class ConquestInventory {
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();
         return count;
+    }
+
+    /** 带独立数据的装备只供查验。账本仅存数量，无法还原附魔、名称或损耗。 */
+    static boolean calibrateEquipment(ConquestSavedData data, ResourceLocation dimension, ItemStack stack) {
+        if (stack.isEmpty() || !stack.isDamageableItem() || MaterialPayment.fungible(stack)) return false;
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return id.getNamespace().equals("minecraft") && data.seedSampleAcrossDimensions(dimension, id);
+    }
+
+    static void tellEquipmentCalibrated(ServerPlayer player, ItemStack stack) {
+        ConquestRuntime.tell(player, Component.translatable(
+                "message.arsenalgraft.conquest.equipment_calibrated", stack.getHoverName().copy())
+                .withStyle(ChatFormatting.GREEN));
     }
 
     public static int withdraw(ServerPlayer player, ResourceLocation id, long requested) {

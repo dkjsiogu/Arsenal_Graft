@@ -1,10 +1,12 @@
 package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.api.MaterialSubstitutes;
+import com.arsenalgraft.rift.conquest.ConquestCatalog;
 import com.arsenalgraft.rift.conquest.DimensionConquest;
 import com.arsenalgraft.rift.conquest.MaterialPayment;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -13,7 +15,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
@@ -23,7 +27,8 @@ public final class ClientConquestState {
     private static List<DimensionConquest> dimensions = List.of();
     @Nullable private static DimensionConquest currentDimension;
     private static long receivedAt;
-    private static java.util.List<com.arsenalgraft.rift.conquest.ConquestCatalog.Source> sources = java.util.List.of();
+    private static List<ConquestCatalog.Source> sources = List.of();
+    private static Set<ResourceLocation> producing = Set.of();
 
     private ClientConquestState() {}
 
@@ -34,8 +39,9 @@ public final class ClientConquestState {
         String current = snapshot.getString("Dimension");
         currentDimension = dimensions.stream().filter(row -> row.dimension().toString().equals(current))
                 .findFirst().orElse(null);
-        if (state.contains("Sources")) sources = state.getList("Sources", net.minecraft.nbt.Tag.TAG_COMPOUND).stream()
-                .map(tag -> com.arsenalgraft.rift.conquest.ConquestCatalog.Source.load((CompoundTag) tag)).toList();
+        if (state.contains("Sources")) sources = state.getList("Sources", Tag.TAG_COMPOUND).stream()
+                .map(tag -> ConquestCatalog.Source.load((CompoundTag) tag)).toList();
+        producing = producingResources(currentDimension, sources, state.getList("LivingModes", Tag.TAG_STRING));
         var level = net.minecraft.client.Minecraft.getInstance().level;
         receivedAt = level == null ? 0 : level.getGameTime();
         com.arsenalgraft.rift.conquest.WorldLossRuntime.acceptClient(state);
@@ -46,7 +52,26 @@ public final class ClientConquestState {
     public static List<DimensionConquest> dimensions() { return dimensions; }
     @Nullable public static DimensionConquest currentDimension() { return currentDimension; }
     public static CompoundTag snapshot() { return snapshot; }
-    public static java.util.List<com.arsenalgraft.rift.conquest.ConquestCatalog.Source> sources() { return sources; }
+    public static List<ConquestCatalog.Source> sources() { return sources; }
+    public static Set<ResourceLocation> producing() { return producing; }
+
+    /** 每次同步只计算一次，按资源合并仍有产出的来源，供仓库与镇守页共用。 */
+    static Set<ResourceLocation> producingResources(@Nullable DimensionConquest dimension,
+                                                    List<ConquestCatalog.Source> sources,
+                                                    ListTag modes) {
+        if (dimension == null || dimension.stage() == 0 || dimension.activeUnits() == 0) return Set.of();
+        Set<String> live = new HashSet<>();
+        for (Tag mode : modes) live.add(mode.getAsString());
+        String prefix = dimension.dimension() + "|";
+        Set<ResourceLocation> result = new HashSet<>();
+        for (var source : sources) {
+            if (!dimension.canProduce(source)) continue;
+            if (!source.species().isEmpty() && source.living() != live.contains(prefix + source.species())) continue;
+            result.add(source.resource());
+        }
+        return Set.copyOf(result);
+    }
+
     public static long clock() {
         var level = net.minecraft.client.Minecraft.getInstance().level;
         return snapshot.getLong("Clock") + (level == null ? 0 : Math.max(0, level.getGameTime() - receivedAt));
@@ -56,7 +81,8 @@ public final class ClientConquestState {
         dimensions = List.of();
         currentDimension = null;
         receivedAt = 0;
-        sources = java.util.List.of();
+        sources = List.of();
+        producing = Set.of();
         com.arsenalgraft.rift.conquest.WorldLossRuntime.clearClient();
         com.arsenalgraft.rift.model.CoreModelCollision.clearClient();
         ConquestCoreRenderer.clear();

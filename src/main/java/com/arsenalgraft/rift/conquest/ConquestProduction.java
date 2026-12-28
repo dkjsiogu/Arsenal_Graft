@@ -46,6 +46,7 @@ final class ConquestProduction {
             if (dimension.heldUnits(owner) > 0) working.put(owner, data.account(owner).copy());
         }
         if (working.isEmpty()) return Map.of();
+        dimension.registerReserves();
 
         Map<String, Credit> credits = new LinkedHashMap<>();
         for (Map.Entry<UUID, ResourceAccount> entry : working.entrySet()) {
@@ -53,6 +54,7 @@ final class ConquestProduction {
             ResourceAccount account = entry.getValue();
             int held = dimension.heldUnits(owner);
             for (ConquestCatalog.Source source : dimension.sources()) {
+                if (dimension.exhausted(source)) continue;
                 if (!source.species().isEmpty()
                         && source.living() != data.livingMode(owner, dimension.dimension(), source.species())) continue;
                 long rate = source.rateEighths(stage, dimension.losses(), dimension.seededSamples());

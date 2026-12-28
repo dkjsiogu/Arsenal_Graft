@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 真值表(时间窗口/环境折叠/静止阈值/锁存状态机)是器官存在意义的锁,一字未删。</p>
  *
  * <p>{@code EchoThroatTest} 留在 {@code body.event.organ}(EchoThroatBehavior 是包私有,
- * 跨包无法访问);新行为原语测试默认加在这里(见 TestGrowthPolicyTest)。</p>
+ * 跨包无法访问);新行为原语测试默认加在这里。</p>
  */
 class BodyPrimitiveScenarioTest {
 

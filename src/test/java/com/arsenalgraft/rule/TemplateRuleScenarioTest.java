@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 兑现设计意图"。它们各自复制了装载模板、解析规则、bootstrap 注册表的样板,
  * 每个类还自带一份 60-130 行的私有 RuleContext。合并后:
  * 装载走 {@link TemplateTestSupport},上下文用共享的 {@link FakeRuleContext},
- * 新模板规则测试**默认加在这里**,而不是再开一个专属类(见 TestGrowthPolicyTest)。</p>
+ * 新模板规则测试**默认加在这里**,而不是再开一个专属类。</p>
  *
  * <p>方法前缀 = 模板名,断言逐条继承自原专属类,只把"字符串 contains"式脆断言
  * 升级为对解析结果的结构断言。</p>

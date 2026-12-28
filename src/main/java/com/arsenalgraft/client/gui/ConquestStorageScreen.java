@@ -74,6 +74,10 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         search.setBordered(false);
         search.setHint(Component.translatable("gui.arsenalgraft.storage.search_hint"));
         search.setValue(typed);
+        search.setResponder(value -> {
+            scroll = 0;
+            variant = 0;
+        });
         int actionX = detailX() + 6;
         int actionW = detailW() - 12;
         int bottom = top + panelH - FOOTER_H;
@@ -112,7 +116,8 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         rows = availableRows();
         int visible = visibleRows();
         scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() - visible)));
-        if (selected == null && !rows.isEmpty()) selected = rows.getFirst();
+        if (rows.isEmpty()) selected = null;
+        else if (selected == null || !rows.contains(selected)) selected = rows.getFirst();
         ArsenalScreenStyle.drawCard(g, left + INSET, top + BODY_Y, listW, 18, false);
         if (search.isFocused()) {
             ArsenalScreenStyle.border1px(g, left + INSET, top + BODY_Y, listW, 18, ArsenalScreenStyle.ACCENT);
@@ -174,19 +179,20 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
     private static int rowIndicatorColor(ResourceLocation display, ConquestCatalog.Source src,
                                          DimensionConquest dim, int dimStage) {
         if (src != null) {
-            boolean seeded = !src.requiresSample() || (dim != null && dim.isSeeded(src.resource()));
-            if (dimStage >= src.stage() && seeded) return ArsenalScreenStyle.OK;
-            if (src.requiresSample() && !seeded) return ArsenalScreenStyle.COPPER;
-            return seeded ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.ACCENT_DIM;
+            return sourceBadgeColor(src, dim, dimStage);
         }
         return ClientConquestState.count(display) > 0 ? ArsenalScreenStyle.OK : ArsenalScreenStyle.ACCENT_DIM;
     }
 
     private static Component sourceBadge(ConquestCatalog.Source src, DimensionConquest dim, int dimStage) {
+        if (ClientConquestState.producing().contains(src.resource())) {
+            return Component.translatable("gui.arsenalgraft.storage.badge_sweeping");
+        }
+        if (dim != null && dim.exhausted(src)) return Component.translatable("gui.arsenalgraft.storage.exhausted");
         boolean seeded = !src.requiresSample() || (dim != null && dim.isSeeded(src.resource()));
         if (dimStage >= src.stage()) {
             return Component.translatable(seeded
-                    ? "gui.arsenalgraft.storage.badge_sweeping"
+                    ? "gui.arsenalgraft.storage.suspended"
                     : "gui.arsenalgraft.storage.badge_unseeded");
         }
         if (src.requiresSample()) {
@@ -198,9 +204,11 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
     }
 
     private static int sourceBadgeColor(ConquestCatalog.Source src, DimensionConquest dim, int dimStage) {
+        if (ClientConquestState.producing().contains(src.resource())) return ArsenalScreenStyle.OK;
+        if (dim != null && dim.exhausted(src)) return ArsenalScreenStyle.DANGER;
         boolean seeded = !src.requiresSample() || (dim != null && dim.isSeeded(src.resource()));
         if (dimStage >= src.stage()) {
-            return seeded ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER;
+            return seeded ? ArsenalScreenStyle.TEXT_FAINT : ArsenalScreenStyle.COPPER;
         }
         if (src.requiresSample()) {
             return seeded ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.COPPER;
@@ -252,7 +260,12 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
             DimensionConquest dim = ClientConquestState.currentDimension();
             int dimStage = dim == null ? 0 : dim.stage();
             if (cy <= bottom - 10) {
-                if (!source.requiresSample()) {
+                if (dim != null && !ClientConquestState.producing().contains(selected)
+                        && (dim.exhausted(source) || (dimStage >= source.stage()
+                        && (!source.requiresSample() || dim.isSeeded(selected))))) {
+                    cy = wrapped(g, sourceBadge(source, dim, dimStage),
+                            x + 6, cy + 2, w - 12, ArsenalScreenStyle.DANGER);
+                } else if (!source.requiresSample()) {
                     cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.seed_auto", source.stage()),
                             x + 6, cy + 2, w - 12, dimStage >= source.stage() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.TEXT_FAINT);
                 } else if (dim != null && dim.isSeeded(selected)) {

@@ -57,6 +57,7 @@ public final class ConquestBattle {
     public static final int CRITICAL_PHASE_SUBUNITS = 85_000;
 
     private static final TicketType<UUID> FRONT_TICKET = TicketType.create("arsenalgraft_conquest_front", UUID::compareTo, 40);
+    private static final int CRYSTAL_BONUS = 7_500;
     private static final int RECALL_DROP = 8;
     private static final int FLYER_CEILING = 3;
     private static final double FLYER_LEASH = 8.0D;
@@ -132,7 +133,7 @@ public final class ConquestBattle {
         this.prelude = 0;
         this.triggered30 = true;
         this.triggered60 = true;
-        addExtractionSubunits(CRITICAL_PHASE_SUBUNITS);
+        advanceExtraction(CRITICAL_PHASE_SUBUNITS);
     }
     public int extractionRatePct() { return extractionRatePct; }
     public int activeAnchorCount() { return anchors.size(); }
@@ -265,10 +266,12 @@ public final class ConquestBattle {
         if (done) return;
         elapsed++;
         pruneDeadUnits();
+        if (done) return;
         for (UUID id : party) {
             ServerPlayer player = level.getServer().getPlayerList().getPlayer(id);
             boolean inside = player != null && player.isAlive() && player.serverLevel() == level
                     && core.layout().challengeBounds().contains(player.position());
+            if (!inside && player != null) ConquestEncounterMechanics.clearPlayer(player);
             int away = inside ? 0 : absent.getOrDefault(id, 0) + 1;
             absent.put(id, away);
             if (away >= ConquestCombat.LEAVE_TICKS) withdrawn.add(id);
@@ -379,12 +382,33 @@ public final class ConquestBattle {
                 ? (int) Math.round(step / Math.max(1.0D, nominalStep) * 100.0D)
                 : 0;
 
-        if (step > 0) {
-            addExtractionSubunits(step);
-        }
+        if (step > 0) advanceExtraction(step);
     }
 
-    private void addExtractionSubunits(int delta) {
+    /** 主宰在场时，破晶、清怪与投炉共用半段临界进度，最后一段须坚守或斩首。 */
+    static int bonusProgress(int current, int delta, boolean sovereignAlive) {
+        int limit = sovereignAlive ? CRITICAL_PHASE_SUBUNITS + CRYSTAL_BONUS : MAX_EXTRACTION_SUBUNITS;
+        return Math.clamp(delta, 0, Math.max(0, limit - current));
+    }
+
+    /** 破晶进账为 0 时改用无百分比文案，避免动作栏出现 +0.0%。 */
+    static net.minecraft.network.chat.MutableComponent anchorBrokenMessage(int remainingAnchors, int gainSubunits) {
+        if (gainSubunits <= 0) {
+            return remainingAnchors == 0
+                    ? Component.translatable("message.arsenalgraft.conquest.anchor_all_cleared_no_gain")
+                    : Component.translatable("message.arsenalgraft.conquest.anchor_one_broken_no_gain", remainingAnchors);
+        }
+        String percent = String.format(java.util.Locale.ROOT, "%.1f", gainSubunits / 1000.0);
+        return remainingAnchors == 0
+                ? Component.translatable("message.arsenalgraft.conquest.anchor_all_cleared", percent)
+                : Component.translatable("message.arsenalgraft.conquest.anchor_one_broken", percent, remainingAnchors);
+    }
+
+    private void addExtractionBonus(int delta) {
+        advanceExtraction(bonusProgress(extractionSubunits, delta, apexId != null));
+    }
+
+    private void advanceExtraction(int delta) {
         if (done || delta <= 0) return;
         int next = extractionSubunits + delta;
 
@@ -752,7 +776,7 @@ public final class ConquestBattle {
         }
     }
 
-    /** 战斗中向巨构投喂压缩山体：注入地质压载直接推进 +10% 同化并修复 +15 核心完整度（每场限 2 次）。 */
+    /** 投炉每场至多两次，每次最多推进 10% 同化并修复 15 点完整度。 */
     public boolean injectMountainBallast(int blocks) {
         if (done || mountainInjections >= 2) return false;
         mountainInjections++;
@@ -765,7 +789,7 @@ public final class ConquestBattle {
             Vec3 dir = away.horizontalDistanceSqr() > 1e-4 ? new Vec3(away.x, 0, away.z).normalize() : new Vec3(1, 0, 0);
             mob.push(dir.x * 0.9D, 0.35D, dir.z * 0.9D);
         }
-        addExtractionSubunits(10_000);
+        addExtractionBonus(10_000);
         return true;
     }
 
@@ -1099,14 +1123,27 @@ public final class ConquestBattle {
         return true;
     }
 
+    /** 结算可能进入下一阶段并修改单位表。先摘除所有失效项，再处理真实死亡。 */
     private void pruneDeadUnits() {
+        List<Mob> deaths = null;
         var iterator = units.entrySet().iterator();
         while (iterator.hasNext()) {
             var entry = iterator.next();
             Mob unit = entry.getValue();
             if (unit.isAlive() && !unit.isRemoved()) continue;
             iterator.remove();
-            onUnitEliminated(entry.getKey(), unit);
+            if (unit.isDeadOrDying() || unit.getRemovalReason() == Entity.RemovalReason.KILLED) {
+                if (deaths == null) deaths = new ArrayList<>();
+                deaths.add(unit);
+            } else {
+                anchors.remove(entry.getKey());
+                if (entry.getKey().equals(apexId)) apexId = null;
+            }
+        }
+        if (deaths == null) return;
+        for (Mob unit : deaths) {
+            if (done) return;
+            onUnitEliminated(unit.getUUID(), unit);
         }
     }
 
@@ -1138,27 +1175,26 @@ public final class ConquestBattle {
                             SoundSource.HOSTILE, 1.2F, 0.8F);
                 }
             }
-            for (ServerPlayer player : participants()) {
-                player.displayClientMessage(Component.translatable(
-                        anchors.isEmpty()
-                                ? "message.arsenalgraft.conquest.anchor_all_cleared"
-                                : "message.arsenalgraft.conquest.anchor_one_broken",
-                        anchors.size()).withStyle(ChatFormatting.AQUA), true);
-            }
-            addExtractionSubunits(7_500);
+            boolean critical = triggered85 && apexId != null;
+            int gain = critical && !anchors.isEmpty() ? 0
+                    : bonusProgress(extractionSubunits, CRYSTAL_BONUS, apexId != null);
+            var message = anchorBrokenMessage(anchors.size(), gain);
+            message.withStyle(ChatFormatting.AQUA);
+            for (ServerPlayer player : participants()) player.displayClientMessage(message, true);
+            advanceExtraction(gain);
             return;
         }
         if (unitId.equals(apexId)) {
             apexId = null;
             Vec3 pos = removed.position();
             level.sendParticles(ParticleTypes.SONIC_BOOM, pos.x, pos.y + 1.2, pos.z, 3, 0.4, 0.4, 0.4, 0.0);
-            addExtractionSubunits(20_000);
+            addExtractionBonus(20_000);
             return;
         }
         boolean eliteOrAffix = removed.getPersistentData().getBoolean("ConquestElite")
                 || ConquestEncounterMechanics.readAffix(removed) != ConquestEncounterMechanics.Affix.NONE;
         if (anchors.isEmpty()) {
-            addExtractionSubunits(eliteOrAffix ? 1_600 : 600);
+            addExtractionBonus(eliteOrAffix ? 1_600 : 600);
         }
     }
 
@@ -1182,7 +1218,12 @@ public final class ConquestBattle {
         result = message;
         hazardPos = null;
         hazardCountdown = 0;
-        ConquestEncounterMechanics.clearBattleEffects(participants());
+        List<ServerPlayer> partyPlayers = new ArrayList<>();
+        for (UUID member : party) {
+            ServerPlayer online = level.getServer().getPlayerList().getPlayer(member);
+            if (online != null) partyPlayers.add(online);
+        }
+        ConquestEncounterMechanics.clearBattleEffects(partyPlayers);
         List.copyOf(units.values()).forEach(Entity::discard);
         units.clear();
         anchors.clear();

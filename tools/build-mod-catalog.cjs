@@ -31,7 +31,11 @@ function effectSummary(then) {
     else if (e.store_impulse) parts.push('在飞事件幅度存入蓄能');
     else if (e.attribute) parts.push('属性 ' + e.attribute.id + ' +' + exprText(e.attribute.amount) + (e.attribute.durationTicks ? `(${e.attribute.durationTicks}t)` : '(本tick)'));
     else if (e.heal) parts.push('治疗 ' + exprText(e.heal));
+    else if (e.grant_absorption) parts.push('赋予吸收护盾 ' + exprText(e.grant_absorption));
+    else if (e.spend_health) parts.push('消耗生命 ' + exprText(e.spend_health));
     else if (e.consume_mana) parts.push('消耗魔力 ' + exprText(e.consume_mana));
+    else if (e.restore_mana) parts.push('回复魔力 ' + exprText(e.restore_mana));
+    else if (e.mana_shield) parts.push(`魔力护盾(每点${e.mana_shield.resource === 'arcane_energy' ? '奥能' : '魔力'}吸收${exprText(e.mana_shield.absorb_per_mana)}，上限${Math.round(Number(e.mana_shield.max_absorb_ratio) * 100 || 0)}%)`);
     else if (e.scale_damage) parts.push('伤害 ×' + exprText(e.scale_damage));
     else if (e.set_damage) parts.push('覆写伤害 ' + exprText(e.set_damage));
     else if (e.armor_pierce !== undefined) parts.push('护甲穿透 ' + (e.armor_pierce * 100) + '%(绕甲重投)');
@@ -39,7 +43,16 @@ function effectSummary(then) {
     else if (e.damage) parts.push('追加 ' + e.damage.type.split(':')[1] + ' 伤害 ' + exprText(e.damage.amount) + (e.damage.target === 'victim' ? '(命中目标)' : '(反击)'));
     else if (e.apply_effect) parts.push(`附加状态 ${e.apply_effect.effect.split(':')[1]}×${exprText(e.apply_effect.amplifier)}+1/${e.apply_effect.durationTicks}t(${e.apply_effect.target === 'attacker' ? '反击目标' : '命中目标'})`);
     else if (e.burst_signal) parts.push(`释放信号[${e.burst_signal.signal}]×${exprText(e.burst_signal.ratio)} 为 ${e.burst_signal.type.split(':')[1]} 伤害并清空`);
-    else if (e.damage_area) parts.push(`以${e.damage_area.center === 'attacker' ? '攻击者' : '目标'}为心,半径${e.damage_area.radius}内最多${e.damage_area.max_targets || 6}目标 ${e.damage_area.type.split(':')[1]} 伤害${exprText(e.damage_area.amount)}`);
+    else if (e.damage_area) parts.push(`以${e.damage_area.center === 'attacker' ? '攻击者' : '目标'}为心,半径${exprText(e.damage_area.radius)}内最多${e.damage_area.max_targets || 6}目标 ${e.damage_area.type.split(':')[1]} 伤害${exprText(e.damage_area.amount)}`);
+    else if (e.blade_wave) parts.push(`破空气刃：伤害${exprText(e.blade_wave.amount)}、射程${exprText(e.blade_wave.range ?? 6)}格、宽${exprText(e.blade_wave.width ?? 1.6)}格`);
+    else if (e.ground_slam) parts.push(`碎地震击：半径${exprText(e.ground_slam.radius ?? 5)}格伤害${exprText(e.ground_slam.amount)}(撞墙追加${exprText(e.ground_slam.wallBonus ?? 25)})`);
+    else if (e.steam_blast) parts.push(`蒸汽爆破：半径${exprText(e.steam_blast.radius ?? 3.5)}格伤害${exprText(e.steam_blast.amount)}并吹散弹幕`);
+    else if (e.chain_arc) parts.push(`链式电弧：伤害${exprText(e.chain_arc.amount)}、弹跳${exprText(e.chain_arc.jumps ?? 4)}次(距${exprText(e.chain_arc.range ?? 6)}格)`);
+    else if (e.pulse_ring) parts.push(`${e.pulse_ring.style === 'thermal' ? '灼热气浪环' : '奥能脉冲环'}：半径${exprText(e.pulse_ring.radius ?? 5)}格${e.pulse_ring.amount ? '伤害' + exprText(e.pulse_ring.amount) : '震退'}${e.pulse_ring.levitateTicks ? '+浮空' : ''}`);
+    else if (e.deflect_field) parts.push(`偏转力场：半径${exprText(e.deflect_field.radius ?? 4)}格反弹弹幕并震退近战`);
+    else if (e.bleed_stack) parts.push(`动脉撕裂：每层${exprText(e.bleed_stack.perStack ?? 6)}伤，满${e.bleed_stack.maxStacks ?? 5}层引爆${exprText(e.bleed_stack.burstAmount ?? 28)}范围伤`);
+    else if (e.guillotine_execute) parts.push(`断头台处决：斩杀线${exprText(e.guillotine_execute.executeThreshold ?? 80)}血(首领封顶${exprText(e.guillotine_execute.bossCap ?? 120)})`);
+    else if (e.siphon_buff) parts.push(`窃取目标增益状态(${exprText(e.siphon_buff)}t)`);
     else parts.push(JSON.stringify(e).slice(0, 60));
   }
   return parts.join('；');
@@ -103,6 +116,9 @@ function compSummary(t) {
     else if (c.type === 'hex_core') parts.push(`咒核${c.preset ? ':' + c.preset : ''}(并发${c.maxConcurrentCasts || 1})`);
     else if (c.type === 'auto_attack') parts.push(`战斗芯片(${c.targetMode || 'AOE'})`);
     else if (c.type === 'spell_targeting') parts.push(`索敌芯片(${c.targetMode || 'AOE'})`);
+    else if (c.type === 'genetic') parts.push(`基因飞升:${c.kind === 'muscle' ? '高密肌骨' : c.kind === 'inertia' ? '惯性控制' : c.kind === 'reconstruction' ? '细胞重建' : c.kind}`);
+    else if (c.type === 'arcane_art') parts.push(`原生术式:${c.kind === 'cataclysm' ? '天坠' : c.kind === 'gravity' ? '引力' : c.kind === 'incarnation' ? '法身' : c.kind}`);
+    else if (c.type === 'ranged_weapon') parts.push(`机械兵器:${c.kind === 'laser' ? '聚束臂炮' : c.kind === 'missile' ? '三联导弹' : c.kind}(射程${c.range || '?'})`);
     else if (c.type === 'effect') parts.push(`效果×${c.effects?.length || 0}`);
     else parts.push(c.type);
   }

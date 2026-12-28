@@ -61,10 +61,20 @@ public final class DimensionConquest {
 
     /** 登记各原料池储量；幂等，晋级／搬核／重登都不会重置。 */
     public void registerReserves() {
-        for (ConquestCatalog.Source source : sources()) reserve.register(source.category());
+        if (!condensed) reserve.sizeForSources(sources());
     }
 
     public WorldReserve reserve() { return reserve; }
+
+    /** 客户端快照只读，查产线时不创建池或重新估算储量。 */
+    public boolean exhausted(ConquestCatalog.Source source) {
+        return reserve.exhausted(source.category());
+    }
+
+    public boolean canProduce(ConquestCatalog.Source source) {
+        return !condensed && !exhausted(source)
+                && source.rateEighths(stage, losses.keySet(), seededSamples) > 0;
+    }
 
     /** 该世界已通过实物投喂或搬山精炼完成定标的母本频段。 */
     public Set<ResourceLocation> seededSamples() { return Collections.unmodifiableSet(seededSamples); }
@@ -231,6 +241,7 @@ public final class DimensionConquest {
         CompoundTag losses = tag.getCompound("Losses");
         losses.getAllKeys().forEach(key -> data.losses.put(key, losses.getCompound(key).copy()));
         if (tag.contains("Reserve")) data.reserve.merge(WorldReserve.load(tag.getCompound("Reserve")));
+        if (tag.contains("Profile")) data.registerReserves();
         ListTag sites = tag.getList("ExtractedSites", Tag.TAG_STRING);
         for (int i = 0; i < sites.size(); i++) data.extractedSites.add(sites.getString(i));
         return data;

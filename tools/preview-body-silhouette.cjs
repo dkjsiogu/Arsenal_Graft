@@ -3,7 +3,7 @@
  * 原样读出来,在 Node 里画成放大 PNG,给"改图-识图"这条迭代回路用(不开游戏就能看版式)。
  *
  * 为什么从源码里读:画在哪儿必须只有一份。几何算式 layout() 在这里是 Java 的镜像,
- * Java 侧由 RiftLayoutAuditTest 把同样的数字钉住;最终仍以实机截图
+ * Java 侧由生产布局类直接提供尺寸;最终仍以实机截图
  * (tools/run-client-headless.sh workshopGuiShot + tools/crop-png.cjs)为准。
  *
  * 用法:

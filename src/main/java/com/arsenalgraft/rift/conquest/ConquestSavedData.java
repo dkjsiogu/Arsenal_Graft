@@ -470,6 +470,7 @@ public final class ConquestSavedData extends SavedData {
         String key = site + ":" + match.category().name();
         if (dimension.extractedSites().contains(key)) return 0L;
         settle(dimension);
+        dimension.registerReserves();
         WorldReserve.Pool pool = dimension.reserve().ensure(match.category());
         if (pool.remaining() <= 0) return 0L;
         long granted = pool.take(amount);

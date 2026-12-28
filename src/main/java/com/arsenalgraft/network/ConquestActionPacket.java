@@ -91,7 +91,7 @@ public record ConquestActionPacket(Action action, int value, UUID target, String
         try {
             boolean success = switch (packet.action) {
                 case WITHDRAW -> ConquestInventory.withdraw(player, id, packet.amount) > 0;
-                case DEPOSIT -> ConquestInventory.deposit(player, id) > 0;
+                case DEPOSIT -> ConquestInventory.depositOrCalibrate(player, id);
                 case CRAFT -> ConquestCrafting.craft(player, id, packet.amount);
                 case FILL -> ConquestDelivery.fillContainer(player, id);
                 case PLACE -> ConquestDelivery.place(player, id);

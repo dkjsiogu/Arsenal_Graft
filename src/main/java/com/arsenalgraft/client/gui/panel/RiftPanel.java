@@ -356,10 +356,7 @@ public final class RiftPanel extends ArsenalPanel {
     private void renderSummary(GuiGraphics g, CompoundTag state, DimensionConquest dimension, int top) {
         ArsenalScreenStyle.hLine(g, x + 6, top, LEFT_W - 12, ArsenalScreenStyle.LINE);
         int stage = dimension == null ? 0 : dimension.stage();
-        long supplied = ClientConquestState.sources().stream()
-                .filter(source -> source.stage() <= stage
-                        && (!source.requiresSample() || (dimension != null && dimension.isSeeded(source.resource()))))
-                .count();
+        int supplied = ClientConquestState.producing().size();
         Component supply = stage == 0
                 ? Component.translatable("gui.arsenalgraft.rift_panel.supply_none")
                 : Component.translatable("gui.arsenalgraft.rift_panel.supply", supplied);

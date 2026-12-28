@@ -10,7 +10,6 @@ import org.joml.Matrix4f;
 /** 魔法核心极简宏伟双环天幕：以大留白与清晰主次取代繁杂叠阵——仅保留远距外展单层地平大法阵、高悬单层星仪天冠、八柱冰蓝晶灯与 6 张缓旋魔导页。 */
 final class RiftMagicVortexRenderer {
     private static final float TWO_PI = (float) (Math.PI * 2.0);
-    private static final float STAR_Y = RiftMagicCorePrimitiveRenderer.STAR_Y;
 
     private RiftMagicVortexRenderer() {}
 
@@ -21,7 +20,7 @@ final class RiftMagicVortexRenderer {
     static void render(PoseStack poseStack, MultiBufferSource buffer, float time,
                        float extraction, float fill, RiftRitualPhase phase, boolean danger,
                        Vec3 localCameraPos) {
-        render(poseStack, buffer, time, extraction, fill, phase, danger, localCameraPos, false, 0.0F);
+        render(poseStack, buffer, time, extraction, fill, phase, danger, localCameraPos, false, 0.14F);
     }
 
     static void render(PoseStack poseStack, MultiBufferSource buffer, float time,
@@ -31,6 +30,7 @@ final class RiftMagicVortexRenderer {
         float pulse = 0.5F + 0.5F * (float) Math.sin(time * 0.052F);
         float speed = 0.55F + extraction * 1.15F;
         Matrix4f m = poseStack.last().pose();
+        boolean sculpted = ObjMonumentMesh.hasMonument(com.arsenalgraft.rift.RiftRitualRoute.VisualSide.MAGIC);
 
         int primaryR = danger ? 236 : 164;
         int primaryG = danger ? 108 : 194;
@@ -40,8 +40,7 @@ final class RiftMagicVortexRenderer {
         VertexConsumer plinthVc = buffer.getBuffer(
                 RiftVfxRenderTypes.emissiveTranslucent("magic_plinth", CoreVfxMesh.TEX_MAGIC_PLINTH));
         float outerRadius = conquest ? 18.8F : 11.4F;
-        float outerY = conquest ? 2.45F : 0.14F;
-        CoreVfxMesh.horizontalDisc(m, plinthVc, 0.0F, outerY, 0.0F, outerRadius, time * 0.0024F * speed,
+        CoreVfxMesh.horizontalDisc(m, plinthVc, 0.0F, floorOffsetY, 0.0F, outerRadius, time * 0.0024F * speed,
                 primaryR, primaryG, primaryB, (int) ((174 + pulse * 26) * activity));
 
         // 2. 仅保留一道高悬天际的远距星仪天冠（与八柱顶 y=6.4 拉开整整近 8 个模型单位的纯蓝天幕，绝无多层叠阵杂乱感！）
@@ -53,7 +52,6 @@ final class RiftMagicVortexRenderer {
         CoreVfxMesh.horizontalDisc(m, crownVc, 0.0F, crownY + hover, 0.0F, crownR, -time * 0.0034F * speed,
                 194, 206, 255, (int) ((186 + pulse * 26) * activity));
 
-        boolean sculpted = ObjMonumentMesh.hasMonument(com.arsenalgraft.rift.RiftRitualRoute.VisualSide.MAGIC);
         float starY = RiftMagicCorePrimitiveRenderer.starY();
 
         // 3. 精炼实体多面晶簇：四对角飞扶壁晶灯塔（r=6.65, Y=7.45）+ 四正方高位冠顶圣龛晶灯（r=4.65, Y=11.20，彻底敞开四向大阶梯视野！）
@@ -90,7 +88,8 @@ final class RiftMagicVortexRenderer {
         for (int i = 0; i < 6; i++) {
             float baseAng = TWO_PI * i / 6.0F + 0.35F + time * 0.0024F * speed;
             float rad = 9.55F + (i % 2) * 0.65F;
-            float py = 4.65F + (i % 2) * 0.75F + (float) Math.sin(time * 0.028F + i * 1.25F) * 0.24F;
+            float py = 4.65F + (i % 2) * 0.75F
+                    + (float) Math.sin(time * 0.028F + i * 1.25F) * 0.24F;
             float px = (float) Math.sin(baseAng) * rad;
             float pz = (float) Math.cos(baseAng) * rad;
             float tangent = baseAng + (float) (Math.PI * 0.5)

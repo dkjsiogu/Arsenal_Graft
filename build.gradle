@@ -31,6 +31,10 @@ base {
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
 def requestedGradleTasks = gradle.startParameter.taskNames.collect { it.toString() }
+// 只有单独请求快速回归时才过滤共享 test，混合调用始终保留完整验证。
+def fastTestRequested = !requestedGradleTasks.empty && requestedGradleTasks.every {
+    it == 'testFast' || it.endsWith(':testFast')
+}
 def modularResourcePreviewValidation = requestedGradleTasks.any {
     it == 'runClientModularResourcePreview' || it.endsWith(':runClientModularResourcePreview')
 } || System.getProperty('arsenalgraft.modularResourcePreview', '') != ''
@@ -398,6 +402,15 @@ test {
     // 仍允许显式覆盖以便在纯 JUnit 环境跳过。
     systemProperty 'arsenalgraft.enableMinecraftItemRoundTrip',
             System.getProperty('arsenalgraft.enableMinecraftItemRoundTrip', 'true')
+    if (fastTestRequested) {
+        [
+                'api', 'body', 'capability', 'chrono', 'combat', 'component', 'data',
+                'energy', 'entity', 'equipment', 'integration', 'menu', 'network',
+                'rift', 'rule', 'sim', 'synergy'
+        ].each { pkg ->
+            filter.includeTestsMatching("com.arsenalgraft.${pkg}.*")
+        }
+    }
 }
 
 // 战斗模拟器 CLI：枚举合法构筑 + 打桩 DPS 排行 + 决斗胜率 + 健康度报告。
@@ -443,6 +456,14 @@ tasks.named('test').configure {
     if (!useRunModsValidation) {
         dependsOn tasks.named('disableMinecraftJUnitConfigWatcher')
     }
+}
+
+// 日常开发的核心回归。复用 NeoForge 配置完整的 test 任务，只改变筛选范围。
+// 客户端渲染、GUI、资源审计和封存维度留在完整 test/build 中。
+tasks.register('testFast') {
+    group = 'verification'
+    description = 'Runs the core server/data/network regression suite without client-only checks.'
+    dependsOn tasks.named('test')
 }
 
 tasks.named('check').configure {

@@ -316,8 +316,22 @@ class RiftCorePartTemplateTest {
         assertEquals(f4, anim.select(4.5F, 0.6F, false));
     }
 
+    private static void verifyMagicPlacement(ObjMonumentMesh.Monument m) {
+        var star = java.util.Arrays.stream(m.parts).filter(part -> part.name.equals("magic_singularity_prism"))
+                .findFirst().orElseThrow();
+        assertEquals(star.py, RiftMagicCorePrimitiveRenderer.SCULPTED_STAR_Y, 1e-5);
+        for (boolean low : new boolean[]{false, true}) for (int stage = 1; stage <= 6; stage++) {
+            var layout = new com.arsenalgraft.rift.conquest.CoreLayout(net.minecraft.core.BlockPos.ZERO,
+                    RiftRitualRoute.MAGIC, stage, low, 0);
+            var model = com.arsenalgraft.rift.model.CoreModelAssembly.of(layout);
+            float floor = ConquestCoreRenderer.floorOffset(model);
+            float origin = ConquestCoreRenderer.magicBaseY(floor, m.minY);
+            assertTrue(model.shiftY() + model.scale() * (origin + m.minY - 0.12F * 1.18F) > 1.0F);
+        }
+    }
+
     @Test
-    void loadsAllThreeSculptedV4MonumentsWithLiveAnimationRig() throws Exception {
+    void loadsAllThreeSculptedMonumentsWithLiveAnimationRig() throws Exception {
         for (String name : new String[]{"mechanical_core", "magic_core", "flesh_core"}) {
             String base = "/assets/arsenalgraft/models/rift_core/" + name;
             Map<String, ObjMonumentMesh.MaterialSpec> mats = new java.util.HashMap<>();
@@ -345,6 +359,7 @@ class RiftCorePartTemplateTest {
                 ObjMonumentMesh.Monument m = ObjMonumentMesh.parseMonument(reader, name + ".obj", f -> mats);
                 assertTrue(m != null && m.parts.length >= 7 && m.animatedPartCount() >= 6 && m.totalQuads >= 9000,
                         "Unexpected monument structure for " + name);
+                if (name.equals("magic_core")) verifyMagicPlacement(m);
                 m.evaluateTransforms(35.0F, 0.9F, false);
                 int moved = 0;
                 for (int i = 0; i < m.parts.length; i++) {

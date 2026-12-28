@@ -4,8 +4,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 
+import java.math.BigInteger;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -17,13 +20,7 @@ import java.util.Map;
  * <p>储量只在世界登记时确定一次；晋级、搬核、重新登录、切换加工模式都不重置。</p>
  */
 public final class WorldReserve {
-    /**
-     * 每个池的初始储量 = 该池最高档（S6）有效速率（八分之一份/分钟）× 本常数 ÷ 8，
-     * 即最高档满份额满产权下恰好 {@code 本常数} 分钟取空。取值依据见仓库的《有限储量调优》记录：
-     * 九次终局献祭各需完整 S6 产能 128 分钟，共 1152 分钟，384 = 1152 ÷ 3，让一份世界的储量
-     * 正好承担终局账单的三分之一，开拓新世界仍是资源出路，同时低档世界（S4 约 17 天、S3 约 137 天）
-     * 不会在拿到造界能力前被误抽空。按最高档取尺寸是为了不软锁：按首档取尺寸会让高阶世界在几秒内耗尽。
-     */
+    /** 按该维度全体 S6 产线满负荷运行 384 分钟估算，保留原单产线最低储量。 */
     public static final long MINUTES_AT_FIRST_RATE = 384L;
 
     /** 单个池的有限储量。 */
@@ -83,6 +80,7 @@ public final class WorldReserve {
     }
 
     private final Map<String, Pool> pools = new LinkedHashMap<>();
+    private boolean sizedBySources;
 
     public Pool pool(ConquestCatalog.Category category) {
         return pools.computeIfAbsent(category.name(), key -> new Pool());
@@ -90,12 +88,40 @@ public final class WorldReserve {
 
     public Map<String, Pool> pools() { return Collections.unmodifiableMap(pools); }
 
+    boolean exhausted(ConquestCatalog.Category category) {
+        Pool pool = pools.get(category.name());
+        return pool != null && pool.initial() > 0 && pool.exhausted();
+    }
+
     /** 读档时合并已保存的池；同名池整体替换，不叠加初始储量。 */
     public void merge(WorldReserve other) {
         pools.putAll(other.pools);
+        sizedBySources = other.sizedBySources;
     }
 
-    /** 登记世界时按池的最高档速率确定初始储量；幂等，重复调用不叠加。 */
+    /** 旧存档只补足初始容量差额，保留交付、失效、额外授权和产权记录。 */
+    void sizeForSources(List<ConquestCatalog.Source> sources) {
+        if (sizedBySources || sources.isEmpty()) return;
+        var totals = new EnumMap<ConquestCatalog.Category, ResourceAccount.Balance>(ConquestCatalog.Category.class);
+        for (var source : sources) {
+            var category = source.category();
+            var amount = BigInteger.valueOf(source.effectiveSourceRateEighths(6))
+                    .multiply(BigInteger.valueOf(MINUTES_AT_FIRST_RATE))
+                    .multiply(BigInteger.valueOf(source.numerator()));
+            var divisor = BigInteger.valueOf(8L * category.timeDivisor() * source.denominator());
+            var total = totals.getOrDefault(category, ResourceAccount.Balance.ZERO);
+            totals.put(category, total.add(amount, divisor));
+        }
+        totals.forEach((category, total) -> {
+            long required = total.numerator().signum() == 0 ? total.whole() : Math.incrementExact(total.whole());
+            long capacity = Math.max(initialFor(category), required);
+            Pool pool = pool(category);
+            pool.grant(capacity - pool.initial());
+        });
+        sizedBySources = true;
+    }
+
+    /** 单个资源池没有来源目录时使用原有最低储量。 */
     public void register(ConquestCatalog.Category category) {
         Pool pool = pool(category);
         if (pool.initial() == 0L) pool.grant(initialFor(category));
@@ -122,11 +148,13 @@ public final class WorldReserve {
             entries.add(entry);
         });
         tag.put("Pools", entries);
+        tag.putBoolean("SizedBySources", sizedBySources);
         return tag;
     }
 
     public static WorldReserve load(CompoundTag tag) {
         WorldReserve reserve = new WorldReserve();
+        reserve.sizedBySources = tag.getBoolean("SizedBySources");
         ListTag entries = tag.getList("Pools", Tag.TAG_COMPOUND);
         for (int i = 0; i < entries.size(); i++) {
             CompoundTag entry = entries.getCompound(i);

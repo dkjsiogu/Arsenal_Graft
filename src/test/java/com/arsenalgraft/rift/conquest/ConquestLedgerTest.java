@@ -65,6 +65,90 @@ class ConquestLedgerTest {
     }
 
     @Test
+    void freshWorldKeepsSupplyingBulkAndOrganicGoodsAfterSixFirstClears() {
+        var data = new ConquestSavedData();
+        var world = data.dimension(OVERWORLD);
+        var logs = ResourceLocation.withDefaultNamespace("oak_log");
+        var leather = ResourceLocation.withDefaultNamespace("leather");
+        for (int stage = 1; stage <= 6; stage++) {
+            long before = data.account(A).count(logs);
+            assertTrue(data.victory(OVERWORLD, stage, List.of(A)));
+            assertEquals(10_240L << (stage - 1), data.account(A).count(logs) - before);
+        }
+        assertTrue(world.seededSamples().isEmpty());
+        long before = data.account(A).count(logs);
+        long hides = data.account(A).count(leather);
+        for (int i = 0; i < 1200; i++) data.tick(Set.of(A));
+        assertEquals(before + 16_384L, data.account(A).count(logs));
+        assertTrue(data.account(A).count(leather) > hides);
+        var oak = world.sources().stream().filter(s -> s.resource().equals(logs)).findFirst().orElseThrow();
+        assertTrue(world.canProduce(oak));
+        var bulk = world.reserve().pool(ConquestCatalog.Category.BULK);
+        assertEquals((83L * 16384 + 6L * 8192 + 33L * 4096) * 384, bulk.initial());
+        bulk.take(bulk.remaining());
+        assertFalse(DimensionConquest.load(world.snapshot()).canProduce(oak));
+        assertFalse(DimensionConquest.load(world.save()).canProduce(oak));
+    }
+
+    @Test
+    void legacyCapacityIsRaisedOnceWithoutReplayingDeliveriesOrResettingLosses() {
+        var world = new DimensionConquest(OVERWORLD, 0);
+        var category = ConquestCatalog.Category.BULK;
+        var old = world.reserve().ensure(category);
+        old.take(old.initial() - 5);
+        old.voidAmount(5);
+        var disk = world.save();
+        disk.getCompound("Reserve").remove("SizedBySources");
+        var updated = DimensionConquest.load(disk);
+        var pool = updated.reserve().pool(category);
+        assertTrue(pool.remaining() > 0);
+        assertEquals(old.delivered(), pool.delivered());
+        assertEquals(old.voided(), pool.voided());
+        pool.take(123);
+        var restored = DimensionConquest.load(updated.save());
+        restored.registerReserves();
+        assertEquals(pool.remaining(), restored.reserve().pool(category).remaining());
+        assertEquals(pool.initial(), pool.conserved());
+    }
+
+    @Test
+    void equippedSampleIsVerifiedWithoutCreditingOrChangingItsData() {
+        var data = new ConquestSavedData();
+        var trident = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TRIDENT);
+        trident.setDamageValue(42);
+        trident.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Storm"));
+        var lookup = com.arsenalgraft.support.McBootstrap.provider();
+        trident.enchant(lookup.lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING), 3);
+        var original = trident.copy();
+        assertTrue(ConquestInventory.calibrateEquipment(data, OVERWORLD, trident));
+        assertTrue(data.dimension(OVERWORLD).isSeeded(ResourceLocation.withDefaultNamespace("trident")));
+        assertFalse(ConquestInventory.calibrateEquipment(data, OVERWORLD, trident));
+        assertTrue(net.minecraft.world.item.ItemStack.matches(original, trident));
+        var pick = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_PICKAXE);
+        pick.setDamageValue(15);
+        assertFalse(ConquestInventory.calibrateEquipment(data, OVERWORLD, pick));
+        assertEquals(15, pick.getDamageValue());
+    }
+
+    @Test
+    void bonusesCannotFinishTheSovereignPhaseOrRollBackDefendedProgress() {
+        assertEquals(7500, ConquestBattle.bonusProgress(85000, 10000, true));
+        assertEquals(0, ConquestBattle.bonusProgress(92500, 7500, true));
+        assertEquals(0, ConquestBattle.bonusProgress(99999, 600, true));
+        assertEquals(15000, ConquestBattle.bonusProgress(85000, 20000, false));
+        assertEquals(7500, ConquestBattle.bonusProgress(60000, 7500, false));
+
+        // 临界阶段第一颗晶核或已触顶时的 0 进账不显示 "+0.0%"
+        assertEquals("message.arsenalgraft.conquest.anchor_one_broken_no_gain",
+                ((net.minecraft.network.chat.contents.TranslatableContents) ConquestBattle.anchorBrokenMessage(1, 0).getContents()).getKey());
+        assertEquals("message.arsenalgraft.conquest.anchor_all_cleared_no_gain",
+                ((net.minecraft.network.chat.contents.TranslatableContents) ConquestBattle.anchorBrokenMessage(0, 0).getContents()).getKey());
+        assertEquals("message.arsenalgraft.conquest.anchor_all_cleared",
+                ((net.minecraft.network.chat.contents.TranslatableContents) ConquestBattle.anchorBrokenMessage(0, 7500).getContents()).getKey());
+    }
+
+    @Test
     void scarceReserveIsSharedInProportionAndRoundingUsesCreditOrder() {
         var data = new ConquestSavedData();
         var world = data.dimension(OVERWORLD);
@@ -594,8 +678,6 @@ class ConquestLedgerTest {
     void bovineLossLeavesExactlyOneQuarterOfLeather() {
         ConquestSavedData data = new ConquestSavedData();
         for (int stage = 1; stage <= 6; stage++) data.victory(OVERWORLD, stage, List.of(A));
-        var organic = data.dimension(OVERWORLD).reserve().pool(ConquestCatalog.Category.ORGANIC);
-        organic.grant(organic.initial());
         ResourceLocation leather = ResourceLocation.withDefaultNamespace("leather");
         long before = data.account(A).count(leather);
         data.recordLoss(OVERWORLD, "bovine_life", new CompoundTag());
@@ -655,8 +737,6 @@ class ConquestLedgerTest {
     void livingOutputReplacesOnlyTheChosenSpeciesAndSurvivesSaving() {
         ConquestSavedData data = new ConquestSavedData();
         for (int stage = 1; stage <= 6; stage++) data.victory(OVERWORLD, stage, List.of(A));
-        var organic = data.dimension(OVERWORLD).reserve().pool(ConquestCatalog.Category.ORGANIC);
-        organic.grant(organic.initial());
         ResourceLocation leather = ResourceLocation.withDefaultNamespace("leather");
         ResourceLocation cow = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "living/cow");
         long before = data.account(A).count(leather);

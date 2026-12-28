@@ -68,9 +68,17 @@ def reset_scene():
                 break
         except Exception:
             continue
+    if os.environ.get("V5_DEVICE", "").upper() == "CPU":
+        has_gpu = False
     scene.cycles.device = "GPU" if has_gpu else "CPU"
     scene.cycles.use_denoising = True
-    scene.cycles.denoiser = "OPENIMAGEDENOISE"
+    # Blender 4.0 exposes denoising without the later enum value. Keep the
+    # builder usable on both the Colab package and the 4.2 authoring build.
+    if hasattr(scene.cycles, "denoiser"):
+        try:
+            scene.cycles.denoiser = "OPENIMAGEDENOISE"
+        except (TypeError, ValueError):
+            pass
     if hasattr(scene.cycles, "denoising_use_gpu"):
         scene.cycles.denoising_use_gpu = has_gpu
     scene.view_settings.view_transform = "AgX"
@@ -492,6 +500,15 @@ class PartBuilder:
 
 
 def bake_cycles_optix_vertex_ao(part_objects, samples=4, ao_samples=8, ao_distance=3.4):
+    if os.environ.get("V5_SKIP_AO", "0") == "1":
+        for obj in part_objects:
+            attrs = obj.data.color_attributes
+            if "BakedAO" not in attrs:
+                attrs.new(name="BakedAO", type="FLOAT_COLOR", domain="CORNER")
+            for color in attrs["BakedAO"].data:
+                color.color = (1.0, 1.0, 1.0, 1.0)
+        print("⚠️ V5_SKIP_AO=1: using neutral vertex AO for geometry-only export")
+        return
     scene = bpy.context.scene
     t0 = time.perf_counter()
     old_samples = scene.cycles.samples
@@ -767,6 +784,9 @@ def pose_parts_at_time(part_objects, sec, activity=0.95, danger=False):
 def render_studio_frames(base_name, part_objects, target_z=5.4, cam_dist=20.5,
                          motion_times=(0.0, 0.45, 1.15), night_bg=(0.012, 0.016, 0.028),
                          day_bg=(0.45, 0.62, 0.86), show_ground=True):
+    if os.environ.get("V5_SKIP_RENDER", "0") == "1":
+        print(f"⚠️ V5_SKIP_RENDER=1: skipped studio renders for {base_name}")
+        return
     os.makedirs(RENDER_DIR, exist_ok=True)
     scene = bpy.context.scene
     is_gpu = (scene.cycles.device == 'GPU')

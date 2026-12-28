@@ -119,7 +119,6 @@ summary = {
     "failures": failures,
     "errors": errors,
     "skipped": skipped,
-    "policy_budget": {"classes": 115, "methods": 810},
     "problem_suites": worst,
 }
 print(json.dumps(summary, ensure_ascii=False, indent=2))

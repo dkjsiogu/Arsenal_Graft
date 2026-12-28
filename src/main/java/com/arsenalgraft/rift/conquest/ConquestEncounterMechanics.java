@@ -366,10 +366,18 @@ public final class ConquestEncounterMechanics {
             ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
             if (!"minecraft".equals(itemId.getNamespace())) return;
             if (!event.getLevel().isClientSide && event.getEntity() instanceof ServerPlayer serverPlayer) {
-                if (!MaterialPayment.fungible(stack) && !stack.isDamageableItem()) return;
                 ConquestSavedData data = ConquestSavedData.get(serverPlayer.server);
                 ResourceLocation dimId = serverPlayer.level().dimension().location();
-                if (!data.dimension(dimId).isSeeded(itemId) && data.seedSampleAcrossDimensions(dimId, itemId)) {
+                if (!MaterialPayment.fungible(stack)) {
+                    if (ConquestInventory.calibrateEquipment(data, dimId, stack)) {
+                        event.setCanceled(true);
+                        event.setCancellationResult(InteractionResult.SUCCESS);
+                        ConquestInventory.tellEquipmentCalibrated(serverPlayer, stack);
+                        ConquestRuntime.sync(serverPlayer);
+                    }
+                    return;
+                }
+                if (data.seedSampleAcrossDimensions(dimId, itemId)) {
                     event.setCanceled(true);
                     event.setCancellationResult(InteractionResult.SUCCESS);
                     Component itemName = stack.getHoverName().copy();
@@ -500,10 +508,14 @@ public final class ConquestEncounterMechanics {
         level.playSound(null, altarPos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 0.95F, 0.75F);
 
         ConquestBattle activeBattle = ConquestRuntime.battle(player.getUUID());
+        int before = activeBattle == null ? 0 : activeBattle.extractionPermille();
         if (activeBattle != null && !activeBattle.done() && activeBattle.injectMountainBallast(blocks)) {
-            ConquestRuntime.tell(player, Component.translatable(
-                    "message.arsenalgraft.mountain.battle_ballast_surge")
-                    .withStyle(ChatFormatting.AQUA));
+            int deltaPermille = activeBattle.extractionPermille() - before;
+            Component msg = deltaPermille > 0
+                    ? Component.translatable("message.arsenalgraft.mountain.battle_ballast_surge",
+                            String.format(java.util.Locale.ROOT, "%.1f", deltaPermille / 10.0))
+                    : Component.translatable("message.arsenalgraft.mountain.battle_ballast_surge_no_gain");
+            ConquestRuntime.tell(player, msg.copy().withStyle(ChatFormatting.AQUA));
         }
         player.displayClientMessage(Component.translatable(
                 "message.arsenalgraft.mountain.fed_megastructure", blocks, totalDeposited, oreTotal), true);
@@ -598,8 +610,17 @@ public final class ConquestEncounterMechanics {
     }
 
     @SubscribeEvent
+    public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) clearPlayerAnomaly(player);
+    }
+
+    @SubscribeEvent
     public static void onPlayerDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) clearPlayerAnomaly(player);
+    }
+
+    public static void clearPlayer(ServerPlayer player) {
+        if (player != null) clearPlayerAnomaly(player);
     }
 
     public static void clearBattleEffects(Collection<ServerPlayer> participants) {

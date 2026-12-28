@@ -6,7 +6,6 @@ import net.minecraft.client.KeyMapping;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.client.settings.KeyModifier;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.loading.FMLEnvironment;
 import org.lwjgl.glfw.GLFW;
 
@@ -79,12 +78,11 @@ public class ArsenalKeyBindings {
 
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(OPEN_MODIFICATIONS);
-        if (ModList.get().isLoaded("irons_spellbooks")) {
-            event.register(CAST_VOID_ASPECT);
-            event.register(CAST_VOID_ASPECT_ALT);
-            event.register(VOID_ASPECT_PREVIOUS);
-            event.register(VOID_ASPECT_NEXT);
-        }
+        // 原生术式（天坠、引力、法身）与虚相法术书共用施法与切换键，须始终注册。
+        event.register(CAST_VOID_ASPECT);
+        event.register(CAST_VOID_ASPECT_ALT);
+        event.register(VOID_ASPECT_PREVIOUS);
+        event.register(VOID_ASPECT_NEXT);
         event.register(COMBAT_MODE);
         event.register(TARGET_SCOPE);
         if (!FMLEnvironment.production) {

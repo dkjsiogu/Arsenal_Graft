@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 以太相时间场纯数学测试:场强公式、边界、确定性跳 tick。
  *
  * <p>新 Java 原语(时间缓滞核心)的独立测试,按测试登记制登记在
- * {@code TestGrowthPolicyTest.REGISTERED_CLASSES}。</p>
+ * 架构边界测试只约束生产代码的客户端隔离。</p>
  */
 class AetherPhaseTimeFieldTest {
 

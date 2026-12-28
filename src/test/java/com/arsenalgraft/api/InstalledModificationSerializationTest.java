@@ -136,6 +136,16 @@ class InstalledModificationSerializationTest {
         assertEquals(3, aspect.getMaxConcurrentCasts());
     }
 
+    @Test
+    void arcaneArtDamageFallsBackWhenTemplateIsMissing() {
+        InstalledModification orphan = InstalledModification.deserializeNBT(
+                McBootstrap.provider(), baseModificationTag(id("missing_arcane_art")));
+        assertNotNull(orphan);
+        var art = new com.arsenalgraft.component.impl.ArcaneArtComponent();
+        var entry = new com.arsenalgraft.magic.ArcaneArts.Entry(orphan, art);
+        assertEquals(art.damage(), entry.damage(), 1e-4F);
+    }
+
     private static void registerIfMissing(String type, java.util.function.Supplier<IModificationComponent> factory) {
         if (!ComponentFactory.isRegistered(type)) {
             ComponentFactory.register(type, factory);
