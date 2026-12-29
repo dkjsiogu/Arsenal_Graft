@@ -40,6 +40,13 @@
           "operation": "MULTIPLY_TOTAL"
         }
       }
+    },
+    {
+      "type": "active_skill",
+      "kind": "hydraulic_winch",
+      "cooldown": 70,
+      "power": 1,
+      "resource_cost": 4
     }
   ],
   "tags": [

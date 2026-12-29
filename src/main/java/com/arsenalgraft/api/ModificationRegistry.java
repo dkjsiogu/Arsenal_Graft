@@ -218,6 +218,9 @@ public class ModificationRegistry {
         try {
             installed.onInstall(player);
             componentsInstalled = true;
+            if (player instanceof ServerPlayer serverPlayer) {
+                com.arsenalgraft.magic.ActiveSkills.autoAssignIfRoom(serverPlayer, installed);
+            }
             // 规则语言的 install 挂载点。放在这里而不是 InstalledModification.onInstall,
             // 是因为后者也被重生重应用与启用切换复用（见 RuleLifecycle 的语义边界说明）。
             com.arsenalgraft.rule.RuleLifecycle.onInstall(player, installed);
@@ -261,7 +264,6 @@ public class ModificationRegistry {
                 toRemove.add(mod);
             }
         }
-
         int removed = 0;
         for (InstalledModification mod : toRemove) {
             if (removeInstalledModification(player, data, mod)) {
@@ -396,6 +398,9 @@ public class ModificationRegistry {
             } catch (Exception e) {
                 ArsenalGraft.LOGGER.error("改造 {} tick 异常", mod.getTemplateId(), e);
             }
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            com.arsenalgraft.magic.ActiveSkillRuntime.tick(serverPlayer);
         }
     }
 }

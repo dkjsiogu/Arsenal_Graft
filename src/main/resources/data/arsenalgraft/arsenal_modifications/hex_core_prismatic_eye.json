@@ -33,6 +33,13 @@
     {
       "type": "hex_core",
       "preset": "prismatic_eye"
+    },
+    {
+      "type": "active_skill",
+      "kind": "phase_step",
+      "cooldown": 90,
+      "power": 1,
+      "resource_cost": 20
     }
   ],
   "tags": [

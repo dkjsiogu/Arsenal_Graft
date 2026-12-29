@@ -43,7 +43,7 @@ public record ChangeVoidAspectSpellPacket(int delta, boolean book) implements Cu
         if (clampedDelta == 0) {
             return;
         }
-        if (!com.arsenalgraft.magic.ArcaneArts.entries(player).isEmpty()) {
+        if (!com.arsenalgraft.magic.ActiveSkills.entries(player).isEmpty()) {
             if (com.arsenalgraft.magic.ArcaneArts.change(player, clampedDelta, book)) {
                 com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "术式切换");
             }

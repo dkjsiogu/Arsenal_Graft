@@ -81,7 +81,7 @@ public class ClientEventHandler {
         lastMagicTargetingCacheUpdate = 0;
         lastAutoAttackPacketTick = -1;
         lastMagicTargetingPacketTick = -1;
-        ArsenalHudRenderer.invalidateCache();
+        ArsenalHudRenderer.invalidateModifications();
         SpellBridge.invalidateCaches();
         VoidAspectTargetingState.clear();
         ClientRiftRitualState.clear();
@@ -165,6 +165,9 @@ public class ClientEventHandler {
         ArrowGripClient.tick(mc);
         ManaShieldLayer.tick();
         for (var art : com.arsenalgraft.magic.ArcaneArts.entries(mc.player)) art.art().tick(mc.player);
+        for (var skill : com.arsenalgraft.magic.ActiveSkills.entries(mc.player)) {
+            if (skill.activeSkill() != null) skill.activeSkill().tick(mc.player);
+        }
 
         if (mc.screen != null) {
             handleAttackReleaseOnly(mc);
@@ -177,17 +180,36 @@ public class ClientEventHandler {
             ArsenalGuidance.trigger(ArsenalGuidance.TERMINAL_OPENED);
         }
 
-        boolean voidAspectCastClicked = ArsenalKeyBindings.CAST_VOID_ASPECT.consumeClick()
-                | ArsenalKeyBindings.CAST_VOID_ASPECT_ALT.consumeClick();
-        if (voidAspectCastClicked && mc.player.isShiftKeyDown()) {
+        if (ArsenalKeyBindings.ACTIVE_SKILL_WHEEL.consumeClick()) {
+            PacketDistributor.sendToServer(MagicTargetingPacket.createRelease());
+            lastCastDown = false;
+            mc.setScreen(new com.arsenalgraft.client.gui.ActiveSkillWheelScreen());
+            return;
+        }
+
+        boolean slot0Clicked = ArsenalKeyBindings.CAST_VOID_ASPECT.consumeClick();
+        boolean slot1Clicked = ArsenalKeyBindings.CAST_VOID_ASPECT_ALT.consumeClick();
+        if ((slot0Clicked || slot1Clicked) && mc.player.isShiftKeyDown()) {
             PacketDistributor.sendToServer(MagicTargetingPacket.createRelease());
             lastCastDown = false;
             mc.setScreen(new com.arsenalgraft.client.gui.ArcaneArtsScreen());
             return;
         }
-        boolean magicTargetingHandled = handleMagicTargeting(mc, mc.player, voidAspectCastClicked);
-        if (voidAspectCastClicked && !magicTargetingHandled) {
+        boolean magicTargetingHandled = handleMagicTargeting(mc, mc.player, slot0Clicked);
+        if (slot0Clicked && !magicTargetingHandled) {
             PacketDistributor.sendToServer(new CastVoidAspectSpellPacket());
+        }
+        if (slot1Clicked) {
+            PacketDistributor.sendToServer(new com.arsenalgraft.network.ArcaneCommandPacket(
+                    com.arsenalgraft.network.ArcaneCommandPacket.Action.CAST_SLOT, "1"));
+        }
+        if (ArsenalKeyBindings.ACTIVE_SKILL_SLOT_3.consumeClick()) {
+            PacketDistributor.sendToServer(new com.arsenalgraft.network.ArcaneCommandPacket(
+                    com.arsenalgraft.network.ArcaneCommandPacket.Action.CAST_SLOT, "2"));
+        }
+        if (ArsenalKeyBindings.ACTIVE_SKILL_SLOT_4.consumeClick()) {
+            PacketDistributor.sendToServer(new com.arsenalgraft.network.ArcaneCommandPacket(
+                    com.arsenalgraft.network.ArcaneCommandPacket.Action.CAST_SLOT, "3"));
         }
 
         if (ArsenalKeyBindings.VOID_ASPECT_PREVIOUS.consumeClick()) {
@@ -308,8 +330,7 @@ public class ClientEventHandler {
     }
 
     private static void handleMagicTargetingReleaseOnly(Minecraft mc) {
-        boolean castDown = ArsenalKeyBindings.CAST_VOID_ASPECT.isDown()
-                || ArsenalKeyBindings.CAST_VOID_ASPECT_ALT.isDown();
+        boolean castDown = ArsenalKeyBindings.CAST_VOID_ASPECT.isDown();
         if (!castDown && lastCastDown) {
             PacketDistributor.sendToServer(MagicTargetingPacket.createRelease());
         }

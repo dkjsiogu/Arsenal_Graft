@@ -49,4 +49,5 @@ Built-in configurable components:
   - `intervalTicks`: ticks between pulses while below max health.
 - `genetic`: Biotic ascension component (`kind`: `muscle`, `inertia`, or `reconstruction`; `damage`: base action damage). Instance stores metabolic debt, fatigue, cooldown, and recovery window.
 - `arcane_art`: Native arcane arts component (`kind`: `cataclysm`, `gravity`, or `incarnation`; `damage`, `mana`, `recovery`).
+- `active_skill`: Server-authoritative active skill (`kind`, optional `cooldown`, `power`, and `resource_cost`). Instances persist `Kind`, `Cooldown`, `Power`, and `ResourceCost`.
 - `ranged_weapon`: Mechanical ranged armament (`kind`: `laser` or `missile`; `chargeTicks`, `intervalTicks`, `range`, `damage`, `powerCost`, `heat`).

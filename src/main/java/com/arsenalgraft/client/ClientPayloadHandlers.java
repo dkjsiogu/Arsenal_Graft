@@ -24,6 +24,11 @@ public final class ClientPayloadHandlers {
         for (var recovery : packet.recoveries()) {
             var entry = com.arsenalgraft.magic.ArcaneArts.find(player, recovery.source());
             if (entry != null) entry.art().syncCooldown(recovery.ticks());
+            for (var skill : com.arsenalgraft.magic.ActiveSkills.entries(player)) {
+                if (skill.modification().getSlotId().equals(recovery.source()) && skill.activeSkill() != null) {
+                    skill.activeSkill().syncCooldown(recovery.ticks());
+                }
+            }
         }
     }
     public static void handleGeneticState(com.arsenalgraft.network.GeneticStatePacket packet) {

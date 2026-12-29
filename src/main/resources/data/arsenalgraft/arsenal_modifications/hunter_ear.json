@@ -25,7 +25,15 @@
       "incoming_attack"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "active_skill",
+      "kind": "seismic_ping",
+      "cooldown": 140,
+      "power": 1,
+      "resource_cost": 3
+    }
+  ],
   "tags": [
     "sensing",
     "defensive"

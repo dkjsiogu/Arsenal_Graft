@@ -68,6 +68,8 @@ public class ArsenalHudRenderer {
     private static GraftTier cachedTier = GraftTier.BASIC;
     private static List<ResourceLocation> cachedActiveIconIds = List.of();
     private static com.arsenalgraft.magic.ArcaneArts.Choice cachedNativeArt;
+    private static List<com.arsenalgraft.magic.ActiveSkills.Choice> cachedQuickSlots = List.of();
+    private static int cachedTotalActiveChoices = 0;
     private static long lastCacheUpdate = -100;
     private static double cachedArcaneCurrent = -1;
     private static double cachedArcaneMax = 0;
@@ -85,20 +87,26 @@ public class ArsenalHudRenderer {
                                       int bookIndex, int spellIndex, VoidAspectColorLoader.Color color) {
     }
 
-    public static void invalidateCache() {
-        cachedVoidAspect = new VoidAspectHudEntry(
-                null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
+    public static void invalidateModifications() {
         cachedActiveMods = 0;
         cachedTotalMods = 0;
         cachedTier = GraftTier.BASIC;
         cachedActiveIconIds = List.of();
         cachedNativeArt = null;
+        cachedQuickSlots = List.of();
+        cachedTotalActiveChoices = 0;
         lastCacheUpdate = -100;
+        lastSignature = 0L;
+    }
+
+    public static void invalidateCache() {
+        cachedVoidAspect = new VoidAspectHudEntry(
+                null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
+        invalidateModifications();
         cachedArcaneCurrent = -1;
         cachedArcaneMax = 0;
         cachedAetherCurrent = -1;
         cachedAetherMax = 0;
-        lastSignature = 0L;
     }
 
     /** 客户端收到魔能同步包后写入 HUD 缓存。 */
@@ -163,6 +171,12 @@ public class ArsenalHudRenderer {
         cachedActiveIconIds = List.copyOf(iconIds);
         var focus = com.arsenalgraft.magic.ArcaneArts.selected(player);
         cachedNativeArt = focus != null && focus.entry() != null ? focus : null;
+        cachedTotalActiveChoices = com.arsenalgraft.magic.ActiveSkills.choices(player).size();
+        List<com.arsenalgraft.magic.ActiveSkills.Choice> quick = new ArrayList<>(4);
+        for (int slot = 0; slot < 4; slot++) {
+            quick.add(com.arsenalgraft.magic.ActiveSkills.slotChoice(player, slot));
+        }
+        cachedQuickSlots = quick;
 
         cachedVoidAspect = new VoidAspectHudEntry(
                 null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
@@ -258,6 +272,70 @@ public class ArsenalHudRenderer {
         renderEnergyRow(graphics, mc, x, y + ARCANE_ROW_Y, w, HudSkin.ICON_ARCANE,
                 cachedArcaneCurrent, cachedArcaneMax, ARCANE_COLOR, alpha, "gui.arsenalgraft.hud_arcane");
         renderSpellChip(graphics, mc, x, y, w, alpha);
+        renderQuickSkillBar(graphics, mc, screenW, mc.getWindow().getGuiScaledHeight(), alpha);
+    }
+
+    /**
+     * 快捷栏右侧的独立主动技快捷条（紧邻快捷栏右缘，完全避开左下聊天栏、中下生命条与右侧状态栈）。
+     */
+    private static void renderQuickSkillBar(GuiGraphics graphics, Minecraft mc, int screenW, int screenH, float alpha) {
+        if (cachedQuickSlots.isEmpty()) return;
+        int chipW = 26;
+        int chipH = 22;
+        int gap = 3;
+        int startX = screenW / 2 + 96;
+        int maxRight = screenW - HudLayout.MARGIN;
+        if (startX + chipW > maxRight) return;
+        int barY = screenH - chipH - 4;
+        int drawX = startX;
+        int drawn = 0;
+        for (int slot = 0; slot < cachedQuickSlots.size(); slot++) {
+            var choice = cachedQuickSlots.get(slot);
+            if (choice == null || drawX + chipW > maxRight) continue;
+            int accent = com.arsenalgraft.client.gui.ActiveSkillWheelScreen.routeColor(choice);
+            boolean ready = choice.entry() == null || choice.entry().ready();
+            graphics.fill(drawX, barY, drawX + chipW, barY + chipH, HudSkin.alphaColor(0xDC0B1117, alpha));
+            int border = HudSkin.alphaColor(ready ? accent : ArsenalScreenStyle.LINE, alpha);
+            ArsenalScreenStyle.border1px(graphics, drawX, barY, chipW, chipH, border);
+            graphics.fill(drawX + 1, barY + 1, drawX + chipW - 1, barY + 2,
+                    HudSkin.alphaColor(ready ? accent : ArsenalScreenStyle.LINE, alpha));
+
+            // 技能图标偏右下放置，避开左上角键帽角标
+            graphics.setColor(1.0F, 1.0F, 1.0F, ready ? alpha : alpha * 0.50F);
+            com.arsenalgraft.client.gui.ActiveSkillWheelScreen.drawChoiceIcon(graphics, choice, drawX + 11, barY + 7, 12);
+            graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
+
+            if (choice.entry() != null && choice.entry().cooldown() > 0 && choice.entry().maxCooldown() > 0) {
+                float ratio = Mth.clamp((float) choice.entry().cooldown() / choice.entry().maxCooldown(), 0.0F, 1.0F);
+                int h = Math.max(2, Math.round((chipH - 2) * ratio));
+                graphics.fill(drawX + 1, barY + chipH - 1 - h, drawX + chipW - 1, barY + chipH - 1,
+                        HudSkin.alphaColor(0x98070B0F, alpha));
+                String sec = String.format(java.util.Locale.ROOT, "%.0f", Math.ceil(choice.entry().cooldown() / 20.0F));
+                graphics.drawCenteredString(mc.font, sec, drawX + chipW / 2 + 2, barY + 8,
+                        HudSkin.alphaColor(ArsenalScreenStyle.COPPER, alpha));
+            }
+
+            // 左上独立深底键帽角标（绝不压盖图标）
+            String keyCap = ArsenalKeyBindings.shortKeyLabel(ArsenalKeyBindings.quickSlotKey(slot));
+            int kw = Math.max(9, mc.font.width(keyCap) + 3);
+            graphics.fill(drawX + 1, barY + 1, drawX + 1 + kw, barY + 10, HudSkin.alphaColor(0xEE090E14, alpha));
+            graphics.drawString(mc.font, keyCap, drawX + 3, barY + 2,
+                    HudSkin.alphaColor(ready ? accent : ArsenalScreenStyle.TEXT_DIM, alpha), false);
+
+            drawX += chipW + gap;
+            drawn++;
+        }
+        if (drawn > 0 && cachedTotalActiveChoices >= 2) {
+            String wheelKey = ArsenalKeyBindings.shortKeyLabel(ArsenalKeyBindings.ACTIVE_SKILL_WHEEL);
+            int pillW = Math.max(16, mc.font.width(wheelKey) + 6);
+            if (drawX + pillW <= maxRight) {
+                graphics.fill(drawX, barY + 4, drawX + pillW, barY + chipH - 2, HudSkin.alphaColor(0xCC0D141B, alpha));
+                ArsenalScreenStyle.border1px(graphics, drawX, barY + 4, pillW, chipH - 6,
+                        HudSkin.alphaColor(ArsenalScreenStyle.ACCENT_DIM, alpha));
+                graphics.drawCenteredString(mc.font, wheelKey, drawX + pillW / 2, barY + 8,
+                        HudSkin.alphaColor(ArsenalScreenStyle.ACCENT, alpha));
+            }
+        }
     }
 
     /** 已激活改造的紧凑图标行(最多 5 枚,8px)。 */

@@ -37,6 +37,13 @@
       "type": "genetic",
       "kind": "muscle",
       "damage": 20
+    },
+    {
+      "type": "active_skill",
+      "kind": "predator_lunge",
+      "cooldown": 80,
+      "power": 1.0,
+      "resource_cost": 4
     }
   ],
   "tags": [

@@ -31,7 +31,31 @@ public class ArsenalKeyBindings {
             "key.arsenalgraft.cast_void_aspect_alt",
             KeyConflictContext.IN_GAME,
             InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_G,
+            GLFW.GLFW_KEY_Z,
+            "key.categories.arsenalgraft"
+    );
+
+    public static final KeyMapping ACTIVE_SKILL_SLOT_3 = new KeyMapping(
+            "key.arsenalgraft.cast_slot_2",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_X,
+            "key.categories.arsenalgraft"
+    );
+
+    public static final KeyMapping ACTIVE_SKILL_SLOT_4 = new KeyMapping(
+            "key.arsenalgraft.cast_slot_3",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_C,
+            "key.categories.arsenalgraft"
+    );
+
+    public static final KeyMapping ACTIVE_SKILL_WHEEL = new KeyMapping(
+            "key.arsenalgraft.radial_wheel",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_H,
             "key.categories.arsenalgraft"
     );
 
@@ -76,11 +100,29 @@ public class ArsenalKeyBindings {
             "key.categories.arsenalgraft"
     );
 
+    public static KeyMapping quickSlotKey(int slot) {
+        return switch (slot) {
+            case 1 -> CAST_VOID_ASPECT_ALT;
+            case 2 -> ACTIVE_SKILL_SLOT_3;
+            case 3 -> ACTIVE_SKILL_SLOT_4;
+            default -> CAST_VOID_ASPECT;
+        };
+    }
+
+    public static String shortKeyLabel(KeyMapping key) {
+        if (key == null || key.isUnbound()) return "-";
+        String raw = key.getTranslatedKeyMessage().getString().trim();
+        return raw.length() <= 3 ? raw.toUpperCase(java.util.Locale.ROOT) : raw.substring(0, 3).toUpperCase(java.util.Locale.ROOT);
+    }
+
     public static void registerKeyMappings(RegisterKeyMappingsEvent event) {
         event.register(OPEN_MODIFICATIONS);
-        // 原生术式（天坠、引力、法身）与虚相法术书共用施法与切换键，须始终注册。
+        // 统一主动技能（4 快捷槽 + 转轮 + 原生术式/虚相法术书）共用注册入口。
         event.register(CAST_VOID_ASPECT);
         event.register(CAST_VOID_ASPECT_ALT);
+        event.register(ACTIVE_SKILL_SLOT_3);
+        event.register(ACTIVE_SKILL_SLOT_4);
+        event.register(ACTIVE_SKILL_WHEEL);
         event.register(VOID_ASPECT_PREVIOUS);
         event.register(VOID_ASPECT_NEXT);
         event.register(COMBAT_MODE);

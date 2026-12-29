@@ -47,7 +47,15 @@
       "suppression"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "active_skill",
+      "kind": "amber_shell",
+      "cooldown": 200,
+      "power": 1,
+      "resource_cost": 5
+    }
+  ],
   "tags": [
     "sustain",
     "defensive"

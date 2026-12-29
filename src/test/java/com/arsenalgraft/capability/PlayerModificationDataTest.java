@@ -9,6 +9,7 @@ import com.arsenalgraft.component.BaseComponent;
 import com.arsenalgraft.component.IModificationComponent;
 import com.arsenalgraft.component.impl.InventoryComponent;
 import com.arsenalgraft.component.impl.VoidAspectComponent;
+import com.arsenalgraft.component.impl.ActiveSkillComponent;
 import com.arsenalgraft.support.McBootstrap;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -34,6 +35,39 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PlayerModificationDataTest {
+
+    @Test
+    void quickSkillSlotsKeepSlotZeroCompatibilityAndRoundTrip() {
+        PlayerModificationData data = new PlayerModificationData();
+        data.setSelectedSpellFocus("art:slot0");
+        data.setQuickSkillSlot(1, "active:slot1");
+        data.setQuickSkillSlot(2, "active:slot2");
+        data.setQuickSkillSlot(3, "active:slot3");
+        assertEquals(java.util.List.of("art:slot0", "active:slot1", "active:slot2", "active:slot3"), data.getQuickSkillSlots());
+        assertEquals(2, data.findQuickSkillSlot("active:slot2"));
+        var restored = new PlayerModificationData();
+        restored.deserializeNBT(McBootstrap.provider(), data.serializeNBT(McBootstrap.provider()));
+        assertEquals(data.getQuickSkillSlots(), restored.getQuickSkillSlots());
+    }
+
+    @Test
+    void oldSaveBackfillsOnlyMissingActiveSkillComponent() throws Exception {
+        ResourceLocation id = id("legacy_active_skill");
+        var template = ModificationTemplate.builder(id).slotType(SlotType.INTERNAL)
+                .addComponent(new InventoryComponent(1, SlotType.INTERNAL))
+                .addComponent(new ActiveSkillComponent()).build();
+        templates().put(id, template);
+        var data = new PlayerModificationData();
+        var installed = data.installModification(template);
+        var saved = data.serializeNBT(McBootstrap.provider());
+        var components = saved.getList("InstalledModifications", Tag.TAG_COMPOUND).getCompound(0)
+                .getList("Components", Tag.TAG_COMPOUND);
+        for (int i = components.size() - 1; i >= 0; i--) if (components.getCompound(i).getString("Type").equals(ActiveSkillComponent.TYPE)) components.remove(i);
+        var restored = new PlayerModificationData();
+        restored.deserializeNBT(McBootstrap.provider(), saved);
+        assertTrue(restored.getModification(installed.getSlotId()).getComponent(ActiveSkillComponent.TYPE) instanceof ActiveSkillComponent);
+        assertTrue(restored.getModification(installed.getSlotId()).getComponent(InventoryComponent.TYPE) instanceof InventoryComponent);
+    }
 
     @AfterEach
     void cleanRegistry() throws Exception {

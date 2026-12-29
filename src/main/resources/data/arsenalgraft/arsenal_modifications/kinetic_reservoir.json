@@ -42,7 +42,15 @@
       "stored_impact"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "active_skill",
+      "kind": "vent_slam",
+      "cooldown": 100,
+      "power": 1,
+      "resource_cost": 16
+    }
+  ],
   "tags": [
     "kinetic",
     "defensive"

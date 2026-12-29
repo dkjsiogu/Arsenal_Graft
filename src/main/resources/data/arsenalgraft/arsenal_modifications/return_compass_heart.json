@@ -52,6 +52,13 @@
           "operation": "ADDITION"
         }
       }
+    },
+    {
+      "type": "active_skill",
+      "kind": "return_tether",
+      "cooldown": 120,
+      "power": 1,
+      "resource_cost": 5
     }
   ],
   "tags": [

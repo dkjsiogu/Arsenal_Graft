@@ -8,6 +8,7 @@ import com.arsenalgraft.api.TargetMode;
 import com.arsenalgraft.api.SlotFilter;
 import com.arsenalgraft.api.SlotType;
 import com.arsenalgraft.component.impl.AttributeComponent;
+import com.arsenalgraft.component.impl.ActiveSkillComponent;
 import com.arsenalgraft.component.impl.AutoAttackComponent;
 import com.arsenalgraft.component.impl.EffectComponent;
 import com.arsenalgraft.component.impl.HeterograftComponent;
@@ -57,6 +58,7 @@ public class ComponentFactory {
                 com.arsenalgraft.component.impl.GeneticComponent::new);
         register(com.arsenalgraft.component.impl.ArcaneArtComponent.TYPE,
                 com.arsenalgraft.component.impl.ArcaneArtComponent::new);
+        register(ActiveSkillComponent.TYPE, ActiveSkillComponent::new);
     }
 
     /**

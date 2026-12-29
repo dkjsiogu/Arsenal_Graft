@@ -45,7 +45,15 @@
       "grudge"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "active_skill",
+      "kind": "grudge_roar",
+      "cooldown": 160,
+      "power": 1,
+      "resource_cost": 60
+    }
+  ],
   "tags": [
     "flesh",
     "defensive",

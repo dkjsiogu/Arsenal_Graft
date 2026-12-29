@@ -1,6 +1,6 @@
 package com.arsenalgraft.network;
 
-import com.arsenalgraft.magic.ArcaneArts;
+import com.arsenalgraft.magic.ActiveSkills;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -23,8 +23,8 @@ public record ArcaneStatePacket(ResourceLocation dimension, List<Recovery> recov
                     buf.readList(b -> new Recovery(b.readUUID(), b.readVarInt()))));
 
     public static ArcaneStatePacket from(ServerPlayer player) {
-        return new ArcaneStatePacket(player.level().dimension().location(), ArcaneArts.entries(player).stream()
-                .map(entry -> new Recovery(entry.modification().getSlotId(), entry.art().cooldown())).toList());
+        return new ArcaneStatePacket(player.level().dimension().location(), ActiveSkills.entries(player).stream()
+                .map(entry -> new Recovery(entry.modification().getSlotId(), entry.cooldown())).toList());
     }
 
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }

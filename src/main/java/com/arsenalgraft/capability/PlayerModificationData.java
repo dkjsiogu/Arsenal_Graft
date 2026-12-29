@@ -69,6 +69,8 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     /** 当前承载这组身体改造协议的宿主。 */
     private BodyHostType selectedBodyHost = BodyHostType.PLAYER_BODY;
     private String selectedSpellFocus = "";
+    public static final int QUICK_SLOT_COUNT = 4;
+    private final String[] quickSlots = new String[] {"", "", ""};
 
     // ==================== 构造函数 ====================
 
@@ -522,7 +524,29 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     }
 
     public String getSelectedSpellFocus() { return selectedSpellFocus; }
-    public void setSelectedSpellFocus(String focus) { selectedSpellFocus = focus; }
+    public void setSelectedSpellFocus(String focus) { selectedSpellFocus = focus == null ? "" : focus; }
+
+    public String getQuickSkillSlot(int slot) {
+        int clamped = Math.max(0, Math.min(QUICK_SLOT_COUNT - 1, slot));
+        return clamped == 0 ? selectedSpellFocus : quickSlots[clamped - 1];
+    }
+
+    public void setQuickSkillSlot(int slot, String key) {
+        int clamped = Math.max(0, Math.min(QUICK_SLOT_COUNT - 1, slot));
+        String value = key == null ? "" : key;
+        if (clamped == 0) selectedSpellFocus = value;
+        else quickSlots[clamped - 1] = value;
+    }
+
+    public int findQuickSkillSlot(String key) {
+        if (key == null || key.isEmpty()) return -1;
+        for (int i = 0; i < QUICK_SLOT_COUNT; i++) if (key.equals(getQuickSkillSlot(i))) return i;
+        return -1;
+    }
+
+    public List<String> getQuickSkillSlots() {
+        return List.of(getQuickSkillSlot(0), getQuickSkillSlot(1), getQuickSkillSlot(2), getQuickSkillSlot(3));
+    }
 
     @Nonnull
     public BodyHostProfile selectedBodyHostProfile() {
@@ -661,6 +685,9 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         tag.putInt("MaxModifications", maxModifications);
         tag.putString("SelectedBodyHost", selectedBodyHost.id());
         tag.putString("SelectedSpellFocus", selectedSpellFocus);
+        ListTag quickSkillSlots = new ListTag();
+        for (int i = 0; i < QUICK_SLOT_COUNT - 1; i++) quickSkillSlots.add(net.minecraft.nbt.StringTag.valueOf(this.quickSlots[i]));
+        tag.put("QuickSkillSlots", quickSkillSlots);
 
         // 序列化已安装改造
         ListTag modList = new ListTag();
@@ -719,6 +746,11 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
         selectedBodyHost = BodyHostType.PLAYER_BODY;
         selectedSpellFocus = tag.getString("SelectedSpellFocus");
+        java.util.Arrays.fill(quickSlots, "");
+        if (tag.contains("QuickSkillSlots", Tag.TAG_LIST)) {
+            ListTag quick = tag.getList("QuickSkillSlots", Tag.TAG_STRING);
+            for (int i = 0; i < Math.min(quick.size(), QUICK_SLOT_COUNT - 1); i++) quickSlots[i] = quick.getString(i);
+        }
         if (tag.contains("SelectedBodyHost", Tag.TAG_STRING)) {
             try {
                 selectedBodyHost = BodyHostType.fromId(tag.getString("SelectedBodyHost"));

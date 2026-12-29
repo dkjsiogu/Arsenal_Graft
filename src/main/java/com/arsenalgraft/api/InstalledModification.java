@@ -4,6 +4,7 @@ import com.arsenalgraft.component.IModificationComponent;
 import com.arsenalgraft.component.ComponentFactory;
 import com.arsenalgraft.component.impl.InventoryComponent;
 import com.arsenalgraft.component.impl.VoidAspectComponent;
+import com.arsenalgraft.component.impl.ActiveSkillComponent;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -362,6 +363,14 @@ public class InstalledModification {
                 LOGGER.error("Skipped corrupt component at index {} for modification {}",
                         i, templateId, e);
             }
+        }
+
+        // Older saves predate active skills.  Backfill only the missing skill component
+        // from the current template and leave every persisted component untouched.
+        if (installed.template != null
+                && installed.template.getComponent(ActiveSkillComponent.TYPE) instanceof ActiveSkillComponent prototype
+                && !installed.components.containsKey(ActiveSkillComponent.TYPE)) {
+            installed.components.put(ActiveSkillComponent.TYPE, prototype.copy());
         }
 
         return installed;

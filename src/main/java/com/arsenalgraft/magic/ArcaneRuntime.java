@@ -137,9 +137,12 @@ public final class ArcaneRuntime {
             tacticalMountainSmash(player);
             return true;
         }
-        var selection = ArcaneArts.selected(player);
-        if (selection == null || selection.entry() == null) return false;
-        var entry = selection.entry();
+        return ActiveSkills.castSlot(player, 0);
+    }
+
+    /** Legacy art cast used by the unified active-skill dispatcher. */
+    public static boolean castArt(ServerPlayer player, ArcaneArts.Entry entry) {
+        if (entry == null) return false;
         if (entry.art().kind() == ArcaneArtComponent.Kind.INCARNATION && projection(player.getUUID()) != null) {
             projection(player.getUUID()).command(ArcaneIncarnationEntity.Command.RETURN, player.blockPosition(), null);
             return true;
@@ -444,11 +447,12 @@ public final class ArcaneRuntime {
         PROJECTIONS.clear();
         SPELLS.clear();
         MOUNTAIN_DROPS.clear();
+        ActiveSkillRuntime.clearAll();
     }
     @SubscribeEvent public static void tick(ServerTickEvent.Post event) {
         tickMountainDrops();
         if (event.getServer().getTickCount() % 20 != 0) return;
         for (var player : event.getServer().getPlayerList().getPlayers())
-            if (!ArcaneArts.entries(player).isEmpty()) PacketDistributor.sendToPlayer(player, ArcaneStatePacket.from(player));
+            if (!ActiveSkills.entries(player).isEmpty()) PacketDistributor.sendToPlayer(player, ArcaneStatePacket.from(player));
     }
 }

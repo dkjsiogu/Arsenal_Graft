@@ -31,10 +31,17 @@ public final class OpeningCatalog {
     public static Component tryIt(TemplateSummary template) {
         if (template.id().getNamespace().equals("arsenalgraft")) {
             String action = switch (template.id().getPath()) {
-                case "reinforced_arm" -> "catch";
+                case "reinforced_arm" -> "hydraulic_winch";
                 case "mountain_compress" -> "mountain";
                 case "inertial_control" -> "flight";
                 case "copper_whisker_array" -> "preview";
+                case "high_density_musculature" -> "predator_lunge";
+                case "hex_core_prismatic_eye" -> "phase_step";
+                case "hunter_ear" -> "seismic_ping";
+                case "kinetic_reservoir" -> "vent_slam";
+                case "grudge_spine" -> "grudge_roar";
+                case "territory_pleura" -> "amber_shell";
+                case "return_compass_heart" -> "return_tether";
                 default -> "";
             };
             if (!action.isEmpty()) return Component.translatable("opening.arsenalgraft.try_" + action);

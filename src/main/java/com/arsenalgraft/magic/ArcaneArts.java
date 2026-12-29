@@ -75,6 +75,7 @@ public final class ArcaneArts {
     }
 
     public static boolean nativeSelected(Player player) {
+        if (ActiveSkills.hasNativeSelected(player)) return true;
         if (entries(player).isEmpty()) return false;
         Choice selected = selected(player);
         return selected != null && selected.entry() != null;
@@ -100,6 +101,22 @@ public final class ArcaneArts {
     }
 
     public static boolean change(Player player, int delta, boolean channel) {
+        if (!ActiveSkills.entries(player).isEmpty()) {
+            var unified = ActiveSkills.choices(player);
+            var currentKey = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getQuickSkillSlot(0);
+            var current = unified.stream().filter(choice -> choice.key().equals(currentKey)).findFirst()
+                    .orElse(unified.isEmpty() ? null : unified.getFirst());
+            if (current == null || delta == 0) return false;
+            int index = unified.indexOf(current);
+            for (int i = 1; i <= unified.size(); i++) {
+                var next = unified.get(Math.floorMod(index + Integer.signum(delta) * i, unified.size()));
+                if (!channel || !next.channel().equals(current.channel()) || i == unified.size()) {
+                    if (next.entry() == null) select(player, next.key());
+                    return ActiveSkills.bindSlot(player, 0, next.key());
+                }
+            }
+            return false;
+        }
         var choices = choices(player);
         Choice current = selected(player);
         if (current == null || delta == 0) return false;
