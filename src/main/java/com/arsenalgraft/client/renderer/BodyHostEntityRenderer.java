@@ -6,16 +6,14 @@ import com.arsenalgraft.entity.BodyHostEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import net.minecraft.client.model.PlayerModel;
-import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
-import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 
-/** 使用经典玩家模型和独立贴图渲染三种宿体。 */
-public class BodyHostEntityRenderer extends MobRenderer<BodyHostEntity, PlayerModel<BodyHostEntity>> {
+/** Entity shell for the three sculpted, non-humanoid body hosts. */
+public class BodyHostEntityRenderer extends EntityRenderer<BodyHostEntity> {
     private static final ResourceLocation MAGIC_GOLEM_TEXTURE =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "textures/entity/magic_golem.png");
     private static final ResourceLocation MECHANICAL_AUTOMATON_TEXTURE =
@@ -26,7 +24,8 @@ public class BodyHostEntityRenderer extends MobRenderer<BodyHostEntity, PlayerMo
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "textures/vfx/steam_shock_ring.png");
 
     public BodyHostEntityRenderer(EntityRendererProvider.Context context) {
-        super(context, new PlayerModel<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.5F);
+        super(context);
+        this.shadowRadius = 0.62F;
     }
 
     @Override
@@ -35,17 +34,41 @@ public class BodyHostEntityRenderer extends MobRenderer<BodyHostEntity, PlayerMo
         return switch (type) {
             case MAGIC_GOLEM -> MAGIC_GOLEM_TEXTURE;
             case MECHANICAL_AUTOMATON -> MECHANICAL_AUTOMATON_TEXTURE;
-            case FLESH_GOLEM -> FLESH_GOLEM_TEXTURE;
-            case PLAYER_BODY -> FLESH_GOLEM_TEXTURE;
+            case FLESH_GOLEM, PLAYER_BODY -> FLESH_GOLEM_TEXTURE;
         };
     }
 
     @Override
     public void render(BodyHostEntity entity, float yaw, float partialTick, PoseStack pose,
                        MultiBufferSource buffers, int packedLight) {
-        super.render(entity, yaw, partialTick, pose, buffers, packedLight);
-        if (!entity.isRogueWild()) return;
+        float age = entity.tickCount + partialTick;
+        float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
+        float headYaw = Mth.rotLerp(partialTick, entity.yHeadRotO, entity.yHeadRot) - bodyYaw;
+        float headPitch = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
+        float limbSwing = entity.walkAnimation.position(partialTick);
+        float limbSwingAmount = entity.walkAnimation.speed(partialTick);
+        float hurtFlash = entity.hurtTime > 0 ? Mth.clamp((entity.hurtTime - partialTick) / 10.0F, 0.0F, 1.0F) : 0.0F;
 
+        pose.pushPose();
+        // 雕塑坐标系：+Y 向上，+Z 为实体正前方。yaw=0 朝南(+Z)，故绕 Y 旋转 -bodyYaw 即可在 360° 完全对齐朝向！
+        pose.mulPose(Axis.YP.rotationDegrees(-bodyYaw));
+        if (entity.deathTime > 0) {
+            float death = Mth.clamp((entity.deathTime + partialTick) / 20.0F, 0.0F, 1.0F);
+            pose.mulPose(Axis.ZP.rotationDegrees(death * 90.0F));
+        }
+        BodyHostSculptedRenderer.render(entity, pose, buffers, packedLight, partialTick, age,
+                limbSwing, limbSwingAmount, -headYaw, headPitch, hurtFlash);
+        pose.popPose();
+
+        if (entity.isRogueWild()) {
+            renderRogueHalo(entity, partialTick, pose, buffers);
+        }
+        // EntityRenderer keeps the standard nameplate and visibility rules.
+        super.render(entity, yaw, partialTick, pose, buffers, packedLight);
+    }
+
+    private void renderRogueHalo(BodyHostEntity entity, float partialTick, PoseStack pose,
+                                 MultiBufferSource buffers) {
         int color = switch (entity.bodyHostSpec().hostType()) {
             case MECHANICAL_AUTOMATON -> 0xFFB140;
             case FLESH_GOLEM -> 0xFF3A30;
@@ -59,9 +82,8 @@ public class BodyHostEntityRenderer extends MobRenderer<BodyHostEntity, PlayerMo
         int r = (color >> 16) & 0xFF;
         int g = (color >> 8) & 0xFF;
         int b = color & 0xFF;
-        // 环绕头冠偏下与肩宽外圈（避开上方名牌，纯白灰度环染色确保琥珀/猩红/星紫高度纯正）
         pose.pushPose();
-        pose.translate(0.0D, entity.getBbHeight() + 0.06F, 0.0D);
+        pose.translate(0.0D, entity.getBbHeight() - 0.18F, 0.0D);
         pose.mulPose(Axis.YP.rotationDegrees(time * 2.2F));
         pose.mulPose(Axis.XP.rotationDegrees(14.0F));
         WorldVfxRenderer.horizontalDisc(pose.last().pose(), halo, 0.0F, 0.0F, 0.0F,

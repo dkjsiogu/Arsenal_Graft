@@ -49,6 +49,16 @@ import java.util.List;
 
 /** A real non-player Body shell that owns a host profile and signal blackboard. */
 public class BodyHostEntity extends PathfinderMob {
+    /** Synchronized combat pose used by the sculpted renderer on both sides of the connection. */
+    public enum AnimState {
+        IDLE,
+        WINDUP,
+        STRIKE,
+        SLAM,
+        RUSH,
+        CAST_BEAM
+    }
+
     private static final String MODIFICATIONS_TAG = "BodyHostModifications";
     private static final double AUTONOMY_SCAN_RANGE = 12.0D;
     private static final double NEURAL_LINK_RANGE = 16.0D;
@@ -71,6 +81,10 @@ public class BodyHostEntity extends PathfinderMob {
             SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_ROGUE_WILD =
             SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_ANIM_STATE =
+            SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_ANIM_TICK =
+            SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
     private static final List<BodySignal> NEURAL_LINK_SIGNALS =
             List.of(BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE);
 
@@ -106,6 +120,8 @@ public class BodyHostEntity extends PathfinderMob {
         builder.define(DATA_COMBAT_TARGET_ID, -1);
         builder.define(DATA_COMBAT_PULSE_TICK, COMBAT_VISUAL_ABSENT);
         builder.define(DATA_ROGUE_WILD, false);
+        builder.define(DATA_ANIM_STATE, AnimState.IDLE.ordinal());
+        builder.define(DATA_ANIM_TICK, 0);
     }
 
     @Override
@@ -176,6 +192,9 @@ public class BodyHostEntity extends PathfinderMob {
 
         HealthStage stage = healthStage();
         LivingEntity target = selectAutonomyTarget(profiles);
+        if (target != null) {
+            tickScheduledAnimTriggers(target);
+        }
         String subject = target != null ? PlayerBodySignalRuntime.subject(target) : null;
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(signalNetwork,
                 profiles, bodyHostProfile(), subject, threatScore(target), stage);
@@ -200,10 +219,37 @@ public class BodyHostEntity extends PathfinderMob {
     }
 
     /** 血量阶段:>60% 正常 / 30-60% 受压 / <30% 濒死。 */
-    private HealthStage healthStage() {
+    public HealthStage healthStage() {
         float max = getMaxHealth();
         return max <= 0.0F ? HealthStage.NORMAL
                 : HealthStage.fromHealthFraction(getHealth() / max);
+    }
+
+    /** Current synchronized pose state. Invalid network values safely resolve to IDLE. */
+    public AnimState animState() {
+        int ordinal = entityData.get(DATA_ANIM_STATE);
+        AnimState[] states = AnimState.values();
+        return ordinal < 0 || ordinal >= states.length ? AnimState.IDLE : states[ordinal];
+    }
+
+    /** Age of the current action in ticks, including the renderer's partial tick. */
+    public float animAge(float partialTick) {
+        return Math.max(0.0F, (tickCount + partialTick) - entityData.get(DATA_ANIM_TICK));
+    }
+
+    /** Starts a synchronized action on the server. The client receives both state and start tick. */
+    public void triggerAnim(AnimState state) {
+        if (state == null) state = AnimState.IDLE;
+        entityData.set(DATA_ANIM_STATE, state.ordinal());
+        entityData.set(DATA_ANIM_TICK, tickCount);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (!level().isClientSide && animState() != AnimState.IDLE && animAge(0.0F) >= 20.0F) {
+            triggerAnim(AnimState.IDLE);
+        }
     }
 
     /** 当前血量 / 最大血量(0..1),UI 共享。 */
@@ -396,10 +442,41 @@ public class BodyHostEntity extends PathfinderMob {
         }
     }
 
+    private void tickScheduledAnimTriggers(LivingEntity target) {
+        double distance = Math.sqrt(distanceToSqr(target));
+        switch (spec.hostType()) {
+            case MAGIC_GOLEM -> {
+                if (tickCount % 45 == 35 && distance >= 4.0D && distance <= 14.0D) {
+                    triggerAnim(AnimState.CAST_BEAM);
+                }
+            }
+            case MECHANICAL_AUTOMATON -> {
+                if (tickCount % 65 == 55) {
+                    triggerAnim(AnimState.WINDUP);
+                } else if (tickCount % 65 == 0) {
+                    triggerAnim(AnimState.SLAM);
+                }
+            }
+            case FLESH_GOLEM -> {
+                if (tickCount % 28 == 0 && distance > 3.0D) {
+                    triggerAnim(AnimState.RUSH);
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
     private boolean strikeRogueMelee(LivingEntity target) {
         if (getAttackAnim(0.0F) > 0.0F) return false;
+        triggerMeleeAnim();
         swing(InteractionHand.MAIN_HAND);
         return doHurtTarget(target);
+    }
+
+    private void triggerMeleeAnim() {
+        triggerAnim(spec.hostType() == com.arsenalgraft.body.BodyHostType.MAGIC_GOLEM
+                ? AnimState.CAST_BEAM : AnimState.STRIKE);
     }
 
     public boolean isRogueWild() {
@@ -427,6 +504,7 @@ public class BodyHostEntity extends PathfinderMob {
         if (distanceToSqr(target) > AUTONOMY_MELEE_RANGE_SQR || getAttackAnim(0.0F) > 0.0F) {
             return 0.0D;
         }
+        triggerMeleeAnim();
         swing(InteractionHand.MAIN_HAND);
         boolean hit = doHurtTarget(target);
         if (hit) {

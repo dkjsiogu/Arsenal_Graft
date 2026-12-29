@@ -60,9 +60,41 @@ public final class ArcaneIncarnationRenderer extends EntityRenderer<ArcaneIncarn
                 "incarnation_sigil", net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
                         com.arsenalgraft.ArsenalGraft.MODID, "textures/vfx/arcane_cataclysm_sigil.png")));
         WorldVfxRenderer.horizontalDisc(pose.last().pose(), sigilVc, 0.0F, 0.06F, 0.0F,
-                0.72F, age * 0.028F, 255, 224, 146, 185);
+                0.78F, age * 0.028F, 255, 224, 146, 195);
         WorldVfxRenderer.horizontalDisc(pose.last().pose(), sigilVc, 0.0F, 2.08F, 0.0F,
-                0.36F, -age * 0.045F, 186, 152, 255, 165);
+                0.42F, -age * 0.055F, 186, 152, 255, 185);
+
+        // 浮空星晶肩翼与施法聚焦棱镜（让召唤法身呈现真正的公理虚影雕塑感，绝非普通透明史蒂夫）
+        var facetVc = buffer.getBuffer(com.arsenalgraft.client.rift.RiftVfxRenderTypes.emissiveSolid(
+                WorldVfxRenderer.TEX_FACET, true));
+        org.joml.Vector3f normal = new org.joml.Vector3f();
+        boolean casting = entity.castingTicks() > 0;
+        float orbitSpeed = casting ? 5.2F : 1.8F;
+        float orbitRadius = casting ? 0.56F : 0.68F;
+        pose.pushPose();
+        pose.translate(0.0D, 1.32D + Mth.sin(age * 0.10F) * 0.05D, 0.0D);
+        pose.mulPose(Axis.YP.rotationDegrees(180.0F - body));
+        for (int i = 0; i < 4; i++) {
+            float a = (age * orbitSpeed * 0.04F) + i * Mth.HALF_PI;
+            pose.pushPose();
+            pose.translate(Mth.cos(a) * orbitRadius, Mth.sin(a * 2.0F) * 0.10F, Mth.sin(a) * orbitRadius);
+            pose.mulPose(Axis.YP.rotationDegrees(-a * Mth.RAD_TO_DEG));
+            pose.mulPose(Axis.ZP.rotationDegrees(casting ? 35.0F : 18.0F));
+            CuboidMeshEmitter.cube(pose.last(), facetVc, 0x00F000F0,
+                    (i % 2 == 0) ? 0xFFFFD878 : 0xFFC4A0FF,
+                    0.09F, 0.28F, 0.09F, normal, true);
+            pose.popPose();
+        }
+        if (casting) {
+            pose.pushPose();
+            pose.translate(0.0F, 0.08F, 0.58F);
+            pose.mulPose(Axis.ZP.rotationDegrees(age * 11.0F));
+            pose.mulPose(Axis.XP.rotationDegrees(45.0F));
+            CuboidMeshEmitter.cube(pose.last(), facetVc, 0x00F000F0, 0xFF9BE8FF,
+                    0.22F, 0.22F, 0.22F, normal, true);
+            pose.popPose();
+        }
+        pose.popPose();
         super.render(entity, yaw, partialTick, pose, buffer, light);
     }
 }
