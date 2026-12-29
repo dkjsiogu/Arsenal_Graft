@@ -45,7 +45,7 @@ public final class FirstPersonMechanicalArmRenderer extends PlayerRenderer {
                 || !mc.options.getCameraType().isFirstPerson() || event.getCamera().isDetached()
                 || event.getCamera().getEntity() != player || player.isSpectator()
                 || player.isInvisible() || player.isSleeping()) return;
-        if (!MechanicalArmDebug.enabled() && MechanicalArmLayer.cachedWeaponList(player).isEmpty()
+        if (!MechanicalArmDebug.enabled() && MechanicalArmLayer.cachedRenderArms(player).isEmpty()
                 && !com.arsenalgraft.client.RangedWeaponClient.hasWeapon(player)) {
             MechanicalArmAnimationManager.clearAnimation(player.getId());
             return;

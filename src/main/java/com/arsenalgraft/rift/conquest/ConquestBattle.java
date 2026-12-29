@@ -1253,8 +1253,19 @@ public final class ConquestBattle {
             extractionSubunits = MAX_EXTRACTION_SUBUNITS;
             var data = ConquestSavedData.get(level.getServer());
             var winners = party.stream().filter(player -> !withdrawn.contains(player)).toList();
+            var journeyBefore = new java.util.HashMap<UUID, com.arsenalgraft.progression.OpeningJourney>();
+            for (UUID winner : winners) journeyBefore.put(winner, data.journey(winner));
             var before = opening != null ? OpeningDefense.beforeWin(data, winners, stage()) : Map.<UUID, OpeningDefense.Stock>of();
             boolean accepted = data.victory(core.dimension(), stage(), winners);
+            for (ServerPlayer player : partyPlayers) {
+                var previous = journeyBefore.get(player.getUUID());
+                var current = data.journey(player.getUUID());
+                if (previous != null && current != previous
+                        && ((!previous.won() && current.won()) || (!previous.s2Won() && current.s2Won()))) {
+                    com.arsenalgraft.network.BodySignalEventPacket.send(player,
+                            com.arsenalgraft.network.BodySignalEventPacket.EventKind.PROTOTYPE_UNLOCKED, stage());
+                }
+            }
             if (opening != null && accepted) {
                 for (var player : partyPlayers) OpeningDefense.receipt(data, player, before.get(player.getUUID()), stage());
             }
@@ -1287,6 +1298,17 @@ public final class ConquestBattle {
         } else if (opening != null) {
             for (var player : partyPlayers) player.sendSystemMessage(Component.translatable(
                     "opening.arsenalgraft.retry", extractionPermille() / 10, stage()).withStyle(ChatFormatting.YELLOW));
+            for (var player : partyPlayers) {
+                com.arsenalgraft.network.BodySignalEventPacket.send(player,
+                        com.arsenalgraft.network.BodySignalEventPacket.EventKind.DEFENSE_FAILURE,
+                        stage());
+            }
+        } else {
+            for (var player : partyPlayers) {
+                com.arsenalgraft.network.BodySignalEventPacket.send(player,
+                        com.arsenalgraft.network.BodySignalEventPacket.EventKind.DEFENSE_FAILURE,
+                        stage());
+            }
         }
         for (ServerPlayer player : participants()) {
             player.sendSystemMessage(LocalText.decode(message));

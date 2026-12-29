@@ -30,12 +30,32 @@ public final class ArrowGripClient {
     private static final Map<Integer, Integer> HOLDERS = new HashMap<>();
     private static boolean reaching, previousUse;
     private static int lastRefresh;
+    private static int recoilTick = Integer.MIN_VALUE;
 
     private ArrowGripClient() {}
 
     static void clear() {
         HOLDERS.clear();
         reaching = previousUse = false;
+        recoilTick = Integer.MIN_VALUE;
+    }
+
+    public static boolean isReaching(Player player) {
+        return player != null && player == Minecraft.getInstance().player && reaching;
+    }
+
+    public static boolean isHoldingArrow(Player player) {
+        return player != null && HOLDERS.containsValue(player.getId());
+    }
+
+    public static float throwRecoilProgress(Player player, float partialTicks) {
+        if (player == null || player != Minecraft.getInstance().player || recoilTick == Integer.MIN_VALUE) {
+            return 0.0F;
+        }
+        float elapsed = player.tickCount + partialTicks - recoilTick;
+        return elapsed < 0.0F || elapsed >= 6.0F
+                ? 0.0F
+                : 1.0F - elapsed / 6.0F;
     }
 
     static void accept(HeldArrowPacket packet) {
@@ -53,6 +73,7 @@ public final class ArrowGripClient {
             reaching = false;
         } else if (reaching && !use) {
             send(ArrowGripPacket.Action.RELEASE);
+            recoilTick = player.tickCount;
             reaching = false;
         } else if (mc.screen == null && use && !previousUse && !drop && ArrowGrip.freeArm(player)
                 && (mc.hitResult == null || mc.hitResult.getType() == HitResult.Type.MISS)) {

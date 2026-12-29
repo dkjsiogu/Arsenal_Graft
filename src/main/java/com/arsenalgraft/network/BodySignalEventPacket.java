@@ -34,7 +34,12 @@ public record BodySignalEventPacket(EventKind kind, float amount, int entityId) 
         AMPLIFIER_OVERHEAT,
         CORE_EXPAND,
         CLINICAL_TABLE_OPEN,
-        CLINICAL_TABLE_EXTRACT
+        CLINICAL_TABLE_EXTRACT,
+        PROTOTYPE_UNLOCKED,
+        ARROW_CATCH,
+        ARROW_REDIRECT,
+        OPERATION_BLOCKED,
+        DEFENSE_FAILURE
     }
 
     public static void send(net.minecraft.server.level.ServerPlayer player, EventKind kind, float amount) {

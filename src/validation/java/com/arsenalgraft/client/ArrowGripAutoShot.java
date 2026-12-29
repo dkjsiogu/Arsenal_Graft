@@ -105,8 +105,10 @@ public final class ArrowGripAutoShot {
                     return null;
                 });
                 case 5 -> {
-                    player.setYRot(-90);
-                    player.setXRot(0);
+                    // The target is west of the player.  Face west and add the
+                    // small ballistic elevation needed to compensate gravity.
+                    player.setYRot(90);
+                    player.setXRot(-6);
                     advance(9);
                 }
                 case 6 -> {
@@ -121,8 +123,11 @@ public final class ArrowGripAutoShot {
                     return null;
                 });
                 case 8 -> {
+                    player.setYRot(90);
+                    player.setXRot(-6);
                     AutoShotSupport.grab(mc, SCENE, "arrow_in_target");
-                    player.setYRot(0);
+                    // The second arrow must arrive from the east-facing cone.
+                    player.setYRot(-90);
                     mc.options.keyUse.setDown(true);
                     advance(8);
                 }
@@ -146,6 +151,8 @@ public final class ArrowGripAutoShot {
                     return null;
                 });
                 case 14 -> {
+                    player.setYRot(-90);
+                    player.setXRot(0);
                     mc.options.keyUse.setDown(true);
                     advance(6);
                 }
@@ -170,9 +177,9 @@ public final class ArrowGripAutoShot {
 
     private static String launch(ServerPlayer player, int side) {
         var level = player.serverLevel();
-        shot = new Arrow(level, player.getX() + 7 * side, player.getEyeY(), player.getZ(), new ItemStack(Items.ARROW), null);
+        shot = new Arrow(level, player.getX() + 7 * side, player.getEyeY() - 0.1, player.getZ(), new ItemStack(Items.ARROW), null);
         shot.pickup = AbstractArrow.Pickup.DISALLOWED;
-        shot.shoot(-side, 0, 0, 1.3F, 0);
+        shot.shoot(-side, 0.04F, 0, 1.3F, 0);
         return level.addFreshEntity(shot) ? null : "Launch failed";
     }
 

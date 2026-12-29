@@ -1,6 +1,15 @@
 package com.arsenalgraft.client.renderer;
 
 import org.joml.Vector3f;
+import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.ModificationTemplate;
+import com.arsenalgraft.api.SlotType;
+import com.arsenalgraft.body.BodyOrganRole;
+import com.arsenalgraft.body.BodyRoute;
+import com.arsenalgraft.body.BodyStage;
+import com.arsenalgraft.body.ModificationBodyProfile;
+import com.arsenalgraft.combat.MechanicalArmWeaponCache;
+import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -8,6 +17,20 @@ import static org.junit.jupiter.api.Assertions.*;
 class MechanicalArmKinematicsTest {
 
     private static final float EPSILON = 0.0005f;
+
+    @Test
+    void silhouetteClassificationAndEmptyRenderSlotKeepInstalledArmVisible() {
+        var profile = new ModificationBodyProfile(BodyRoute.MECHANICAL, BodyStage.EARLY,
+                BodyOrganRole.ACTUATOR, java.util.Map.of(), java.util.Map.of(), java.util.List.of(), java.util.List.of());
+        var template = ModificationTemplate.builder(ResourceLocation.fromNamespaceAndPath("arsenalgraft_test", "reinforced_arm"))
+                .slotType(SlotType.HAND).bodyProfile(profile).build();
+        var mod = new InstalledModification(template);
+        org.junit.jupiter.api.Assertions.assertTrue(BodySilhouetteLayer.classify(mod)
+                .contains(BodySilhouetteLayer.SilhouetteCategory.MECHANICAL));
+        var slot = new MechanicalArmWeaponCache.RenderArmSlot(net.minecraft.world.item.ItemStack.EMPTY,
+                template.getId(), mod.getId(), 0, com.arsenalgraft.api.GripType.WEAPON_ACTIVE, false);
+        org.junit.jupiter.api.Assertions.assertTrue(slot.empty());
+    }
 
     // ==================== IK 精度 ====================
 

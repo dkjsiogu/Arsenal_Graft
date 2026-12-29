@@ -16,6 +16,11 @@ public final class SurgeryVignetteRenderer {
     private static long surgeryStartMs;
     private static boolean surgeryImplant;
     private static long assimilationStartMs;
+    private static long pulseStartMs;
+    private static long pulseDurationMs;
+    private static int pulseRgb;
+    private static float pulseMaxAlpha;
+    private static int pulseThickness;
 
     private SurgeryVignetteRenderer() {}
 
@@ -26,6 +31,14 @@ public final class SurgeryVignetteRenderer {
 
     public static void triggerAssimilation() {
         assimilationStartMs = Util.getMillis();
+    }
+
+    public static void triggerEdgePulse(int rgb, float maxAlpha, long durationMs, int thickness) {
+        pulseStartMs = Util.getMillis();
+        pulseRgb = rgb & 0xFFFFFF;
+        pulseMaxAlpha = Math.max(0.0F, Math.min(1.0F, maxAlpha));
+        pulseDurationMs = Math.max(1L, durationMs);
+        pulseThickness = Math.max(1, thickness);
     }
 
     public static void render(GuiGraphics g, Minecraft mc) {
@@ -56,6 +69,17 @@ public final class SurgeryVignetteRenderer {
                 float alpha = (1.0F - t) * 0.44F;
                 drawVignetteFrame(g, w, h, 0x2CE8FF, alpha * (0.65F + 0.35F * Math.max(0.0F, wave)), 34);
                 drawVignetteFrame(g, w, h, 0xC85CFF, alpha * (0.55F + 0.45F * Math.max(0.0F, -wave)), 20);
+            }
+        }
+
+        if (pulseStartMs > 0L) {
+            long elapsed = now - pulseStartMs;
+            if (elapsed >= pulseDurationMs) {
+                pulseStartMs = 0L;
+            } else {
+                float t = elapsed / (float) pulseDurationMs;
+                float alpha = pulseMaxAlpha * (1.0F - t) * (1.0F - t);
+                drawVignetteFrame(g, w, h, pulseRgb, alpha, pulseThickness);
             }
         }
     }

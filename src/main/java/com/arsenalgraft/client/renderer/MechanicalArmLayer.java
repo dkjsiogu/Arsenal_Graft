@@ -1,6 +1,8 @@
 package com.arsenalgraft.client.renderer;
 
 import com.arsenalgraft.combat.MechanicalArmWeaponCache;
+import com.arsenalgraft.combat.ArrowGrip;
+import com.arsenalgraft.client.ArrowGripClient;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
@@ -64,14 +66,16 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
             return;
         }
 
-        List<ItemStack> weapons = cachedWeaponList(player);
+        List<MechanicalArmWeaponCache.RenderArmSlot> renderArms = cachedRenderArms(player);
         // 调试模式始终用样本武器(剑/斧/镐/方块/三叉戟),不受玩家实际装备影响,便于一图验全部持械姿态。
         if (MechanicalArmDebug.enabled()) {
-            weapons = MechanicalArmDebug.previewWeapons();
+            renderArms = MechanicalArmDebug.previewWeapons().stream()
+                    .map(stack -> new MechanicalArmWeaponCache.RenderArmSlot(stack,
+                            ArrowGrip.ARM, "debug", 0, com.arsenalgraft.api.GripType.WEAPON_ACTIVE, stack.isEmpty()))
+                    .toList();
         }
 
-        // 无可渲染武器时清理残留动画。
-        if (weapons.isEmpty()) {
+        if (renderArms.isEmpty()) {
             MechanicalArmAnimationManager.clearAnimation(player.getId());
             return;
         }
@@ -87,31 +91,43 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
 
         poseStack.pushPose();
         getParentModel().body.translateAndRotate(poseStack);
-        MechanicalArmModel.renderBodyHarness(poseStack, buffer, packedLight, weapons.size());
+        MechanicalArmModel.renderBodyHarness(poseStack, buffer, packedLight, renderArms.size());
         poseStack.popPose();
 
         // 按当前武器缓存渲染全部机械臂,动画状态只提供进度与目标。
-        for (int i = 0; i < weapons.size(); i++) {
-            ItemStack weapon = weapons.get(i);
-            if (weapon.isEmpty()) {
-                continue;
-            }
+        boolean gripPose = ArrowGripClient.isReaching(player) || ArrowGripClient.isHoldingArrow(player);
+        float recoil = ArrowGripClient.throwRecoilProgress(player, partialTicks);
+        Vector3f gripTarget = gripPose || recoil > 0.0F
+                ? worldTargetToBodyLocal(player, ArrowGrip.palm(player)) : null;
+        boolean usedGripArm = false;
+        for (int i = 0; i < renderArms.size(); i++) {
+            MechanicalArmWeaponCache.RenderArmSlot arm = renderArms.get(i);
+            ItemStack weapon = arm.weapon();
 
             float swingProgress = MechanicalArmDebug.swingProgress(0.0f);
+            float armDeploy = deployProgress;
             Vector3f targetLocal = null;
             if (animState != null && !animState.getEntries().isEmpty()) {
                 List<MechanicalArmAnimationManager.SwingEntry> entries = animState.getEntries();
-                float offset = animState.getWeaponSwingOffset(i, weapons.size());
+                float offset = animState.getWeaponSwingOffset(i, renderArms.size());
                 swingProgress = MechanicalArmDebug.swingProgress(
                         Mth.clamp(animState.getInterpolatedProgress(partialTicks) + offset, 0.0f, 1.0f));
                 // 动画条目少于武器时复用最近目标。
                 int entryIdx = Math.min(i, entries.size() - 1);
                 targetLocal = resolveTargetLocal(player, entries.get(entryIdx));
             }
+            if (!usedGripArm && (gripPose || recoil > 0.0F) && weapon.isEmpty()) {
+                usedGripArm = true;
+                targetLocal = gripTarget;
+                armDeploy = Math.max(armDeploy, gripPose ? 1.0F : recoil);
+                if (recoil > 0.0F) {
+                    swingProgress = Math.max(swingProgress, recoil * 0.65F);
+                }
+            }
 
             poseStack.pushPose();
-            renderMechanicalArm(poseStack, buffer, packedLight, i, weapons.size(),
-                    swingProgress, weapon, ageInTicks, targetLocal, deployProgress,
+            renderMechanicalArm(poseStack, buffer, packedLight, i, renderArms.size(),
+                    swingProgress, weapon, ageInTicks, targetLocal, armDeploy,
                     inertiaPitch, inertiaYaw);
             poseStack.popPose();
         }
@@ -204,6 +220,10 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
             WEAPON_LISTS.put(player.getId(), entry);
         }
         return entry.weapons();
+    }
+
+    public static List<MechanicalArmWeaponCache.RenderArmSlot> cachedRenderArms(Player player) {
+        return MechanicalArmWeaponCache.getRenderArms(player);
     }
 
     /** 每 client tick 只保留在场玩家的映射,防 entity-id 表膨胀。 */

@@ -269,20 +269,24 @@ public class ArsenalHudRenderer {
                                         ResourceLocation icon, double current, double max, int color,
                                         float alpha, String key) {
         HudSkin.icon(graphics, icon, hudX + 5, y - 1, 8, alpha);
-        int barX = hudX + 36;
-        int barW = Math.max(20, width - 36 - 42);
         boolean known = current >= 0 && max > 0;
         float ratio = known ? (float) (current / max) : 0.0F;
-        HudSkin.bar(graphics, barX, y, barW, 7, ratio, color, alpha);
         String label = Component.translatable(key).getString();
-        graphics.drawString(mc.font, ClientTextUtil.trimToWidth(mc.font, label, 18),
+        int labelW = Math.min(38, mc.font.width(label));
+        int barX = hudX + 16 + labelW + 4;
+        graphics.drawString(mc.font, label,
                 hudX + 16, y - 1, HudSkin.alphaColor(ArsenalScreenStyle.TEXT_DIM, alpha), false);
         String value = known
                 ? compactEnergy(current)
                 : Component.translatable("gui.arsenalgraft.hud_unknown").getString();
         int valueColor = known ? color : ArsenalScreenStyle.TEXT_FAINT;
         String fitted = ClientTextUtil.trimToWidth(mc.font, value, 40);
-        int textX = hudX + width - 4 - mc.font.width(fitted);
+        int valueW = Math.min(34, mc.font.width(fitted));
+        fitted = ClientTextUtil.trimToWidth(mc.font, fitted, valueW);
+        valueW = mc.font.width(fitted);
+        int barW = Math.max(16, (hudX + width - 4 - valueW - 3) - barX);
+        HudSkin.bar(graphics, barX, y, barW, 7, ratio, color, alpha);
+        int textX = hudX + width - 4 - valueW;
         graphics.drawString(mc.font, fitted, textX, y - 1,
                 HudSkin.alphaColor(valueColor, alpha), false);
     }

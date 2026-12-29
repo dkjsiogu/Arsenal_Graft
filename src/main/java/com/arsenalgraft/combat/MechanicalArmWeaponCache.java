@@ -9,6 +9,7 @@ import com.arsenalgraft.component.impl.HeterograftComponent;
 import com.arsenalgraft.component.impl.InventoryComponent;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -46,11 +47,25 @@ public class MechanicalArmWeaponCache {
 
         // 重新获取武器列表
         List<WeaponSlotInfo> weapons = fetchWeaponsFromModifications(player);
+        List<RenderArmSlot> renderArms = fetchRenderArmsFromModifications(player);
 
         // 更新缓存
-        playerCaches.put(key, new CacheEntry(weapons, currentTick));
+        playerCaches.put(key, new CacheEntry(weapons, renderArms, currentTick));
 
         return weapons;
+    }
+
+    /** Render-only arm slots. Empty weapon slots are deliberately retained so an installed arm is visible. */
+    public static List<RenderArmSlot> getRenderArms(Player player) {
+        UUID playerId = player.getUUID();
+        CacheKey key = new CacheKey(playerId, player.level().isClientSide);
+        long currentTick = player.level().getGameTime();
+        CacheEntry cache = playerCaches.get(key);
+        if (cache != null && cache.isValid(currentTick)) return cache.renderArms;
+        List<WeaponSlotInfo> weapons = fetchWeaponsFromModifications(player);
+        List<RenderArmSlot> renderArms = fetchRenderArmsFromModifications(player);
+        playerCaches.put(key, new CacheEntry(weapons, renderArms, currentTick));
+        return renderArms;
     }
 
     /**
@@ -138,6 +153,34 @@ public class MechanicalArmWeaponCache {
         return weapons;
     }
 
+    private static List<RenderArmSlot> fetchRenderArmsFromModifications(Player player) {
+        List<RenderArmSlot> arms = new ArrayList<>();
+        PlayerModificationData data = RemotePlayerModifications.view(player);
+        int slot = 0;
+        for (InstalledModification mod : data.getAllModifications()) {
+            if (!mod.isActive()) continue;
+            for (var component : mod.getComponents().values()) {
+                if (component instanceof HeterograftComponent hetero) {
+                    for (var config : hetero.getArmConfigs()) {
+                        if (config.slotIndex() < 0
+                                || config.slotIndex() >= hetero.getTotalSlots()) continue;
+                        ItemStack item = hetero.getItem(config.slotIndex());
+                        arms.add(new RenderArmSlot(item, mod.getTemplateId(), mod.getId(), slot++,
+                                config.gripType(), item.isEmpty()));
+                    }
+                } else if (component instanceof InventoryComponent inv
+                        && inv.getSlotFilter() == SlotFilter.WEAPON) {
+                    for (int i = 0; i < inv.getSlotCount(); i++) {
+                        ItemStack item = inv.getItem(i);
+                        arms.add(new RenderArmSlot(item, mod.getTemplateId(), mod.getId(), slot++,
+                                GripType.WEAPON_ACTIVE, item.isEmpty()));
+                    }
+                }
+            }
+        }
+        return arms;
+    }
+
     /**
      * 检查改造是否有武器类型的物品栏组件
      */
@@ -167,15 +210,25 @@ public class MechanicalArmWeaponCache {
         }
     }
 
+    public record RenderArmSlot(ItemStack weapon, ResourceLocation templateId, String modificationId,
+                                int slotIndex, GripType gripType, boolean empty) {
+        public RenderArmSlot {
+            weapon = weapon == null ? ItemStack.EMPTY : weapon;
+            empty = weapon.isEmpty();
+        }
+    }
+
     /**
      * 缓存条目
      */
     private static class CacheEntry {
         final List<WeaponSlotInfo> weapons;
+        final List<RenderArmSlot> renderArms;
         final long createdTick;
 
-        CacheEntry(List<WeaponSlotInfo> weapons, long createdTick) {
+        CacheEntry(List<WeaponSlotInfo> weapons, List<RenderArmSlot> renderArms, long createdTick) {
             this.weapons = List.copyOf(weapons);
+            this.renderArms = List.copyOf(renderArms);
             this.createdTick = createdTick;
         }
 

@@ -156,6 +156,22 @@ public final class ClientPayloadHandlers {
                 com.arsenalgraft.client.renderer.SurgeryVignetteRenderer.triggerSurgery(implant);
                 com.arsenalgraft.client.chrono.CameraSpringShake.impulse(0.85F, 0.35F, 0.60F);
             }
+            case PROTOTYPE_UNLOCKED -> {
+                com.arsenalgraft.client.renderer.SurgeryVignetteRenderer.triggerEdgePulse(0xE6A23C, 0.78F, 850L, 24);
+                com.arsenalgraft.client.chrono.CameraSpringShake.impulse(0.35F, 0.0F, 0.18F);
+            }
+            case ARROW_CATCH -> {
+                com.arsenalgraft.client.renderer.SurgeryVignetteRenderer.triggerEdgePulse(0x55E8E5, 0.62F, 260L, 16);
+                com.arsenalgraft.client.chrono.CameraSpringShake.impulse(0.22F, 0.0F, 0.0F);
+            }
+            case ARROW_REDIRECT -> {
+                com.arsenalgraft.client.renderer.SurgeryVignetteRenderer.triggerEdgePulse(0xE6A23C, 0.72F, 220L, 18);
+                com.arsenalgraft.client.chrono.CameraSpringShake.impulse(0.50F, 0.22F, 0.14F);
+            }
+            case OPERATION_BLOCKED, DEFENSE_FAILURE -> {
+                com.arsenalgraft.client.renderer.SurgeryVignetteRenderer.triggerEdgePulse(0xE63F32, 0.82F, 520L, 28);
+                com.arsenalgraft.client.chrono.CameraSpringShake.impulse(0.20F, 0.80F, 0.0F);
+            }
             case ASSIMILATION_CEREMONY -> {
                 if (mc.player != null && mc.player.getId() == packet.entityId()) {
                     com.arsenalgraft.client.chrono.AetherPhaseViewEffects.triggerAssimilationCeremony();

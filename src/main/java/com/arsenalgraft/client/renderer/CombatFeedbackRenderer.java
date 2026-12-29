@@ -110,6 +110,31 @@ public final class CombatFeedbackRenderer {
                 mc.player.level().playSound(mc.player, mc.player.getX(), mc.player.getY(), mc.player.getZ(),
                         SoundEvents.IRON_GOLEM_REPAIR, SoundSource.PLAYERS, 0.9F, 0.65F);
             }
+            case PROTOTYPE_UNLOCKED -> {
+                text = Component.translatable("feedback.arsenalgraft.prototype_unlocked").getString();
+                color = 0xFFFFC04D;
+                sound = SoundEvents.PLAYER_LEVELUP;
+            }
+            case ARROW_CATCH -> {
+                text = Component.translatable("feedback.arsenalgraft.arrow_catch").getString();
+                color = 0xFF66E6E0;
+                sound = SoundEvents.CHAIN_HIT;
+            }
+            case ARROW_REDIRECT -> {
+                text = Component.translatable("feedback.arsenalgraft.arrow_redirect").getString();
+                color = 0xFFFFB347;
+                sound = SoundEvents.PISTON_EXTEND;
+            }
+            case OPERATION_BLOCKED -> {
+                text = Component.translatable("feedback.arsenalgraft.operation_blocked").getString();
+                color = 0xFFFF5147;
+                sound = SoundEvents.ANVIL_LAND;
+            }
+            case DEFENSE_FAILURE -> {
+                text = Component.translatable("feedback.arsenalgraft.defense_failure").getString();
+                color = 0xFFFF5A3D;
+                sound = SoundEvents.WARDEN_HURT;
+            }
             default -> {
                 return;
             }

@@ -74,6 +74,10 @@ public final class OpeningDiscoveries {
 
         var after = ledger.journey(id);
         boolean ready = after.available(OpeningJourney.Offer.PROTOTYPE);
+        if (ready && !before.available(OpeningJourney.Offer.PROTOTYPE)) {
+            com.arsenalgraft.network.BodySignalEventPacket.send(player,
+                    com.arsenalgraft.network.BodySignalEventPacket.EventKind.PROTOTYPE_UNLOCKED, 1.0F);
+        }
         var text = Component.translatable("opening.arsenalgraft.record",
                 Component.translatable(discovery.key()), after.count(), OpeningJourney.REQUIRED)
                 .withStyle(ChatFormatting.AQUA);

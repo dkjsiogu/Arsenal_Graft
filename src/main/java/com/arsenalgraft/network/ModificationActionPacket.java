@@ -199,6 +199,7 @@ public record ModificationActionPacket(
             ArsenalGraft.LOGGER.warn("玩家 {} 尝试安装不存在的改造模板: {}",
                     player.getName().getString(), templateId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.template_not_found"));
+            blocked(player);
             return;
         }
 
@@ -206,6 +207,7 @@ public record ModificationActionPacket(
         if (!template.hasRequiredMods()) {
             ArsenalGraft.LOGGER.warn("改造 {} 缺少所需 mod {}", templateId, template.getRequiredMods());
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.requires_mods"));
+            blocked(player);
             return;
         }
 
@@ -214,6 +216,7 @@ public record ModificationActionPacket(
         if (data.slotUsage(template.getSlotType()) >= data.effectiveSlotCapacity(template.getSlotType())) {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.slot_full",
                     Component.translatable(template.getSlotType().getTranslationKey())));
+            blocked(player);
             return;
         }
 
@@ -223,12 +226,14 @@ public record ModificationActionPacket(
         var payment = MaterialPayment.prepare(player, cost.materials(), GraftTier.requiredFor(template, 1), cost.chips());
         if (payment == null) {
             MaterialPayment.reportShortfall(player, cost.materials(), GraftTier.requiredFor(template, 1), cost.chips());
+            blocked(player);
             return;
         }
         boolean nearTable = com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
                 player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS);
         if (!player.isCreative() && com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant() && !nearTable) {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.table_required"));
+            blocked(player);
             return;
         }
         var installed = payment.execute(() -> offer == null
@@ -239,6 +244,10 @@ public record ModificationActionPacket(
             if (!player.isCreative() && nearTable) {
                 com.arsenalgraft.body.ClinicalSurgeryRitual.trigger(player, true);
                 com.arsenalgraft.progression.ArsenalProgression.recordSurgicalHub(player);
+            } else if (offer != null) {
+                // Opening S1/S2 redemptions still get the implant ceremony feedback
+                // when creative mode or a relaxed table rule bypasses the ritual.
+                BodySignalEventPacket.send(player, BodySignalEventPacket.EventKind.SURGERY_IMPLANT, 0.0F);
             }
             ArsenalGraft.LOGGER.info("玩家 {} 安装改造 {}", player.getName().getString(), templateId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.modification_installed",
@@ -249,7 +258,12 @@ public record ModificationActionPacket(
             ArsenalGraft.LOGGER.warn("玩家 {} 安装改造 {} 失败（可能已达上限）",
                     player.getName().getString(), templateId);
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.install_failed"));
+            blocked(player);
         }
+    }
+
+    private static void blocked(ServerPlayer player) {
+        BodySignalEventPacket.send(player, BodySignalEventPacket.EventKind.OPERATION_BLOCKED, 1.0F);
     }
 
     private static boolean canRedeem(ServerPlayer player, ModificationTemplate template, OpeningJourney.Offer offer) {
@@ -259,6 +273,7 @@ public record ModificationActionPacket(
                 || !OpeningJourney.accepts(offer, template.getId(), template.getBodyProfile())
                 || !ConquestSavedData.get(player.server).openingOffers(player.getUUID()).available(offer)) {
             player.sendSystemMessage(Component.translatable("opening.arsenalgraft.unavailable"));
+            blocked(player);
             return false;
         }
         return true;
@@ -275,6 +290,7 @@ public record ModificationActionPacket(
         if (template == null || mod.getLevel() != 1 || !template.getLevelable().canUpgrade()
                 || GraftTier.requiredFor(template, 2) != GraftTier.BASIC) {
             player.sendSystemMessage(Component.translatable("opening.arsenalgraft.unavailable"));
+            blocked(player);
             return;
         }
         var offer = OpeningJourney.Offer.REINVEST;
@@ -283,12 +299,14 @@ public record ModificationActionPacket(
                 && !com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
                         player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS)) {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.table_required"));
+            blocked(player);
             return;
         }
         var cost = OpeningJourney.REINVEST_COST;
         var payment = MaterialPayment.prepare(player, cost.materials(), GraftTier.BASIC, cost.chips());
         if (payment == null) {
             MaterialPayment.reportShortfall(player, cost.materials(), GraftTier.BASIC, cost.chips());
+            blocked(player);
             return;
         }
         var target = mod;

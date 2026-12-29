@@ -61,6 +61,19 @@ class PacketCodecRoundTripTest {
     }
 
     @Test
+    void waveTwoBodySignalKindsRoundTrip() {
+        for (var kind : new BodySignalEventPacket.EventKind[] {
+                BodySignalEventPacket.EventKind.PROTOTYPE_UNLOCKED,
+                BodySignalEventPacket.EventKind.ARROW_CATCH,
+                BodySignalEventPacket.EventKind.ARROW_REDIRECT,
+                BodySignalEventPacket.EventKind.OPERATION_BLOCKED,
+                BodySignalEventPacket.EventKind.DEFENSE_FAILURE}) {
+            var packet = new BodySignalEventPacket(kind, 2.0F, 7);
+            assertEquals(packet, roundTrip(packet, BodySignalEventPacket.STREAM_CODEC));
+        }
+    }
+
+    @Test
     void voidAspectSelectionRoundTrip() {
         SelectVoidAspectSpellPacket original = new SelectVoidAspectSpellPacket(2, 5);
         assertEquals(original, roundTrip(original, SelectVoidAspectSpellPacket.STREAM_CODEC));

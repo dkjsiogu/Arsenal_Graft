@@ -53,6 +53,7 @@ public class ArsenalRendererRegistry {
                 playerRenderer.addLayer(new RangedWeaponLayer(playerRenderer));
                 playerRenderer.addLayer(new VoidAspectLayer(playerRenderer));
                 playerRenderer.addLayer(new ArcaneWingsLayer(playerRenderer));
+                playerRenderer.addLayer(new BodySilhouetteLayer(playerRenderer));
                 playerRenderer.addLayer(new BodySignalVfxLayer(playerRenderer));
                 playerRenderer.addLayer(new ManaShieldLayer(playerRenderer));
                 ArsenalGraft.LOGGER.info("已为玩家模型 {} 添加机械臂/光翼/虚空法术/魔力护盾渲染层", skin);

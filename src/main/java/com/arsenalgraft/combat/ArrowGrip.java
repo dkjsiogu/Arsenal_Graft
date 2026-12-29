@@ -55,7 +55,7 @@ public final class ArrowGrip {
 
     public static boolean freeArm(Player player) {
         if (!player.isAlive() || player.isSpectator() || player.isUsingItem()
-                || !player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()) return false;
+                || !player.getMainHandItem().isEmpty() || WeaponUtils.isWeapon(player.getOffhandItem())) return false;
         for (var mod : player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications()) {
             if (mod.isActive() && ARM.equals(mod.getTemplateId())
                     && mod.getComponent("inventory") instanceof InventoryComponent hand && hand.isEmpty()) return true;
@@ -157,7 +157,11 @@ public final class ArrowGrip {
             first.hurtMarked = true;
             first.hasImpulse = true;
             player.playNotifySound(SoundEvents.CHAIN_HIT, SoundSource.PLAYERS, 0.85F, 1.4F);
+            player.serverLevel().sendParticles(ParticleTypes.CRIT,
+                    first.getX(), first.getY(), first.getZ(), 8, 0.18, 0.18, 0.18, 0.12);
             player.displayClientMessage(Component.translatable("message.arsenalgraft.grip.caught"), true);
+            com.arsenalgraft.network.BodySignalEventPacket.send(player,
+                    com.arsenalgraft.network.BodySignalEventPacket.EventKind.ARROW_CATCH, 1.0F);
             share(grip, true);
         }
         var arrow = grip.arrow;
@@ -206,6 +210,16 @@ public final class ArrowGrip {
             ((ProjectileAccessor) arrow).arsenalgraft$setLeftOwner(false);
             arrow.shoot(aim.x, aim.y, aim.z, (float) grip.speed, 0);
             player.playNotifySound(SoundEvents.ARROW_SHOOT, SoundSource.PLAYERS, 0.6F, 1.15F);
+            player.playNotifySound(SoundEvents.PISTON_EXTEND, SoundSource.PLAYERS, 0.45F, 1.5F);
+            for (int step = 1; step <= 3; step++) {
+                Vec3 pt = arrow.position().add(aim.scale(step * 0.45));
+                player.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                        pt.x, pt.y, pt.z, 3, 0.06, 0.06, 0.06, 0.04);
+            }
+            player.serverLevel().sendParticles(ParticleTypes.CRIT,
+                    arrow.getX(), arrow.getY(), arrow.getZ(), 6, 0.12, 0.12, 0.12, 0.18);
+            com.arsenalgraft.network.BodySignalEventPacket.send(player,
+                    com.arsenalgraft.network.BodySignalEventPacket.EventKind.ARROW_REDIRECT, 1.0F);
         } else {
             arrow.setDeltaMovement(0, -0.08, 0);
         }
