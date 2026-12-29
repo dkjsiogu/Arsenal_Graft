@@ -64,6 +64,7 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
         Component confirmLabel = Component.translatable(offer == OpeningJourney.Offer.PROTOTYPE
                 ? "opening.arsenalgraft.confirm_field"
                 : offer == OpeningJourney.Offer.REINVEST ? "opening.arsenalgraft.confirm_reward"
+                : offer == OpeningJourney.Offer.SUPPORT ? "opening.arsenalgraft.confirm_support"
                 : offer == OpeningJourney.Offer.S2 ? "opening.arsenalgraft.confirm_s2"
                 : instance != null
                 ? "gui.arsenalgraft.order.confirm_upgrade"
@@ -88,7 +89,8 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         drawFrame(g);
         g.drawString(font, ClientTextUtil.trimToWidth(font,
-                Component.translatable("gui.arsenalgraft.order.payment_rule").getString(), contentW()), contentX(), contentY() + 2,
+                Component.translatable(offer == OpeningJourney.Offer.S2 ? "opening.arsenalgraft.s2_paid"
+                        : "gui.arsenalgraft.order.payment_rule").getString(), contentW()), contentX(), contentY() + 2,
                 ArsenalScreenStyle.TEXT_DIM, false);
         ArsenalScreenStyle.drawInset(g, contentX(), listY(), contentW(), listH());
         Component note = Component.translatable(offer != null ? "opening.arsenalgraft.confirm_note" : craftAsPod
@@ -111,6 +113,11 @@ public final class ModificationOrderScreen extends ArsenalSubScreen {
     }
 
     private void renderCosts(GuiGraphics g) {
+        if (offer == OpeningJourney.Offer.S2) {
+            wrapped(g, Component.literal(String.join(" ", template.description())), contentX() + 8,
+                    listY() + 8, contentW() - 16, listY() + listH() - 6, ArsenalScreenStyle.TEXT);
+            return;
+        }
         Map<ResourceLocation, Long> costs = new LinkedHashMap<>();
         ResourceLocation chip;
         if (offer != null) {

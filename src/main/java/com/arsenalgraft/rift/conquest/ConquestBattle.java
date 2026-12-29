@@ -1253,10 +1253,10 @@ public final class ConquestBattle {
             extractionSubunits = MAX_EXTRACTION_SUBUNITS;
             var data = ConquestSavedData.get(level.getServer());
             var winners = party.stream().filter(player -> !withdrawn.contains(player)).toList();
-            var before = opening != null ? OpeningDefense.beforeWin(data, winners) : Map.<UUID, OpeningDefense.Stock>of();
+            var before = opening != null ? OpeningDefense.beforeWin(data, winners, stage()) : Map.<UUID, OpeningDefense.Stock>of();
             boolean accepted = data.victory(core.dimension(), stage(), winners);
             if (opening != null && accepted) {
-                for (var player : partyPlayers) OpeningDefense.receipt(data, player, before.get(player.getUUID()));
+                for (var player : partyPlayers) OpeningDefense.receipt(data, player, before.get(player.getUUID()), stage());
             }
             for (CoreRecord other : data.cores()) {
                 if (other.dimension().equals(core.dimension()) && other.ready() && other.builtStage() < stage()) {
@@ -1286,7 +1286,7 @@ public final class ConquestBattle {
             WorldLossRuntime.refresh(level.getServer());
         } else if (opening != null) {
             for (var player : partyPlayers) player.sendSystemMessage(Component.translatable(
-                    "opening.arsenalgraft.retry", extractionPermille() / 10).withStyle(ChatFormatting.YELLOW));
+                    "opening.arsenalgraft.retry", extractionPermille() / 10, stage()).withStyle(ChatFormatting.YELLOW));
         }
         for (ServerPlayer player : participants()) {
             player.sendSystemMessage(LocalText.decode(message));

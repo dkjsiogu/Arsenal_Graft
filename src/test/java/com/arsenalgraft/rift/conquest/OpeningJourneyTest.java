@@ -51,7 +51,10 @@ class OpeningJourneyTest {
         assertEquals(5, fresh.objective(false, false, false, true, false));
         var won = ready.redeem(PROTOTYPE, TEMPLATE).victory();
         assertEquals(6, won.objective(true, true, true, true, false));
-        assertEquals(-1, won.redeem(REINVEST, TEMPLATE).objective(false, false, false, false, false));
+        var reinvested = won.redeem(REINVEST, TEMPLATE);
+        assertEquals(7, reinvested.objective(false, false, false, false, false));
+        assertEquals(7, reinvested.objective(false, true, true, true, false));
+        assertEquals(8, reinvested.s2Victory().objective(false, true, true, true, false));
         assertEquals(-1, fresh.objective(false, false, false, false, true));
     }
 
@@ -89,17 +92,53 @@ class OpeningJourneyTest {
     }
 
     @Test void secondVictoryOpensOneDifferentMidgameChoice() {
+        assertSame(OpeningJourney.EMPTY, OpeningJourney.EMPTY.s2Victory());
         var state = OpeningJourney.EMPTY.victory().s2Victory();
         assertTrue(state.available(S2));
         assertEquals(OpeningJourney.S2_COST, OpeningJourney.cost(S2, List.of()));
+        assertTrue(OpeningJourney.S2_COST.materials().isEmpty());
+        assertEquals(0, OpeningJourney.S2_COST.chips());
         var chosen = state.redeem(S2, TEMPLATE);
         assertTrue(chosen.s2Graduated());
         assertFalse(chosen.available(S2));
         assertEquals(-1, chosen.objective(false, true, true, true, false));
         var ledger = new ConquestSavedData();
         assertTrue(ledger.victory(OVERWORLD, 1, List.of(A)));
-        assertTrue(ledger.victory(OVERWORLD, 2, List.of(A)));
+        assertTrue(ledger.victory(OVERWORLD, 2, List.of(A, B)));
         assertTrue(ledger.journey(A).available(S2));
+        assertFalse(ledger.journey(B).available(S2));
+        assertNull(ledger.redeemOpening(A, S2, TEMPLATE, () -> null));
+        assertTrue(ledger.journey(A).available(S2));
+        assertEquals(1, ledger.redeemOpening(A, S2, TEMPLATE, () -> 1));
+        var restored = ConquestSavedData.load(ledger.save(new CompoundTag(), null), null);
+        assertTrue(restored.victory(OVERWORLD, 2, List.of(A)));
+        assertTrue(restored.journey(A).s2Graduated());
+        assertNull(restored.redeemOpening(A, S2, TEMPLATE, () -> 1));
+        assertTrue(restored.journey(A).available(REINVEST));
+    }
+
+    @Test void worldSamplesOpenAnOptionalPersonalSupportChoiceIndependentOfBothWins() {
+        var ledger = new ConquestSavedData();
+        assertTrue(ledger.victory(OVERWORLD, 1, List.of(A)));
+        var realm = ledger.dimension(OVERWORLD);
+        var gold = ResourceLocation.withDefaultNamespace("gold_ingot");
+        realm.seedSample(gold);
+        realm.seedSample(gold);
+        realm.seedSample(ResourceLocation.withDefaultNamespace("coal"));
+        assertEquals(1, ledger.openingOffers(A).samples());
+        assertNull(ledger.redeemOpening(A, SUPPORT, TEMPLATE, () -> 1));
+        realm.seedSample(ResourceLocation.withDefaultNamespace("amethyst_shard"));
+        assertTrue(ledger.openingOffers(A).available(SUPPORT));
+        assertFalse(ledger.openingOffers(B).available(SUPPORT));
+        assertNull(ledger.redeemOpening(A, SUPPORT, TEMPLATE, () -> null));
+        assertEquals(1, ledger.redeemOpening(A, SUPPORT, TEMPLATE, () -> 1));
+        assertTrue(ledger.victory(OVERWORLD, 1, List.of(B)));
+        var restored = ConquestSavedData.load(ledger.save(new CompoundTag(), null), null);
+        assertEquals(TEMPLATE.toString(), restored.journey(A).support());
+        assertNull(restored.redeemOpening(A, SUPPORT, TEMPLATE, () -> 2));
+        assertTrue(restored.openingOffers(B).available(SUPPORT));
+        assertTrue(restored.journey(A).available(REINVEST));
+        assertFalse(restored.journey(A).available(S2));
     }
 
     @Test void migrationOnlyCreditsQualifiedStageOnePlayersOnce() {
@@ -145,7 +184,7 @@ class OpeningJourneyTest {
     @Test void actualFirstPayoutCoversChoiceForSoloAndSmallParty() {
         for (var party : List.of(List.of(A), List.of(A, B))) {
             var data = new ConquestSavedData();
-            var before = OpeningDefense.beforeWin(data, party);
+            var before = OpeningDefense.beforeWin(data, party, 1);
             assertTrue(data.victory(OVERWORLD, 1, party));
             for (UUID id : party) {
                 assertTrue(data.journey(id).available(REINVEST));
@@ -153,13 +192,14 @@ class OpeningJourneyTest {
                 assertTrue(gain.iron() > 0 && gain.copper() > 0 && gain.coal() > 0);
                 assertTrue(data.account(id).copy().pay(MaterialPayment.sum(OpeningJourney.REINVEST_COST.materials())));
             }
-            assertTrue(OpeningDefense.beforeWin(data, party).isEmpty());
+            assertTrue(OpeningDefense.beforeWin(data, party, 1).isEmpty());
         }
     }
 
     @Test void dismantlingRequiresOneContinuousHoldOnTheSameCrystal() {
         assertTrue(OpeningDefense.enabled(OVERWORLD, 1));
-        assertFalse(OpeningDefense.enabled(OVERWORLD, 2));
+        assertTrue(OpeningDefense.enabled(OVERWORLD, 2));
+        assertFalse(OpeningDefense.enabled(OVERWORLD, 3));
         assertFalse(OpeningDefense.enabled(ResourceLocation.withDefaultNamespace("the_end"), 1));
         OpeningDefense.Channel charge = null;
         for (int i = 1; i < 60; i++) charge = OpeningDefense.Channel.advance(charge, A, i);

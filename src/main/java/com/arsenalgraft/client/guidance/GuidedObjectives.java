@@ -19,7 +19,7 @@ import java.util.List;
 
 /** 根据真实身体、个人经历和主世界资格派生当前建议。界面只给指引，不拦截玩家跳步。 */
 public final class GuidedObjectives {
-    private static final int MAX_OBJECTIVES = 7;
+    private static final int MAX_OBJECTIVES = 9;
     private static final String PREFIX = "objective.arsenalgraft.";
 
     private static int current;
@@ -61,7 +61,7 @@ public final class GuidedObjectives {
             seeded = true;
             ArsenalGuidance.seed(player);
             openingToastPending = true;
-        } else if (next != current && next > 1 && Minecraft.getInstance().screen == null) {
+        } else if (next != current && next > 0) {
             openingToastPending = true;
         }
         current = next;
@@ -76,14 +76,29 @@ public final class GuidedObjectives {
         if (current == -1) return;
         mc.getToasts().addToast(new ArsenalGuidanceToast(
                 Component.translatable(PREFIX + current + ".title"),
-                Component.translatable(current <= GATHERING_HINT_UNTIL
-                        ? "toast.arsenalgraft.opening.body" : "toast.arsenalgraft.opening.next")));
+                Component.translatable(current <= GATHERING_HINT_UNTIL ? "toast.arsenalgraft.opening.body"
+                        : current >= 7 ? "toast.arsenalgraft.opening.s2" : "toast.arsenalgraft.opening.next")));
     }
 
     public static int currentObjective() { return current; }
 
     public static boolean allComplete() {
         return currentObjective() == -1;
+    }
+
+    public static boolean samplingActive() {
+        var player = Minecraft.getInstance().player;
+        return player != null && player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                .getAllModifications().stream().anyMatch(com.arsenalgraft.api.InstalledModification::isActive);
+    }
+
+    public static Component chapter(OpeningJourney state, boolean banner) {
+        String key = state.available(OpeningJourney.Offer.S2) ? "banner_s2"
+                : state.s2Graduated() ? "banner_done"
+                : state.graduated() ? "banner_prepare"
+                : banner && state.available(OpeningJourney.Offer.REINVEST) ? "banner_return"
+                : banner && state.available(OpeningJourney.Offer.PROTOTYPE) ? "banner_field" : "title";
+        return Component.translatable("opening.arsenalgraft." + key);
     }
 
     public static String currentTitle() {
@@ -104,7 +119,17 @@ public final class GuidedObjectives {
 
     /** 目标正文:第 1 步(植入)在手术台旁时换成已连接版本,免得玩家对着台子还被告知去找台子。 */
     private static Component objectiveBody(int objective) {
-        if (objective == 2) return Component.translatable(PREFIX + "2.body", journey().count(), OpeningJourney.REQUIRED);
+        if (objective == 2) return samplingActive()
+                ? Component.translatable(PREFIX + "2.body", journey().count(), OpeningJourney.REQUIRED)
+                : Component.translatable("opening.arsenalgraft.need_active");
+        if (objective == 7 && ClientConquestState.snapshot().getCompound("Core").isEmpty()) {
+            return Component.translatable(PREFIX + "7.body.no_core");
+        }
+        if (objective == 7 && journey().support().isEmpty()) {
+            return journey().available(OpeningJourney.Offer.SUPPORT)
+                    ? Component.translatable(PREFIX + "7.body.ready")
+                    : Component.translatable(PREFIX + "7.body.samples", journey().samples(), OpeningJourney.SAMPLE_GOAL);
+        }
         if (objective == 3 && journey().available(OpeningJourney.Offer.PROTOTYPE)) {
             return Component.translatable(PREFIX + "3.body.prototype");
         }

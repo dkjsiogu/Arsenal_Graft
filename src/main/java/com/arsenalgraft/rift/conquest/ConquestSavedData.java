@@ -60,6 +60,11 @@ public final class ConquestSavedData extends SavedData {
         return journeys.getOrDefault(owner, OpeningJourney.EMPTY);
     }
 
+    /** 展示和扣单均从当前世界账本推导，不能把客户端上报的样本数当作资格。 */
+    public OpeningJourney openingOffers(UUID owner) {
+        return journey(owner).withSamples(ConquestStageReadiness.shallowSamples(allSeededSamples()));
+    }
+
     public boolean discover(UUID owner, OpeningJourney.Discovery discovery) {
         OpeningJourney before = journey(owner);
         OpeningJourney after = before.discover(discovery);
@@ -72,7 +77,7 @@ public final class ConquestSavedData extends SavedData {
     /** 只在实际植入或升级成功时核销。用服务端记录挡住重发、重登及不同订单号的重复领取。 */
     public <T> T redeemOpening(UUID owner, OpeningJourney.Offer offer, ResourceLocation template,
                                java.util.function.Supplier<T> action) {
-        OpeningJourney previous = journey(owner);
+        OpeningJourney previous = offer == OpeningJourney.Offer.SUPPORT ? openingOffers(owner) : journey(owner);
         if (!previous.available(offer)) return null;
         journeys.put(owner, previous.redeem(offer, template));
         boolean success = false;
@@ -539,7 +544,11 @@ public final class ConquestSavedData extends SavedData {
             }
         }
         if (stage == 2 && id.equals(OpeningJourney.OVERWORLD)) {
-            for (UUID participant : participants) journeys.put(participant, journey(participant).s2Victory());
+            for (UUID participant : participants) {
+                var previous = journey(participant);
+                var after = previous.s2Victory(dimension.qualified(participant));
+                if (after != previous) journeys.put(participant, after);
+            }
         }
         int flag = 1 << (stage - 1);
         if ((dimension.firstClears & flag) == 0) {

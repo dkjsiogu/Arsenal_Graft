@@ -81,6 +81,7 @@ public record OpeningPlan(ResourceLocation id, OpeningJourney.Offer offer) {
         if (template == null || (tracked.offer == null && body.getInstallCountByTemplate(tracked.id) > initialCount)
                 || (tracked.offer == OpeningJourney.Offer.PROTOTYPE && !state.prototype().isEmpty())
                 || (tracked.offer == OpeningJourney.Offer.REINVEST && state.graduated())
+                || (tracked.offer == OpeningJourney.Offer.SUPPORT && !state.support().isEmpty())
                 || (tracked.offer == OpeningJourney.Offer.S2 && state.s2Graduated())) {
             reset();
             return;

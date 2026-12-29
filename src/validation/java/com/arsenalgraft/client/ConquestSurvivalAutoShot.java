@@ -1024,6 +1024,36 @@ public final class ConquestSurvivalAutoShot {
     private static boolean defend(Minecraft mc) {
         if (phase > 25) return false;
         double range = mc.player.getHealth() < mc.player.getMaxHealth() * 0.6 ? 14 : 4;
+        // 采集途中先解决直视范围内的弓手。继续跟随旧采矿路径会把后背留给弓手。
+        if (OPENING_GATHER && phase >= 6 && phase < 23) {
+            LivingEntity shooter = null;
+            double best = 15 * 15;
+            for (var e : mc.level.entitiesForRendering()) {
+                if (!(e instanceof net.minecraft.world.entity.monster.AbstractSkeleton sk) || !sk.isAlive()
+                        || !mc.player.hasLineOfSight(sk) || sk.getId() == ignoredId && ticks < ignoredUntil) continue;
+                double distance = mc.player.distanceToSqr(sk);
+                if (distance < best) {
+                    best = distance;
+                    shooter = sk;
+                }
+            }
+            if (shooter != null && (best <= 9 || Math.abs(shooter.getY() - mc.player.getY()) < 2)) {
+                if (defenseId != shooter.getId() || defenseHealth != (int) shooter.getHealth()) {
+                    defenseId = shooter.getId();
+                    defenseHealth = (int) shooter.getHealth();
+                    defenseStuck = 0;
+                }
+                if (++defenseStuck < 110) {
+                    hunt(mc, shooter);
+                    mc.options.keySprint.setDown(best > 9);
+                    return true;
+                }
+                ignoredId = shooter.getId();
+                ignoredUntil = ticks + 100;
+                defenseUntil = 0;
+                defenseStuck = 0;
+            }
+        }
         if (ticks < defenseUntil && mc.level.getEntity(defenseId) instanceof LivingEntity prior
                 && prior.isAlive() && mc.player.hasLineOfSight(prior) && mc.player.distanceToSqr(prior) <= range * range) {
             int health = (int) prior.getHealth();
@@ -1280,7 +1310,8 @@ public final class ConquestSurvivalAutoShot {
     private static boolean eat(Minecraft mc) {
         if (mc.player.isUsingItem()) return true;
         mc.options.keyUse.setDown(false);
-        if (mc.player.getFoodData().getFoodLevel() >= 18) return false;
+        if (mc.player.getFoodData().getFoodLevel() >= (OPENING_GATHER && mc.player.getHealth() < mc.player.getMaxHealth()
+                ? 20 : 18)) return false;
         for (Item food : List.of(Items.COOKED_BEEF, Items.COOKED_PORKCHOP, Items.COOKED_MUTTON, Items.COOKED_CHICKEN,
                 Items.MUSHROOM_STEW, Items.APPLE, Items.BREAD, Items.BEEF, Items.PORKCHOP, Items.MUTTON, Items.CHICKEN,
                 Items.ROTTEN_FLESH, Items.CARROT, Items.POTATO, Items.MELON_SLICE, Items.SWEET_BERRIES))

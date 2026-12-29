@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** 主世界 S1 允许在火线中贴近晶核拆解。每个参战者独立计时，不把多人进度相加。 */
+/** 主世界前两档允许在火线中贴近晶核拆解。每个参战者独立计时，不把多人进度相加。 */
 final class OpeningDefense {
     static final int HOLD_TICKS = 60;
     static final double REACH = 3.5;
@@ -36,7 +36,7 @@ final class OpeningDefense {
     }
 
     static boolean enabled(ResourceLocation dimension, int stage) {
-        return stage == 1 && dimension.equals(OpeningJourney.OVERWORLD);
+        return (stage == 1 || stage == 2) && dimension.equals(OpeningJourney.OVERWORLD);
     }
 
     Mob tick(ConquestBattle battle, Iterable<Mob> anchors) {
@@ -83,18 +83,27 @@ final class OpeningDefense {
         }
     }
 
-    static Map<UUID, Stock> beforeWin(ConquestSavedData data, List<UUID> players) {
+    static Map<UUID, Stock> beforeWin(ConquestSavedData data, List<UUID> players, int stage) {
         data.settleAll();
         Map<UUID, Stock> before = new HashMap<>();
         var home = data.dimension(OpeningJourney.OVERWORLD);
         for (var id : players) {
-            if (!home.qualified(id)) before.put(id, Stock.read(data.account(id)));
+            boolean first = stage == 1 ? !home.qualified(id) : home.qualified(id) && !data.journey(id).s2Won();
+            if (first) before.put(id, Stock.read(data.account(id)));
         }
         return before;
     }
 
-    static void receipt(ConquestSavedData data, ServerPlayer player, Stock previous) {
-        if (previous == null || !data.journey(player.getUUID()).won()) return;
+    static void receipt(ConquestSavedData data, ServerPlayer player, Stock previous, int stage) {
+        if (previous == null) return;
+        if (stage == 2) {
+            if (data.journey(player.getUUID()).available(OpeningJourney.Offer.S2)) {
+                player.sendSystemMessage(Component.translatable("opening.arsenalgraft.s2_success")
+                        .withStyle(ChatFormatting.GOLD));
+            }
+            return;
+        }
+        if (!data.journey(player.getUUID()).won()) return;
         var gain = Stock.read(data.account(player.getUUID())).delta(previous);
         player.sendSystemMessage(Component.translatable("opening.arsenalgraft.success").withStyle(ChatFormatting.GOLD));
         player.sendSystemMessage(gain.iron > 0 || gain.copper > 0 || gain.coal > 0

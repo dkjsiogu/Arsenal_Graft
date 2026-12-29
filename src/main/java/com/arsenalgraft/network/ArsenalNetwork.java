@@ -14,7 +14,7 @@ import java.util.Objects;
  */
 public class ArsenalNetwork {
 
-    public static final String PROTOCOL_VERSION = "25";
+    public static final String PROTOCOL_VERSION = "26";
 
     /**
      * 注册网络处理器

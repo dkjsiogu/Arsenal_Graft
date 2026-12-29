@@ -56,5 +56,30 @@ class OpeningCatalogTest {
         for (var key : List.of("white_wool", "blue_wool", "paper", "leather")) {
             assertTrue(padding.options().contains(ResourceLocation.withDefaultNamespace(key)));
         }
+        var stock = java.util.Map.of("iron_ingot", 4L, "graft", 1L, "copper_ingot", 1L, "leather", 1L, "red_wool", 1L);
+        var paid = recipe.quote(1, id -> stock.getOrDefault(id.getPath(), 0L));
+        assertTrue(paid.affordable());
+        assertEquals(5, paid.costs().size());
+        var shortfall = recipe.quote(2, id -> stock.getOrDefault(id.getPath(), 0L));
+        assertFalse(shortfall.affordable());
+        assertEquals(4, shortfall.lines().stream().filter(line -> !line.enough()).count());
+    }
+
+    @Test void sampleOptionsAndVictoryRewardsUseTheSameLimitsAsTheServer() {
+        var roles = java.util.EnumSet.noneOf(com.arsenalgraft.body.BodyOrganRole.class);
+        for (var template : TemplateTestSupport.loadAllTemplates()) {
+            var summary = TemplateSummary.from(template);
+            for (var offer : OpeningJourney.Offer.values()) {
+                assertEquals(OpeningJourney.accepts(offer, template.getId(), template.getBodyProfile()),
+                        OpeningCatalog.included(summary, offer), template.getId().toString());
+            }
+            if (OpeningCatalog.included(summary, OpeningJourney.Offer.SUPPORT)) roles.add(summary.bodyProfile().role());
+        }
+        assertFalse(roles.contains(com.arsenalgraft.body.BodyOrganRole.ACTUATOR));
+        assertTrue(roles.contains(com.arsenalgraft.body.BodyOrganRole.CONVERTER));
+        assertTrue(roles.contains(com.arsenalgraft.body.BodyOrganRole.SENSOR));
+        assertTrue(OpeningCatalog.included(summary("mountain_compress"), OpeningJourney.Offer.S2));
+        assertFalse(OpeningCatalog.included(summary("arcane_incarnation"), OpeningJourney.Offer.S2));
+        assertFalse(OpeningCatalog.included(summary("aether_phase_engine"), OpeningJourney.Offer.S2));
     }
 }

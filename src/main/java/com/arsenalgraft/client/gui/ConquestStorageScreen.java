@@ -38,6 +38,11 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
     private final Screen parent;
     private Page page = Page.STOCK;
     private int left, top, panelW, panelH, listW, scroll, quantity = 1, variant;
+    private int craftQuantity;
+    private boolean craftable;
+    private boolean refreshRows = true;
+    private Object lastSnapshot;
+    private final List<Component> craftDetails = new java.util.ArrayList<>();
     private EditBox search;
     private ResourceLocation selected;
     private List<ResourceLocation> rows = List.of();
@@ -48,6 +53,15 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
     public ConquestStorageScreen(Screen parent) {
         super(Component.translatable("gui.arsenalgraft.storage.title"));
         this.parent = parent;
+    }
+
+    /** 从行程卡打开相同的仓库和加工入口，仍须玩家查看并点击订单。 */
+    public ConquestStorageScreen(Screen parent, ResourceLocation recipe) {
+        this(parent);
+        if (recipe != null && ConquestCrafting.recipe(recipe) != null) {
+            page = Page.CRAFT;
+            selected = recipe;
+        }
     }
 
     @Override protected void init() {
@@ -65,16 +79,18 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
             Page next = Page.values()[i];
             tabs[i] = addRenderableWidget(ArsenalButton.of(left + INSET + i * 80, top + TAB_Y, 76, 18,
                     Component.translatable(keys[i]), b -> {
-                        page = next; selected = null; scroll = 0; variant = 0;
+                        page = next; selected = null; scroll = 0; variant = 0; refreshRows = true;
                     }));
         }
-        String typed = search == null ? "" : search.getValue();
+        String typed = search == null ? selected == null ? "" : name(display(selected)) : search.getValue();
         search = addRenderableWidget(new EditBox(font, left + INSET + 6, top + BODY_Y + 5, listW - 10, 12,
                 Component.translatable("gui.arsenalgraft.storage.search")));
         search.setBordered(false);
         search.setHint(Component.translatable("gui.arsenalgraft.storage.search_hint"));
         search.setValue(typed);
         search.setResponder(value -> {
+            selected = null;
+            refreshRows = true;
             scroll = 0;
             variant = 0;
         });
@@ -85,7 +101,10 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         for (int i = 0; i < AMOUNTS.length; i++) {
             int index = i;
             amounts[i] = addRenderableWidget(ArsenalButton.of(actionX + i * (pill + 4), bottom - 66, pill, 16,
-                    Component.literal(AMOUNT_LABELS[i]), b -> quantity = index));
+                    Component.literal(AMOUNT_LABELS[i]), b -> {
+                        if (page == Page.CRAFT) craftQuantity = index;
+                        else quantity = index;
+                    }));
         }
         mode = addRenderableWidget(ArsenalButton.of(actionX, bottom - 66, actionW, 16, Component.empty(), b -> changeMode()));
         primary = addRenderableWidget(ArsenalButton.primary(actionX, bottom - 45, actionW, 18, Component.empty(), b -> primary()));
@@ -94,7 +113,8 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
                 Component.translatable("gui.arsenalgraft.storage.deposit_common"),
                 b -> send(Action.DEPOSIT, null, 0, 0)));
         addRenderableWidget(ArsenalButton.of(left + panelW - INSET - 88, top + panelH - 26, 88, 18,
-                Component.translatable("gui.arsenalgraft.storage.back"), b -> onClose()));
+                Component.translatable(parent instanceof OpeningJourneyScreen ? "gui.arsenalgraft.storage.back_guide"
+                        : "gui.arsenalgraft.storage.back"), b -> onClose()));
         PacketDistributor.sendToServer(ConquestActionPacket.of(Action.SYNC));
     }
 
@@ -113,7 +133,11 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         ArsenalScreenStyle.drawPanel(g, left, top, panelW, panelH);
         ArsenalScreenStyle.drawTitleBar(g, font, left, top, panelW, title);
         ArsenalScreenStyle.hLine(g, left + INSET, top + panelH - FOOTER_H + 4, panelW - INSET * 2, ArsenalScreenStyle.LINE);
-        rows = availableRows();
+        if (refreshRows || (page != Page.CRAFT && lastSnapshot != ClientConquestState.snapshot())) {
+            lastSnapshot = ClientConquestState.snapshot();
+            rows = availableRows();
+            refreshRows = false;
+        }
         int visible = visibleRows();
         scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.size() - visible)));
         if (rows.isEmpty()) selected = null;
@@ -123,9 +147,14 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
             ArsenalScreenStyle.border1px(g, left + INSET, top + BODY_Y, listW, 18, ArsenalScreenStyle.ACCENT);
         }
         renderList(g, mouseX, mouseY, visible);
+        craftDetails.clear();
         renderDetail(g);
         updateButtons();
         super.render(g, mouseX, mouseY, partialTick);
+        if (!craftDetails.isEmpty() && mouseX >= detailX() && mouseX < detailX() + detailW()
+                && mouseY >= top + BODY_Y + 24 && mouseY < top + panelH - FOOTER_H - 70) {
+            g.renderComponentTooltip(font, craftDetails, mouseX, mouseY);
+        }
     }
 
     private void renderList(GuiGraphics g, int mouseX, int mouseY, int visible) {
@@ -234,14 +263,32 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         int bottom = y + h - 72;
         if (page == Page.CRAFT) {
             var recipe = ConquestCrafting.recipe(selected);
-            cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.craft_output", recipe.count()),
+            long batches = AMOUNTS[craftQuantity];
+            var quote = recipe.quote(batches, id -> minecraft.player != null && minecraft.player.isCreative()
+                    ? Long.MAX_VALUE : ClientConquestState.countExactWithInventory(id, minecraft.player));
+            craftable = quote.affordable();
+            cy = wrapped(g, Component.translatable("gui.arsenalgraft.storage.craft_total", number(recipe.count() * batches)),
                     x + 6, cy, w - 12, ArsenalScreenStyle.ACCENT);
-            for (var ingredient : recipe.ingredients()) {
-                if (cy > bottom - 10) break;
-                Component row = ingredient.options().size() > 1
-                        ? Component.translatable("gui.arsenalgraft.storage.craft_ingredient_alt", name(ingredient.options().getFirst()), ingredient.count())
-                        : Component.translatable("gui.arsenalgraft.storage.craft_ingredient", name(ingredient.options().getFirst()), ingredient.count());
-                cy = wrapped(g, row, x + 6, cy, w - 12, ArsenalScreenStyle.TEXT_DIM);
+            for (var line : quote.lines().stream().sorted(Comparator.comparing(ConquestCrafting.Line::enough)).toList()) {
+                var options = line.options();
+                boolean padding = options.contains(ResourceLocation.withDefaultNamespace("paper"))
+                        && options.contains(ResourceLocation.withDefaultNamespace("leather"));
+                String label = line.fuel() ? Component.translatable("gui.arsenalgraft.storage.fuels").getString()
+                        : padding ? Component.translatable("gui.arsenalgraft.storage.padding").getString()
+                        : options.size() > 1 ? Component.translatable("gui.arsenalgraft.storage.choice",
+                                name(options.getFirst()), options.size()).getString() : name(options.getFirst());
+                String amount = number(line.allocated()) + "/" + number(line.required());
+                int color = line.enough() ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER;
+                craftDetails.add(Component.literal(label + "  " + amount).withColor(color));
+                if (!padding && !line.fuel() && options.size() > 1) {
+                    String names = options.stream().limit(8).map(ConquestStorageScreen::name)
+                            .collect(java.util.stream.Collectors.joining(" / "));
+                    craftDetails.add(Component.literal(names + (options.size() > 8 ? "…" : "")).withColor(ArsenalScreenStyle.TEXT_DIM));
+                }
+                if (cy > bottom - 10) continue;
+                g.drawString(font, font.plainSubstrByWidth(label, Math.max(1, w - 18 - font.width(amount))), x + 6, cy, color, false);
+                g.drawString(font, amount, x + w - 6 - font.width(amount), cy, color, false);
+                cy += 11;
             }
             return;
         }
@@ -311,12 +358,20 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
             ResourceLocation id = ResourceLocation.parse(key);
             if (ClientConquestState.count(id) > 0) ids.add(id);
         });
-        String query = search == null ? "" : search.getValue().toLowerCase(Locale.ROOT);
-        return ids.stream().filter(id -> id.toString().contains(query) || name(page == Page.CRAFT
-                        ? ConquestCrafting.recipe(id).output() : id).toLowerCase(Locale.ROOT).contains(query))
-                .sorted(Comparator.comparing((ResourceLocation id) -> page == Page.SOURCES ? sourceOrder(id) : 0)
-                        .thenComparing(id -> name(page == Page.CRAFT ? ConquestCrafting.recipe(id).output() : id)))
+        String query = search == null ? "" : search.getValue().strip().toLowerCase(Locale.ROOT);
+        return ids.stream().filter(id -> id.toString().contains(query) || display(id).toString().contains(query)
+                        || name(display(id)).toLowerCase(Locale.ROOT).contains(query))
+                .sorted(Comparator.comparingInt((ResourceLocation id) -> matchRank(query, id, display(id), name(display(id))))
+                        .thenComparingInt(id -> page == Page.SOURCES ? sourceOrder(id) : 0)
+                        .thenComparing(id -> name(display(id))))
                 .toList();
+    }
+
+    static int matchRank(String query, ResourceLocation id, ResourceLocation output, String label) {
+        if (query.isEmpty()) return 0;
+        if (id.toString().equals(query) || id.getPath().equals(query)) return 0;
+        if (output.toString().equals(query) || output.getPath().equals(query) || label.equalsIgnoreCase(query)) return 1;
+        return 2;
     }
 
     private static int sourceOrder(ResourceLocation id) {
@@ -333,7 +388,7 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         primary.visible = secondary.visible = selected != null;
         for (int i = 0; i < amounts.length; i++) {
             amounts[i].visible = !variantMode && selected != null;
-            amounts[i].setPrimary(i == quantity);
+            amounts[i].setPrimary(i == (page == Page.CRAFT ? craftQuantity : quantity));
         }
         Component action = Component.translatable("gui.arsenalgraft.storage.btn_withdraw", number(AMOUNTS[quantity]));
         ConquestCatalog.Source source = selected == null || page == Page.CRAFT ? null : sourceFor(selected);
@@ -344,7 +399,9 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
                 : "gui.arsenalgraft.storage.btn_deposit_item");
         Component choice = Component.empty();
         if (page == Page.CRAFT) {
-            action = Component.translatable("gui.arsenalgraft.storage.btn_craft", number(AMOUNTS[quantity]));
+            primary.active = selected != null && craftable;
+            action = Component.translatable(craftable ? "gui.arsenalgraft.storage.btn_craft"
+                    : "gui.arsenalgraft.storage.shortfall", number(AMOUNTS[craftQuantity]));
             second = Component.translatable("gui.arsenalgraft.storage.btn_next_recipe");
         } else if (special("fluid/")) {
             action = Component.translatable("gui.arsenalgraft.storage.btn_fill_container");
@@ -382,7 +439,7 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         Action action = page == Page.CRAFT ? Action.CRAFT : special("fluid/") ? Action.FILL
                 : special("living/") || special("block/") ? Action.PLACE
                 : special("enchanted/") || special("potion/") ? Action.VARIANT : Action.WITHDRAW;
-        send(action, selected, variant, AMOUNTS[quantity]);
+        send(action, selected, variant, AMOUNTS[page == Page.CRAFT ? craftQuantity : quantity]);
     }
 
     private void secondary() {

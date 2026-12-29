@@ -59,6 +59,11 @@ public final class ConquestStageReadiness {
             ResourceLocation.withDefaultNamespace("magma_cream")
     );
 
+    public static int shallowSamples(Set<ResourceLocation> seeded) {
+        return Math.min(com.arsenalgraft.progression.OpeningJourney.SAMPLE_GOAL,
+                countMatches(seeded, S2_SHALLOW_CRYSTALS));
+    }
+
     private static final Set<String> S3_GEOLOGY_PATHS = Set.of(
             "mountain_compress", "mountain_deploy", "hydraulic_pulverizer",
             "earth_vein_drill_spine", "arcane_extractor", "devouring_gullet",
@@ -264,7 +269,7 @@ public final class ConquestStageReadiness {
                     item("gui.arsenalgraft.readiness.s2_sensor", "gui.arsenalgraft.readiness.s2_sensor.tip",
                             Math.min(1, sensorCount), 1),
                     item("gui.arsenalgraft.readiness.s2_samples", "gui.arsenalgraft.readiness.s2_samples.tip",
-                            Math.min(2, countMatches(inputs.seededSamples(), S2_SHALLOW_CRYSTALS)), 2)
+                            shallowSamples(inputs.seededSamples()), com.arsenalgraft.progression.OpeningJourney.SAMPLE_GOAL)
             );
             case 3 -> {
                 boolean assimilatedOrDense = assimilatedCount >= 1 || activeMods.size() >= 4;

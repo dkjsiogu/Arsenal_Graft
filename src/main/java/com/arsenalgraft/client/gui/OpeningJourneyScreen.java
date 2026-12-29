@@ -29,15 +29,25 @@ import java.util.Locale;
 
 import static com.arsenalgraft.client.gui.ArsenalScreenStyle.*;
 
-/** S1 的配方、实际取材、身体试制与首胜回投。普通工坊仍然独立可用。 */
+/** 从首件配方到 S2 突破。普通工坊仍然独立可用。 */
 public final class OpeningJourneyScreen extends ArsenalSubScreen {
     private static final int ROW = 21;
     private static final String[] RECIPES = {"graft", "clinical_surgical_table", "rift_mechanical_altar"};
     private static final String PREFIX = "opening.arsenalgraft.";
     private enum Page {
-        GUIDE(null), START(null), FIELD(Offer.PROTOTYPE), RETURN(Offer.REINVEST), S2(Offer.S2);
+        GUIDE(null), START(null), FIELD(Offer.PROTOTYPE), RETURN(Offer.REINVEST), SUPPORT(Offer.SUPPORT), S2(Offer.S2);
         final Offer offer;
         Page(Offer offer) { this.offer = offer; }
+
+        String claimed(OpeningJourney state) {
+            return switch (this) {
+                case GUIDE, START -> "";
+                case FIELD -> state.prototype();
+                case RETURN -> state.reinvested();
+                case SUPPORT -> state.support();
+                case S2 -> state.s2Reward();
+            };
+        }
     }
 
     private Page page;
@@ -56,14 +66,13 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
     private List<Component> tooltip = List.of();
 
     public OpeningJourneyScreen(ArsenalTerminalScreen parent) {
-        super(tr("title"), parent);
+        super(GuidedObjectives.chapter(GuidedObjectives.journey(), false), parent);
         var state = GuidedObjectives.journey();
         page = state.available(Offer.S2) ? Page.S2 : state.available(Offer.REINVEST) ? Page.RETURN
-                : state.available(Offer.PROTOTYPE) ? Page.FIELD : Page.GUIDE;
+                : state.available(Offer.PROTOTYPE) && !state.graduated() && !state.s2Won() ? Page.FIELD : Page.GUIDE;
         var pin = OpeningPlan.tracked();
-        if (pin != null && page != Page.RETURN) {
-            page = pin.offer() == null ? Page.START : pin.offer() == Offer.PROTOTYPE ? Page.FIELD
-                    : pin.offer() == Offer.REINVEST ? Page.RETURN : Page.S2;
+        if (pin != null && page != Page.RETURN && page != Page.S2) {
+            for (var p : Page.values()) if (p != Page.GUIDE && p.offer == pin.offer()) page = p;
         }
     }
 
@@ -74,7 +83,7 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
     @Override protected void init() {
         layoutPanel();
         tabs.clear();
-        int tw = (contentW() - 12) / 5;
+        int tw = (contentW() - 3 * (Page.values().length - 1)) / Page.values().length;
         for (Page p : Page.values()) {
             var btn = ArsenalButton.of(contentX() + p.ordinal() * (tw + 3), contentY(), tw, 17, Component.empty(),
                     b -> change(p));
@@ -87,7 +96,7 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
                 Component.empty(), b -> cycleRoute()));
         track = addRenderableWidget(ArsenalButton.of(contentX() + (fw + 4) * 2, footerY(), fw, 18,
                 Component.empty(), b -> {
-                    if (page == Page.GUIDE) toTab(ArsenalTerminalScreen.Tab.RIFT);
+                    if (page == Page.GUIDE) minecraft.setScreen(new ConquestStorageScreen(this));
                     else if (selected != null) plan().toggle(minecraft.player);
                 }));
         action = addRenderableWidget(ArsenalButton.primary(contentX() + (fw + 4) * 3, footerY(), fw, 18,
@@ -138,8 +147,7 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         var previous = selected;
         var pin = OpeningPlan.tracked();
         var state = GuidedObjectives.journey();
-        String claimed = page == Page.FIELD ? state.prototype() : page == Page.RETURN ? state.reinvested()
-                : page == Page.S2 ? state.s2Reward() : "";
+        String claimed = page.claimed(state);
         selected = rows.stream().filter(row -> previous != null
                 ? row.matches(previous.template().id(), previous.upgrade())
                 : !claimed.isEmpty() ? row.template().id().toString().equals(claimed)
@@ -168,8 +176,8 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
     private void review() {
         if (page == Page.GUIDE) {
             int current = GuidedObjectives.currentObjective();
-            if (current == -1) change(Page.RETURN);
-            else if (current == 5 || current == 4) toTab(ArsenalTerminalScreen.Tab.RIFT);
+            if (current == -1 || current == 8) change(Page.S2);
+            else if (current == 5 || current == 4 || current == 7) toTab(ArsenalTerminalScreen.Tab.RIFT);
             else change(current == 6 ? Page.RETURN : current == 2 || current == 3 ? Page.FIELD : Page.START);
         } else if (selected != null && action.active) {
             minecraft.setScreen(new ModificationOrderScreen(this, selected.template(), selected.upgrade(), false,
@@ -189,16 +197,14 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         if (page == Page.GUIDE) {
             filter.setMessage(tr("workshop"));
             track.visible = true;
-            track.setMessage(tr("battle"));
+            track.setMessage(tr("stock"));
             action.setMessage(tr(GuidedObjectives.allComplete() ? "look_back" : "next"));
             action.active = true;
             return;
         }
         filter.setMessage(route == null ? tr("all_routes") : Component.translatable(route.shortTranslationKey()));
-        boolean spent = page == Page.RETURN && state.graduated()
-                || page == Page.FIELD && !state.prototype().isEmpty()
-                || page == Page.S2 && state.s2Graduated();
-        track.visible = selected != null && !spent && selected.upgrade() == null;
+        boolean spent = !page.claimed(state).isEmpty();
+        track.visible = selected != null && !spent && selected.upgrade() == null && page != Page.S2;
         if (track.visible) track.setMessage(tr(plan().equals(OpeningPlan.tracked()) ? "unpin" : "pin"));
         boolean near = !ArsenalConfig.requireSurgicalTableForImplant() || SurgicalTableProximityCache.isNearby(minecraft.player);
         String reason = spent ? "used" : page.offer != null && !state.available(page.offer) ? "locked"
@@ -239,9 +245,10 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
             drawMemories(g, x, cardsY - 17, contentW(), mx, my, state);
             int after = wrapped(g, Component.literal(GuidedObjectives.currentBody()), x + 2, yText, contentW() - 4, cardsY - 19, TEXT);
             if (after + 12 <= cardsY - 19) {
-                Component note = state.graduated() ? tr("choice_detail", ClientModificationCatalog.displayName(
-                        ResourceLocation.parse(state.reinvested())))
+                Component note = state.s2Graduated() || state.graduated() ? tr("choice_detail", ClientModificationCatalog.displayName(
+                        ResourceLocation.parse(state.s2Graduated() ? state.s2Reward() : state.reinvested())))
                         : GuidedObjectives.currentObjective() >= 3 ? tr("build_warning")
+                        : !GuidedObjectives.samplingActive() ? tr("need_active")
                         : tr("guide_meter", state.count(), OpeningJourney.REQUIRED);
                 g.drawString(font, fit(note.getString(), contentW() - 2), x + 2, cardsY - 30, COPPER, false);
             }
@@ -254,7 +261,9 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         for (int i = 0; i < RECIPES.length; i++) {
             int cx = x + (cardW + 4) * i;
             ResourceLocation id = ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, RECIPES[i]);
-            drawCard(g, cx, cardsY, cardW, cardHeight, false);
+            boolean over = inside(mx, my, cx, cardsY, cardW, cardHeight);
+            drawCard(g, cx, cardsY, cardW, cardHeight, over);
+            if (over) tooltip = List.of(tr("craft_here"), tr("craft_hint"));
             String label = BuiltInRegistries.ITEM.get(id).getDescription().getString();
             g.drawCenteredString(font, fit(label, cardW), cx + cardW / 2, cardsY + 5, COPPER);
             var holder = minecraft.level.getRecipeManager().byKey(id).orElse(null);
@@ -279,7 +288,8 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
                 }
                 g.renderItem(stack, sx + 1, sy + 1);
                 if (inside(mx, my, sx, sy, 18, 18)) tooltip = List.of(stack.getHoverName(),
-                        Component.translatable(MaterialSources.keyFor(BuiltInRegistries.ITEM.getKey(stack.getItem()))));
+                        Component.translatable(MaterialSources.keyFor(BuiltInRegistries.ITEM.getKey(stack.getItem()))),
+                        tr("craft_here"));
             }
         }
     }
@@ -295,21 +305,26 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
             drawPill(g, sx, y, sw - 2, 14, seen, over, OK);
             var name = Component.translatable(entry.key());
             g.drawCenteredString(font, fit(name.getString(), sw - 2), sx + (sw - 2) / 2, y + 3, seen ? OK : TEXT_DIM);
-            if (over) tooltip = List.of(name, Component.translatable(entry.key() + ".tip"));
+            if (over) tooltip = !seen && state.researching() && !GuidedObjectives.samplingActive()
+                    ? List.of(name, tr("need_active"), Component.translatable(entry.key() + ".tip"))
+                    : List.of(name, Component.translatable(entry.key() + ".tip"));
         }
     }
 
     private void drawChoices(GuiGraphics g, int mx, int my) {
         int x = contentX(), y = listY(), w = listW();
         var state = GuidedObjectives.journey();
-        String chosen = page == Page.RETURN ? state.reinvested()
-                : page == Page.FIELD ? state.prototype() : page == Page.S2 ? state.s2Reward() : "";
+        String chosen = page.claimed(state);
         Component tip = !chosen.isEmpty() ? tr("chosen", ClientModificationCatalog.displayName(ResourceLocation.parse(chosen)))
                 : page == Page.START ? tr("start_tip") : page == Page.FIELD ? tr("field_tip")
                 : page == Page.RETURN ? tr(state.won() ? "return_tip" : "return_locked")
+                : page == Page.SUPPORT ? tr(state.available(Offer.SUPPORT) ? "support_tip" : "support_locked",
+                        state.samples(), OpeningJourney.SAMPLE_GOAL)
                 : tr(state.s2Won() ? "s2_tip" : "s2_locked");
         if (page == Page.FIELD && state.researching()) {
-            g.drawString(font, fit(tr("try", state.count(), OpeningJourney.REQUIRED).getString(), contentW()),
+            Component progress = GuidedObjectives.samplingActive() ? tr("try", state.count(), OpeningJourney.REQUIRED)
+                    : tr("need_active");
+            g.drawString(font, fit(progress.getString(), contentW()),
                     x, contentY() + 20, COPPER, false);
             drawMemories(g, x, contentY() + 32, contentW(), mx, my, state);
         } else {
@@ -360,6 +375,10 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         if (inside(mx, my, x, y, w, 28)) tooltip = List.of(Component.literal(label).withStyle(ChatFormatting.GOLD),
                 description, Component.literal(helper).withStyle(ChatFormatting.AQUA));
 
+        if (selected.costs().isEmpty() && page == Page.S2) {
+            wrapped(g, tr("s2_paid"), x + 7, itemY + 3, w - 14, itemY + 36, OK);
+            return;
+        }
         int slots = Math.max(1, selected.costs().size());
         int stride = Math.min(38, (w - 12) / slots);
         for (int i = 0; i < slots && i < selected.costs().size(); i++) {
@@ -384,6 +403,16 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
     }
 
     @Override public boolean mouseClicked(double mx, double my, int button) {
+        if (button == 0 && page == Page.GUIDE) {
+            int w = (contentW() - 8) / 3;
+            for (int i = 0; i < RECIPES.length; i++) {
+                if (inside(mx, my, contentX() + (w + 4) * i, footerY() - 86, w, 78)) {
+                    minecraft.setScreen(new ConquestStorageScreen(this,
+                            ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, RECIPES[i])));
+                    return true;
+                }
+            }
+        }
         if (button == 0 && page != Page.GUIDE && inside(mx, my, contentX(), listY(), listW(), shown() * ROW)) {
             int i = scroll + (int) (my - listY()) / ROW;
             if (i < rows.size()) {

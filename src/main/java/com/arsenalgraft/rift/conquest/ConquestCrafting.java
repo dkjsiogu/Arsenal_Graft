@@ -20,6 +20,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.ToLongFunction;
 
 /** 有确定结果的原版加工和本模组芯片配方，批量计数始终留在账面。 */
 public final class ConquestCrafting {
@@ -155,25 +156,43 @@ public final class ConquestCrafting {
 
     public record Ingredient(List<ResourceLocation> options, long count) {}
 
+    /** 报价按实际批数展开，替代品混用、同一物品重复出现和熔炼燃料都按扣款顺序计算。 */
+    public record Line(List<ResourceLocation> options, long required, long allocated, boolean fuel) {
+        public boolean enough() { return allocated == required; }
+    }
+
+    public record Quote(List<Line> lines, Map<ResourceLocation, Long> costs) {
+        public boolean affordable() { return lines.stream().allMatch(Line::enough); }
+    }
+
     public record Recipe(ResourceLocation id, ResourceLocation output, long count, List<Ingredient> ingredients, boolean fuel) {
         public Map<ResourceLocation, Long> costs(ServerPlayer player, long batches) {
-            Map<ResourceLocation, Long> costs = new LinkedHashMap<>();
-            List<Ingredient> all = new ArrayList<>(ingredients);
-            for (Ingredient ingredient : all) if (!allocate(player, costs, ingredient.options(), Math.multiplyExact(ingredient.count(), batches))) return null;
-            if (fuel && !allocate(player, costs, List.of(ResourceLocation.withDefaultNamespace("coal"),
-                    ResourceLocation.withDefaultNamespace("charcoal")), (batches + 7) / 8)) return null;
-            return costs;
+            var quote = quote(batches, item -> player.isCreative() ? Long.MAX_VALUE : available(player, item));
+            return quote.affordable() ? quote.costs() : null;
         }
 
-        private static boolean allocate(ServerPlayer player, Map<ResourceLocation, Long> costs, List<ResourceLocation> options, long count) {
+        public Quote quote(long batches, ToLongFunction<ResourceLocation> stock) {
+            if (batches < 1 || batches > 1_000_000_000L) throw new IllegalArgumentException("Invalid batch count");
+            Map<ResourceLocation, Long> costs = new LinkedHashMap<>();
+            List<Line> lines = new ArrayList<>();
+            for (Ingredient ingredient : ingredients) {
+                lines.add(allocate(stock, costs, ingredient.options(), Math.multiplyExact(ingredient.count(), batches), false));
+            }
+            if (fuel) lines.add(allocate(stock, costs, List.of(ResourceLocation.withDefaultNamespace("coal"),
+                    ResourceLocation.withDefaultNamespace("charcoal")), (batches + 7) / 8, true));
+            return new Quote(List.copyOf(lines), java.util.Collections.unmodifiableMap(costs));
+        }
+
+        private static Line allocate(ToLongFunction<ResourceLocation> stock, Map<ResourceLocation, Long> costs,
+                                     List<ResourceLocation> options, long count, boolean fuel) {
             long left = count;
             for (ResourceLocation item : options) {
-                long take = player.isCreative() ? left : Math.min(left, Math.max(0, available(player, item) - costs.getOrDefault(item, 0L)));
+                long take = Math.min(left, Math.max(0, stock.applyAsLong(item) - costs.getOrDefault(item, 0L)));
                 if (take > 0) costs.merge(item, take, Math::addExact);
                 left -= take;
-                if (left == 0) return true;
+                if (left == 0) break;
             }
-            return false;
+            return new Line(options, count, count - left, fuel);
         }
     }
 }

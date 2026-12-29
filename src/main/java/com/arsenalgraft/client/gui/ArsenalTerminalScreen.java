@@ -158,10 +158,7 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
                 && minecraft.player.level().dimension().location().equals(com.arsenalgraft.progression.OpeningJourney.OVERWORLD);
         if (opening.visible) {
             var journey = com.arsenalgraft.client.guidance.GuidedObjectives.journey();
-            opening.setMessage(Component.translatable(journey.available(com.arsenalgraft.progression.OpeningJourney.Offer.REINVEST)
-                    ? "opening.arsenalgraft.banner_return" : journey.available(com.arsenalgraft.progression.OpeningJourney.Offer.PROTOTYPE)
-                    ? "opening.arsenalgraft.banner_field" : journey.available(com.arsenalgraft.progression.OpeningJourney.Offer.S2)
-                    ? "opening.arsenalgraft.banner_s2" : "opening.arsenalgraft.title"));
+            opening.setMessage(com.arsenalgraft.client.guidance.GuidedObjectives.chapter(journey, true));
         }
         HudSkin.icon(g, HudSkin.ICON_GRAFT, leftPos + 12, titleY, 16);
         Component boldTitle = screenTitle.copy().withStyle(ChatFormatting.BOLD);
