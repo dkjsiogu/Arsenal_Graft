@@ -170,9 +170,9 @@ public final class ArrowGripAutoShot {
 
     private static String launch(ServerPlayer player, int side) {
         var level = player.serverLevel();
-        shot = new Arrow(level, player.getX(), player.getEyeY(), player.getZ() + 7 * side, new ItemStack(Items.ARROW), null);
+        shot = new Arrow(level, player.getX() + 7 * side, player.getEyeY(), player.getZ(), new ItemStack(Items.ARROW), null);
         shot.pickup = AbstractArrow.Pickup.DISALLOWED;
-        shot.shoot(0, 0, -side, 1.3F, 0);
+        shot.shoot(-side, 0, 0, 1.3F, 0);
         return level.addFreshEntity(shot) ? null : "Launch failed";
     }
 
