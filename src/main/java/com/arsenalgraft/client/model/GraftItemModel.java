@@ -102,12 +102,22 @@ public class GraftItemModel implements BakedModel {
     private List<BakedQuad> remapQuads(List<BakedQuad> originalQuads) {
         if (originalQuads.isEmpty()) return originalQuads;
 
-        int frame = currentFrame();
+        TextureAtlasSprite firstSprite = originalQuads.get(0).getSprite();
+        int width = Math.max(1, firstSprite.contents().width());
+        int height = firstSprite.contents().height();
+        int strips = height / width;
+        // 原生 .png.mcmeta 序列帧贴图在图集中已是 1:1 单帧尺寸，直接交由原版动画管线渲染，不再重复切片。
+        if (strips <= 1) {
+            return originalQuads;
+        }
+
+        int frame = strips == TOTAL_FRAMES ? currentFrame() : Math.floorMod(currentFrame(), strips);
+        float frameHeight = 1.0f / strips;
         // 种子只选帧，几何不随种子变化。所有物品栈共享同一份有预算的帧缓存。
         return frameCache.get(originalQuads, frame, () -> {
             List<BakedQuad> remapped = new ArrayList<>(originalQuads.size());
             for (BakedQuad quad : originalQuads) {
-                remapped.add(remapQuadUV(quad, frame, 1.0f / TOTAL_FRAMES));
+                remapped.add(remapQuadUV(quad, frame, frameHeight));
             }
             return List.copyOf(remapped);
         });

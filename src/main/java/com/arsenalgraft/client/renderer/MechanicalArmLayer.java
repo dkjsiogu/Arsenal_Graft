@@ -75,6 +75,11 @@ public class MechanicalArmLayer extends RenderLayer<AbstractClientPlayer, Player
                     .toList();
         }
 
+        // 第一人称世界层仅渲染持械机械臂（空臂由 FirstPersonGraftSleeveRenderer 在第一人称手臂直接展现，避免半透明机械臂横穿准星遮挡视野）。
+        if (firstPersonWorldLayer && !MechanicalArmDebug.enabled()) {
+            renderArms = renderArms.stream().filter(arm -> !arm.empty()).toList();
+        }
+
         if (renderArms.isEmpty()) {
             MechanicalArmAnimationManager.clearAnimation(player.getId());
             return;

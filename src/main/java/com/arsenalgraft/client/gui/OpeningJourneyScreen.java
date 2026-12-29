@@ -240,7 +240,8 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         int accent = tierAccent(pageTier());
         int bg = tierBg(pageTier());
         String code = page == Page.S2 ? "S2" : "S1";
-        int badgeX = left + 34 + font.width(this.title) + 6;
+        int boldTitleW = font.width(this.title.copy().withStyle(ChatFormatting.BOLD));
+        int badgeX = left + 34 + boldTitleW + 8;
         int badgeW = Math.max(28, font.width(code) + 16);
         int maxRight = contentX() + contentW() - 78;
         if (badgeX + badgeW + 20 <= maxRight) {

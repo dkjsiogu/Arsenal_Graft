@@ -166,7 +166,7 @@ public final class ArrowGripAutoShot {
                     mc.options.keyUse.setDown(true);
                     advance(6);
                 }
-                case 16 -> server(mc, p -> launch(p, -1));
+                case 16 -> server(mc, p -> launch(p, -1, 5.5));
                 case 17 -> server(mc, p -> {
                     check("rear_hit", !ArrowGrip.holding(p) && p.getHealth() < p.getMaxHealth());
                     return null;
@@ -186,8 +186,12 @@ public final class ArrowGripAutoShot {
     }
 
     private static String launch(ServerPlayer player, int side) {
+        return launch(player, side, 7.0);
+    }
+
+    private static String launch(ServerPlayer player, int side, double distance) {
         var level = player.serverLevel();
-        shot = new Arrow(level, player.getX() + 7 * side, player.getEyeY(), player.getZ(), new ItemStack(Items.ARROW), null);
+        shot = new Arrow(level, player.getX() + distance * side, player.getEyeY(), player.getZ(), new ItemStack(Items.ARROW), null);
         shot.pickup = AbstractArrow.Pickup.DISALLOWED;
         shot.shoot(-side, 0, 0, 1.3F, 0);
         return level.addFreshEntity(shot) ? null : "Launch failed";

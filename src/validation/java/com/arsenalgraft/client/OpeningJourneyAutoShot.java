@@ -384,7 +384,8 @@ public final class OpeningJourneyAutoShot {
                 if ((!progress.graduated() || !body.hasActiveModification(id(REWARD))) && tick - since < 200) return;
                 if (ROUTE.equals("flesh") && !player.mayFly() && tick - since < 200) return;
                 check("return_order", progress.graduated() && progress.reinvested().equals(id(REWARD).toString())
-                        && body.hasActiveModification(id(REWARD)) && GuidedObjectives.allComplete(), "Reinvested in " + REWARD);
+                        && body.hasActiveModification(id(REWARD))
+                        && (GuidedObjectives.currentObjective() == 7 || GuidedObjectives.allComplete()), "Reinvested in " + REWARD);
                 PacketDistributor.sendToServer(ModificationActionPacket.opening(OpeningJourney.Offer.REINVEST, id("arc_capacitor_bank")));
                 if (ROUTE.equals("flesh")) {
                     check("level2", body.getModification(UUID.fromString(rewardedInstance)).getLevel() == 2

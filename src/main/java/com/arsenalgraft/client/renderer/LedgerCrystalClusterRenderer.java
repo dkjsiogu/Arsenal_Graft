@@ -66,8 +66,8 @@ public class LedgerCrystalClusterRenderer implements BlockEntityRenderer<Clinica
             // this deliberately quiet so an empty ledger does not look broken.
             Matrix4f calibration = poseStack.last().pose();
             VertexConsumer ring = buffer.getBuffer(RenderType.lightning());
-            EnergyVfxPrimitives.GlowColor copper = EnergyVfxPrimitives.rgb(0.90F, 0.56F, 0.25F);
-            float pulse = 0.34F + 0.12F * Mth.sin(time * 0.08F);
+            EnergyVfxPrimitives.GlowColor copper = EnergyVfxPrimitives.rgb(0.96F, 0.46F, 0.12F);
+            float pulse = 0.48F + 0.14F * Mth.sin(time * 0.08F);
             for (int i = 0; i < 8; i++) {
                 float a = i * Mth.TWO_PI / 8.0F + time * 0.01F;
                 float x0 = Mth.cos(a) * 0.34F, z0 = Mth.sin(a) * 0.34F;
