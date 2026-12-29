@@ -57,6 +57,11 @@ class OpeningJourneyTest {
         assertEquals(origin, restored.fieldOutpostPos());
         assertTrue(restored.fieldOutpostDiscovered(A));
         assertFalse(restored.placeFieldOutpost(origin.offset(1, 0, 1)));
+        assertTrue(FieldOutpostPlacer.isValidSurface(net.minecraft.world.level.block.Blocks.GRASS_BLOCK.defaultBlockState(), 66));
+        assertFalse(FieldOutpostPlacer.isValidSurface(net.minecraft.world.level.block.Blocks.PACKED_ICE.defaultBlockState(), 64));
+        assertFalse(FieldOutpostPlacer.isValidSurface(net.minecraft.world.level.block.Blocks.ICE.defaultBlockState(), 64));
+        assertFalse(FieldOutpostPlacer.isValidSurface(net.minecraft.world.level.block.Blocks.BLUE_ICE.defaultBlockState(), 64));
+        assertFalse(FieldOutpostPlacer.isValidSurface(net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 62));
     }
 
     @Test void everyPairWorksInEitherOrderAndGrindingOneDoesNot() {

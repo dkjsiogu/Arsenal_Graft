@@ -11,8 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.Filterable;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.WrittenBookContent;
@@ -40,8 +39,9 @@ import java.util.Locale;
 @EventBusSubscriber(modid = ArsenalGraft.MODID)
 public final class FieldOutpostPlacer {
     public static final int FOOTPRINT_RADIUS = 5;
-    private static final int[] SEARCH_RADII = {72, 96};
-    private static final int SAMPLES_PER_RING = 12;
+    private static final int[] SEARCH_RADII = {56, 76, 96, 116};
+    private static final int SAMPLES_PER_RING = 16;
+    private static final int MAX_SLOPE = 4;
     private static final List<BlockState> GROUND = List.of(
             Blocks.POLISHED_DEEPSLATE.defaultBlockState(),
             Blocks.COBBLED_DEEPSLATE.defaultBlockState(),
@@ -75,8 +75,7 @@ public final class FieldOutpostPlacer {
                 if (player.level() != level || player.blockPosition().distSqr(data.fieldOutpostPos()) > 22 * 22) continue;
                 if (data.discoverFieldOutpost(player.getUUID())) {
                     player.sendSystemMessage(Component.translatable("message.arsenalgraft.field_outpost_discovered"));
-                    player.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.70F, 1.15F);
-                    BodySignalEventPacket.send(player, BodySignalEventPacket.EventKind.PROTOTYPE_UNLOCKED, 0.5F);
+                    BodySignalEventPacket.send(player, BodySignalEventPacket.EventKind.OUTPOST_DISCOVERED, 1.0F);
                     ConquestRuntime.sync(player);
                 }
             }
@@ -96,14 +95,14 @@ public final class FieldOutpostPlacer {
                 || worldName.endsWith("shot")) return false;
         if (level.getLevelData() instanceof PrimaryLevelData primary && primary.isFlatWorld()) return false;
         BlockPos spawn = level.getSharedSpawnPos();
-        int surface = level.getHeight(Types.WORLD_SURFACE, spawn.getX(), spawn.getZ());
+        int surface = groundY(level, spawn.getX(), spawn.getZ());
         return surface >= 55 && naturalVariation(level, spawn.getX(), spawn.getZ());
     }
 
     private static boolean naturalVariation(ServerLevel level, int x, int z) {
         int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
         for (int dx = -5; dx <= 5; dx += 5) for (int dz = -5; dz <= 5; dz += 5) {
-            int y = level.getHeight(Types.WORLD_SURFACE, x + dx, z + dz);
+            int y = groundY(level, x + dx, z + dz);
             min = Math.min(min, y);
             max = Math.max(max, y);
         }
@@ -117,13 +116,62 @@ public final class FieldOutpostPlacer {
                 double angle = (i * Math.PI * 2.0 / SAMPLES_PER_RING) + (radius % 5) * 0.21;
                 int x = spawn.getX() + (int) Math.round(Math.cos(angle) * radius);
                 int z = spawn.getZ() + (int) Math.round(Math.sin(angle) * radius);
-                int y = level.getHeight(Types.WORLD_SURFACE, x, z) - 1;
+                int y = groundY(level, x, z);
                 if (quickCornerCheck(level, x, y, z) && validPatch(level, x, y, z)) {
                     return new BlockPos(x, y, z);
                 }
             }
         }
         return null;
+    }
+
+    /** 跳过树冠、树干、积雪与草本，落到真实地表高度（遇流体立即停止以供拒绝）。 */
+    private static int groundY(ServerLevel level, int x, int z) {
+        int y = level.getHeight(Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+        int steps = 0;
+        while (y > 40 && steps < 24) {
+            BlockState state = level.getBlockState(new BlockPos(x, y, z));
+            if (!state.getFluidState().isEmpty()) {
+                return y;
+            }
+            if (state.isAir() || state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS)
+                    || state.is(Blocks.SNOW) || state.is(Blocks.VINE)
+                    || state.is(Blocks.BAMBOO) || state.is(Blocks.CACTUS)
+                    || state.is(Blocks.SUGAR_CANE) || state.canBeReplaced()) {
+                y--;
+                steps++;
+            } else {
+                break;
+            }
+        }
+        return y;
+    }
+
+    /** 纯方块级地表合法性判定：拒绝水域、各类海冰/浮冰、细雪、低位海滩等非干地基底。 */
+    public static boolean isValidSurface(BlockState state, int y) {
+        if (state == null || y < 55) return false;
+        if (!state.getFluidState().isEmpty()) return false;
+        if (state.is(Blocks.ICE) || state.is(Blocks.PACKED_ICE)
+                || state.is(Blocks.BLUE_ICE) || state.is(Blocks.FROSTED_ICE)) return false;
+        if (state.is(Blocks.BEDROCK) || state.is(Blocks.MAGMA_BLOCK)
+                || state.is(Blocks.LILY_PAD) || state.is(Blocks.POWDER_SNOW)) return false;
+        if (state.is(Blocks.SAND) && y < 58) return false;
+        return true;
+    }
+
+    private static boolean isValidGround(ServerLevel level, int x, int y, int z) {
+        BlockPos pos = new BlockPos(x, y, z);
+        BlockState state = level.getBlockState(pos);
+        if (!isValidSurface(state, y)) return false;
+        if (state.is(Blocks.SNOW_BLOCK)) {
+            BlockState below = level.getBlockState(pos.below());
+            if (!below.getFluidState().isEmpty() || below.is(Blocks.ICE)
+                    || below.is(Blocks.PACKED_ICE) || below.is(Blocks.BLUE_ICE)
+                    || below.is(Blocks.FROSTED_ICE)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** 仅采样中心+四角 5 个点做快速初筛，避免单 tick 无谓读取数万方块导致卡顿。 */
@@ -133,27 +181,29 @@ public final class FieldOutpostPlacer {
         int[][] offsets = {{0, 0}, {-FOOTPRINT_RADIUS, -FOOTPRINT_RADIUS}, {-FOOTPRINT_RADIUS, FOOTPRINT_RADIUS},
                 {FOOTPRINT_RADIUS, -FOOTPRINT_RADIUS}, {FOOTPRINT_RADIUS, FOOTPRINT_RADIUS}};
         for (int[] off : offsets) {
-            int sy = level.getHeight(Types.WORLD_SURFACE, x + off[0], z + off[1]) - 1;
+            int gx = x + off[0];
+            int gz = z + off[1];
+            int sy = groundY(level, gx, gz);
             min = Math.min(min, sy);
             max = Math.max(max, sy);
-            BlockState state = level.getBlockState(new BlockPos(x + off[0], sy, z + off[1]));
-            if (!state.getFluidState().isEmpty() || (state.is(Blocks.SAND) && sy < 58)) return false;
+            if (!isValidGround(level, gx, sy, gz)) return false;
         }
-        return max - min <= 3;
+        return max - min <= MAX_SLOPE;
     }
 
     private static boolean validPatch(ServerLevel level, int x, int y, int z) {
         int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
         for (int dx = -FOOTPRINT_RADIUS; dx <= FOOTPRINT_RADIUS; dx++) {
             for (int dz = -FOOTPRINT_RADIUS; dz <= FOOTPRINT_RADIUS; dz++) {
-                int surface = level.getHeight(Types.WORLD_SURFACE, x + dx, z + dz) - 1;
+                int gx = x + dx;
+                int gz = z + dz;
+                int surface = groundY(level, gx, gz);
                 min = Math.min(min, surface);
                 max = Math.max(max, surface);
-                BlockState state = level.getBlockState(new BlockPos(x + dx, surface, z + dz));
-                if (!state.getFluidState().isEmpty() || (state.is(Blocks.SAND) && surface < 58)) return false;
+                if (!isValidGround(level, gx, surface, gz)) return false;
             }
         }
-        return max - min <= 3 && y >= 55;
+        return max - min <= MAX_SLOPE && y >= 55;
     }
 
     public static boolean footprintContains(BlockPos origin, BlockPos pos) {
@@ -166,9 +216,10 @@ public final class FieldOutpostPlacer {
             for (int dz = -5; dz <= 5; dz++) {
                 BlockPos column = origin.offset(dx, 0, dz);
                 int depth = 0;
-                while (depth < 4 && level.getBlockState(column.below(depth + 1)).isAir()) depth++;
+                while (depth < 5 && (level.getBlockState(column.below(depth + 1)).isAir()
+                        || level.getBlockState(column.below(depth + 1)).canBeReplaced())) depth++;
                 for (int d = 0; d <= depth; d++) level.setBlock(column.below(d), ground(dx, dz), 3);
-                for (int dy = 1; dy <= 6; dy++) {
+                for (int dy = 1; dy <= 10; dy++) {
                     BlockPos air = column.above(dy);
                     if (!level.getBlockState(air).is(Blocks.BEDROCK)) {
                         level.setBlock(air, Blocks.AIR.defaultBlockState(), 3);
@@ -214,8 +265,8 @@ public final class FieldOutpostPlacer {
         level.setBlock(origin.offset(4, 1, 4), Blocks.COPPER_ORE.defaultBlockState(), 3);
         level.setBlock(origin.offset(5, 1, 4), Blocks.COPPER_ORE.defaultBlockState(), 3);
         level.setBlock(origin.offset(4, 1, 5), Blocks.IRON_ORE.defaultBlockState(), 3);
-        // 外勤调查木桶（本地化勘测日志 + 少量现场矿样，不跳过生存制造流程）
-        BlockPos barrel = origin.offset(0, 1, -2);
+        // 外勤调查木桶（偏置西侧不遮挡正中手术架；内含本地化勘测日志与少量现场矿样）
+        BlockPos barrel = origin.offset(-2, 1, -2);
         level.setBlock(barrel, Blocks.BARREL.defaultBlockState(), 3);
         if (level.getBlockEntity(barrel) instanceof BarrelBlockEntity inventory) {
             ItemStack book = new ItemStack(Items.WRITTEN_BOOK);

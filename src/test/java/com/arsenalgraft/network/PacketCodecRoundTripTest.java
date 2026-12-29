@@ -64,6 +64,7 @@ class PacketCodecRoundTripTest {
     void waveTwoBodySignalKindsRoundTrip() {
         for (var kind : new BodySignalEventPacket.EventKind[] {
                 BodySignalEventPacket.EventKind.PROTOTYPE_UNLOCKED,
+                BodySignalEventPacket.EventKind.OUTPOST_DISCOVERED,
                 BodySignalEventPacket.EventKind.ARROW_CATCH,
                 BodySignalEventPacket.EventKind.ARROW_REDIRECT,
                 BodySignalEventPacket.EventKind.OPERATION_BLOCKED,

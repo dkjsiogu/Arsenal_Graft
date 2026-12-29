@@ -160,6 +160,10 @@ public final class ClientPayloadHandlers {
                 com.arsenalgraft.client.renderer.SurgeryVignetteRenderer.triggerEdgePulse(0xE6A23C, 0.78F, 850L, 24);
                 com.arsenalgraft.client.chrono.CameraSpringShake.impulse(0.35F, 0.0F, 0.18F);
             }
+            case OUTPOST_DISCOVERED -> {
+                com.arsenalgraft.client.renderer.SurgeryVignetteRenderer.triggerEdgePulse(0xD98A42, 0.72F, 720L, 22);
+                com.arsenalgraft.client.chrono.CameraSpringShake.impulse(0.22F, 0.0F, 0.12F);
+            }
             case ARROW_CATCH -> {
                 com.arsenalgraft.client.renderer.SurgeryVignetteRenderer.triggerEdgePulse(0x55E8E5, 0.62F, 260L, 16);
                 com.arsenalgraft.client.chrono.CameraSpringShake.impulse(0.22F, 0.0F, 0.0F);

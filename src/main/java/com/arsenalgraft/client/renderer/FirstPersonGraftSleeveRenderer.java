@@ -69,8 +69,16 @@ public final class FirstPersonGraftSleeveRenderer {
         int light = event.getPackedLight();
         float age = player.tickCount;
         boolean gripping = ArrowGripClient.isReaching(player) || ArrowGripClient.isHoldingArrow(player);
+        float recoil = ArrowGripClient.throwRecoilProgress(player, 0.0F);
 
         pose.pushPose();
+        if (gripping) {
+            // 接箭待命或持箭时护腕略微前伸微震，给第一人称明确的力场接管反馈
+            float hum = 0.004F * Mth.sin(age * 0.45F);
+            pose.translate(outerSign * -0.024F, -0.032F + hum, -0.065F);
+        } else if (recoil > 0.001F) {
+            pose.translate(0.0F, 0.025F * recoil, 0.055F * recoil);
+        }
         pose.translate(pivotX / 16.0F, pivotY / 16.0F, 0.0F);
 
         if (categories.contains(SilhouetteCategory.MECHANICAL) || categories.contains(SilhouetteCategory.MOBILITY)) {

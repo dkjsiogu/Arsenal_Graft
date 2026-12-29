@@ -115,6 +115,11 @@ public final class CombatFeedbackRenderer {
                 color = 0xFFFFC04D;
                 sound = SoundEvents.PLAYER_LEVELUP;
             }
+            case OUTPOST_DISCOVERED -> {
+                text = Component.translatable("feedback.arsenalgraft.outpost_discovered").getString();
+                color = 0xFFE6A23C;
+                sound = SoundEvents.AMETHYST_BLOCK_CHIME;
+            }
             case ARROW_CATCH -> {
                 text = Component.translatable("feedback.arsenalgraft.arrow_catch").getString();
                 color = 0xFF66E6E0;

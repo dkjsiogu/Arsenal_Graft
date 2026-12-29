@@ -322,15 +322,15 @@ public final class MechanicalArmKinematics {
                 -lane * MechanicalArmRenderConfig.strikeDepthLane());
     }
 
-    /** 待机(收纳):臂折叠收拢于背侧上方 + 微小机械抖动(随 age 与臂序异相)。 */
+    /** 待机(收纳):臂折叠收拢于背侧肩线外侧（低于头顶轮廓）+ 微小机械抖动(随 age 与臂序异相)。 */
     private static ArmAngles idleAngles(RootState rs, int armIndex, float ageInTicks) {
         float lane = rs.sideIndex();
         float tremble = Mth.sin(ageInTicks * 0.05f + armIndex * 1.7f);
         return new ArmAngles(
                 configuredYawSpread(rs) + tremble * 0.015f,
-                2.75f + lane * 0.04f + tremble * 0.020f,
-                -2.45f - lane * 0.03f,
-                0.50f,
+                3.05f + lane * 0.04f + tremble * 0.020f,
+                -2.88f - lane * 0.03f,
+                -0.35f,
                 configuredGripRoll(rs));
     }
 
@@ -349,7 +349,7 @@ public final class MechanicalArmKinematics {
     public static RootState rootState(int armIndex, int totalArms) {
         if (totalArms <= 1) {
             return new RootState(new Vector3f(
-                    MechanicalArmRenderConfig.anchorX() * 0.72f,
+                    MechanicalArmRenderConfig.anchorX() * 0.92f,
                     MechanicalArmRenderConfig.anchorY(),
                     MechanicalArmRenderConfig.anchorZ()), false, 0, 1.0f);
         }

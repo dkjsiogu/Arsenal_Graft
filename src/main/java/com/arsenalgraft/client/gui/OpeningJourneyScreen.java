@@ -261,13 +261,16 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         Component title = Component.literal(GuidedObjectives.currentTitle());
         g.drawString(font, title, x + 2, y + 2, TIER_BASIC, true);
         int yText = y + 15;
+        Component bodyText = GuidedObjectives.currentObjective() == 0
+                ? tr("objective0_guide")
+                : Component.literal(GuidedObjectives.currentBody());
         if (cardsY - yText >= 48) {
             int memoriesY = cardsY - 17;
             int milestoneY = memoriesY - 20;
             drawMilestones(g, x + 2, milestoneY, contentW() - 4);
             drawMemories(g, x, memoriesY, contentW(), mx, my, state);
             int bodyMaxY = milestoneY - 3;
-            int after = wrapped(g, Component.literal(GuidedObjectives.currentBody()), x + 2, yText, contentW() - 4, bodyMaxY, TEXT);
+            int after = wrapped(g, bodyText, x + 2, yText, contentW() - 4, bodyMaxY, TEXT);
             Component bearing = GuidedObjectives.fieldOutpostBearing();
             if (!bearing.getString().isEmpty() && after + 10 <= bodyMaxY) {
                 g.drawString(font, fit(bearing.getString(), contentW() - 4), x + 2, after + 1, TIER_BASIC, false);
@@ -280,10 +283,10 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
                 g.drawString(font, fit(note.getString(), contentW() - 2), x + 2, after + 1, COPPER, false);
             }
         } else {
-            wrapped(g, Component.literal(GuidedObjectives.currentBody()), x + 2, yText, contentW() - 4, cardsY - 1, TEXT);
+            wrapped(g, bodyText, x + 2, yText, contentW() - 4, cardsY - 1, TEXT);
         }
         if (inside(mx, my, x, y, font.width(title) + 5, 12)) {
-            tooltip = List.of(title, Component.literal(GuidedObjectives.currentBody()));
+            tooltip = List.of(title, bodyText);
         }
         for (int i = 0; i < RECIPES.length; i++) {
             int cx = x + (cardW + 4) * i;

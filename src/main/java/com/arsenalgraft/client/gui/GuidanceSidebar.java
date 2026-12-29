@@ -130,7 +130,10 @@ public final class GuidanceSidebar {
         boolean s2 = com.arsenalgraft.client.guidance.GuidedObjectives.journey()
                 .available(com.arsenalgraft.progression.OpeningJourney.Offer.S2);
         int tier = ArsenalScreenStyle.chapterAccent(s2);
-        ArsenalScreenStyle.drawPanel(g, px, top, WIDTH, Math.min(maxHeight, layout.height()), tier);
+        Component outpost = GuidedObjectives.fieldOutpostBearing();
+        boolean showOutpost = !outpost.getString().isEmpty() && layout.height() + LINE_H + 5 <= maxHeight;
+        int panelH = Math.min(maxHeight, layout.height() + (showOutpost ? LINE_H + 5 : 0));
+        ArsenalScreenStyle.drawPanel(g, px, top, WIDTH, panelH, tier);
         g.fill(px + 2, top + 2, px + WIDTH - 2, top + 4, tier);
         int y = top + PADDING + 1;
         Component heading = Component.translatable("gui.arsenalgraft.guidance");
@@ -197,6 +200,14 @@ public final class GuidanceSidebar {
                 g.drawString(font, text, x + font.width(label), y, ArsenalScreenStyle.TEXT_DIM, false);
                 y += LINE_H;
             }
+        }
+        if (showOutpost) {
+            y += 2;
+            ArsenalScreenStyle.hLine(g, x, y, inner, ArsenalScreenStyle.TIER_BASIC_DIM);
+            y += 3;
+            g.fill(x, y + 2, x + 3, y + 6, ArsenalScreenStyle.TIER_BASIC);
+            String label = font.plainSubstrByWidth(outpost.getString(), inner - 6);
+            g.drawString(font, label, x + 5, y, ArsenalScreenStyle.TIER_BASIC, false);
         }
     }
 

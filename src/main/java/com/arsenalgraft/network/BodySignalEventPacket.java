@@ -36,6 +36,7 @@ public record BodySignalEventPacket(EventKind kind, float amount, int entityId) 
         CLINICAL_TABLE_OPEN,
         CLINICAL_TABLE_EXTRACT,
         PROTOTYPE_UNLOCKED,
+        OUTPOST_DISCOVERED,
         ARROW_CATCH,
         ARROW_REDIRECT,
         OPERATION_BLOCKED,
