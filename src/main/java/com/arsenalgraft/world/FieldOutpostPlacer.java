@@ -1,0 +1,240 @@
+package com.arsenalgraft.world;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.network.BodySignalEventPacket;
+import com.arsenalgraft.rift.conquest.ConquestRuntime;
+import com.arsenalgraft.rift.conquest.ConquestSavedData;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.Filterable;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CopperBulbBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap.Types;
+import net.minecraft.world.level.storage.PrimaryLevelData;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * 主世界开局叙事与试手锚点：在出生点周边 68~104 格自动落一座 11×11 废弃身体工程外勤营地。
+ *
+ * <p>纯原版建筑方阵（风化铜棚、残破手术架、紫水晶样本柱、红石标靶射场与外勤调查日志），不白送
+ * 手术台或毕业装备，仅提供“身体工程属于这个世界”的第一眼奇观与即插即用的能力测试场地。</p>
+ */
+@EventBusSubscriber(modid = ArsenalGraft.MODID)
+public final class FieldOutpostPlacer {
+    public static final int FOOTPRINT_RADIUS = 5;
+    private static final int[] SEARCH_RADII = {72, 96};
+    private static final int SAMPLES_PER_RING = 12;
+    private static final List<BlockState> GROUND = List.of(
+            Blocks.POLISHED_DEEPSLATE.defaultBlockState(),
+            Blocks.COBBLED_DEEPSLATE.defaultBlockState(),
+            Blocks.MOSSY_COBBLESTONE.defaultBlockState());
+
+    private FieldOutpostPlacer() {}
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        if (server.getTickCount() % 100 != 0) return;
+        ConquestSavedData data = ConquestSavedData.get(server);
+        ServerLevel level = server.overworld();
+        if (!data.hasFieldOutpost() && !data.fieldOutpostSkipped()) {
+            if (eligibleTerrain(level)) {
+                BlockPos candidate = findCandidate(level);
+                if (candidate != null && data.placeFieldOutpost(candidate)) {
+                    build(level, candidate);
+                    for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                        ConquestRuntime.sync(player);
+                    }
+                } else if (candidate == null) {
+                    data.skipFieldOutpost();
+                }
+            } else if (hasSurvivalPlayer(server)) {
+                data.skipFieldOutpost();
+            }
+        }
+        if (data.hasFieldOutpost()) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                if (player.level() != level || player.blockPosition().distSqr(data.fieldOutpostPos()) > 22 * 22) continue;
+                if (data.discoverFieldOutpost(player.getUUID())) {
+                    player.sendSystemMessage(Component.translatable("message.arsenalgraft.field_outpost_discovered"));
+                    player.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.70F, 1.15F);
+                    BodySignalEventPacket.send(player, BodySignalEventPacket.EventKind.PROTOTYPE_UNLOCKED, 0.5F);
+                    ConquestRuntime.sync(player);
+                }
+            }
+        }
+    }
+
+    private static boolean hasSurvivalPlayer(MinecraftServer server) {
+        return server.getPlayerList().getPlayers().stream()
+                .anyMatch(player -> !player.isCreative() && !player.isSpectator());
+    }
+
+    public static boolean eligibleTerrain(ServerLevel level) {
+        if (level == null || !level.dimension().equals(Level.OVERWORLD)) return false;
+        String worldName = level.getServer().getWorldData().getLevelName().toLowerCase(Locale.ROOT);
+        if (worldName.contains("validation") || worldName.contains("autoshot")
+                || worldName.contains("blockstudio") || worldName.contains("arrowgrip")
+                || worldName.endsWith("shot")) return false;
+        if (level.getLevelData() instanceof PrimaryLevelData primary && primary.isFlatWorld()) return false;
+        BlockPos spawn = level.getSharedSpawnPos();
+        int surface = level.getHeight(Types.WORLD_SURFACE, spawn.getX(), spawn.getZ());
+        return surface >= 55 && naturalVariation(level, spawn.getX(), spawn.getZ());
+    }
+
+    private static boolean naturalVariation(ServerLevel level, int x, int z) {
+        int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
+        for (int dx = -5; dx <= 5; dx += 5) for (int dz = -5; dz <= 5; dz += 5) {
+            int y = level.getHeight(Types.WORLD_SURFACE, x + dx, z + dz);
+            min = Math.min(min, y);
+            max = Math.max(max, y);
+        }
+        return max - min >= 1 || min >= 58;
+    }
+
+    public static BlockPos findCandidate(ServerLevel level) {
+        BlockPos spawn = level.getSharedSpawnPos();
+        for (int radius : SEARCH_RADII) {
+            for (int i = 0; i < SAMPLES_PER_RING; i++) {
+                double angle = (i * Math.PI * 2.0 / SAMPLES_PER_RING) + (radius % 5) * 0.21;
+                int x = spawn.getX() + (int) Math.round(Math.cos(angle) * radius);
+                int z = spawn.getZ() + (int) Math.round(Math.sin(angle) * radius);
+                int y = level.getHeight(Types.WORLD_SURFACE, x, z) - 1;
+                if (quickCornerCheck(level, x, y, z) && validPatch(level, x, y, z)) {
+                    return new BlockPos(x, y, z);
+                }
+            }
+        }
+        return null;
+    }
+
+    /** 仅采样中心+四角 5 个点做快速初筛，避免单 tick 无谓读取数万方块导致卡顿。 */
+    private static boolean quickCornerCheck(ServerLevel level, int x, int y, int z) {
+        if (y < 55) return false;
+        int min = y, max = y;
+        int[][] offsets = {{0, 0}, {-FOOTPRINT_RADIUS, -FOOTPRINT_RADIUS}, {-FOOTPRINT_RADIUS, FOOTPRINT_RADIUS},
+                {FOOTPRINT_RADIUS, -FOOTPRINT_RADIUS}, {FOOTPRINT_RADIUS, FOOTPRINT_RADIUS}};
+        for (int[] off : offsets) {
+            int sy = level.getHeight(Types.WORLD_SURFACE, x + off[0], z + off[1]) - 1;
+            min = Math.min(min, sy);
+            max = Math.max(max, sy);
+            BlockState state = level.getBlockState(new BlockPos(x + off[0], sy, z + off[1]));
+            if (!state.getFluidState().isEmpty() || (state.is(Blocks.SAND) && sy < 58)) return false;
+        }
+        return max - min <= 3;
+    }
+
+    private static boolean validPatch(ServerLevel level, int x, int y, int z) {
+        int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
+        for (int dx = -FOOTPRINT_RADIUS; dx <= FOOTPRINT_RADIUS; dx++) {
+            for (int dz = -FOOTPRINT_RADIUS; dz <= FOOTPRINT_RADIUS; dz++) {
+                int surface = level.getHeight(Types.WORLD_SURFACE, x + dx, z + dz) - 1;
+                min = Math.min(min, surface);
+                max = Math.max(max, surface);
+                BlockState state = level.getBlockState(new BlockPos(x + dx, surface, z + dz));
+                if (!state.getFluidState().isEmpty() || (state.is(Blocks.SAND) && surface < 58)) return false;
+            }
+        }
+        return max - min <= 3 && y >= 55;
+    }
+
+    public static boolean footprintContains(BlockPos origin, BlockPos pos) {
+        return origin != null && pos != null && Math.abs(pos.getX() - origin.getX()) <= FOOTPRINT_RADIUS
+                && Math.abs(pos.getZ() - origin.getZ()) <= FOOTPRINT_RADIUS;
+    }
+
+    public static void build(ServerLevel level, BlockPos origin) {
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dz = -5; dz <= 5; dz++) {
+                BlockPos column = origin.offset(dx, 0, dz);
+                int depth = 0;
+                while (depth < 4 && level.getBlockState(column.below(depth + 1)).isAir()) depth++;
+                for (int d = 0; d <= depth; d++) level.setBlock(column.below(d), ground(dx, dz), 3);
+                for (int dy = 1; dy <= 6; dy++) {
+                    BlockPos air = column.above(dy);
+                    if (!level.getBlockState(air).is(Blocks.BEDROCK)) {
+                        level.setBlock(air, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+        }
+        // 北侧风化铜顶棚：四角完整 3 格深板岩柱撑起 4 格高风化切制铜台阶屋顶，绝不浮空
+        for (int x : new int[]{-4, 4}) {
+            for (int z : new int[]{-4, -1}) {
+                level.setBlock(origin.offset(x, 1, z), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 3);
+                level.setBlock(origin.offset(x, 2, z), Blocks.DEEPSLATE_BRICK_WALL.defaultBlockState(), 3);
+                level.setBlock(origin.offset(x, 3, z), Blocks.DEEPSLATE_BRICK_WALL.defaultBlockState(), 3);
+            }
+        }
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= -1; z++) {
+                level.setBlock(origin.offset(x, 4, z), Blocks.WAXED_WEATHERED_CUT_COPPER_SLAB.defaultBlockState(), 3);
+            }
+        }
+        BlockState hangingLantern = Blocks.LANTERN.defaultBlockState();
+        if (hangingLantern.hasProperty(LanternBlock.HANGING)) {
+            hangingLantern = hangingLantern.setValue(LanternBlock.HANGING, true);
+        }
+        level.setBlock(origin.offset(0, 3, -3), hangingLantern, 3);
+        BlockState bulb = Blocks.COPPER_BULB.defaultBlockState();
+        if (bulb.hasProperty(CopperBulbBlock.LIT)) bulb = bulb.setValue(CopperBulbBlock.LIT, true);
+        level.setBlock(origin.offset(2, 3, -3), bulb, 3);
+        // 残破外勤手术架意象
+        level.setBlock(origin.offset(0, 1, -3), Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE.defaultBlockState(), 3);
+        level.setBlock(origin.offset(-1, 1, -3), Blocks.IRON_BARS.defaultBlockState(), 3);
+        level.setBlock(origin.offset(-1, 2, -3), Blocks.IRON_BARS.defaultBlockState(), 3);
+        level.setBlock(origin.offset(1, 2, -3), Blocks.CHAIN.defaultBlockState(), 3);
+        level.setBlock(origin.offset(1, 3, -3), Blocks.CHAIN.defaultBlockState(), 3);
+        // 西侧紫水晶与铜块样本台
+        level.setBlock(origin.offset(-3, 1, 0), Blocks.CHISELED_DEEPSLATE.defaultBlockState(), 3);
+        level.setBlock(origin.offset(-3, 2, 0), Blocks.AMETHYST_CLUSTER.defaultBlockState(), 3);
+        level.setBlock(origin.offset(-4, 1, 0), Blocks.COPPER_BLOCK.defaultBlockState(), 3);
+        // 东南侧能力试手标靶与露头矿石标本
+        level.setBlock(origin.offset(3, 1, 3), Blocks.POLISHED_DEEPSLATE.defaultBlockState(), 3);
+        level.setBlock(origin.offset(3, 2, 3), Blocks.TARGET.defaultBlockState(), 3);
+        level.setBlock(origin.offset(3, 3, 3), Blocks.REDSTONE_LAMP.defaultBlockState(), 3);
+        level.setBlock(origin.offset(4, 1, 4), Blocks.COPPER_ORE.defaultBlockState(), 3);
+        level.setBlock(origin.offset(5, 1, 4), Blocks.COPPER_ORE.defaultBlockState(), 3);
+        level.setBlock(origin.offset(4, 1, 5), Blocks.IRON_ORE.defaultBlockState(), 3);
+        // 外勤调查木桶（本地化勘测日志 + 少量现场矿样，不跳过生存制造流程）
+        BlockPos barrel = origin.offset(0, 1, -2);
+        level.setBlock(barrel, Blocks.BARREL.defaultBlockState(), 3);
+        if (level.getBlockEntity(barrel) instanceof BarrelBlockEntity inventory) {
+            ItemStack book = new ItemStack(Items.WRITTEN_BOOK);
+            book.set(DataComponents.CUSTOM_NAME, Component.translatable("item.arsenalgraft.field_survey_log"));
+            book.set(DataComponents.WRITTEN_BOOK_CONTENT,
+                    new WrittenBookContent(Filterable.passThrough("Field Survey Log"), "Arsenal Survey Team", 0,
+                            List.of(Filterable.passThrough(Component.translatable("book.arsenalgraft.field_survey.page1")),
+                                    Filterable.passThrough(Component.translatable("book.arsenalgraft.field_survey.page2"))),
+                            false));
+            inventory.setItem(0, book);
+            inventory.setItem(1, new ItemStack(Items.RAW_COPPER));
+            inventory.setItem(2, new ItemStack(Items.COAL, 2));
+            inventory.setItem(3, new ItemStack(Items.RAW_IRON));
+            inventory.setChanged();
+        }
+    }
+
+    private static BlockState ground(int x, int z) {
+        int index = Math.floorMod(x * 31 + z * 17 + x * z, GROUND.size());
+        return GROUND.get(index);
+    }
+}

@@ -2,6 +2,7 @@ package com.arsenalgraft.client;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.GraftTier;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
@@ -64,6 +65,7 @@ public class ArsenalHudRenderer {
             null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
     private static int cachedActiveMods = 0;
     private static int cachedTotalMods = 0;
+    private static GraftTier cachedTier = GraftTier.BASIC;
     private static List<ResourceLocation> cachedActiveIconIds = List.of();
     private static com.arsenalgraft.magic.ArcaneArts.Choice cachedNativeArt;
     private static long lastCacheUpdate = -100;
@@ -88,6 +90,7 @@ public class ArsenalHudRenderer {
                 null, ItemStack.EMPTY, false, 0, 0, VoidAspectColorLoader.colorFor(null, null));
         cachedActiveMods = 0;
         cachedTotalMods = 0;
+        cachedTier = GraftTier.BASIC;
         cachedActiveIconIds = List.of();
         cachedNativeArt = null;
         lastCacheUpdate = -100;
@@ -141,10 +144,17 @@ public class ArsenalHudRenderer {
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         cachedTotalMods = data.getInstalledCount();
         cachedActiveMods = 0;
+        cachedTier = GraftTier.BASIC;
         List<ResourceLocation> iconIds = new ArrayList<>();
         for (InstalledModification mod : data.getAllModifications()) {
             if (mod.isActive()) {
                 cachedActiveMods++;
+                var template = mod.getTemplate();
+                if (template != null) {
+                    GraftTier required = GraftTier.requiredFor(mod.getTemplateId(),
+                            template.getBodyProfile().stage(), mod.getLevel());
+                    if (required.ordinal() > cachedTier.ordinal()) cachedTier = required;
+                }
                 if (iconIds.size() < 5) {
                     iconIds.add(mod.getTemplateId());
                 }
@@ -231,6 +241,8 @@ public class ArsenalHudRenderer {
         int w = hudWidth(screenW);
 
         HudSkin.panel(graphics, x, y, w, HUD_H, alpha);
+        graphics.fill(x + 5, y + 1, x + w - 5, y + 3,
+                HudSkin.alphaColor(ArsenalScreenStyle.tierAccent(cachedTier), alpha));
 
         // 标题行：移植核心图标 + “移植体 7/12”；法术槽缩到右端，只留图标和冷却线。
         HudSkin.icon(graphics, HudSkin.ICON_GRAFT, x + 5, y + HEADER_Y, 8, alpha);

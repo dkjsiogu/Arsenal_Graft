@@ -1803,5 +1803,21 @@
   "objective.arsenalgraft.3.title.prototype": "已解锁野外试制",
   "message.arsenalgraft.grip.caught": "接住了！松开使用键射出，按丢弃键放下。",
   "message.arsenalgraft.grip.ready": "强化臂已伸出 · 正面迎箭",
-  "opening.arsenalgraft.s2_graduated": "S2 突破完成 · %s。按 J 进工坊可查看用法和切换装备。"
+  "opening.arsenalgraft.s2_graduated": "S2 突破完成 · %s。按 J 进工坊可查看用法和切换装备。",
+  "opening.arsenalgraft.field_outpost_bearing": "废弃外勤营地：%s约 %s 格",
+  "opening.arsenalgraft.dir.n": "正北",
+  "opening.arsenalgraft.dir.s": "正南",
+  "opening.arsenalgraft.dir.e": "正东",
+  "opening.arsenalgraft.dir.w": "正西",
+  "opening.arsenalgraft.dir.ne": "东北",
+  "opening.arsenalgraft.dir.nw": "西北",
+  "opening.arsenalgraft.dir.se": "东南",
+  "opening.arsenalgraft.dir.sw": "西南",
+  "opening.arsenalgraft.milestone.implant": "初次植入",
+  "opening.arsenalgraft.milestone.prototype": "野外试制",
+  "opening.arsenalgraft.milestone.reinvest": "首胜回投",
+  "message.arsenalgraft.field_outpost_discovered": "你发现了废弃的外勤手术营地。",
+  "item.arsenalgraft.field_survey_log": "外勤调查日志",
+  "book.arsenalgraft.field_survey.page1": "外勤记录 #04 —— 我们已证实铜、煤与铁足以烧结出可用的基础移植芯片。\n\n营地里的旧手术架已经锈蚀，但东侧的红石试手靶和矿石标本还留着。",
+  "book.arsenalgraft.field_survey.page2": "若你接手这份工程，先合出基础移植芯片并搭起临床手术台，再带着改造回到这里试手。\n\n木桶里留了几块现场矿样给下一位身体工程师。"
 }

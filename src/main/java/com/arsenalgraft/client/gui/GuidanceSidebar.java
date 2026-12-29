@@ -127,9 +127,23 @@ public final class GuidanceSidebar {
         int inner = WIDTH - PADDING * 2;
         int x = px + PADDING;
 
-        ArsenalScreenStyle.drawPanel(g, px, top, WIDTH, Math.min(maxHeight, layout.height()));
-        int y = top + PADDING;
-        g.drawString(font, Component.translatable("gui.arsenalgraft.guidance"), x, y, ArsenalScreenStyle.COPPER, true);
+        boolean s2 = com.arsenalgraft.client.guidance.GuidedObjectives.journey()
+                .available(com.arsenalgraft.progression.OpeningJourney.Offer.S2);
+        int tier = ArsenalScreenStyle.chapterAccent(s2);
+        ArsenalScreenStyle.drawPanel(g, px, top, WIDTH, Math.min(maxHeight, layout.height()), tier);
+        g.fill(px + 2, top + 2, px + WIDTH - 2, top + 4, tier);
+        int y = top + PADDING + 1;
+        Component heading = Component.translatable("gui.arsenalgraft.guidance");
+        g.drawString(font, heading, x, y, tier, true);
+        int badgeX = x + font.width(heading) + 4;
+        String code = s2 ? "S2" : "S1";
+        int badgeW = Math.max(24, font.width(code) + 14);
+        int progressW = card.finished() ? 0
+                : font.width(Component.translatable("gui.arsenalgraft.guidance.progress", card.step(), card.total()));
+        if (badgeX + badgeW + 3 < px + WIDTH - PADDING - progressW) {
+            ArsenalScreenStyle.drawChapterBadge(g, font, badgeX, top + 4, code, tier,
+                    s2 ? ArsenalScreenStyle.TIER_RESONANT_BG : ArsenalScreenStyle.TIER_BASIC_BG);
+        }
         if (!card.finished()) {
             Component progress = Component.translatable("gui.arsenalgraft.guidance.progress", card.step(), card.total());
             g.drawString(font, progress, px + WIDTH - PADDING - font.width(progress), y, ArsenalScreenStyle.ACCENT_DIM, false);
@@ -189,7 +203,10 @@ public final class GuidanceSidebar {
     private static int drawHint(GuiGraphics g, Font font, Component hint, int x, int y, int inner) {
         String[] parts = splitHint(hint.getString());
         boolean ownLine = font.width(parts[0]) > HINT_INDENT - 3;
-        g.drawString(font, parts[0], x, y, ArsenalScreenStyle.ACCENT, false);
+        g.fill(x, y + 3, x + 3, y + 6, ArsenalScreenStyle.chapterAccent(
+                com.arsenalgraft.client.guidance.GuidedObjectives.journey()
+                        .available(com.arsenalgraft.progression.OpeningJourney.Offer.S2)));
+        g.drawString(font, parts[0], x + 5, y, ArsenalScreenStyle.TEXT_DIM, false);
         if (ownLine) y += LINE_H;
         for (FormattedCharSequence line : font.split(Component.literal(parts[1]), inner - HINT_INDENT)) {
             g.drawString(font, line, x + HINT_INDENT, y, ArsenalScreenStyle.TEXT_DIM, false);

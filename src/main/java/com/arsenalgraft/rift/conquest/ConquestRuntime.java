@@ -394,6 +394,10 @@ public final class ConquestRuntime {
         snapshot.putInt("CleanupChunks", WorldLossRuntime.queuedChunks());
         snapshot.putString("World", player.server.getWorldData().getLevelName());
         snapshot.putString("Dimension", player.level().dimension().location().toString());
+        if (data.hasFieldOutpost()) {
+            snapshot.putLong("FieldOutpostPos", data.fieldOutpostPos().asLong());
+            snapshot.putBoolean("FieldOutpostDiscovered", data.fieldOutpostDiscovered(player.getUUID()));
+        }
         DimensionConquest current = data.dimension(player.level().dimension().location());
         snapshot.putString("DimensionSource", current.source().toString());
         int nextStage = current.qualified(player.getUUID()) ? Math.min(6, current.stage() + 1) : 1;

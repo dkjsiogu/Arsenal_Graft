@@ -10,6 +10,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -52,6 +53,10 @@ public final class ClientConquestState {
     public static List<DimensionConquest> dimensions() { return dimensions; }
     @Nullable public static DimensionConquest currentDimension() { return currentDimension; }
     public static CompoundTag snapshot() { return snapshot; }
+    public static BlockPos fieldOutpostPos() {
+        return snapshot.contains("FieldOutpostPos") ? BlockPos.of(snapshot.getLong("FieldOutpostPos")) : null;
+    }
+    public static boolean fieldOutpostDiscovered() { return snapshot.getBoolean("FieldOutpostDiscovered"); }
     public static List<ConquestCatalog.Source> sources() { return sources; }
     public static Set<ResourceLocation> producing() { return producing; }
 

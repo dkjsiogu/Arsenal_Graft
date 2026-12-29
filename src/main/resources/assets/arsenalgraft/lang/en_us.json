@@ -1803,5 +1803,21 @@
   "objective.arsenalgraft.3.title.prototype": "Prototype unlocked",
   "message.arsenalgraft.grip.caught": "Caught! Release Use to shoot or press Drop to let it fall.",
   "message.arsenalgraft.grip.ready": "Arm extended · Face the arrow",
-  "opening.arsenalgraft.s2_graduated": "S2 complete · %s. Open the workshop in J for controls and loadouts."
+  "opening.arsenalgraft.s2_graduated": "S2 complete · %s. Open the workshop in J for controls and loadouts.",
+  "opening.arsenalgraft.field_outpost_bearing": "Abandoned field outpost: %s, about %s blocks",
+  "opening.arsenalgraft.dir.n": "North",
+  "opening.arsenalgraft.dir.s": "South",
+  "opening.arsenalgraft.dir.e": "East",
+  "opening.arsenalgraft.dir.w": "West",
+  "opening.arsenalgraft.dir.ne": "Northeast",
+  "opening.arsenalgraft.dir.nw": "Northwest",
+  "opening.arsenalgraft.dir.se": "Southeast",
+  "opening.arsenalgraft.dir.sw": "Southwest",
+  "opening.arsenalgraft.milestone.implant": "First Implant",
+  "opening.arsenalgraft.milestone.prototype": "Field Prototype",
+  "opening.arsenalgraft.milestone.reinvest": "S1 Victory",
+  "message.arsenalgraft.field_outpost_discovered": "You found the abandoned field engineering outpost.",
+  "item.arsenalgraft.field_survey_log": "Field Survey Log",
+  "book.arsenalgraft.field_survey.page1": "Field Survey #04 — Copper, coal and iron can be wired into a working basic graft chip.\n\nOur portable frame rusted out here, but the test target and ore outcrop still hold.",
+  "book.arsenalgraft.field_survey.page2": "If you pick up where we left off, craft a Basic Graft Chip and a Clinical Surgical Table.\n\nLeft behind a few ore samples in this barrel for the next body engineer."
 }

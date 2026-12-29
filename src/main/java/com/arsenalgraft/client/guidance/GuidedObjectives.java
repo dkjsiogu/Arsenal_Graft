@@ -11,6 +11,7 @@ import com.arsenalgraft.client.gui.SurgicalTableProximityCache;
 import com.arsenalgraft.client.gui.panel.RiftPanel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
@@ -122,6 +123,22 @@ public final class GuidedObjectives {
             return Component.translatable(PREFIX + "done.body").getString();
         }
         return objectiveBody(idx).getString();
+    }
+
+    public static Component fieldOutpostBearing() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        BlockPos outpost = ClientConquestState.fieldOutpostPos();
+        if (player == null || outpost == null || ClientConquestState.fieldOutpostDiscovered()
+                || currentObjective() > 3) return Component.empty();
+        int dx = outpost.getX() - player.blockPosition().getX();
+        int dz = outpost.getZ() - player.blockPosition().getZ();
+        String dirKey;
+        if (Math.abs(dx) > Math.abs(dz) * 2) dirKey = dx > 0 ? "e" : "w";
+        else if (Math.abs(dz) > Math.abs(dx) * 2) dirKey = dz > 0 ? "s" : "n";
+        else dirKey = (dz < 0 ? "n" : "s") + (dx > 0 ? "e" : "w");
+        int distance = (int) Math.round(Math.sqrt((double) dx * dx + (double) dz * dz));
+        return Component.translatable("opening.arsenalgraft.field_outpost_bearing",
+                Component.translatable("opening.arsenalgraft.dir." + dirKey), distance);
     }
 
     /** 目标正文:第 1 步(植入)在手术台旁时换成已连接版本,免得玩家对着台子还被告知去找台子。 */

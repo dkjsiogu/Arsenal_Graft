@@ -167,8 +167,14 @@ public final class CombatFeedbackRenderer {
             float age = f.age();
             float alpha = 1.0F - Math.max(0.0F, age / LIFETIME_TICKS);
             int y = Math.max(minY, baseY - index * STACK_GAP - (int) (age * 0.35F));
+            int textW = mc.font.width(f.text());
+            int x = screenW / 2 - textW / 2;
+            int bgAlpha = Math.round(alpha * 150.0F);
+            if (bgAlpha > 4) {
+                g.fill(x - 4, y - 1, x + textW + 4, y + 9, (bgAlpha << 24) | 0x0A1016);
+            }
             int color = withAlpha(f.color(), alpha);
-            g.drawString(mc.font, f.text(), screenW / 2 - mc.font.width(f.text()) / 2, y, color, false);
+            g.drawString(mc.font, f.text(), x, y, color, true);
             index++;
         }
     }

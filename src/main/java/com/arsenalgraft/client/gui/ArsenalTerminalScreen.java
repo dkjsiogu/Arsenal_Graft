@@ -159,6 +159,12 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         if (opening.visible) {
             var journey = com.arsenalgraft.client.guidance.GuidedObjectives.journey();
             opening.setMessage(com.arsenalgraft.client.guidance.GuidedObjectives.chapter(journey, true));
+            boolean s2 = journey.available(com.arsenalgraft.progression.OpeningJourney.Offer.S2);
+            int chapterAccent = ArsenalScreenStyle.chapterAccent(s2);
+            ArsenalScreenStyle.drawChapterBadge(g, font, opening.getX() - 30, opening.getY() + 1,
+                    s2 ? "◈ S2" : "◆ S1", chapterAccent,
+                    s2 ? ArsenalScreenStyle.TIER_RESONANT_BG : ArsenalScreenStyle.TIER_BASIC_BG);
+            g.fill(opening.getX(), opening.getY(), opening.getX() + opening.getWidth(), opening.getY() + 2, chapterAccent);
         }
         HudSkin.icon(g, HudSkin.ICON_GRAFT, leftPos + 12, titleY, 16);
         Component boldTitle = screenTitle.copy().withStyle(ChatFormatting.BOLD);

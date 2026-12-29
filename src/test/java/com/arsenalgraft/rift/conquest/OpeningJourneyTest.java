@@ -6,7 +6,12 @@ import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.body.BodyStage;
 import com.arsenalgraft.progression.OpeningJourney;
 import com.arsenalgraft.support.TemplateTestSupport;
+import com.arsenalgraft.api.GraftTier;
+import com.arsenalgraft.client.gui.ArsenalScreenStyle;
+import com.arsenalgraft.client.renderer.LedgerCrystalClusterRenderer;
+import com.arsenalgraft.world.FieldOutpostPlacer;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 
@@ -23,6 +28,36 @@ import static org.junit.jupiter.api.Assertions.*;
 class OpeningJourneyTest {
     private static final UUID A = new UUID(10, 1), B = new UUID(10, 2);
     private static final ResourceLocation TEMPLATE = ResourceLocation.parse("pack:another_graft");
+
+    @Test void unifiedTierPaletteAndChapterAccentAreStable() {
+        assertEquals(0xFFD98A42, ArsenalScreenStyle.tierAccent(GraftTier.BASIC));
+        assertEquals(0xFF5CE6F5, ArsenalScreenStyle.tierAccent(GraftTier.RESONANT));
+        assertEquals(0xFFC29BFF, ArsenalScreenStyle.tierAccent(GraftTier.AXIOM));
+        assertEquals(ArsenalScreenStyle.TIER_BASIC, ArsenalScreenStyle.chapterAccent(false));
+        assertEquals(ArsenalScreenStyle.TIER_RESONANT, ArsenalScreenStyle.chapterAccent(true));
+    }
+
+    @Test void crystalMetricsRetainStockThresholdsAndEmptyCalibrationTier() {
+        assertEquals(0, LedgerCrystalClusterRenderer.clusterMetrics(0).crystalCount());
+        assertEquals(1, LedgerCrystalClusterRenderer.clusterMetrics(1).tier());
+        assertEquals(2, LedgerCrystalClusterRenderer.clusterMetrics(1_000).tier());
+        assertEquals(3, LedgerCrystalClusterRenderer.clusterMetrics(50_000).tier());
+        assertEquals(4, LedgerCrystalClusterRenderer.clusterMetrics(1_000_000).tier());
+    }
+
+    @Test void outpostFootprintAndSavedDataPersistenceStayBounded() {
+        BlockPos origin = new BlockPos(12, 64, -8);
+        assertTrue(FieldOutpostPlacer.footprintContains(origin, origin.offset(5, 0, -5)));
+        assertFalse(FieldOutpostPlacer.footprintContains(origin, origin.offset(6, 0, 0)));
+        var data = new ConquestSavedData();
+        assertTrue(data.placeFieldOutpost(origin));
+        assertTrue(data.discoverFieldOutpost(A));
+        var restored = ConquestSavedData.load(data.save(new CompoundTag(), null), null);
+        assertTrue(restored.hasFieldOutpost());
+        assertEquals(origin, restored.fieldOutpostPos());
+        assertTrue(restored.fieldOutpostDiscovered(A));
+        assertFalse(restored.placeFieldOutpost(origin.offset(1, 0, 1)));
+    }
 
     @Test void everyPairWorksInEitherOrderAndGrindingOneDoesNot() {
         for (var a : OpeningJourney.Discovery.values()) {

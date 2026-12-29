@@ -2,6 +2,8 @@ package com.arsenalgraft.client.gui;
 
 import com.arsenalgraft.client.hud.HudSkin;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Font;
+import com.arsenalgraft.api.GraftTier;
 
 /**
  * ArsenalScreenStyle - 改造终端统一样式（临床手术风）
@@ -34,6 +36,17 @@ public final class ArsenalScreenStyle {
     public static final int ACCENT_DIM  = 0xFF3F7782;
     public static final int COPPER      = 0xFFD4924E;
     public static final int COPPER_DIM  = 0xFF7D542E;
+
+    public static final int TIER_BASIC = 0xFFD98A42;
+    public static final int TIER_BASIC_DIM = 0xFF7D542E;
+    public static final int TIER_BASIC_BG = 0xFF1F1915;
+    public static final int TIER_RESONANT = 0xFF5CE6F5;
+    public static final int TIER_RESONANT_DIM = 0xFF2D798A;
+    public static final int TIER_RESONANT_BG = 0xFF122129;
+    public static final int TIER_AXIOM = 0xFFC29BFF;
+    public static final int TIER_AXIOM_GOLD = 0xFFE6C25A;
+    public static final int TIER_AXIOM_DIM = 0xFF5E478C;
+    public static final int TIER_AXIOM_BG = 0xFF1C1628;
 
     public static final int TEXT        = 0xFFEDE8DF;
     public static final int TEXT_DIM    = 0xFFA2B0B5;
@@ -89,13 +102,55 @@ public final class ArsenalScreenStyle {
     // ── 面板 ────────────────────────────────────────────────────────────────
 
     public static void drawPanel(GuiGraphics g, int x, int y, int w, int h) {
+        drawPanel(g, x, y, w, h, COPPER);
+    }
+
+    public static void drawPanel(GuiGraphics g, int x, int y, int w, int h, int accentColor) {
         if (w >= 120 && h >= 80) {
             g.fill(x + 4, y + 5, x + w + 4, y + h + 5, 0x66000000);
         }
         HudSkin.panel(g, x, y, w, h);
         if (w >= 120 && h >= 80) {
-            g.fill(x + 8, y + 3, x + w - 8, y + 4, 0x88C88A4B);
+            g.fill(x + 8, y + 3, x + w - 8, y + 4, accentColor);
         }
+    }
+
+    public static int tierAccent(GraftTier tier) {
+        return switch (tier) {
+            case BASIC -> TIER_BASIC;
+            case RESONANT -> TIER_RESONANT;
+            case AXIOM -> TIER_AXIOM;
+        };
+    }
+
+    public static int tierDim(GraftTier tier) {
+        return switch (tier) {
+            case BASIC -> TIER_BASIC_DIM;
+            case RESONANT -> TIER_RESONANT_DIM;
+            case AXIOM -> TIER_AXIOM_DIM;
+        };
+    }
+
+    public static int tierBg(GraftTier tier) {
+        return switch (tier) {
+            case BASIC -> TIER_BASIC_BG;
+            case RESONANT -> TIER_RESONANT_BG;
+            case AXIOM -> TIER_AXIOM_BG;
+        };
+    }
+
+    public static int chapterAccent(boolean s2) { return s2 ? TIER_RESONANT : TIER_BASIC; }
+
+    public static void drawChapterBadge(GuiGraphics g, Font font, int x, int y,
+                                        String code, int accent, int bg) {
+        int w = Math.max(28, font.width(code) + 16);
+        g.fill(x, y, x + w, y + 13, bg);
+        border1px(g, x, y, w, 13, accent);
+        int cx = x + 6, cy = y + 6;
+        g.fill(cx - 2, cy, cx + 3, cy + 1, accent);
+        g.fill(cx - 1, cy - 2, cx + 2, cy + 3, accent);
+        g.fill(cx, cy - 3, cx + 1, cy + 4, accent);
+        g.drawString(font, code, x + 12, y + 3, accent, true);
     }
 
     /** 魔法侧主面板：暗紫底、金青双线和克制符文边角。 */

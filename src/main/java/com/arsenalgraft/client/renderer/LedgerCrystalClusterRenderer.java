@@ -61,16 +61,40 @@ public class LedgerCrystalClusterRenderer implements BlockEntityRenderer<Clinica
     public static void renderCluster(PoseStack poseStack, MultiBufferSource buffer,
                                      float time, long totalStock, float orbitRadius) {
         ClusterMetrics metrics = clusterMetrics(totalStock);
-        if (metrics.crystalCount() <= 0) return;
+        if (metrics.crystalCount() <= 0) {
+            // A new survival table is still an active engineering station. Keep
+            // this deliberately quiet so an empty ledger does not look broken.
+            Matrix4f calibration = poseStack.last().pose();
+            VertexConsumer ring = buffer.getBuffer(RenderType.lightning());
+            EnergyVfxPrimitives.GlowColor copper = EnergyVfxPrimitives.rgb(0.90F, 0.56F, 0.25F);
+            float pulse = 0.34F + 0.12F * Mth.sin(time * 0.08F);
+            for (int i = 0; i < 8; i++) {
+                float a = i * Mth.TWO_PI / 8.0F + time * 0.01F;
+                float x0 = Mth.cos(a) * 0.34F, z0 = Mth.sin(a) * 0.34F;
+                float x1 = Mth.cos(a + Mth.TWO_PI / 8.0F) * 0.34F;
+                float z1 = Mth.sin(a + Mth.TWO_PI / 8.0F) * 0.34F;
+                EnergyVfxPrimitives.flatSegment(calibration, ring, x0, 0.02F, z0, x1, 0.02F, z1,
+                        copper, pulse, 0.018F);
+            }
+            for (int i = 0; i < 2; i++) {
+                float a = time * 0.025F + i * Mth.PI;
+                float x = Mth.cos(a) * 0.26F, z = Mth.sin(a) * 0.26F;
+                EnergyVfxPrimitives.spark(calibration, ring, x, 0.10F + i * 0.05F, z,
+                        copper, 0.45F, 0.045F);
+            }
+            return;
+        }
 
         Matrix4f matrix = poseStack.last().pose();
         VertexConsumer consumer = buffer.getBuffer(RenderType.lightning());
-        EnergyVfxPrimitives.GlowColor coreGlow = metrics.tier() >= 4
-                ? EnergyVfxPrimitives.rgb(0.45F, 0.96F, 1.0F)
-                : metrics.tier() >= 2
-                ? EnergyVfxPrimitives.rgb(0.35F, 0.85F, 0.78F)
-                : EnergyVfxPrimitives.rgb(0.40F, 0.72F, 0.88F);
-        EnergyVfxPrimitives.GlowColor accentGlow = EnergyVfxPrimitives.rgb(0.95F, 0.78F, 0.36F);
+        EnergyVfxPrimitives.GlowColor coreGlow = metrics.tier() >= 3
+                ? EnergyVfxPrimitives.rgb(0.76F, 0.61F, 1.0F)
+                : metrics.tier() == 2
+                ? EnergyVfxPrimitives.rgb(0.36F, 0.90F, 0.96F)
+                : EnergyVfxPrimitives.rgb(0.90F, 0.56F, 0.25F);
+        EnergyVfxPrimitives.GlowColor accentGlow = metrics.tier() >= 3
+                ? EnergyVfxPrimitives.rgb(0.90F, 0.76F, 0.35F)
+                : coreGlow;
 
         int count = metrics.crystalCount();
         for (int i = 0; i < count; i++) {

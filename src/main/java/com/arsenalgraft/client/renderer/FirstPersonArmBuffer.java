@@ -32,7 +32,7 @@ final class FirstPersonArmBuffer implements MultiBufferSource {
 
     /** 世界阶段顶点已经以相机为原点；0.9 格以内隐去，1.6 格以外完全保留。 */
     static float visibility(float x, float y, float z) {
-        return visibility(x, y, z, 0.9F, 1.6F);
+        return visibility(x, y, z, 0.90F, 1.60F);
     }
 
     static float weaponVisibility(float x, float y, float z) {

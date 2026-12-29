@@ -4,6 +4,7 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.block.ArsenalBlocks;
 import com.arsenalgraft.combat.ArrowGrip;
 import com.arsenalgraft.network.ModificationActionPacket;
+import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
@@ -91,79 +92,88 @@ public final class ArrowGripAutoShot {
                 }
                 case 2 -> {
                     if (!ArrowGrip.freeArm(player)) return;
+                    mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+                    player.setYRot(-90);
+                    player.setXRot(0);
+                    advance(3);
+                }
+                case 3 -> {
+                    AutoShotSupport.grab(mc, SCENE, "third_person_silhouette");
+                    mc.options.setCameraType(CameraType.FIRST_PERSON);
                     player.setYRot(-90);
                     player.setXRot(0);
                     mc.options.keyUse.setDown(true);
                     advance(6);
                 }
-                case 3 -> server(mc, p -> {
+                case 4 -> server(mc, p -> {
                     check("paid_install", !p.isCreative() && p.getInventory().isEmpty() && ArrowGrip.freeArm(p));
                     return launch(p, 1);
                 });
-                case 4 -> server(mc, p -> {
+                case 5 -> server(mc, p -> {
                     check("caught", ArrowGrip.holding(p) && shot.isAlive() && shot.getDeltaMovement().lengthSqr() == 0);
                     return null;
                 });
-                case 5 -> {
-                    // The target is west of the player.  Face west and add the
+                case 6 -> {
+                    // The target is west of the player. Face west and add the
                     // small ballistic elevation needed to compensate gravity.
                     player.setYRot(90);
                     player.setXRot(-6);
                     advance(9);
                 }
-                case 6 -> {
+                case 7 -> {
                     AutoShotSupport.grab(mc, SCENE, "held_before_release");
                     mc.options.keyUse.setDown(false);
                     advance(8);
                 }
-                case 7 -> server(mc, p -> {
+                case 8 -> server(mc, p -> {
                     check("same_arrow", shot.getOwner() == p && shot.isAlive() && !ArrowGrip.holding(p));
                     check("pickup_unchanged", shot.pickup == AbstractArrow.Pickup.DISALLOWED);
                     check("target_power", p.serverLevel().getBlockState(TARGET).getValue(BlockStateProperties.POWER) > 0);
                     return null;
                 });
-                case 8 -> {
+                case 9 -> {
                     player.setYRot(90);
                     player.setXRot(-6);
                     AutoShotSupport.grab(mc, SCENE, "arrow_in_target");
                     // The second arrow must arrive from the east-facing cone.
                     player.setYRot(-90);
+                    player.setXRot(0);
                     mc.options.keyUse.setDown(true);
                     advance(8);
                 }
-                case 9 -> server(mc, p -> launch(p, 1));
-                case 10 -> server(mc, p -> {
+                case 10 -> server(mc, p -> launch(p, 1));
+                case 11 -> server(mc, p -> {
                     check("held_again", ArrowGrip.holding(p));
                     return null;
                 });
-                case 11 -> {
+                case 12 -> {
                     mc.options.keyDrop.setDown(true);
                     advance(3);
                 }
-                case 12 -> {
+                case 13 -> {
                     mc.options.keyDrop.setDown(false);
                     mc.options.keyUse.setDown(false);
                     advance(6);
                 }
-                case 13 -> server(mc, p -> {
+                case 14 -> server(mc, p -> {
                     check("cancelled", !ArrowGrip.holding(p) && shot.isAlive() && shot.getOwner() == null
                             && shot.position().distanceTo(p.position()) < 2.5 && shot.getDeltaMovement().horizontalDistance() < 0.01);
                     return null;
                 });
-                case 14 -> {
+                case 15 -> {
                     player.setYRot(-90);
                     player.setXRot(0);
                     mc.options.keyUse.setDown(true);
                     advance(6);
                 }
-                case 15 -> server(mc, p -> launch(p, -1));
-                case 16 -> server(mc, p -> {
+                case 16 -> server(mc, p -> launch(p, -1));
+                case 17 -> server(mc, p -> {
                     check("rear_hit", !ArrowGrip.holding(p) && p.getHealth() < p.getMaxHealth());
                     return null;
                 });
-                case 17 -> {
+                case 18 -> {
                     mc.options.keyUse.setDown(false);
-                    AutoShotSupport.complete(mc, SCENE, "固定靶场和来箭，普通生存付费安装、使用键截箭、转向射中标靶、取消与背后来箭。");
+                    AutoShotSupport.complete(mc, SCENE, "固定靶场和来箭，普通生存付费安装、第一/第三人称改造轮廓、使用键截箭、转向射中标靶、取消与背后来箭。");
                     done = true;
                     mc.stop();
                 }
@@ -177,9 +187,9 @@ public final class ArrowGripAutoShot {
 
     private static String launch(ServerPlayer player, int side) {
         var level = player.serverLevel();
-        shot = new Arrow(level, player.getX() + 7 * side, player.getEyeY() - 0.1, player.getZ(), new ItemStack(Items.ARROW), null);
+        shot = new Arrow(level, player.getX() + 7 * side, player.getEyeY(), player.getZ(), new ItemStack(Items.ARROW), null);
         shot.pickup = AbstractArrow.Pickup.DISALLOWED;
-        shot.shoot(-side, 0.04F, 0, 1.3F, 0);
+        shot.shoot(-side, 0, 0, 1.3F, 0);
         return level.addFreshEntity(shot) ? null : "Launch failed";
     }
 

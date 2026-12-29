@@ -55,6 +55,26 @@ public final class ConquestSavedData extends SavedData {
     final Set<UUID> retiredHosts = new LinkedHashSet<>();
     private final Set<UUID> transfers = new LinkedHashSet<>();
     private final Map<UUID, OpeningJourney> journeys = new LinkedHashMap<>();
+    private BlockPos fieldOutpostPos;
+    private boolean fieldOutpostPlaced;
+    private boolean fieldOutpostSkipped;
+    private final Set<UUID> fieldOutpostDiscoveries = new LinkedHashSet<>();
+
+    public boolean hasFieldOutpost() { return fieldOutpostPlaced && fieldOutpostPos != null; }
+    public BlockPos fieldOutpostPos() { return fieldOutpostPos; }
+    public boolean fieldOutpostSkipped() { return fieldOutpostSkipped; }
+    public boolean fieldOutpostDiscovered(UUID player) { return player != null && fieldOutpostDiscoveries.contains(player); }
+    public boolean placeFieldOutpost(BlockPos pos) {
+        if (pos == null || hasFieldOutpost() || fieldOutpostSkipped) return false;
+        fieldOutpostPos = pos.immutable(); fieldOutpostPlaced = true; setDirty(); return true;
+    }
+    public void skipFieldOutpost() {
+        if (!hasFieldOutpost() && !fieldOutpostSkipped) { fieldOutpostSkipped = true; setDirty(); }
+    }
+    public boolean discoverFieldOutpost(UUID player) {
+        if (!hasFieldOutpost() || player == null || !fieldOutpostDiscoveries.add(player)) return false;
+        setDirty(); return true;
+    }
 
     public OpeningJourney journey(UUID owner) {
         return journeys.getOrDefault(owner, OpeningJourney.EMPTY);
@@ -660,6 +680,12 @@ public final class ConquestSavedData extends SavedData {
         tag.putLong("OfflineWindows", offlineWindows);
         tag.putLong("OfflineClosed", offlineClosed);
         tag.putLong("OfflineSince", offlineSince);
+        tag.putBoolean("FieldOutpostPlaced", fieldOutpostPlaced);
+        tag.putBoolean("FieldOutpostSkipped", fieldOutpostSkipped);
+        if (fieldOutpostPos != null) tag.putLong("FieldOutpostPos", fieldOutpostPos.asLong());
+        ListTag outpostDiscoveries = new ListTag();
+        fieldOutpostDiscoveries.forEach(id -> outpostDiscoveries.add(net.minecraft.nbt.StringTag.valueOf(id.toString())));
+        tag.put("FieldOutpostDiscoveries", outpostDiscoveries);
         return tag;
     }
 
@@ -726,6 +752,11 @@ public final class ConquestSavedData extends SavedData {
         data.offlineWindows = tag.getLong("OfflineWindows");
         data.offlineClosed = tag.getLong("OfflineClosed");
         data.offlineSince = tag.contains("OfflineSince") ? tag.getLong("OfflineSince") : -1L;
+        data.fieldOutpostPlaced = tag.getBoolean("FieldOutpostPlaced");
+        data.fieldOutpostSkipped = tag.getBoolean("FieldOutpostSkipped");
+        if (tag.contains("FieldOutpostPos")) data.fieldOutpostPos = BlockPos.of(tag.getLong("FieldOutpostPos"));
+        tag.getList("FieldOutpostDiscoveries", Tag.TAG_STRING)
+                .forEach(value -> data.fieldOutpostDiscoveries.add(UUID.fromString(value.getAsString())));
         return data;
     }
 }

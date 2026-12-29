@@ -14,6 +14,7 @@ import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.config.ArsenalConfig;
 import com.arsenalgraft.progression.OpeningJourney;
 import com.arsenalgraft.progression.OpeningJourney.Offer;
+import com.arsenalgraft.api.GraftTier;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -223,6 +224,7 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         if (minecraft.player == null) return;
         tooltip = List.of();
         drawFrame(g);
+        drawChapterHeader(g);
         boolean near = SurgicalTableProximityCache.isNearby(minecraft.player);
         Component status = tr(near ? "connected" : "away");
         g.drawString(font, status, contentX() + contentW() - font.width(status), top + 9, near ? OK : COPPER, false);
@@ -232,6 +234,23 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         if (!tooltip.isEmpty()) g.renderComponentTooltip(font, tooltip, mx, my);
     }
 
+    private GraftTier pageTier() { return page == Page.S2 ? GraftTier.RESONANT : GraftTier.BASIC; }
+
+    private void drawChapterHeader(GuiGraphics g) {
+        int accent = tierAccent(pageTier());
+        int bg = tierBg(pageTier());
+        String code = page == Page.S2 ? "S2" : "S1";
+        int badgeX = left + 34 + font.width(this.title) + 6;
+        int badgeW = Math.max(28, font.width(code) + 16);
+        int maxRight = contentX() + contentW() - 78;
+        if (badgeX + badgeW + 20 <= maxRight) {
+            drawChapterBadge(g, font, badgeX, top + 6, code, accent, bg);
+            ItemStack chip = new ItemStack(page == Page.S2 ? ArsenalGraft.GRAFT_RESONANT.get() : ArsenalGraft.GRAFT.get());
+            g.renderItem(chip, badgeX + badgeW + 4, top + 4);
+        }
+        g.fill(left + 12, top + 22, left + panelW - 12, top + 23, accent);
+    }
+
     private void drawGuide(GuiGraphics g, int mx, int my) {
         int x = contentX(), y = contentY() + 22;
         var state = GuidedObjectives.journey();
@@ -239,18 +258,25 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         int cardW = (contentW() - 8) / 3;
         int cardsY = footerY() - cardHeight - 8;
         Component title = Component.literal(GuidedObjectives.currentTitle());
-        g.drawString(font, title, x + 2, y + 2, ACCENT, true);
+        g.drawString(font, title, x + 2, y + 2, TIER_BASIC, true);
         int yText = y + 15;
-        if (cardsY - yText >= 41) {
-            drawMemories(g, x, cardsY - 17, contentW(), mx, my, state);
-            int after = wrapped(g, Component.literal(GuidedObjectives.currentBody()), x + 2, yText, contentW() - 4, cardsY - 19, TEXT);
-            if (after + 12 <= cardsY - 19) {
+        if (cardsY - yText >= 48) {
+            int memoriesY = cardsY - 17;
+            int milestoneY = memoriesY - 20;
+            drawMilestones(g, x + 2, milestoneY, contentW() - 4);
+            drawMemories(g, x, memoriesY, contentW(), mx, my, state);
+            int bodyMaxY = milestoneY - 3;
+            int after = wrapped(g, Component.literal(GuidedObjectives.currentBody()), x + 2, yText, contentW() - 4, bodyMaxY, TEXT);
+            Component bearing = GuidedObjectives.fieldOutpostBearing();
+            if (!bearing.getString().isEmpty() && after + 10 <= bodyMaxY) {
+                g.drawString(font, fit(bearing.getString(), contentW() - 4), x + 2, after + 1, TIER_BASIC, false);
+            } else if (after + 11 <= bodyMaxY) {
                 Component note = state.s2Graduated() || state.graduated() ? tr("choice_detail", ClientModificationCatalog.displayName(
                         ResourceLocation.parse(state.s2Graduated() ? state.s2Reward() : state.reinvested())))
                         : GuidedObjectives.currentObjective() >= 3 ? tr("build_warning")
                         : !GuidedObjectives.samplingActive() ? tr("need_active")
                         : tr("guide_meter", state.count(), OpeningJourney.REQUIRED);
-                g.drawString(font, fit(note.getString(), contentW() - 2), x + 2, cardsY - 30, COPPER, false);
+                g.drawString(font, fit(note.getString(), contentW() - 2), x + 2, after + 1, COPPER, false);
             }
         } else {
             wrapped(g, Component.literal(GuidedObjectives.currentBody()), x + 2, yText, contentW() - 4, cardsY - 1, TEXT);
@@ -291,6 +317,28 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
                         Component.translatable(MaterialSources.keyFor(BuiltInRegistries.ITEM.getKey(stack.getItem()))),
                         tr("craft_here"));
             }
+        }
+    }
+
+    private void drawMilestones(GuiGraphics g, int x, int y, int w) {
+        String[] keys = {"milestone.implant", "milestone.prototype", "milestone.reinvest"};
+        var state = GuidedObjectives.journey();
+        boolean[] done = {
+                GuidedObjectives.samplingActive() || state.count() > 0 || !state.prototype().isEmpty() || state.won(),
+                !state.prototype().isEmpty() || state.won(),
+                state.won() || state.graduated()
+        };
+        int step = Math.max(1, w / 3);
+        for (int i = 0; i < keys.length; i++) {
+            int cx = x + step / 2 + i * step;
+            if (i < keys.length - 1) {
+                g.fill(cx + 5, y + 3, x + step / 2 + (i + 1) * step - 5, y + 5,
+                        done[i] ? OK : TIER_BASIC_DIM);
+            }
+            int color = done[i] ? OK : TIER_BASIC;
+            g.fill(cx - 4, y, cx + 5, y + 8, done[i] ? TIER_BASIC : BG_CONTENT);
+            border1px(g, cx - 4, y, 9, 8, done[i] ? OK : TIER_BASIC_DIM);
+            g.drawCenteredString(font, fit(tr(keys[i]).getString(), step - 4), cx, y + 10, done[i] ? color : TEXT_DIM);
         }
     }
 
@@ -354,6 +402,9 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         TemplateSummary t = selected.template();
         int h = listH();
         drawCard(g, x, y, w, h, true);
+        GraftTier tier = page == Page.S2 ? GraftTier.RESONANT
+                : GraftTier.requiredFor(t.id(), t.bodyProfile().stage(), 1);
+        border1px(g, x, y, w, h, tierAccent(tier));
         ModificationIcons.draw(g, t.id(), x + 7, y + 7, 18);
         String label = (selected.upgrade() == null ? "" : "Lv.1 → 2 · ") + t.name();
         g.drawString(font, fit(label, w - 30), x + 30, y + 5, TEXT, true);
@@ -388,6 +439,15 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
             int tint = material.enough() ? OK : COPPER;
             g.fill(sx, itemY, sx + stride - 2, itemY + 34, over ? 0xFF264453 : BG_CONTENT);
             g.fill(sx, itemY + 33, sx + stride - 2, itemY + 34, tint);
+            if (material.id().getNamespace().equals(ArsenalGraft.MODID)) {
+                int chipAccent = switch (material.id().getPath()) {
+                    case "graft" -> TIER_BASIC;
+                    case "graft_resonant" -> TIER_RESONANT;
+                    case "graft_axiom" -> TIER_AXIOM;
+                    default -> 0;
+                };
+                if (chipAccent != 0) border1px(g, sx, itemY, stride - 2, 34, chipAccent);
+            }
             var item = BuiltInRegistries.ITEM.get(material.id());
             g.renderItem(new ItemStack(item), sx + (stride - 18) / 2, itemY + 2);
             String count = Math.min(material.have(), material.need()) + "/" + material.need();
