@@ -125,6 +125,34 @@ class PlayerModificationDataTest {
     }
 
     @Test
+    void trackingIncludesActiveComponentlessCounterGraftsForRemoteVisuals() throws Exception {
+        var provider = McBootstrap.provider();
+        ResourceLocation clampId = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "counter_shatter_clamp");
+        ResourceLocation needleId = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "counter_clot_needle");
+        var clampTemplate = ModificationTemplate.builder(clampId).slotType(SlotType.BACK).build();
+        var needleTemplate = ModificationTemplate.builder(needleId).slotType(SlotType.HAND).build();
+        templates().put(clampId, clampTemplate);
+        templates().put(needleId, needleTemplate);
+
+        var data = new PlayerModificationData();
+        var active = data.installModification(clampTemplate);
+        var inactive = data.installModification(needleTemplate);
+        inactive.setActive(false);
+
+        var tag = data.serializeForTracking(provider);
+        var remote = new PlayerModificationData();
+        remote.deserializeNBT(provider, tag);
+
+        var tracked = remote.getModification(active.getSlotId());
+        assertTrue(tracked != null, "Active componentless counter graft must be synced to remote trackers");
+        assertEquals(clampId, tracked.getTemplateId());
+        assertTrue(tracked.isActive());
+        assertTrue(tracked.getComponents().isEmpty());
+        assertNull(remote.getModification(inactive.getSlotId()),
+                "Inactive componentless unassimilated graft must not be tracked");
+    }
+
+    @Test
     void serializeDeserializeRoundTripsModificationsInventoryAndHost() throws Exception {
         // 聚合层 serializeNBT→deserializeNBT 是同步给客户端的载荷，属于序列化 bug 反复区。
         // 验证：已安装改造、组件物品、宿主和槽位索引在往返后保持一致。

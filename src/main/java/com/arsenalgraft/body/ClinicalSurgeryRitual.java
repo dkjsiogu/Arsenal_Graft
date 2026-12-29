@@ -2,7 +2,10 @@ package com.arsenalgraft.body;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.network.BodySignalEventPacket;
+import com.arsenalgraft.network.WorldVfxPacket;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -44,6 +47,22 @@ public final class ClinicalSurgeryRitual {
                 implant ? BodySignalEventPacket.EventKind.SURGERY_IMPLANT
                         : BodySignalEventPacket.EventKind.SURGERY_EXTRACT,
                 POST_OP_DURATION_TICKS / 20.0F);
+        if (player.level() instanceof ServerLevel serverLevel) {
+            int colorRgb = implant ? 0x5CE6F5 : 0xFFAE38;
+            WorldVfxPacket.broadcast(serverLevel, WorldVfxPacket.Kind.PULSE_RING,
+                    player.getX(), player.getY() + 0.9D, player.getZ(),
+                    0.0F, 1.0F, 0.0F, 2.4F, 1.0F, colorRgb, 1, 20);
+            for (int i = 0; i < 16; i++) {
+                double angle = i * (Math.PI * 2.0D / 16.0D);
+                double radius = 0.85D;
+                double height = 0.2D + (i / 16.0D) * 1.9D;
+                serverLevel.sendParticles(ParticleTypes.END_ROD,
+                        player.getX() + Math.cos(angle) * radius,
+                        player.getY() + height,
+                        player.getZ() + Math.sin(angle) * radius,
+                        1, 0.02D, 0.04D, 0.02D, 0.01D);
+            }
+        }
     }
 
     public static double postOpDampeningFactor(int remainingTicks) {

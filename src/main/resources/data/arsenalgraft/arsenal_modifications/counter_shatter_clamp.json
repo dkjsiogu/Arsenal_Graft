@@ -1,0 +1,86 @@
+{
+  "_comment": "维改·震荡反甲(BACK,早期):从维度反制猎手身上剥离的机械抗冲击构件。提供护甲与护甲韧性，并在承受重击时触发动能电弧反震与存储冲击信号。",
+  "slotType": "BACK",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:iron_ingot",
+      "count": 4
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 6
+    }
+  ],
+  "body": {
+    "route": "mechanical",
+    "stage": "early",
+    "role": "support",
+    "resources": {
+      "structural_load": 1
+    },
+    "listens": [
+      "incoming_attack"
+    ],
+    "outputs": [
+      "stored_impact"
+    ]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:armor_toughness": {
+          "amount": 4.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:armor": {
+          "amount": 3.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
+  "tags": [
+    "defensive",
+    "counter_graft",
+    "mechanical"
+  ],
+  "rules": [
+    {
+      "_comment": "震荡反震:受击达到阈值且冷却就绪时，释放短距动能电弧反震周围敌人并蓄入存储冲击。",
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "all": [
+          {
+            "event": "damage",
+            ">=": 4.0
+          },
+          {
+            "cooldown_gate": 40
+          }
+        ]
+      },
+      "then": [
+        {
+          "chain_arc": {
+            "amount": 4.0,
+            "jumps": 2,
+            "range": 4.5,
+            "type": "arsenalgraft:kinetic"
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "stored_impact",
+            "amount": 4.0,
+            "source": "counter_shatter_clamp"
+          }
+        }
+      ]
+    }
+  ]
+}

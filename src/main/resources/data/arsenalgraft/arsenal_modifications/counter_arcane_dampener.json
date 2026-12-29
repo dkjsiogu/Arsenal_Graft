@@ -1,0 +1,107 @@
+{
+  "_comment": "维改·抑魔星冠(HEAD,早期):从维度反制猎手身上剥离的奥术阻尼环。承受法术、奥术或投射物伤害时削减伤害并转化回复魔能，同时写入奥术压强。",
+  "slotType": "HEAD",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:gold_ingot",
+      "count": 4
+    },
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 4
+    }
+  ],
+  "body": {
+    "route": "magic",
+    "stage": "early",
+    "role": "support",
+    "resources": {
+      "arcane_stability": 1
+    },
+    "listens": [
+      "incoming_attack",
+      "incoming_projectile"
+    ],
+    "outputs": [
+      "arcane_pressure"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "arcane",
+    "counter_graft",
+    "defensive"
+  ],
+  "rules": [
+    {
+      "_comment": "抑魔折返:承受魔法、奥术或投射物伤害时常驻减免 28%。",
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "any": [
+          {
+            "damage_type": "#minecraft:witch_resistant_to"
+          },
+          {
+            "damage_type": "arsenalgraft:arcane"
+          },
+          {
+            "damage_type": "#neoforge:is_magic"
+          },
+          {
+            "damage_type": "#minecraft:is_projectile"
+          }
+        ]
+      },
+      "then": [
+        {
+          "scale_damage": 0.72
+        }
+      ]
+    },
+    {
+      "_comment": "抑魔汲能:承受魔法、奥术或投射物伤害时冷却就绪则回复 10 点魔能并累积奥术压强。",
+      "when": {
+        "damage": "taken"
+      },
+      "if": {
+        "all": [
+          {
+            "any": [
+              {
+                "damage_type": "#minecraft:witch_resistant_to"
+              },
+              {
+                "damage_type": "arsenalgraft:arcane"
+              },
+              {
+                "damage_type": "#neoforge:is_magic"
+              },
+              {
+                "damage_type": "#minecraft:is_projectile"
+              }
+            ]
+          },
+          {
+            "cooldown_gate": 20
+          }
+        ]
+      },
+      "then": [
+        {
+          "restore_mana": 10
+        },
+        {
+          "add_signal": {
+            "signal": "arcane_pressure",
+            "amount": 2.0,
+            "source": "counter_arcane_dampener"
+          }
+        }
+      ]
+    }
+  ]
+}

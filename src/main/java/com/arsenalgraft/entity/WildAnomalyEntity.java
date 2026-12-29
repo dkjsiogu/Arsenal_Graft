@@ -5,14 +5,17 @@ import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.combat.ArsenalDamageTypes;
 import com.arsenalgraft.integration.spell.ManaAccess;
 import com.arsenalgraft.item.SealedGraftPodItem;
 import com.arsenalgraft.network.WorldVfxPacket;
+import com.arsenalgraft.rift.conquest.ConquestSavedData;
 import com.arsenalgraft.world.WildFieldSitePlacer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -22,8 +25,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -43,6 +48,7 @@ import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.biome.Biome;
@@ -67,7 +73,8 @@ public class WildAnomalyEntity extends Monster {
         WINDUP,
         STRIKE,
         POUNCE,
-        CAST_BEAM
+        CAST_BEAM,
+        COUNTER_GRAFT
     }
 
     /** 维度强行植入的三大针对性反制改造部件：专克机械、血肉、魔法三系玩家流派。 */
@@ -103,6 +110,8 @@ public class WildAnomalyEntity extends Monster {
     private static final EntityDataAccessor<Boolean> DATA_COUNTER_ELITE =
             SynchedEntityData.defineId(WildAnomalyEntity.class, EntityDataSerializers.BOOLEAN);
 
+    private static final TagKey<DamageType> NEOFORGE_IS_MAGIC = TagKey.create(
+            Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath("neoforge", "is_magic"));
     private static final int STRIDER_SPECIAL_INTERVAL = 85;
     private static final int STALKER_SPECIAL_INTERVAL = 95;
     private static final int SENTINEL_SPECIAL_INTERVAL = 85;
@@ -112,6 +121,7 @@ public class WildAnomalyEntity extends Monster {
     private boolean adaptedToPlayer = false;
     private boolean eliteScaled = false;
     private int recoilCooldownTick = -100;
+    private int clientAnimStartTick = 0;
 
     public WildAnomalyEntity(EntityType<? extends WildAnomalyEntity> type, Level level, WildAnomalySpec spec) {
         super(type, level);
@@ -166,11 +176,13 @@ public class WildAnomalyEntity extends Monster {
             return;
         }
         if (!adaptedToPlayer && target instanceof ServerPlayer player) {
-            adaptedToPlayer = true;
             var mods = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications();
             CounterModule counter = selectCounterFor(mods, spec, isCounterElite());
-            if (counter != CounterModule.NONE && (isCounterElite() || random.nextFloat() < 0.35F)) {
-                applyCounterGraft(counter, true, player);
+            if (counter != CounterModule.NONE) {
+                adaptedToPlayer = true;
+                if (isCounterElite() || random.nextFloat() < 0.50F) {
+                    applyCounterGraft(counter, true, player);
+                }
             }
         }
         getLookControl().setLookAt(target, 30.0F, 30.0F);
@@ -261,7 +273,7 @@ public class WildAnomalyEntity extends Monster {
                     getX(), getY() + getBbHeight() * 0.5D, getZ(),
                     (float) normalized.x, (float) normalized.y, (float) normalized.z,
                     (float) distanceToTarget, 1.0F, 0xA890FF, 1, 16);
-            if (target.hurt(level.damageSources().magic(), 5.5F)) {
+            if (target.hurt(level.damageSources().indirectMagic(this, this), 5.5F)) {
                 applyCounterOnHit(level, target);
             }
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1, true, true));
@@ -330,8 +342,17 @@ public class WildAnomalyEntity extends Monster {
         return ordinal < 0 || ordinal >= states.length ? AnimState.IDLE : states[ordinal];
     }
 
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (level().isClientSide && DATA_ANIM_STATE.equals(key)) {
+            clientAnimStartTick = tickCount;
+        }
+    }
+
     public float animAge(float partialTick) {
-        return Math.max(0.0F, tickCount + partialTick - entityData.get(DATA_ANIM_TICK));
+        int start = level().isClientSide ? clientAnimStartTick : entityData.get(DATA_ANIM_TICK);
+        return Math.max(0.0F, tickCount + partialTick - start);
     }
 
     public boolean isHostileLocked() {
@@ -351,6 +372,16 @@ public class WildAnomalyEntity extends Monster {
 
     public boolean isCounterElite() {
         return entityData.get(DATA_COUNTER_ELITE);
+    }
+
+    public static ResourceLocation counterOrganTemplate(CounterModule module) {
+        if (module == null) return null;
+        return switch (module) {
+            case SHATTER_CLAMP -> ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "counter_shatter_clamp");
+            case CLOT_NEEDLE -> ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "counter_clot_needle");
+            case ARCANE_DAMPENER -> ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "counter_arcane_dampener");
+            case NONE -> null;
+        };
     }
 
     public static CounterModule defaultCounterFor(WildAnomalySpec spec) {
@@ -381,17 +412,17 @@ public class WildAnomalyEntity extends Monster {
     public static CounterModule selectCounterForRoutes(Iterable<BodyRoute> activeRoutes,
                                                        WildAnomalySpec fallbackSpec,
                                                        boolean forceElite) {
-        int mech = 0, flesh = 0, magic = 0, total = 0;
+        int mech = 0, flesh = 0, magic = 0;
         if (activeRoutes != null) {
             for (BodyRoute route : activeRoutes) {
                 if (route == null) continue;
-                total++;
                 if (route == BodyRoute.MECHANICAL) mech++;
                 else if (route == BodyRoute.FLESH) flesh++;
                 else if (route == BodyRoute.MAGIC) magic++;
             }
         }
-        if (!forceElite && total < 3) {
+        int total = mech + flesh + magic;
+        if (!forceElite && total < 1) {
             return CounterModule.NONE;
         }
         if (mech > flesh && mech > magic) return CounterModule.SHATTER_CLAMP;
@@ -404,8 +435,13 @@ public class WildAnomalyEntity extends Monster {
     public void applyCounterGraft(CounterModule module, boolean elite, @Nullable ServerPlayer triggerPlayer) {
         CounterModule chosen = (module == null || module == CounterModule.NONE)
                 ? defaultCounterFor(spec) : module;
+        adaptedToPlayer = true;
+        if (counterModule() == chosen && isCounterElite() == elite) {
+            return;
+        }
         entityData.set(DATA_COUNTER_MODULE, chosen.ordinal());
         entityData.set(DATA_COUNTER_ELITE, elite);
+        triggerAnim(AnimState.COUNTER_GRAFT);
         if (elite && !eliteScaled) {
             eliteScaled = true;
             AttributeInstance maxHp = getAttribute(Attributes.MAX_HEALTH);
@@ -420,6 +456,15 @@ public class WildAnomalyEntity extends Monster {
             setCustomNameVisible(true);
         }
         if (level() instanceof ServerLevel serverLevel) {
+            int colorRgb = switch (chosen) {
+                case SHATTER_CLAMP -> 0xFFAE38;
+                case CLOT_NEEDLE -> 0x3EF2C8;
+                case ARCANE_DAMPENER -> 0xC88EFF;
+                case NONE -> 0xFFFFFF;
+            };
+            WorldVfxPacket.broadcast(serverLevel, WorldVfxPacket.Kind.PULSE_RING,
+                    getX(), getY() + getBbHeight() * 0.6D, getZ(),
+                    0.0F, 1.0F, 0.0F, 2.2F, 1.0F, colorRgb, 1, 18);
             serverLevel.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE,
                     SoundSource.HOSTILE, 0.75F, 1.35F);
             serverLevel.sendParticles(ParticleTypes.END_ROD,
@@ -443,7 +488,7 @@ public class WildAnomalyEntity extends Monster {
     private void applyCounterOnHit(ServerLevel level, LivingEntity target) {
         switch (counterModule()) {
             case SHATTER_CLAMP -> {
-                target.hurt(level.damageSources().magic(), 2.0F);
+                target.hurt(level.damageSources().indirectMagic(this, this), 2.0F);
                 level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                         target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
                         8, 0.3D, 0.3D, 0.3D, 0.06D);
@@ -474,7 +519,9 @@ public class WildAnomalyEntity extends Monster {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         CounterModule module = counterModule();
-        boolean isMagicDamage = source.is(DamageTypeTags.WITCH_RESISTANT_TO);
+        boolean isMagicDamage = source.is(DamageTypeTags.WITCH_RESISTANT_TO)
+                || source.is(NEOFORGE_IS_MAGIC)
+                || source.is(ArsenalDamageTypes.ARCANE);
         if (module == CounterModule.ARCANE_DAMPENER && isMagicDamage) {
             amount *= 0.65F;
             if (level() instanceof ServerLevel serverLevel) {
@@ -488,7 +535,7 @@ public class WildAnomalyEntity extends Monster {
                 && source.getEntity() instanceof LivingEntity attacker && distanceTo(attacker) <= 4.5D
                 && level() instanceof ServerLevel serverLevel) {
             recoilCooldownTick = tickCount;
-            attacker.hurt(serverLevel.damageSources().magic(), 2.5F);
+            attacker.hurt(serverLevel.damageSources().indirectMagic(this, this), 2.5F);
             serverLevel.playSound(null, blockPosition(), SoundEvents.COPPER_BULB_TURN_ON,
                     SoundSource.HOSTILE, 0.7F, 1.3F);
             serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK,
@@ -538,19 +585,28 @@ public class WildAnomalyEntity extends Monster {
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
         super.dropCustomDeathLoot(level, source, recentlyHit);
-        if (!(source.getEntity() instanceof Player)) {
+        if (!level.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
             return;
         }
-        // 维度反制精英必掉密封培养舱（把维度植入它的反制器官反手拆走！），普通个体 22% 掉落
+        boolean playerCredit = recentlyHit || source.getEntity() instanceof Player || getKillCredit() instanceof Player;
+        if (!playerCredit) {
+            return;
+        }
+        // 维度反制精英必掉对应的反制器官密封培养舱（所见即所得！），普通个体 22% 掉落路线池
         boolean elite = isCounterElite();
         if (!elite && level.random.nextFloat() >= 0.22F) {
             return;
         }
-        var pool = WildFieldSitePlacer.podPool(spec.siteType());
-        var valid = pool.stream().filter(id -> ModificationRegistry.getTemplate(id) != null).toList();
-        if (!valid.isEmpty()) {
-            ResourceLocation templateId = valid.get(level.random.nextInt(valid.size()));
-            spawnAtLocation(SealedGraftPodItem.create(templateId, elite && level.random.nextInt(4) == 0 ? 2 : 1));
+        ResourceLocation counterId = elite ? counterOrganTemplate(counterModule()) : null;
+        if (elite && counterId != null && ModificationRegistry.getTemplate(counterId) != null) {
+            spawnAtLocation(SealedGraftPodItem.create(counterId, 1));
+        } else {
+            var pool = WildFieldSitePlacer.podPool(spec.siteType());
+            var valid = pool.stream().filter(id -> ModificationRegistry.getTemplate(id) != null).toList();
+            if (!valid.isEmpty()) {
+                ResourceLocation templateId = valid.get(level.random.nextInt(valid.size()));
+                spawnAtLocation(SealedGraftPodItem.create(templateId, elite && level.random.nextInt(4) == 0 ? 2 : 1));
+            }
         }
         if (elite && level.random.nextFloat() < 0.35F) {
             spawnAtLocation(new ItemStack(ArsenalGraft.GRAFT_RESONANT.get()));
@@ -577,6 +633,19 @@ public class WildAnomalyEntity extends Monster {
         WildAnomalySpec spec = specForType(type);
         Holder<Biome> biome = level.getBiome(pos);
         if (spec == null || !matchesBiomePath(spec, biomePath(biome), pos.getY())) return false;
+        ServerLevel sl = level.getLevel();
+        if (sl != null
+                && ConquestSavedData.get(sl.getServer()).dimension(sl.dimension().location()).stage() == 0) {
+            double cx = pos.getX() + 0.5D;
+            double cy = pos.getY() + 0.5D;
+            double cz = pos.getZ() + 0.5D;
+            boolean hasModifiedPlayer = sl.players().stream()
+                    .anyMatch(p -> !p.isSpectator() && !p.isCreative()
+                            && p.distanceToSqr(cx, cy, cz) <= 96.0D * 96.0D
+                            && p.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications()
+                                    .stream().anyMatch(InstalledModification::isActive));
+            if (!hasModifiedPlayer) return false;
+        }
         boolean vanillaRules = Monster.checkMonsterSpawnRules(type, level, spawnType, pos, random);
         if (spec == WildAnomalySpec.OSSUARY_STALKER && isPlains(biome)) {
             long time = level.dayTime() % 24000L;

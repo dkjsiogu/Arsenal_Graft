@@ -1978,5 +1978,12 @@
   "message.arsenalgraft.counter_graft.adapted.clot_needle": "The dimension sensed your flesh grafts and riveted [Clot Needles] onto a nearby hunter!",
   "message.arsenalgraft.counter_graft.adapted.arcane_dampener": "The dimension sensed your arcane grafts and crowned a nearby hunter with an [Arcane Dampener]!",
   "advancement.arsenalgraft.hunt_wild_anomaly.title": "Reject the Immune Response",
-  "advancement.arsenalgraft.hunt_wild_anomaly.desc": "Defeat any dimension-modified counter-graft hunter: Grafted Arc-Strider, Ossuary Stalker, or Astrolabe Eye."
+  "advancement.arsenalgraft.hunt_wild_anomaly.desc": "Defeat any dimension-modified counter-graft hunter: Grafted Arc-Strider, Ossuary Stalker, or Astrolabe Eye.",
+  "modification.arsenalgraft.counter_shatter_clamp": "Counter: Shatter Clamp",
+  "modification.arsenalgraft.counter_shatter_clamp.desc": "Salvaged from a counter-graft hunter: +3 armor and +4 armor toughness; taking 4+ damage triggers a kinetic arc shockwave against nearby foes and stores impact.",
+  "modification.arsenalgraft.counter_clot_needle": "Counter: Clot Needle",
+  "modification.arsenalgraft.counter_clot_needle.desc": "Salvaged from a counter-graft hunter: melee hits inflict Wither and Weakness while granting 3 absorption shield and building blood reserve.",
+  "modification.arsenalgraft.counter_arcane_dampener": "Counter: Arcane Dampener",
+  "modification.arsenalgraft.counter_arcane_dampener.desc": "Salvaged from a counter-graft hunter: reduces magic, arcane, and projectile damage by 28%, restores 10 mana, and builds arcane pressure.",
+  "message.arsenalgraft.outpost.table_repaired": "Spent 1 basic graft chip to repair the field rig — Clinical Surgical Table is online!"
 }

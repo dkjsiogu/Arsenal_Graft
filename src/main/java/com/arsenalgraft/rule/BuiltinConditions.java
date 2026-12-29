@@ -38,6 +38,9 @@ final class BuiltinConditions {
             return context -> context.damageTypeMatches(type);
         });
 
+        RuleRegistries.registerCondition("damage_is_direct", (arg, frame) ->
+                expectBoolean(arg, frame) ? RuleContext::damageIsDirect : context -> !context.damageIsDirect());
+
         RuleRegistries.registerCondition("every_ticks", (arg, frame) -> {
             if (!arg.isJsonPrimitive() || !arg.getAsJsonPrimitive().isNumber()) {
                 throw frame.fail("every_ticks 必须是正整数 tick 周期");

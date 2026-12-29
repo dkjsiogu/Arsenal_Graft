@@ -1,10 +1,18 @@
 package com.arsenalgraft.rift.conquest;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.ModificationRegistry;
+import com.arsenalgraft.entity.WildAnomalyEntity;
+import com.arsenalgraft.item.SealedGraftPodItem;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -145,7 +153,46 @@ public final class ConquestEvents {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void drops(LivingDropsEvent event) {
-        if (event.getEntity().getTags().contains(ConquestBattle.ENTITY_TAG)) event.setCanceled(true);
+        if (!event.getEntity().getTags().contains(ConquestBattle.ENTITY_TAG)) return;
+        if (event.getEntity() instanceof WildAnomalyEntity anomaly
+                && anomaly.level() instanceof ServerLevel serverLevel
+                && serverLevel.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)
+                && anomaly.isCounterElite()
+                && anomaly.counterModule() != WildAnomalyEntity.CounterModule.NONE) {
+            java.util.UUID killerId = resolvePlayerKillerId(event.getSource(), anomaly);
+            boolean playerCredit = event.isRecentlyHit() || killerId != null;
+            if (playerCredit) {
+                boolean allowed = true;
+                if (anomaly.getPersistentData().getBoolean("ConquestCounterHunter")) {
+                    ResourceLocation dim = ResourceLocation.tryParse(
+                            anomaly.getPersistentData().getString("ConquestCounterDim"));
+                    if (dim == null) dim = serverLevel.dimension().location();
+                    int stage = anomaly.getPersistentData().getInt("ConquestCounterStage");
+                    allowed = killerId != null && ConquestSavedData.get(serverLevel.getServer())
+                            .claimConquestCounterPod(killerId, dim, stage);
+                }
+                ResourceLocation counterId = WildAnomalyEntity.counterOrganTemplate(anomaly.counterModule());
+                if (allowed && counterId != null && ModificationRegistry.getTemplate(counterId) != null) {
+                    ItemEntity pod = new ItemEntity(serverLevel,
+                            anomaly.getX(), anomaly.getY() + 0.5D, anomaly.getZ(),
+                            SealedGraftPodItem.create(counterId, 1));
+                    pod.setDefaultPickUpDelay();
+                    serverLevel.addFreshEntity(pod);
+                }
+            }
+        }
+        event.setCanceled(true);
+    }
+
+    private static java.util.UUID resolvePlayerKillerId(DamageSource source, WildAnomalyEntity victim) {
+        if (source != null) {
+            Entity attacker = source.getEntity();
+            if (attacker instanceof Player player) return player.getUUID();
+            java.util.UUID resolved = ConquestPvP.attacker(attacker);
+            if (resolved != null) return resolved;
+        }
+        if (victim.getKillCredit() instanceof Player credit) return credit.getUUID();
+        return null;
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)

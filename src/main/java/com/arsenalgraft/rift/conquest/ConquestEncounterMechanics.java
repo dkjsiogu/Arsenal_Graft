@@ -578,7 +578,7 @@ public final class ConquestEncounterMechanics {
         }
 
         for (Mob mob : units) {
-            if (!mob.isAlive()) continue;
+            if (mob == null || !mob.isAlive() || mob.isRemoved()) continue;
             Affix affix = readAffix(mob);
             if (affix == Affix.PULSE_HUNTER) {
                 int mod = elapsed % PULSE_SCAN_INTERVAL;
@@ -590,6 +590,7 @@ public final class ConquestEncounterMechanics {
             } else if (affix == Affix.RESONANCE_BEACON && elapsed % 20 == 0) {
                 runResonanceBeaconTick(battle, mob, units, participants);
             }
+            if (mob == null || !mob.isAlive() || mob.isRemoved()) continue;
         }
 
         AnomalyKind anomaly = activeAnomaly(battle.stage(), elapsed);

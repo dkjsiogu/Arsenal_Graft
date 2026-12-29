@@ -115,6 +115,26 @@ public final class BodyRuleContext implements RuleContext {
         return body.gameTime();
     }
 
+    static String cooldownKey(@Nullable BodyRule rule) {
+        return "ArsenalRuleCd:" + (rule != null
+                ? rule.source() + "#" + rule.index()
+                : "global");
+    }
+
+    static boolean tryAcquireCooldown(@Nonnull CompoundTag data, @Nullable BodyRule rule,
+                                      long now, int cooldownTicks) {
+        if (cooldownTicks <= 0) {
+            return true;
+        }
+        String key = cooldownKey(rule);
+        long readyAt = data.getLong(key);
+        if (now < readyAt) {
+            return false;
+        }
+        data.putLong(key, now + cooldownTicks);
+        return true;
+    }
+
     @Override
     public boolean tryAcquireCooldown(int cooldownTicks) {
         if (cooldownTicks <= 0) {
@@ -124,17 +144,8 @@ public final class BodyRuleContext implements RuleContext {
         if (host == null) {
             return true;
         }
-        String key = "ArsenalRuleCd:" + (currentRule != null
-                ? currentRule.source() + "#" + currentRule.index()
-                : "global");
-        CompoundTag data = host.getPersistentData();
         long now = host.level() != null ? host.level().getGameTime() : body.gameTime();
-        long readyAt = data.getLong(key);
-        if (now < readyAt) {
-            return false;
-        }
-        data.putLong(key, now + cooldownTicks);
-        return true;
+        return tryAcquireCooldown(host.getPersistentData(), currentRule, now, cooldownTicks);
     }
 
     // ==================== 规则伤害链 ====================
@@ -492,6 +503,15 @@ public final class BodyRuleContext implements RuleContext {
     @Override
     public boolean damageTypeMatches(@Nonnull String typeOrTag) {
         return damage != null && damage.typeMatches(typeOrTag);
+    }
+
+    @Override
+    public boolean damageIsDirect() {
+        if (damage == null) {
+            return false;
+        }
+        var source = damage.source();
+        return source.getEntity() != null && source.getDirectEntity() == source.getEntity();
     }
 
     @Override

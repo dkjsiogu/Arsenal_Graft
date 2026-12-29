@@ -82,4 +82,15 @@ class OpeningCatalogTest {
         assertFalse(OpeningCatalog.included(summary("arcane_incarnation"), OpeningJourney.Offer.S2));
         assertFalse(OpeningCatalog.included(summary("aether_phase_engine"), OpeningJourney.Offer.S2));
     }
+
+    @Test void supportAndReinvestAcceptEarlyOrgansWhilePrototypeAndS2StayMidOnly() {
+        for (String id : List.of("ironhide_plating", "counter_shatter_clamp",
+                "counter_clot_needle", "counter_arcane_dampener")) {
+            var early = summary(id);
+            assertTrue(OpeningCatalog.included(early, OpeningJourney.Offer.SUPPORT), id + " -> SUPPORT");
+            assertTrue(OpeningCatalog.included(early, OpeningJourney.Offer.REINVEST), id + " -> REINVEST");
+            assertFalse(OpeningCatalog.included(early, OpeningJourney.Offer.PROTOTYPE), id + " -> PROTOTYPE");
+            assertFalse(OpeningCatalog.included(early, OpeningJourney.Offer.S2), id + " -> S2");
+        }
+    }
 }

@@ -58,11 +58,30 @@ public final class ConquestSavedData extends SavedData {
     private BlockPos fieldOutpostPos;
     private boolean fieldOutpostPlaced;
     private boolean fieldOutpostSkipped;
+    private boolean fieldOutpostTableRepaired;
     private final Set<UUID> fieldOutpostDiscoveries = new LinkedHashSet<>();
+    private final Set<String> conquestCounterPodClaims = new LinkedHashSet<>();
 
     public boolean hasFieldOutpost() { return fieldOutpostPlaced && fieldOutpostPos != null; }
     public BlockPos fieldOutpostPos() { return fieldOutpostPos; }
     public boolean fieldOutpostSkipped() { return fieldOutpostSkipped; }
+    public boolean isFieldOutpostTableRepaired() { return fieldOutpostTableRepaired; }
+    public void markFieldOutpostTableRepaired() {
+        if (!fieldOutpostTableRepaired) { fieldOutpostTableRepaired = true; setDirty(); }
+    }
+    public boolean canClaimConquestCounterPod(UUID playerId, ResourceLocation dimension, int stage) {
+        if (playerId == null || dimension == null) return false;
+        return !conquestCounterPodClaims.contains(counterPodKey(playerId, dimension, stage));
+    }
+    public boolean claimConquestCounterPod(UUID playerId, ResourceLocation dimension, int stage) {
+        if (playerId == null || dimension == null) return false;
+        if (!conquestCounterPodClaims.add(counterPodKey(playerId, dimension, stage))) return false;
+        setDirty();
+        return true;
+    }
+    private static String counterPodKey(UUID playerId, ResourceLocation dimension, int stage) {
+        return playerId + "|" + dimension + "|" + stage;
+    }
     public boolean fieldOutpostDiscovered(UUID player) { return player != null && fieldOutpostDiscoveries.contains(player); }
     public boolean placeFieldOutpost(BlockPos pos) {
         if (pos == null || hasFieldOutpost() || fieldOutpostSkipped) return false;
@@ -682,10 +701,14 @@ public final class ConquestSavedData extends SavedData {
         tag.putLong("OfflineSince", offlineSince);
         tag.putBoolean("FieldOutpostPlaced", fieldOutpostPlaced);
         tag.putBoolean("FieldOutpostSkipped", fieldOutpostSkipped);
+        tag.putBoolean("FieldOutpostTableRepaired", fieldOutpostTableRepaired);
         if (fieldOutpostPos != null) tag.putLong("FieldOutpostPos", fieldOutpostPos.asLong());
         ListTag outpostDiscoveries = new ListTag();
         fieldOutpostDiscoveries.forEach(id -> outpostDiscoveries.add(net.minecraft.nbt.StringTag.valueOf(id.toString())));
         tag.put("FieldOutpostDiscoveries", outpostDiscoveries);
+        ListTag counterClaims = new ListTag();
+        conquestCounterPodClaims.forEach(key -> counterClaims.add(net.minecraft.nbt.StringTag.valueOf(key)));
+        tag.put("ConquestCounterPodClaims", counterClaims);
         return tag;
     }
 
@@ -754,9 +777,12 @@ public final class ConquestSavedData extends SavedData {
         data.offlineSince = tag.contains("OfflineSince") ? tag.getLong("OfflineSince") : -1L;
         data.fieldOutpostPlaced = tag.getBoolean("FieldOutpostPlaced");
         data.fieldOutpostSkipped = tag.getBoolean("FieldOutpostSkipped");
+        data.fieldOutpostTableRepaired = tag.getBoolean("FieldOutpostTableRepaired");
         if (tag.contains("FieldOutpostPos")) data.fieldOutpostPos = BlockPos.of(tag.getLong("FieldOutpostPos"));
         tag.getList("FieldOutpostDiscoveries", Tag.TAG_STRING)
                 .forEach(value -> data.fieldOutpostDiscoveries.add(UUID.fromString(value.getAsString())));
+        tag.getList("ConquestCounterPodClaims", Tag.TAG_STRING)
+                .forEach(value -> data.conquestCounterPodClaims.add(value.getAsString()));
         return data;
     }
 }

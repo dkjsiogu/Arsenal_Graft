@@ -58,24 +58,24 @@ public final class RuleEngine {
         if (context.isDamageRuleExhausted(rule)) {
             return false;
         }
-        try {
-            if (!rule.condition().test(context)) {
-                return false;
-            }
-        } catch (Exception e) {
-            ArsenalGraft.LOGGER.error("[rule] 规则 {} 条件求值失败,已跳过", rule.describe(), e);
-            return false;
-        }
-
-        List<RuleEffect> effects = rule.effects();
-        // 单效果规则不需要快照:要么成功要么失败,失败时没有"先花储备再产出"的中间态。
-        // 多效果规则才有"consume 后 emit 中断"的半状态,需要快照回滚。快照要拷贝黑板 map,
-        // 延迟到确实需要时再取,避免每 tick 每条规则都做几次小分配。
-        BodySignalNetwork.Snapshot snapshot = effects.size() > 1 ? context.network().snapshot() : null;
-        // 效果执行期间把当前规则挂到上下文上,伤害类效果据此给自己的产出打发射标记。
+        // 条件求值(含 cooldown_gate)与效果执行都必须绑定当前规则，防止多条规则共享 global 冷却键。
         BodyRule previous = context.currentRule();
         context.setCurrentRule(rule);
         try {
+            try {
+                if (!rule.condition().test(context)) {
+                    return false;
+                }
+            } catch (Exception e) {
+                ArsenalGraft.LOGGER.error("[rule] 规则 {} 条件求值失败,已跳过", rule.describe(), e);
+                return false;
+            }
+
+            List<RuleEffect> effects = rule.effects();
+            // 单效果规则不需要快照:要么成功要么失败,失败时没有"先花储备再产出"的中间态。
+            // 多效果规则才有"consume 后 emit 中断"的半状态,需要快照回滚。快照要拷贝黑板 map,
+            // 延迟到确实需要时再取,避免每 tick 每条规则都做几次小分配。
+            BodySignalNetwork.Snapshot snapshot = effects.size() > 1 ? context.network().snapshot() : null;
             for (int i = 0; i < effects.size(); i++) {
                 try {
                     effects.get(i).apply(context);

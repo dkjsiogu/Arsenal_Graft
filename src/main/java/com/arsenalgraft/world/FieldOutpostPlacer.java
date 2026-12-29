@@ -1,7 +1,9 @@
 package com.arsenalgraft.world;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.block.ArsenalBlocks;
 import com.arsenalgraft.network.BodySignalEventPacket;
+import com.arsenalgraft.network.WorldVfxPacket;
 import com.arsenalgraft.rift.conquest.ConquestRuntime;
 import com.arsenalgraft.rift.conquest.ConquestSavedData;
 import net.minecraft.core.BlockPos;
@@ -11,7 +13,11 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.Filterable;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.WrittenBookContent;
@@ -25,6 +31,7 @@ import net.minecraft.world.level.levelgen.Heightmap.Types;
 import net.minecraft.world.level.storage.PrimaryLevelData;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.List;
@@ -244,7 +251,7 @@ public final class FieldOutpostPlacer {
         if (hangingLantern.hasProperty(LanternBlock.HANGING)) {
             hangingLantern = hangingLantern.setValue(LanternBlock.HANGING, true);
         }
-        level.setBlock(origin.offset(0, 3, -3), hangingLantern, 3);
+        level.setBlock(origin.offset(-2, 3, -3), hangingLantern, 3);
         BlockState bulb = Blocks.COPPER_BULB.defaultBlockState();
         if (bulb.hasProperty(CopperBulbBlock.LIT)) bulb = bulb.setValue(CopperBulbBlock.LIT, true);
         level.setBlock(origin.offset(2, 3, -3), bulb, 3);
@@ -277,11 +284,74 @@ public final class FieldOutpostPlacer {
                                     Filterable.passThrough(Component.translatable("book.arsenalgraft.field_survey.page2"))),
                             false));
             inventory.setItem(0, book);
-            inventory.setItem(1, new ItemStack(Items.RAW_COPPER));
-            inventory.setItem(2, new ItemStack(Items.COAL, 2));
-            inventory.setItem(3, new ItemStack(Items.RAW_IRON));
+            inventory.setItem(1, new ItemStack(Items.RAW_IRON, 3));
+            inventory.setItem(2, new ItemStack(Items.RAW_COPPER, 3));
+            inventory.setItem(3, new ItemStack(Items.COAL, 2));
+            inventory.setItem(4, new ItemStack(ArsenalGraft.SEALED_GRAFT_POD.get()));
             inventory.setChanged();
         }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickOutpostPlate(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) return;
+        if (event.getEntity().isSpectator()) return;
+        Level level = event.getLevel();
+        BlockPos pos = event.getPos();
+        if (!level.getBlockState(pos).is(Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE)) return;
+        ItemStack stack = event.getItemStack();
+        if (!stack.is(ArsenalGraft.GRAFT.get())) return;
+
+        if (level.isClientSide) {
+            if (hasOutpostSurgeryFrame(level, pos)) {
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.SUCCESS);
+            }
+            return;
+        }
+        if (!(level instanceof ServerLevel serverLevel) || !(event.getEntity() instanceof ServerPlayer player)) return;
+        ConquestSavedData data = ConquestSavedData.get(serverLevel.getServer());
+        if (!data.hasFieldOutpost()
+                || !serverLevel.dimension().equals(Level.OVERWORLD)
+                || data.isFieldOutpostTableRepaired()
+                || !pos.equals(data.fieldOutpostPos().offset(0, 1, -3))) {
+            return;
+        }
+
+        if (serverLevel.getBlockState(pos.above(2)).is(Blocks.LANTERN)) {
+            serverLevel.setBlock(pos.above(2), Blocks.AIR.defaultBlockState(), 3);
+        }
+        if (!serverLevel.setBlock(pos, ArsenalBlocks.CLINICAL_SURGICAL_TABLE.get().defaultBlockState(), 3)) {
+            return;
+        }
+        if (!player.isCreative()) {
+            stack.shrink(1);
+        }
+        data.markFieldOutpostTableRepaired();
+        serverLevel.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0F, 1.15F);
+        serverLevel.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.9F, 1.3F);
+        WorldVfxPacket.broadcast(serverLevel, WorldVfxPacket.Kind.PULSE_RING,
+                pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
+                0.0F, 1.0F, 0.0F, 2.6F, 1.0F, 0x5CE6F5, 1, 22);
+        player.displayClientMessage(Component.translatable("message.arsenalgraft.outpost.table_repaired"), true);
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+    }
+
+    public static boolean hasOutpostSurgeryFrame(Level level, BlockPos pos) {
+        boolean hasBars = false;
+        boolean hasChain = false;
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockState state = level.getBlockState(pos.offset(dx, dy, dz));
+                    if (state.is(Blocks.IRON_BARS)) hasBars = true;
+                    else if (state.is(Blocks.CHAIN)) hasChain = true;
+                    if (hasBars && hasChain) return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static BlockState ground(int x, int z) {

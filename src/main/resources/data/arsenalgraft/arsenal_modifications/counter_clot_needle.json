@@ -1,0 +1,91 @@
+{
+  "_comment": "维改·凝血骨枷(HAND,早期):从维度反制猎手身上剥离的血肉止血钳针。近战命中附加枯萎与虚弱并凝出微幅吸收护盾与血量储备。",
+  "slotType": "HAND",
+  "maxInstallCount": 1,
+  "chipCost": 2,
+  "requirements": [
+    {
+      "item": "minecraft:bone",
+      "count": 6
+    },
+    {
+      "item": "minecraft:copper_ingot",
+      "count": 4
+    }
+  ],
+  "body": {
+    "route": "flesh",
+    "stage": "early",
+    "role": "support",
+    "resources": {
+      "metabolic_load": 1
+    },
+    "listens": [
+      "attack_request"
+    ],
+    "outputs": [
+      "blood_reserve"
+    ]
+  },
+  "components": [],
+  "tags": [
+    "flesh",
+    "counter_graft",
+    "status",
+    "sustain"
+  ],
+  "rules": [
+    {
+      "_comment": "凝血骨刺:直接近战命中敌人且冷却就绪时施加枯萎与虚弱，同时获得原生吸收护盾并积攒血量储备。",
+      "when": {
+        "damage": "dealt"
+      },
+      "if": {
+        "all": [
+          {
+            "damage_is_direct": true
+          },
+          {
+            "cooldown_gate": 40
+          }
+        ]
+      },
+      "then": [
+        {
+          "apply_effect": {
+            "effect": "minecraft:wither",
+            "target": "victim",
+            "durationTicks": 60,
+            "amplifier": 0,
+            "visible": true
+          }
+        },
+        {
+          "apply_effect": {
+            "effect": "minecraft:weakness",
+            "target": "victim",
+            "durationTicks": 60,
+            "amplifier": 0,
+            "visible": true
+          }
+        },
+        {
+          "apply_effect": {
+            "effect": "minecraft:absorption",
+            "target": "attacker",
+            "durationTicks": 100,
+            "amplifier": 0,
+            "visible": false
+          }
+        },
+        {
+          "add_signal": {
+            "signal": "blood_reserve",
+            "amount": 2.0,
+            "source": "counter_clot_needle"
+          }
+        }
+      ]
+    }
+  ]
+}

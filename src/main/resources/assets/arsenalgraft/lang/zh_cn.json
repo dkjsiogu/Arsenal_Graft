@@ -1978,5 +1978,12 @@
   "message.arsenalgraft.counter_graft.adapted.clot_needle": "维度感应到你的血肉改造，已向敌方强行植入【凝血骨枷】反制部件！",
   "message.arsenalgraft.counter_graft.adapted.arcane_dampener": "维度感应到你的魔能改造，已向敌方强行植入【抑魔星环】反制部件！",
   "advancement.arsenalgraft.hunt_wild_anomaly.title": "反制维度免疫",
-  "advancement.arsenalgraft.hunt_wild_anomaly.desc": "击败任意一只由维度强行改造、专司反制外来者的非人形猎手（蚀械铁蛛、骨翼猎髓兽或公理星仪眼）。"
+  "advancement.arsenalgraft.hunt_wild_anomaly.desc": "击败任意一只由维度强行改造、专司反制外来者的非人形猎手（蚀械铁蛛、骨翼猎髓兽或公理星仪眼）。",
+  "modification.arsenalgraft.counter_shatter_clamp": "维改·震荡反甲",
+  "modification.arsenalgraft.counter_shatter_clamp.desc": "从维度反制猎手身上剥离的机械护甲：提供护甲 +3、护甲韧性 +4；承受至少 4 点伤害且冷却就绪时释放动能电弧反震周围敌人，并写入存储冲击。",
+  "modification.arsenalgraft.counter_clot_needle": "维改·凝血骨枷",
+  "modification.arsenalgraft.counter_clot_needle.desc": "从维度反制猎手身上剥离的血肉钳针：近战命中附加枯萎与虚弱，同时凝出 3 点临时吸收护盾并积攒血量储备。",
+  "modification.arsenalgraft.counter_arcane_dampener": "维改·抑魔星冠",
+  "modification.arsenalgraft.counter_arcane_dampener.desc": "从维度反制猎手身上剥离的奥术冠环：承受法术、奥术或投射物伤害时减免 28%，回复 10 点魔能并写入奥术压强。",
+  "message.arsenalgraft.outpost.table_repaired": "已消耗 1 枚基础芯片抢修外勤手术架，临床手术台已上线！"
 }

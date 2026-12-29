@@ -66,6 +66,11 @@ public interface RuleContext {
     /** 本次伤害的类型是否命中给定 id 或标签(以 {@code #} 开头表示伤害类型标签)。 */
     boolean damageTypeMatches(@Nonnull String typeOrTag);
 
+    /** 本次伤害是否为实体直接攻击(如近战挥击，排除投射物/间接触发/药水等)。 */
+    default boolean damageIsDirect() {
+        return false;
+    }
+
     /** 当前世界 tick 计数，供周期性规则节流使用。 */
     default long gameTime() {
         return 0L;

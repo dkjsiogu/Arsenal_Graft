@@ -45,7 +45,10 @@ public final class BodySilhouetteLayer extends RenderLayer<AbstractClientPlayer,
         HEART_PUMP,
         STEAM_TURBINE,
         SENSOR_ANTENNAE,
-        COMPASS_BUCKLE
+        COMPASS_BUCKLE,
+        COUNTER_SHATTER_CLAMP,
+        COUNTER_CLOT_NEEDLE,
+        COUNTER_ARCANE_DAMPENER
     }
 
     static final ResourceLocation TEX_MECH = ResourceLocation.fromNamespaceAndPath(
@@ -132,6 +135,9 @@ public final class BodySilhouetteLayer extends RenderLayer<AbstractClientPlayer,
             if (id.contains("return_compass") || id.contains("lodestone") || tags.contains("memorial")) {
                 sigs.add(SignatureGraft.COMPASS_BUCKLE);
             }
+            if (id.contains("counter_shatter_clamp")) sigs.add(SignatureGraft.COUNTER_SHATTER_CLAMP);
+            if (id.contains("counter_clot_needle")) sigs.add(SignatureGraft.COUNTER_CLOT_NEEDLE);
+            if (id.contains("counter_arcane_dampener")) sigs.add(SignatureGraft.COUNTER_ARCANE_DAMPENER);
         }
         return sigs;
     }
@@ -187,11 +193,13 @@ public final class BodySilhouetteLayer extends RenderLayer<AbstractClientPlayer,
             }
         }
 
-        // ==================== Pass 2: 暖铜液压/线圈/涡轮扇叶/感官触须/罗盘扣 ====================
+        // ==================== Pass 2: 暖铜液压/线圈/涡轮扇叶/感官触须/罗盘扣/反制铜翼 ====================
         if (categories.contains(SilhouetteCategory.MECHANICAL) || categories.contains(SilhouetteCategory.MOBILITY)
                 || categories.contains(SilhouetteCategory.SENSOR) || signatures.contains(SignatureGraft.TESLA_COILS)
                 || signatures.contains(SignatureGraft.STEAM_TURBINE) || signatures.contains(SignatureGraft.HEART_PUMP)
-                || signatures.contains(SignatureGraft.SENSOR_ANTENNAE) || signatures.contains(SignatureGraft.COMPASS_BUCKLE)) {
+                || signatures.contains(SignatureGraft.SENSOR_ANTENNAE) || signatures.contains(SignatureGraft.COMPASS_BUCKLE)
+                || signatures.contains(SignatureGraft.COUNTER_SHATTER_CLAMP)
+                || signatures.contains(SignatureGraft.COUNTER_CLOT_NEEDLE)) {
             VertexConsumer copperVc = buffers.getBuffer(RenderType.entitySolid(TEX_COPPER));
             pose.pushPose();
             getParentModel().body.translateAndRotate(pose);
@@ -212,6 +220,22 @@ public final class BodySilhouetteLayer extends RenderLayer<AbstractClientPlayer,
             if (signatures.contains(SignatureGraft.COMPASS_BUCKLE)) {
                 box(pose, copperVc, packedLight, 0xFFE4A94B, 0.0F, 9.6F, -2.35F, 2.8F, 2.8F, 0.65F);
             }
+            if (signatures.contains(SignatureGraft.COUNTER_SHATTER_CLAMP)) {
+                for (int side : new int[]{-1, 1}) {
+                    pose.pushPose();
+                    pushCounterShatterPivot(pose, side);
+                    box(pose, copperVc, packedLight, 0xFFFFE6C4, 0.0F, -1.8F, 0.0F, 1.4F, 4.4F, 1.9F);
+                    pose.popPose();
+                }
+            }
+            if (signatures.contains(SignatureGraft.COUNTER_CLOT_NEEDLE)) {
+                for (int side : new int[]{-1, 1}) {
+                    pose.pushPose();
+                    pushCounterClotPivot(pose, side);
+                    box(pose, copperVc, packedLight, 0xFFFFDEC0, 0.0F, -0.9F, 0.0F, 1.45F, 1.3F, 1.75F);
+                    pose.popPose();
+                }
+            }
             pose.popPose();
 
             if (categories.contains(SilhouetteCategory.SENSOR) || signatures.contains(SignatureGraft.SENSOR_ANTENNAE)) {
@@ -225,8 +249,9 @@ public final class BodySilhouetteLayer extends RenderLayer<AbstractClientPlayer,
             }
         }
 
-        // ==================== Pass 3: 血肉骨脊、胸肋、外置心囊与腿部骨刺 ====================
-        if (categories.contains(SilhouetteCategory.FLESH) || signatures.contains(SignatureGraft.HEART_PUMP)) {
+        // ==================== Pass 3: 血肉骨脊、胸肋、外置心囊、反制骨钳与腿部骨刺 ====================
+        if (categories.contains(SilhouetteCategory.FLESH) || signatures.contains(SignatureGraft.HEART_PUMP)
+                || signatures.contains(SignatureGraft.COUNTER_CLOT_NEEDLE)) {
             VertexConsumer fleshVc = buffers.getBuffer(RenderType.entitySolid(TEX_FLESH));
             pose.pushPose();
             getParentModel().body.translateAndRotate(pose);
@@ -240,14 +265,23 @@ public final class BodySilhouetteLayer extends RenderLayer<AbstractClientPlayer,
                         2.5F / 16.0F, 2.6F / 16.0F, 1.35F / 16.0F, normalScratch);
                 pose.popPose();
             }
+            if (signatures.contains(SignatureGraft.COUNTER_CLOT_NEEDLE)) {
+                for (int side : new int[]{-1, 1}) {
+                    pose.pushPose();
+                    pushCounterClotPivot(pose, side);
+                    box(pose, fleshVc, packedLight, 0xFFF2E4C4, 0.0F, -1.5F, 0.0F, 1.2F, 3.8F, 1.4F);
+                    pose.popPose();
+                }
+            }
             pose.popPose();
             if (categories.contains(SilhouetteCategory.FLESH)) {
                 renderFleshLegsAndArms(pose, fleshVc, packedLight);
             }
         }
 
-        // ==================== Pass 4: 奥术暗金符文环、失重悬摆架与腿部浮空足环 ====================
-        if (categories.contains(SilhouetteCategory.ARCANE) || signatures.contains(SignatureGraft.ANTIGRAVITY_PENDULUM)) {
+        // ==================== Pass 4: 奥术暗金符文环、失重悬摆架、抑魔星冠与腿部浮空足环 ====================
+        if (categories.contains(SilhouetteCategory.ARCANE) || signatures.contains(SignatureGraft.ANTIGRAVITY_PENDULUM)
+                || signatures.contains(SignatureGraft.COUNTER_ARCANE_DAMPENER)) {
             VertexConsumer magicVc = buffers.getBuffer(RenderType.entitySolid(TEX_MAGIC));
             pose.pushPose();
             getParentModel().body.translateAndRotate(pose);
@@ -256,6 +290,14 @@ public final class BodySilhouetteLayer extends RenderLayer<AbstractClientPlayer,
                 renderPendulumFrame(pose, magicVc, packedLight, pendulumSwing);
             }
             pose.popPose();
+            if (signatures.contains(SignatureGraft.COUNTER_ARCANE_DAMPENER)) {
+                pose.pushPose();
+                getParentModel().head.translateAndRotate(pose);
+                pose.translate(0.0F, -9.8F / 16.0F, 1.0F / 16.0F);
+                renderCounterCrownRing(pose, magicVc, packedLight, 0xFFFFFFFF,
+                        5.4F / 16.0F, 14.0F, -12.0F, -ageInTicks * 3.0F, 0.55F / 16.0F, false, 0);
+                pose.popPose();
+            }
             if (categories.contains(SilhouetteCategory.ARCANE)) {
                 renderArcaneLegsAndArms(pose, magicVc, packedLight, ageInTicks);
             }
@@ -308,6 +350,28 @@ public final class BodySilhouetteLayer extends RenderLayer<AbstractClientPlayer,
                     0.55F / 16.0F, 2.0F / 16.0F, 0.35F / 16.0F, normalScratch, true);
             pose.popPose();
         }
+        if (signatures.contains(SignatureGraft.COUNTER_SHATTER_CLAMP)) {
+            float spikePulse = 0.88F + 0.20F * Mth.sin(ageInTicks * 0.24F);
+            for (int side : new int[]{-1, 1}) {
+                pose.pushPose();
+                pushCounterShatterPivot(pose, side);
+                glowBox(pose, glowVc, 0xFFFFAE38, 0.0F, -4.7F, 0.0F,
+                        1.3F * spikePulse, 2.0F * spikePulse, 1.3F * spikePulse);
+                pose.popPose();
+            }
+        }
+        if (signatures.contains(SignatureGraft.COUNTER_CLOT_NEEDLE)) {
+            float needlePulse = 0.88F + 0.20F * Mth.sin(ageInTicks * 0.24F);
+            for (int side : new int[]{-1, 1}) {
+                pose.pushPose();
+                pushCounterClotPivot(pose, side);
+                glowBox(pose, glowVc, 0xFF3EF2C8, 0.0F, -4.4F, 0.0F,
+                        0.95F * needlePulse, 2.6F * needlePulse, 0.95F * needlePulse);
+                glowBox(pose, glowVc, 0xFFFF3848, 0.0F, -0.9F, -0.95F,
+                        1.05F * needlePulse, 1.05F * needlePulse, 0.70F * needlePulse);
+                pose.popPose();
+            }
+        }
         if (categories.contains(SilhouetteCategory.MOBILITY)) {
             float thrust = (sprinting || airborne) ? 1.45F : 0.85F;
             glowBox(pose, glowVc, 0xFF5DE7FF, -2.7F, 9.6F, 3.2F, 1.15F * thrust, 1.1F * thrust, 0.85F);
@@ -329,8 +393,9 @@ public final class BodySilhouetteLayer extends RenderLayer<AbstractClientPlayer,
         }
         pose.popPose();
 
-        // 头部发光光学眼与后脑回响光环
-        if (categories.contains(SilhouetteCategory.SENSOR) || signatures.contains(SignatureGraft.ECHO_HALO)) {
+        // 头部发光光学眼、后脑回响光环与抑魔星冠紫晶节点
+        if (categories.contains(SilhouetteCategory.SENSOR) || signatures.contains(SignatureGraft.ECHO_HALO)
+                || signatures.contains(SignatureGraft.COUNTER_ARCANE_DAMPENER)) {
             pose.pushPose();
             getParentModel().head.translateAndRotate(pose);
             if (categories.contains(SilhouetteCategory.SENSOR)) {
@@ -353,6 +418,15 @@ public final class BodySilhouetteLayer extends RenderLayer<AbstractClientPlayer,
                             1.15F / 16.0F, 0.65F / 16.0F, 0.65F / 16.0F, normalScratch, true);
                     pose.popPose();
                 }
+                pose.popPose();
+            }
+            if (signatures.contains(SignatureGraft.COUNTER_ARCANE_DAMPENER)) {
+                float crownPulse = 0.90F + 0.18F * Mth.sin(ageInTicks * 0.24F);
+                pose.pushPose();
+                pose.translate(0.0F, -9.8F / 16.0F, 1.0F / 16.0F);
+                renderCounterCrownRing(pose, glowVc, FULL_BRIGHT, 0xFFC88EFF,
+                        5.4F / 16.0F, 14.0F, -12.0F, -ageInTicks * 3.0F,
+                        (1.25F / 16.0F) * crownPulse, true, 3);
                 pose.popPose();
             }
             pose.popPose();
@@ -524,6 +598,55 @@ public final class BodySilhouetteLayer extends RenderLayer<AbstractClientPlayer,
             box(pose, vc, light, 0xFFD4B254, 0.0F, 0.0F, 0.0F, 4.85F, 0.8F, 4.85F);
             pose.popPose();
         }
+    }
+
+    private void renderCounterCrownRing(PoseStack pose, VertexConsumer vc, int light, int color,
+                                        float radius, float tiltZ, float tiltX, float spinDeg,
+                                        float thickness, boolean emissiveNodes, int nodeStep) {
+        int segments = 12;
+        float chord = 2.0F * radius * Mth.sin(Mth.PI / segments) * 1.14F;
+        pose.pushPose();
+        pose.mulPose(Axis.ZP.rotationDegrees(tiltZ));
+        pose.mulPose(Axis.XP.rotationDegrees(tiltX));
+        pose.mulPose(Axis.YP.rotationDegrees(spinDeg));
+        for (int i = 0; i < segments; i++) {
+            float angle = i * Mth.TWO_PI / segments;
+            float rx = Mth.cos(angle) * radius;
+            float rz = Mth.sin(angle) * radius;
+            if (emissiveNodes) {
+                if (nodeStep > 0 && i % nodeStep == 0) {
+                    pose.pushPose();
+                    pose.translate(rx, 0.0F, rz);
+                    pose.mulPose(Axis.YP.rotationDegrees(-angle * Mth.RAD_TO_DEG));
+                    pose.mulPose(Axis.ZP.rotationDegrees(45.0F));
+                    CuboidMeshEmitter.cube(pose.last(), vc, FULL_BRIGHT, color,
+                            thickness, thickness, thickness, normalScratch, true);
+                    pose.popPose();
+                }
+            } else {
+                pose.pushPose();
+                pose.translate(rx, 0.0F, rz);
+                pose.mulPose(Axis.YP.rotationDegrees(-angle * Mth.RAD_TO_DEG));
+                CuboidMeshEmitter.cube(pose.last(), vc, light, color,
+                        thickness, thickness, chord, normalScratch);
+                pose.popPose();
+            }
+        }
+        pose.popPose();
+    }
+
+    /** 共享枢轴：PlayerModel.body 坐标系 +Y 向下，+side*32° Z 旋转将本地 -Y 翼尖严格向外上方展开。 */
+    private static void pushCounterShatterPivot(PoseStack pose, int side) {
+        pose.translate((side * 4.4F) / 16.0F, 2.8F / 16.0F, 2.8F / 16.0F);
+        pose.mulPose(Axis.XP.rotationDegrees(18.0F));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * 32.0F));
+    }
+
+    /** 共享枢轴：PlayerModel.body 坐标系 +Y 向下，+side*24° Z / -16° X 将骨钳与晶针向外后上方展开。 */
+    private static void pushCounterClotPivot(PoseStack pose, int side) {
+        pose.translate((side * 4.6F) / 16.0F, 2.8F / 16.0F, -0.4F / 16.0F);
+        pose.mulPose(Axis.XP.rotationDegrees(-16.0F));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * 24.0F));
     }
 
     private void box(PoseStack pose, VertexConsumer vc, int light, int color,

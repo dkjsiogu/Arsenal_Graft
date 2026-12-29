@@ -1,11 +1,15 @@
 package com.arsenalgraft.rift.conquest;
 
+import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.LocalText;
 import com.arsenalgraft.body.BodySignal;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
+import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.chrono.AetherPhaseTimeFieldRuntime;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import com.arsenalgraft.entity.BodyHostEntity;
+import com.arsenalgraft.entity.WildAnomalyEntity;
+import com.arsenalgraft.entity.WildAnomalySpec;
 import com.arsenalgraft.magic.ArcaneRuntime;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -95,6 +99,8 @@ public final class ConquestBattle {
     private boolean triggered30;
     private boolean triggered60;
     private boolean triggered85;
+    private boolean openingCounterHunterSpawned = false;
+    private boolean midCounterHunterSpawned = false;
     private int[] jammedFronts = new int[0];
 
     // 维度专属天象预警与落点
@@ -149,6 +155,23 @@ public final class ConquestBattle {
     public int recalledUnits() { return recalledUnits; }
     public double difficulty() { return profile == null ? 1 : profile.difficulty(); }
     public Set<UUID> unitIds() { return Set.copyOf(units.keySet()); }
+    public static WildAnomalySpec specForCounter(WildAnomalyEntity.CounterModule module) {
+        if (module == null) return WildAnomalySpec.SCRAP_STRIDER;
+        return switch (module) {
+            case SHATTER_CLAMP -> WildAnomalySpec.SCRAP_STRIDER;
+            case CLOT_NEEDLE -> WildAnomalySpec.OSSUARY_STALKER;
+            case ARCANE_DAMPENER -> WildAnomalySpec.ASTROLABE_SENTINEL;
+            case NONE -> WildAnomalySpec.SCRAP_STRIDER;
+        };
+    }
+
+    public static boolean shouldSpawnConquestCounterHunter(DimensionalEcology.Kind ecologyKind,
+                                                           int stage, boolean alreadySpawned) {
+        return ecologyKind == DimensionalEcology.Kind.OVERWORLD
+                && (stage == 1 || stage == 2)
+                && !alreadySpawned;
+    }
+
     public boolean heavyHit(ServerPlayer player) { return heavyHits.getOrDefault(player.getUUID(), 0) > 0; }
 
     private Set<String> worldLosses() {
@@ -298,7 +321,7 @@ public final class ConquestBattle {
             if (ecologyKind != DimensionalEcology.Kind.NETHER) mob.clearFire();
         });
         units.values().forEach(this::keepWithinReach);
-        ConquestEncounterMechanics.tickBattle(this, units.values());
+        ConquestEncounterMechanics.tickBattle(this, List.copyOf(units.values()));
         for (ServerPlayer sp : participants()) {
             if (ecologyKind == DimensionalEcology.Kind.END) {
                 MobEffectInstance lev = sp.getEffect(MobEffects.LEVITATION);
@@ -324,6 +347,9 @@ public final class ConquestBattle {
             prelude--;
             result = LocalText.encode("message.arsenalgraft.conquest.result_next_front", frontLabel(), (prelude + 19) / 20);
             return;
+        }
+        if (shouldSpawnConquestCounterHunter(ecologyKind, stage(), openingCounterHunterSpawned)) {
+            if (spawnConquestCounterHunter()) openingCounterHunterSpawned = true;
         }
 
         if (elapsed % ROTATE_INTERVAL_TICKS == 0 && fronts().length < 4 && anchors.isEmpty()) {
@@ -434,6 +460,9 @@ public final class ConquestBattle {
             triggered60 = true;
             phase = Math.max(phase, 2);
             triggerWorldBlockade(stage() >= 3 ? 2 : 1, false);
+            if (stage() == 2 && shouldSpawnConquestCounterHunter(ecologyKind, stage(), midCounterHunterSpawned)) {
+                if (spawnConquestCounterHunter()) midCounterHunterSpawned = true;
+            }
             return;
         }
         if (!triggered85 && next >= CRITICAL_PHASE_SUBUNITS) {
@@ -983,7 +1012,8 @@ public final class ConquestBattle {
             UUID victimId = null;
             for (var entry : units.entrySet()) {
                 UUID uid = entry.getKey();
-                if (!anchors.containsKey(uid) && !uid.equals(apexId)) {
+                if (!anchors.containsKey(uid) && !uid.equals(apexId)
+                        && !entry.getValue().getPersistentData().getBoolean("ConquestCounterHunter")) {
                     victimId = uid;
                     break;
                 }
@@ -1054,6 +1084,52 @@ public final class ConquestBattle {
         if (!level.addFreshEntity(mob)) return false;
         units.put(mob.getUUID(), mob);
         apexId = mob.getUUID();
+        return true;
+    }
+
+    private boolean spawnConquestCounterHunter() {
+        List<ServerPlayer> activePlayers = participants();
+        List<InstalledModification> allMods = new ArrayList<>();
+        for (ServerPlayer player : activePlayers) {
+            allMods.addAll(player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications());
+        }
+        WildAnomalyEntity.CounterModule module = WildAnomalyEntity.selectCounterFor(
+                allMods, WildAnomalySpec.SCRAP_STRIDER, true);
+        WildAnomalySpec hunterSpec = specForCounter(module);
+        WildAnomalyEntity hunter = ArsenalEntityTypes.anomalyType(hunterSpec).get().create(level);
+        if (hunter == null) return false;
+        evictRegularDefenderForMilestoneIfFull();
+
+        int front = fronts()[0];
+        BlockPos node = core.layout().node(front);
+        Vec3 direction = Vec3.atCenterOf(node).subtract(Vec3.atCenterOf(core.layout().center())).normalize();
+        hunter.refreshDimensions();
+        double yOffset = hunterSpec.hovering() ? 1.35D : 0.1D;
+        boolean space = false;
+        for (int attempt = 0; attempt < 15; attempt++) {
+            double ahead = 2.6 - (attempt % 3) * 1.1;
+            double sideways = attempt < 3 ? 0.0 : ((attempt % 5) - 2) * 0.55;
+            Vec3 at = Vec3.atBottomCenterOf(node).add(direction.x * ahead + direction.z * sideways,
+                    yOffset, direction.z * ahead - direction.x * sideways);
+            hunter.moveTo(at.x, at.y, at.z, 0, 0);
+            if (level.noCollision(hunter) && !level.getBlockState(BlockPos.containing(at.x, node.getY() - 0.5, at.z)).isAir()) {
+                space = true;
+                break;
+            }
+        }
+        if (!space) hunter.moveTo(node.getX() + 0.5D, node.getY() + yOffset, node.getZ() + 0.5D, 0, 0);
+
+        hunter.addTag(ENTITY_TAG);
+        hunter.getPersistentData().putUUID("ConquestBattle", id);
+        hunter.getPersistentData().putBoolean("ConquestCounterHunter", true);
+        hunter.getPersistentData().putString("ConquestCounterDim", core.dimension().toString());
+        hunter.getPersistentData().putInt("ConquestCounterStage", stage());
+        hunter.setPersistenceRequired();
+        hunter.setCanPickUpLoot(false);
+        hunter.goalSelector.addGoal(2, new CoreAssaultGoal(hunter, this, front, false, true));
+        if (!level.addFreshEntity(hunter)) return false;
+        units.put(hunter.getUUID(), hunter);
+        hunter.applyCounterGraft(module, true, activePlayers.isEmpty() ? null : activePlayers.getFirst());
         return true;
     }
 
@@ -1209,6 +1285,7 @@ public final class ConquestBattle {
             return;
         }
         boolean eliteOrAffix = removed.getPersistentData().getBoolean("ConquestElite")
+                || removed.getPersistentData().getBoolean("ConquestCounterHunter")
                 || ConquestEncounterMechanics.readAffix(removed) != ConquestEncounterMechanics.Affix.NONE;
         if (anchors.isEmpty()) {
             addExtractionBonus(eliteOrAffix ? 1_600 : 600);

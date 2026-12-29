@@ -300,6 +300,38 @@ class RuleEngineTest {
         assertFalse(network.has(BodySignal.HEAT), "条件炸了不该把效果放出去");
     }
 
+    @Test
+    void cooldownGateBindsCurrentRuleDuringConditionEvaluationSoRulesDoNotCollide() {
+        BodySignalNetwork network = new BodySignalNetwork();
+        BodyRuleContext context = new BodyRuleContext(BodyContext.detached(network, List.of()), null);
+        RuleTrigger tick = RuleTrigger.tick(BodyTickPhase.SENSE);
+        net.minecraft.nbt.CompoundTag cdStore = new net.minecraft.nbt.CompoundTag();
+        java.util.List<String> seenKeys = new java.util.ArrayList<>();
+
+        ResourceLocation sourceA = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "counter_a");
+        ResourceLocation sourceB = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "counter_b");
+        BodyRule ruleA = new BodyRule(sourceA, 0, 0, tick, ctx -> {
+            BodyRule bound = ((BodyRuleContext) ctx).currentRule();
+            seenKeys.add(BodyRuleContext.cooldownKey(bound));
+            return BodyRuleContext.tryAcquireCooldown(cdStore, bound, 100L, 40);
+        }, List.of());
+        BodyRule ruleB = new BodyRule(sourceB, 0, 0, tick, ctx -> {
+            BodyRule bound = ((BodyRuleContext) ctx).currentRule();
+            seenKeys.add(BodyRuleContext.cooldownKey(bound));
+            return BodyRuleContext.tryAcquireCooldown(cdStore, bound, 100L, 40);
+        }, List.of());
+
+        assertTrue(RuleEngine.runOne(context, ruleA));
+        assertTrue(RuleEngine.runOne(context, ruleB), "Rule B must not share cooldown with Rule A");
+        assertFalse(RuleEngine.runOne(context, ruleA), "Rule A must be blocked by its own cooldown");
+        assertEquals(List.of(
+                "ArsenalRuleCd:arsenalgraft:counter_a#0",
+                "ArsenalRuleCd:arsenalgraft:counter_b#0",
+                "ArsenalRuleCd:arsenalgraft:counter_a#0"), seenKeys);
+        assertFalse(cdStore.contains("ArsenalRuleCd:global"), "Cooldown must never fall back to global");
+        assertEquals(null, context.currentRule(), "currentRule must be restored after evaluation");
+    }
+
     // ==================== 工具 ====================
 
     private static BodyEvent attackEvent(double magnitude) {

@@ -41,7 +41,7 @@ class WildAnomalyEntityTest {
 
     @Test
     void animationContractHasAllRendererStates() {
-        assertEquals(List.of("IDLE", "WINDUP", "STRIKE", "POUNCE", "CAST_BEAM"),
+        assertEquals(List.of("IDLE", "WINDUP", "STRIKE", "POUNCE", "CAST_BEAM", "COUNTER_GRAFT"),
                 List.of(WildAnomalyEntity.AnimState.values()).stream().map(Enum::name).toList());
     }
 
@@ -104,7 +104,13 @@ class WildAnomalyEntityTest {
                 .limit(3).toList();
 
         assertEquals(WildAnomalyEntity.CounterModule.NONE,
-                WildAnomalyEntity.selectCounterForRoutes(mech.subList(0, 2), WildAnomalySpec.SCRAP_STRIDER, false));
+                WildAnomalyEntity.selectCounterForRoutes(List.of(), WildAnomalySpec.SCRAP_STRIDER, false));
+        assertEquals(WildAnomalyEntity.CounterModule.NONE,
+                WildAnomalyEntity.selectCounterForRoutes(
+                        List.of(com.arsenalgraft.body.BodyRoute.GENERAL, com.arsenalgraft.body.BodyRoute.SURVIVAL),
+                        WildAnomalySpec.SCRAP_STRIDER, false));
+        assertEquals(WildAnomalyEntity.CounterModule.SHATTER_CLAMP,
+                WildAnomalyEntity.selectCounterForRoutes(mech.subList(0, 1), WildAnomalySpec.ASTROLABE_SENTINEL, false));
         assertEquals(WildAnomalyEntity.CounterModule.SHATTER_CLAMP,
                 WildAnomalyEntity.selectCounterForRoutes(mech, WildAnomalySpec.ASTROLABE_SENTINEL, false));
         assertEquals(WildAnomalyEntity.CounterModule.CLOT_NEEDLE,
@@ -113,6 +119,26 @@ class WildAnomalyEntityTest {
                 WildAnomalyEntity.selectCounterForRoutes(magic, WildAnomalySpec.OSSUARY_STALKER, false));
         assertEquals(WildAnomalyEntity.CounterModule.ARCANE_DAMPENER,
                 WildAnomalyEntity.selectCounterForRoutes(List.of(), WildAnomalySpec.ASTROLABE_SENTINEL, true));
+    }
+
+    @Test
+    void counterOrganTemplatesExistForEveryActiveCounterModule() {
+        var templates = com.arsenalgraft.support.TemplateTestSupport.loadAllTemplates().stream()
+                .map(com.arsenalgraft.api.ModificationTemplate::getId)
+                .collect(java.util.stream.Collectors.toSet());
+        assertEquals("arsenalgraft:counter_shatter_clamp",
+                WildAnomalyEntity.counterOrganTemplate(WildAnomalyEntity.CounterModule.SHATTER_CLAMP).toString());
+        assertEquals("arsenalgraft:counter_clot_needle",
+                WildAnomalyEntity.counterOrganTemplate(WildAnomalyEntity.CounterModule.CLOT_NEEDLE).toString());
+        assertEquals("arsenalgraft:counter_arcane_dampener",
+                WildAnomalyEntity.counterOrganTemplate(WildAnomalyEntity.CounterModule.ARCANE_DAMPENER).toString());
+        for (WildAnomalyEntity.CounterModule module : List.of(
+                WildAnomalyEntity.CounterModule.SHATTER_CLAMP,
+                WildAnomalyEntity.CounterModule.CLOT_NEEDLE,
+                WildAnomalyEntity.CounterModule.ARCANE_DAMPENER)) {
+            assertTrue(templates.contains(WildAnomalyEntity.counterOrganTemplate(module)),
+                    "Missing shipped counter organ template for " + module);
+        }
     }
 
     private static void parseJson(Path path) throws IOException {

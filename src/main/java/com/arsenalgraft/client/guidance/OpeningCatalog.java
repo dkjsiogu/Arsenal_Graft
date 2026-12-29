@@ -120,7 +120,6 @@ public final class OpeningCatalog {
                     }
                 }
             }
-            if (offer != null && !OpeningJourney.canPrototype(template.id(), profile.stage())) continue;
             String blocked = "";
             if (body.getInstallCountByTemplate(template.id()) >= template.maxInstallCount()) blocked = "limit";
             else if (body.slotUsage(template.slot()) >= body.effectiveSlotCapacity(template.slot())

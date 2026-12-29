@@ -520,6 +520,20 @@ public final class WildAnomalySculptedRenderer {
         pose.popPose();
     }
 
+    static float counterRevealScale(WildAnomalyEntity.AnimState state, float animAge) {
+        if (state != WildAnomalyEntity.AnimState.COUNTER_GRAFT) {
+            return 1.0F;
+        }
+        float t = Mth.clamp(animAge / 12.0F, 0.0F, 1.0F);
+        if (t < 0.65F) {
+            float u = t / 0.65F;
+            float eased = 1.0F - (1.0F - u) * (1.0F - u);
+            return Mth.lerp(eased, 0.08F, 1.16F);
+        }
+        float u = (t - 0.65F) / 0.35F;
+        return Mth.lerp(u * u, 1.16F, 1.0F);
+    }
+
     /**
      * 维度反制精英外显：根据维度强行植入的 {@link WildAnomalyEntity.CounterModule}，在实体躯干/头顶
      * 叠加可见的 3D 反制改造器官（严格分 RenderType 单趟提交，零交叉打断）。
@@ -537,46 +551,69 @@ public final class WildAnomalySculptedRenderer {
             case ASTROLABE_SENTINEL -> 1.72F + Mth.sin(age * 0.095F) * 0.10F;
         };
         float pulse = 0.88F + 0.20F * Mth.sin(age * 0.24F);
+        float reveal = counterRevealScale(entity.animState(), entity.animAge(partialTick));
 
         switch (module) {
             case SHATTER_CLAMP -> {
                 // 维度反制·震荡阻断甲：背部双侧倾斜铜刺反震翼 + 满亮琥珀过载尖刺
                 VertexConsumer copper = buffers.getBuffer(RenderType.entitySolid(COPPER_CLAMP));
+                pose.pushPose();
+                pose.translate(0.0F, mountY, 0.0F);
+                pose.scale(reveal, reveal, reveal);
+                pose.translate(0.0F, -mountY, 0.0F);
                 for (int side : new int[]{-1, 1}) {
                     box(pose, copper, 0xFFFFE6C4, side * 0.44F, mountY + 0.16F, -0.06F,
                             0.11F, 0.36F, 0.16F, -18.0F, 0.0F, side * -32.0F);
                 }
+                pose.popPose();
                 VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
+                pose.pushPose();
+                pose.translate(0.0F, mountY, 0.0F);
+                pose.scale(reveal, reveal, reveal);
+                pose.translate(0.0F, -mountY, 0.0F);
                 for (int side : new int[]{-1, 1}) {
                     glowBox(pose, glow, 0xFFFFAE38, side * 0.54F, mountY + 0.32F, -0.10F,
                             0.11F * pulse, 0.18F * pulse, 0.11F * pulse, -18.0F, 0.0F, side * -32.0F);
                 }
+                pose.popPose();
             }
             case CLOT_NEEDLE -> {
                 // 维度反制·凝血骨枷：侧肩强固铜骨钳 + 双枚青红双色止血晶针
                 VertexConsumer bone = buffers.getBuffer(RenderType.entitySolid(OSSIFIED_BONE));
+                pose.pushPose();
+                pose.translate(0.0F, mountY, 0.0F);
+                pose.scale(reveal, reveal, reveal);
+                pose.translate(0.0F, -mountY, 0.0F);
                 for (int side : new int[]{-1, 1}) {
                     box(pose, bone, 0xFFF2E4C4, side * 0.42F, mountY + 0.08F, 0.10F,
                             0.10F, 0.30F, 0.12F, 16.0F, 0.0F, side * -24.0F);
                 }
+                pose.popPose();
                 VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
+                pose.pushPose();
+                pose.translate(0.0F, mountY, 0.0F);
+                pose.scale(reveal, reveal, reveal);
+                pose.translate(0.0F, -mountY, 0.0F);
                 for (int side : new int[]{-1, 1}) {
                     glowBox(pose, glow, 0xFF3EF2C8, side * 0.48F, mountY + 0.24F, 0.16F,
                             0.085F * pulse, 0.22F * pulse, 0.085F * pulse, 16.0F, 0.0F, side * -24.0F);
                     glowBox(pose, glow, 0xFFFF3848, side * 0.46F, mountY + 0.04F, 0.12F,
                             0.095F * pulse, 0.095F * pulse, 0.095F * pulse);
                 }
+                pose.popPose();
             }
             case ARCANE_DAMPENER -> {
                 // 维度反制·抑魔星环：头顶倾斜逆旋 12 边形辉金抑魔冠环 + 紫晶抑魔节点
                 VertexConsumer gold = buffers.getBuffer(RenderType.entitySolid(MAGIC_GOLD));
                 pose.pushPose();
                 pose.translate(0.0F, crownY, 0.0F);
+                pose.scale(reveal, reveal, reveal);
                 continuousRing(pose, gold, 0xFFFFFFFF, 0.46F, 14.0F, -12.0F, -age * 3.0F, 0.042F, false, 0);
                 pose.popPose();
                 VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
                 pose.pushPose();
                 pose.translate(0.0F, crownY, 0.0F);
+                pose.scale(reveal, reveal, reveal);
                 continuousRing(pose, glow, 0xFFC88EFF, 0.46F, 14.0F, -12.0F, -age * 3.0F, 0.095F * pulse, true, 3);
                 pose.popPose();
             }

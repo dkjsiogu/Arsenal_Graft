@@ -650,7 +650,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
                 boolean shieldArm = mod.isActive() && mod.getSlotType() == SlotType.HAND
                         && mod.getComponent(InventoryComponent.TYPE) instanceof InventoryComponent inventory
                         && inventory.getSlotFilter() == SlotFilter.SHIELD;
-                if (components.isEmpty() && !mod.isAssimilated() && !shieldArm) continue;
+                if (components.isEmpty() && !mod.isActive() && !mod.isAssimilated() && !shieldArm) continue;
                 CompoundTag row = new CompoundTag();
                 row.putUUID("SlotId", mod.getSlotId());
                 row.putString("TemplateId", mod.getTemplateId().toString());
