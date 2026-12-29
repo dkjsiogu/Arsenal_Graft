@@ -101,7 +101,8 @@ public final class ArcaneArts {
     }
 
     public static boolean change(Player player, int delta, boolean channel) {
-        if (!ActiveSkills.entries(player).isEmpty()) {
+        if (!ActiveSkills.entries(player).isEmpty()
+                || !player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getCustomProtocols().isEmpty()) {
             var unified = ActiveSkills.choices(player);
             var currentKey = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getQuickSkillSlot(0);
             var current = unified.stream().filter(choice -> choice.key().equals(currentKey)).findFirst()

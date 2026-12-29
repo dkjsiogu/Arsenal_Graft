@@ -49,7 +49,9 @@ public record WorldVfxPacket(
         DEFLECT_SHIELD,
         GUILLOTINE_SLASH,
         BLEED_BURST,
-        BLOCKER_SHATTER
+        BLOCKER_SHATTER,
+        PROTOCOL_BEAM,
+        ECHO_GHOST
     }
 
     public static void broadcast(ServerLevel level, Kind kind,

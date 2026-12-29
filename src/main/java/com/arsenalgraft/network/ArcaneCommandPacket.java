@@ -16,11 +16,12 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /** 客户端只传术式选择或意图；法身归属、集火目标与守点位置由服务端判定。 */
 public record ArcaneCommandPacket(Action action, String selection) implements CustomPacketPayload {
-    public enum Action { SELECT, FOLLOW, GUARD, FOCUS, RETURN, BIND_SLOT_0, BIND_SLOT_1, BIND_SLOT_2, BIND_SLOT_3, CAST_SLOT, CAST_KEY }
+    public enum Action { SELECT, FOLLOW, GUARD, FOCUS, RETURN, BIND_SLOT_0, BIND_SLOT_1, BIND_SLOT_2, BIND_SLOT_3, CAST_SLOT, CAST_KEY,
+        SAVE_PROTOCOL, DELETE_PROTOCOL }
     public static final Type<ArcaneCommandPacket> TYPE = new Type<>(ResourceLocation.parse("arsenalgraft:arcane_command"));
     public static final StreamCodec<FriendlyByteBuf, ArcaneCommandPacket> STREAM_CODEC = StreamCodec.of(
-            (buf, packet) -> { buf.writeEnum(packet.action); buf.writeUtf(packet.selection, 96); },
-            buf -> new ArcaneCommandPacket(buf.readEnum(Action.class), buf.readUtf(96)));
+            (buf, packet) -> { buf.writeEnum(packet.action); buf.writeUtf(packet.selection, 160); },
+            buf -> new ArcaneCommandPacket(buf.readEnum(Action.class), buf.readUtf(160)));
 
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
 
@@ -32,6 +33,13 @@ public record ArcaneCommandPacket(Action action, String selection) implements Cu
 
     public static boolean execute(ServerPlayer player, Action action, String selection) {
         if (!player.isAlive() || player.isSpectator()) return false;
+        if (action == Action.SAVE_PROTOCOL) return saveProtocol(player, selection);
+        if (action == Action.DELETE_PROTOCOL) {
+            boolean removed = player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                    .removeCustomProtocol(selection == null ? "" : selection.trim());
+            if (removed) PlayerDataSyncHandler.syncModificationData(player, "删除躯体反射弧");
+            return removed;
+        }
         if (action == Action.SELECT) {
             if (!ArcaneArts.select(player, selection) && !ActiveSkills.bindSlot(player, 0, selection)) return false;
             PlayerDataSyncHandler.syncModificationData(player, "术式选择");
@@ -59,5 +67,45 @@ public record ArcaneCommandPacket(Action action, String selection) implements Cu
         if (action == Action.GUARD && !player.serverLevel().hasChunkAt(at)) return false;
         projection.command(ArcaneIncarnationEntity.Command.valueOf(action.name()), at, aim.target());
         return true;
+    }
+
+    private static boolean saveProtocol(ServerPlayer player, String selection) {
+        if (selection == null) return false;
+        String[] fields = selection.split("\\|", -1);
+        if (fields.length < 4 || fields.length > 6) return false;
+        try {
+            var delivery = com.arsenalgraft.magic.ProtocolGrammar.Delivery.fromId(fields[1]);
+            var verb = com.arsenalgraft.magic.ProtocolGrammar.Verb.fromId(fields[2]);
+            java.util.List<com.arsenalgraft.magic.ProtocolGrammar.Coupling> couplings = new java.util.ArrayList<>();
+            if (!fields[3].isBlank()) for (String value : fields[3].split(",")) {
+                if (value.isBlank()) continue;
+                var coupling = com.arsenalgraft.magic.ProtocolGrammar.Coupling.fromId(value);
+                if (!couplings.contains(coupling)) couplings.add(coupling);
+            }
+            if (couplings.size() > com.arsenalgraft.magic.BodyProtocol.MAX_COUPLINGS) return false;
+            String id = fields[0] == null ? "" : fields[0].trim();
+            if (!id.isEmpty() && !id.matches("proto:p[0-7]")) return false;
+            String name = fields.length >= 6 ? fields[5] : "";
+            var protocol = new com.arsenalgraft.magic.BodyProtocol(id, name, delivery, verb, couplings);
+            var grants = com.arsenalgraft.magic.ProtocolGrantResolver.resolve(player);
+            if (!grants.has(delivery) || !grants.has(verb)) return false;
+            for (var coupling : couplings) if (!grants.has(coupling)) return false;
+            String assigned = player.getData(com.arsenalgraft.capability.ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
+                    .upsertCustomProtocol(protocol);
+            if (assigned == null) return false;
+            if (fields.length >= 5 && !fields[4].isBlank()) {
+                try {
+                    int slot = Integer.parseInt(fields[4]);
+                    if (slot >= 0 && slot < com.arsenalgraft.capability.PlayerModificationData.QUICK_SLOT_COUNT
+                            && !com.arsenalgraft.magic.ActiveSkills.bindSlot(player, slot, assigned)) return false;
+                } catch (NumberFormatException ignored) {
+                    return false;
+                }
+            }
+            PlayerDataSyncHandler.syncModificationData(player, "保存躯体反射弧");
+            return true;
+        } catch (IllegalArgumentException ignored) {
+            return false;
+        }
     }
 }

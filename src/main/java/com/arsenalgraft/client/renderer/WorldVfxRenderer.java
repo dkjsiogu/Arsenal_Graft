@@ -174,6 +174,8 @@ public final class WorldVfxRenderer {
             case GUILLOTINE_SLASH -> renderGuillotineSlash(pose, buffers, p, age, t, r, g, b);
             case BLEED_BURST -> renderBleedBurst(pose, buffers, p, age, t, r, g, b);
             case BLOCKER_SHATTER -> renderBlockerShatter(pose, buffers, p, vfx.seed, age, t, r, g, b);
+            case PROTOCOL_BEAM -> renderProtocolBeam(pose, buffers, cam, p, age, t, r, g, b);
+            case ECHO_GHOST -> renderEchoGhost(pose, buffers, p, age, t, r, g, b);
         }
     }
 
@@ -456,7 +458,13 @@ public final class WorldVfxRenderer {
         Matrix4f m = pose.last().pose();
 
         float x0 = (float) p.x(), y0 = (float) p.y(), z0 = (float) p.z();
-        float x1 = x0 + p.dirX(), y1 = y0 + p.dirY(), z1 = z0 + p.dirZ();
+        float dx = p.dirX(), dy = p.dirY(), dz = p.dirZ();
+        float dLen = Mth.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dLen > 1e-4F && dLen <= 1.05F && p.radius() > 1.5F) {
+            float k = p.radius() / dLen;
+            dx *= k; dy *= k; dz *= k;
+        }
+        float x1 = x0 + dx, y1 = y0 + dy, z1 = z0 + dz;
         int segments = 6;
         // 每 2 tick 换一次折线随机种子，呈现高压雷电高频跳跃感
         Random rnd = new Random(seed ^ ((long) (ageTicks / 2) * 0x9E3779B9L));
@@ -496,6 +504,16 @@ public final class WorldVfxRenderer {
         float rad = Math.max(2.0F, p.radius());
         float expand = VfxEasings.easeOutQuart(t);
         float fade = VfxEasings.holdThenFade(t, 0.14F);
+        if (p.variant() == 2) {
+            // 日照高对比协议脉冲：半透明高饱底环 + 锐利加色冲击外环，白天草地和暗洞都清晰可辨
+            VertexConsumer baseVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveTranslucent("vfx_pulse_proto_base", TEX_LOCK_SIGIL));
+            horizontalDisc(pose.last().pose(), baseVc, (float) p.x(), (float) p.y() + 0.12F, (float) p.z(),
+                    rad * (0.24F + 0.80F * expand), age * 0.06F, r, g, b, (int) (205 * fade));
+            VertexConsumer addVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveAdditive("vfx_pulse_proto_add", TEX_IMPACT_RING));
+            horizontalDisc(pose.last().pose(), addVc, (float) p.x(), (float) p.y() + 0.22F, (float) p.z(),
+                    rad * (0.20F + 0.88F * expand), -age * 0.08F, Math.min(255, r + 40), Math.min(255, g + 40), Math.min(255, b + 40), (int) (220 * fade));
+            return;
+        }
         ResourceLocation tex = p.variant() == 1 ? TEX_IMPACT_RING : TEX_STEAM_RING;
         VertexConsumer vc = buffers.getBuffer(RiftVfxRenderTypes.emissiveAdditive("vfx_pulse_" + p.variant(), tex));
         horizontalDisc(pose.last().pose(), vc, (float) p.x(), (float) p.y() + 0.16F, (float) p.z(),
@@ -506,6 +524,37 @@ public final class WorldVfxRenderer {
 
     private static void renderDeflectShield(PoseStack pose, MultiBufferSource buffers,
                                             WorldVfxPacket p, float age, float t, int r, int g, int b) {
+        if (p.variant() == 1) {
+            // 3D 立体六边形静滞能量罩：三片 60° 交错垂直蜂窝晶面 + 上下束缚光环（通透不糊屏）
+            float pop = t < 0.12F ? 0.30F + 0.70F * VfxEasings.easeOutBack(t / 0.12F, 1.4F)
+                    : (t > 0.88F ? Math.max(0.15F, 1.0F - (t - 0.88F) / 0.12F) : 1.0F);
+            float pulse = 1.0F + 0.025F * Mth.sin(age * 0.35F);
+            float fade = t < 0.10F ? (t / 0.10F) : (t > 0.86F ? (1.0F - (t - 0.86F) / 0.14F) : 1.0F);
+            float rad = Math.max(1.55F, Math.min(2.85F, p.scale() > 1.4F ? p.scale() * 0.82F : 1.95F)) * pop * pulse;
+            float halfH = rad * 0.92F;
+
+            VertexConsumer wallVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveTranslucent("vfx_hex_dome", TEX_HEX_SHIELD));
+            for (int i = 0; i < 3; i++) {
+                pose.pushPose();
+                pose.translate(p.x(), p.y() + 0.15D, p.z());
+                pose.mulPose(Axis.YP.rotationDegrees(i * 60.0F + age * 1.1F));
+                Matrix4f m = pose.last().pose();
+                quad(m, wallVc,
+                        -rad, -halfH, 0.0F, 0.0F, 1.0F,
+                        rad, -halfH, 0.0F, 1.0F, 1.0F,
+                        rad, halfH, 0.0F, 1.0F, 0.0F,
+                        -rad, halfH, 0.0F, 0.0F, 0.0F,
+                        r, g, b, (int) (165 * fade));
+                pose.popPose();
+            }
+
+            VertexConsumer sigilVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveTranslucent("vfx_hex_dome_ring", TEX_LOCK_SIGIL));
+            horizontalDisc(pose.last().pose(), sigilVc, (float) p.x(), (float) p.y() - halfH * 0.62F, (float) p.z(),
+                    rad * 1.08F, age * 0.04F, r, g, b, (int) (210 * fade));
+            horizontalDisc(pose.last().pose(), sigilVc, (float) p.x(), (float) p.y() + halfH * 0.78F, (float) p.z(),
+                    rad * 0.72F, -age * 0.06F, Math.min(255, r + 45), Math.min(255, g + 45), Math.min(255, b + 45), (int) (170 * fade));
+            return;
+        }
         // 前 22% 弹性过冲展开 (0.25 -> 1.12 -> 1.0)，后段干净收拢
         float pop = t < 0.24F ? 0.25F + 0.75F * VfxEasings.easeOutBack(t / 0.24F, 1.7F) : 1.0F;
         float fade = VfxEasings.holdThenFade(t, 0.35F);
@@ -530,6 +579,76 @@ public final class WorldVfxRenderer {
                 -size, size, 0.0F, 0.0F, 0.0F,
                 r, g, b, (int) (245 * fade));
         pose.popPose();
+    }
+
+    /** 躯体反射弧投射轨迹光束（AIM_POINT / RAY_LINE / ANCHOR）：细亮导引弦 + 落点收束准星，零烟雾污染。 */
+    private static void renderProtocolBeam(PoseStack pose, MultiBufferSource buffers, Vec3 cam,
+                                           WorldVfxPacket p, float age, float t, int r, int g, int b) {
+        float fade = VfxEasings.holdThenFade(t, 0.28F);
+        int alpha = (int) (235 * fade);
+        if (alpha < 10) return;
+
+        float x0 = (float) p.x(), y0 = (float) p.y(), z0 = (float) p.z();
+        float dx = p.dirX(), dy = p.dirY(), dz = p.dirZ();
+        float dLen = Mth.sqrt(dx * dx + dy * dy + dz * dz);
+        if (dLen > 1e-4F && dLen <= 1.05F && p.radius() > 1.5F) {
+            float k = p.radius() / dLen;
+            dx *= k; dy *= k; dz *= k;
+        }
+        float x1 = x0 + dx, y1 = y0 + dy, z1 = z0 + dz;
+
+        float outerW = (p.variant() == 1 ? 0.145F : 0.095F) * (0.45F + 0.55F * fade);
+        float coreW = (p.variant() == 1 ? 0.048F : 0.032F);
+        VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.VORTEX_GLOW);
+        Matrix4f m = pose.last().pose();
+        EnergyVfxPrimitives.cameraFacingBeam(m, glow, cam, x0, y0, z0, x1, y1, z1,
+                outerW, r, g, b, (int) (alpha * 0.62F));
+        EnergyVfxPrimitives.cameraFacingBeam(m, glow, cam, x0, y0, z0, x1, y1, z1,
+                coreW, 248, 252, 255, alpha);
+
+        // 落点高精度锁定准星环（由外向内快速收敛）
+        float reticleR = Mth.lerp(VfxEasings.easeOutQuart(t), 1.35F, 0.65F);
+        VertexConsumer reticleVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveTranslucent("vfx_proto_reticle", TEX_LOCK_SIGIL));
+        horizontalDisc(m, reticleVc, x1, y1 + 0.06F, z1, reticleR, age * 0.14F, r, g, b, (int) (210 * fade));
+    }
+
+    /** 回声重放全息倒计时虚影：双环逆旋收缩 + 3 根竖向相位标尺，1.4 秒后二次引爆前清晰预警。 */
+    private static void renderEchoGhost(PoseStack pose, MultiBufferSource buffers,
+                                        WorldVfxPacket p, float age, float t, int r, int g, int b) {
+        float baseR = Math.max(1.4F, Math.min(3.5F, p.radius()));
+        float shrink = Mth.lerp(VfxEasings.easeInCubic(t), 1.15F, 0.22F);
+        float appear = Math.min(1.0F, t * 5.0F);
+        float pulse = 0.85F + 0.15F * Mth.sin(age * (0.45F + t * 0.9F));
+        int alpha = (int) (220 * appear * pulse);
+
+        Matrix4f m = pose.last().pose();
+        VertexConsumer outerVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveTranslucent("vfx_echo_outer", TEX_LOCK_SIGIL));
+        horizontalDisc(m, outerVc, (float) p.x(), (float) p.y() + 0.10F, (float) p.z(),
+                baseR * shrink, age * (0.08F + t * 0.16F), r, g, b, alpha);
+
+        VertexConsumer innerVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveAdditive("vfx_echo_inner", TEX_IMPACT_RING));
+        horizontalDisc(m, innerVc, (float) p.x(), (float) p.y() + 0.45F + 0.55F * (1.0F - t), (float) p.z(),
+                baseR * (0.35F + 0.50F * (1.0F - shrink)), -age * 0.15F,
+                Math.min(255, r + 50), Math.min(255, g + 50), Math.min(255, b + 50), (int) (185 * appear));
+
+        // 3 根极简竖向全息折面（确保平视和俯视都能一眼定位回声点）
+        VertexConsumer pillarVc = buffers.getBuffer(RiftVfxRenderTypes.emissiveTranslucent("vfx_echo_pillar", TEX_HEX_SHIELD));
+        float pillarH = 1.25F * (0.65F + 0.35F * (1.0F - t));
+        float ringR = baseR * shrink * 0.72F;
+        for (int i = 0; i < 3; i++) {
+            float ang = i * (Mth.TWO_PI / 3.0F) + age * 0.08F;
+            pose.pushPose();
+            pose.translate(p.x() + Mth.cos(ang) * ringR, p.y() + pillarH * 0.55F, p.z() + Mth.sin(ang) * ringR);
+            pose.mulPose(Axis.YP.rotation(-ang + Mth.HALF_PI));
+            Matrix4f pm = pose.last().pose();
+            quad(pm, pillarVc,
+                    -0.22F, -pillarH * 0.5F, 0.0F, 0.0F, 1.0F,
+                    0.22F, -pillarH * 0.5F, 0.0F, 1.0F, 1.0F,
+                    0.22F, pillarH * 0.5F, 0.0F, 1.0F, 0.0F,
+                    -0.22F, pillarH * 0.5F, 0.0F, 0.0F, 0.0F,
+                    r, g, b, (int) (155 * appear));
+            pose.popPose();
+        }
     }
 
     private static void renderGuillotineSlash(PoseStack pose, MultiBufferSource buffers,

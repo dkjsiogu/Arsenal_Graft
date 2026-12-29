@@ -1,12 +1,13 @@
 package com.arsenalgraft.client.gui;
 
-import com.arsenalgraft.body.BodyRoute;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.client.ArsenalKeyBindings;
-import com.arsenalgraft.client.hud.HudSkin;
 import com.arsenalgraft.magic.ActiveSkills;
+import com.arsenalgraft.magic.BodyProtocol;
+import com.arsenalgraft.magic.ProtocolCost;
 import com.arsenalgraft.network.ArcaneCommandPacket;
 import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -17,18 +18,18 @@ import org.lwjgl.glfw.GLFW;
 import java.util.List;
 
 /**
- * 按住转轮键（默认 V）弹出的 360° 透明主动技能转轮，不暂停游戏：
+ * 按住转轮键（默认 H）弹出的 360° 透明主动技能转轮，不暂停游戏：
  * <ul>
  *   <li>鼠标轻甩至任意技能 + <b>左键</b>：立即施放该技能并关闭转轮；</li>
- *   <li>鼠标轻甩至任意技能 + <b>松开转轮键</b>：将该技能切入快捷槽 1（R）并关闭；</li>
- *   <li>悬停技能时按 <b>1 / 2 / 3 / 4</b>：秒绑到对应快捷槽（R / G / Z / X），转轮保持打开方便连续配装；</li>
- *   <li><b>右键</b>已绑定技能：从快捷槽清空；<b>ESC</b>：取消。</li>
+ *   <li>悬停技能时按 <b>1 / 2 / 3 / 4</b>：秒绑到对应快捷槽（R / Z / X / C），转轮保持打开方便连续配装；</li>
+ *   <li><b>右键</b>已绑定技能：从快捷槽清空；</li>
+ *   <li><b>松开转轮键</b>或按 <b>ESC</b>：干净关闭（绝不误覆盖主槽 R）。</li>
  * </ul>
  */
 public final class ActiveSkillWheelScreen extends Screen {
-    private static final int WHEEL_RADIUS = 82;
+    private static final int WHEEL_RADIUS = 94;
     private static final int DEADZONE_SQR = 18 * 18;
-    private static final int NODE_W = 58;
+    private static final int NODE_W = 82;
     private static final int NODE_H = 34;
 
     private List<ActiveSkills.Choice> choices = List.of();
@@ -63,7 +64,7 @@ public final class ActiveSkillWheelScreen extends Screen {
         }
         refreshChoices();
         if (!isWheelKeyHeld()) {
-            confirmReleaseAndClose();
+            closeCleanly();
         }
     }
 
@@ -76,13 +77,9 @@ public final class ActiveSkillWheelScreen extends Screen {
         return InputConstants.isKeyDown(minecraft.getWindow().getWindow(), key.getValue());
     }
 
-    private void confirmReleaseAndClose() {
+    private void closeCleanly() {
         if (releasedByAction) return;
         releasedByAction = true;
-        if (hovered >= 0 && hovered < choices.size()) {
-            PacketDistributor.sendToServer(new ArcaneCommandPacket(
-                    ArcaneCommandPacket.Action.BIND_SLOT_0, choices.get(hovered).key()));
-        }
         onClose();
     }
 
@@ -96,14 +93,14 @@ public final class ActiveSkillWheelScreen extends Screen {
         // 轻度暗角突出转轮主体，同时保持视野清晰
         g.fill(0, 0, width, height, 0x38080D12);
 
-        // 中心仪表盘（显示当前悬停技能名、路线色、冷却与快捷绑槽状态）
-        int hubW = 92;
-        int hubH = 54;
+        // 中心仪表盘（显示当前悬停技能/反射弧名、路线色、状态与冷却）
+        int hubW = 98;
+        int hubH = 56;
         int hx = cx - hubW / 2;
         int hy = cy - hubH / 2;
         ActiveSkills.Choice active = hovered >= 0 && hovered < choices.size() ? choices.get(hovered) : null;
         int hubAccent = active != null ? routeColor(active) : ArsenalScreenStyle.ACCENT_DIM;
-        g.fill(hx, hy, hx + hubW, hy + hubH, 0xE60C1218);
+        g.fill(hx, hy, hx + hubW, hy + hubH, 0xE80C1218);
         ArsenalScreenStyle.border1px(g, hx, hy, hubW, hubH, hubAccent);
         g.fill(hx + 4, hy + 1, hx + hubW - 4, hy + 3, hubAccent);
 
@@ -116,9 +113,8 @@ public final class ActiveSkillWheelScreen extends Screen {
             String label = ClientTextUtil.trimToWidth(font, active.name().getString(), hubW - 8);
             g.drawCenteredString(font, label, cx, hy + 23, ArsenalScreenStyle.TEXT);
             String status = skillStatus(active);
-            int statusColor = active.entry() != null && !active.entry().ready()
-                    ? ArsenalScreenStyle.COPPER : hubAccent;
-            g.drawCenteredString(font, ClientTextUtil.trimToWidth(font, status, hubW - 8), cx, hy + 36, statusColor);
+            int statusColor = skillStatusColor(active, hubAccent);
+            g.drawCenteredString(font, ClientTextUtil.trimToWidth(font, status, hubW - 8), cx, hy + 38, statusColor);
         } else {
             g.drawCenteredString(font, Component.translatable("ui.arsenalgraft.radial_wheel"),
                     cx, cy - 10, ArsenalScreenStyle.TEXT);
@@ -128,7 +124,7 @@ public final class ActiveSkillWheelScreen extends Screen {
 
         // 外环技能节点（360° 均匀分布）
         int count = choices.size();
-        int radius = count > 8 ? WHEEL_RADIUS + 14 : WHEEL_RADIUS;
+        int radius = count > 8 ? WHEEL_RADIUS + 18 : WHEEL_RADIUS;
         var data = minecraft != null && minecraft.player != null
                 ? minecraft.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA) : null;
         long nowMs = System.currentTimeMillis();
@@ -139,11 +135,14 @@ public final class ActiveSkillWheelScreen extends Screen {
             int nx = cx + (int) Math.round(Math.cos(angle) * radius) - NODE_W / 2;
             int ny = cy + (int) Math.round(Math.sin(angle) * radius) - NODE_H / 2;
             boolean isHover = i == hovered;
-            int color = routeColor(choice);
+            BodyProtocol.Availability avail = protocolAvailability(choice);
+            boolean offline = avail != null && !avail.castable();
+            boolean degraded = avail != null && avail.status() == BodyProtocol.Status.DEGRADED;
+            int color = offline ? 0xFF6B7785 : routeColor(choice);
             int boundSlot = data == null ? -1 : data.findQuickSkillSlot(choice.key());
             boolean flashing = boundSlot >= 0 && boundSlot == flashSlot && nowMs < flashUntilMs;
 
-            int bg = isHover ? 0xEE182632 : 0xD80D141B;
+            int bg = isHover ? 0xEE182632 : (offline ? 0xB80A0F14 : 0xD80D141B);
             int border = flashing ? 0xFFFFE07A : isHover ? color : (boundSlot >= 0 ? color : ArsenalScreenStyle.LINE);
             g.fill(nx, ny, nx + NODE_W, ny + NODE_H, bg);
             ArsenalScreenStyle.border1px(g, nx, ny, NODE_W, NODE_H, border);
@@ -151,13 +150,15 @@ public final class ActiveSkillWheelScreen extends Screen {
                 g.fill(nx + 1, ny + 1, nx + NODE_W - 1, ny + 3, flashing ? 0xFFFFE07A : color);
             }
 
-            // 图标与短名
+            // 复合图标与短名
+            if (offline) g.setColor(1.0F, 1.0F, 1.0F, 0.45F);
             drawChoiceIcon(g, choice, nx + (NODE_W - 14) / 2, ny + 5, 14);
+            if (offline) g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
             String shortName = ClientTextUtil.trimToWidth(font, choice.name().getString(), NODE_W - 4);
             g.drawCenteredString(font, shortName, nx + NODE_W / 2, ny + 22,
-                    isHover ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM);
+                    offline ? ArsenalScreenStyle.TEXT_FAINT : (isHover ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM));
 
-            // 快捷槽键帽标记（R / G / Z / X）
+            // 快捷槽键帽标记（R / Z / X / C）
             if (boundSlot >= 0) {
                 String keyText = ArsenalKeyBindings.shortKeyLabel(ArsenalKeyBindings.quickSlotKey(boundSlot));
                 int kw = Math.max(10, font.width(keyText) + 4);
@@ -165,12 +166,19 @@ public final class ActiveSkillWheelScreen extends Screen {
                 g.drawString(font, keyText, nx + 3, ny + 2, color, false);
             }
 
+            // 降级警示角标
+            if (degraded) {
+                g.fill(nx + NODE_W - 6, ny + 3, nx + NODE_W - 2, ny + 7, 0xFFE6A23C);
+            }
+
             // 冷却遮罩条
-            if (choice.entry() != null && choice.entry().cooldown() > 0 && choice.entry().maxCooldown() > 0) {
-                float ratio = Mth.clamp((float) choice.entry().cooldown() / choice.entry().maxCooldown(), 0.0F, 1.0F);
+            int cooldown = cooldownTicks(choice);
+            int maxCooldown = maxCooldownTicks(choice);
+            if (cooldown > 0 && maxCooldown > 0) {
+                float ratio = Mth.clamp((float) cooldown / maxCooldown, 0.0F, 1.0F);
                 int h = Math.max(2, Math.round((NODE_H - 2) * ratio));
                 g.fill(nx + 1, ny + NODE_H - 1 - h, nx + NODE_W - 1, ny + NODE_H - 1, 0x80080C10);
-                String sec = String.format(java.util.Locale.ROOT, "%.1f", choice.entry().cooldown() / 20.0F);
+                String sec = String.format(java.util.Locale.ROOT, "%.1f", cooldown / 20.0F);
                 g.drawCenteredString(font, sec, nx + NODE_W / 2, ny + 9, ArsenalScreenStyle.COPPER);
             }
         }
@@ -200,6 +208,8 @@ public final class ActiveSkillWheelScreen extends Screen {
         if (slice < 0 || slice >= choices.size()) return super.mouseClicked(mouseX, mouseY, button);
         ActiveSkills.Choice choice = choices.get(slice);
         if (button == 0) {
+            BodyProtocol.Availability avail = protocolAvailability(choice);
+            if (avail != null && !avail.castable()) return true;
             // 左键：直接施放所选技能并立即关闭
             releasedByAction = true;
             PacketDistributor.sendToServer(new ArcaneCommandPacket(ArcaneCommandPacket.Action.CAST_KEY, choice.key()));
@@ -221,8 +231,7 @@ public final class ActiveSkillWheelScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            releasedByAction = true;
-            onClose();
+            closeCleanly();
             return true;
         }
         int slot = switch (keyCode) {
@@ -243,7 +252,7 @@ public final class ActiveSkillWheelScreen extends Screen {
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
         InputConstants.Key wheelKey = ArsenalKeyBindings.ACTIVE_SKILL_WHEEL.getKey();
         if (wheelKey.getType() == InputConstants.Type.KEYSYM && keyCode == wheelKey.getValue()) {
-            confirmReleaseAndClose();
+            closeCleanly();
             return true;
         }
         return super.keyReleased(keyCode, scanCode, modifiers);
@@ -261,31 +270,56 @@ public final class ActiveSkillWheelScreen extends Screen {
         flashUntilMs = System.currentTimeMillis() + 550L;
     }
 
+    private BodyProtocol.Availability protocolAvailability(ActiveSkills.Choice choice) {
+        if (choice == null || choice.protocol() == null || minecraft == null || minecraft.player == null) return null;
+        return choice.protocol().availability(minecraft.player);
+    }
+
     private String skillStatus(ActiveSkills.Choice choice) {
-        if (choice.entry() != null && choice.entry().cooldown() > 0) {
+        BodyProtocol.Availability avail = protocolAvailability(choice);
+        if (avail != null) {
+            if (!avail.castable()) return Component.translatable("gui.arsenalgraft.composer.offline").getString();
+            if (avail.status() == BodyProtocol.Status.DEGRADED) {
+                return Component.translatable("gui.arsenalgraft.composer.degraded").getString();
+            }
+        }
+        int cooldown = cooldownTicks(choice);
+        if (cooldown > 0) {
             return Component.translatable("gui.arsenalgraft.wheel.cd",
-                    String.format(java.util.Locale.ROOT, "%.1f", choice.entry().cooldown() / 20.0F)).getString();
+                    String.format(java.util.Locale.ROOT, "%.1f", cooldown / 20.0F)).getString();
         }
         return Component.translatable("gui.arsenalgraft.wheel.ready").getString();
     }
 
+    private int skillStatusColor(ActiveSkills.Choice choice, int hubAccent) {
+        BodyProtocol.Availability avail = protocolAvailability(choice);
+        if (avail != null) {
+            if (!avail.castable()) return 0xFF9EA8B4;
+            if (avail.status() == BodyProtocol.Status.DEGRADED) return 0xFFE6A23C;
+        }
+        return cooldownTicks(choice) > 0 ? ArsenalScreenStyle.COPPER : hubAccent;
+    }
+
+    public static int cooldownTicks(ActiveSkills.Choice choice) {
+        if (choice == null) return 0;
+        if (choice.entry() != null) return choice.entry().cooldown();
+        return choice.protocol() == null ? 0 : ActiveSkills.clientCooldown(choice.key());
+    }
+
+    public static int maxCooldownTicks(ActiveSkills.Choice choice) {
+        if (choice == null) return 0;
+        if (choice.entry() != null) return choice.entry().maxCooldown();
+        return choice.protocol() == null ? 0 : ProtocolCost.compute(choice.protocol(), 1).cooldownTicks();
+    }
+
     public static int routeColor(ActiveSkills.Choice choice) {
-        if (choice == null || choice.entry() == null) return ArsenalScreenStyle.TIER_RESONANT;
-        BodyRoute route = choice.entry().route();
-        return switch (route) {
-            case MECHANICAL -> ArsenalScreenStyle.TIER_BASIC;
-            case FLESH -> 0xFFE05248;
-            case MAGIC -> ArsenalScreenStyle.TIER_AXIOM;
-            case SURVIVAL -> 0xFF7AD67A;
-            default -> ArsenalScreenStyle.ACCENT;
-        };
+        Minecraft mc = Minecraft.getInstance();
+        return ProtocolIcons.accentColor(mc.player, choice);
     }
 
     public static void drawChoiceIcon(GuiGraphics g, ActiveSkills.Choice choice, int x, int y, int size) {
-        if (choice != null && choice.entry() != null) {
-            if (ModificationIcons.drawBare(g, choice.entry().templateId(), x, y, size)) return;
-        }
-        HudSkin.icon(g, HudSkin.ICON_ARCANE, x, y, size);
+        Minecraft mc = Minecraft.getInstance();
+        ProtocolIcons.drawChoice(g, mc.player, choice, x, y, size);
     }
 
     @Override public boolean isPauseScreen() { return false; }

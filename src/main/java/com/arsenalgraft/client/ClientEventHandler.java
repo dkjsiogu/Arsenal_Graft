@@ -140,6 +140,7 @@ public class ClientEventHandler {
         }
 
         MechanicalArmAnimationManager.updateTick(mc.level.getGameTime());
+        com.arsenalgraft.magic.ActiveSkills.tickClientCooldowns();
         MechanicalArmAnimationManager.tick();
         // 推进每个玩家的机械臂运动惯性(随玩家加速度被甩、阻尼回稳)。
         ACTIVE_PLAYER_IDS.clear();
@@ -189,7 +190,7 @@ public class ClientEventHandler {
 
         boolean slot0Clicked = ArsenalKeyBindings.CAST_VOID_ASPECT.consumeClick();
         boolean slot1Clicked = ArsenalKeyBindings.CAST_VOID_ASPECT_ALT.consumeClick();
-        if ((slot0Clicked || slot1Clicked) && mc.player.isShiftKeyDown()) {
+        if (slot0Clicked && mc.player.isShiftKeyDown()) {
             PacketDistributor.sendToServer(MagicTargetingPacket.createRelease());
             lastCastDown = false;
             mc.setScreen(new com.arsenalgraft.client.gui.ArcaneArtsScreen());

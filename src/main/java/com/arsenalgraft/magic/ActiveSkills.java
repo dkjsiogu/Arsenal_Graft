@@ -15,9 +15,14 @@ import net.minecraft.world.entity.player.Player;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Unified server/client-facing registry for native skills, arts, and spellbook choices. */
 public final class ActiveSkills {
+    private static final Map<UUID, Map<String, Integer>> SERVER_PROTOCOL_COOLDOWNS = new ConcurrentHashMap<>();
+    private static final Map<String, Integer> CLIENT_PROTOCOL_COOLDOWNS = new ConcurrentHashMap<>();
     private ActiveSkills() {}
 
     public record Entry(InstalledModification modification, String key, ResourceLocation templateId,
@@ -27,9 +32,14 @@ public final class ActiveSkills {
         public boolean isActiveSkill() { return activeSkill != null; }
     }
 
-    public record Choice(String key, String channel, Component name, Entry entry, int bookSlot, int spellIndex) {
+    public record Choice(String key, String channel, Component name, Entry entry, int bookSlot, int spellIndex,
+                         BodyProtocol protocol) {
+        public Choice(String key, String channel, Component name, Entry entry, int bookSlot, int spellIndex) {
+            this(key, channel, name, entry, bookSlot, spellIndex, null);
+        }
         public ActiveSkillComponent activeSkill() { return entry == null ? null : entry.activeSkill(); }
         public ArcaneArtComponent arcaneArt() { return entry == null ? null : entry.arcaneArt(); }
+        public boolean isProtocol() { return protocol != null; }
     }
 
     public static List<Entry> entries(Player player) {
@@ -63,6 +73,9 @@ public final class ActiveSkills {
         List<Choice> result = new ArrayList<>();
         for (Entry entry : entries(player)) result.add(new Choice(entry.key(), entry.arcaneArt() == null ? "active" : "art",
                 entry.name(), entry, -1, -1));
+        for (BodyProtocol protocol : player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getCustomProtocols()) {
+            result.add(new Choice(protocol.id(), "protocol", protocol.displayName(), null, -1, -1, protocol));
+        }
         var books = VoidAspectAccess.findFirst(player).orElse(null);
         if (books != null) for (int slot : VoidAspectAccess.availableBookSlots(books.inventory())) {
             var spells = SpellBridge.getActiveSpells(books.inventory().getItem(slot));
@@ -73,6 +86,68 @@ public final class ActiveSkills {
             }
         }
         return List.copyOf(result);
+    }
+
+    public static UUID protocolSource(String protocolId) {
+        return UUID.nameUUIDFromBytes(("arsenalgraft:" + protocolId).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    public static int protocolCooldown(Player player, String key) {
+        if (player == null || key == null) return 0;
+        Map<String, Integer> values = SERVER_PROTOCOL_COOLDOWNS.get(player.getUUID());
+        return values == null ? 0 : Math.max(0, values.getOrDefault(key, 0));
+    }
+
+    public static int clientCooldown(String key) {
+        return key == null ? 0 : Math.max(0, CLIENT_PROTOCOL_COOLDOWNS.getOrDefault(key, 0));
+    }
+
+    public static void tickClientCooldowns() {
+        CLIENT_PROTOCOL_COOLDOWNS.replaceAll((key, value) -> Math.max(0, value - 1));
+        CLIENT_PROTOCOL_COOLDOWNS.entrySet().removeIf(entry -> entry.getValue() <= 0);
+    }
+
+    public static void syncClientCooldown(UUID source, int ticks) {
+        if (source == null) return;
+        for (int i = 0; i < BodyProtocol.MAX_PROTOCOLS; i++) {
+            String key = "proto:p" + i;
+            if (protocolSource(key).equals(source)) {
+                if (ticks <= 0) CLIENT_PROTOCOL_COOLDOWNS.remove(key);
+                else CLIENT_PROTOCOL_COOLDOWNS.put(key, ticks);
+                return;
+            }
+        }
+    }
+
+    public static void spendProtocolCooldown(net.minecraft.server.level.ServerPlayer player, String key, int ticks) {
+        if (player == null || key == null || ticks <= 0) return;
+        SERVER_PROTOCOL_COOLDOWNS.computeIfAbsent(player.getUUID(), ignored -> new ConcurrentHashMap<>())
+                .merge(key, ticks, Math::max);
+    }
+
+    public static void setProtocolCooldown(net.minecraft.server.level.ServerPlayer player, String key, int ticks) {
+        if (player == null || key == null) return;
+        Map<String, Integer> map = SERVER_PROTOCOL_COOLDOWNS.get(player.getUUID());
+        if (map == null) return;
+        if (ticks <= 0) map.remove(key);
+        else map.put(key, ticks);
+    }
+
+    public static void tickServerProtocolCooldowns(Player player) {
+        if (player == null) return;
+        Map<String, Integer> values = SERVER_PROTOCOL_COOLDOWNS.get(player.getUUID());
+        if (values == null) return;
+        values.replaceAll((key, value) -> Math.max(0, value - 1));
+        values.entrySet().removeIf(entry -> entry.getValue() <= 0);
+    }
+
+    public static void clearProtocolCooldowns(UUID playerId) {
+        if (playerId != null) SERVER_PROTOCOL_COOLDOWNS.remove(playerId);
+    }
+
+    public static void clearAllProtocolCooldowns() {
+        SERVER_PROTOCOL_COOLDOWNS.clear();
+        CLIENT_PROTOCOL_COOLDOWNS.clear();
     }
 
     public static Choice slotChoice(Player player, int slot) {
@@ -117,7 +192,7 @@ public final class ActiveSkills {
 
     public static boolean hasNativeSelected(Player player) {
         Choice choice = slotChoice(player, 0);
-        return choice != null && choice.entry() != null;
+        return choice != null && (choice.entry() != null || choice.protocol() != null);
     }
 
     public static boolean castSlot(net.minecraft.server.level.ServerPlayer player, int slot) {

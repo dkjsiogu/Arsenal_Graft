@@ -22,6 +22,7 @@ public final class ClientPayloadHandlers {
         var player = Minecraft.getInstance().player;
         if (player == null || !player.level().dimension().location().equals(packet.dimension())) return;
         for (var recovery : packet.recoveries()) {
+            com.arsenalgraft.magic.ActiveSkills.syncClientCooldown(recovery.source(), recovery.ticks());
             var entry = com.arsenalgraft.magic.ArcaneArts.find(player, recovery.source());
             if (entry != null) entry.art().syncCooldown(recovery.ticks());
             for (var skill : com.arsenalgraft.magic.ActiveSkills.entries(player)) {

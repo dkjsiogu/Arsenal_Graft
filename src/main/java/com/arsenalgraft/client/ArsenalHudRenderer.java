@@ -215,6 +215,15 @@ public class ArsenalHudRenderer {
         s = s * 31L + Math.round(cachedAetherCurrent) * 17L + Math.round(cachedAetherMax);
         s = s * 31L + (cachedNativeArt != null ? cachedNativeArt.name().hashCode() : 0);
         s = s * 31L + (cachedVoidAspect.spellId() != null ? cachedVoidAspect.spellId().hashCode() : 0);
+        s = s * 31L + cachedTotalActiveChoices * 13L;
+        for (var choice : cachedQuickSlots) {
+            if (choice != null) {
+                s = s * 31L + choice.key().hashCode();
+                s = s * 31L + com.arsenalgraft.client.gui.ActiveSkillWheelScreen.cooldownTicks(choice);
+            } else {
+                s = s * 31L + 1;
+            }
+        }
         s = s * 31L + player.hurtTime + (player.swinging ? 7 : 0);
         return s;
     }
@@ -276,10 +285,19 @@ public class ArsenalHudRenderer {
     }
 
     /**
-     * 快捷栏右侧的独立主动技快捷条（紧邻快捷栏右缘，完全避开左下聊天栏、中下生命条与右侧状态栈）。
+     * 快捷栏右侧的固定槽位主动技快捷条（紧邻快捷栏右缘，完全避开左下聊天栏、中下生命条与右侧状态栈）。
+     *
+     * <p>R / Z / X / C 永远占据固定水平槽位坐标，中间槽为空或离线时绘制极简幽灵框，杜绝按键左右跳位。</p>
      */
     private static void renderQuickSkillBar(GuiGraphics graphics, Minecraft mc, int screenW, int screenH, float alpha) {
-        if (cachedQuickSlots.isEmpty()) return;
+        if (cachedQuickSlots.isEmpty() || cachedTotalActiveChoices <= 0) return;
+        int highestBound = -1;
+        for (int i = 0; i < cachedQuickSlots.size(); i++) {
+            if (cachedQuickSlots.get(i) != null) highestBound = i;
+        }
+        if (highestBound < 0) return;
+        int visibleSlots = Math.min(cachedQuickSlots.size(),
+                Math.max(highestBound + 1, cachedTotalActiveChoices >= 2 ? Math.min(4, cachedTotalActiveChoices) : 1));
         int chipW = 26;
         int chipH = 22;
         int gap = 3;
@@ -287,52 +305,78 @@ public class ArsenalHudRenderer {
         int maxRight = screenW - HudLayout.MARGIN;
         if (startX + chipW > maxRight) return;
         int barY = screenH - chipH - 4;
-        int drawX = startX;
-        int drawn = 0;
-        for (int slot = 0; slot < cachedQuickSlots.size(); slot++) {
+        int lastDrawnRight = startX;
+
+        for (int slot = 0; slot < visibleSlots; slot++) {
+            int drawX = startX + slot * (chipW + gap);
+            if (drawX + chipW > maxRight) break;
             var choice = cachedQuickSlots.get(slot);
-            if (choice == null || drawX + chipW > maxRight) continue;
-            int accent = com.arsenalgraft.client.gui.ActiveSkillWheelScreen.routeColor(choice);
-            boolean ready = choice.entry() == null || choice.entry().ready();
-            graphics.fill(drawX, barY, drawX + chipW, barY + chipH, HudSkin.alphaColor(0xDC0B1117, alpha));
+            String keyCap = ArsenalKeyBindings.shortKeyLabel(ArsenalKeyBindings.quickSlotKey(slot));
+            int kw = Math.max(9, mc.font.width(keyCap) + 3);
+
+            if (choice == null) {
+                // 空槽幽灵外框：保持右侧槽位（如 X / C）永不左移
+                graphics.fill(drawX, barY, drawX + chipW, barY + chipH, HudSkin.alphaColor(0x52090E14, alpha));
+                ArsenalScreenStyle.border1px(graphics, drawX, barY, chipW, chipH, HudSkin.alphaColor(0x5A2E3D4A, alpha));
+                graphics.drawString(mc.font, keyCap, drawX + 3, barY + 2,
+                        HudSkin.alphaColor(ArsenalScreenStyle.TEXT_FAINT, alpha), false);
+                lastDrawnRight = drawX + chipW;
+                continue;
+            }
+
+            var avail = choice.protocol() != null && mc.player != null ? choice.protocol().availability(mc.player) : null;
+            boolean offline = avail != null && !avail.castable();
+            boolean degraded = avail != null && avail.status() == com.arsenalgraft.magic.BodyProtocol.Status.DEGRADED;
+            int accent = offline ? 0xFF6B7785 : com.arsenalgraft.client.gui.ProtocolIcons.accentColor(mc.player, choice);
+            int cooldown = com.arsenalgraft.client.gui.ActiveSkillWheelScreen.cooldownTicks(choice);
+            int maxCooldown = com.arsenalgraft.client.gui.ActiveSkillWheelScreen.maxCooldownTicks(choice);
+            boolean ready = !offline && cooldown <= 0 && (choice.entry() == null || choice.entry().ready());
+
+            graphics.fill(drawX, barY, drawX + chipW, barY + chipH,
+                    HudSkin.alphaColor(offline ? 0x9C080C10 : 0xDC0B1117, alpha));
             int border = HudSkin.alphaColor(ready ? accent : ArsenalScreenStyle.LINE, alpha);
             ArsenalScreenStyle.border1px(graphics, drawX, barY, chipW, chipH, border);
             graphics.fill(drawX + 1, barY + 1, drawX + chipW - 1, barY + 2,
                     HudSkin.alphaColor(ready ? accent : ArsenalScreenStyle.LINE, alpha));
 
-            // 技能图标偏右下放置，避开左上角键帽角标
-            graphics.setColor(1.0F, 1.0F, 1.0F, ready ? alpha : alpha * 0.50F);
-            com.arsenalgraft.client.gui.ActiveSkillWheelScreen.drawChoiceIcon(graphics, choice, drawX + 11, barY + 7, 12);
+            // 复合器官/投射/耦合图标偏右下放置，避开左上角键帽角标
+            graphics.setColor(1.0F, 1.0F, 1.0F, offline ? alpha * 0.38F : (ready ? alpha : alpha * 0.50F));
+            com.arsenalgraft.client.gui.ProtocolIcons.drawChoice(graphics, mc.player, choice, drawX + 11, barY + 7, 12);
             graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
 
-            if (choice.entry() != null && choice.entry().cooldown() > 0 && choice.entry().maxCooldown() > 0) {
-                float ratio = Mth.clamp((float) choice.entry().cooldown() / choice.entry().maxCooldown(), 0.0F, 1.0F);
+            if (degraded) {
+                graphics.fill(drawX + chipW - 5, barY + 3, drawX + chipW - 2, barY + 6,
+                        HudSkin.alphaColor(0xFFE6A23C, alpha));
+            }
+            if (offline) {
+                graphics.fill(drawX + 3, barY + chipH / 2, drawX + chipW - 3, barY + chipH / 2 + 1,
+                        HudSkin.alphaColor(0xCC9EA8B4, alpha));
+            } else if (cooldown > 0 && maxCooldown > 0) {
+                float ratio = Mth.clamp((float) cooldown / maxCooldown, 0.0F, 1.0F);
                 int h = Math.max(2, Math.round((chipH - 2) * ratio));
                 graphics.fill(drawX + 1, barY + chipH - 1 - h, drawX + chipW - 1, barY + chipH - 1,
                         HudSkin.alphaColor(0x98070B0F, alpha));
-                String sec = String.format(java.util.Locale.ROOT, "%.0f", Math.ceil(choice.entry().cooldown() / 20.0F));
+                String sec = String.format(java.util.Locale.ROOT, "%.0f", Math.ceil(cooldown / 20.0F));
                 graphics.drawCenteredString(mc.font, sec, drawX + chipW / 2 + 2, barY + 8,
                         HudSkin.alphaColor(ArsenalScreenStyle.COPPER, alpha));
             }
 
             // 左上独立深底键帽角标（绝不压盖图标）
-            String keyCap = ArsenalKeyBindings.shortKeyLabel(ArsenalKeyBindings.quickSlotKey(slot));
-            int kw = Math.max(9, mc.font.width(keyCap) + 3);
             graphics.fill(drawX + 1, barY + 1, drawX + 1 + kw, barY + 10, HudSkin.alphaColor(0xEE090E14, alpha));
             graphics.drawString(mc.font, keyCap, drawX + 3, barY + 2,
                     HudSkin.alphaColor(ready ? accent : ArsenalScreenStyle.TEXT_DIM, alpha), false);
 
-            drawX += chipW + gap;
-            drawn++;
+            lastDrawnRight = drawX + chipW;
         }
-        if (drawn > 0 && cachedTotalActiveChoices >= 2) {
+        if (cachedTotalActiveChoices >= 2) {
             String wheelKey = ArsenalKeyBindings.shortKeyLabel(ArsenalKeyBindings.ACTIVE_SKILL_WHEEL);
             int pillW = Math.max(16, mc.font.width(wheelKey) + 6);
-            if (drawX + pillW <= maxRight) {
-                graphics.fill(drawX, barY + 4, drawX + pillW, barY + chipH - 2, HudSkin.alphaColor(0xCC0D141B, alpha));
-                ArsenalScreenStyle.border1px(graphics, drawX, barY + 4, pillW, chipH - 6,
+            int pillX = lastDrawnRight + gap;
+            if (pillX + pillW <= maxRight) {
+                graphics.fill(pillX, barY + 4, pillX + pillW, barY + chipH - 2, HudSkin.alphaColor(0xCC0D141B, alpha));
+                ArsenalScreenStyle.border1px(graphics, pillX, barY + 4, pillW, chipH - 6,
                         HudSkin.alphaColor(ArsenalScreenStyle.ACCENT_DIM, alpha));
-                graphics.drawCenteredString(mc.font, wheelKey, drawX + pillW / 2, barY + 8,
+                graphics.drawCenteredString(mc.font, wheelKey, pillX + pillW / 2, barY + 8,
                         HudSkin.alphaColor(ArsenalScreenStyle.ACCENT, alpha));
             }
         }

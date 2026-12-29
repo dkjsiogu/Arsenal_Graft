@@ -14,6 +14,7 @@ import com.arsenalgraft.component.impl.HeterograftComponent;
 import com.arsenalgraft.component.impl.InventoryComponent;
 import com.arsenalgraft.component.impl.VoidAspectComponent;
 import com.arsenalgraft.integration.spell.SpellBridge;
+import com.arsenalgraft.magic.BodyProtocol;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
@@ -71,6 +72,8 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     private String selectedSpellFocus = "";
     public static final int QUICK_SLOT_COUNT = 4;
     private final String[] quickSlots = new String[] {"", "", ""};
+    private static final int MAX_CUSTOM_PROTOCOLS = BodyProtocol.MAX_PROTOCOLS;
+    private final Map<String, BodyProtocol> customProtocols = new LinkedHashMap<>();
 
     // ==================== 构造函数 ====================
 
@@ -548,6 +551,46 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         return List.of(getQuickSkillSlot(0), getQuickSkillSlot(1), getQuickSkillSlot(2), getQuickSkillSlot(3));
     }
 
+    /** Returns custom protocol blueprints in stable slot order. */
+    public List<BodyProtocol> getCustomProtocols() {
+        return customProtocols.values().stream().sorted(java.util.Comparator.comparing(BodyProtocol::id)).toList();
+    }
+
+    @Nullable
+    public BodyProtocol getCustomProtocol(String id) {
+        return id == null ? null : customProtocols.get(id);
+    }
+
+    /** Adds or replaces a protocol and returns its assigned proto:pX id, or null when all slots are full. */
+    @Nullable
+    public String upsertCustomProtocol(@Nonnull BodyProtocol protocol) {
+        Objects.requireNonNull(protocol, "protocol");
+        String id = protocol.id();
+        if (!id.matches("proto:p[0-7]")) {
+            id = firstFreeProtocolId();
+            if (id == null) return null;
+            protocol = new BodyProtocol(id, protocol.customName(), protocol.delivery(), protocol.verb(), protocol.couplings());
+        }
+        if (!customProtocols.containsKey(id) && customProtocols.size() >= MAX_CUSTOM_PROTOCOLS) return null;
+        customProtocols.put(id, protocol);
+        return id;
+    }
+
+    public boolean removeCustomProtocol(@Nonnull String id) {
+        if (id == null || customProtocols.remove(id) == null) return false;
+        if (id.equals(selectedSpellFocus)) selectedSpellFocus = "";
+        for (int i = 0; i < quickSlots.length; i++) if (id.equals(quickSlots[i])) quickSlots[i] = "";
+        return true;
+    }
+
+    private String firstFreeProtocolId() {
+        for (int i = 0; i < MAX_CUSTOM_PROTOCOLS; i++) {
+            String id = "proto:p" + i;
+            if (!customProtocols.containsKey(id)) return id;
+        }
+        return null;
+    }
+
     @Nonnull
     public BodyHostProfile selectedBodyHostProfile() {
         return com.arsenalgraft.rift.conquest.WorldPartBenefits.capacity(
@@ -688,6 +731,9 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         ListTag quickSkillSlots = new ListTag();
         for (int i = 0; i < QUICK_SLOT_COUNT - 1; i++) quickSkillSlots.add(net.minecraft.nbt.StringTag.valueOf(this.quickSlots[i]));
         tag.put("QuickSkillSlots", quickSkillSlots);
+        ListTag protocols = new ListTag();
+        for (BodyProtocol protocol : getCustomProtocols()) protocols.add(protocol.toNbt());
+        tag.put("CustomProtocols", protocols);
 
         // 序列化已安装改造
         ListTag modList = new ListTag();
@@ -766,6 +812,15 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         storedModifications.clear();
         completedOrders.clear();
         recentRequestOrders.clear();
+        customProtocols.clear();
+
+        ListTag protocols = tag.getList("CustomProtocols", Tag.TAG_COMPOUND);
+        for (int i = 0; i < protocols.size() && customProtocols.size() < MAX_CUSTOM_PROTOCOLS; i++) {
+            BodyProtocol protocol = BodyProtocol.fromNbt(protocols.getCompound(i));
+            if (protocol != null && protocol.id().matches("proto:p[0-7]") && !customProtocols.containsKey(protocol.id())) {
+                customProtocols.put(protocol.id(), protocol);
+            }
+        }
 
         ListTag modList = tag.getList("InstalledModifications", Tag.TAG_COMPOUND);
         for (int i = 0; i < modList.size(); i++) {

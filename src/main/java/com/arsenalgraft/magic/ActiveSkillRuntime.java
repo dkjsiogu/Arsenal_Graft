@@ -61,8 +61,9 @@ public final class ActiveSkillRuntime {
     private static final Map<UUID, Long> FRENZY_UNTIL = new ConcurrentHashMap<>();
 
     private record Anchor(ServerLevel level, Vec3 position, long expiresAt) {}
-    private record ShellState(ServerLevel level, Vec3 fixedCenter, int ticksLeft, UUID sourceSlotId, int fullCooldown) {}
-    private record LungeState(UUID sourceSlotId, float damage, long expiresAt) {}
+    private record ShellState(ServerLevel level, Vec3 fixedCenter, int ticksLeft, UUID sourceSlotId,
+                              String protocolId, int fullCooldown, int colorRgb) {}
+    private record LungeState(UUID sourceSlotId, String protocolId, float damage, long expiresAt) {}
 
     private enum CastResult { FAILED, FULL_COOLDOWN, EXTENDED_COOLDOWN, DEBOUNCE_ONLY }
 
@@ -74,6 +75,7 @@ public final class ActiveSkillRuntime {
             LUNGES.remove(id);
             FALL_GRACE_UNTIL.remove(id);
             FRENZY_UNTIL.remove(id);
+            ActiveSkills.clearProtocolCooldowns(id);
         });
     }
 
@@ -92,6 +94,7 @@ public final class ActiveSkillRuntime {
     static boolean castChoice(ServerPlayer player, ActiveSkills.Choice choice) {
         if (choice == null || !player.isAlive() || player.isSpectator()) return false;
         if (choice.entry() == null) {
+            if (choice.protocol() != null) return ProtocolExecutor.execute(player, choice.protocol(), 1);
             var instance = VoidAspectAccess.findFirst(player).orElse(null);
             if (instance == null || !VoidAspectAccess.selectSpell(instance, choice.bookSlot(), choice.spellIndex())) {
                 return false;
@@ -106,20 +109,24 @@ public final class ActiveSkillRuntime {
         }
         ActiveSkillComponent skill = entry.activeSkill();
         if (skill == null) return false;
-        if (!skill.ready()) {
+        return ProtocolExecutor.executeLegacy(player, skill, entry.level(), entry.modification().getSlotId());
+    }
+
+    /** Compatibility bridge used by ProtocolExecutor for the eight persisted legacy components. */
+    static boolean castLegacySkill(ServerPlayer player, ActiveSkillComponent skill, int level, UUID slotId) {
+        if (skill == null || !skill.ready()) {
             player.displayClientMessage(Component.translatable("message.arsenalgraft.skill.cooldown"), true);
             return true;
         }
-        UUID slotId = entry.modification().getSlotId();
         CastResult outcome = switch (skill.kind()) {
-            case HYDRAULIC_WINCH -> hydraulicWinch(player, skill, entry.level());
-            case PREDATOR_LUNGE -> predatorLunge(player, skill, entry.level(), slotId);
-            case PHASE_STEP -> phaseStep(player, skill, entry.level());
-            case SEISMIC_PING -> seismicPing(player, skill, entry.level());
-            case VENT_SLAM -> ventSlam(player, skill, entry.level());
-            case GRUDGE_ROAR -> grudgeRoar(player, skill, entry.level());
-            case AMBER_SHELL -> amberShell(player, skill, entry.level(), slotId);
-            case RETURN_TETHER -> returnTether(player, skill, entry.level());
+            case HYDRAULIC_WINCH -> hydraulicWinch(player, skill, level);
+            case PREDATOR_LUNGE -> predatorLunge(player, skill, level, slotId);
+            case PHASE_STEP -> phaseStep(player, skill, level);
+            case SEISMIC_PING -> seismicPing(player, skill, level);
+            case VENT_SLAM -> ventSlam(player, skill, level);
+            case GRUDGE_ROAR -> grudgeRoar(player, skill, level);
+            case AMBER_SHELL -> amberShell(player, skill, level, slotId);
+            case RETURN_TETHER -> returnTether(player, skill, level);
         };
         if (outcome == CastResult.FAILED) return false;
         int cd = switch (outcome) {
@@ -137,6 +144,8 @@ public final class ActiveSkillRuntime {
 
     public static void tick(ServerPlayer player) {
         if (player == null || !player.isAlive()) return;
+        ActiveSkills.tickServerProtocolCooldowns(player);
+        ProtocolExecutor.tick(player);
         UUID id = player.getUUID();
         ServerLevel level = player.serverLevel();
         long now = level.getGameTime();
@@ -199,16 +208,23 @@ public final class ActiveSkillRuntime {
                     projectile.setNoGravity(true);
                     projectile.hurtMarked = true;
                 }
+                if (shell.fixedCenter() != null) {
+                    for (Mob mob : level.getEntitiesOfClass(Mob.class, box, Mob::isAlive)) {
+                        mob.setDeltaMovement(Vec3.ZERO);
+                        mob.hurtMarked = true;
+                    }
+                }
                 if (shell.fixedCenter() == null) {
                     player.resetFallDistance();
                 }
                 if (shell.ticksLeft() <= 1) {
                     SHELLS.remove(id);
-                    shatterShell(player, center);
-                    applyFullCooldown(player, shell.sourceSlotId(), shell.fullCooldown());
+                    shatterShell(player, center, shell.colorRgb());
+                    applyFullCooldown(player, shell.sourceSlotId(), shell.protocolId(), shell.fullCooldown());
                 } else {
                     SHELLS.put(id, new ShellState(shell.level(), shell.fixedCenter(),
-                            shell.ticksLeft() - 1, shell.sourceSlotId(), shell.fullCooldown()));
+                            shell.ticksLeft() - 1, shell.sourceSlotId(), shell.protocolId(),
+                            shell.fullCooldown(), shell.colorRgb()));
                 }
             }
         }
@@ -237,9 +253,18 @@ public final class ActiveSkillRuntime {
         LUNGES.clear();
         FALL_GRACE_UNTIL.clear();
         FRENZY_UNTIL.clear();
+        ProtocolExecutor.clearAll();
+        ActiveSkills.clearAllProtocolCooldowns();
     }
 
-    private static void applyFullCooldown(ServerPlayer player, UUID sourceSlotId, int ticks) {
+    private static void applyFullCooldown(ServerPlayer player, UUID sourceSlotId, String protocolId, int ticks) {
+        if (ticks <= 0) return;
+        if (protocolId != null && !protocolId.isEmpty()) {
+            ActiveSkills.spendProtocolCooldown(player, protocolId, ticks);
+            PacketDistributor.sendToPlayer(player, ArcaneStatePacket.from(player));
+            return;
+        }
+        if (sourceSlotId == null) return;
         for (ActiveSkills.Entry entry : ActiveSkills.entries(player)) {
             if (entry.modification().getSlotId().equals(sourceSlotId) && entry.activeSkill() != null) {
                 entry.activeSkill().spend(ticks);
@@ -266,11 +291,19 @@ public final class ActiveSkillRuntime {
                 SoundSource.PLAYERS, 1.0F, 0.85F);
         if (!target.isAlive()) {
             // 击杀返还 50% 冷却并微回血与饱食
-            for (ActiveSkills.Entry entry : ActiveSkills.entries(p)) {
-                if (entry.modification().getSlotId().equals(lunge.sourceSlotId()) && entry.activeSkill() != null) {
-                    entry.activeSkill().syncCooldown(entry.activeSkill().cooldown() / 2);
+            if (lunge.protocolId() != null && !lunge.protocolId().isEmpty()) {
+                int currentCd = ActiveSkills.protocolCooldown(p, lunge.protocolId());
+                if (currentCd > 1) {
+                    ActiveSkills.setProtocolCooldown(p, lunge.protocolId(), currentCd / 2);
                     PacketDistributor.sendToPlayer(p, ArcaneStatePacket.from(p));
-                    break;
+                }
+            } else if (lunge.sourceSlotId() != null) {
+                for (ActiveSkills.Entry entry : ActiveSkills.entries(p)) {
+                    if (entry.modification().getSlotId().equals(lunge.sourceSlotId()) && entry.activeSkill() != null) {
+                        entry.activeSkill().syncCooldown(entry.activeSkill().cooldown() / 2);
+                        PacketDistributor.sendToPlayer(p, ArcaneStatePacket.from(p));
+                        break;
+                    }
                 }
             }
             p.heal(3.0F);
@@ -305,10 +338,12 @@ public final class ActiveSkillRuntime {
         double used = Math.min(current, amount);
         if (used <= 1e-6) return 0.0D;
         if (used >= current - 1e-6) net.clear(signal);
-        else if (signal.lifecycle() == com.arsenalgraft.body.BodySignalLifecycle.STATE) {
-            net.setState(signal, current - used, "active_skill", null);
-        } else {
-            net.setDecayingState(signal, current - used, "active_skill", null);
+        else {
+            switch (signal.lifecycle()) {
+                case STATE -> net.setState(signal, current - used, "active_skill", null);
+                case DECAYING_STATE -> net.setDecayingState(signal, current - used, "active_skill", null);
+                case PULSE -> net.clear(signal);
+            }
         }
         return used;
     }
@@ -316,6 +351,25 @@ public final class ActiveSkillRuntime {
     private static double consumeEither(ServerPlayer player, BodySignal first, BodySignal second, double amount) {
         double used = consume(player, first, amount);
         return used + consume(player, second, Math.max(0.0D, amount - used));
+    }
+
+    static double consumeProtocolSignal(ServerPlayer player, BodySignal signal, double amount) {
+        return consume(player, signal, amount);
+    }
+
+    static void grantProtocolFallGrace(ServerPlayer player) {
+        if (player != null) FALL_GRACE_UNTIL.put(player.getUUID(), player.serverLevel().getGameTime() + 50L);
+    }
+
+    static void armProtocolLunge(ServerPlayer player, String protocolId, float damage) {
+        if (player == null) return;
+        LUNGES.put(player.getUUID(), new LungeState(null, protocolId, damage, player.serverLevel().getGameTime() + 12L));
+    }
+
+    static void beginProtocolFrenzy(ServerPlayer player) {
+        if (player == null) return;
+        FRENZY_UNTIL.put(player.getUUID(), player.serverLevel().getGameTime() + 100L);
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 100, 0, true, true));
     }
 
     private static void heat(ServerPlayer player, double amount) {
@@ -392,7 +446,7 @@ public final class ActiveSkillRuntime {
         p.hurtMarked = true;
         p.resetFallDistance();
         float damage = (float) (12.0 * Math.pow(1.32, Math.max(0, level - 1)));
-        LUNGES.put(p.getUUID(), new LungeState(slotId, damage, p.serverLevel().getGameTime() + 12L));
+        LUNGES.put(p.getUUID(), new LungeState(slotId, null, damage, p.serverLevel().getGameTime() + 12L));
         fx(p, WorldVfxPacket.Kind.PULSE_RING, p.position().add(0, 0.4, 0), look, 1.8F, 0.7F, 0xD94B43);
         p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.RAVAGER_STEP,
                 SoundSource.PLAYERS, 0.9F, 1.35F);
@@ -607,25 +661,25 @@ public final class ActiveSkillRuntime {
         ShellState existing = SHELLS.remove(p.getUUID());
         if (existing != null) {
             Vec3 center = existing.fixedCenter() != null ? existing.fixedCenter() : p.position().add(0, 1.0, 0);
-            shatterShell(p, center);
+            shatterShell(p, center, existing.colorRgb());
             return CastResult.FULL_COOLDOWN;
         }
         Vec3 coreCenter = null;
         HitResult ray = p.pick(18.0D, 0.0F, false);
         if (ray.getType() == HitResult.Type.BLOCK && ray instanceof BlockHitResult blockHit) {
-            if (p.serverLevel().getBlockState(blockHit.getBlockPos())
-                    .is(com.arsenalgraft.block.ArsenalBlocks.RIFT_MECHANICAL_ALTAR.get())) {
-                coreCenter = Vec3.atCenterOf(blockHit.getBlockPos());
-            }
+            coreCenter = Vec3.atCenterOf(blockHit.getBlockPos());
+        } else if (ray.getType() == HitResult.Type.ENTITY && ray.getLocation() != null) {
+            coreCenter = ray.getLocation();
         }
-        SHELLS.put(p.getUUID(), new ShellState(p.serverLevel(), coreCenter, 44, slotId, skill.maxCooldown()));
+        SHELLS.put(p.getUUID(), new ShellState(p.serverLevel(), coreCenter, 44, slotId, null, skill.maxCooldown(), 0xEBCB72));
         Vec3 center = coreCenter != null ? coreCenter : p.position().add(0, 1.0, 0);
         if (coreCenter == null) {
             p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 44, 2, true, false));
             p.extinguishFire();
             p.resetFallDistance();
         }
-        fx(p, WorldVfxPacket.Kind.DEFLECT_SHIELD, center, Vec3.ZERO, 2.8F, 1.25F, 0xEBCB72);
+        WorldVfxPacket.broadcast(p.serverLevel(), WorldVfxPacket.Kind.DEFLECT_SHIELD,
+                center.x, center.y, center.z, 0, 1, 0, 2.85F, 2.5F, 0xEBCB72, 1, 44);
         p.serverLevel().playSound(null, BlockPos.containing(center), SoundEvents.AMETHYST_BLOCK_PLACE,
                 SoundSource.PLAYERS, 1.0F, 0.85F);
         p.causeFoodExhaustion(1.5F);
@@ -633,21 +687,62 @@ public final class ActiveSkillRuntime {
         return CastResult.DEBOUNCE_ONLY;
     }
 
-    private static void shatterShell(ServerPlayer p, Vec3 center) {
-        fx(p, WorldVfxPacket.Kind.BLOCKER_SHATTER, center, Vec3.ZERO, 3.2F, 1.4F, 0xFFD47C);
+    /** 协议壳状态结果：若已有壳则提前震碎并返回受击生物列表，否则开启 3D 六边形静滞罩。 */
+    record ProtocolShellOutcome(boolean shattered, Vec3 center, java.util.List<LivingEntity> hitEntities, float shatterDamage) {}
+
+    static ProtocolShellOutcome beginOrShatterProtocolShell(ServerPlayer player, String protocolId,
+                                                            Vec3 center, int ticks, int fullCooldown,
+                                                            int colorRgb, float scale) {
+        if (player == null || center == null) {
+            return new ProtocolShellOutcome(false, Vec3.ZERO, java.util.List.of(), 0.0F);
+        }
+        ShellState existing = SHELLS.remove(player.getUUID());
+        if (existing != null) {
+            Vec3 shatterCenter = existing.fixedCenter() == null ? player.position().add(0, 1.0, 0) : existing.fixedCenter();
+            java.util.List<LivingEntity> hit = shatterShell(player, shatterCenter, existing.colorRgb());
+            float dealt = 0.0F;
+            for (LivingEntity e : hit) {
+                float before = e.getHealth();
+                hurt(player, e, 6.0F * Math.max(0.5F, scale), true);
+                dealt += Math.max(0.0F, before - e.getHealth());
+            }
+            return new ProtocolShellOutcome(true, shatterCenter, hit, dealt);
+        }
+        boolean self = center.distanceToSqr(player.position().add(0, 1.0, 0)) < 1.2D;
+        int safeTicks = Math.max(10, ticks);
+        SHELLS.put(player.getUUID(), new ShellState(player.serverLevel(), self ? null : center,
+                safeTicks, null, protocolId, Math.max(0, fullCooldown), colorRgb));
+        if (self) {
+            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, safeTicks, 2, true, false));
+            player.extinguishFire();
+            player.resetFallDistance();
+        }
+        WorldVfxPacket.broadcast(player.serverLevel(), WorldVfxPacket.Kind.DEFLECT_SHIELD,
+                center.x, center.y, center.z, 0, 1, 0, 2.85F, Math.max(1.9F, 2.4F * scale), colorRgb, 1, safeTicks);
+        player.serverLevel().playSound(null, BlockPos.containing(center), SoundEvents.AMETHYST_BLOCK_PLACE,
+                SoundSource.PLAYERS, 1.0F, 0.90F);
+        addSignal(network(player), BodySignal.NEURAL_OVERLOAD, 5.0, "protocol_stasis_shell");
+        return new ProtocolShellOutcome(false, center, java.util.List.of(), 0.0F);
+    }
+
+    private static java.util.List<LivingEntity> shatterShell(ServerPlayer p, Vec3 center, int colorRgb) {
+        fx(p, WorldVfxPacket.Kind.BLOCKER_SHATTER, center, Vec3.ZERO, 3.2F, 1.4F, colorRgb == 0 ? 0xFFD47C : colorRgb);
         p.serverLevel().playSound(null, BlockPos.containing(center), SoundEvents.GLASS_BREAK,
                 SoundSource.PLAYERS, 1.0F, 0.9F);
         int deflected = releaseFrozenProjectiles(p.getUUID(), center, true);
         if (deflected > 0) {
             BodySignalEventPacket.send(p, BodySignalEventPacket.EventKind.ARROW_REDIRECT, deflected);
         }
+        java.util.List<LivingEntity> affected = new java.util.ArrayList<>();
         AABB box = new AABB(center, center).inflate(3.2);
         for (Mob mob : p.serverLevel().getEntitiesOfClass(Mob.class, box, Entity::isAlive)) {
             Vec3 d = mob.position().subtract(center);
             Vec3 dir = d.lengthSqr() > 1e-4 ? d.normalize() : p.getLookAngle();
             mob.setDeltaMovement(dir.x * 1.25, 0.38, dir.z * 1.25);
             mob.hurtMarked = true;
+            affected.add(mob);
         }
+        return affected;
     }
 
     private static int releaseFrozenProjectiles(UUID ownerId, Vec3 center, boolean blastOutward) {
