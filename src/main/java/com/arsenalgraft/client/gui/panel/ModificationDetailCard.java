@@ -281,11 +281,35 @@ public final class ModificationDetailCard {
         ModificationBodyProfile profile = summary.bodyProfile();
         appendSignals(lines, "gui.arsenalgraft.chain_condition", profile.listens());
         appendSignals(lines, "gui.arsenalgraft.chain_result", profile.outputs());
+        appendReflexArcGrants(lines, summary.id());
 
         String route = Component.translatable(profile.route().shortTranslationKey()).getString();
         String stage = Component.translatable(profile.stage().translationKey()).getString();
         lines.add(Component.literal(route + " · " + stage).withStyle(ChatFormatting.DARK_GRAY));
         return lines;
+    }
+
+    private static void appendReflexArcGrants(List<Component> lines, ResourceLocation templateId) {
+        var template = com.arsenalgraft.api.ModificationRegistry.getTemplate(templateId);
+        if (template == null) return;
+        var grants = com.arsenalgraft.magic.ProtocolGrantResolver.resolveTemplates(List.of(template));
+        List<Component> tokens = new ArrayList<>();
+        // 优先展示最具辨识度的动作动词与协同耦合，再补非自身投射方式，避免动词被截断
+        for (var v : grants.verbs()) tokens.add(Component.translatable(v.translationKey()));
+        for (var c : grants.couplings()) tokens.add(Component.literal("+").append(Component.translatable(c.translationKey())));
+        for (var d : grants.deliveries()) {
+            if (d != com.arsenalgraft.magic.ProtocolGrammar.Delivery.SELF) {
+                tokens.add(Component.translatable(d.translationKey()));
+            }
+        }
+        if (tokens.isEmpty()) return;
+        MutableComponent line = Component.translatable("gui.arsenalgraft.tooltip.reflex_grants").append(" ");
+        int limit = Math.min(5, tokens.size());
+        for (int i = 0; i < limit; i++) {
+            if (i > 0) line.append(" · ");
+            line.append(tokens.get(i));
+        }
+        lines.add(line.withStyle(ChatFormatting.GOLD));
     }
 
     private static void appendSignals(List<Component> lines, String labelKey, List<BodySignal> signals) {

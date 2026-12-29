@@ -63,6 +63,39 @@ public final class ArsenalProgression {
         award(player, FIRST_CONFIG);
     }
 
+    public static void recordReflexArcComposed(ServerPlayer player) {
+        award(player, id("main/compose_first_reflex_arc"));
+    }
+
+    public static void recordCrossRouteCoupling(ServerPlayer player) {
+        award(player, id("main/cross_route_coupling"));
+    }
+
+    public static void recordRemoteAnchorCast(ServerPlayer player) {
+        award(player, id("main/remote_anchor_cast"));
+    }
+
+    public static void recordWildSiteDiscovered(ServerPlayer player, int distinctTypesFound) {
+        award(player, id("main/discover_wild_site"));
+        if (distinctTypesFound >= 3) {
+            award(player, id("main/wild_site_conqueror"));
+        }
+    }
+
+    public static void recordRogueHostDefeated(ServerPlayer player) {
+        award(player, id("main/defeat_rogue_host"));
+    }
+
+    public static void recordSynergyAwakening(ServerPlayer player, int activeCount) {
+        if (activeCount >= 3) {
+            award(player, id("main/synergy_awakening"));
+        }
+    }
+
+    public static void recordArrowGripRedirect(ServerPlayer player) {
+        award(player, id("main/arrow_grip_master"));
+    }
+
     private static void award(ServerPlayer player, ResourceLocation id) {
         AdvancementHolder advancement = player.server.getAdvancements().get(id);
         if (advancement == null) {

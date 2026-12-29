@@ -1,0 +1,14 @@
+{
+  "parent": "arsenalgraft:main/calibrate_mechanical_arm",
+  "display": {
+    "icon": { "id": "minecraft:arrow" },
+    "title": { "translate": "advancements.arsenalgraft.main.arrow_grip_master.title" },
+    "description": { "translate": "advancements.arsenalgraft.main.arrow_grip_master.description" },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "rewards": { "experience": 60 },
+  "criteria": { "done": { "trigger": "minecraft:impossible" } }
+}

@@ -94,9 +94,57 @@ public class ArsenalCommands {
                                 .executes(ArsenalCommands::clearDebugPreview)))
                 .then(Commands.literal("status")
                         .executes(ArsenalCommands::showStatus))
+                .then(Commands.literal("synergies")
+                        .executes(ArsenalCommands::showSynergies))
+                .then(Commands.literal("site")
+                        .then(Commands.argument("type", StringArgumentType.word())
+                                .suggests((ctx, b) -> {
+                                    b.suggest("mechanical_relay");
+                                    b.suggest("flesh_chrysalis");
+                                    b.suggest("axiom_obelisk");
+                                    return b.buildFuture();
+                                })
+                                .executes(ArsenalCommands::placeWildSite)))
         );
 
         ArsenalGraft.LOGGER.info("Arsenal commands registered");
+    }
+
+    private static int showSynergies(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            var active = com.arsenalgraft.synergy.SynergyBehavior.activeSynergyIds(player);
+            source.sendSuccess(() -> colored("已激活器官共振 (" + active.size() + "): "
+                    + String.join(", ", active), ChatFormatting.AQUA), false);
+            return active.size();
+        } catch (Exception e) {
+            source.sendFailure(colored("无法读取玩家共振: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
+    }
+
+    private static int placeWildSite(CommandContext<CommandSourceStack> context) {
+        CommandSourceStack source = context.getSource();
+        try {
+            ServerPlayer player = source.getPlayerOrException();
+            String raw = StringArgumentType.getString(context, "type").toLowerCase(java.util.Locale.ROOT);
+            var type = switch (raw) {
+                case "flesh_chrysalis", "flesh" -> com.arsenalgraft.world.WildFieldSiteSavedData.SiteType.FLESH_CHRYSALIS;
+                case "axiom_obelisk", "axiom", "magic" -> com.arsenalgraft.world.WildFieldSiteSavedData.SiteType.AXIOM_OBELISK;
+                default -> com.arsenalgraft.world.WildFieldSiteSavedData.SiteType.MECHANICAL_RELAY;
+            };
+            BlockPos pos = player.blockPosition().offset(
+                    Math.round((float) player.getLookAngle().x * 12), 0,
+                    Math.round((float) player.getLookAngle().z * 12));
+            var record = com.arsenalgraft.world.WildFieldSitePlacer.forcePlaceSite(player.serverLevel(), pos, type);
+            source.sendSuccess(() -> colored("已在 " + record.pos().toShortString()
+                    + " 落成野外遗迹: " + type.id(), ChatFormatting.GOLD), true);
+            return 1;
+        } catch (Exception e) {
+            source.sendFailure(colored("落成野外遗迹失败: " + e.getMessage(), ChatFormatting.RED));
+            return 0;
+        }
     }
 
     private static int listTemplates(CommandContext<CommandSourceStack> context) {

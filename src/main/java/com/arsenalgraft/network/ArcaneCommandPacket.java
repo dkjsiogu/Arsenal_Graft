@@ -103,6 +103,7 @@ public record ArcaneCommandPacket(Action action, String selection) implements Cu
                 }
             }
             PlayerDataSyncHandler.syncModificationData(player, "保存躯体反射弧");
+            com.arsenalgraft.progression.ArsenalProgression.recordReflexArcComposed(player);
             return true;
         } catch (IllegalArgumentException ignored) {
             return false;

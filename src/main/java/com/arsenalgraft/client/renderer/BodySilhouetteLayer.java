@@ -179,7 +179,29 @@ public final class BodySilhouetteLayer extends RenderLayer<AbstractClientPlayer,
                         EnergyVfxPrimitives.argb(0xFFC29BFF), pulse, 0.055F);
             }
         }
+        int activeSynergies = com.arsenalgraft.synergy.SynergyBehavior.activeSynergyIds(player).size();
         pose.popPose();
+
+        // Pass 5: 跨路线器官共振（>=2 项）双肩浮空自发光 3D 菱形晶棱（白天/夜间、前后视角皆清晰可辨）
+        if (activeSynergies >= 2) {
+            pose.pushPose();
+            getParentModel().body.translateAndRotate(pose);
+            VertexConsumer crystalVc = buffers.getBuffer(
+                    com.arsenalgraft.client.rift.RiftVfxRenderTypes.emissiveSolid(WorldVfxRenderer.TEX_FACET, true));
+            int resColor = activeSynergies >= 4 ? 0xFFFFD86B : 0xFF5CE6F5;
+            float bob = Mth.sin(ageInTicks * 0.12F) * (0.65F / 16.0F);
+            float spin = ageInTicks * 3.2F;
+            for (int side : new int[]{-1, 1}) {
+                pose.pushPose();
+                pose.translate((side * 6.8F) / 16.0F, (-1.0F) / 16.0F + side * bob, 2.6F / 16.0F);
+                pose.mulPose(Axis.YP.rotationDegrees(spin * side));
+                pose.mulPose(Axis.ZP.rotationDegrees(side * 18.0F));
+                CuboidMeshEmitter.cube(pose.last(), crystalVc, 0x00F000F0, resColor,
+                        1.7F / 16.0F, 3.0F / 16.0F, 1.7F / 16.0F, normalScratch, true);
+                pose.popPose();
+            }
+            pose.popPose();
+        }
 
         if (categories.contains(SilhouetteCategory.SENSOR)) {
             pose.pushPose();

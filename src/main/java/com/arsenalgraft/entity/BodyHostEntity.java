@@ -16,6 +16,8 @@ import com.arsenalgraft.body.organ.BodyTickPhase;
 import com.arsenalgraft.body.organ.BodyTickPipeline;
 import com.arsenalgraft.combat.CombatTargeting;
 import com.arsenalgraft.combat.StoredImpactFollowUp;
+import com.arsenalgraft.network.WorldVfxPacket;
+import com.arsenalgraft.world.WildFieldSitePlacer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -25,6 +27,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -38,6 +41,7 @@ import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
 import java.util.Collection;
@@ -65,6 +69,8 @@ public class BodyHostEntity extends PathfinderMob {
             SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_COMBAT_PULSE_TICK =
             SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_ROGUE_WILD =
+            SynchedEntityData.defineId(BodyHostEntity.class, EntityDataSerializers.BOOLEAN);
     private static final List<BodySignal> NEURAL_LINK_SIGNALS =
             List.of(BodySignal.TARGET_LOCK, BodySignal.THREAT_SCORE);
 
@@ -99,6 +105,7 @@ public class BodyHostEntity extends PathfinderMob {
         builder.define(DATA_RELAY_COPIED, 0);
         builder.define(DATA_COMBAT_TARGET_ID, -1);
         builder.define(DATA_COMBAT_PULSE_TICK, COMBAT_VISUAL_ABSENT);
+        builder.define(DATA_ROGUE_WILD, false);
     }
 
     @Override
@@ -173,7 +180,13 @@ public class BodyHostEntity extends PathfinderMob {
         BodyHostCombatBrain.Result result = BodyHostCombatBrain.tick(signalNetwork,
                 profiles, bodyHostProfile(), subject, threatScore(target), stage);
         double storedImpactConsumed = 0.0D;
-        if (target != null && result.acted()) {
+        if (isRogueWild() && target != null) {
+            markCombatVisual(target);
+            setTarget(target);
+            getLookControl().setLookAt(target, 30.0F, 30.0F);
+            getNavigation().moveTo(target, navigationSpeed(target, stage));
+            tickRogueWildCombat(level, target);
+        } else if (target != null && result.acted()) {
             markCombatVisual(target);
             setTarget(target);
             getLookControl().setLookAt(target, 30.0F, 30.0F);
@@ -308,6 +321,16 @@ public class BodyHostEntity extends PathfinderMob {
 
     @Nullable
     private LivingEntity selectAutonomyTarget(Collection<ModificationBodyProfile> profiles) {
+        if (isRogueWild()) {
+            LivingEntity lastHurt = getLastHurtByMob();
+            if (lastHurt instanceof Player player && rogueTarget(player)) return player;
+            AABB searchBox = getBoundingBox().inflate(18.0D);
+            return level().getEntitiesOfClass(Player.class, searchBox,
+                            player -> rogueTarget(player) && hasLineOfSight(player))
+                    .stream()
+                    .sorted(java.util.Comparator.comparingDouble(this::distanceToSqr))
+                    .findFirst().orElse(null);
+        }
         boolean requireLineOfSight = !supportsVibrationHearing(profiles);
         LivingEntity current = getTarget();
         if (CombatTargeting.isAutonomousHostileTarget(this, current,
@@ -316,6 +339,75 @@ public class BodyHostEntity extends PathfinderMob {
         }
         return CombatTargeting.findNearestAutonomousHostile(this,
                 AUTONOMY_SCAN_RANGE, requireLineOfSight);
+    }
+
+    private boolean rogueTarget(Player player) {
+        return player != null && player.isAlive() && !player.isRemoved()
+                && !player.isCreative() && !player.isSpectator()
+                && distanceToSqr(player) <= 18.0D * 18.0D;
+    }
+
+    private void tickRogueWildCombat(ServerLevel level, LivingEntity target) {
+        double distance = Math.sqrt(distanceToSqr(target));
+        switch (spec.hostType()) {
+            case MAGIC_GOLEM -> {
+                if (tickCount % 45 == 0 && distance >= 4.0D && distance <= 14.0D) {
+                    target.hurt(damageSources().mobAttack(this), 5.0F);
+                    double sx = getX(), sy = getY() + getBbHeight() * 0.65D, sz = getZ();
+                    double tx = target.getX(), ty = target.getY() + target.getBbHeight() * 0.5D, tz = target.getZ();
+                    WorldVfxPacket.broadcast(level, WorldVfxPacket.Kind.PROTOCOL_BEAM,
+                            sx, sy, sz, (float) (tx - sx), (float) (ty - sy), (float) (tz - sz),
+                            (float) distance, 1.0F, 0xB6A0FF, 1, 16);
+                }
+            }
+            case MECHANICAL_AUTOMATON -> {
+                if (tickCount % 65 == 0) {
+                    WorldVfxPacket.broadcast(level, WorldVfxPacket.Kind.GROUND_SLAM,
+                            getX(), getY(), getZ(), 0.0F, 1.0F, 0.0F,
+                            3.2F, 1.0F, 0xFFB15C, 0, 16);
+                    if (distance <= 4.5D) {
+                        target.hurt(damageSources().mobAttack(this), 3.0F);
+                        Vec3 diff = target.position().subtract(position());
+                        Vec3 push = diff.lengthSqr() > 1e-4 ? diff.normalize().scale(0.55D) : Vec3.ZERO;
+                        target.setDeltaMovement(target.getDeltaMovement().add(push.x, 0.25D, push.z));
+                        target.hurtMarked = true;
+                    }
+                }
+                if (distanceToSqr(target) <= AUTONOMY_MELEE_RANGE_SQR && tickCount % 12 == 0) strikeRogueMelee(target);
+            }
+            case FLESH_GOLEM -> {
+                if (tickCount % 28 == 0 && distance > 3.0D) {
+                    Vec3 diff = target.position().subtract(position());
+                    Vec3 rush = diff.lengthSqr() > 1e-4 ? diff.normalize().scale(0.52D) : Vec3.ZERO;
+                    setDeltaMovement(getDeltaMovement().add(rush.x, 0.12D, rush.z));
+                    hurtMarked = true;
+                }
+                if (distanceToSqr(target) <= AUTONOMY_MELEE_RANGE_SQR && tickCount % 10 == 0) {
+                    if (strikeRogueMelee(target)) {
+                        WorldVfxPacket.broadcast(level, WorldVfxPacket.Kind.BLEED_BURST,
+                                target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                                0.0F, 1.0F, 0.0F, 1.8F, 1.0F, 0xE05248, 0, 14);
+                    }
+                }
+            }
+            default -> {
+                if (distanceToSqr(target) <= AUTONOMY_MELEE_RANGE_SQR && tickCount % 12 == 0) strikeRogueMelee(target);
+            }
+        }
+    }
+
+    private boolean strikeRogueMelee(LivingEntity target) {
+        if (getAttackAnim(0.0F) > 0.0F) return false;
+        swing(InteractionHand.MAIN_HAND);
+        return doHurtTarget(target);
+    }
+
+    public boolean isRogueWild() {
+        return entityData.get(DATA_ROGUE_WILD);
+    }
+
+    public void setRogueWild(boolean rogueWild) {
+        entityData.set(DATA_ROGUE_WILD, rogueWild);
     }
 
     private static boolean supportsVibrationHearing(Collection<ModificationBodyProfile> profiles) {
@@ -407,15 +499,28 @@ public class BodyHostEntity extends PathfinderMob {
         super.addAdditionalSaveData(tag);
         tag.put(MODIFICATIONS_TAG, modificationInventory.serializeNBT(registryAccess()));
         if (controller != null) tag.putUUID("Controller", controller);
+        tag.putBoolean("RogueWild", isRogueWild());
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (tag.hasUUID("Controller")) controller = tag.getUUID("Controller");
+        setRogueWild(tag.getBoolean("RogueWild"));
         if (tag.contains(MODIFICATIONS_TAG, Tag.TAG_COMPOUND)) {
             modificationInventory.deserializeNBT(registryAccess(), tag.getCompound(MODIFICATIONS_TAG));
             refreshInstalledLoad();
+        }
+    }
+
+    @Override
+    public void die(DamageSource source) {
+        boolean rogue = isRogueWild();
+        ServerLevel serverLevel = level() instanceof ServerLevel level ? level : null;
+        ServerPlayer killer = source.getEntity() instanceof ServerPlayer player ? player : null;
+        super.die(source);
+        if (rogue && serverLevel != null) {
+            WildFieldSitePlacer.onRogueHostDefeated(serverLevel, this, killer);
         }
     }
 

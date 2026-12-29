@@ -733,6 +733,7 @@ public final class ActiveSkillRuntime {
         if (deflected > 0) {
             BodySignalEventPacket.send(p, BodySignalEventPacket.EventKind.ARROW_REDIRECT, deflected);
         }
+        com.arsenalgraft.synergy.SynergyProcRuntime.onStasisShellShatter(p, center);
         java.util.List<LivingEntity> affected = new java.util.ArrayList<>();
         AABB box = new AABB(center, center).inflate(3.2);
         for (Mob mob : p.serverLevel().getEntitiesOfClass(Mob.class, box, Entity::isAlive)) {

@@ -1,0 +1,14 @@
+{
+  "parent": "arsenalgraft:main/discover_wild_site",
+  "display": {
+    "icon": { "id": "minecraft:iron_sword" },
+    "title": { "translate": "advancements.arsenalgraft.main.defeat_rogue_host.title" },
+    "description": { "translate": "advancements.arsenalgraft.main.defeat_rogue_host.description" },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "rewards": { "experience": 100 },
+  "criteria": { "done": { "trigger": "minecraft:impossible" } }
+}

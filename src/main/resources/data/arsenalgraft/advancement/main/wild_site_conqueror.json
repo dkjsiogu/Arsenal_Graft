@@ -1,0 +1,14 @@
+{
+  "parent": "arsenalgraft:main/discover_wild_site",
+  "display": {
+    "icon": { "id": "arsenalgraft:sealed_graft_pod" },
+    "title": { "translate": "advancements.arsenalgraft.main.wild_site_conqueror.title" },
+    "description": { "translate": "advancements.arsenalgraft.main.wild_site_conqueror.description" },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "rewards": { "experience": 150 },
+  "criteria": { "done": { "trigger": "minecraft:impossible" } }
+}

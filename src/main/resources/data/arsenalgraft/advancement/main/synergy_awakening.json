@@ -1,0 +1,14 @@
+{
+  "parent": "arsenalgraft:main/implant_first_organ",
+  "display": {
+    "icon": { "id": "minecraft:amethyst_cluster" },
+    "title": { "translate": "advancements.arsenalgraft.main.synergy_awakening.title" },
+    "description": { "translate": "advancements.arsenalgraft.main.synergy_awakening.description" },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "rewards": { "experience": 90 },
+  "criteria": { "done": { "trigger": "minecraft:impossible" } }
+}

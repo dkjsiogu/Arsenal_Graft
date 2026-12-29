@@ -133,6 +133,14 @@ public final class ActiveSkills {
         else map.put(key, ticks);
     }
 
+    public static void reduceProtocolCooldowns(net.minecraft.server.level.ServerPlayer player, int deltaTicks) {
+        if (player == null || deltaTicks <= 0) return;
+        Map<String, Integer> map = SERVER_PROTOCOL_COOLDOWNS.get(player.getUUID());
+        if (map == null || map.isEmpty()) return;
+        map.replaceAll((key, value) -> Math.max(0, value - deltaTicks));
+        map.entrySet().removeIf(entry -> entry.getValue() <= 0);
+    }
+
     public static void tickServerProtocolCooldowns(Player player) {
         if (player == null) return;
         Map<String, Integer> values = SERVER_PROTOCOL_COOLDOWNS.get(player.getUUID());

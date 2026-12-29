@@ -1,0 +1,14 @@
+{
+  "parent": "arsenalgraft:main/compose_first_reflex_arc",
+  "display": {
+    "icon": { "id": "arsenalgraft:graft_axiom" },
+    "title": { "translate": "advancements.arsenalgraft.main.cross_route_coupling.title" },
+    "description": { "translate": "advancements.arsenalgraft.main.cross_route_coupling.description" },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "rewards": { "experience": 80 },
+  "criteria": { "done": { "trigger": "minecraft:impossible" } }
+}

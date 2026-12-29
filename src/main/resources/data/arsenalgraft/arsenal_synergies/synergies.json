@@ -40,5 +40,131 @@
     "amount": 0.08,
     "operation": "MULTIPLY_BASE",
     "descriptionKey": "synergy.arsenalgraft.economy_of_force"
+  },
+  "void_kinetic_resonance": {
+    "requires": ["arcane", "kinetic", "sensing"],
+    "attribute": "minecraft:attack_damage",
+    "amount": 0.10,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.void_kinetic_resonance"
+  },
+  "bio_electric_conduit": {
+    "requires": ["multihit", "arcane"],
+    "attribute": "minecraft:attack_speed",
+    "amount": 0.08,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.bio_electric_conduit"
+  },
+  "hemo_hydraulic_surge": {
+    "requires": ["flesh", "mechanical"],
+    "attribute": "minecraft:armor",
+    "amount": 4.0,
+    "operation": "ADDITION",
+    "descriptionKey": "synergy.arsenalgraft.hemo_hydraulic_surge"
+  },
+  "thermal_overclock": {
+    "requires": ["kinetic", "steam"],
+    "attribute": "minecraft:attack_damage",
+    "amount": 0.12,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.thermal_overclock"
+  },
+  "aerial_predator": {
+    "requires": ["mobility", "kinetic"],
+    "attribute": "minecraft:movement_speed",
+    "amount": 0.10,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.aerial_predator"
+  },
+  "stasis_bastion": {
+    "requires": ["defensive", "control"],
+    "attribute": "minecraft:armor_toughness",
+    "amount": 4.0,
+    "operation": "ADDITION",
+    "descriptionKey": "synergy.arsenalgraft.stasis_bastion"
+  },
+  "venom_siphon_catalyst": {
+    "requires": ["status", "flesh"],
+    "attribute": "minecraft:attack_damage",
+    "amount": 0.10,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.venom_siphon_catalyst"
+  },
+  "echo_cascade": {
+    "requires": ["arcane", "sustain", "sensing"],
+    "attribute": "minecraft:movement_speed",
+    "amount": 0.08,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.echo_cascade"
+  },
+  "iron_juggernaut": {
+    "requires": ["mechanical", "defensive"],
+    "attribute": "minecraft:knockback_resistance",
+    "amount": 0.25,
+    "operation": "ADDITION",
+    "descriptionKey": "synergy.arsenalgraft.iron_juggernaut"
+  },
+  "apex_biomass": {
+    "requires": ["flesh", "vitality"],
+    "attribute": "minecraft:max_health",
+    "amount": 6.0,
+    "operation": "ADDITION",
+    "descriptionKey": "synergy.arsenalgraft.apex_biomass"
+  },
+  "arcane_singularity": {
+    "requires": ["arcane", "spell"],
+    "attribute": "minecraft:attack_speed",
+    "amount": 0.12,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.arcane_singularity"
+  },
+  "wilderness_chassis": {
+    "requires": ["sustain", "mobility", "defensive"],
+    "attribute": "minecraft:safe_fall_distance",
+    "amount": 3.0,
+    "operation": "ADDITION",
+    "descriptionKey": "synergy.arsenalgraft.wilderness_chassis"
+  },
+  "deep_quarry_rig": {
+    "requires": ["economy", "mechanical"],
+    "attribute": "minecraft:player.block_break_speed",
+    "amount": 0.25,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.deep_quarry_rig"
+  },
+  "neural_reflex_loop": {
+    "requires": ["sensing", "mobility"],
+    "attribute": "minecraft:movement_speed",
+    "amount": 0.09,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.neural_reflex_loop"
+  },
+  "retaliation_dynamo": {
+    "requires": ["retaliation", "flesh"],
+    "attribute": "minecraft:attack_damage",
+    "amount": 0.14,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.retaliation_dynamo"
+  },
+  "aether_capacitor_grid": {
+    "requires": ["aether", "capacitor"],
+    "attribute": "minecraft:attack_speed",
+    "amount": 0.12,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.aether_capacitor_grid"
+  },
+  "hydraulic_reach": {
+    "requires": ["hydraulic", "kinetic"],
+    "attribute": "minecraft:player.block_interaction_range",
+    "amount": 1.0,
+    "operation": "ADDITION",
+    "descriptionKey": "synergy.arsenalgraft.hydraulic_reach"
+  },
+  "ranged_barrage_matrix": {
+    "requires": ["ranged", "multihit"],
+    "attribute": "minecraft:attack_speed",
+    "amount": 0.12,
+    "operation": "MULTIPLY_BASE",
+    "descriptionKey": "synergy.arsenalgraft.ranged_barrage_matrix"
   }
 }

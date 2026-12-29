@@ -220,6 +220,7 @@ public final class ArrowGrip {
                     arrow.getX(), arrow.getY(), arrow.getZ(), 6, 0.12, 0.12, 0.12, 0.18);
             com.arsenalgraft.network.BodySignalEventPacket.send(player,
                     com.arsenalgraft.network.BodySignalEventPacket.EventKind.ARROW_REDIRECT, 1.0F);
+            com.arsenalgraft.progression.ArsenalProgression.recordArrowGripRedirect(player);
         } else {
             arrow.setDeltaMovement(0, -0.08, 0);
         }

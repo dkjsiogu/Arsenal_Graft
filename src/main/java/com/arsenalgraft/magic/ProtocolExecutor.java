@@ -8,6 +8,9 @@ import com.arsenalgraft.combat.RuleDamageDealer;
 import com.arsenalgraft.energy.ArcaneEnergy;
 import com.arsenalgraft.network.ArcaneStatePacket;
 import com.arsenalgraft.network.WorldVfxPacket;
+import com.arsenalgraft.progression.ArsenalProgression;
+import com.arsenalgraft.synergy.SynergyProcRuntime;
+import com.arsenalgraft.world.WildFieldSitePlacer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -18,11 +21,17 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.BellBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CopperBulbBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -141,6 +150,16 @@ public final class ProtocolExecutor {
         if (result.castResult() == CastResult.FAILED) return false;
 
         applyCouplings(player, context, result, active, false, level, routeColor);
+        SynergyProcRuntime.onProtocolCast(player);
+        if (result.hitEntities().size() >= 2) {
+            SynergyProcRuntime.onMultiTargetOrChainArc(player, result.hitEntities().size());
+        }
+        if (active.couplings().size() >= 2) {
+            ArsenalProgression.recordCrossRouteCoupling(player);
+        }
+        if (active.delivery() == Delivery.ANCHOR && context.range() >= 20.0D) {
+            ArsenalProgression.recordRemoteAnchorCast(player);
+        }
         int cd = result.castResult() == CastResult.DEBOUNCE_ONLY ? RECAST_DEBOUNCE_TICKS : cost.cooldownTicks();
         ActiveSkills.spendProtocolCooldown(player, protocol.id(), cd);
         PacketDistributor.sendToPlayer(player, ArcaneStatePacket.from(player));
@@ -383,11 +402,30 @@ public final class ProtocolExecutor {
                     damage += damage(player, target, 6.5F * scale, false);
                     hits.add(target);
                 }
+                // 环境物理互动：未锁定敌人时，液压牵引会磁吸沿线/落点周围 6 格的掉落物与经验球直达手中！
+                if (!isEcho && context.targetEntity() == null) {
+                    AABB lootBox = new AABB(center, center).inflate(6.0D);
+                    int reeled = 0;
+                    for (ItemEntity item : sLevel.getEntitiesOfClass(ItemEntity.class, lootBox, Entity::isAlive)) {
+                        item.setNoPickUpDelay();
+                        item.teleportTo(player.getX(), player.getY() + 0.4D, player.getZ());
+                        reeled++;
+                    }
+                    for (ExperienceOrb orb : sLevel.getEntitiesOfClass(ExperienceOrb.class, lootBox, Entity::isAlive)) {
+                        orb.teleportTo(player.getX(), player.getY() + 0.4D, player.getZ());
+                        reeled++;
+                    }
+                    if (reeled > 0) {
+                        sLevel.playSound(null, player.blockPosition(), SoundEvents.ITEM_PICKUP,
+                                SoundSource.PLAYERS, 0.80F, 1.35F);
+                    }
+                }
             }
             case KINETIC_BLAST -> {
                 boolean isCone = context.delivery() == Delivery.CONE;
                 Vec3 blastOrigin = isCone ? player.position().add(0.0D, 0.9D, 0.0D) : center;
                 double blastRadius = isCone ? 7.5D : 5.5D;
+                interactBlastEnvironment(sLevel, player, center, isCone ? 3 : 4, isEcho);
                 AABB box = new AABB(blastOrigin, blastOrigin).inflate(blastRadius);
                 for (Projectile projectile : sLevel.getEntitiesOfClass(Projectile.class, box,
                         p -> p.isAlive() && p.getOwner() != player)) {
@@ -491,7 +529,22 @@ public final class ProtocolExecutor {
                         }
                     }
                 }
-                if (nearest != null) {
+                WildFieldSitePlacer.SitePing sitePing = WildFieldSitePlacer.findNearestUndiscovered(
+                        sLevel, scanCenter, player.getUUID(), 180.0D);
+                if (sitePing != null) {
+                    int dx = sitePing.pos().getX() - scanCenter.getX();
+                    int dz = sitePing.pos().getZ() - scanCenter.getZ();
+                    player.displayClientMessage(Component.translatable("message.arsenalgraft.skill.wild_site_dir",
+                            Component.translatable("opening.arsenalgraft.dir." + compassKey(dx, dz)),
+                            Math.round(sitePing.distance()), hits.size()), true);
+                    Vec3 bearing = Vec3.atCenterOf(sitePing.pos()).subtract(player.getEyePosition()).normalize();
+                    Vec3 eye = player.getEyePosition();
+                    for (int i = 1; i <= 3; i++) {
+                        sLevel.sendParticles(ParticleTypes.END_ROD, eye.x + bearing.x * (1.2 + i * 0.9),
+                                eye.y + bearing.y * (1.2 + i * 0.9), eye.z + bearing.z * (1.2 + i * 0.9),
+                                4, 0.08, 0.08, 0.08, 0.01);
+                    }
+                } else if (nearest != null) {
                     Vec3 bearing = Vec3.atCenterOf(nearest).subtract(player.getEyePosition()).normalize();
                     Vec3 eye = player.getEyePosition();
                     int dx = nearest.getX() - scanCenter.getX();
@@ -595,16 +648,20 @@ public final class ProtocolExecutor {
             LivingEntity source = result.hitEntities().getFirst();
             Vec3 srcPos = source.position().add(0.0D, source.getBbHeight() * 0.55D, 0.0D);
             float arcDmg = Math.max(4.0F, perTargetShare * 0.50F);
-            sLevel.getEntitiesOfClass(LivingEntity.class, source.getBoundingBox().inflate(6.0D),
-                    e -> e != player && e != source && e.isAlive()).stream().limit(3).forEach(target -> {
-                        damage(player, target, arcDmg, true);
-                        Vec3 dstPos = target.position().add(0.0D, target.getBbHeight() * 0.55D, 0.0D);
-                        Vec3 delta = dstPos.subtract(srcPos);
-                        WorldVfxPacket.broadcast(sLevel, WorldVfxPacket.Kind.CHAIN_ARC,
-                                srcPos.x, srcPos.y, srcPos.z,
-                                (float) delta.x, (float) delta.y, (float) delta.z,
-                                (float) delta.length(), 0.85F, Coupling.CHAIN_ARC.accentColor(), 0, 12);
-                    });
+            var arcTargets = sLevel.getEntitiesOfClass(LivingEntity.class, source.getBoundingBox().inflate(6.0D),
+                    e -> e != player && e != source && e.isAlive()).stream().limit(3).toList();
+            for (LivingEntity target : arcTargets) {
+                damage(player, target, arcDmg, true);
+                Vec3 dstPos = target.position().add(0.0D, target.getBbHeight() * 0.55D, 0.0D);
+                Vec3 delta = dstPos.subtract(srcPos);
+                WorldVfxPacket.broadcast(sLevel, WorldVfxPacket.Kind.CHAIN_ARC,
+                        srcPos.x, srcPos.y, srcPos.z,
+                        (float) delta.x, (float) delta.y, (float) delta.z,
+                        (float) delta.length(), 0.85F, Coupling.CHAIN_ARC.accentColor(), 0, 12);
+            }
+            if (!arcTargets.isEmpty()) {
+                SynergyProcRuntime.onMultiTargetOrChainArc(player, arcTargets.size() + 1);
+            }
             sLevel.playSound(null, source.blockPosition(), SoundEvents.LIGHTNING_BOLT_IMPACT,
                     SoundSource.PLAYERS, 0.35F, 1.85F);
         }
@@ -622,6 +679,8 @@ public final class ProtocolExecutor {
             }
         }
         if (couplings.contains(Coupling.COOLING_VENT) && !isEcho) {
+            player.extinguishFire();
+            quenchAndFrostEnvironment(sLevel, player.blockPosition());
             WorldVfxPacket.broadcast(sLevel, WorldVfxPacket.Kind.STEAM_BLAST,
                     player.getX(), player.getY() + 0.9, player.getZ(),
                     0, 1, 0, 2.2F, 0.8F, Coupling.COOLING_VENT.accentColor(), 0, 10);
@@ -667,11 +726,12 @@ public final class ProtocolExecutor {
         for (ScheduledEcho echo : new ArrayList<>(scheduled)) {
             if (now < echo.dueAt()) continue;
             scheduled.remove(echo);
+            float echoBoost = SynergyProcRuntime.onEchoReplayScaleAndRefund(player, echo.protocol().id());
             DeliveryContext context = new DeliveryContext(echo.delivery(), player.getEyePosition(), echo.target(), null,
                     player.getLookAngle().normalize(), null, echo.target(),
                     player.getEyePosition().distanceTo(echo.target()));
             VerbResult result = executeVerb(player, context, echo.protocol().verb(), echo.protocol().couplings(),
-                    0.6F, true, echo.level(), echo.protocol().id(), 0, echo.color());
+                    0.6F * echoBoost, true, echo.level(), echo.protocol().id(), 0, echo.color());
             applyCouplings(player, context, result, echo.protocol(), true, echo.level(), echo.color());
         }
         if (scheduled.isEmpty()) ECHOES.remove(player.getUUID());
@@ -708,8 +768,59 @@ public final class ProtocolExecutor {
                 }
                 if (now % 10L == 0L) damage(player, target, 2.0F, true);
             }
+            // 引力井同时弯曲吸入敌方飞矢/弹幕（真实物理奇点！）
+            for (Projectile proj : level.getEntitiesOfClass(Projectile.class,
+                    new AABB(well.position(), well.position()).inflate(6.0D),
+                    p -> p.isAlive() && p.getOwner() != player)) {
+                Vec3 pull = well.position().subtract(proj.position());
+                if (pull.lengthSqr() > 1.0E-4) {
+                    proj.setDeltaMovement(proj.getDeltaMovement().scale(0.75D).add(pull.normalize().scale(0.28D)));
+                    proj.hurtMarked = true;
+                }
+            }
         }
         if (wells.isEmpty()) GRAVITY_WELLS.remove(player.getUUID());
+    }
+
+    /** 动能爆破环境物理：清扫蛛网/藤蔓/浆果丛/明火，非回声态敲响钟、翻转铜灯与触发靶块（绝不破坏玩家墙体）。 */
+    private static void interactBlastEnvironment(ServerLevel level, ServerPlayer player, Vec3 center,
+                                                 int radius, boolean isEcho) {
+        BlockPos origin = BlockPos.containing(center);
+        for (BlockPos pos : BlockPos.betweenClosed(
+                origin.offset(-radius, -1, -radius), origin.offset(radius, 2, radius))) {
+            BlockState state = level.getBlockState(pos);
+            if (state.is(Blocks.COBWEB) || state.is(Blocks.VINE)
+                    || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.FIRE)) {
+                level.destroyBlock(pos, true, player);
+            } else if (!isEcho && state.getBlock() instanceof BellBlock bell) {
+                bell.attemptToRing(player, level, pos, player.getDirection());
+            } else if (!isEcho && state.is(Blocks.COPPER_BULB) && state.hasProperty(CopperBulbBlock.LIT)) {
+                level.setBlock(pos, state.cycle(CopperBulbBlock.LIT), 3);
+                level.playSound(null, pos, SoundEvents.COPPER_BULB_TURN_ON, SoundSource.BLOCKS, 0.7F, 1.15F);
+            } else if (!isEcho && state.is(Blocks.TARGET)) {
+                level.playSound(null, pos, SoundEvents.NOTE_BLOCK_CHIME.value(), SoundSource.BLOCKS, 0.85F, 1.4F);
+            }
+        }
+    }
+
+    /** 泄压冷却环境物理：扑灭周边 3 格明火，并在水面施放时于脚下瞬结临时霜冰以便水上腾挪。 */
+    private static void quenchAndFrostEnvironment(ServerLevel level, BlockPos center) {
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-3, -1, -3), center.offset(3, 2, 3))) {
+            if (level.getBlockState(pos).is(Blocks.FIRE)) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                BlockPos below = center.offset(dx, -1, dz);
+                BlockState state = level.getBlockState(below);
+                if (state.is(Blocks.WATER) && state.getFluidState().isSource()
+                        && level.getBlockState(below.above()).isAir()) {
+                    level.setBlock(below, Blocks.FROSTED_ICE.defaultBlockState(), 3);
+                    level.scheduleTick(below, Blocks.FROSTED_ICE, 45);
+                }
+            }
+        }
     }
 
     private static Vec3 safeBlink(ServerPlayer player, Vec3 center) {
