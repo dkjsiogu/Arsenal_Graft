@@ -91,7 +91,7 @@ public final class ArrowGripAutoShot {
                 }
                 case 2 -> {
                     if (!ArrowGrip.freeArm(player)) return;
-                    player.setYRot(90);
+                    player.setYRot(-90);
                     player.setXRot(0);
                     mc.options.keyUse.setDown(true);
                     advance(6);
@@ -105,7 +105,7 @@ public final class ArrowGripAutoShot {
                     return null;
                 });
                 case 5 -> {
-                    player.setYRot(90);
+                    player.setYRot(-90);
                     player.setXRot(0);
                     advance(9);
                 }
