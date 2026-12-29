@@ -1961,5 +1961,22 @@
   "advancements.arsenalgraft.main.synergy_awakening.description": "同时激活 3 项及以上器官协同共振。",
   "advancements.arsenalgraft.main.arrow_grip_master.title": "空手入白刃",
   "advancements.arsenalgraft.main.arrow_grip_master.description": "用强化臂空手接住并反掷一支飞行中的箭矢。",
-  "gui.arsenalgraft.tooltip.reflex_grants": "反射弧解锁："
+  "gui.arsenalgraft.tooltip.reflex_grants": "反射弧解锁：",
+  "entity.arsenalgraft.scrap_strider": "维改·蚀械铁蛛",
+  "entity.arsenalgraft.ossuary_stalker": "维改·骨翼猎髓兽",
+  "entity.arsenalgraft.astrolabe_sentinel": "维改·公理星仪眼",
+  "item.arsenalgraft.scrap_strider_spawn_egg": "维改·蚀械铁蛛刷怪蛋",
+  "item.arsenalgraft.ossuary_stalker_spawn_egg": "维改·骨翼猎髓兽刷怪蛋",
+  "item.arsenalgraft.astrolabe_sentinel_spawn_egg": "维改·公理星仪眼刷怪蛋",
+  "entity.arsenalgraft.counter_elite.title": "%s · 反制[%s]",
+  "counter_module.arsenalgraft.none": "未植入",
+  "counter_module.arsenalgraft.shatter_clamp": "震荡破甲",
+  "counter_module.arsenalgraft.clot_needle": "凝血骨枷",
+  "counter_module.arsenalgraft.arcane_dampener": "抑魔星环",
+  "message.arsenalgraft.counter_graft.adapted.none": "维度未能识别目标改造特征。",
+  "message.arsenalgraft.counter_graft.adapted.shatter_clamp": "维度感应到你的机械改造，已向敌方强行植入【震荡破甲】反制部件！",
+  "message.arsenalgraft.counter_graft.adapted.clot_needle": "维度感应到你的血肉改造，已向敌方强行植入【凝血骨枷】反制部件！",
+  "message.arsenalgraft.counter_graft.adapted.arcane_dampener": "维度感应到你的魔能改造，已向敌方强行植入【抑魔星环】反制部件！",
+  "advancement.arsenalgraft.hunt_wild_anomaly.title": "反制维度免疫",
+  "advancement.arsenalgraft.hunt_wild_anomaly.desc": "击败任意一只由维度强行改造、专司反制外来者的非人形猎手（蚀械铁蛛、骨翼猎髓兽或公理星仪眼）。"
 }

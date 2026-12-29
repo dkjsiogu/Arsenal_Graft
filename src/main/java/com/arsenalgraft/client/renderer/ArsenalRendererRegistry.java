@@ -6,6 +6,7 @@ import com.arsenalgraft.client.rift.RiftCoreShaders;
 import com.arsenalgraft.client.rift.RiftMechanicalAltarRenderer;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import com.arsenalgraft.entity.BodyHostEntitySpec;
+import com.arsenalgraft.entity.WildAnomalySpec;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -32,6 +33,9 @@ public class ArsenalRendererRegistry {
         event.registerEntityRenderer(ArsenalEntityTypes.REALM_GATE.get(), RealmGateRenderer::new);
         for (BodyHostEntitySpec spec : BodyHostEntitySpec.values()) {
             event.registerEntityRenderer(ArsenalEntityTypes.type(spec).get(), BodyHostEntityRenderer::new);
+        }
+        for (WildAnomalySpec spec : WildAnomalySpec.values()) {
+            event.registerEntityRenderer(ArsenalEntityTypes.anomalyType(spec).get(), WildAnomalyEntityRenderer::new);
         }
         event.registerBlockEntityRenderer(ArsenalBlocks.RIFT_MECHANICAL_ALTAR_ENTITY.get(),
                 RiftMechanicalAltarRenderer::new);

@@ -1,0 +1,634 @@
+package com.arsenalgraft.entity;
+
+import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.InstalledModification;
+import com.arsenalgraft.api.ModificationRegistry;
+import com.arsenalgraft.body.BodyRoute;
+import com.arsenalgraft.capability.ArsenalCapabilities;
+import com.arsenalgraft.integration.spell.ManaAccess;
+import com.arsenalgraft.item.SealedGraftPodItem;
+import com.arsenalgraft.network.WorldVfxPacket;
+import com.arsenalgraft.world.WildFieldSitePlacer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+
+import javax.annotation.Nullable;
+import java.util.Locale;
+
+/**
+ * 维度反制改造体（非人形）：维度感知到外来改造者的存在后，强行对本土生物/构装体植入反制器官
+ * 而诞生的免疫猎手；精英个体会根据玩家的当前主力路线动态挂载可见的 3D 反制模块。
+ */
+public class WildAnomalyEntity extends Monster {
+    public enum AnimState {
+        IDLE,
+        WINDUP,
+        STRIKE,
+        POUNCE,
+        CAST_BEAM
+    }
+
+    /** 维度强行植入的三大针对性反制改造部件：专克机械、血肉、魔法三系玩家流派。 */
+    public enum CounterModule {
+        NONE("none"),
+        SHATTER_CLAMP("shatter_clamp"),
+        CLOT_NEEDLE("clot_needle"),
+        ARCANE_DAMPENER("arcane_dampener");
+
+        private final String id;
+
+        CounterModule(String id) {
+            this.id = id;
+        }
+
+        public String id() {
+            return id;
+        }
+
+        public String translationKey() {
+            return "counter_module.arsenalgraft." + id;
+        }
+    }
+
+    private static final EntityDataAccessor<Integer> DATA_ANIM_STATE =
+            SynchedEntityData.defineId(WildAnomalyEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_ANIM_TICK =
+            SynchedEntityData.defineId(WildAnomalyEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_HOSTILE_LOCKED =
+            SynchedEntityData.defineId(WildAnomalyEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_COUNTER_MODULE =
+            SynchedEntityData.defineId(WildAnomalyEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_COUNTER_ELITE =
+            SynchedEntityData.defineId(WildAnomalyEntity.class, EntityDataSerializers.BOOLEAN);
+
+    private static final int STRIDER_SPECIAL_INTERVAL = 85;
+    private static final int STALKER_SPECIAL_INTERVAL = 95;
+    private static final int SENTINEL_SPECIAL_INTERVAL = 85;
+    private final WildAnomalySpec spec;
+    private int lastSpecialTick = -1000;
+    private boolean pounceHitPending = false;
+    private boolean adaptedToPlayer = false;
+    private boolean eliteScaled = false;
+    private int recoilCooldownTick = -100;
+
+    public WildAnomalyEntity(EntityType<? extends WildAnomalyEntity> type, Level level, WildAnomalySpec spec) {
+        super(type, level);
+        this.spec = spec;
+        // Mob.<init> 会先回调 registerGoals()，因此依赖 spec 的战斗目标必须在 this.spec 赋值后注册！
+        if (level != null && !level.isClientSide && !spec.hovering()) {
+            goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15D, true));
+        }
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_ANIM_STATE, AnimState.IDLE.ordinal());
+        builder.define(DATA_ANIM_TICK, 0);
+        builder.define(DATA_HOSTILE_LOCKED, false);
+        builder.define(DATA_COUNTER_MODULE, CounterModule.NONE.ordinal());
+        builder.define(DATA_COUNTER_ELITE, false);
+    }
+
+    @Override
+    protected void registerGoals() {
+        goalSelector.addGoal(0, new FloatGoal(this));
+        goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.85D));
+        goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        goalSelector.addGoal(8, new RandomLookAroundGoal(this));
+        targetSelector.addGoal(1, new HurtByTargetGoal(this));
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+    }
+
+    @Override
+    public void aiStep() {
+        super.aiStep();
+        if (spec.hovering()) {
+            tickHovering();
+        }
+        if (!level().isClientSide) {
+            updateHostileLock();
+            if (animState() != AnimState.IDLE && tickCount - entityData.get(DATA_ANIM_TICK) > 20) {
+                triggerAnim(AnimState.IDLE);
+            }
+        }
+    }
+
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        updateHostileLock();
+        ServerLevel level = (ServerLevel) level();
+        LivingEntity target = getTarget();
+        if (target == null || !target.isAlive()) {
+            return;
+        }
+        if (!adaptedToPlayer && target instanceof ServerPlayer player) {
+            adaptedToPlayer = true;
+            var mods = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications();
+            CounterModule counter = selectCounterFor(mods, spec, isCounterElite());
+            if (counter != CounterModule.NONE && (isCounterElite() || random.nextFloat() < 0.35F)) {
+                applyCounterGraft(counter, true, player);
+            }
+        }
+        getLookControl().setLookAt(target, 30.0F, 30.0F);
+        switch (spec) {
+            case SCRAP_STRIDER -> tickScrapStrider(level, target);
+            case OSSUARY_STALKER -> tickOssuaryStalker(level, target);
+            case ASTROLABE_SENTINEL -> tickAstrolabeSentinel(level, target);
+        }
+    }
+
+    private void tickScrapStrider(ServerLevel level, LivingEntity target) {
+        double distance = distanceTo(target);
+        if (animState() == AnimState.WINDUP && animAge(0.0F) >= 10.0F) {
+            triggerAnim(AnimState.STRIKE);
+            Vec3 direction = horizontalDirectionTo(target);
+            setDeltaMovement(getDeltaMovement().add(direction.x * 0.52D, 0.12D, direction.z * 0.52D));
+            doHurtTarget(target);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                    getX() + direction.x, getY() + 0.9D, getZ() + direction.z,
+                    12, 0.35D, 0.25D, 0.35D, 0.08D);
+            WorldVfxPacket.broadcast(level, WorldVfxPacket.Kind.CHAIN_ARC,
+                    getX(), getY() + 0.8D, getZ(), (float) direction.x, 0.05F, (float) direction.z,
+                    1.8F, 0.8F, 0xE6953E, 1, 12);
+            level.playSound(null, blockPosition(), SoundEvents.IRON_GOLEM_ATTACK,
+                    SoundSource.HOSTILE, 0.75F, 1.15F);
+            return;
+        }
+        if (animState() == AnimState.IDLE && distance <= 4.8D
+                && tickCount - lastSpecialTick >= STRIDER_SPECIAL_INTERVAL) {
+            lastSpecialTick = tickCount;
+            triggerAnim(AnimState.WINDUP);
+            level.playSound(null, blockPosition(), SoundEvents.COPPER_BULB_TURN_ON,
+                    SoundSource.HOSTILE, 0.65F, 1.0F);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                    getX(), getY() + 0.8D, getZ(), 5, 0.24D, 0.3D, 0.24D, 0.04D);
+        }
+    }
+
+    private void tickOssuaryStalker(ServerLevel level, LivingEntity target) {
+        double distance = distanceTo(target);
+        if (animState() == AnimState.POUNCE && pounceHitPending && distance <= 2.65D) {
+            pounceHitPending = false;
+            if (target.hurt(damageSources().mobAttack(this), (float) (spec.attackDamage() * 1.35D))) {
+                applyCounterOnHit(level, target);
+            }
+            level.sendParticles(ParticleTypes.DAMAGE_INDICATOR,
+                    target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                    8, 0.35D, 0.25D, 0.35D, 0.08D);
+        }
+        if (animState() == AnimState.WINDUP && animAge(0.0F) >= 12.0F) {
+            triggerAnim(AnimState.POUNCE);
+            pounceHitPending = true;
+            Vec3 direction = horizontalDirectionTo(target);
+            setDeltaMovement(direction.x * 0.85D, 0.42D, direction.z * 0.85D);
+            level.sendParticles(ParticleTypes.CRIMSON_SPORE,
+                    getX(), getY() + 0.8D, getZ(), 10, 0.35D, 0.25D, 0.35D, 0.02D);
+            level.playSound(null, blockPosition(), SoundEvents.WOLF_GROWL,
+                    SoundSource.HOSTILE, 0.8F, 0.8F);
+            return;
+        }
+        if (animState() == AnimState.IDLE) {
+            pounceHitPending = false;
+        }
+        if (animState() == AnimState.IDLE && onGround() && distance >= 3.0D && distance <= 8.5D
+                && tickCount - lastSpecialTick >= STALKER_SPECIAL_INTERVAL) {
+            lastSpecialTick = tickCount;
+            triggerAnim(AnimState.WINDUP);
+            level.playSound(null, blockPosition(), SoundEvents.RAVAGER_ROAR,
+                    SoundSource.HOSTILE, 0.35F, 0.72F);
+        }
+    }
+
+    private void tickAstrolabeSentinel(ServerLevel level, LivingEntity target) {
+        double distance = distanceTo(target);
+        if (distance < 5.0D) {
+            Vec3 away = horizontalDirectionFrom(target);
+            setDeltaMovement(getDeltaMovement().add(away.x * 0.035D, 0.0D, away.z * 0.035D));
+        } else if (distance > 12.0D) {
+            getNavigation().moveTo(target, 1.1D);
+        }
+        if (animState() == AnimState.WINDUP && animAge(0.0F) >= 14.0F) {
+            triggerAnim(AnimState.CAST_BEAM);
+            Vec3 direction = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D)
+                    .subtract(position().add(0.0D, getBbHeight() * 0.5D, 0.0D));
+            double distanceToTarget = Math.min(12.0D, direction.length());
+            Vec3 normalized = direction.normalize();
+            WorldVfxPacket.broadcast(level, WorldVfxPacket.Kind.PROTOCOL_BEAM,
+                    getX(), getY() + getBbHeight() * 0.5D, getZ(),
+                    (float) normalized.x, (float) normalized.y, (float) normalized.z,
+                    (float) distanceToTarget, 1.0F, 0xA890FF, 1, 16);
+            if (target.hurt(level.damageSources().magic(), 5.5F)) {
+                applyCounterOnHit(level, target);
+            }
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1, true, true));
+            level.sendParticles(ParticleTypes.ENCHANT,
+                    target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                    12, 0.45D, 0.45D, 0.45D, 0.15D);
+            return;
+        }
+        if (animState() == AnimState.IDLE && distance >= 5.0D && distance <= 12.0D
+                && hasLineOfSight(target) && tickCount - lastSpecialTick >= SENTINEL_SPECIAL_INTERVAL) {
+            lastSpecialTick = tickCount;
+            triggerAnim(AnimState.WINDUP);
+            level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
+                    SoundSource.HOSTILE, 0.8F, 1.2F);
+            level.sendParticles(ParticleTypes.ENCHANT,
+                    getX(), getY() + getBbHeight() * 0.5D, getZ(),
+                    10, 0.4D, 0.5D, 0.4D, 0.1D);
+        }
+    }
+
+    private void tickHovering() {
+        // 稳定浮空高度带（洞穴内向下探测本地地面，避免顶死天花板）
+        setNoGravity(true);
+        int surfaceY = level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, getBlockX(), getBlockZ());
+        double floorY = surfaceY;
+        if (getY() < surfaceY - 4.0D) {
+            BlockPos.MutableBlockPos cursor = blockPosition().mutable();
+            for (int i = 0; i < 6; i++) {
+                if (!level().getBlockState(cursor).isAir()) {
+                    floorY = cursor.getY() + 1.0D;
+                    break;
+                }
+                cursor.move(0, -1, 0);
+            }
+        }
+        double desiredY = floorY + 1.65D;
+        double correction = Mth.clamp((desiredY - getY()) * 0.08D, -0.10D, 0.10D);
+        Vec3 velocity = getDeltaMovement();
+        setDeltaMovement(velocity.x * 0.98D, correction, velocity.z * 0.98D);
+        fallDistance = 0.0F;
+    }
+
+    private Vec3 horizontalDirectionTo(LivingEntity target) {
+        Vec3 direction = target.position().subtract(position());
+        Vec3 horizontal = new Vec3(direction.x, 0.0D, direction.z);
+        return horizontal.lengthSqr() < 1.0E-6D ? new Vec3(0.0D, 0.0D, 1.0D) : horizontal.normalize();
+    }
+
+    private Vec3 horizontalDirectionFrom(LivingEntity target) {
+        Vec3 direction = position().subtract(target.position());
+        Vec3 horizontal = new Vec3(direction.x, 0.0D, direction.z);
+        return horizontal.lengthSqr() < 1.0E-6D ? new Vec3(0.0D, 0.0D, 1.0D) : horizontal.normalize();
+    }
+
+    private void updateHostileLock() {
+        entityData.set(DATA_HOSTILE_LOCKED, getTarget() != null && getTarget().isAlive());
+    }
+
+    public WildAnomalySpec anomalySpec() {
+        return spec;
+    }
+
+    public AnimState animState() {
+        int ordinal = entityData.get(DATA_ANIM_STATE);
+        AnimState[] states = AnimState.values();
+        return ordinal < 0 || ordinal >= states.length ? AnimState.IDLE : states[ordinal];
+    }
+
+    public float animAge(float partialTick) {
+        return Math.max(0.0F, tickCount + partialTick - entityData.get(DATA_ANIM_TICK));
+    }
+
+    public boolean isHostileLocked() {
+        return entityData.get(DATA_HOSTILE_LOCKED);
+    }
+
+    public void triggerAnim(AnimState state) {
+        entityData.set(DATA_ANIM_STATE, (state == null ? AnimState.IDLE : state).ordinal());
+        entityData.set(DATA_ANIM_TICK, tickCount);
+    }
+
+    public CounterModule counterModule() {
+        int ordinal = entityData.get(DATA_COUNTER_MODULE);
+        CounterModule[] values = CounterModule.values();
+        return ordinal < 0 || ordinal >= values.length ? CounterModule.NONE : values[ordinal];
+    }
+
+    public boolean isCounterElite() {
+        return entityData.get(DATA_COUNTER_ELITE);
+    }
+
+    public static CounterModule defaultCounterFor(WildAnomalySpec spec) {
+        if (spec == null) return CounterModule.SHATTER_CLAMP;
+        return switch (spec.route()) {
+            case MECHANICAL -> CounterModule.SHATTER_CLAMP;
+            case FLESH -> CounterModule.CLOT_NEEDLE;
+            case MAGIC -> CounterModule.ARCANE_DAMPENER;
+            default -> CounterModule.SHATTER_CLAMP;
+        };
+    }
+
+    /** 根据玩家当前已植入器官的主导路线，决定维度应植入何种针对性反制模块。 */
+    public static CounterModule selectCounterFor(Iterable<InstalledModification> mods,
+                                                 WildAnomalySpec fallbackSpec,
+                                                 boolean forceElite) {
+        java.util.List<BodyRoute> routes = new java.util.ArrayList<>();
+        if (mods != null) {
+            for (InstalledModification mod : mods) {
+                if (mod == null || !mod.isActive()) continue;
+                var template = mod.getTemplate();
+                routes.add(template == null ? BodyRoute.GENERAL : template.getBodyProfile().route());
+            }
+        }
+        return selectCounterForRoutes(routes, fallbackSpec, forceElite);
+    }
+
+    public static CounterModule selectCounterForRoutes(Iterable<BodyRoute> activeRoutes,
+                                                       WildAnomalySpec fallbackSpec,
+                                                       boolean forceElite) {
+        int mech = 0, flesh = 0, magic = 0, total = 0;
+        if (activeRoutes != null) {
+            for (BodyRoute route : activeRoutes) {
+                if (route == null) continue;
+                total++;
+                if (route == BodyRoute.MECHANICAL) mech++;
+                else if (route == BodyRoute.FLESH) flesh++;
+                else if (route == BodyRoute.MAGIC) magic++;
+            }
+        }
+        if (!forceElite && total < 3) {
+            return CounterModule.NONE;
+        }
+        if (mech > flesh && mech > magic) return CounterModule.SHATTER_CLAMP;
+        if (flesh > mech && flesh > magic) return CounterModule.CLOT_NEEDLE;
+        if (magic > mech && magic > flesh) return CounterModule.ARCANE_DAMPENER;
+        return defaultCounterFor(fallbackSpec);
+    }
+
+    /** 由维度为个体强行植入反制改造器官：提升血量、刷新称号并触发粒子与玩家警报。 */
+    public void applyCounterGraft(CounterModule module, boolean elite, @Nullable ServerPlayer triggerPlayer) {
+        CounterModule chosen = (module == null || module == CounterModule.NONE)
+                ? defaultCounterFor(spec) : module;
+        entityData.set(DATA_COUNTER_MODULE, chosen.ordinal());
+        entityData.set(DATA_COUNTER_ELITE, elite);
+        if (elite && !eliteScaled) {
+            eliteScaled = true;
+            AttributeInstance maxHp = getAttribute(Attributes.MAX_HEALTH);
+            if (maxHp != null) {
+                maxHp.setBaseValue(spec.maxHealth() * 1.45D);
+                setHealth(getMaxHealth());
+            }
+        }
+        if (elite) {
+            setCustomName(Component.translatable("entity.arsenalgraft.counter_elite.title",
+                    getType().getDescription(), Component.translatable(chosen.translationKey())));
+            setCustomNameVisible(true);
+        }
+        if (level() instanceof ServerLevel serverLevel) {
+            serverLevel.playSound(null, blockPosition(), SoundEvents.BEACON_ACTIVATE,
+                    SoundSource.HOSTILE, 0.75F, 1.35F);
+            serverLevel.sendParticles(ParticleTypes.END_ROD,
+                    getX(), getY() + getBbHeight() * 0.6D, getZ(), 14, 0.45D, 0.45D, 0.45D, 0.06D);
+        }
+        if (triggerPlayer != null) {
+            triggerPlayer.displayClientMessage(
+                    Component.translatable("message.arsenalgraft.counter_graft.adapted." + chosen.id()), true);
+        }
+    }
+
+    @Override
+    public boolean doHurtTarget(Entity target) {
+        boolean hit = super.doHurtTarget(target);
+        if (hit && target instanceof LivingEntity living && level() instanceof ServerLevel serverLevel) {
+            applyCounterOnHit(serverLevel, living);
+        }
+        return hit;
+    }
+
+    private void applyCounterOnHit(ServerLevel level, LivingEntity target) {
+        switch (counterModule()) {
+            case SHATTER_CLAMP -> {
+                target.hurt(level.damageSources().magic(), 2.0F);
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                        target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                        8, 0.3D, 0.3D, 0.3D, 0.06D);
+            }
+            case CLOT_NEEDLE -> {
+                target.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0, true, true));
+                target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0, true, true));
+                if (target.getAbsorptionAmount() > 0.0F) {
+                    target.setAbsorptionAmount(Math.max(0.0F, target.getAbsorptionAmount() - 3.0F));
+                }
+                level.sendParticles(ParticleTypes.CRIMSON_SPORE,
+                        target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                        10, 0.35D, 0.3D, 0.35D, 0.03D);
+            }
+            case ARCANE_DAMPENER -> {
+                ManaAccess.consume(target, 18.0F);
+                level.playSound(null, target.blockPosition(), SoundEvents.AMETHYST_BLOCK_BREAK,
+                        SoundSource.HOSTILE, 0.65F, 0.85F);
+                level.sendParticles(ParticleTypes.WITCH,
+                        target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                        10, 0.35D, 0.35D, 0.35D, 0.04D);
+            }
+            case NONE -> {
+            }
+        }
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        CounterModule module = counterModule();
+        boolean isMagicDamage = source.is(DamageTypeTags.WITCH_RESISTANT_TO);
+        if (module == CounterModule.ARCANE_DAMPENER && isMagicDamage) {
+            amount *= 0.65F;
+            if (level() instanceof ServerLevel serverLevel) {
+                serverLevel.sendParticles(ParticleTypes.ENCHANT,
+                        getX(), getY() + getBbHeight() * 0.6D, getZ(), 8, 0.35D, 0.35D, 0.35D, 0.08D);
+            }
+        }
+        boolean damaged = super.hurt(source, amount);
+        if (damaged && module == CounterModule.SHATTER_CLAMP && !isMagicDamage && amount >= 6.0F
+                && tickCount - recoilCooldownTick >= 30
+                && source.getEntity() instanceof LivingEntity attacker && distanceTo(attacker) <= 4.5D
+                && level() instanceof ServerLevel serverLevel) {
+            recoilCooldownTick = tickCount;
+            attacker.hurt(serverLevel.damageSources().magic(), 2.5F);
+            serverLevel.playSound(null, blockPosition(), SoundEvents.COPPER_BULB_TURN_ON,
+                    SoundSource.HOSTILE, 0.7F, 1.3F);
+            serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                    attacker.getX(), attacker.getY() + attacker.getBbHeight() * 0.5D, attacker.getZ(),
+                    10, 0.35D, 0.25D, 0.35D, 0.08D);
+        }
+        return damaged;
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putString("CounterModule", counterModule().id());
+        tag.putBoolean("CounterElite", isCounterElite());
+        tag.putBoolean("AdaptedToPlayer", adaptedToPlayer);
+        tag.putBoolean("EliteScaled", eliteScaled);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        String moduleId = tag.getString("CounterModule");
+        CounterModule parsed = CounterModule.NONE;
+        for (CounterModule candidate : CounterModule.values()) {
+            if (candidate.id().equals(moduleId)) {
+                parsed = candidate;
+                break;
+            }
+        }
+        entityData.set(DATA_COUNTER_MODULE, parsed.ordinal());
+        entityData.set(DATA_COUNTER_ELITE, tag.getBoolean("CounterElite"));
+        adaptedToPlayer = tag.getBoolean("AdaptedToPlayer");
+        eliteScaled = tag.getBoolean("EliteScaled");
+    }
+
+    @Override
+    public boolean causeFallDamage(float fallDistance, float damageMultiplier, DamageSource source) {
+        return false;
+    }
+
+    @Override
+    protected ResourceKey<LootTable> getDefaultLootTable() {
+        return ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,
+                ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "entities/" + spec.entityId()));
+    }
+
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
+        super.dropCustomDeathLoot(level, source, recentlyHit);
+        if (!(source.getEntity() instanceof Player)) {
+            return;
+        }
+        // 维度反制精英必掉密封培养舱（把维度植入它的反制器官反手拆走！），普通个体 22% 掉落
+        boolean elite = isCounterElite();
+        if (!elite && level.random.nextFloat() >= 0.22F) {
+            return;
+        }
+        var pool = WildFieldSitePlacer.podPool(spec.siteType());
+        var valid = pool.stream().filter(id -> ModificationRegistry.getTemplate(id) != null).toList();
+        if (!valid.isEmpty()) {
+            ResourceLocation templateId = valid.get(level.random.nextInt(valid.size()));
+            spawnAtLocation(SealedGraftPodItem.create(templateId, elite && level.random.nextInt(4) == 0 ? 2 : 1));
+        }
+        if (elite && level.random.nextFloat() < 0.35F) {
+            spawnAtLocation(new ItemStack(ArsenalGraft.GRAFT_RESONANT.get()));
+        }
+    }
+
+    public static AttributeSupplier.Builder createAttributes(WildAnomalySpec spec) {
+        double knockbackResistance = switch (spec) {
+            case SCRAP_STRIDER -> 0.35D;
+            case OSSUARY_STALKER -> 0.20D;
+            case ASTROLABE_SENTINEL -> 0.50D;
+        };
+        return Monster.createMonsterAttributes()
+                .add(Attributes.MAX_HEALTH, spec.maxHealth())
+                .add(Attributes.MOVEMENT_SPEED, spec.movementSpeed())
+                .add(Attributes.ATTACK_DAMAGE, spec.attackDamage())
+                .add(Attributes.ARMOR, spec.armor())
+                .add(Attributes.FOLLOW_RANGE, 24.0D)
+                .add(Attributes.KNOCKBACK_RESISTANCE, knockbackResistance);
+    }
+
+    public static boolean checkAnomalySpawnRules(EntityType<WildAnomalyEntity> type, ServerLevelAccessor level,
+                                                  MobSpawnType spawnType, BlockPos pos, RandomSource random) {
+        WildAnomalySpec spec = specForType(type);
+        Holder<Biome> biome = level.getBiome(pos);
+        if (spec == null || !matchesBiomePath(spec, biomePath(biome), pos.getY())) return false;
+        boolean vanillaRules = Monster.checkMonsterSpawnRules(type, level, spawnType, pos, random);
+        if (spec == WildAnomalySpec.OSSUARY_STALKER && isPlains(biome)) {
+            long time = level.dayTime() % 24000L;
+            if (time >= 0L && time < 13000L) return false;
+        }
+        if (vanillaRules) return true;
+        if (spec != WildAnomalySpec.ASTROLABE_SENTINEL) return false;
+        int light = level.getRawBrightness(pos, 0);
+        long time = level.dayTime() % 24000L;
+        boolean night = time >= 13000L || time < 1000L;
+        String path = biomePath(biome);
+        boolean highBiome = containsAny(path, "mountain", "peak", "slope", "windswept");
+        return light <= 9 && (highBiome || night);
+    }
+
+    public static boolean matchesBiome(WildAnomalySpec spec, Holder<Biome> biome) {
+        return spec != null && matchesBiomePath(spec, biomePath(biome), 64);
+    }
+
+    public static boolean matchesBiomePath(WildAnomalySpec spec, String biomePath, int y) {
+        if (spec == null || biomePath == null) return false;
+        String path = biomePath.toLowerCase(Locale.ROOT);
+        return switch (spec) {
+            case SCRAP_STRIDER -> containsAny(path, "mountain", "peak", "hill", "badlands", "mesa", "stony",
+                    "savanna", "desert") || (y < 52 && containsAny(path, "dripstone", "cavern", "cave"));
+            case OSSUARY_STALKER -> containsAny(path, "forest", "taiga", "jungle", "swamp", "mangrove",
+                    "dark_forest", "pale_garden", "lush_caves", "plains");
+            case ASTROLABE_SENTINEL -> containsAny(path, "mountain", "peak", "slope", "meadow", "cherry",
+                    "grove", "birch", "snowy", "windswept", "mushroom", "end");
+        };
+    }
+
+    private static WildAnomalySpec specForType(EntityType<?> type) {
+        if (type == null) return null;
+        ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        if (key == null || !ArsenalGraft.MODID.equals(key.getNamespace())) return null;
+        for (WildAnomalySpec candidate : WildAnomalySpec.values()) {
+            if (candidate.entityId().equals(key.getPath())) return candidate;
+        }
+        return null;
+    }
+
+    private static String biomePath(Holder<Biome> biome) {
+        return biome == null ? "" : biome.unwrapKey().map(key -> key.location().getPath()).orElse("");
+    }
+
+    private static boolean isPlains(Holder<Biome> biome) {
+        return biomePath(biome).toLowerCase(Locale.ROOT).contains("plains");
+    }
+
+    private static boolean containsAny(String value, String... needles) {
+        for (String needle : needles) if (value.contains(needle)) return true;
+        return false;
+    }
+}

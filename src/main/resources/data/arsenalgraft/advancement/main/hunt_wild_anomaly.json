@@ -1,0 +1,30 @@
+{
+  "parent": "arsenalgraft:main/discover_wild_site",
+  "display": {
+    "icon": { "id": "arsenalgraft:scrap_strider_spawn_egg" },
+    "title": { "translate": "advancement.arsenalgraft.hunt_wild_anomaly.title" },
+    "description": { "translate": "advancement.arsenalgraft.hunt_wild_anomaly.desc" },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "rewards": { "experience": 150 },
+  "criteria": {
+    "killed_scrap_strider": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": { "entity": { "type": "arsenalgraft:scrap_strider" } }
+    },
+    "killed_ossuary_stalker": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": { "entity": { "type": "arsenalgraft:ossuary_stalker" } }
+    },
+    "killed_astrolabe_sentinel": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": { "entity": { "type": "arsenalgraft:astrolabe_sentinel" } }
+    }
+  },
+  "requirements": [
+    ["killed_scrap_strider", "killed_ossuary_stalker", "killed_astrolabe_sentinel"]
+  ]
+}

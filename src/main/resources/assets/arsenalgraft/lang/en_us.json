@@ -1961,5 +1961,22 @@
   "advancements.arsenalgraft.main.synergy_awakening.description": "Activate 3 or more Organ Synergies simultaneously.",
   "advancements.arsenalgraft.main.arrow_grip_master.title": "Bare-Handed Catch",
   "advancements.arsenalgraft.main.arrow_grip_master.description": "Catch and hurl back a live arrow with an empty Reinforced Arm.",
-  "gui.arsenalgraft.tooltip.reflex_grants": "Reflex Arc:"
+  "gui.arsenalgraft.tooltip.reflex_grants": "Reflex Arc:",
+  "entity.arsenalgraft.scrap_strider": "Grafted Arc-Strider",
+  "entity.arsenalgraft.ossuary_stalker": "Grafted Ossuary Stalker",
+  "entity.arsenalgraft.astrolabe_sentinel": "Grafted Astrolabe Eye",
+  "item.arsenalgraft.scrap_strider_spawn_egg": "Grafted Arc-Strider Spawn Egg",
+  "item.arsenalgraft.ossuary_stalker_spawn_egg": "Grafted Ossuary Stalker Spawn Egg",
+  "item.arsenalgraft.astrolabe_sentinel_spawn_egg": "Grafted Astrolabe Eye Spawn Egg",
+  "entity.arsenalgraft.counter_elite.title": "%s [%s]",
+  "counter_module.arsenalgraft.none": "Unmodified",
+  "counter_module.arsenalgraft.shatter_clamp": "Shatter Clamp",
+  "counter_module.arsenalgraft.clot_needle": "Clot Needle",
+  "counter_module.arsenalgraft.arcane_dampener": "Arcane Dampener",
+  "message.arsenalgraft.counter_graft.adapted.none": "The dimension found no dominant graft signature.",
+  "message.arsenalgraft.counter_graft.adapted.shatter_clamp": "The dimension sensed your mechanical grafts and bolted a [Shatter Clamp] onto a nearby hunter!",
+  "message.arsenalgraft.counter_graft.adapted.clot_needle": "The dimension sensed your flesh grafts and riveted [Clot Needles] onto a nearby hunter!",
+  "message.arsenalgraft.counter_graft.adapted.arcane_dampener": "The dimension sensed your arcane grafts and crowned a nearby hunter with an [Arcane Dampener]!",
+  "advancement.arsenalgraft.hunt_wild_anomaly.title": "Reject the Immune Response",
+  "advancement.arsenalgraft.hunt_wild_anomaly.desc": "Defeat any dimension-modified counter-graft hunter: Grafted Arc-Strider, Ossuary Stalker, or Astrolabe Eye."
 }

@@ -6,6 +6,8 @@ import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import com.arsenalgraft.entity.BodyHostEntity;
 import com.arsenalgraft.entity.BodyHostEntitySpec;
+import com.arsenalgraft.entity.WildAnomalyEntity;
+import com.arsenalgraft.entity.WildAnomalySpec;
 import com.arsenalgraft.item.SealedGraftPodItem;
 import com.arsenalgraft.network.BodySignalEventPacket;
 import com.arsenalgraft.network.WorldVfxPacket;
@@ -281,6 +283,20 @@ public final class WildFieldSitePlacer {
             if (template != null) host.installModification(template);
         }
         if (!level.addFreshEntity(host)) return;
+        WildAnomalySpec anomalySpec = switch (site.type()) {
+            case MECHANICAL_RELAY -> WildAnomalySpec.SCRAP_STRIDER;
+            case FLESH_CHRYSALIS -> WildAnomalySpec.OSSUARY_STALKER;
+            case AXIOM_OBELISK -> WildAnomalySpec.ASTROLABE_SENTINEL;
+        };
+        WildAnomalyEntity escort = ArsenalEntityTypes.anomalyType(anomalySpec).get().create(level);
+        if (escort != null) {
+            BlockPos escortSpawn = site.pos().offset(3, 1, 2);
+            escort.moveTo(escortSpawn.getX() + 0.5D, escortSpawn.getY(), escortSpawn.getZ() + 0.5D,
+                    225.0F, 0.0F);
+            escort.setPersistenceRequired();
+            escort.applyCounterGraft(WildAnomalyEntity.defaultCounterFor(anomalySpec), true, null);
+            level.addFreshEntity(escort);
+        }
         WildFieldSiteSavedData.get(level.getServer()).markGuardianSpawned(site.sectorKey());
         WorldVfxPacket.broadcast(level, WorldVfxPacket.Kind.PULSE_RING,
                 host.getX(), host.getY() + host.getBbHeight(), host.getZ(), 0.0F, 1.0F, 0.0F,

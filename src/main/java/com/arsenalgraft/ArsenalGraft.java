@@ -34,6 +34,7 @@ import com.arsenalgraft.data.ModificationDataLoader;
 import com.arsenalgraft.data.VoidAspectColorLoader;
 import com.arsenalgraft.entity.ArsenalEntityTypes;
 import com.arsenalgraft.entity.BodyHostEntitySpec;
+import com.arsenalgraft.entity.WildAnomalySpec;
 import com.arsenalgraft.integration.spell.SpellBridge;
 import com.arsenalgraft.menu.ModificationComponentMenu;
 import com.arsenalgraft.network.ArsenalNetwork;
@@ -145,6 +146,9 @@ public class ArsenalGraft {
                         output.accept(FLESH_GOLEM_ADAPTER.get());
                         for (BodyHostEntitySpec spec : BodyHostEntitySpec.values()) {
                             output.accept(ArsenalEntityTypes.spawnEgg(spec).get());
+                        }
+                        for (WildAnomalySpec spec : WildAnomalySpec.values()) {
+                            output.accept(ArsenalEntityTypes.anomalySpawnEgg(spec).get());
                         }
                     }).build());
 

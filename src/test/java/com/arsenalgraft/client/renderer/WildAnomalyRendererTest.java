@@ -1,0 +1,35 @@
+package com.arsenalgraft.client.renderer;
+
+import org.junit.jupiter.api.Test;
+
+import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class WildAnomalyRendererTest {
+
+    @Test
+    void allWildAnomalySculptTexturesExistAndAreSquare() throws Exception {
+        Path root = Path.of(System.getProperty("arsenalgraft.projectDir", "."))
+                .resolve("src/main/resources/assets/arsenalgraft");
+        for (var id : List.of(
+                WildAnomalySculptedRenderer.MECH_CAST,
+                WildAnomalySculptedRenderer.MECH_RIB,
+                WildAnomalySculptedRenderer.COPPER_CLAMP,
+                WildAnomalySculptedRenderer.OSSIFIED_BONE,
+                WildAnomalySculptedRenderer.MAGIC_OBSIDIAN,
+                WildAnomalySculptedRenderer.MAGIC_GOLD,
+                WildAnomalySculptedRenderer.TEX_FACET)) {
+            Path file = root.resolve(id.getPath());
+            assertTrue(Files.exists(file), "Missing wild anomaly texture: " + file);
+            byte[] header = Files.readAllBytes(file);
+            int w = ByteBuffer.wrap(header, 16, 4).getInt();
+            int h = ByteBuffer.wrap(header, 20, 4).getInt();
+            assertEquals(w, h, "Wild anomaly texture must be square (no animation strips): " + id);
+        }
+    }
+}

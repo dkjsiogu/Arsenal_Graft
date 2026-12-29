@@ -4,10 +4,13 @@ import com.arsenalgraft.ArsenalGraft;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.SpawnPlacementTypes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -25,6 +28,10 @@ public final class ArsenalEntityTypes {
             new EnumMap<>(BodyHostEntitySpec.class);
     private static final Map<BodyHostEntitySpec, DeferredHolder<Item, SpawnEggItem>> SPAWN_EGGS =
             new EnumMap<>(BodyHostEntitySpec.class);
+    private static final Map<WildAnomalySpec, DeferredHolder<EntityType<?>, EntityType<WildAnomalyEntity>>> ANOMALY_TYPES =
+            new EnumMap<>(WildAnomalySpec.class);
+    private static final Map<WildAnomalySpec, DeferredHolder<Item, SpawnEggItem>> ANOMALY_SPAWN_EGGS =
+            new EnumMap<>(WildAnomalySpec.class);
 
     public static final DeferredHolder<EntityType<?>, EntityType<BodyHostEntity>> MAGIC_GOLEM =
             registerType(BodyHostEntitySpec.MAGIC_GOLEM);
@@ -56,6 +63,20 @@ public final class ArsenalEntityTypes {
     public static final DeferredHolder<Item, SpawnEggItem> FLESH_GOLEM_SPAWN_EGG =
             registerSpawnEgg(BodyHostEntitySpec.FLESH_GOLEM, FLESH_GOLEM);
 
+    public static final DeferredHolder<EntityType<?>, EntityType<WildAnomalyEntity>> SCRAP_STRIDER =
+            registerAnomalyType(WildAnomalySpec.SCRAP_STRIDER);
+    public static final DeferredHolder<EntityType<?>, EntityType<WildAnomalyEntity>> OSSUARY_STALKER =
+            registerAnomalyType(WildAnomalySpec.OSSUARY_STALKER);
+    public static final DeferredHolder<EntityType<?>, EntityType<WildAnomalyEntity>> ASTROLABE_SENTINEL =
+            registerAnomalyType(WildAnomalySpec.ASTROLABE_SENTINEL);
+
+    public static final DeferredHolder<Item, SpawnEggItem> SCRAP_STRIDER_SPAWN_EGG =
+            registerAnomalySpawnEgg(WildAnomalySpec.SCRAP_STRIDER);
+    public static final DeferredHolder<Item, SpawnEggItem> OSSUARY_STALKER_SPAWN_EGG =
+            registerAnomalySpawnEgg(WildAnomalySpec.OSSUARY_STALKER);
+    public static final DeferredHolder<Item, SpawnEggItem> ASTROLABE_SENTINEL_SPAWN_EGG =
+            registerAnomalySpawnEgg(WildAnomalySpec.ASTROLABE_SENTINEL);
+
     private ArsenalEntityTypes() {
     }
 
@@ -63,6 +84,7 @@ public final class ArsenalEntityTypes {
         ENTITY_TYPES.register(modEventBus);
         ITEMS.register(modEventBus);
         modEventBus.addListener(ArsenalEntityTypes::registerAttributes);
+        modEventBus.addListener(ArsenalEntityTypes::registerSpawnPlacements);
     }
 
     public static DeferredHolder<EntityType<?>, EntityType<BodyHostEntity>> type(BodyHostEntitySpec spec) {
@@ -73,10 +95,31 @@ public final class ArsenalEntityTypes {
         return SPAWN_EGGS.get(spec);
     }
 
+    public static DeferredHolder<EntityType<?>, EntityType<WildAnomalyEntity>> anomalyType(WildAnomalySpec spec) {
+        return ANOMALY_TYPES.get(spec);
+    }
+
+    public static DeferredHolder<Item, SpawnEggItem> anomalySpawnEgg(WildAnomalySpec spec) {
+        return ANOMALY_SPAWN_EGGS.get(spec);
+    }
+
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(ARCANE_INCARNATION.get(), ArcaneIncarnationEntity.createAttributes().build());
         for (BodyHostEntitySpec spec : BodyHostEntitySpec.values()) {
             event.put(type(spec).get(), BodyHostEntity.createAttributes(spec).build());
+        }
+        for (WildAnomalySpec spec : WildAnomalySpec.values()) {
+            event.put(anomalyType(spec).get(), WildAnomalyEntity.createAttributes(spec).build());
+        }
+    }
+
+    public static void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {
+        for (WildAnomalySpec spec : WildAnomalySpec.values()) {
+            event.register(anomalyType(spec).get(),
+                    spec.hovering() ? SpawnPlacementTypes.NO_RESTRICTIONS : SpawnPlacementTypes.ON_GROUND,
+                    Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    WildAnomalyEntity::checkAnomalySpawnRules,
+                    RegisterSpawnPlacementsEvent.Operation.REPLACE);
         }
     }
 
@@ -101,6 +144,28 @@ public final class ArsenalEntityTypes {
                 () -> new SpawnEggItem(entityType.get(), spec.eggBaseColor(), spec.eggHighlightColor(),
                         new Item.Properties()));
         SPAWN_EGGS.put(spec, holder);
+        return holder;
+    }
+
+    private static DeferredHolder<EntityType<?>, EntityType<WildAnomalyEntity>> registerAnomalyType(
+            WildAnomalySpec spec) {
+        DeferredHolder<EntityType<?>, EntityType<WildAnomalyEntity>> holder = ENTITY_TYPES.register(spec.entityId(),
+                () -> EntityType.Builder
+                        .<WildAnomalyEntity>of((type, level) -> new WildAnomalyEntity(type, level, spec),
+                                MobCategory.MONSTER)
+                        .sized(spec.width(), spec.height())
+                        .clientTrackingRange(8)
+                        .updateInterval(2)
+                        .build(ArsenalGraft.MODID + ":" + spec.entityId()));
+        ANOMALY_TYPES.put(spec, holder);
+        return holder;
+    }
+
+    private static DeferredHolder<Item, SpawnEggItem> registerAnomalySpawnEgg(WildAnomalySpec spec) {
+        DeferredHolder<Item, SpawnEggItem> holder = ITEMS.register(spec.spawnEggId(),
+                () -> new SpawnEggItem(anomalyType(spec).get(), spec.eggBaseColor(), spec.eggHighlightColor(),
+                        new Item.Properties()));
+        ANOMALY_SPAWN_EGGS.put(spec, holder);
         return holder;
     }
 }
