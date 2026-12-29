@@ -96,6 +96,7 @@ def VALIDATION_SCENARIOS = [
         guidanceShot                 : [contract: true, window: true],
         openingJourneyShot           : [contract: true, window: true],
         openingGatherShot            : [contract: true, window: true],
+        arrowGripShot                : [contract: true, window: true],
         r7Shot                       : [contract: true, window: true],
         internalOrganShot            : [contract: true, window: true],
         drillSpineShot               : [contract: true, window: true],

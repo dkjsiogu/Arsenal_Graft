@@ -105,6 +105,7 @@ public class ClientEventHandler {
     }
 
     private static void clearLevelCaches() {
+        ArrowGripClient.clear();
         ClientBodyPressureState.clearAll();
         CombatFeedbackRenderer.clear();
         SurgicalTableProximityCache.clear();
@@ -117,6 +118,7 @@ public class ClientEventHandler {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
+            ArrowGripClient.clear();
             invalidateLocalCaches();
             com.arsenalgraft.client.rift.ClientConquestState.clear();
             ClientRealmState.clear();
@@ -160,6 +162,7 @@ public class ClientEventHandler {
         com.arsenalgraft.client.guidance.GuidedObjectives.tick(mc.player);
         RiftRitualSoundscape.tick(mc);
         CombatFeedbackRenderer.tick();
+        ArrowGripClient.tick(mc);
         ManaShieldLayer.tick();
         for (var art : com.arsenalgraft.magic.ArcaneArts.entries(mc.player)) art.art().tick(mc.player);
 

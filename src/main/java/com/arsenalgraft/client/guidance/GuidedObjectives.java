@@ -75,12 +75,19 @@ public final class GuidedObjectives {
         openingToastPending = false;
         if (current == -1) return;
         mc.getToasts().addToast(new ArsenalGuidanceToast(
-                Component.translatable(PREFIX + current + ".title"),
+                title(current),
                 Component.translatable(current <= GATHERING_HINT_UNTIL ? "toast.arsenalgraft.opening.body"
                         : current >= 7 ? "toast.arsenalgraft.opening.s2" : "toast.arsenalgraft.opening.next")));
     }
 
     public static int currentObjective() { return current; }
+
+    private static Component title(int objective) {
+        if (objective == 3 && journey().available(OpeningJourney.Offer.PROTOTYPE)) {
+            return Component.translatable(PREFIX + "3.title.prototype");
+        }
+        return Component.translatable(PREFIX + objective + ".title");
+    }
 
     public static boolean allComplete() {
         return currentObjective() == -1;
@@ -106,7 +113,7 @@ public final class GuidedObjectives {
         if (idx == -1) {
             return Component.translatable(PREFIX + "done.title").getString();
         }
-        return Component.translatable(PREFIX + idx + ".title").getString();
+        return title(idx).getString();
     }
 
     public static String currentBody() {
@@ -207,7 +214,7 @@ public final class GuidedObjectives {
             out.add(Component.translatable(PREFIX + "done.title"));
             return out;
         }
-        out.add(Component.translatable(PREFIX + idx + ".title"));
+        out.add(title(idx));
         out.add(objectiveBody(idx));
         if (idx <= GATHERING_HINT_UNTIL) {
             out.add(Component.translatable("gui.arsenalgraft.gathering_hints"));
@@ -242,7 +249,7 @@ public final class GuidedObjectives {
         for (int i = idx + 1; i < Math.min(MAX_OBJECTIVES, idx + 1 + SIDEBAR_LOOKAHEAD); i++) {
             upcoming.add(Component.translatable(PREFIX + i + ".title"));
         }
-        return new SidebarCard(idx + 1, MAX_OBJECTIVES, Component.translatable(PREFIX + idx + ".title"),
+        return new SidebarCard(idx + 1, MAX_OBJECTIVES, title(idx),
                 objectiveBody(idx), hints, upcoming);
     }
 

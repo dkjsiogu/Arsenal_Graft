@@ -26,8 +26,8 @@ import java.util.UUID;
 /** 64 位资源仓库与批量加工界面:左边挑资源,右边看详情、母本定标状态、定数量、执行。 */
 public final class ConquestStorageScreen extends ArsenalBaseScreen {
     private enum Page { STOCK, SOURCES, CRAFT }
-    private static final long[] AMOUNTS = {1, 64, 4096, 65536, 1048576};
-    private static final String[] AMOUNT_LABELS = {"1", "64", "4K", "64K", "1M"};
+    private static final long[] AMOUNTS = {1, 8, 64, 4096, 65536, 1048576};
+    private static final String[] AMOUNT_LABELS = {"1", "8", "64", "4K", "64K", "1M"};
     private static final int INSET = 12;
     private static final int TAB_Y = 26;
     private static final int BODY_Y = 48;
@@ -37,7 +37,7 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
     private static final int GAP = 8;
     private final Screen parent;
     private Page page = Page.STOCK;
-    private int left, top, panelW, panelH, listW, scroll, quantity = 1, variant;
+    private int left, top, panelW, panelH, listW, scroll, quantity = 2, variant;
     private int craftQuantity;
     private boolean craftable;
     private boolean refreshRows = true;
@@ -86,6 +86,7 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
         search = addRenderableWidget(new EditBox(font, left + INSET + 6, top + BODY_Y + 5, listW - 10, 12,
                 Component.translatable("gui.arsenalgraft.storage.search")));
         search.setBordered(false);
+        search.setMaxLength(128);
         search.setHint(Component.translatable("gui.arsenalgraft.storage.search_hint"));
         search.setValue(typed);
         search.setResponder(value -> {
@@ -402,7 +403,9 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
             primary.active = selected != null && craftable;
             action = Component.translatable(craftable ? "gui.arsenalgraft.storage.btn_craft"
                     : "gui.arsenalgraft.storage.shortfall", number(AMOUNTS[craftQuantity]));
-            second = Component.translatable("gui.arsenalgraft.storage.btn_next_recipe");
+            long stored = selected == null ? 0 : ClientConquestState.count(display(selected));
+            secondary.active = stored > 0;
+            second = Component.translatable("gui.arsenalgraft.storage.take_result", number(Math.min(stored, 64L)));
         } else if (special("fluid/")) {
             action = Component.translatable("gui.arsenalgraft.storage.btn_fill_container");
             second = Component.translatable("gui.arsenalgraft.storage.btn_place_fluid");
@@ -444,7 +447,11 @@ public final class ConquestStorageScreen extends ArsenalBaseScreen {
 
     private void secondary() {
         if (selected == null) return;
-        if (page == Page.CRAFT) { int index = rows.indexOf(selected); if (!rows.isEmpty()) selected = rows.get((index + 1) % rows.size()); }
+        if (page == Page.CRAFT) {
+            var output = display(selected);
+            long amount = Math.min(64L, ClientConquestState.count(output));
+            if (amount > 0) send(Action.WITHDRAW, output, 0, amount);
+        }
         else if (special("enchanted/") || special("potion/")) variant++;
         else if (special("fluid/")) send(Action.PLACE, selected, 0, 1);
         else if (special("block/") || special("living/")) PacketDistributor.sendToServer(ConquestActionPacket.of(Action.SYNC));

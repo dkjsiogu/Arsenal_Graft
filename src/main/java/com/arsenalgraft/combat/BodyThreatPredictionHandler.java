@@ -136,7 +136,7 @@ public final class BodyThreatPredictionHandler {
     }
 
     private static boolean isPotentialThreat(@Nonnull ServerPlayer player, @Nonnull Projectile projectile) {
-        if (!projectile.isAlive() || projectile.isRemoved()) {
+        if (!projectile.isAlive() || projectile.isRemoved() || ArrowGrip.reserved(player, projectile)) {
             return false;
         }
         Entity owner = projectile.getOwner();

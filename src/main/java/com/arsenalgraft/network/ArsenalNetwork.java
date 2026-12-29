@@ -41,6 +41,8 @@ public class ArsenalNetwork {
         registrar.playToClient(GeneticStatePacket.TYPE, GeneticStatePacket.STREAM_CODEC, GeneticStatePacket::handle);
         registrar.playToClient(ArcaneStatePacket.TYPE, ArcaneStatePacket.STREAM_CODEC, ArcaneStatePacket::handle);
         registrar.playToServer(ArcaneCommandPacket.TYPE, ArcaneCommandPacket.STREAM_CODEC, ArcaneCommandPacket::handle);
+        registrar.playToServer(ArrowGripPacket.TYPE, ArrowGripPacket.STREAM_CODEC, ArrowGripPacket::handle);
+        registrar.playToClient(HeldArrowPacket.TYPE, HeldArrowPacket.STREAM_CODEC, HeldArrowPacket::handle);
         registrar.playToServer(ConquestActionPacket.TYPE, ConquestActionPacket.STREAM_CODEC, ConquestActionPacket::handle);
         registrar.playToServer(OpenEquipmentGraftPacket.TYPE, OpenEquipmentGraftPacket.STREAM_CODEC, OpenEquipmentGraftPacket::handle);
 

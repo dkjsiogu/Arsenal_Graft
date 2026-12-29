@@ -43,6 +43,17 @@ class PacketCodecRoundTripTest {
 
     // ---------- codec round-trip ----------
 
+    @Test void emptyArmSendsOnlyIntentAndTrackedEntityIds() {
+        for (var action : ArrowGripPacket.Action.values()) {
+            var packet = new ArrowGripPacket(action);
+            assertEquals(packet, roundTrip(packet, ArrowGripPacket.STREAM_CODEC));
+        }
+        for (boolean held : List.of(false, true)) {
+            var packet = new HeldArrowPacket(15, 123456, held);
+            assertEquals(packet, roundTrip(packet, HeldArrowPacket.STREAM_CODEC));
+        }
+    }
+
     @Test
     void selectBodyHostRoundTrip() {
         SelectBodyHostPacket original = new SelectBodyHostPacket(BodyHostType.MECHANICAL_AUTOMATON);

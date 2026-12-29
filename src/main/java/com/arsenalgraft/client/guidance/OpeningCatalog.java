@@ -29,6 +29,16 @@ public final class OpeningCatalog {
     private OpeningCatalog() {}
 
     public static Component tryIt(TemplateSummary template) {
+        if (template.id().getNamespace().equals("arsenalgraft")) {
+            String action = switch (template.id().getPath()) {
+                case "reinforced_arm" -> "catch";
+                case "mountain_compress" -> "mountain";
+                case "inertial_control" -> "flight";
+                case "copper_whisker_array" -> "preview";
+                default -> "";
+            };
+            if (!action.isEmpty()) return Component.translatable("opening.arsenalgraft.try_" + action);
+        }
         var types = template.componentTypes();
         String key = types.contains("arcane_art") ? "cast"
                 : types.contains("heterograft") || types.contains("inventory") ? "configure"

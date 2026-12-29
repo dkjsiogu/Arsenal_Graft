@@ -29,6 +29,9 @@ public final class ClientPayloadHandlers {
     public static void handleGeneticState(com.arsenalgraft.network.GeneticStatePacket packet) {
         GeneticClient.accept(packet);
     }
+    public static void handleHeldArrow(com.arsenalgraft.network.HeldArrowPacket packet) {
+        ArrowGripClient.accept(packet);
+    }
     public static void handleRangedWeapon(com.arsenalgraft.network.RangedWeaponStatePacket packet) {
         RangedWeaponClient.accept(packet);
     }

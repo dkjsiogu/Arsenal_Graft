@@ -7,6 +7,7 @@
   "mixins": [
     "LivingEntityAccessor",
     "ServerPlayerAccessor",
+    "ProjectileAccessor",
     "FoodHealingMixin",
     "PlayerHealthPersistenceMixin",
     "PlayerTimeFieldMixin",

@@ -55,6 +55,10 @@ public final class ClientPacketBridge {
         invoke("handleGeneticState", GeneticStatePacket.class, packet);
     }
 
+    public static void handleHeldArrow(HeldArrowPacket packet) {
+        invoke("handleHeldArrow", HeldArrowPacket.class, packet);
+    }
+
     public static void handleArcaneState(ArcaneStatePacket packet) {
         invoke("handleArcaneState", ArcaneStatePacket.class, packet);
     }
