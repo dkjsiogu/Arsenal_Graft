@@ -186,18 +186,49 @@ public final class ConquestEvents {
                     serverLevel.addFreshEntity(pod);
                 }
             }
+        } else if (event.getEntity().getPersistentData().getBoolean(ConquestBattle.APEX_TAG)
+                && event.getEntity().level() instanceof ServerLevel serverLevel
+                && serverLevel.getGameRules().getBoolean(GameRules.RULE_DOMOBLOOT)) {
+            Entity apex = event.getEntity();
+            java.util.UUID killerId = resolvePlayerKillerId(event.getSource(), apex);
+            if ((event.isRecentlyHit() || killerId != null) && killerId != null) {
+                ConquestBattle battle = ConquestRuntime.battleForUnit(apex.getUUID());
+                if (battle == null && apex.getPersistentData().hasUUID("ConquestBattle")) {
+                    battle = ConquestRuntime.battleById(apex.getPersistentData().getUUID("ConquestBattle"));
+                }
+                ResourceLocation dim = battle != null ? battle.core().dimension() : serverLevel.dimension().location();
+                int stage = battle != null ? battle.stage() : Math.max(1, ConquestSavedData.get(serverLevel.getServer()).dimension(dim).stage());
+                ConquestSavedData data = ConquestSavedData.get(serverLevel.getServer());
+                if (data.claimSovereignReward(killerId, dim, stage)) {
+                    ItemEntity chip = new ItemEntity(serverLevel, apex.getX(), apex.getY() + 0.6D, apex.getZ(),
+                            new net.minecraft.world.item.ItemStack(ArsenalGraft.GRAFT_RESONANT.get()));
+                    chip.setDefaultPickUpDelay();
+                    serverLevel.addFreshEntity(chip);
+                    ResourceLocation echoShardId = ResourceLocation.withDefaultNamespace("echo_shard");
+                    if (dim.equals(net.minecraft.world.level.Level.OVERWORLD.location())
+                            && stage >= 4 && !data.dimension(dim).isSeeded(echoShardId)) {
+                        ItemEntity shard = new ItemEntity(serverLevel, apex.getX(), apex.getY() + 0.6D, apex.getZ(),
+                                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ECHO_SHARD));
+                        shard.setDefaultPickUpDelay();
+                        serverLevel.addFreshEntity(shard);
+                        data.seedSample(dim, echoShardId);
+                    }
+                }
+            }
         }
         event.setCanceled(true);
     }
 
-    private static java.util.UUID resolvePlayerKillerId(DamageSource source, WildAnomalyEntity victim) {
+    private static java.util.UUID resolvePlayerKillerId(DamageSource source, Entity victim) {
         if (source != null) {
             Entity attacker = source.getEntity();
             if (attacker instanceof Player player) return player.getUUID();
             java.util.UUID resolved = ConquestPvP.attacker(attacker);
             if (resolved != null) return resolved;
         }
-        if (victim.getKillCredit() instanceof Player credit) return credit.getUUID();
+        if (victim instanceof net.minecraft.world.entity.LivingEntity living && living.getKillCredit() instanceof Player credit) {
+            return credit.getUUID();
+        }
         return null;
     }
 

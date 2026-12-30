@@ -134,6 +134,9 @@ public class ComponentFactory {
 
     private static AttributeComponent parseAttributeComponent(JsonObject json) {
         AttributeComponent component = new AttributeComponent();
+        if (json.has("scaleWithLevel") && json.get("scaleWithLevel").getAsBoolean()) {
+            component.setScaleWithLevel(true);
+        }
         if (json.has("attribute")) {
             ResourceLocation attrId = ResourceLocation.parse(json.get("attribute").getAsString());
             double amount = json.has("value") ? json.get("value").getAsDouble() : json.get("amount").getAsDouble();

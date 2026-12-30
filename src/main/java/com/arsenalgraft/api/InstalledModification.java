@@ -109,7 +109,11 @@ public class InstalledModification {
                 continue;
             }
             try {
-                component.onInstall(player);
+                if (component instanceof com.arsenalgraft.component.impl.AttributeComponent attr && attr.scalesWithLevel()) {
+                    attr.applyScaled(player, attributeLevelScale());
+                } else {
+                    component.onInstall(player);
+                }
                 installed.add(entry);
             } catch (Exception e) {
                 rollbackInstall(player, entry, installed);
@@ -263,6 +267,29 @@ public class InstalledModification {
         return level;
     }
 
+    /** 按模板 levelable.growth 计算当前等级属性倍率（封顶 1.32^(L-1)，未配置则 1.0）。 */
+    public double attributeLevelScale() {
+        if (level <= 1) return 1.0D;
+        ModificationTemplate tmpl = getTemplate();
+        if (tmpl == null || !tmpl.getLevelable().canUpgrade()) return 1.0D;
+        double raw = tmpl.getLevelable().growth();
+        double growth = raw > 1.0D ? Math.min(1.32D, raw) : 1.0D;
+        return Math.pow(growth, level - 1);
+    }
+
+    /** 等级变化后刷新带 scaleWithLevel 标记的属性组件，确保升阶即时生效。 */
+    public void refreshLevelAttributes(@Nullable Player player) {
+        if (player == null || !active) return;
+        double scale = attributeLevelScale();
+        for (IModificationComponent component : components.values()) {
+            if (component.isActive()
+                    && component instanceof com.arsenalgraft.component.impl.AttributeComponent attr
+                    && attr.scalesWithLevel()) {
+                attr.applyScaled(player, scale);
+            }
+        }
+    }
+
     /**
      * 设置器官等级(钳制 ≥1)。升级动作由 {@link com.arsenalgraft.capability.PlayerModificationData
      * #upgradeModification} 驱动,校验(满级/材料/芯片)与扣费都在彼处完成。
@@ -387,6 +414,9 @@ public class InstalledModification {
         } else if (component instanceof VoidAspectComponent aspect
                 && prototype instanceof VoidAspectComponent templateAspect) {
             aspect.applyTemplateConfig(templateAspect);
+        } else if (component instanceof com.arsenalgraft.component.impl.AttributeComponent attr
+                && prototype instanceof com.arsenalgraft.component.impl.AttributeComponent templateAttr) {
+            attr.applyTemplateScaling(templateAttr);
         }
     }
 

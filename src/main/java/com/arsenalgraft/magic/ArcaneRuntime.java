@@ -197,6 +197,9 @@ public final class ArcaneRuntime {
             network.addDecayingState(BodySignal.ARCANE_PRESSURE, 4.0D, "tactical_mountain_smash", null);
         }
         signal(player, null);
+        player.swing(InteractionHand.MAIN_HAND, true);
+        com.arsenalgraft.network.BodySignalEventPacket.broadcast(player,
+                com.arsenalgraft.network.BodySignalEventPacket.EventKind.SKILL_CAST_MECH, 1.0F);
 
         // 第 1 阶段：在 25 格高空撕裂空间显化 3D 巨峰蓄力并下坠（14 tick：4t 蓄力停顿 + 10t 三次方重力坠落）
         int rockVariant = level.dimension().location().getPath().contains("nether") ? 1
@@ -331,6 +334,11 @@ public final class ArcaneRuntime {
         PacketDistributor.sendToPlayer(owner, ArcaneStatePacket.from(owner));
         if (caster instanceof ArcaneIncarnationEntity projection) projection.beginCast(spellKind.windup());
         signal(owner, aim.target());
+        if (caster == owner) {
+            owner.swing(InteractionHand.MAIN_HAND, true);
+            com.arsenalgraft.network.BodySignalEventPacket.broadcast(owner,
+                    com.arsenalgraft.network.BodySignalEventPacket.EventKind.SKILL_CAST_ARCANE, 1.0F);
+        }
         owner.serverLevel().playSound(null, caster.blockPosition(), SoundEvents.EVOKER_PREPARE_ATTACK,
                 SoundSource.PLAYERS, 0.8f, spellKind == ArcaneSpellEntity.Spell.GRAVITY ? 0.65f : 1.15f);
         return true;
@@ -354,6 +362,9 @@ public final class ArcaneRuntime {
         entry.art().spend(entry.art().recovery());
         PacketDistributor.sendToPlayer(owner, ArcaneStatePacket.from(owner));
         signal(owner, null);
+        owner.swing(InteractionHand.MAIN_HAND, true);
+        com.arsenalgraft.network.BodySignalEventPacket.broadcast(owner,
+                com.arsenalgraft.network.BodySignalEventPacket.EventKind.SKILL_CAST_ARCANE, 1.0F);
         owner.serverLevel().sendParticles(ParticleTypes.END_ROD, projection.getX(), projection.getY() + 1,
                 projection.getZ(), 30, 0.4, 0.8, 0.4, 0.02);
         owner.serverLevel().playSound(null, projection.blockPosition(), SoundEvents.ILLUSIONER_PREPARE_MIRROR,

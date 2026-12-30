@@ -26,6 +26,14 @@ class ConquestCounterHunterTest {
                 ConquestBattle.specForCounter(DimensionalEcology.Kind.NETHER, WildAnomalyEntity.CounterModule.CLOT_NEEDLE));
         assertEquals(WildAnomalySpec.PHASE_RAY,
                 ConquestBattle.specForCounter(DimensionalEcology.Kind.END, WildAnomalyEntity.CounterModule.SHATTER_CLAMP));
+        assertEquals(WildAnomalySpec.PHASE_RAY,
+                ConquestBattle.specForCounter(WildAnomalyEntity.CounterModule.WING_SHEAR));
+        assertEquals(WildAnomalySpec.PHASE_RAY,
+                ConquestBattle.defaultSpecForEcology(DimensionalEcology.Kind.END));
+        assertEquals(WildAnomalySpec.PYROCLAST_CRAB,
+                ConquestBattle.defaultSpecForEcology(DimensionalEcology.Kind.NETHER));
+        assertEquals(WildAnomalySpec.SCRAP_STRIDER,
+                ConquestBattle.defaultSpecForEcology(DimensionalEcology.Kind.OVERWORLD));
     }
 
     @Test
@@ -66,6 +74,9 @@ class ConquestCounterHunterTest {
         assertFalse(data.claimConquestCounterPod(player, overworld, 1));
         assertTrue(data.canClaimConquestCounterPod(player, overworld, 2));
         assertTrue(data.canClaimConquestCounterPod(other, overworld, 1));
+        assertTrue(data.canClaimSovereignReward(player, overworld, 4));
+        assertTrue(data.claimSovereignReward(player, overworld, 4));
+        assertFalse(data.claimSovereignReward(player, overworld, 4));
 
         net.minecraft.nbt.CompoundTag tag = data.save(new net.minecraft.nbt.CompoundTag(), provider);
         ConquestSavedData restored = ConquestSavedData.load(tag, provider);
@@ -74,5 +85,7 @@ class ConquestCounterHunterTest {
         assertFalse(restored.claimConquestCounterPod(player, overworld, 1));
         assertTrue(restored.canClaimConquestCounterPod(player, overworld, 2));
         assertTrue(restored.canClaimConquestCounterPod(other, overworld, 1));
+        assertFalse(restored.canClaimSovereignReward(player, overworld, 4));
+        assertTrue(restored.canClaimSovereignReward(other, overworld, 4));
     }
 }

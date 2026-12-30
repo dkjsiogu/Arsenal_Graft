@@ -28,12 +28,63 @@
       "arcane_pressure"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "scaleWithLevel": true,
+      "modifiers": {
+        "arsenalgraft:max_arcane_energy": {
+          "amount": 25.0,
+          "operation": "ADDITION"
+        },
+        "arsenalgraft:arcane_energy_regen": {
+          "amount": 0.25,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
   "tags": [
     "arcane",
     "counter_graft",
     "defensive"
   ],
+  "levelable": {
+    "maxLevel": 3,
+    "growth": 1.32,
+    "upgrades": [
+      {
+        "level": 2,
+        "requirements": [
+          {
+            "item": "minecraft:gold_ingot",
+            "count": 8
+          },
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 8
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "requirements": [
+          {
+            "item": "minecraft:gold_ingot",
+            "count": 16
+          },
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 16
+          },
+          {
+            "item": "minecraft:echo_shard",
+            "count": 1
+          }
+        ]
+      }
+    ]
+  },
   "rules": [
     {
       "_comment": "抑魔折返:承受魔法、奥术或投射物伤害时常驻减免 28%。",
@@ -92,7 +143,10 @@
       },
       "then": [
         {
-          "restore_mana": 10
+          "restore_mana": {
+            "amount": 10,
+            "syncArcane": true
+          }
         },
         {
           "add_signal": {

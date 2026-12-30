@@ -61,6 +61,7 @@ public final class ConquestSavedData extends SavedData {
     private boolean fieldOutpostTableRepaired;
     private final Set<UUID> fieldOutpostDiscoveries = new LinkedHashSet<>();
     private final Set<String> conquestCounterPodClaims = new LinkedHashSet<>();
+    private final Set<String> sovereignRewardClaims = new LinkedHashSet<>();
 
     public boolean hasFieldOutpost() { return fieldOutpostPlaced && fieldOutpostPos != null; }
     public BlockPos fieldOutpostPos() { return fieldOutpostPos; }
@@ -76,6 +77,16 @@ public final class ConquestSavedData extends SavedData {
     public boolean claimConquestCounterPod(UUID playerId, ResourceLocation dimension, int stage) {
         if (playerId == null || dimension == null) return false;
         if (!conquestCounterPodClaims.add(counterPodKey(playerId, dimension, stage))) return false;
+        setDirty();
+        return true;
+    }
+    public boolean canClaimSovereignReward(UUID playerId, ResourceLocation dimension, int stage) {
+        if (playerId == null || dimension == null) return false;
+        return !sovereignRewardClaims.contains(counterPodKey(playerId, dimension, stage));
+    }
+    public boolean claimSovereignReward(UUID playerId, ResourceLocation dimension, int stage) {
+        if (playerId == null || dimension == null) return false;
+        if (!sovereignRewardClaims.add(counterPodKey(playerId, dimension, stage))) return false;
         setDirty();
         return true;
     }
@@ -709,6 +720,9 @@ public final class ConquestSavedData extends SavedData {
         ListTag counterClaims = new ListTag();
         conquestCounterPodClaims.forEach(key -> counterClaims.add(net.minecraft.nbt.StringTag.valueOf(key)));
         tag.put("ConquestCounterPodClaims", counterClaims);
+        ListTag sovereignClaims = new ListTag();
+        sovereignRewardClaims.forEach(key -> sovereignClaims.add(net.minecraft.nbt.StringTag.valueOf(key)));
+        tag.put("SovereignRewardClaims", sovereignClaims);
         return tag;
     }
 
@@ -783,6 +797,8 @@ public final class ConquestSavedData extends SavedData {
                 .forEach(value -> data.fieldOutpostDiscoveries.add(UUID.fromString(value.getAsString())));
         tag.getList("ConquestCounterPodClaims", Tag.TAG_STRING)
                 .forEach(value -> data.conquestCounterPodClaims.add(value.getAsString()));
+        tag.getList("SovereignRewardClaims", Tag.TAG_STRING)
+                .forEach(value -> data.sovereignRewardClaims.add(value.getAsString()));
         return data;
     }
 }

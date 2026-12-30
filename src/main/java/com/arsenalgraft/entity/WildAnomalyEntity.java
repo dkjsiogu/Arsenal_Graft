@@ -79,12 +79,13 @@ public class WildAnomalyEntity extends Monster {
         COUNTER_GRAFT
     }
 
-    /** 维度强行植入的三大针对性反制改造部件：专克机械、血肉、魔法三系玩家流派。 */
+    /** 维度强行植入的四大针对性反制改造部件：专克机械、血肉、魔法与高机动飞行流派。 */
     public enum CounterModule {
         NONE("none"),
         SHATTER_CLAMP("shatter_clamp"),
         CLOT_NEEDLE("clot_needle"),
-        ARCANE_DAMPENER("arcane_dampener");
+        ARCANE_DAMPENER("arcane_dampener"),
+        WING_SHEAR("wing_shear");
 
         private final String id;
 
@@ -111,6 +112,8 @@ public class WildAnomalyEntity extends Monster {
             SynchedEntityData.defineId(WildAnomalyEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_COUNTER_ELITE =
             SynchedEntityData.defineId(WildAnomalyEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_SHEAR_EXPOSED =
+            SynchedEntityData.defineId(WildAnomalyEntity.class, EntityDataSerializers.BOOLEAN);
 
     private static final TagKey<DamageType> NEOFORGE_IS_MAGIC = TagKey.create(
             Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath("neoforge", "is_magic"));
@@ -125,6 +128,7 @@ public class WildAnomalyEntity extends Monster {
     private boolean adaptedToPlayer = false;
     private boolean eliteScaled = false;
     private int recoilCooldownTick = -100;
+    private int shearExposedUntil = -100;
     private int clientAnimStartTick = 0;
 
     public WildAnomalyEntity(EntityType<? extends WildAnomalyEntity> type, Level level, WildAnomalySpec spec) {
@@ -144,6 +148,7 @@ public class WildAnomalyEntity extends Monster {
         builder.define(DATA_HOSTILE_LOCKED, false);
         builder.define(DATA_COUNTER_MODULE, CounterModule.NONE.ordinal());
         builder.define(DATA_COUNTER_ELITE, false);
+        builder.define(DATA_SHEAR_EXPOSED, false);
     }
 
     @Override
@@ -169,6 +174,10 @@ public class WildAnomalyEntity extends Monster {
         }
         if (!level().isClientSide) {
             updateHostileLock();
+            boolean exposed = tickCount <= shearExposedUntil;
+            if (entityData.get(DATA_SHEAR_EXPOSED) != exposed) {
+                entityData.set(DATA_SHEAR_EXPOSED, exposed);
+            }
             if (animState() != AnimState.IDLE && tickCount - entityData.get(DATA_ANIM_TICK) > 20) {
                 triggerAnim(AnimState.IDLE);
             }
@@ -184,13 +193,22 @@ public class WildAnomalyEntity extends Monster {
         if (target == null || !target.isAlive()) {
             return;
         }
-        if (!adaptedToPlayer && target instanceof ServerPlayer player) {
+        if (target instanceof ServerPlayer player) {
             var mods = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications();
-            CounterModule counter = selectCounterFor(mods, spec, isCounterElite());
-            if (counter != CounterModule.NONE) {
-                adaptedToPlayer = true;
-                if (isCounterElite() || random.nextFloat() < 0.50F) {
-                    applyCounterGraft(counter, true, player);
+            if (!adaptedToPlayer) {
+                CounterModule counter = selectCounterForPlayer(player, mods, spec, isCounterElite());
+                if (counter != CounterModule.NONE) {
+                    adaptedToPlayer = true;
+                    if (isCounterElite() || random.nextFloat() < 0.50F) {
+                        applyCounterGraft(counter, true, player);
+                    }
+                }
+            } else if (!isCounterElite() && counterModule() == CounterModule.NONE
+                    && getHealth() <= getMaxHealth() * 0.65F) {
+                // 战场半血紧急维度适应：原本开局抽签未觉醒反制的野生个体在跌破 65% 血量后当场爆环反制！
+                CounterModule emergency = selectCounterForPlayer(player, mods, spec, false);
+                if (emergency != CounterModule.NONE) {
+                    applyCounterGraft(emergency, false, player);
                 }
             }
         }
@@ -276,21 +294,30 @@ public class WildAnomalyEntity extends Monster {
         }
         if (animState() == AnimState.WINDUP && animAge(0.0F) >= 14.0F) {
             triggerAnim(AnimState.CAST_BEAM);
-            Vec3 direction = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D)
-                    .subtract(position().add(0.0D, getBbHeight() * 0.5D, 0.0D));
-            double distanceToTarget = Math.min(12.0D, direction.length());
-            Vec3 normalized = direction.normalize();
+            Vec3 origin = position().add(0.0D, getBbHeight() * 0.5D, 0.0D);
+            Vec3 aimPos = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+            Vec3 direction = aimPos.subtract(origin);
+            double fullLen = Math.min(14.5D, direction.length());
+            Vec3 normalized = direction.lengthSqr() < 1.0E-6D ? new Vec3(0.0D, 0.0D, 1.0D) : direction.normalize();
+            var blockHit = level.clip(new net.minecraft.world.level.ClipContext(
+                    origin, origin.add(normalized.scale(fullLen)),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, this));
+            double beamLen = blockHit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                    ? origin.distanceTo(blockHit.getLocation()) : fullLen;
             WorldVfxPacket.broadcast(level, WorldVfxPacket.Kind.PROTOCOL_BEAM,
-                    getX(), getY() + getBbHeight() * 0.5D, getZ(),
+                    origin.x, origin.y, origin.z,
                     (float) normalized.x, (float) normalized.y, (float) normalized.z,
-                    (float) distanceToTarget, 1.0F, 0xA890FF, 1, 16);
-            if (target.hurt(level.damageSources().indirectMagic(this, this), 5.5F)) {
-                applyCounterOnHit(level, target);
+                    (float) beamLen, 1.0F, 0xA890FF, 1, 16);
+            if (isBeamHitValid(target.isAlive(), distanceTo(target), hasLineOfSight(target))) {
+                if (target.hurt(level.damageSources().indirectMagic(this, this), 5.5F)) {
+                    applyCounterOnHit(level, target);
+                }
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1, true, true));
+                level.sendParticles(ParticleTypes.ENCHANT,
+                        target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                        12, 0.45D, 0.45D, 0.45D, 0.15D);
             }
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1, true, true));
-            level.sendParticles(ParticleTypes.ENCHANT,
-                    target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
-                    12, 0.45D, 0.45D, 0.45D, 0.15D);
             return;
         }
         if (animState() == AnimState.IDLE && distance >= 5.0D && distance <= 12.0D
@@ -368,25 +395,42 @@ public class WildAnomalyEntity extends Monster {
             } else if (canPhaseBlinkTo(level, altShift)) {
                 teleportTo(getX() + altShift.x, getY(), getZ() + altShift.z);
             }
-            Vec3 direction = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D)
-                    .subtract(position().add(0.0D, getBbHeight() * 0.5D, 0.0D));
-            double beamLen = Math.min(14.0D, direction.length());
+            Vec3 origin = position().add(0.0D, getBbHeight() * 0.5D, 0.0D);
+            Vec3 aimPos = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+            Vec3 direction = aimPos.subtract(origin);
+            double fullLen = Math.min(14.5D, direction.length());
             Vec3 normalized = direction.lengthSqr() < 1.0E-6D ? new Vec3(0.0D, 0.0D, 1.0D) : direction.normalize();
+            var blockHit = level.clip(new net.minecraft.world.level.ClipContext(
+                    origin, origin.add(normalized.scale(fullLen)),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, this));
+            double beamLen = blockHit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                    ? origin.distanceTo(blockHit.getLocation()) : fullLen;
             WorldVfxPacket.broadcast(level, WorldVfxPacket.Kind.PROTOCOL_BEAM,
-                    getX(), getY() + getBbHeight() * 0.5D, getZ(),
+                    origin.x, origin.y, origin.z,
                     (float) normalized.x, (float) normalized.y, (float) normalized.z,
                     (float) beamLen, 1.0F, 0xC87AFF, 1, 16);
-            if (target.hurt(level.damageSources().indirectMagic(this, this), (float) spec.attackDamage())) {
-                applyCounterOnHit(level, target);
+            if (isBeamHitValid(target.isAlive(), distanceTo(target), hasLineOfSight(target))) {
+                if (target.hurt(level.damageSources().indirectMagic(this, this), (float) spec.attackDamage())) {
+                    applyCounterOnHit(level, target);
+                }
+                // horizontalDirectionFrom(target) = (this - target).normalize()，即朝向鳐鱼的内向虚空牵引。
+                Vec3 pull = horizontalDirectionFrom(target).scale(0.28D);
+                target.push(pull.x, 0.04D, pull.z);
+                target.hurtMarked = true;
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 35, 0, true, true));
+                level.sendParticles(ParticleTypes.PORTAL,
+                        target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                        14, 0.45D, 0.45D, 0.45D, 0.16D);
+            } else if (counterModule() == CounterModule.WING_SHEAR) {
+                // 玩家躲进掩体或拉出射程使光束落空 → 触发 40 tick 棱鳍过载暴露窗口（易伤 +25%！）
+                shearExposedUntil = tickCount + 40;
+                entityData.set(DATA_SHEAR_EXPOSED, true);
+                level.playSound(null, blockPosition(), SoundEvents.AMETHYST_BLOCK_BREAK,
+                        SoundSource.HOSTILE, 0.85F, 1.55F);
+                level.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                        getX(), getY() + getBbHeight() * 0.6D, getZ(), 14, 0.55D, 0.45D, 0.55D, 0.12D);
             }
-            // horizontalDirectionFrom(target) = (this - target).normalize()，即朝向鳐鱼的内向虚空牵引。
-            Vec3 pull = horizontalDirectionFrom(target).scale(0.28D);
-            target.push(pull.x, 0.04D, pull.z);
-            target.hurtMarked = true;
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 35, 0, true, true));
-            level.sendParticles(ParticleTypes.PORTAL,
-                    target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
-                    14, 0.45D, 0.45D, 0.45D, 0.16D);
             return;
         }
         if (animState() == AnimState.IDLE && distance >= 4.0D && distance <= 13.5D
@@ -514,24 +558,73 @@ public class WildAnomalyEntity extends Monster {
         return entityData.get(DATA_COUNTER_ELITE);
     }
 
+    public boolean isShearExposed() {
+        return level().isClientSide ? entityData.get(DATA_SHEAR_EXPOSED) : tickCount <= shearExposedUntil;
+    }
+
+    public static boolean isBeamHitValid(boolean targetAlive, double distance, boolean hasLineOfSight) {
+        return targetAlive && distance <= 14.5D && hasLineOfSight;
+    }
+
     public static ResourceLocation counterOrganTemplate(CounterModule module) {
         if (module == null) return null;
         return switch (module) {
             case SHATTER_CLAMP -> ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "counter_shatter_clamp");
             case CLOT_NEEDLE -> ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "counter_clot_needle");
             case ARCANE_DAMPENER -> ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "counter_arcane_dampener");
+            case WING_SHEAR -> ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "counter_wing_shear");
             case NONE -> null;
         };
     }
 
     public static CounterModule defaultCounterFor(WildAnomalySpec spec) {
         if (spec == null) return CounterModule.SHATTER_CLAMP;
+        if (spec == WildAnomalySpec.PHASE_RAY) return CounterModule.WING_SHEAR;
         return switch (spec.route()) {
             case MECHANICAL -> CounterModule.SHATTER_CLAMP;
             case FLESH -> CounterModule.CLOT_NEEDLE;
             case MAGIC -> CounterModule.ARCANE_DAMPENER;
             default -> CounterModule.SHATTER_CLAMP;
         };
+    }
+
+    public static boolean isFlightOrMobilityOrgan(ResourceLocation id, java.util.Set<String> tags) {
+        String path = id == null ? "" : id.getPath().toLowerCase(Locale.ROOT);
+        return path.equals("void_wings") || path.equals("arcane_wings")
+                || path.equals("wing_membrane_scapula") || path.equals("aether_phase_engine")
+                || path.equals("aether_phase_time_field") || path.equals("counter_wing_shear");
+    }
+
+    public static boolean shouldSelectWingShear(boolean isEndOrPhaseRay, boolean isFlyingOrGliding,
+                                                boolean hasFlightOrMobilityLoadout, boolean highSpeed) {
+        return isEndOrPhaseRay && (isFlyingOrGliding || hasFlightOrMobilityLoadout || highSpeed);
+    }
+
+    public CounterModule selectCounterForPlayer(ServerPlayer player,
+                                                Iterable<InstalledModification> mods,
+                                                WildAnomalySpec fallbackSpec,
+                                                boolean forceElite) {
+        boolean endOrRay = fallbackSpec == WildAnomalySpec.PHASE_RAY || level().dimension().equals(Level.END);
+        boolean flying = player.getAbilities().flying || player.isFallFlying();
+        boolean highSpeed = player.isSprinting() || player.getDeltaMovement().horizontalDistanceSqr() > 0.045D;
+        boolean hasFlightOrgan = false;
+        int mobilityTags = 0;
+        if (mods != null) {
+            for (InstalledModification mod : mods) {
+                if (mod == null || !mod.isActive()) continue;
+                var template = mod.getTemplate();
+                var tags = template == null ? java.util.Set.<String>of() : template.getTags();
+                if (isFlightOrMobilityOrgan(mod.getTemplateId(), tags)) {
+                    hasFlightOrgan = true;
+                    break;
+                }
+                if (tags.contains("mobility")) mobilityTags++;
+            }
+        }
+        if (shouldSelectWingShear(endOrRay, flying, hasFlightOrgan || mobilityTags >= 2, highSpeed)) {
+            return CounterModule.WING_SHEAR;
+        }
+        return selectCounterFor(mods, fallbackSpec, forceElite);
     }
 
     /** 根据玩家当前已植入器官的主导路线，决定维度应植入何种针对性反制模块。 */
@@ -600,6 +693,7 @@ public class WildAnomalyEntity extends Monster {
                 case SHATTER_CLAMP -> 0xFFAE38;
                 case CLOT_NEEDLE -> 0x3EF2C8;
                 case ARCANE_DAMPENER -> 0xC88EFF;
+                case WING_SHEAR -> 0xB87BFF;
                 case NONE -> 0xFFFFFF;
             };
             WorldVfxPacket.broadcast(serverLevel, WorldVfxPacket.Kind.PULSE_RING,
@@ -645,11 +739,27 @@ public class WildAnomalyEntity extends Monster {
             }
             case ARCANE_DAMPENER -> {
                 ManaAccess.consume(target, 18.0F);
+                com.arsenalgraft.energy.ArcaneEnergy.consume(target, 12.0D);
                 level.playSound(null, target.blockPosition(), SoundEvents.AMETHYST_BLOCK_BREAK,
                         SoundSource.HOSTILE, 0.65F, 0.85F);
                 level.sendParticles(ParticleTypes.WITCH,
                         target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
                         10, 0.35D, 0.35D, 0.35D, 0.04D);
+            }
+            case WING_SHEAR -> {
+                // 温和重力锚定压制：不剥夺飞行权限、绝不把玩家推入虚空
+                if (!target.onGround()) {
+                    Vec3 vel = target.getDeltaMovement();
+                    target.setDeltaMovement(vel.x * 0.85D, Math.min(vel.y, -0.32D), vel.z * 0.85D);
+                    target.hurtMarked = true;
+                }
+                target.removeEffect(MobEffects.SLOW_FALLING);
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 45, 0, true, true));
+                level.playSound(null, target.blockPosition(), SoundEvents.ENDERMAN_TELEPORT,
+                        SoundSource.HOSTILE, 0.55F, 1.45F);
+                level.sendParticles(ParticleTypes.PORTAL,
+                        target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                        10, 0.35D, 0.35D, 0.35D, 0.10D);
             }
             case NONE -> {
             }
@@ -668,6 +778,9 @@ public class WildAnomalyEntity extends Monster {
                 serverLevel.sendParticles(ParticleTypes.ENCHANT,
                         getX(), getY() + getBbHeight() * 0.6D, getZ(), 8, 0.35D, 0.35D, 0.35D, 0.08D);
             }
+        }
+        if (module == CounterModule.WING_SHEAR && isShearExposed()) {
+            amount *= 1.25F;
         }
         boolean damaged = super.hurt(source, amount);
         if (damaged && module == CounterModule.SHATTER_CLAMP && !isMagicDamage && amount >= 6.0F

@@ -57,6 +57,8 @@ public class AttributeComponent extends BaseComponent {
 
     private final List<ModifierEntry> modifiers = new ArrayList<>();
     private UUID modifierId = UUID.randomUUID();
+    private boolean scaleWithLevel = false;
+    private double appliedLevelScale = 1.0D;
 
     public AttributeComponent() {
     }
@@ -98,6 +100,23 @@ public class AttributeComponent extends BaseComponent {
             case "MULTIPLY_TOTAL", "ADD_MULTIPLIED_TOTAL" -> AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL;
             default -> AttributeModifier.Operation.ADD_VALUE;
         };
+    }
+
+    public boolean scalesWithLevel() {
+        return scaleWithLevel;
+    }
+
+    public void setScaleWithLevel(boolean scaleWithLevel) {
+        this.scaleWithLevel = scaleWithLevel;
+    }
+
+    /** 按当前模板原型同步 scaleWithLevel 声明，避免旧存档反序列化后丢失属性成长标记。 */
+    public void applyTemplateScaling(@Nonnull AttributeComponent templateComponent) {
+        this.scaleWithLevel = templateComponent.scaleWithLevel;
+    }
+
+    public double appliedLevelScale() {
+        return appliedLevelScale;
     }
 
     // ==================== 便捷方法 ====================
@@ -145,7 +164,16 @@ public class AttributeComponent extends BaseComponent {
     @Override
     public void onInstall(@Nonnull Player player) {
         float maximum = player.getMaxHealth(), health = player.getHealth();
-        applyModifiers(player);
+        applyModifiers(player, appliedLevelScale);
+        com.arsenalgraft.combat.CombatSurvivalScaling.preserveHealthRatio(player, maximum, health);
+    }
+
+    public void applyScaled(@Nonnull Player player, double levelScale) {
+        double safeScale = Double.isFinite(levelScale) && levelScale > 0.0D ? levelScale : 1.0D;
+        float maximum = player.getMaxHealth(), health = player.getHealth();
+        removeModifiers(player);
+        appliedLevelScale = scaleWithLevel ? safeScale : 1.0D;
+        applyModifiers(player, appliedLevelScale);
         com.arsenalgraft.combat.CombatSurvivalScaling.preserveHealthRatio(player, maximum, health);
     }
 
@@ -156,7 +184,8 @@ public class AttributeComponent extends BaseComponent {
         com.arsenalgraft.combat.CombatSurvivalScaling.preserveHealthRatio(player, maximum, health);
     }
 
-    private void applyModifiers(@Nonnull Player player) {
+    private void applyModifiers(@Nonnull Player player, double levelScale) {
+        double scale = scaleWithLevel && Double.isFinite(levelScale) && levelScale > 0.0D ? levelScale : 1.0D;
         for (int i = 0; i < modifiers.size(); i++) {
             ModifierEntry entry = modifiers.get(i);
 
@@ -171,7 +200,7 @@ public class AttributeComponent extends BaseComponent {
 
             AttributeModifier modifier = new AttributeModifier(
                     modId,
-                    entry.amount(),
+                    entry.amount() * scale,
                     entry.operation()
             );
 
@@ -203,6 +232,8 @@ public class AttributeComponent extends BaseComponent {
     @Override
     protected void saveAdditional(@Nonnull HolderLookup.Provider provider, @Nonnull CompoundTag tag) {
         tag.putUUID("ModifierId", modifierId);
+        tag.putBoolean("ScaleWithLevel", scaleWithLevel);
+        tag.putDouble("AppliedLevelScale", appliedLevelScale);
 
         ListTag modifiersList = new ListTag();
         for (ModifierEntry entry : modifiers) {
@@ -216,6 +247,8 @@ public class AttributeComponent extends BaseComponent {
         if (tag.hasUUID("ModifierId")) {
             modifierId = tag.getUUID("ModifierId");
         }
+        scaleWithLevel = tag.getBoolean("ScaleWithLevel");
+        appliedLevelScale = tag.contains("AppliedLevelScale") ? Math.max(0.1D, tag.getDouble("AppliedLevelScale")) : 1.0D;
 
         modifiers.clear();
         if (tag.contains("Modifiers", Tag.TAG_LIST)) {
@@ -232,6 +265,8 @@ public class AttributeComponent extends BaseComponent {
         AttributeComponent copy = new AttributeComponent();
         copy.active = this.active;
         copy.modifierId = UUID.randomUUID();
+        copy.scaleWithLevel = this.scaleWithLevel;
+        copy.appliedLevelScale = this.appliedLevelScale;
         copy.modifiers.addAll(this.modifiers);
         return copy;
     }

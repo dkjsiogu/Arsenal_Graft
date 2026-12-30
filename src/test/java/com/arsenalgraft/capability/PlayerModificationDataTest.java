@@ -401,6 +401,42 @@ class PlayerModificationDataTest {
         }
     }
 
+    @Test
+    void upgradingStoredModificationNeverRefreshesPlayerAttributes() {
+        var template = ModificationTemplate.builder(id("stored_upgrade_guard"))
+                .slotType(SlotType.BACK)
+                .build();
+        ModificationRegistry.registerTemplate(template);
+        try {
+            var data = new PlayerModificationData();
+            var storedCalls = new AtomicInteger();
+            var storedMod = new InstalledModification(template) {
+                @Override
+                public void refreshLevelAttributes(@org.jetbrains.annotations.Nullable Player player) {
+                    storedCalls.incrementAndGet();
+                }
+            };
+            data.storeManufactured(storedMod);
+            data.finishUpgrade(null, storedMod, 2);
+            assertEquals(2, storedMod.getLevel());
+            assertEquals(0, storedCalls.get(), "Stored modification upgrade must never apply attributes to the player");
+
+            var installedCalls = new AtomicInteger();
+            var installedMod = new InstalledModification(template) {
+                @Override
+                public void refreshLevelAttributes(@org.jetbrains.annotations.Nullable Player player) {
+                    installedCalls.incrementAndGet();
+                }
+            };
+            org.junit.jupiter.api.Assertions.assertNotNull(data.installExisting(installedMod));
+            data.finishUpgrade(null, installedMod, 3);
+            assertEquals(3, installedMod.getLevel());
+            assertEquals(1, installedCalls.get(), "Installed modification upgrade must refresh player attributes");
+        } finally {
+            ModificationRegistry.unregisterTemplate(template.getId());
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static Map<ResourceLocation, ModificationTemplate> templates() throws Exception {
         Field field = ModificationRegistry.class.getDeclaredField("TEMPLATES");

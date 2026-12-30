@@ -1,0 +1,109 @@
+{
+  "_comment": "维改·折翼棱鳍(BACK,中期):从末地虚空棱镜鳐身上剥离的反机动拦截翼鳍。提供机动增益与安全坠落缓冲，并解锁主动技【相位折翼侧闪】。",
+  "slotType": "BACK",
+  "maxInstallCount": 1,
+  "chipCost": 3,
+  "requirements": [
+    {
+      "item": "minecraft:amethyst_shard",
+      "count": 4
+    },
+    {
+      "item": "minecraft:ender_pearl",
+      "count": 2
+    },
+    {
+      "item": "minecraft:phantom_membrane",
+      "count": 2
+    }
+  ],
+  "body": {
+    "route": "magic",
+    "stage": "mid",
+    "role": "support",
+    "resources": {
+      "arcane_stability": 1
+    },
+    "listens": [
+      "incoming_attack",
+      "cast_request"
+    ],
+    "outputs": [
+      "phase_charge",
+      "arcane_pressure"
+    ]
+  },
+  "components": [
+    {
+      "type": "attribute",
+      "scaleWithLevel": true,
+      "modifiers": {
+        "minecraft:movement_speed": {
+          "amount": 0.04,
+          "operation": "MULTIPLY_BASE"
+        },
+        "minecraft:safe_fall_distance": {
+          "amount": 2.0,
+          "operation": "ADDITION"
+        }
+      }
+    },
+    {
+      "type": "active_skill",
+      "kind": "phase_sidestep",
+      "cooldown": 120,
+      "power": 1,
+      "resource_cost": 16
+    }
+  ],
+  "tags": [
+    "mobility",
+    "arcane",
+    "counter_graft",
+    "wing_shear"
+  ],
+  "levelable": {
+    "maxLevel": 3,
+    "growth": 1.32,
+    "upgrades": [
+      {
+        "level": 2,
+        "requirements": [
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 8
+          },
+          {
+            "item": "minecraft:ender_pearl",
+            "count": 4
+          },
+          {
+            "item": "minecraft:shulker_shell",
+            "count": 1
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "requirements": [
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 16
+          },
+          {
+            "item": "minecraft:ender_pearl",
+            "count": 8
+          },
+          {
+            "item": "minecraft:shulker_shell",
+            "count": 2
+          },
+          {
+            "item": "minecraft:chorus_fruit",
+            "count": 8
+          }
+        ]
+      }
+    ]
+  }
+}

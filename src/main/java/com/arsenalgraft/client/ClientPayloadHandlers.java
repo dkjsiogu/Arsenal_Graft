@@ -202,6 +202,10 @@ public final class ClientPayloadHandlers {
                     }
                 }
             }
+            case SKILL_CAST_MECH, SKILL_CAST_FLESH, SKILL_CAST_ARCANE, SKILL_CAST_PHASE, COUNTER_TRIGGER -> {
+                ClientBodySignalTracker.record(packet.entityId(), packet.kind(), packet.amount());
+                return;
+            }
             default -> {}
         }
         com.arsenalgraft.client.renderer.CombatFeedbackRenderer.accept(packet.kind(), packet.amount());

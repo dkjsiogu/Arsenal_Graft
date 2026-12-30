@@ -65,15 +65,14 @@ public final class WildAnomalySculptedRenderer {
                               float headYaw, float headPitch, float hurtFlash) {
         WildAnomalySculptedRenderer r = new WildAnomalySculptedRenderer(entity, packedLight, partialTick, age,
                 limbSwing, limbSwingAmount, headYaw, headPitch, hurtFlash);
+        WildAnomalyEntity.CounterModule module = entity.counterModule();
+        // 严格单趟 RenderType 批处理：共用材质的反制器官固体并入本体同趟，最后唯一一趟 emissiveSolid 汇总所有发光！
         switch (entity.anomalySpec()) {
-            case SCRAP_STRIDER -> r.renderScrapStrider(pose, buffers);
-            case OSSUARY_STALKER -> r.renderOssuaryStalker(pose, buffers);
-            case ASTROLABE_SENTINEL -> r.renderAstrolabeSentinel(pose, buffers);
-            case PYROCLAST_CRAB -> r.renderPyroclastCrab(pose, buffers);
-            case PHASE_RAY -> r.renderPhaseRay(pose, buffers);
-        }
-        if (entity.counterModule() != WildAnomalyEntity.CounterModule.NONE) {
-            r.renderCounterOrganOverlay(pose, buffers, entity.counterModule());
+            case SCRAP_STRIDER -> r.renderScrapStrider(pose, buffers, module);
+            case OSSUARY_STALKER -> r.renderOssuaryStalker(pose, buffers, module);
+            case ASTROLABE_SENTINEL -> r.renderAstrolabeSentinel(pose, buffers, module);
+            case PYROCLAST_CRAB -> r.renderPyroclastCrab(pose, buffers, module);
+            case PHASE_RAY -> r.renderPhaseRay(pose, buffers, module);
         }
     }
 
@@ -96,15 +95,18 @@ public final class WildAnomalySculptedRenderer {
 
     // ==================== 1. 铁蛛侦察机 (SCRAP_STRIDER — 六足机械蛛) ====================
 
-    private void renderScrapStrider(PoseStack pose, MultiBufferSource buffers) {
+    private void renderScrapStrider(PoseStack pose, MultiBufferSource buffers, WildAnomalyEntity.CounterModule module) {
         VertexConsumer cast = buffers.getBuffer(RenderType.entitySolid(MECH_CAST));
         striderPass(pose, cast, 0);
         VertexConsumer rib = buffers.getBuffer(RenderType.entitySolid(MECH_RIB));
         striderPass(pose, rib, 1);
         VertexConsumer copper = buffers.getBuffer(RenderType.entitySolid(COPPER_CLAMP));
         striderPass(pose, copper, 2);
+        renderCounterSolidIfMatches(pose, copper, module, COPPER_CLAMP);
+        renderCounterExtraSolid(pose, buffers, module, MECH_CAST, MECH_RIB, COPPER_CLAMP);
         VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
         striderGlow(pose, glow);
+        renderCounterGlow(pose, glow, module);
     }
 
     private void striderBodyPivot(PoseStack pose) {
@@ -223,13 +225,17 @@ public final class WildAnomalySculptedRenderer {
 
     // ==================== 2. 骨翼嗜血兽 (OSSUARY_STALKER — 四足骨翼凶兽) ====================
 
-    private void renderOssuaryStalker(PoseStack pose, MultiBufferSource buffers) {
+    private void renderOssuaryStalker(PoseStack pose, MultiBufferSource buffers, WildAnomalyEntity.CounterModule module) {
         VertexConsumer bone = buffers.getBuffer(RenderType.entitySolid(OSSIFIED_BONE));
         stalkerBoneAndMuscle(pose, bone);
+        renderCounterSolidIfMatches(pose, bone, module, OSSIFIED_BONE);
         VertexConsumer copper = buffers.getBuffer(RenderType.entitySolid(COPPER_CLAMP));
         stalkerCopper(pose, copper);
+        renderCounterSolidIfMatches(pose, copper, module, COPPER_CLAMP);
+        renderCounterExtraSolid(pose, buffers, module, OSSIFIED_BONE, COPPER_CLAMP);
         VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
         stalkerGlow(pose, glow);
+        renderCounterGlow(pose, glow, module);
     }
 
     private void stalkerBodyPivot(PoseStack pose) {
@@ -389,13 +395,17 @@ public final class WildAnomalySculptedRenderer {
 
     // ==================== 3. 星仪哨灯 (ASTROLABE_SENTINEL — 三环陀螺仪星瞳) ====================
 
-    private void renderAstrolabeSentinel(PoseStack pose, MultiBufferSource buffers) {
+    private void renderAstrolabeSentinel(PoseStack pose, MultiBufferSource buffers, WildAnomalyEntity.CounterModule module) {
         VertexConsumer obsidian = buffers.getBuffer(RenderType.entitySolid(MAGIC_OBSIDIAN));
         sentinelObsidian(pose, obsidian);
+        renderCounterSolidIfMatches(pose, obsidian, module, MAGIC_OBSIDIAN);
         VertexConsumer gold = buffers.getBuffer(RenderType.entitySolid(MAGIC_GOLD));
         sentinelGold(pose, gold);
+        renderCounterSolidIfMatches(pose, gold, module, MAGIC_GOLD);
+        renderCounterExtraSolid(pose, buffers, module, MAGIC_OBSIDIAN, MAGIC_GOLD);
         VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
         sentinelGlow(pose, glow);
+        renderCounterGlow(pose, glow, module);
     }
 
     private float sentinelCharge() {
@@ -499,15 +509,19 @@ public final class WildAnomalySculptedRenderer {
 
     // ==================== 4. 熔核钳蟹 (PYROCLAST_CRAB — 六足宽甲熔岩巨蟹) ====================
 
-    private void renderPyroclastCrab(PoseStack pose, MultiBufferSource buffers) {
+    private void renderPyroclastCrab(PoseStack pose, MultiBufferSource buffers, WildAnomalyEntity.CounterModule module) {
         VertexConsumer obsidian = buffers.getBuffer(RenderType.entitySolid(MAGIC_OBSIDIAN));
         crabPass(pose, obsidian, 0);
+        renderCounterSolidIfMatches(pose, obsidian, module, MAGIC_OBSIDIAN);
         VertexConsumer cast = buffers.getBuffer(RenderType.entitySolid(MECH_CAST));
         crabPass(pose, cast, 1);
         VertexConsumer copper = buffers.getBuffer(RenderType.entitySolid(COPPER_CLAMP));
         crabPass(pose, copper, 2);
+        renderCounterSolidIfMatches(pose, copper, module, COPPER_CLAMP);
+        renderCounterExtraSolid(pose, buffers, module, MAGIC_OBSIDIAN, MECH_CAST, COPPER_CLAMP);
         VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
         crabGlow(pose, glow);
+        renderCounterGlow(pose, glow, module);
     }
 
     private void crabBodyPivot(PoseStack pose) {
@@ -643,13 +657,17 @@ public final class WildAnomalySculptedRenderer {
 
     // ==================== 5. 虚空棱镜鳐 (PHASE_RAY — 浮空波浪双翼星鳐) ====================
 
-    private void renderPhaseRay(PoseStack pose, MultiBufferSource buffers) {
+    private void renderPhaseRay(PoseStack pose, MultiBufferSource buffers, WildAnomalyEntity.CounterModule module) {
         VertexConsumer obsidian = buffers.getBuffer(RenderType.entitySolid(MAGIC_OBSIDIAN));
         rayPass(pose, obsidian, 0);
+        renderCounterSolidIfMatches(pose, obsidian, module, MAGIC_OBSIDIAN);
         VertexConsumer gold = buffers.getBuffer(RenderType.entitySolid(MAGIC_GOLD));
         rayPass(pose, gold, 1);
+        renderCounterSolidIfMatches(pose, gold, module, MAGIC_GOLD);
+        renderCounterExtraSolid(pose, buffers, module, MAGIC_OBSIDIAN, MAGIC_GOLD);
         VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
         rayGlow(pose, glow);
+        renderCounterGlow(pose, glow, module);
     }
 
     private void rayRoot(PoseStack pose) {
@@ -815,91 +833,211 @@ public final class WildAnomalySculptedRenderer {
         return Mth.lerp(u * u, 1.16F, 1.0F);
     }
 
-    /**
-     * 维度反制精英外显：根据维度强行植入的 {@link WildAnomalyEntity.CounterModule}，在实体躯干/头顶
-     * 叠加可见的 3D 反制改造器官（严格分 RenderType 单趟提交，零交叉打断）。
-     */
-    private void renderCounterOrganOverlay(PoseStack pose, MultiBufferSource buffers,
-                                           WildAnomalyEntity.CounterModule module) {
-        float mountY = switch (entity.anomalySpec()) {
+    private static ResourceLocation counterSolidTexture(WildAnomalyEntity.CounterModule module) {
+        return switch (module) {
+            case SHATTER_CLAMP -> COPPER_CLAMP;
+            case CLOT_NEEDLE -> OSSIFIED_BONE;
+            case ARCANE_DAMPENER -> MAGIC_GOLD;
+            case WING_SHEAR -> MAGIC_OBSIDIAN;
+            case NONE -> null;
+        };
+    }
+
+    private void renderCounterExtraSolid(PoseStack pose, MultiBufferSource buffers,
+                                         WildAnomalyEntity.CounterModule module,
+                                         ResourceLocation... alreadyDrawn) {
+        ResourceLocation needed = counterSolidTexture(module);
+        if (needed == null) return;
+        for (ResourceLocation drawn : alreadyDrawn) {
+            if (needed.equals(drawn)) return;
+        }
+        renderCounterSolid(pose, buffers.getBuffer(RenderType.entitySolid(needed)), module);
+    }
+
+    private void renderCounterSolidIfMatches(PoseStack pose, VertexConsumer vc,
+                                             WildAnomalyEntity.CounterModule module,
+                                             ResourceLocation currentTexture) {
+        if (currentTexture.equals(counterSolidTexture(module))) {
+            renderCounterSolid(pose, vc, module);
+        }
+    }
+
+    private float counterMountY() {
+        return switch (entity.anomalySpec()) {
             case SCRAP_STRIDER -> 0.54F;
             case OSSUARY_STALKER -> 0.78F;
             case ASTROLABE_SENTINEL -> 0.92F + Mth.sin(age * 0.095F) * 0.10F;
             case PYROCLAST_CRAB -> 0.58F;
             case PHASE_RAY -> 0.82F + Mth.sin(age * 0.095F) * 0.10F;
         };
-        float crownY = switch (entity.anomalySpec()) {
+    }
+
+    private float counterCrownY() {
+        return switch (entity.anomalySpec()) {
             case SCRAP_STRIDER -> 1.04F;
             case OSSUARY_STALKER -> 1.32F;
             case ASTROLABE_SENTINEL -> 1.72F + Mth.sin(age * 0.095F) * 0.10F;
             case PYROCLAST_CRAB -> 1.12F;
             case PHASE_RAY -> 1.50F + Mth.sin(age * 0.095F) * 0.10F;
         };
-        float pulse = 0.88F + 0.20F * Mth.sin(age * 0.24F);
+    }
+
+    /** 维度反制精英外显固体部分：并入对应材质单趟批次，绝不重复获取 RenderType。 */
+    private void renderCounterSolid(PoseStack pose, VertexConsumer vc, WildAnomalyEntity.CounterModule module) {
+        float mountY = counterMountY();
+        float crownY = counterCrownY();
         float reveal = counterRevealScale(entity.animState(), entity.animAge(partialTick));
+        boolean isCrab = entity.anomalySpec() == com.arsenalgraft.entity.WildAnomalySpec.PYROCLAST_CRAB;
+        boolean isRay = entity.anomalySpec() == com.arsenalgraft.entity.WildAnomalySpec.PHASE_RAY;
 
         switch (module) {
             case SHATTER_CLAMP -> {
-                // 维度反制·震荡阻断甲：背部双侧倾斜铜刺反震翼 + 满亮琥珀过载尖刺
-                VertexConsumer copper = buffers.getBuffer(RenderType.entitySolid(COPPER_CLAMP));
                 pose.pushPose();
-                pose.translate(0.0F, mountY, 0.0F);
+                if (isCrab) crabBodyPivot(pose);
+                float baseY = isCrab ? 0.22F : mountY;
+                pose.translate(0.0F, baseY, 0.0F);
                 pose.scale(reveal, reveal, reveal);
-                pose.translate(0.0F, -mountY, 0.0F);
+                pose.translate(0.0F, -baseY, 0.0F);
                 for (int side : new int[]{-1, 1}) {
-                    box(pose, copper, 0xFFFFE6C4, side * 0.44F, mountY + 0.16F, -0.06F,
+                    box(pose, vc, 0xFFFFE6C4, side * 0.44F, baseY + 0.16F, -0.06F,
                             0.11F, 0.36F, 0.16F, -18.0F, 0.0F, side * -32.0F);
                 }
                 pose.popPose();
-                VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
+            }
+            case CLOT_NEEDLE -> {
                 pose.pushPose();
-                pose.translate(0.0F, mountY, 0.0F);
+                if (isCrab) crabBodyPivot(pose);
+                float baseY = isCrab ? 0.22F : mountY;
+                pose.translate(0.0F, baseY, 0.0F);
                 pose.scale(reveal, reveal, reveal);
-                pose.translate(0.0F, -mountY, 0.0F);
+                pose.translate(0.0F, -baseY, 0.0F);
                 for (int side : new int[]{-1, 1}) {
-                    glowBox(pose, glow, 0xFFFFAE38, side * 0.54F, mountY + 0.32F, -0.10F,
+                    box(pose, vc, 0xFFF2E4C4, side * 0.42F, baseY + 0.08F, 0.10F,
+                            0.10F, 0.30F, 0.12F, 16.0F, 0.0F, side * -24.0F);
+                }
+                pose.popPose();
+            }
+            case ARCANE_DAMPENER -> {
+                pose.pushPose();
+                if (isCrab) {
+                    crabBodyPivot(pose);
+                    pose.translate(0.0F, 0.72F, 0.0F);
+                } else {
+                    pose.translate(0.0F, crownY, 0.0F);
+                }
+                pose.scale(reveal, reveal, reveal);
+                continuousRing(pose, vc, 0xFFFFFFFF, 0.46F, 14.0F, -12.0F, -age * 3.0F, 0.042F, false, 0);
+                pose.popPose();
+            }
+            case WING_SHEAR -> {
+                float windup = action(WildAnomalyEntity.AnimState.WINDUP, 14.0F);
+                float cast = action(WildAnomalyEntity.AnimState.CAST_BEAM, 10.0F);
+                boolean exposed = entity.isShearExposed();
+                float foldPitch = 28.0F * windup - 16.0F * Mth.sin(cast * Mth.PI);
+                float spreadRoll = 26.0F + 28.0F * Mth.sin(cast * Mth.PI) + (exposed ? -18.0F : 0.0F);
+                pose.pushPose();
+                if (isRay) {
+                    rayRoot(pose);
+                } else if (isCrab) {
+                    crabBodyPivot(pose);
+                } else {
+                    pose.translate(0.0F, mountY, 0.0F);
+                }
+                pose.scale(reveal, reveal, reveal);
+                for (int side : new int[]{-1, 1}) {
+                    pose.pushPose();
+                    pose.translate(side * (isRay ? 0.30F : 0.40F), isRay ? 0.14F : 0.18F, isRay ? 0.04F : -0.06F);
+                    pose.mulPose(Axis.XP.rotationDegrees(foldPitch));
+                    pose.mulPose(Axis.ZP.rotationDegrees(side * -spreadRoll));
+                    box(pose, vc, 0xFFEAE0FF, 0.0F, 0.22F, 0.0F, 0.085F, 0.48F, 0.18F);
+                    box(pose, vc, 0xFFD8C6F8, side * 0.10F, 0.36F, -0.08F, 0.075F, 0.38F, 0.14F, 0.0F, 0.0F, side * -18.0F);
+                    pose.popPose();
+                }
+                pose.popPose();
+            }
+            case NONE -> {
+            }
+        }
+    }
+
+    /** 维度反制精英外显发光部分：统一并入本体唯一一趟 emissiveSolid(TEX_FACET, true)。 */
+    private void renderCounterGlow(PoseStack pose, VertexConsumer glow, WildAnomalyEntity.CounterModule module) {
+        if (module == WildAnomalyEntity.CounterModule.NONE) return;
+        float mountY = counterMountY();
+        float crownY = counterCrownY();
+        float pulse = 0.88F + 0.20F * Mth.sin(age * 0.24F);
+        float reveal = counterRevealScale(entity.animState(), entity.animAge(partialTick));
+        boolean isCrab = entity.anomalySpec() == com.arsenalgraft.entity.WildAnomalySpec.PYROCLAST_CRAB;
+        boolean isRay = entity.anomalySpec() == com.arsenalgraft.entity.WildAnomalySpec.PHASE_RAY;
+
+        switch (module) {
+            case SHATTER_CLAMP -> {
+                pose.pushPose();
+                if (isCrab) crabBodyPivot(pose);
+                float baseY = isCrab ? 0.22F : mountY;
+                pose.translate(0.0F, baseY, 0.0F);
+                pose.scale(reveal, reveal, reveal);
+                pose.translate(0.0F, -baseY, 0.0F);
+                for (int side : new int[]{-1, 1}) {
+                    glowBox(pose, glow, 0xFFFFAE38, side * 0.54F, baseY + 0.32F, -0.10F,
                             0.11F * pulse, 0.18F * pulse, 0.11F * pulse, -18.0F, 0.0F, side * -32.0F);
                 }
                 pose.popPose();
             }
             case CLOT_NEEDLE -> {
-                // 维度反制·凝血骨枷：侧肩强固铜骨钳 + 双枚青红双色止血晶针
-                VertexConsumer bone = buffers.getBuffer(RenderType.entitySolid(OSSIFIED_BONE));
                 pose.pushPose();
-                pose.translate(0.0F, mountY, 0.0F);
+                if (isCrab) crabBodyPivot(pose);
+                float baseY = isCrab ? 0.22F : mountY;
+                pose.translate(0.0F, baseY, 0.0F);
                 pose.scale(reveal, reveal, reveal);
-                pose.translate(0.0F, -mountY, 0.0F);
+                pose.translate(0.0F, -baseY, 0.0F);
                 for (int side : new int[]{-1, 1}) {
-                    box(pose, bone, 0xFFF2E4C4, side * 0.42F, mountY + 0.08F, 0.10F,
-                            0.10F, 0.30F, 0.12F, 16.0F, 0.0F, side * -24.0F);
-                }
-                pose.popPose();
-                VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
-                pose.pushPose();
-                pose.translate(0.0F, mountY, 0.0F);
-                pose.scale(reveal, reveal, reveal);
-                pose.translate(0.0F, -mountY, 0.0F);
-                for (int side : new int[]{-1, 1}) {
-                    glowBox(pose, glow, 0xFF3EF2C8, side * 0.48F, mountY + 0.24F, 0.16F,
+                    glowBox(pose, glow, 0xFF3EF2C8, side * 0.48F, baseY + 0.24F, 0.16F,
                             0.085F * pulse, 0.22F * pulse, 0.085F * pulse, 16.0F, 0.0F, side * -24.0F);
-                    glowBox(pose, glow, 0xFFFF3848, side * 0.46F, mountY + 0.04F, 0.12F,
+                    glowBox(pose, glow, 0xFFFF3848, side * 0.46F, baseY + 0.04F, 0.12F,
                             0.095F * pulse, 0.095F * pulse, 0.095F * pulse);
                 }
                 pose.popPose();
             }
             case ARCANE_DAMPENER -> {
-                // 维度反制·抑魔星环：头顶倾斜逆旋 12 边形辉金抑魔冠环 + 紫晶抑魔节点
-                VertexConsumer gold = buffers.getBuffer(RenderType.entitySolid(MAGIC_GOLD));
                 pose.pushPose();
-                pose.translate(0.0F, crownY, 0.0F);
-                pose.scale(reveal, reveal, reveal);
-                continuousRing(pose, gold, 0xFFFFFFFF, 0.46F, 14.0F, -12.0F, -age * 3.0F, 0.042F, false, 0);
-                pose.popPose();
-                VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
-                pose.pushPose();
-                pose.translate(0.0F, crownY, 0.0F);
+                if (isCrab) {
+                    crabBodyPivot(pose);
+                    pose.translate(0.0F, 0.72F, 0.0F);
+                } else {
+                    pose.translate(0.0F, crownY, 0.0F);
+                }
                 pose.scale(reveal, reveal, reveal);
                 continuousRing(pose, glow, 0xFFC88EFF, 0.46F, 14.0F, -12.0F, -age * 3.0F, 0.095F * pulse, true, 3);
+                pose.popPose();
+            }
+            case WING_SHEAR -> {
+                float windup = action(WildAnomalyEntity.AnimState.WINDUP, 14.0F);
+                float cast = action(WildAnomalyEntity.AnimState.CAST_BEAM, 10.0F);
+                boolean exposed = entity.isShearExposed();
+                float foldPitch = 28.0F * windup - 16.0F * Mth.sin(cast * Mth.PI);
+                float spreadRoll = 26.0F + 28.0F * Mth.sin(cast * Mth.PI) + (exposed ? -18.0F : 0.0F);
+                float finPulse = exposed ? (0.85F + 0.35F * Math.abs(Mth.sin(age * 0.9F)))
+                        : (0.92F + 0.22F * Mth.sin(age * 0.28F) + 0.35F * cast);
+                int finCol = exposed ? 0xFF7CF6FF : (cast > 0.05F ? 0xFFA2F6FF : 0xFFC87AFF);
+                pose.pushPose();
+                if (isRay) {
+                    rayRoot(pose);
+                } else if (isCrab) {
+                    crabBodyPivot(pose);
+                } else {
+                    pose.translate(0.0F, mountY, 0.0F);
+                }
+                pose.scale(reveal, reveal, reveal);
+                for (int side : new int[]{-1, 1}) {
+                    pose.pushPose();
+                    pose.translate(side * (isRay ? 0.30F : 0.40F), isRay ? 0.14F : 0.18F, isRay ? 0.04F : -0.06F);
+                    pose.mulPose(Axis.XP.rotationDegrees(foldPitch));
+                    pose.mulPose(Axis.ZP.rotationDegrees(side * -spreadRoll));
+                    glowBox(pose, glow, finCol, 0.0F, 0.48F, 0.0F, 0.085F * finPulse, 0.18F * finPulse, 0.10F);
+                    glowBox(pose, glow, 0xFF5CE6F5, side * 0.16F, 0.56F, -0.08F, 0.075F * finPulse, 0.16F * finPulse, 0.085F);
+                    pose.popPose();
+                }
                 pose.popPose();
             }
             case NONE -> {

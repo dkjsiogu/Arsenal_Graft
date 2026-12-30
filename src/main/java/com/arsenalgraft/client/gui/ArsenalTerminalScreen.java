@@ -54,6 +54,7 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
     private Tab activeTab = Tab.OVERVIEW;
     private ArsenalPanel activePanel;
     private ArsenalButton opening;
+    private ArsenalButton composerBtn;
 
     public ArsenalTerminalScreen() {
         super(Component.translatable("gui.arsenalgraft.modification_manager"));
@@ -93,6 +94,9 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         opening = addRenderableWidget(ArsenalButton.primary(leftPos + 181, topPos + 4, 102, 16,
                 Component.translatable("opening.arsenalgraft.title"),
                 b -> minecraft.setScreen(new OpeningJourneyScreen(this))));
+        composerBtn = addRenderableWidget(ArsenalButton.of(leftPos + 287, topPos + 4, 48, 16,
+                Component.translatable("gui.arsenalgraft.terminal.open_composer"),
+                b -> minecraft.setScreen(new ArcaneArtsScreen()), ArsenalScreenStyle.ACCENT));
 
         // 关闭按钮（底部右侧）
         addRenderableWidget(ArsenalButton.of(
@@ -179,7 +183,10 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
         int badgeW = font.width(modeBadge) + 18;
         int badgeX = rightEdge() - 32 - badgeW;
         int badgeY = titleY + 2;
-        if (badgeX > (opening.visible ? opening.getX() + opening.getWidth() + 3 : leftPos + 38 + font.width(boldTitle))) {
+        int badgeLeftGuard = composerBtn != null
+                ? composerBtn.getX() + composerBtn.getWidth() + 4
+                : (opening.visible ? opening.getX() + opening.getWidth() + 3 : leftPos + 38 + font.width(boldTitle));
+        if (badgeX > badgeLeftGuard) {
             int badgeAccent = nearTable ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER;
             g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 12, nearTable ? 0xFF102420 : 0xFF221A12);
             ArsenalScreenStyle.border1px(g, badgeX, badgeY, badgeW, 12, nearTable ? 0xFF2D6654 : 0xFF6B4B2A);

@@ -30,6 +30,7 @@
   "components": [
     {
       "type": "attribute",
+      "scaleWithLevel": true,
       "modifiers": {
         "minecraft:armor_toughness": {
           "amount": 4.0,
@@ -47,6 +48,42 @@
     "counter_graft",
     "mechanical"
   ],
+  "levelable": {
+    "maxLevel": 3,
+    "growth": 1.32,
+    "upgrades": [
+      {
+        "level": 2,
+        "requirements": [
+          {
+            "item": "minecraft:iron_ingot",
+            "count": 8
+          },
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 12
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "requirements": [
+          {
+            "item": "minecraft:iron_ingot",
+            "count": 16
+          },
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 24
+          },
+          {
+            "item": "minecraft:netherite_scrap",
+            "count": 1
+          }
+        ]
+      }
+    ]
+  },
   "rules": [
     {
       "_comment": "震荡反震:受击达到阈值且冷却就绪时，释放短距动能电弧反震周围敌人并蓄入存储冲击。",

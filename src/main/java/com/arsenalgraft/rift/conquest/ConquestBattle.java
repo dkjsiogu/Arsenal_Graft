@@ -168,8 +168,15 @@ public final class ConquestBattle {
             case SHATTER_CLAMP -> WildAnomalySpec.SCRAP_STRIDER;
             case CLOT_NEEDLE -> WildAnomalySpec.OSSUARY_STALKER;
             case ARCANE_DAMPENER -> WildAnomalySpec.ASTROLABE_SENTINEL;
+            case WING_SHEAR -> WildAnomalySpec.PHASE_RAY;
             case NONE -> WildAnomalySpec.SCRAP_STRIDER;
         };
+    }
+
+    public static WildAnomalySpec defaultSpecForEcology(DimensionalEcology.Kind ecologyKind) {
+        if (ecologyKind == DimensionalEcology.Kind.NETHER) return WildAnomalySpec.PYROCLAST_CRAB;
+        if (ecologyKind == DimensionalEcology.Kind.END) return WildAnomalySpec.PHASE_RAY;
+        return WildAnomalySpec.SCRAP_STRIDER;
     }
 
     public static boolean shouldSpawnConquestCounterHunter(DimensionalEcology.Kind ecologyKind,
@@ -1106,8 +1113,20 @@ public final class ConquestBattle {
         for (ServerPlayer player : activePlayers) {
             allMods.addAll(player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications());
         }
+        WildAnomalySpec fallbackSpec = defaultSpecForEcology(ecologyKind);
         WildAnomalyEntity.CounterModule module = WildAnomalyEntity.selectCounterFor(
-                allMods, WildAnomalySpec.SCRAP_STRIDER, true);
+                allMods, fallbackSpec, true);
+        if (ecologyKind == DimensionalEcology.Kind.END) {
+            for (ServerPlayer player : activePlayers) {
+                if (player.getAbilities().flying || player.isFallFlying()
+                        || player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications().stream()
+                        .anyMatch(m -> m.isActive() && WildAnomalyEntity.isFlightOrMobilityOrgan(m.getTemplateId(),
+                                m.getTemplate() == null ? Set.of() : m.getTemplate().getTags()))) {
+                    module = WildAnomalyEntity.CounterModule.WING_SHEAR;
+                    break;
+                }
+            }
+        }
         WildAnomalySpec hunterSpec = specForCounter(ecologyKind, module);
         WildAnomalyEntity hunter = ArsenalEntityTypes.anomalyType(hunterSpec).get().create(level);
         if (hunter == null) return false;
@@ -1284,6 +1303,8 @@ public final class ConquestBattle {
                 Mob apex = units.get(apexId);
                 if (apex != null && apex.isAlive()) {
                     apex.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 70, 3, false, true));
+                    apex.getPersistentData().putLong(ConquestEncounterMechanics.SHIELD_BROKEN_KEY,
+                            level.getGameTime() + 70L);
                     level.playSound(null, apex.blockPosition(), SoundEvents.WARDEN_HURT,
                             SoundSource.HOSTILE, 1.2F, 0.8F);
                 }
@@ -1462,6 +1483,44 @@ public final class ConquestBattle {
         tag.putBoolean("Done", done);
         tag.putBoolean("Won", won);
         tag.putString("Result", result);
+        net.minecraft.nbt.ListTag overlayUnits = new net.minecraft.nbt.ListTag();
+        String sovereignKind = switch (ecologyKind) {
+            case NETHER -> "SOVEREIGN_NETHER";
+            case END -> "SOVEREIGN_END";
+            default -> "SOVEREIGN_OVERWORLD";
+        };
+        for (Mob mob : units.values()) {
+            if (mob == null || !mob.isAlive() || mob.isRemoved()) continue;
+            if (anchors.containsKey(mob.getUUID())) continue;
+            String kind = null;
+            boolean exposed = false;
+            boolean broken = ConquestEncounterMechanics.isShieldBroken(mob);
+            if (mob.getUUID().equals(apexId) || mob.getPersistentData().getBoolean(APEX_TAG)) {
+                kind = sovereignKind;
+                exposed = broken;
+            } else {
+                ConquestEncounterMechanics.Affix affix = ConquestEncounterMechanics.readAffix(mob);
+                if (affix == ConquestEncounterMechanics.Affix.PULSE_HUNTER) {
+                    kind = "PULSE_HUNTER";
+                    exposed = broken;
+                } else if (affix == ConquestEncounterMechanics.Affix.RESONANCE_BEACON) {
+                    kind = "RESONANCE_BEACON";
+                    exposed = broken || ConquestEncounterMechanics.isResonanceOverloaded(mob.tickCount);
+                } else if (mob.getPersistentData().getBoolean("ConquestElite")) {
+                    kind = "CONQUEST_ELITE";
+                    exposed = broken;
+                }
+            }
+            if (kind == null) continue;
+            CompoundTag row = new CompoundTag();
+            row.putInt("EntityId", mob.getId());
+            row.putString("Kind", kind);
+            row.putBoolean("Charging", mob.getPersistentData().getBoolean("ConquestCharging"));
+            row.putBoolean("Exposed", exposed);
+            row.putBoolean("Broken", broken);
+            overlayUnits.add(row);
+        }
+        tag.put("OverlayUnits", overlayUnits);
         return tag;
     }
 }

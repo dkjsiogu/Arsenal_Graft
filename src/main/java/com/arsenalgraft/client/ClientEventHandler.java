@@ -131,6 +131,7 @@ public class ClientEventHandler {
     private static void clearLevelCaches() {
         ArrowGripClient.clear();
         ClientBodyPressureState.clearAll();
+        ClientBodySignalTracker.clear();
         CombatFeedbackRenderer.clear();
         SurgicalTableProximityCache.clear();
         com.arsenalgraft.client.renderer.WorldVfxRenderer.clear();

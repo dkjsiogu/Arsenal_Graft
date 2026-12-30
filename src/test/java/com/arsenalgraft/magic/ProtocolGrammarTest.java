@@ -105,7 +105,7 @@ class ProtocolGrammarTest {
     @Test
     void allShippedTemplatesContributeEveryProtocolToken() {
         var templates = TemplateTestSupport.loadAllTemplates();
-        assertEquals(134, templates.size(), "the shipped organ catalog changed size");
+        assertEquals(135, templates.size(), "the shipped organ catalog changed size");
         var grants = ProtocolGrantResolver.resolveTemplates(templates);
         for (Delivery delivery : Delivery.values()) assertTrue(grants.has(delivery), "missing delivery " + delivery);
         for (Verb verb : Verb.values()) assertTrue(grants.has(verb), "missing verb " + verb);

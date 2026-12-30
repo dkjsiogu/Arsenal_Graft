@@ -27,13 +27,64 @@
       "blood_reserve"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "scaleWithLevel": true,
+      "modifiers": {
+        "minecraft:max_health": {
+          "amount": 2.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:attack_damage": {
+          "amount": 1.5,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
   "tags": [
     "flesh",
     "counter_graft",
     "status",
     "sustain"
   ],
+  "levelable": {
+    "maxLevel": 3,
+    "growth": 1.32,
+    "upgrades": [
+      {
+        "level": 2,
+        "requirements": [
+          {
+            "item": "minecraft:bone",
+            "count": 12
+          },
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 8
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "requirements": [
+          {
+            "item": "minecraft:bone",
+            "count": 24
+          },
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 16
+          },
+          {
+            "item": "minecraft:ghast_tear",
+            "count": 2
+          }
+        ]
+      }
+    ]
+  },
   "rules": [
     {
       "_comment": "凝血骨刺:直接近战命中敌人且冷却就绪时施加枯萎与虚弱，同时获得原生吸收护盾并积攒血量储备。",

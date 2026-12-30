@@ -43,10 +43,14 @@ public final class ArcaneEnergy {
         return data != null ? Math.max(0, Math.min(max(entity), data.energy)) : 0;
     }
 
-    /** 最大魔能(属性值,默认 100)。 */
+    /** 最大魔能(属性值,默认 100)。非玩家实体安全返回 0，防止规则引擎在宿主/怪物上抛异常。 */
     public static double max(LivingEntity entity) {
-        return entity.getAttributeValue(net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE
+        if (!(entity instanceof net.minecraft.world.entity.player.Player)) {
+            return 0.0D;
+        }
+        var instance = entity.getAttribute(net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE
                 .wrapAsHolder(MAX_ENERGY.get()));
+        return instance == null ? 0.0D : instance.getValue();
     }
 
     /** 当前/最大,0..1。 */
@@ -90,8 +94,10 @@ public final class ArcaneEnergy {
         double m = max(entity);
         EnergyData data = DATA.computeIfAbsent(entity.getUUID(), k -> new EnergyData());
         if (data.energy >= m) { data.energy = m; return; }
-        double regenRate = entity.getAttributeValue(net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE
+        var regenAttr = entity.getAttribute(net.minecraft.core.registries.BuiltInRegistries.ATTRIBUTE
                 .wrapAsHolder(ENERGY_REGEN.get()));
+        if (regenAttr == null) return;
+        double regenRate = regenAttr.getValue();
         double regen = m * regenRate * 0.01 * REGEN_INTERVAL;
         data.energy = Math.min(m, data.energy + regen);
     }

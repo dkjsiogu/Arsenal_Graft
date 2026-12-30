@@ -24,12 +24,16 @@ import java.util.function.Predicate;
 
 /** 终端使用的个人库存和公共维度快照，不在客户端推算余额。 */
 public final class ClientConquestState {
+    public record OverlayUnit(int entityId, String kind, boolean charging, boolean exposed, boolean broken) {}
+
     private static CompoundTag snapshot = new CompoundTag();
     private static List<DimensionConquest> dimensions = List.of();
     @Nullable private static DimensionConquest currentDimension;
     private static long receivedAt;
     private static List<ConquestCatalog.Source> sources = List.of();
     private static Set<ResourceLocation> producing = Set.of();
+    private static java.util.Map<Integer, OverlayUnit> overlayUnits = java.util.Map.of();
+    private static int battleElapsedSnapshot = -1;
 
     private ClientConquestState() {}
 
@@ -43,11 +47,53 @@ public final class ClientConquestState {
         if (state.contains("Sources")) sources = state.getList("Sources", Tag.TAG_COMPOUND).stream()
                 .map(tag -> ConquestCatalog.Source.load((CompoundTag) tag)).toList();
         producing = producingResources(currentDimension, sources, state.getList("LivingModes", Tag.TAG_STRING));
+        CompoundTag battle = snapshot.getCompound("Battle");
+        overlayUnits = parseOverlayUnits(battle);
+        battleElapsedSnapshot = battle.isEmpty() || battle.getBoolean("Done") ? -1 : battle.getInt("Elapsed");
         var level = net.minecraft.client.Minecraft.getInstance().level;
         receivedAt = level == null ? 0 : level.getGameTime();
         com.arsenalgraft.rift.conquest.WorldLossRuntime.acceptClient(state);
         com.arsenalgraft.rift.model.CoreModelCollision.acceptClient(state);
         ConquestTerrainVisibility.accept(state);
+    }
+
+    static java.util.Map<Integer, OverlayUnit> parseOverlayUnits(CompoundTag battle) {
+        if (battle == null || battle.isEmpty() || !battle.contains("OverlayUnits", Tag.TAG_LIST)) {
+            return java.util.Map.of();
+        }
+        ListTag list = battle.getList("OverlayUnits", Tag.TAG_COMPOUND);
+        if (list.isEmpty()) return java.util.Map.of();
+        java.util.Map<Integer, OverlayUnit> map = new java.util.HashMap<>(list.size());
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag row = list.getCompound(i);
+            int id = row.getInt("EntityId");
+            String kind = row.getString("Kind");
+            if (kind.isEmpty()) continue;
+            map.put(id, new OverlayUnit(id, kind,
+                    row.getBoolean("Charging"), row.getBoolean("Exposed"), row.getBoolean("Broken")));
+        }
+        return java.util.Map.copyOf(map);
+    }
+
+    @Nullable
+    public static OverlayUnit overlayUnit(int entityId) {
+        return overlayUnits.get(entityId);
+    }
+
+    public static int battleElapsed() {
+        if (battleElapsedSnapshot < 0) return -1;
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level == null) return battleElapsedSnapshot;
+        return battleElapsedSnapshot + (int) Math.min(5L, Math.max(0L, level.getGameTime() - receivedAt));
+    }
+
+    static void setBattleElapsedForTest(int elapsed, long receivedTick) {
+        battleElapsedSnapshot = elapsed;
+        receivedAt = receivedTick;
+    }
+
+    static void setOverlayUnitsForTest(java.util.Map<Integer, OverlayUnit> units) {
+        overlayUnits = units == null ? java.util.Map.of() : java.util.Map.copyOf(units);
     }
     /** 收到快照时一次解码并缓存的维度列表与当前维度，避免每帧重复反序列化。 */
     public static List<DimensionConquest> dimensions() { return dimensions; }
@@ -89,6 +135,8 @@ public final class ClientConquestState {
         receivedAt = 0;
         sources = List.of();
         producing = Set.of();
+        overlayUnits = java.util.Map.of();
+        battleElapsedSnapshot = -1;
         com.arsenalgraft.rift.conquest.WorldLossRuntime.clearClient();
         com.arsenalgraft.rift.model.CoreModelCollision.clearClient();
         ConquestCoreRenderer.clear();

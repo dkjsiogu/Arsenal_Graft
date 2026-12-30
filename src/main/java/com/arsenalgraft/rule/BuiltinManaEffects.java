@@ -19,24 +19,58 @@ final class BuiltinManaEffects {
 
     static void registerManaEffects() {
         RuleRegistries.registerEffect("consume_mana", (arg, frame) -> {
-            RuleValue amount = RuleParser.parseValue(arg, frame);
+            ManaEffectSpec spec = parseManaEffectSpec(arg, frame);
             return context -> {
                 var entity = context.entity();
                 if (entity == null) return;
-                com.arsenalgraft.integration.spell.ManaAccess.consume(entity, (float) amount.eval(context));
+                float value = (float) spec.amount().eval(context);
+                if (value <= 0.0F) return;
+                if (com.arsenalgraft.integration.spell.ManaAccess.isAvailable()) {
+                    com.arsenalgraft.integration.spell.ManaAccess.consume(entity, value);
+                    if (spec.syncArcane() && entity instanceof net.minecraft.server.level.ServerPlayer sp
+                            && com.arsenalgraft.energy.ArcaneEnergy.max(sp) > 0.0D) {
+                        com.arsenalgraft.energy.ArcaneEnergy.consume(sp, value);
+                    }
+                } else if (com.arsenalgraft.energy.ArcaneEnergy.max(entity) > 0.0D) {
+                    com.arsenalgraft.energy.ArcaneEnergy.consume(entity, value);
+                }
             };
         });
 
         RuleRegistries.registerEffect("restore_mana", (arg, frame) -> {
-            RuleValue amount = RuleParser.parseValue(arg, frame);
+            ManaEffectSpec spec = parseManaEffectSpec(arg, frame);
             return context -> {
                 var entity = context.entity();
                 if (entity == null) return;
-                com.arsenalgraft.integration.spell.ManaAccess.restore(entity, (float) amount.eval(context));
+                float value = (float) spec.amount().eval(context);
+                if (value <= 0.0F) return;
+                if (com.arsenalgraft.integration.spell.ManaAccess.isAvailable()) {
+                    com.arsenalgraft.integration.spell.ManaAccess.restore(entity, value);
+                    if (spec.syncArcane() && entity instanceof net.minecraft.server.level.ServerPlayer sp
+                            && com.arsenalgraft.energy.ArcaneEnergy.max(sp) > 0.0D) {
+                        com.arsenalgraft.energy.ArcaneEnergy.restore(sp, value);
+                    }
+                } else if (com.arsenalgraft.energy.ArcaneEnergy.max(entity) > 0.0D) {
+                    com.arsenalgraft.energy.ArcaneEnergy.restore(entity, value);
+                }
             };
         });
 
         registerManaCompositeEffects();
+    }
+
+    private record ManaEffectSpec(RuleValue amount, boolean syncArcane) {}
+
+    private static ManaEffectSpec parseManaEffectSpec(com.google.gson.JsonElement arg, RuleParseException.Frame frame) {
+        if (arg.isJsonObject()) {
+            JsonObject obj = arg.getAsJsonObject();
+            if (obj.has("amount") || obj.has("syncArcane")) {
+                RuleValue amount = RuleParser.requireValue(obj, "amount", frame);
+                boolean syncArcane = obj.has("syncArcane") && obj.get("syncArcane").getAsBoolean();
+                return new ManaEffectSpec(amount, syncArcane);
+            }
+        }
+        return new ManaEffectSpec(RuleParser.parseValue(arg, frame), false);
     }
 
     private static void registerManaCompositeEffects() {

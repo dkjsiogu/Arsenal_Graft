@@ -163,6 +163,17 @@ public final class ProtocolExecutor {
         int cd = result.castResult() == CastResult.DEBOUNCE_ONLY ? RECAST_DEBOUNCE_TICKS : cost.cooldownTicks();
         ActiveSkills.spendProtocolCooldown(player, protocol.id(), cd);
         PacketDistributor.sendToPlayer(player, ArcaneStatePacket.from(player));
+        player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        com.arsenalgraft.network.BodySignalEventPacket.EventKind pulseKind =
+                switch (routeSource == null ? com.arsenalgraft.body.BodyRoute.GENERAL : routeSource.route()) {
+                    case MECHANICAL -> com.arsenalgraft.network.BodySignalEventPacket.EventKind.SKILL_CAST_MECH;
+                    case FLESH -> com.arsenalgraft.network.BodySignalEventPacket.EventKind.SKILL_CAST_FLESH;
+                    case MAGIC -> com.arsenalgraft.network.BodySignalEventPacket.EventKind.SKILL_CAST_ARCANE;
+                    default -> active.verb() == Verb.LUNGE_STEP
+                            ? com.arsenalgraft.network.BodySignalEventPacket.EventKind.SKILL_CAST_PHASE
+                            : com.arsenalgraft.network.BodySignalEventPacket.EventKind.SKILL_CAST_ARCANE;
+                };
+        com.arsenalgraft.network.BodySignalEventPacket.broadcast(player, pulseKind, 1.0F);
         return true;
     }
 

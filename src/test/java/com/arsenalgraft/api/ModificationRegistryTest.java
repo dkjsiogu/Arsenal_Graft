@@ -113,6 +113,63 @@ class ModificationRegistryTest {
         assertEquals(1, uninstallCalls.get());
     }
 
+    @Test
+    void uninstallClearsQuickSkillSlotReferences() {
+        PlayerModificationData data = new PlayerModificationData();
+        ModificationTemplate template = ModificationTemplate.builder(id("quick_skill_organ"))
+                .slotType(SlotType.BACK)
+                .build();
+        InstalledModification installed = data.installModification(template);
+        assertNotNull(installed);
+        String activeKey = "active:" + installed.getSlotId();
+        String artKey = "art:" + installed.getSlotId();
+        data.setQuickSkillSlot(0, activeKey);
+        data.setQuickSkillSlot(2, artKey);
+        data.setQuickSkillSlot(3, "proto:p0");
+
+        assertTrue(data.uninstallModification(installed.getSlotId()));
+        assertEquals("", data.getQuickSkillSlot(0));
+        assertEquals("", data.getQuickSkillSlot(2));
+        assertEquals("proto:p0", data.getQuickSkillSlot(3));
+    }
+
+    @Test
+    void legacySaveMissingScaleWithLevelRestoresScalingFromTemplate() {
+        var templates = com.arsenalgraft.support.TemplateTestSupport.loadAllTemplates();
+        var clamp = templates.stream()
+                .filter(t -> t.getId().getPath().equals("counter_shatter_clamp"))
+                .findFirst().orElseThrow();
+        ModificationRegistry.registerTemplate(clamp);
+        registered.add(clamp.getId());
+
+        InstalledModification original = new InstalledModification(clamp);
+        original.setLevel(2);
+        var tag = original.serializeNBT(com.arsenalgraft.support.McBootstrap.provider());
+        var comps = tag.getList("Components", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for (int i = 0; i < comps.size(); i++) {
+            var entry = comps.getCompound(i);
+            if (com.arsenalgraft.component.impl.AttributeComponent.TYPE.equals(entry.getString("Type"))) {
+                var data = entry.getCompound("Data");
+                data.remove("ScaleWithLevel");
+                data.remove("AppliedLevelScale");
+            }
+        }
+
+        InstalledModification restored = InstalledModification.deserializeNBT(
+                com.arsenalgraft.support.McBootstrap.provider(), tag);
+        assertNotNull(restored);
+        assertEquals(2, restored.getLevel());
+        var attr = (com.arsenalgraft.component.impl.AttributeComponent)
+                restored.getComponent(com.arsenalgraft.component.impl.AttributeComponent.TYPE);
+        assertNotNull(attr);
+        assertTrue(attr.scalesWithLevel(), "reconcileTemplateDefinition must restore scaleWithLevel on legacy saves");
+        assertEquals(1.32D, restored.attributeLevelScale(), 0.001D);
+
+        // Verify counter_arcane_dampener opts into syncArcane on restore_mana
+        var dampenerJson = com.arsenalgraft.support.TemplateTestSupport.templateJsonRaw("counter_arcane_dampener");
+        assertTrue(dampenerJson.contains("\"syncArcane\": true"));
+    }
+
     private static ResourceLocation id(String path) {
         return ResourceLocation.fromNamespaceAndPath("arsenalgraft_test", path);
     }

@@ -59,5 +59,41 @@
   "tags": [
     "sustain",
     "defensive"
-  ]
+  ],
+  "levelable": {
+    "maxLevel": 3,
+    "growth": 1.32,
+    "upgrades": [
+      {
+        "level": 2,
+        "requirements": [
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 12
+          },
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 6
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "requirements": [
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 24
+          },
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 12
+          },
+          {
+            "item": "minecraft:quartz",
+            "count": 8
+          }
+        ]
+      }
+    ]
+  }
 }

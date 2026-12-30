@@ -116,8 +116,10 @@ class WildAnomalyEntityTest {
                 StandardCharsets.UTF_8)).getAsJsonObject();
         assertEquals("arsenalgraft:main/discover_wild_site", advancement.get("parent").getAsString());
         assertEquals(1, advancement.getAsJsonArray("requirements").size());
-        assertEquals(3, advancement.getAsJsonArray("requirements").get(0).getAsJsonArray().size());
-        assertEquals(3, advancement.getAsJsonObject("criteria").size());
+        assertEquals(5, advancement.getAsJsonArray("requirements").get(0).getAsJsonArray().size());
+        assertEquals(5, advancement.getAsJsonObject("criteria").size());
+        assertTrue(advancement.getAsJsonObject("criteria").has("killed_pyroclast_crab"));
+        assertTrue(advancement.getAsJsonObject("criteria").has("killed_phase_ray"));
     }
 
     @Test
@@ -157,21 +159,53 @@ class WildAnomalyEntityTest {
     @Test
     void counterOrganTemplatesExistForEveryActiveCounterModule() {
         var templates = com.arsenalgraft.support.TemplateTestSupport.loadAllTemplates().stream()
-                .map(com.arsenalgraft.api.ModificationTemplate::getId)
-                .collect(java.util.stream.Collectors.toSet());
+                .collect(java.util.stream.Collectors.toMap(
+                        com.arsenalgraft.api.ModificationTemplate::getId, t -> t));
         assertEquals("arsenalgraft:counter_shatter_clamp",
                 WildAnomalyEntity.counterOrganTemplate(WildAnomalyEntity.CounterModule.SHATTER_CLAMP).toString());
         assertEquals("arsenalgraft:counter_clot_needle",
                 WildAnomalyEntity.counterOrganTemplate(WildAnomalyEntity.CounterModule.CLOT_NEEDLE).toString());
         assertEquals("arsenalgraft:counter_arcane_dampener",
                 WildAnomalyEntity.counterOrganTemplate(WildAnomalyEntity.CounterModule.ARCANE_DAMPENER).toString());
+        assertEquals("arsenalgraft:counter_wing_shear",
+                WildAnomalyEntity.counterOrganTemplate(WildAnomalyEntity.CounterModule.WING_SHEAR).toString());
         for (WildAnomalyEntity.CounterModule module : List.of(
                 WildAnomalyEntity.CounterModule.SHATTER_CLAMP,
                 WildAnomalyEntity.CounterModule.CLOT_NEEDLE,
-                WildAnomalyEntity.CounterModule.ARCANE_DAMPENER)) {
-            assertTrue(templates.contains(WildAnomalyEntity.counterOrganTemplate(module)),
-                    "Missing shipped counter organ template for " + module);
+                WildAnomalyEntity.CounterModule.ARCANE_DAMPENER,
+                WildAnomalyEntity.CounterModule.WING_SHEAR)) {
+            var template = templates.get(WildAnomalyEntity.counterOrganTemplate(module));
+            assertNotNull(template, "Missing shipped counter organ template for " + module);
+            assertEquals(3, template.getLevelable().maxLevel(),
+                    "Counter organ must support real Lv.1..3 growth: " + module);
+            assertTrue(template.getLevelable().canUpgrade(),
+                    "Counter organ must declare upgrade steps: " + module);
+            var attr = (com.arsenalgraft.component.impl.AttributeComponent)
+                    template.getComponent(com.arsenalgraft.component.impl.AttributeComponent.TYPE);
+            assertNotNull(attr, "Counter organ must carry attribute component: " + module);
+            assertTrue(attr.scalesWithLevel(), "Counter organ attributes must scale with level: " + module);
         }
+        // Check all 8 original native active-skill organs + counter_wing_shear have levelable >= 3
+        for (String id : List.of("grudge_spine", "hex_core_prismatic_eye", "high_density_musculature",
+                "hunter_ear", "kinetic_reservoir", "reinforced_arm", "return_compass_heart",
+                "territory_pleura", "counter_wing_shear")) {
+            var template = templates.get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("arsenalgraft", id));
+            assertNotNull(template, "Missing active skill organ: " + id);
+            assertTrue(template.getLevelable().maxLevel() >= 3 && template.getLevelable().canUpgrade(),
+                    "Active skill organ must have real levelable >= 3: " + id);
+        }
+        // Wing shear detection & beam fairness checks
+        assertEquals(WildAnomalyEntity.CounterModule.WING_SHEAR,
+                WildAnomalyEntity.defaultCounterFor(WildAnomalySpec.PHASE_RAY));
+        assertTrue(WildAnomalyEntity.shouldSelectWingShear(true, true, false, false));
+        assertTrue(WildAnomalyEntity.shouldSelectWingShear(true, false, true, false));
+        assertTrue(WildAnomalyEntity.shouldSelectWingShear(true, false, false, true));
+        assertFalse(WildAnomalyEntity.shouldSelectWingShear(true, false, false, false));
+        assertFalse(WildAnomalyEntity.shouldSelectWingShear(false, true, true, true));
+        assertTrue(WildAnomalyEntity.isBeamHitValid(true, 14.5D, true));
+        assertFalse(WildAnomalyEntity.isBeamHitValid(true, 14.6D, true));
+        assertFalse(WildAnomalyEntity.isBeamHitValid(true, 8.0D, false));
+        assertFalse(WildAnomalyEntity.isBeamHitValid(false, 4.0D, true));
     }
 
     private static void parseJson(Path path) throws IOException {

@@ -182,20 +182,24 @@ public final class ActiveSkills {
         return true;
     }
 
-    public static boolean autoAssignIfRoom(Player player, InstalledModification mod) {
-        if (player == null || mod == null) return false;
-        boolean active = mod.getComponent(ActiveSkillComponent.TYPE) instanceof ActiveSkillComponent
-                || mod.getComponent(ArcaneArtComponent.TYPE) instanceof ArcaneArtComponent;
-        if (!active) return false;
-        String key = mod.getComponent(ActiveSkillComponent.TYPE) instanceof ActiveSkillComponent
-                ? "active:" + mod.getSlotId() : "art:" + mod.getSlotId();
+    public static int autoAssignIfRoom(Player player, InstalledModification mod) {
+        if (player == null || mod == null) return -1;
+        boolean hasSkill = mod.getComponent(ActiveSkillComponent.TYPE) instanceof ActiveSkillComponent;
+        boolean hasArt = mod.getComponent(ArcaneArtComponent.TYPE) instanceof ArcaneArtComponent;
+        if (!hasSkill && !hasArt) return -1;
+        String key = hasSkill ? "active:" + mod.getSlotId() : "art:" + mod.getSlotId();
         var data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        if (data.findQuickSkillSlot(key) >= 0) return false;
-        for (int slot = 0; slot < 4; slot++) if (data.getQuickSkillSlot(slot).isEmpty()) {
-            data.setQuickSkillSlot(slot, key);
-            return true;
+        if (data.findQuickSkillSlot(key) >= 0) return -1;
+        java.util.Set<String> validKeys = new java.util.HashSet<>();
+        for (Choice choice : choices(player)) validKeys.add(choice.key());
+        for (int slot = 0; slot < 4; slot++) {
+            String current = data.getQuickSkillSlot(slot);
+            if (current.isEmpty() || !validKeys.contains(current)) {
+                data.setQuickSkillSlot(slot, key);
+                return slot;
+            }
         }
-        return false;
+        return -1;
     }
 
     public static boolean hasNativeSelected(Player player) {

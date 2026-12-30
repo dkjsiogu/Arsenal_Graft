@@ -20,6 +20,8 @@ final class CoreHeavyGoal extends Goal {
     private int nextHeavy;
     private int windup;
     private Vec3 heavyTarget;
+    private Component savedCustomName;
+    private boolean savedCustomNameVisible;
 
     CoreHeavyGoal(Mob mob, ConquestBattle battle, int front, boolean boss, boolean elite) {
         this.mob = mob;
@@ -87,12 +89,22 @@ final class CoreHeavyGoal extends Goal {
 
     private void telegraph(boolean charging) {
         mob.setGlowingTag(charging || boss);
+        mob.getPersistentData().putBoolean("ConquestCharging", charging);
         if (charging) {
+            savedCustomName = mob.getCustomName();
+            savedCustomNameVisible = mob.isCustomNameVisible();
             mob.setCustomName(Component.translatable("conquest.arsenalgraft.unit." + (boss ? "boss" : "elite")
                     + ".charging", battle.stage(), mob.getType().getDescription()));
+            mob.setCustomNameVisible(true);
         } else {
-            mob.setCustomName(DimensionalEcology.nativeDefenderTitle(
-                    battle.ecologyKind(), battle.stage(), mob, elite, boss));
+            if (savedCustomName != null) {
+                mob.setCustomName(savedCustomName);
+                mob.setCustomNameVisible(savedCustomNameVisible);
+                savedCustomName = null;
+            } else {
+                mob.setCustomName(DimensionalEcology.nativeDefenderTitle(
+                        battle.ecologyKind(), battle.stage(), mob, elite, boss));
+            }
         }
     }
 

@@ -95,6 +95,7 @@ public class BodyHostEntity extends PathfinderMob {
     private long lastCombatLogTick = Long.MIN_VALUE;
     private int lastLinkLogTargetId = Integer.MIN_VALUE;
     private long lastLinkLogTick = Long.MIN_VALUE;
+    private int clientAnimStartTick = 0;
     private java.util.UUID controller;
 
     public java.util.UUID controller() { return controller; }
@@ -232,9 +233,18 @@ public class BodyHostEntity extends PathfinderMob {
         return ordinal < 0 || ordinal >= states.length ? AnimState.IDLE : states[ordinal];
     }
 
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (level().isClientSide && DATA_ANIM_STATE.equals(key)) {
+            clientAnimStartTick = tickCount;
+        }
+    }
+
     /** Age of the current action in ticks, including the renderer's partial tick. */
     public float animAge(float partialTick) {
-        return Math.max(0.0F, (tickCount + partialTick) - entityData.get(DATA_ANIM_TICK));
+        int start = level().isClientSide ? clientAnimStartTick : entityData.get(DATA_ANIM_TICK);
+        return Math.max(0.0F, (tickCount + partialTick) - start);
     }
 
     /** Starts a synchronized action on the server. The client receives both state and start tick. */

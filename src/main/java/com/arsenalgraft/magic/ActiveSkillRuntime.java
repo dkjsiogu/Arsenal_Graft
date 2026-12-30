@@ -59,6 +59,9 @@ public final class ActiveSkillRuntime {
     private static final Map<UUID, LungeState> LUNGES = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> FALL_GRACE_UNTIL = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> FRENZY_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, DodgeWindow> SIDESTEP_DODGE_UNTIL = new ConcurrentHashMap<>();
+
+    private record DodgeWindow(ServerLevel level, long expiresAt) {}
 
     private record Anchor(ServerLevel level, Vec3 position, long expiresAt) {}
     private record ShellState(ServerLevel level, Vec3 fixedCenter, int ticksLeft, UUID sourceSlotId,
@@ -75,6 +78,7 @@ public final class ActiveSkillRuntime {
             LUNGES.remove(id);
             FALL_GRACE_UNTIL.remove(id);
             FRENZY_UNTIL.remove(id);
+            SIDESTEP_DODGE_UNTIL.remove(id);
             ActiveSkills.clearProtocolCooldowns(id);
         });
     }
@@ -127,19 +131,46 @@ public final class ActiveSkillRuntime {
             case GRUDGE_ROAR -> grudgeRoar(player, skill, level);
             case AMBER_SHELL -> amberShell(player, skill, level, slotId);
             case RETURN_TETHER -> returnTether(player, skill, level);
+            case PHASE_SIDESTEP -> phaseSidestep(player, skill, level);
         };
         if (outcome == CastResult.FAILED) return false;
         int cd = switch (outcome) {
             case DEBOUNCE_ONLY -> RECAST_DEBOUNCE_TICKS;
-            case EXTENDED_COOLDOWN -> Math.round(skill.maxCooldown() * 1.20F);
-            case FULL_COOLDOWN -> skill.maxCooldown();
+            case EXTENDED_COOLDOWN -> Math.round(effectiveMaxCooldown(skill, level) * 1.20F);
+            case FULL_COOLDOWN -> effectiveMaxCooldown(skill, level);
             case FAILED -> 0;
         };
         if (cd > 0) {
             skill.spend(cd);
             PacketDistributor.sendToPlayer(player, ArcaneStatePacket.from(player));
         }
+        player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        BodySignalEventPacket.broadcast(player, pulseKindFor(skill.kind()), 1.0F);
         return true;
+    }
+
+    private static int effectiveMaxCooldown(ActiveSkillComponent skill, int level) {
+        if (skill.kind() == ActiveSkillComponent.Kind.PHASE_SIDESTEP) {
+            return phaseSidestepCooldown(skill.maxCooldown(), level);
+        }
+        return skill.maxCooldown();
+    }
+
+    public static int phaseSidestepCooldown(int baseTicks, int level) {
+        return Math.max(60, Math.round(baseTicks * (1.0F - 0.15F * Math.max(0, level - 1))));
+    }
+
+    public static double phaseSidestepDistance(int level) {
+        return 4.5D + 0.75D * Math.max(0, Math.min(3, level) - 1);
+    }
+
+    private static BodySignalEventPacket.EventKind pulseKindFor(ActiveSkillComponent.Kind kind) {
+        return switch (kind) {
+            case HYDRAULIC_WINCH, VENT_SLAM -> BodySignalEventPacket.EventKind.SKILL_CAST_MECH;
+            case PREDATOR_LUNGE, GRUDGE_ROAR -> BodySignalEventPacket.EventKind.SKILL_CAST_FLESH;
+            case PHASE_SIDESTEP -> BodySignalEventPacket.EventKind.SKILL_CAST_PHASE;
+            default -> BodySignalEventPacket.EventKind.SKILL_CAST_ARCANE;
+        };
     }
 
     public static void tick(ServerPlayer player) {
@@ -233,6 +264,42 @@ public final class ActiveSkillRuntime {
         if (frenzy != null && now > frenzy) {
             FRENZY_UNTIL.remove(id);
         }
+
+        DodgeWindow dodge = SIDESTEP_DODGE_UNTIL.get(id);
+        if (dodge != null && (dodge.level() != level || now > dodge.expiresAt())) {
+            SIDESTEP_DODGE_UNTIL.remove(id);
+        }
+    }
+
+    /** 侧闪短暂闪避窗只拦截常规战斗/弹射物/魔法伤害，绝不吞掉虚空、摔落、饥饿、溺水或破无敌真伤。 */
+    public static boolean canDodgeDamage(net.minecraft.world.damagesource.DamageSource source) {
+        if (source == null) return false;
+        return !source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD)
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.FALL)
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.STARVE)
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.DROWN)
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL);
+    }
+
+    @SubscribeEvent
+    public static void onPlayerChangedDimension(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent event) {
+        SIDESTEP_DODGE_UNTIL.remove(event.getEntity().getUUID());
+    }
+
+    @SubscribeEvent
+    public static void onSidestepDodge(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        DodgeWindow dodge = SIDESTEP_DODGE_UNTIL.get(player.getUUID());
+        if (dodge == null) return;
+        if (dodge.level() != player.serverLevel() || player.serverLevel().getGameTime() > dodge.expiresAt()) {
+            SIDESTEP_DODGE_UNTIL.remove(player.getUUID());
+            return;
+        }
+        if (!canDodgeDamage(event.getSource())) return;
+        event.setCanceled(true);
+        fx(player, WorldVfxPacket.Kind.PULSE_RING, player.position().add(0, 0.9, 0),
+                Vec3.ZERO, 1.4F, 0.65F, 0xC87AFF);
     }
 
     @SubscribeEvent
@@ -253,6 +320,7 @@ public final class ActiveSkillRuntime {
         LUNGES.clear();
         FALL_GRACE_UNTIL.clear();
         FRENZY_UNTIL.clear();
+        SIDESTEP_DODGE_UNTIL.clear();
         ProtocolExecutor.clearAll();
         ActiveSkills.clearAllProtocolCooldowns();
     }
@@ -809,5 +877,97 @@ public final class ActiveSkillRuntime {
         addSignal(network(p), BodySignal.NEURAL_OVERLOAD, 5.0, "return_tether");
         ANCHORS.remove(id);
         return CastResult.FULL_COOLDOWN;
+    }
+
+    /** 9. 相位折翼侧闪（Mid · 魔/机动 · 维改·折翼棱鳍专属）：沿横向/当前移速安全瞬步折跃 + 虚空残影 + 短窗闪避。 */
+    private static CastResult phaseSidestep(ServerPlayer p, ActiveSkillComponent skill, int level) {
+        ServerLevel sLevel = p.serverLevel();
+        Vec3 origin = p.position();
+        Vec3 look = p.getLookAngle();
+        Vec3 horizLook = new Vec3(look.x, 0.0D, look.z);
+        Vec3 fwd = horizLook.lengthSqr() > 1e-4 ? horizLook.normalize() : new Vec3(0.0D, 0.0D, 1.0D);
+        Vec3 right = new Vec3(-fwd.z, 0.0D, fwd.x);
+        Vec3 vel = p.getKnownMovement();
+        Vec3 horizVel = new Vec3(vel.x, 0.0D, vel.z);
+        if (horizVel.lengthSqr() <= 0.0025D) {
+            Vec3 fallback = p.getDeltaMovement();
+            horizVel = new Vec3(fallback.x, 0.0D, fallback.z);
+        }
+        Vec3 sideDir;
+        if (horizVel.lengthSqr() > 0.0025D) {
+            sideDir = horizVel.normalize();
+        } else {
+            double sign = ((p.tickCount / 20) % 2 == 0) ? 1.0D : -1.0D;
+            sideDir = right.scale(sign).add(fwd.scale(0.30D)).normalize();
+        }
+        double maxDist = phaseSidestepDistance(level);
+        Vec3 dest = findSafeSidestepDestination(sLevel, p, sideDir, maxDist);
+        if (dest == null) {
+            dest = findSafeSidestepDestination(sLevel, p, sideDir.scale(-1.0D), maxDist);
+        }
+        if (dest == null) {
+            p.displayClientMessage(Component.translatable("message.arsenalgraft.skill.blocked"), true);
+            return CastResult.FAILED;
+        }
+        p.teleportTo(dest.x, dest.y, dest.z);
+        p.resetFallDistance();
+        p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24, 1, true, false));
+        SIDESTEP_DODGE_UNTIL.put(p.getUUID(), new DodgeWindow(sLevel, sLevel.getGameTime() + 8L));
+
+        Vec3 from = origin.add(0.0D, 0.95D, 0.0D);
+        Vec3 to = dest.add(0.0D, 0.95D, 0.0D);
+        Vec3 delta = to.subtract(from);
+        float len = (float) Math.max(0.5D, delta.length());
+        WorldVfxPacket.broadcast(sLevel, WorldVfxPacket.Kind.PROTOCOL_BEAM,
+                from.x, from.y, from.z,
+                (float) (delta.x / len), (float) (delta.y / len), (float) (delta.z / len),
+                len, 1.05F, 0xC87AFF, 1, 14);
+        fx(p, WorldVfxPacket.Kind.PULSE_RING, origin.add(0.0D, 0.5D, 0.0D), Vec3.ZERO, 1.7F, 0.85F, 0x5CE6F5);
+        fx(p, WorldVfxPacket.Kind.PULSE_RING, dest.add(0.0D, 0.5D, 0.0D), Vec3.ZERO, 1.9F, 0.95F, 0xC87AFF);
+        sLevel.playSound(null, BlockPos.containing(dest), SoundEvents.ENDERMAN_TELEPORT,
+                SoundSource.PLAYERS, 0.80F, 1.45F);
+        sLevel.playSound(null, BlockPos.containing(dest), SoundEvents.AMETHYST_BLOCK_CHIME,
+                SoundSource.PLAYERS, 0.70F, 1.65F);
+
+        double cost = skill.resourceCost() > 0 ? skill.resourceCost() : 16.0D;
+        if (ArcaneEnergy.current(p) >= cost) ArcaneEnergy.consume(p, cost);
+        else addSignal(network(p), BodySignal.ARCANE_PRESSURE, 6.0D, "phase_sidestep");
+        return CastResult.FULL_COOLDOWN;
+    }
+
+    private static Vec3 findSafeSidestepDestination(ServerLevel level, Entity entity, Vec3 dir, double maxDist) {
+        Vec3 origin = entity.position();
+        Vec3 rayStart = origin.add(0.0D, 0.9D, 0.0D);
+        AABB baseBox = entity.getBoundingBox();
+        for (double dist = maxDist; dist >= 1.5D; dist -= 0.5D) {
+            Vec3 raw = origin.add(dir.scale(dist));
+            for (double yOff : new double[]{0.0D, 0.6D, 1.1D, -0.5D}) {
+                Vec3 candidate = raw.add(0.0D, yOff, 0.0D);
+                BlockPos pos = BlockPos.containing(candidate);
+                if (!level.getWorldBorder().isWithinBounds(pos) || !level.hasChunkAt(pos)) continue;
+                // 禁止穿墙侧闪：起点胸口到终点胸口之间必须无实心碰撞体遮挡
+                Vec3 rayEnd = candidate.add(0.0D, 0.9D, 0.0D);
+                var wallHit = level.clip(new net.minecraft.world.level.ClipContext(
+                        rayStart, rayEnd,
+                        net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                        net.minecraft.world.level.ClipContext.Fluid.NONE, entity));
+                if (wallHit.getType() == HitResult.Type.BLOCK) continue;
+                if (!level.noCollision(entity, baseBox.move(candidate.subtract(origin)))) continue;
+                if (!level.getFluidState(pos).isEmpty() || !level.getFluidState(pos.above()).isEmpty()) continue;
+                // 严格可站立地面：正下方 3 格内须有非空、无危险流体、有真实碰撞箱的坚固方块
+                BlockPos.MutableBlockPos cursor = pos.mutable();
+                boolean hasSolidFloor = false;
+                for (int down = 0; down < 3; down++) {
+                    cursor.move(0, -1, 0);
+                    if (!level.getFluidState(cursor).isEmpty()) break;
+                    if (!level.getBlockState(cursor).getCollisionShape(level, cursor).isEmpty()) {
+                        hasSolidFloor = true;
+                        break;
+                    }
+                }
+                if (hasSolidFloor) return candidate;
+            }
+        }
+        return null;
     }
 }

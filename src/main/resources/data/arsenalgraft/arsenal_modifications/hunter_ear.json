@@ -66,5 +66,41 @@
         }
       ]
     }
-  ]
+  ],
+  "levelable": {
+    "maxLevel": 3,
+    "growth": 1.32,
+    "upgrades": [
+      {
+        "level": 2,
+        "requirements": [
+          {
+            "item": "minecraft:rabbit_hide",
+            "count": 8
+          },
+          {
+            "item": "minecraft:phantom_membrane",
+            "count": 2
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "requirements": [
+          {
+            "item": "minecraft:rabbit_hide",
+            "count": 16
+          },
+          {
+            "item": "minecraft:phantom_membrane",
+            "count": 4
+          },
+          {
+            "item": "minecraft:amethyst_shard",
+            "count": 6
+          }
+        ]
+      }
+    ]
+  }
 }

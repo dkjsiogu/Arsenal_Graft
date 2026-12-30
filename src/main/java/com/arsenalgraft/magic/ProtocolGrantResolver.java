@@ -211,6 +211,7 @@ public final class ProtocolGrantResolver {
                 case GRUDGE_ROAR -> { add(deliveries, Delivery.SELF, grant); add(verbs, Verb.BLOOD_ROAR, grant); }
                 case AMBER_SHELL -> { add(deliveries, Delivery.AIM_POINT, grant); add(verbs, Verb.STASIS_SHELL, grant); }
                 case RETURN_TETHER -> { add(deliveries, Delivery.ANCHOR, grant); add(verbs, Verb.TETHER_RECALL, grant); }
+                case PHASE_SIDESTEP -> { add(deliveries, Delivery.SELF, grant); add(verbs, Verb.LUNGE_STEP, grant); add(couplings, Coupling.PHASE_PIERCE, grant); }
             }
         }
     }

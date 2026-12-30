@@ -144,6 +144,12 @@ class ArsenalHudRendererTest {
         assertTrue(ArsenalHudRenderer.openingCapsuleY(true) > ArsenalHudRenderer.openingCapsuleY(false),
                 "Iron's Spellbooks 法力条位于左上角时，开荒微胶囊必须下移避让");
         assertEquals(HudLayout.MARGIN, ArsenalHudRenderer.openingCapsuleY(false));
+        assertFalse(ArsenalHudRenderer.shouldShowWheelBadge(0));
+        assertTrue(ArsenalHudRenderer.shouldShowWheelBadge(1));
+        assertTrue(ArsenalHudRenderer.shouldShowWheelBadge(4));
+        assertTrue(ArsenalHudRenderer.shouldRenderQuickBar(1, 400),
+                "1600x900 GUI Scale 4 (screenW=400) 下快捷技能栏仍必须可见");
+        assertFalse(ArsenalHudRenderer.shouldRenderQuickBar(0, 400));
     }
 
     @Test

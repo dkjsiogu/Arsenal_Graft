@@ -40,7 +40,12 @@ public record BodySignalEventPacket(EventKind kind, float amount, int entityId) 
         ARROW_CATCH,
         ARROW_REDIRECT,
         OPERATION_BLOCKED,
-        DEFENSE_FAILURE
+        DEFENSE_FAILURE,
+        SKILL_CAST_MECH,
+        SKILL_CAST_FLESH,
+        SKILL_CAST_ARCANE,
+        SKILL_CAST_PHASE,
+        COUNTER_TRIGGER
     }
 
     public static void send(net.minecraft.server.level.ServerPlayer player, EventKind kind, float amount) {
@@ -48,17 +53,10 @@ public record BodySignalEventPacket(EventKind kind, float amount, int entityId) 
                 new BodySignalEventPacket(kind, amount, player.getId()));
     }
 
-    /** 广播给所有追踪该实体的玩家(旁观者也能看到护盾特效)。 */
+    /** 广播给所有追踪该实体的玩家与本人(旁观者也能看到护盾/技能脉冲特效，绝不跨维全服发送)。 */
     public static void broadcast(net.minecraft.server.level.ServerPlayer player, EventKind kind, float amount) {
         var packet = new BodySignalEventPacket(kind, amount, player.getId());
-        // 受击者自己
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(player, packet);
-        // 追踪此玩家的其他玩家(旁观者)
-        for (net.minecraft.server.level.ServerPlayer viewer : player.server.getPlayerList().getPlayers()) {
-            if (viewer != player && viewer.hasLineOfSight(player)) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(viewer, packet);
-            }
-        }
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, packet);
     }
 
     private static void encode(FriendlyByteBuf buf, BodySignalEventPacket packet) {

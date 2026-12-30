@@ -253,16 +253,19 @@ public class ArsenalHudRenderer {
 
     private static void renderHud(GuiGraphics graphics, Minecraft mc) {
         int screenW = mc.getWindow().getGuiScaledWidth();
+        int screenH = mc.getWindow().getGuiScaledHeight();
         renderOpeningCapsule(graphics, mc, screenW);
         if (cachedTotalMods <= 0) {
             return;
         }
+        float alpha = idleAlpha();
+        // 快捷技能栏独立于左侧状态板宽屏阈值，确保 1600×900 GUI Scale 4 下始终清晰可见！
+        renderQuickSkillBar(graphics, mc, screenW, screenH, alpha);
         if (!HudLayout.leftVisible(screenW)) {
             return;
         }
-        float alpha = idleAlpha();
         int x = HUD_X;
-        int y = hudY(screenW, mc.getWindow().getGuiScaledHeight());
+        int y = hudY(screenW, screenH);
         int w = hudWidth(screenW);
 
         HudSkin.panel(graphics, x, y, w, HUD_H, alpha);
@@ -285,7 +288,6 @@ public class ArsenalHudRenderer {
         renderEnergyRow(graphics, mc, x, y + AETHER_ROW_Y, w, HudSkin.ICON_AETHER,
                 cachedAetherCurrent, cachedAetherMax, AETHER_COLOR, alpha, "gui.arsenalgraft.hud_aether");
         renderSpellChip(graphics, mc, x, y, w, alpha);
-        renderQuickSkillBar(graphics, mc, screenW, mc.getWindow().getGuiScaledHeight(), alpha);
     }
 
     /** 左上角开荒微胶囊 Y 坐标：Iron's Spellbooks 法力条位于左上角时自动下移避让，留出充足呼吸间距。 */
@@ -324,6 +326,15 @@ public class ArsenalHudRenderer {
                 HudSkin.alphaColor(0xFF5CE6F5, pillAlpha));
         graphics.drawString(mc.font, text, pillX + 5, pillY + 3,
                 HudSkin.alphaColor(0xFFE4F6F8, 0.92F), false);
+    }
+
+    /** 即使只有 1 个可用主动技，也显示 [H] 轮盘角标，消除入口暗门。 */
+    public static boolean shouldShowWheelBadge(int totalActiveChoices) {
+        return totalActiveChoices >= 1;
+    }
+
+    public static boolean shouldRenderQuickBar(int totalMods, int screenW) {
+        return totalMods > 0 && screenW / 2 + 96 + 26 <= screenW - HudLayout.MARGIN;
     }
 
     /**
@@ -410,7 +421,7 @@ public class ArsenalHudRenderer {
 
             lastDrawnRight = drawX + chipW;
         }
-        if (cachedTotalActiveChoices >= 2) {
+        if (shouldShowWheelBadge(cachedTotalActiveChoices)) {
             String wheelKey = ArsenalKeyBindings.shortKeyLabel(ArsenalKeyBindings.ACTIVE_SKILL_WHEEL);
             int pillW = Math.max(16, mc.font.width(wheelKey) + 6);
             int pillX = lastDrawnRight + gap;

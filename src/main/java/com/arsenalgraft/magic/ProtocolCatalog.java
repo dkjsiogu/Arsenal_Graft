@@ -28,6 +28,7 @@ public final class ProtocolCatalog {
             case GRUDGE_ROAR -> new BodyProtocol(id, Delivery.SELF, Verb.BLOOD_ROAR, List.of(Coupling.VAMPIRIC_SIPHON));
             case AMBER_SHELL -> new BodyProtocol(id, Delivery.AIM_POINT, Verb.STASIS_SHELL, List.of(Coupling.ANTIGRAVITY));
             case RETURN_TETHER -> new BodyProtocol(id, Delivery.ANCHOR, Verb.TETHER_RECALL, List.of());
+            case PHASE_SIDESTEP -> new BodyProtocol(id, Delivery.SELF, Verb.LUNGE_STEP, List.of(Coupling.PHASE_PIERCE));
         };
     }
 

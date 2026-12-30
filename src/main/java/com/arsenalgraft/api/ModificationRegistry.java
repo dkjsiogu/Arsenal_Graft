@@ -219,7 +219,7 @@ public class ModificationRegistry {
             installed.onInstall(player);
             componentsInstalled = true;
             if (player instanceof ServerPlayer serverPlayer) {
-                com.arsenalgraft.magic.ActiveSkills.autoAssignIfRoom(serverPlayer, installed);
+                notifyInstalledSkillOrCounter(serverPlayer, installed);
             }
             // 规则语言的 install 挂载点。放在这里而不是 InstalledModification.onInstall,
             // 是因为后者也被重生重应用与启用切换复用（见 RuleLifecycle 的语义边界说明）。
@@ -401,6 +401,52 @@ public class ModificationRegistry {
         }
         if (player instanceof ServerPlayer serverPlayer) {
             com.arsenalgraft.magic.ActiveSkillRuntime.tick(serverPlayer);
+        }
+    }
+
+    private static final String[] QUICK_KEYBIND_IDS = {
+            "key.arsenalgraft.cast_void_aspect",
+            "key.arsenalgraft.cast_void_aspect_alt",
+            "key.arsenalgraft.cast_slot_2",
+            "key.arsenalgraft.cast_slot_3"
+    };
+
+    private static void notifyInstalledSkillOrCounter(ServerPlayer player, InstalledModification installed) {
+        var skillComp = installed.getComponent(com.arsenalgraft.component.impl.ActiveSkillComponent.TYPE);
+        var artComp = installed.getComponent(com.arsenalgraft.component.impl.ArcaneArtComponent.TYPE);
+        boolean hasSkill = skillComp instanceof com.arsenalgraft.component.impl.ActiveSkillComponent;
+        boolean hasArt = artComp instanceof com.arsenalgraft.component.impl.ArcaneArtComponent;
+        if (hasSkill || hasArt) {
+            String key = hasSkill ? "active:" + installed.getSlotId() : "art:" + installed.getSlotId();
+            var data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+            boolean alreadyBound = data.findQuickSkillSlot(key) >= 0;
+            int assigned = com.arsenalgraft.magic.ActiveSkills.autoAssignIfRoom(player, installed);
+            net.minecraft.network.chat.Component skillName = hasSkill
+                    ? net.minecraft.network.chat.Component.translatable(
+                    ((com.arsenalgraft.component.impl.ActiveSkillComponent) skillComp).kind().translationKey())
+                    : net.minecraft.network.chat.Component.translatable(
+                    ((com.arsenalgraft.component.impl.ArcaneArtComponent) artComp).kind().translationKey());
+            if (assigned >= 0 && assigned < QUICK_KEYBIND_IDS.length) {
+                net.minecraft.network.chat.Component msg = net.minecraft.network.chat.Component.translatable(
+                        "message.arsenalgraft.skill.auto_bound", skillName,
+                        net.minecraft.network.chat.Component.keybind(QUICK_KEYBIND_IDS[assigned]));
+                player.displayClientMessage(msg, true);
+                player.sendSystemMessage(msg);
+            } else if (!alreadyBound) {
+                net.minecraft.network.chat.Component msg = net.minecraft.network.chat.Component.translatable(
+                        "message.arsenalgraft.skill.slots_full", skillName);
+                player.displayClientMessage(msg, true);
+                player.sendSystemMessage(msg);
+            }
+            return;
+        }
+        ModificationTemplate template = installed.getTemplate();
+        if (template != null && template.getTags().contains("counter_graft")) {
+            String path = installed.getTemplateId().getPath();
+            String hintKey = "message.arsenalgraft.counter_graft.installed." + path;
+            net.minecraft.network.chat.Component msg = net.minecraft.network.chat.Component.translatable(hintKey);
+            player.displayClientMessage(msg, true);
+            player.sendSystemMessage(msg);
         }
     }
 }

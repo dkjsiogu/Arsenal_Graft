@@ -38,9 +38,9 @@ class WildAnomalyRendererTest {
         Path renderer = Path.of(System.getProperty("arsenalgraft.projectDir", "."))
                 .resolve("src/main/java/com/arsenalgraft/client/renderer/WildAnomalySculptedRenderer.java");
         String source = Files.readString(renderer);
-        assertTrue(source.contains("case PYROCLAST_CRAB -> r.renderPyroclastCrab(pose, buffers);"));
-        assertTrue(source.contains("case PHASE_RAY -> r.renderPhaseRay(pose, buffers);"));
-        for (String method : List.of("crabGlow", "rayGlow", "striderGlow", "stalkerGlow", "sentinelGlow")) {
+        assertTrue(source.contains("case PYROCLAST_CRAB -> r.renderPyroclastCrab(pose, buffers, module);"));
+        assertTrue(source.contains("case PHASE_RAY -> r.renderPhaseRay(pose, buffers, module);"));
+        for (String method : List.of("crabGlow", "rayGlow", "striderGlow", "stalkerGlow", "sentinelGlow", "renderCounterGlow")) {
             int start = source.indexOf("private void " + method + "(");
             assertTrue(start >= 0, "Missing glow pass method: " + method);
             int end = source.indexOf("\n    }", start);

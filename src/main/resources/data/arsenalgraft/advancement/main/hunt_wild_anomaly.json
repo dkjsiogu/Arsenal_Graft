@@ -22,9 +22,17 @@
     "killed_astrolabe_sentinel": {
       "trigger": "minecraft:player_killed_entity",
       "conditions": { "entity": { "type": "arsenalgraft:astrolabe_sentinel" } }
+    },
+    "killed_pyroclast_crab": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": { "entity": { "type": "arsenalgraft:pyroclast_crab" } }
+    },
+    "killed_phase_ray": {
+      "trigger": "minecraft:player_killed_entity",
+      "conditions": { "entity": { "type": "arsenalgraft:phase_ray" } }
     }
   },
   "requirements": [
-    ["killed_scrap_strider", "killed_ossuary_stalker", "killed_astrolabe_sentinel"]
+    ["killed_scrap_strider", "killed_ossuary_stalker", "killed_astrolabe_sentinel", "killed_pyroclast_crab", "killed_phase_ray"]
   ]
 }

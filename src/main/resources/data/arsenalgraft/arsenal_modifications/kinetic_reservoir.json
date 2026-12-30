@@ -54,5 +54,41 @@
   "tags": [
     "kinetic",
     "defensive"
-  ]
+  ],
+  "levelable": {
+    "maxLevel": 3,
+    "growth": 1.32,
+    "upgrades": [
+      {
+        "level": 2,
+        "requirements": [
+          {
+            "item": "minecraft:iron_ingot",
+            "count": 16
+          },
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 16
+          }
+        ]
+      },
+      {
+        "level": 3,
+        "requirements": [
+          {
+            "item": "minecraft:iron_ingot",
+            "count": 32
+          },
+          {
+            "item": "minecraft:copper_ingot",
+            "count": 32
+          },
+          {
+            "item": "minecraft:coal",
+            "count": 32
+          }
+        ]
+      }
+    ]
+  }
 }

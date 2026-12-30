@@ -183,12 +183,28 @@ public final class ActiveSkillWheelScreen extends Screen {
             }
         }
 
-        // 底部精简操作条
+        // 底部精简操作条 + 直达反射弧与键位编排按钮（消灭 Shift+R 暗门）
         Component hint = Component.translatable("gui.arsenalgraft.wheel.hint");
         int hintW = font.width(hint) + 14;
-        int hintY = Math.min(height - 20, cy + radius + NODE_H / 2 + 10);
+        int hintY = Math.min(height - 38, cy + radius + NODE_H / 2 + 10);
         g.fill(cx - hintW / 2, hintY - 3, cx + hintW / 2, hintY + 11, 0xCC0A1016);
         g.drawCenteredString(font, hint, cx, hintY, ArsenalScreenStyle.TEXT_DIM);
+
+        int[] btn = composerButtonBounds(cx, cy, radius, hintY, choices.isEmpty());
+        boolean hoverBtn = mouseX >= btn[0] && mouseX < btn[0] + btn[2] && mouseY >= btn[1] && mouseY < btn[1] + btn[3];
+        g.fill(btn[0], btn[1], btn[0] + btn[2], btn[1] + btn[3], hoverBtn ? 0xEE1F3A48 : 0xEE0F1D26);
+        ArsenalScreenStyle.border1px(g, btn[0], btn[1], btn[2], btn[3],
+                hoverBtn ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.ACCENT_DIM);
+        g.drawCenteredString(font, Component.translatable("gui.arsenalgraft.wheel.open_composer"),
+                btn[0] + btn[2] / 2, btn[1] + 4, hoverBtn ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.ACCENT);
+    }
+
+    private int[] composerButtonBounds(int cx, int cy, int radius, int hintY, boolean empty) {
+        int btnW = 128;
+        int btnH = 16;
+        int bx = cx - btnW / 2;
+        int by = empty ? (cy + 36) : Math.min(height - btnH - 4, hintY + 16);
+        return new int[]{bx, by, btnW, btnH};
     }
 
     private int pickSlice(int mouseX, int mouseY, int cx, int cy) {
@@ -204,6 +220,18 @@ public final class ActiveSkillWheelScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0) {
+            int cx = width / 2;
+            int cy = height / 2;
+            int radius = choices.size() > 8 ? WHEEL_RADIUS + 18 : WHEEL_RADIUS;
+            int hintY = Math.min(height - 38, cy + radius + NODE_H / 2 + 10);
+            int[] btn = composerButtonBounds(cx, cy, radius, hintY, choices.isEmpty());
+            if (mouseX >= btn[0] && mouseX < btn[0] + btn[2] && mouseY >= btn[1] && mouseY < btn[1] + btn[3]) {
+                releasedByAction = true;
+                if (minecraft != null) minecraft.setScreen(new ArcaneArtsScreen());
+                return true;
+            }
+        }
         int slice = pickSlice((int) mouseX, (int) mouseY, width / 2, height / 2);
         if (slice < 0 || slice >= choices.size()) return super.mouseClicked(mouseX, mouseY, button);
         ActiveSkills.Choice choice = choices.get(slice);

@@ -200,8 +200,22 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         }
 
         installedModifications.remove(slotId);
+        clearQuickSkillReferences(slotId);
         removeFromIndexes(slotId, removed);
         return true;
+    }
+
+    private void clearQuickSkillReferences(@Nonnull UUID slotId) {
+        String activeKey = "active:" + slotId;
+        String artKey = "art:" + slotId;
+        if (activeKey.equals(selectedSpellFocus) || artKey.equals(selectedSpellFocus)) {
+            selectedSpellFocus = "";
+        }
+        for (int i = 0; i < quickSlots.length; i++) {
+            if (activeKey.equals(quickSlots[i]) || artKey.equals(quickSlots[i])) {
+                quickSlots[i] = "";
+            }
+        }
     }
 
     public boolean canUninstallModification(@Nonnull UUID slotId) {
@@ -285,10 +299,18 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
                 spec.requirementsFor(targetLevel), com.arsenalgraft.api.GraftTier.requiredFor(template, targetLevel),
                 spec.upgradeChipCost(template.getChipCost(), targetLevel));
         if (payment == null) return null;
-        return payment.execute(() -> {
-            mod.setLevel(targetLevel);
-            return mod;
-        });
+        return payment.execute(() -> finishUpgrade(player, mod, targetLevel));
+    }
+
+    /** 升级落账：只有仍在已安装栏中的改造才刷新玩家属性，仓库存件仅更新等级。 */
+    InstalledModification finishUpgrade(@Nullable net.minecraft.world.entity.player.Player player,
+                                        @Nonnull InstalledModification mod,
+                                        int targetLevel) {
+        mod.setLevel(targetLevel);
+        if (installedModifications.containsKey(mod.getSlotId())) {
+            mod.refreshLevelAttributes(player);
+        }
+        return mod;
     }
 
     /** 同化的芯片数量口径:模板 chipCost × 本系数(与升级链「第 2 级」同量级)。 */

@@ -22,7 +22,8 @@ public final class ActiveSkillComponent extends BaseComponent {
         VENT_SLAM("vent_slam", BodyRoute.MECHANICAL, 100, "body_signal.arsenalgraft.stored_impact"),
         GRUDGE_ROAR("grudge_roar", BodyRoute.FLESH, 160, "body_signal.arsenalgraft.grudge"),
         AMBER_SHELL("amber_shell", BodyRoute.SURVIVAL, 200, "body_signal.arsenalgraft.neural_overload"),
-        RETURN_TETHER("return_tether", BodyRoute.SURVIVAL, 120, "body_signal.arsenalgraft.neural_overload");
+        RETURN_TETHER("return_tether", BodyRoute.SURVIVAL, 120, "body_signal.arsenalgraft.neural_overload"),
+        PHASE_SIDESTEP("phase_sidestep", BodyRoute.MAGIC, 120, "energy.arsenalgraft.arcane");
 
         private final String name;
         private final BodyRoute route;

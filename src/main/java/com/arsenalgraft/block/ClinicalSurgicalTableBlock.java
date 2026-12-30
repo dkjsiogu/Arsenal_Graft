@@ -119,6 +119,7 @@ public class ClinicalSurgicalTableBlock extends Block implements EntityBlock {
         alignOnTable(player, pos);
         ClinicalSurgeryRitual.trigger(player, true);
         ArsenalProgression.recordSurgicalHub(player);
+        com.arsenalgraft.rift.conquest.ConquestRuntime.sync(player);
         player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.implanted",
                 template.getDisplayName()));
     }
@@ -146,6 +147,7 @@ public class ClinicalSurgicalTableBlock extends Block implements EntityBlock {
         InstalledModification installed = ModificationRegistry.grantModification(player, templateId);
         if (installed != null && podLevel > 1) {
             installed.setLevel(podLevel);
+            installed.refreshLevelAttributes(player);
             com.arsenalgraft.combat.CombatSurvivalScaling.apply(player);
             com.arsenalgraft.events.PlayerDataSyncHandler.syncModificationData(player, "手术台培养舱植入");
         }
