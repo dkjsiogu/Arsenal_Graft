@@ -52,7 +52,25 @@
       "incoming_attack"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:step_height": {
+          "amount": 0.6,
+          "operation": "ADDITION"
+        },
+        "minecraft:movement_efficiency": {
+          "amount": 0.65,
+          "operation": "ADDITION"
+        },
+        "minecraft:safe_fall_distance": {
+          "amount": 4.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
   "tags": [
     "arcane",
     "mobility"

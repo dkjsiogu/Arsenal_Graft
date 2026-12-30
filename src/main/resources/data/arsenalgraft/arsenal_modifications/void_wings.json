@@ -61,7 +61,17 @@
       "heat"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:fall_damage_multiplier": {
+          "amount": -1.0,
+          "operation": "MULTIPLY_TOTAL"
+        }
+      }
+    }
+  ],
   "tags": [
     "arcane",
     "mobility"

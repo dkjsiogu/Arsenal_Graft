@@ -1,7 +1,6 @@
 package com.arsenalgraft.network;
 
 import com.arsenalgraft.ArsenalGraft;
-import com.arsenalgraft.body.WillSovereignty;
 import com.arsenalgraft.equipment.EquipmentAxiom;
 import com.arsenalgraft.equipment.EquipmentGraft;
 import com.arsenalgraft.equipment.EquipmentGraftEvents;
@@ -95,10 +94,6 @@ public record EquipmentAxiomPacket(
                 || !menu.stillValid(player)) {
             return;
         }
-        if (!player.isCreative() && WillSovereignty.of(player).tier().rank() < 2) {
-            menu.setActionStatus(3);
-            return;
-        }
         ItemStack current = menu.equipment();
         EquipmentGraft.ImprintV2 imprint = EquipmentGraft.readV2(current);
         if (imprint == null || !imprint.id().equals(packet.expectedEquipId)) {
@@ -139,11 +134,11 @@ public record EquipmentAxiomPacket(
             return;
         }
         boolean alreadyPresent = imprint.axioms().contains(axiom);
-        if (!EquipmentAxiom.canInscribe(player, axiom, imprint.axioms().size(), alreadyPresent)) {
+        if (!EquipmentAxiom.canInscribe(player, axiom, imprint.level(), imprint.axioms().size(), alreadyPresent)) {
             menu.setActionStatus(2);
             return;
         }
-        ItemStack updated = EquipmentGraft.toggleAxiom(current, axiom, WillSovereignty.maxAxiomSlots(player));
+        ItemStack updated = EquipmentGraft.toggleAxiom(current, axiom, EquipmentGraft.maxAxiomSlots(imprint.level()));
         if (updated == null) {
             menu.setActionStatus(3);
             return;

@@ -115,6 +115,14 @@
         "minecraft:armor": {
           "amount": 4.0,
           "operation": "ADDITION"
+        },
+        "minecraft:max_health": {
+          "amount": 45.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:armor_toughness": {
+          "amount": 4.0,
+          "operation": "ADDITION"
         }
       }
     }

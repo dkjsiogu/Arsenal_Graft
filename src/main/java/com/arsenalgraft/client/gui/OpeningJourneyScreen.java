@@ -207,7 +207,9 @@ public final class OpeningJourneyScreen extends ArsenalSubScreen {
         boolean spent = !page.claimed(state).isEmpty();
         track.visible = selected != null && !spent && selected.upgrade() == null && page != Page.S2;
         if (track.visible) track.setMessage(tr(plan().equals(OpeningPlan.tracked()) ? "unpin" : "pin"));
-        boolean near = !ArsenalConfig.requireSurgicalTableForImplant() || SurgicalTableProximityCache.isNearby(minecraft.player);
+        boolean near = !ArsenalConfig.requireSurgicalTableForImplant()
+                || com.arsenalgraft.body.OrganCapabilityResolver.canFieldReconstruct(minecraft.player)
+                || SurgicalTableProximityCache.isNearby(minecraft.player);
         String reason = spent ? "used" : page.offer != null && !state.available(page.offer) ? "locked"
                 : selected == null ? "empty" : !selected.blocked().isEmpty() ? selected.blocked()
                 : !selected.ready() ? "missing" : !near ? "table" : "";

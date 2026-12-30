@@ -1,6 +1,6 @@
 package com.arsenalgraft.client.gui;
 
-import com.arsenalgraft.body.WillSovereignty;
+import com.arsenalgraft.body.OrganCapabilityResolver;
 import com.arsenalgraft.body.WillWorldshaper;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.client.ArsenalKeyBindings;
@@ -35,7 +35,7 @@ public final class ActiveSkillWheelScreen extends Screen {
     private enum Mode { SKILLS, WORLDSHAPER }
 
     private record CardRect(int x, int y, int w, int h, Component title, Component sub,
-                            int accent, boolean enabled, Runnable action) {
+                            Component tip, int accent, boolean enabled, Runnable action) {
         boolean hit(double mx, double my) {
             return mx >= x && mx < x + w && my >= y && my < y + h;
         }
@@ -112,6 +112,7 @@ public final class ActiveSkillWheelScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (minecraft == null || minecraft.player == null) return;
         refreshChoices();
         int cx = width / 2;
         int cy = height / 2;
@@ -247,10 +248,16 @@ public final class ActiveSkillWheelScreen extends Screen {
     }
 
     private void renderWorldshaperMode(GuiGraphics g, int cx, int cy, int mouseX, int mouseY) {
+        if (minecraft == null || minecraft.player == null) return;
         var player = minecraft.player;
         boolean creative = player.isCreative();
-        WillSovereignty.Snapshot snap = WillSovereignty.of(player);
-        int rank = creative ? 4 : snap.tier().rank();
+        boolean inHome = ClientWillWorldState.inHome();
+        int dimStage = ClientWillWorldState.dimensionStage();
+        boolean canProject = creative || ClientWillWorldState.canProject();
+        boolean canBridge = creative || ClientWillWorldState.canBridge();
+        boolean canPlatform = creative || ClientWillWorldState.canPlatform();
+        boolean canBiome = creative || ClientWillWorldState.canBiome();
+        int biomeSpan = creative || inHome ? 32 : ClientWillWorldState.biomeSpan();
         boolean canDecree = creative || ClientWillWorldState.canIssueDecree();
 
         int panelW = 336;
@@ -261,8 +268,11 @@ public final class ActiveSkillWheelScreen extends Screen {
         ArsenalScreenStyle.border1px(g, px, py, panelW, panelH, 0xFF3E9AB0);
         g.fill(px + 2, py + 1, px + panelW - 2, py + 3, 0xFF5CE6F5);
 
-        Component header = Component.translatable("gui.arsenalgraft.will.card_title",
-                Component.translatable(snap.tier().translationKey()), snap.depth());
+        Component header = inHome
+                ? Component.translatable("gui.arsenalgraft.wheel.world.header_home")
+                : dimStage >= 1
+                ? Component.translatable("gui.arsenalgraft.wheel.world.header_dim", dimStage)
+                : Component.translatable("gui.arsenalgraft.wheel.world.header_body");
         g.drawCenteredString(font, header, cx, py + 8, 0xFF5CE6F5);
 
         List<CardRect> cards = new ArrayList<>();
@@ -274,8 +284,10 @@ public final class ActiveSkillWheelScreen extends Screen {
         int sy = py + 24;
 
         // Row 1: 投影开关 / 凭虚筑桥 / 平山整地
-        boolean projOn = ClientWillWorldState.projectionEnabled();
-        String projSub = projOn ? switch (ClientWillWorldState.previewMode()) {
+        boolean projOn = canProject && ClientWillWorldState.projectionEnabled();
+        String projSub = !canProject
+                ? "gui.arsenalgraft.wheel.world.need_project_organ"
+                : projOn ? switch (ClientWillWorldState.previewMode()) {
             case BRIDGE -> "gui.arsenalgraft.wheel.world.preview_bridge";
             case PLATFORM -> "gui.arsenalgraft.wheel.world.preview_platform";
             case BIOME -> "gui.arsenalgraft.wheel.world.preview_biome";
@@ -283,14 +295,16 @@ public final class ActiveSkillWheelScreen extends Screen {
         cards.add(new CardRect(sx, sy, cw, ch,
                 Component.translatable("gui.arsenalgraft.wheel.world.projection"),
                 Component.translatable(projSub),
-                projOn ? 0xFF5CE6F5 : ArsenalScreenStyle.ACCENT_DIM, rank >= 1,
+                Component.translatable("gui.arsenalgraft.wheel.world.tip.project"),
+                projOn ? 0xFF5CE6F5 : ArsenalScreenStyle.ACCENT_DIM, canProject,
                 ClientWillWorldState::toggleProjection));
 
         cards.add(new CardRect(sx + cw + gx, sy, cw, ch,
                 Component.translatable("gui.arsenalgraft.wheel.world.bridge"),
-                Component.translatable(rank >= 2 ? "gui.arsenalgraft.wheel.world.bridge_sub"
-                        : "gui.arsenalgraft.wheel.world.need_tier_2"),
-                0xFF5CE6F5, rank >= 2,
+                Component.translatable(canBridge ? "gui.arsenalgraft.wheel.world.bridge_sub"
+                        : "gui.arsenalgraft.wheel.world.need_bridge_organ"),
+                Component.translatable("message.arsenalgraft.will_world.need_bridge_organ"),
+                0xFF5CE6F5, canBridge,
                 () -> {
                     ClientWillWorldState.setPreviewMode(ClientWillWorldState.PreviewMode.BRIDGE);
                     PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.BRIDGE, ""));
@@ -298,9 +312,10 @@ public final class ActiveSkillWheelScreen extends Screen {
 
         cards.add(new CardRect(sx + (cw + gx) * 2, sy, cw, ch,
                 Component.translatable("gui.arsenalgraft.wheel.world.platform"),
-                Component.translatable(rank >= 2 ? "gui.arsenalgraft.wheel.world.platform_sub"
-                        : "gui.arsenalgraft.wheel.world.need_tier_2"),
-                0xFF7CF6FF, rank >= 2,
+                Component.translatable(canPlatform ? "gui.arsenalgraft.wheel.world.platform_sub"
+                        : "gui.arsenalgraft.wheel.world.need_platform_organ"),
+                Component.translatable("message.arsenalgraft.will_world.need_platform_organ"),
+                0xFF7CF6FF, canPlatform,
                 () -> {
                     ClientWillWorldState.setPreviewMode(ClientWillWorldState.PreviewMode.PLATFORM);
                     PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.PLATFORM, ""));
@@ -313,23 +328,29 @@ public final class ActiveSkillWheelScreen extends Screen {
         cards.add(new CardRect(sx, r2, cw, ch,
                 Component.translatable("gui.arsenalgraft.wheel.world.biome_select"),
                 biomeName,
+                Component.translatable("gui.arsenalgraft.wheel.world.tip.biome_select"),
                 0xFF8CF5A2, true,
                 () -> {
                     ClientWillWorldState.cycleBiome();
-                    ClientWillWorldState.setPreviewMode(ClientWillWorldState.PreviewMode.BIOME);
+                    if (canProject) {
+                        ClientWillWorldState.setPreviewMode(ClientWillWorldState.PreviewMode.BIOME);
+                    }
                 }));
 
         cards.add(new CardRect(sx + cw + gx, r2, cw, ch,
                 Component.translatable("gui.arsenalgraft.wheel.world.biome_cast"),
-                Component.translatable(rank >= 3 ? "gui.arsenalgraft.wheel.world.biome_sub"
-                        : "gui.arsenalgraft.wheel.world.need_tier_3"),
-                0xFF8CF5A2, rank >= 3,
+                canBiome
+                        ? Component.translatable("gui.arsenalgraft.wheel.world.biome_sub", biomeSpan, biomeSpan)
+                        : Component.translatable("gui.arsenalgraft.wheel.world.need_biome_organ"),
+                Component.translatable("message.arsenalgraft.will_world.need_biome_organ"),
+                0xFF8CF5A2, canBiome,
                 () -> PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.BIOME, biomeId))));
 
         int undoCount = ClientWillWorldState.undoCount();
         cards.add(new CardRect(sx + (cw + gx) * 2, r2, cw, ch,
                 Component.translatable("gui.arsenalgraft.wheel.world.undo"),
                 Component.translatable("gui.arsenalgraft.wheel.world.undo_sub", undoCount, WillWorldshaper.MAX_UNDO_HISTORY),
+                Component.translatable("gui.arsenalgraft.wheel.world.tip.undo"),
                 0xFFFFC866, undoCount > 0,
                 () -> PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.UNDO, ""))));
 
@@ -347,7 +368,9 @@ public final class ActiveSkillWheelScreen extends Screen {
         };
         cards.add(new CardRect(sx, r3, cw, ch,
                 Component.translatable("gui.arsenalgraft.wheel.world.sky"),
-                Component.translatable(ClientWillWorldState.sky().translationKey()),
+                Component.translatable(canDecree ? ClientWillWorldState.sky().translationKey()
+                        : "gui.arsenalgraft.wheel.world.need_decree_auth"),
+                Component.translatable("message.arsenalgraft.decree.denied"),
                 0xFFFFE07A, canDecree,
                 () -> PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.SET_SKY, nextSky.name()))));
 
@@ -358,16 +381,21 @@ public final class ActiveSkillWheelScreen extends Screen {
         };
         cards.add(new CardRect(sx + cw + gx, r3, cw, ch,
                 Component.translatable("gui.arsenalgraft.wheel.world.gravity"),
-                Component.translatable(ClientWillWorldState.gravity().translationKey()),
+                Component.translatable(canDecree ? ClientWillWorldState.gravity().translationKey()
+                        : "gui.arsenalgraft.wheel.world.need_decree_auth"),
+                Component.translatable("message.arsenalgraft.decree.denied"),
                 0xFFC29BFF, canDecree,
                 () -> PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.SET_GRAVITY, nextGrav.name()))));
 
         boolean sanctuary = ClientWillWorldState.sanctuary();
         cards.add(new CardRect(sx + (cw + gx) * 2, r3, cw, ch,
                 Component.translatable("gui.arsenalgraft.wheel.world.sanctuary"),
-                Component.translatable(sanctuary
+                Component.translatable(!canDecree
+                        ? "gui.arsenalgraft.wheel.world.need_decree_auth"
+                        : sanctuary
                         ? "gui.arsenalgraft.decree.sanctuary_on"
                         : "gui.arsenalgraft.decree.sanctuary_off"),
+                Component.translatable("message.arsenalgraft.decree.denied"),
                 sanctuary ? 0xFF7BE8B0 : ArsenalScreenStyle.TEXT_DIM, canDecree,
                 () -> PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.TOGGLE_SANCTUARY, ""))));
 
@@ -376,6 +404,7 @@ public final class ActiveSkillWheelScreen extends Screen {
         cards.add(new CardRect(sx, r4, cw * 2 + gx, 22,
                 Component.translatable("gui.arsenalgraft.wheel.world.open_realm"),
                 Component.literal(""),
+                Component.empty(),
                 0xFF5CE6F5, true,
                 () -> {
                     releasedByAction = true;
@@ -384,12 +413,16 @@ public final class ActiveSkillWheelScreen extends Screen {
         cards.add(new CardRect(sx + (cw + gx) * 2, r4, cw, 22,
                 Component.translatable("gui.arsenalgraft.close"),
                 Component.literal(""),
+                Component.empty(),
                 ArsenalScreenStyle.DANGER, true,
                 this::closeCleanly));
 
         worldCards = cards;
+        CardRect hoveredCard = null;
         for (CardRect card : cards) {
-            boolean hov = card.enabled && card.hit(mouseX, mouseY);
+            boolean pointerIn = card.hit(mouseX, mouseY);
+            if (pointerIn) hoveredCard = card;
+            boolean hov = card.enabled && pointerIn;
             int bg = !card.enabled ? 0xAA0A0F14 : (hov ? 0xEE182C38 : 0xDE0E1922);
             int border = !card.enabled ? 0xFF28343E : (hov ? card.accent : (card.accent & 0x00FFFFFF) | 0x88000000);
             g.fill(card.x, card.y, card.x + card.w, card.y + card.h, bg);
@@ -405,6 +438,9 @@ public final class ActiveSkillWheelScreen extends Screen {
                         card.x + card.w / 2, card.y + 20,
                         card.enabled ? card.accent : ArsenalScreenStyle.TEXT_FAINT);
             }
+        }
+        if (hoveredCard != null && !hoveredCard.tip.getString().isEmpty()) {
+            g.renderTooltip(font, font.split(hoveredCard.tip, 210), mouseX, mouseY);
         }
     }
 

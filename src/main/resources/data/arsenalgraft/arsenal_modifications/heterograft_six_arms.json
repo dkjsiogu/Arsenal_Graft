@@ -75,6 +75,22 @@
         "minecraft:attack_speed": {
           "amount": 0.15,
           "operation": "MULTIPLY_BASE"
+        },
+        "minecraft:player.block_interaction_range": {
+          "amount": 1.5,
+          "operation": "ADDITION"
+        },
+        "minecraft:player.block_break_speed": {
+          "amount": 0.25,
+          "operation": "MULTIPLY_BASE"
+        },
+        "minecraft:max_health": {
+          "amount": 35.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:armor_toughness": {
+          "amount": 4.0,
+          "operation": "ADDITION"
         }
       }
     }

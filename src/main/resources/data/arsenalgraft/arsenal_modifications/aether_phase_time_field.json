@@ -43,7 +43,8 @@
     "aether",
     "needs_aether_power",
     "needs_capacitor_charge",
-    "mobility"
+    "mobility",
+    "worldshaper_biome"
   ],
   "rules": []
 }

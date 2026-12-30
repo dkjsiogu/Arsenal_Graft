@@ -31,13 +31,6 @@ public final class CombatTuning {
     /** 元类目。 */
     public static final String AMP_CATEGORY = "amplifier";
 
-    // ============ 生命力血装参数(已压平为固定加值主导) ============
-
-    /** 兼容旧 vitality_multiplier 表达式的温和底数。 */
-    public static final double VITALITY_BASE = 1.08D;
-    /** vitality 乘区硬上界。 */
-    public static final double VITALITY_CAP = 2.0D;
-
     public static final Values DEFAULTS = new Values(0.4D, 4.0D, 1.5D, 12.0D);
 
     private static volatile Values values = DEFAULTS;

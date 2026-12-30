@@ -964,6 +964,15 @@ class ConquestLedgerTest {
         var s5Ready = ConquestStageReadiness.evaluate(5,
                 new ConquestStageReadiness.Inputs(List.of(armMod, engineMod, sensorMod, timeFieldMod), seeded, 1, true, 5, 1));
         assertTrue(s5Ready.stream().allMatch(ConquestStageReadiness.CheckItem::met), "2件Lv3形态裂变+副体傀儡战友+6项产线定标应通过 S5 工程检定");
+
+        // 凑件数防回归：6 件纯感知/早期无关器官绝不能骗过 S3 躯干/同化与 S6 终局核心检定。
+        var filler = List.of(sensorMod, sensorMod, sensorMod, sensorMod, sensorMod, sensorMod);
+        var s3Filler = ConquestStageReadiness.evaluate(3,
+                new ConquestStageReadiness.Inputs(filler, seeded, 0, true, 3, 0));
+        assertFalse(s3Filler.get(0).met(), "纯感知器堆件数不能满足 S3 同化/躯干/动力/防线检定");
+        var s6Filler = ConquestStageReadiness.evaluate(6,
+                new ConquestStageReadiness.Inputs(filler, seeded, 0, true, 5, 0));
+        assertFalse(s6Filler.get(1).met(), "纯早期感知器堆满 6 件不能满足 S6 终局核心检定");
     }
 
     @Test

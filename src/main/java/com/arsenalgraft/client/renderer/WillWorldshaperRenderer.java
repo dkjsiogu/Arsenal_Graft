@@ -1,7 +1,6 @@
 package com.arsenalgraft.client.renderer;
 
 import com.arsenalgraft.ArsenalGraft;
-import com.arsenalgraft.body.WillSovereignty;
 import com.arsenalgraft.body.WillWorldshaper;
 import com.arsenalgraft.client.ClientWillWorldState;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -35,6 +34,7 @@ public final class WillWorldshaperRenderer {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || player.isSpectator() || mc.level == null) return;
+        if (!player.isCreative() && !ClientWillWorldState.canProject()) return;
 
         Vec3 cam = event.getCamera().getPosition();
         PoseStack pose = event.getPoseStack();
@@ -74,11 +74,10 @@ public final class WillWorldshaperRenderer {
                 LevelRenderer.renderLineBox(pose, lines, clearBox, 0.95F, 0.88F, 0.45F, 0.42F);
             }
             case BIOME -> {
-                boolean wide = player.isCreative() || WillSovereignty.of(player).tier().rank() >= 4;
+                int size = ClientWillWorldState.biomeSpan();
                 ChunkPos chunk = new ChunkPos(player.blockPosition());
                 int minX = chunk.getMinBlockX();
                 int minZ = chunk.getMinBlockZ();
-                int size = wide ? 32 : 16;
                 double y0 = player.getY() - 0.1D;
                 LevelRenderer.renderLineBox(pose, lines,
                         minX, y0, minZ,

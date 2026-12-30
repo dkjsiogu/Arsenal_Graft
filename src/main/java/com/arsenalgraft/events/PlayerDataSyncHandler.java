@@ -1,6 +1,7 @@
 package com.arsenalgraft.events;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.body.PlayerBodySignalRuntime;
 import com.arsenalgraft.body.organ.BodyTickPipeline;
@@ -18,6 +19,7 @@ import com.arsenalgraft.network.MagicTargetingPacket;
 import com.arsenalgraft.network.SyncCatalogPacket;
 import com.arsenalgraft.network.SyncModificationDataPacket;
 import com.arsenalgraft.network.SyncTrackedModificationDataPacket;
+import com.arsenalgraft.network.WillWorldPacket;
 import com.arsenalgraft.rift.conquest.ConquestRuntime;
 import com.arsenalgraft.rift.conquest.LegacyRitualMigration;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,7 +47,13 @@ public class PlayerDataSyncHandler {
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             com.arsenalgraft.rift.conquest.ConquestSacrifices.reconcile(player);
-            com.arsenalgraft.body.WillUnboundRuntime.refreshSilent(player);
+            com.arsenalgraft.realm.HomeCreatorRuntime.cleanupLegacyWillModifiers(player);
+            PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+            for (InstalledModification mod : data.getAllModifications()) {
+                mod.refreshAttributeModifiers(player);
+            }
+            com.arsenalgraft.combat.CombatSurvivalScaling.apply(player);
+            com.arsenalgraft.realm.HomeCreatorRuntime.refreshHomeHover(player);
             syncModificationData(player, "登录");
             ConquestRuntime.sync(player);
             // 下发改造库摘要（专用服上客户端注册表为空，需显式同步）
@@ -111,12 +119,15 @@ public class PlayerDataSyncHandler {
         event.getRelevantPlayers().forEach(player -> {
             PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
             int removed = data.removeUnavailableModifications(player);
+            for (InstalledModification mod : data.getAllModifications()) {
+                mod.reconcileAttributesFromTemplate(player);
+            }
             if (removed > 0) {
                 MechanicalArmWeaponCache.invalidate(player.getUUID());
-                syncModificationData(player, "数据包同步清理悬空改造");
                 ArsenalGraft.LOGGER.warn("玩家 {} 的 {} 个悬空改造已在数据包同步后移除",
                         player.getName().getString(), removed);
             }
+            syncModificationData(player, removed > 0 ? "数据包同步清理悬空改造" : "数据包重载刷新器官属性");
             PacketDistributor.sendToPlayer(player, SyncCatalogPacket.create());
         });
     }
@@ -187,10 +198,12 @@ public class PlayerDataSyncHandler {
         com.arsenalgraft.body.genetic.GeneticMovement.refresh(player);
         ArcaneWingsBehavior.refreshFlight(player);
         ArcaneSprintBehavior.refreshSpeed(player);
-        com.arsenalgraft.body.WillUnboundRuntime.refresh(player);
+        com.arsenalgraft.realm.HomeCreatorRuntime.refreshHomeHover(player);
+        com.arsenalgraft.equipment.EquipmentGraft.reconcileInventory(player);
         com.arsenalgraft.body.organ.BoneClutchBehavior.removeClutch(player);
         PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
         PacketDistributor.sendToPlayersTrackingEntity(player, SyncTrackedModificationDataPacket.fromPlayer(player));
+        WillWorldPacket.syncTo(player);
         ArsenalGraft.LOGGER.debug("同步玩家 {} 的改造数据到客户端（原因: {}）",
                 player.getName().getString(), reason);
     }

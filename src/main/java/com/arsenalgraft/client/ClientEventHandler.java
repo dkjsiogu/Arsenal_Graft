@@ -121,6 +121,7 @@ public class ClientEventHandler {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         clearLevelCaches();
         SandboxClientCache.clear();
+        ClientWillWorldState.reset();
     }
 
     @SubscribeEvent

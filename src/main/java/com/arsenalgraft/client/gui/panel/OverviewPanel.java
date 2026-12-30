@@ -231,8 +231,7 @@ public class OverviewPanel extends ArsenalPanel {
         int loadBottom = BodyProfilePanelSupport.renderLoad(g, font, rightX + 6, topY + 3, loadW, snapshot, host);
         renderBody(g, rightX + rightW - bodyW - 7, topY + 2, bodyW, mouseX, mouseY);
         int afterSummary = Math.max(loadBottom + 1, topY + summaryBoxH - 1);
-        int willBottom = renderWillCard(g, rightX, afterSummary, rightW - 5);
-        int selectedBottom = renderDetail(g, rightX, willBottom + 2, rightW - 5);
+        int selectedBottom = renderDetail(g, rightX, afterSummary + 2, rightW - 5);
         int flowBottom = renderSignalFlow(g, rightX, selectedBottom + 3, rightW - 5);
         int detailBottom = renderSignalDiagnostics(g, rightX, flowBottom + 2, rightW - 5);
         g.disableScissor();
@@ -241,34 +240,6 @@ public class OverviewPanel extends ArsenalPanel {
         detailScroll = Math.min(detailScroll, maxDetailScroll);
         ArsenalScreenStyle.drawScrollbar(g, x + w - 3, viewportTop, viewportH, detailScroll, contentH);
         renderFooterStrip(g, x, screen.footerY(), w - 60);
-    }
-
-    private int renderWillCard(GuiGraphics g, int dx, int dy, int dw) {
-        var snap = com.arsenalgraft.body.WillSovereignty.compute(mods);
-        int cardH = 32;
-        g.fill(dx, dy, dx + dw, dy + cardH, 0xFF0C1A20);
-        ArsenalScreenStyle.border1px(g, dx, dy, dw, cardH,
-                snap.tier().rank() >= 3 ? 0xFF5CE6F5 : 0xFF2E6A78);
-        g.fill(dx + 1, dy + 1, dx + dw - 1, dy + 2, 0xFF5CE6F5);
-
-        Component title = Component.translatable("gui.arsenalgraft.will.card_title",
-                Component.translatable(snap.tier().translationKey()), snap.depth());
-        g.drawString(font, ClientTextUtil.trimToWidth(font, title.getString(), dw - 72),
-                dx + 5, dy + 4, 0xFF5CE6F5, false);
-
-        Component nextLabel = snap.nextTier() == null
-                ? Component.translatable("gui.arsenalgraft.will.maxed")
-                : Component.translatable("gui.arsenalgraft.will.next_depth", snap.depthToNext());
-        g.drawString(font, nextLabel, dx + dw - 5 - font.width(nextLabel), dy + 4,
-                snap.nextTier() == null ? 0xFFFFE07A : ArsenalScreenStyle.TEXT_DIM, false);
-
-        ArsenalScreenStyle.drawProgressBar(g, dx + 5, dy + 15, dw - 10, 4,
-                snap.progressToNext(), snap.tier().rank() >= 4 ? 0xFFFFE07A : 0xFF5CE6F5);
-
-        String unlocks = Component.translatable(snap.tier().unlocksKey()).getString();
-        g.drawString(font, ClientTextUtil.trimToWidth(font, unlocks, dw - 10),
-                dx + 5, dy + 21, ArsenalScreenStyle.TEXT_DIM, false);
-        return dy + cardH;
     }
 
     private int renderSignalFlow(GuiGraphics g, int dx, int dy, int dw) {
@@ -332,12 +303,12 @@ public class OverviewPanel extends ArsenalPanel {
                 != com.arsenalgraft.client.gui.GuidanceSidebar.NO_ROOM;
         Minecraft mc = Minecraft.getInstance();
         if (sidebarShown && mc.player != null) {
-            boolean sovereign = !mc.player.isCreative()
-                    && com.arsenalgraft.body.WillSovereignty.canFieldReconstruct(mc.player);
+            boolean neuralReconstruct = !mc.player.isCreative()
+                    && com.arsenalgraft.body.OrganCapabilityResolver.canFieldReconstruct(mc.player);
             boolean nearTable = mc.player.isCreative()
                     || SurgicalTableProximityCache.isNearby(mc.player);
             int maxHp = Math.round(mc.player.getMaxHealth());
-            Component modeLabel = Component.translatable(sovereign
+            Component modeLabel = Component.translatable(neuralReconstruct
                     ? "gui.arsenalgraft.terminal.mode_sovereign"
                     : nearTable
                     ? "gui.arsenalgraft.workshop.table_ready"
@@ -345,7 +316,7 @@ public class OverviewPanel extends ArsenalPanel {
             Component summary = Component.translatable("gui.arsenalgraft.overview.vitals_footer",
                     maxHp, mods.size(), modeLabel);
             g.drawString(font, ClientTextUtil.trimToWidth(font, summary.getString(), dw - 10),
-                    dx + 6, dy + 4, sovereign ? 0xFF5CE6F5 : ArsenalScreenStyle.TEXT_DIM, false);
+                    dx + 6, dy + 4, neuralReconstruct ? 0xFF5CE6F5 : ArsenalScreenStyle.TEXT_DIM, false);
             return;
         }
         String prefix = Component.translatable("gui.arsenalgraft.next_objective").getString() + " ";
@@ -603,7 +574,9 @@ public class OverviewPanel extends ArsenalPanel {
             podBtn.visible = false;
             return;
         }
-        podBtn.visible = SurgicalTableProximityCache.isNearby(mc.player) && !sel.isAssimilated();
+        podBtn.visible = (SurgicalTableProximityCache.isNearby(mc.player)
+                || com.arsenalgraft.body.OrganCapabilityResolver.canFieldReconstruct(mc.player))
+                && !sel.isAssimilated();
         boolean hasPod = !ClinicalSurgicalTableBlock.findEmptyPod(mc.player).isEmpty();
         podBtn.active = hasPod;
         podBtn.setTooltip(Tooltip.create(Component.translatable(hasPod

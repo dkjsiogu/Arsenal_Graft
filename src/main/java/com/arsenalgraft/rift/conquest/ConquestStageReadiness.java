@@ -194,7 +194,7 @@ public final class ConquestStageReadiness {
     public static List<CheckItem> evaluate(int rawStage, Inputs inputs) {
         int stage = Math.clamp(rawStage, 1, 6);
         List<InstalledModification> activeMods = inputs.modifications().stream()
-                .filter(m -> m.isActive() || m.isAssimilated())
+                .filter(InstalledModification::isActive)
                 .toList();
 
         Set<SlotType> occupiedSlots = EnumSet.noneOf(SlotType.class);
@@ -203,19 +203,21 @@ public final class ConquestStageReadiness {
         int sensorCount = 0;
         int governorCount = 0;
         int assimilatedCount = 0;
+        int structuralCoreCount = 0;
         int geologyCount = 0;
         int phaseCounterCount = 0;
         int lv3PlusCount = 0;
-        int lv4OrApexOrganCount = 0;
+        int endgameOrWorldPartCount = 0;
         int formationOrganCount = 0;
 
         for (InstalledModification mod : activeMods) {
             if (mod.getSlotType() != null) occupiedSlots.add(mod.getSlotType());
             if (mod.isAssimilated()) assimilatedCount++;
             if (mod.getLevel() >= 3) lv3PlusCount++;
-            if (mod.getLevel() >= 4 || !mod.worldPart().isEmpty()) lv4OrApexOrganCount++;
+            if (mod.getLevel() >= 4 || !mod.worldPart().isEmpty()) endgameOrWorldPartCount++;
 
             String path = mod.getTemplateId().getPath();
+            boolean pureSensor = "copper_whisker_array".equals(path) || "hunter_ear".equals(path);
             if (S1_WEAPON_PATHS.contains(path) || path.startsWith("hex_core")
                     || mod.getComponent("genetic") != null || mod.getComponent("ranged_weapon") != null) {
                 weaponCount++;
@@ -239,17 +241,32 @@ public final class ConquestStageReadiness {
                 formationOrganCount++;
             }
 
+            boolean isStructuralCore = false;
             ModificationTemplate template = mod.getTemplate();
             if (template != null) {
                 ModificationBodyProfile profile = template.getBodyProfile();
                 BodyOrganRole role = profile.role();
                 if (role == BodyOrganRole.ACTUATOR) weaponCount++;
-                if (role == BodyOrganRole.CONVERTER || role == BodyOrganRole.RESERVOIR) powerLoopCount++;
+                if (role == BodyOrganRole.CONVERTER || role == BodyOrganRole.RESERVOIR) {
+                    powerLoopCount++;
+                    if (!pureSensor && !"variable_neural_stack".equals(path)) {
+                        isStructuralCore = true;
+                    }
+                }
                 if (role == BodyOrganRole.SENSOR) sensorCount++;
                 if (role == BodyOrganRole.GOVERNOR || !profile.governors().isEmpty()) governorCount++;
-                if (profile.stage() == BodyStage.LATE || profile.stage() == BodyStage.ENDGAME) {
-                    lv4OrApexOrganCount++;
+                if (profile.stage() == BodyStage.ENDGAME) {
+                    endgameOrWorldPartCount++;
                 }
+                var tags = template.getTags();
+                if (tags.contains("vitality")
+                        || (tags.contains("defensive") && !pureSensor)
+                        || com.arsenalgraft.combat.CombatSurvivalScaling.hasPositiveDefensiveAttribute(template)) {
+                    isStructuralCore = true;
+                }
+            }
+            if (isStructuralCore) {
+                structuralCoreCount++;
             }
         }
 
@@ -271,12 +288,12 @@ public final class ConquestStageReadiness {
                             shallowSamples(inputs.seededSamples()), com.arsenalgraft.progression.OpeningJourney.SAMPLE_GOAL)
             );
             case 3 -> {
-                boolean assimilatedOrDense = assimilatedCount >= 1 || activeMods.size() >= 4;
-                int assimCur = assimilatedCount >= 1 ? 4 : Math.min(4, activeMods.size());
+                boolean coreReady = assimilatedCount >= 1 || structuralCoreCount >= 2;
+                int assimCur = assimilatedCount >= 1 ? 2 : Math.min(2, structuralCoreCount);
                 int geoCur = (geologyCount >= 1 || inputs.mountainFeeds() >= 1) ? 1 : 0;
                 yield List.of(
                         new CheckItem("gui.arsenalgraft.readiness.s3_assim", "gui.arsenalgraft.readiness.s3_assim.tip",
-                                assimCur, 4, assimilatedOrDense),
+                                assimCur, 2, coreReady),
                         item("gui.arsenalgraft.readiness.s3_geology", "gui.arsenalgraft.readiness.s3_geology.tip",
                                 geoCur, 1),
                         item("gui.arsenalgraft.readiness.s3_veins", "gui.arsenalgraft.readiness.s3_veins.tip",
@@ -300,16 +317,13 @@ public final class ConquestStageReadiness {
                             Math.min(6, inputs.seededSamples().size()), 6)
             );
             default -> {
-                boolean axiomMet = activeMods.size() >= 6 && lv4OrApexOrganCount >= 1;
-                int axiomCur = lv4OrApexOrganCount >= 1
-                        ? Math.min(6, activeMods.size())
-                        : Math.min(5, activeMods.size());
+                boolean axiomMet = endgameOrWorldPartCount >= 1;
                 int megaCur = (inputs.coreReady() && inputs.coreStage() >= 5) || inputs.seededSamples().size() >= 8 ? 1 : 0;
                 yield List.of(
                         item("gui.arsenalgraft.readiness.s6_relic", "gui.arsenalgraft.readiness.s6_relic.tip",
                                 Math.min(1, countMatches(inputs.seededSamples(), S6_APEX_RELICS)), 1),
                         new CheckItem("gui.arsenalgraft.readiness.s6_axiom", "gui.arsenalgraft.readiness.s6_axiom.tip",
-                                axiomCur, 6, axiomMet),
+                                Math.min(1, endgameOrWorldPartCount), 1, axiomMet),
                         item("gui.arsenalgraft.readiness.s6_megastructure", "gui.arsenalgraft.readiness.s6_megastructure.tip",
                                 megaCur, 1)
                 );

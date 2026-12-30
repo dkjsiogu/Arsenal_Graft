@@ -177,7 +177,7 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
 
         boolean sovereignField = minecraft != null && minecraft.player != null
                 && !minecraft.player.isCreative()
-                && com.arsenalgraft.body.WillSovereignty.of(minecraft.player).tier().fieldReconstruct();
+                && com.arsenalgraft.body.OrganCapabilityResolver.canFieldReconstruct(minecraft.player);
         boolean nearTable = minecraft != null && minecraft.player != null
                 && (minecraft.player.isCreative() || SurgicalTableProximityCache.isNearby(minecraft.player));
         Component modeBadge = Component.translatable(sovereignField

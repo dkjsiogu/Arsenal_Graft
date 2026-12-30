@@ -42,7 +42,21 @@
     ],
     "outputs": []
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:safe_fall_distance": {
+          "amount": 5.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:fall_damage_multiplier": {
+          "amount": -0.5,
+          "operation": "MULTIPLY_TOTAL"
+        }
+      }
+    }
+  ],
   "tags": [
     "kinetic",
     "mobility"

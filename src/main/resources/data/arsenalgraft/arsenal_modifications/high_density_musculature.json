@@ -44,6 +44,19 @@
       "cooldown": 80,
       "power": 1.0,
       "resource_cost": 4
+    },
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:player.block_interaction_range": {
+          "amount": 0.75,
+          "operation": "ADDITION"
+        },
+        "minecraft:player.block_break_speed": {
+          "amount": 0.2,
+          "operation": "MULTIPLY_BASE"
+        }
+      }
     }
   ],
   "tags": [

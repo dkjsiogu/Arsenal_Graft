@@ -7,6 +7,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AttributeComponentTest {
 
@@ -46,9 +47,44 @@ class AttributeComponentTest {
         ResourceLocation oldId = ResourceLocation.withDefaultNamespace("generic.attack_damage");
         ResourceLocation shortId = ResourceLocation.withDefaultNamespace("attack_damage");
 
-        // 1.21.1 注册表真实键带 generic. 前缀;数据包简写必须补全,旧式全写原样保留。
+        // 1.21.1 注册表真实键区分 generic.* 与 player.* 前缀。
         assertEquals(oldId, AttributeComponent.canonicalAttributeId(oldId));
         assertEquals(oldId, AttributeComponent.canonicalAttributeId(shortId));
+        assertEquals(ResourceLocation.withDefaultNamespace("player.block_interaction_range"),
+                AttributeComponent.canonicalAttributeId(ResourceLocation.withDefaultNamespace("block_interaction_range")));
+        assertEquals(ResourceLocation.withDefaultNamespace("player.entity_interaction_range"),
+                AttributeComponent.canonicalAttributeId(ResourceLocation.withDefaultNamespace("entity_interaction_range")));
+        assertEquals(ResourceLocation.withDefaultNamespace("player.block_break_speed"),
+                AttributeComponent.canonicalAttributeId(ResourceLocation.withDefaultNamespace("block_break_speed")));
+        assertEquals(ResourceLocation.withDefaultNamespace("player.submerged_mining_speed"),
+                AttributeComponent.canonicalAttributeId(ResourceLocation.withDefaultNamespace("submerged_mining_speed")));
+        assertEquals(ResourceLocation.withDefaultNamespace("player.mining_efficiency"),
+                AttributeComponent.canonicalAttributeId(ResourceLocation.withDefaultNamespace("mining_efficiency")));
+        assertEquals(ResourceLocation.withDefaultNamespace("player.sweeping_damage_ratio"),
+                AttributeComponent.canonicalAttributeId(ResourceLocation.withDefaultNamespace("sweeping_damage_ratio")));
+        assertEquals(ResourceLocation.withDefaultNamespace("player.sneaking_speed"),
+                AttributeComponent.canonicalAttributeId(ResourceLocation.withDefaultNamespace("sneaking_speed")));
+    }
+
+    @Test
+    void authoritativeReconcileRecordsStaleModifiersAndUsesFullUuid() {
+        AttributeComponent legacy = new AttributeComponent();
+        legacy.addModifier(ResourceLocation.withDefaultNamespace("attack_damage"), 2.0);
+        legacy.addModifier(ResourceLocation.withDefaultNamespace("step_height"), 0.5);
+
+        AttributeComponent template = new AttributeComponent();
+        template.setScaleWithLevel(true);
+        template.addModifier(ResourceLocation.withDefaultNamespace("attack_damage"), 4.0);
+
+        legacy.applyTemplateScaling(template);
+        assertTrue(legacy.scalesWithLevel());
+        assertEquals(1, legacy.getModifiers().size());
+        assertEquals(4.0, legacy.getModifiers().getFirst().amount(), 1e-6);
+        assertEquals(2, legacy.staleModifierCount(), "Old entries must be queued for cleanup");
+
+        ResourceLocation id = legacy.modifierIdFor(0, ResourceLocation.withDefaultNamespace("generic.attack_damage"));
+        ResourceLocation oldId = legacy.legacyModifierIdFor(0, ResourceLocation.withDefaultNamespace("generic.attack_damage"));
+        assertTrue(id.getPath().length() > oldId.getPath().length(), "Full 128-bit UUID must replace 8-char prefix");
     }
 
     @Test

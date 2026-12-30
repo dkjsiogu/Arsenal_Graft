@@ -54,7 +54,9 @@
   },
   "components": [],
   "tags": [
-    "arcane"
+    "arcane",
+    "worldshaper_bridge",
+    "worldshaper_biome"
   ],
   "rules": [
     {

@@ -400,13 +400,13 @@ public final class WorldPartBenefits {
     /** 献祭提交也直接调用，悬浮、虚空托底与抗击退必须早于维度方块的删除。 */
     public static void refresh(LivingEntity body) {
         if (!body.level().isClientSide) {
-            // 清理旧版 ×4 最大生命修饰符，杜绝生命值指数膨胀
+            // 清理旧版 ×4 最大生命修饰符，杜绝生命值指数膨胀，同时按比例保留伤势
             var max = body.getAttribute(Attributes.MAX_HEALTH);
             if (max != null && max.hasModifier(LEGACY_HEALTH)) {
+                float oldMax = body.getMaxHealth();
+                float oldHealth = body.getHealth();
                 max.removeModifier(LEGACY_HEALTH);
-                if (body.getHealth() > body.getMaxHealth()) {
-                    body.setHealth(body.getMaxHealth());
-                }
+                com.arsenalgraft.combat.CombatSurvivalScaling.preserveHealthRatio(body, oldMax, oldHealth);
             }
             var resistance = body.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
             boolean grounded = active(body, "soul_sand");

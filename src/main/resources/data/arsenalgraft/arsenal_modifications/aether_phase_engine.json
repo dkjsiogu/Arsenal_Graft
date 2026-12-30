@@ -45,10 +45,22 @@
       "heat"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:max_health": {
+          "amount": 20.0,
+          "operation": "ADDITION"
+        }
+      },
+      "scaleWithLevel": true
+    }
+  ],
   "tags": [
     "kinetic",
-    "aether"
+    "aether",
+    "worldshaper_biome"
   ],
   "rules": [],
   "levelable": {

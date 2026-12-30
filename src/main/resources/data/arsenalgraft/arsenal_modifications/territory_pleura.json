@@ -58,7 +58,8 @@
   ],
   "tags": [
     "sustain",
-    "defensive"
+    "defensive",
+    "worldshaper_biome"
   ],
   "levelable": {
     "maxLevel": 3,

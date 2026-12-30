@@ -131,12 +131,33 @@ class MonsterPressureScalingTest {
         assertEquals(0.0D, CombatSurvivalScaling.progressiveHealthBonus(java.util.List.of()), 1e-6);
         assertEquals(1.00D, CombatSurvivalScaling.incomingDamageScale(java.util.List.of()), 1e-6);
         assertEquals(20.0D, CombatSurvivalScaling.GrowthStage.VANILLA.targetMaxHealth(), 1e-6);
-        assertEquals(35.0D, CombatSurvivalScaling.GrowthStage.EARLY_CYBERNETIC.targetMaxHealth(), 1e-6);
+        assertEquals(20.0D, CombatSurvivalScaling.GrowthStage.EARLY_CYBERNETIC.targetMaxHealth(), 1e-6);
         assertEquals(0.90D, CombatSurvivalScaling.GrowthStage.EARLY_CYBERNETIC.incomingDamageScale(), 1e-6);
-        assertEquals(65.0D, CombatSurvivalScaling.GrowthStage.HIGH_ASSIMILATION.targetMaxHealth(), 1e-6);
+        assertEquals(20.0D, CombatSurvivalScaling.GrowthStage.HIGH_ASSIMILATION.targetMaxHealth(), 1e-6);
         assertEquals(0.78D, CombatSurvivalScaling.GrowthStage.HIGH_ASSIMILATION.incomingDamageScale(), 1e-6);
-        assertEquals(100.0D, CombatSurvivalScaling.GrowthStage.ENDGAME_MEGASTRUCTURE.targetMaxHealth(), 1e-6);
+        assertEquals(20.0D, CombatSurvivalScaling.GrowthStage.ENDGAME_MEGASTRUCTURE.targetMaxHealth(), 1e-6);
         assertEquals(0.65D, CombatSurvivalScaling.GrowthStage.ENDGAME_MEGASTRUCTURE.incomingDamageScale(), 1e-6);
+
+        // Pure sensors with defensive tag must NEVER unlock damage reduction stages.
+        var whisker = com.arsenalgraft.api.ModificationTemplate.builder(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("arsenalgraft", "copper_whisker_array"))
+                .slotType(com.arsenalgraft.api.SlotType.BACK).tag("sensing").tag("defensive").build();
+        var ear = com.arsenalgraft.api.ModificationTemplate.builder(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("arsenalgraft", "hunter_ear"))
+                .slotType(com.arsenalgraft.api.SlotType.INTERNAL).tag("sensing").tag("defensive").build();
+        com.arsenalgraft.api.ModificationRegistry.registerTemplate(whisker);
+        com.arsenalgraft.api.ModificationRegistry.registerTemplate(ear);
+        try {
+            var sensors = java.util.List.of(
+                    new com.arsenalgraft.api.InstalledModification(whisker),
+                    new com.arsenalgraft.api.InstalledModification(ear));
+            assertEquals(CombatSurvivalScaling.GrowthStage.VANILLA, CombatSurvivalScaling.resolveStage(sensors));
+            assertEquals(0.0D, CombatSurvivalScaling.progressiveHealthBonus(sensors), 1e-6);
+            assertEquals(1.00D, CombatSurvivalScaling.incomingDamageScale(sensors), 1e-6);
+        } finally {
+            com.arsenalgraft.api.ModificationRegistry.unregisterTemplate(whisker.getId());
+            com.arsenalgraft.api.ModificationRegistry.unregisterTemplate(ear.getId());
+        }
 
         double baseNight = com.arsenalgraft.body.organ.OwlEyeBehavior.nightDamageBonus(6.0D, 0.25D);
         double lateNight = com.arsenalgraft.body.organ.OwlEyeBehavior.nightDamageBonus(120.0D, 2.0D);

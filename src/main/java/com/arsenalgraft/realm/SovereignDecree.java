@@ -1,6 +1,5 @@
 package com.arsenalgraft.realm;
 
-import com.arsenalgraft.body.WillSovereignty;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 
@@ -96,21 +95,33 @@ public final class SovereignDecree {
     private SovereignDecree() {}
 
     /**
-     * 法令权限边界（多人绝对安全）：
+     * 法令与群系创世统一权限矩阵（多人绝对安全）：
      * <ul>
-     *   <li>自有 HOME 维度：所有者或授权建设者始终可调；</li>
-     *   <li>原生维度：仅允许单人存档或唯一产权人（soleOwner），且需 S1+ 或意志主权 III 阶+。</li>
+     *   <li>{@link RealmRecord.Kind#HOME}：仅所有者或授权建设者可调，未获授权的访客绝不回落至单人/产权分支；</li>
+     *   <li>{@link RealmRecord.Kind#MANIFESTATION}：仅建设者可调，且需创造模式或本维已达 S1+；</li>
+     *   <li>原生维度（{@code record == null}）：仅允许单人存档或唯一产权人，且需本维已达 S1+。</li>
      * </ul>
      */
     public static boolean canIssue(boolean isHomeOwnerOrBuilder, boolean isSingleplayer,
-                                   boolean isSoleOwner, int dimensionStage,
-                                   WillSovereignty.WillTier willTier) {
+                                   boolean isSoleOwner, int dimensionStage) {
         if (isHomeOwnerOrBuilder) {
             return true;
         }
-        boolean ownerAllowed = isSingleplayer || isSoleOwner;
-        boolean progressionAllowed = dimensionStage >= 1
-                || (willTier != null && willTier.rank() >= WillSovereignty.WillTier.TIER_3.rank());
-        return ownerAllowed && progressionAllowed;
+        return (isSingleplayer || isSoleOwner) && dimensionStage >= 1;
+    }
+
+    public static boolean canIssueInDimension(boolean alive, boolean spectator, boolean creative,
+                                              @Nullable RealmRecord.Kind realmKind, boolean mayBuildRealm,
+                                              boolean isSingleplayer, boolean isSoleOwner, int dimensionStage) {
+        if (!alive || spectator) {
+            return false;
+        }
+        if (realmKind == RealmRecord.Kind.HOME) {
+            return mayBuildRealm;
+        }
+        if (realmKind == RealmRecord.Kind.MANIFESTATION) {
+            return mayBuildRealm && (creative || dimensionStage >= 1);
+        }
+        return canIssue(false, isSingleplayer, isSoleOwner, dimensionStage);
     }
 }

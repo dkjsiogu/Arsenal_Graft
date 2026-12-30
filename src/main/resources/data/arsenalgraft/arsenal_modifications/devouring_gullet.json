@@ -39,7 +39,21 @@
       "biomass"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:player.block_interaction_range": {
+          "amount": 1.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:player.block_break_speed": {
+          "amount": 0.35,
+          "operation": "MULTIPLY_BASE"
+        }
+      }
+    }
+  ],
   "tags": [
     "flesh",
     "economy",

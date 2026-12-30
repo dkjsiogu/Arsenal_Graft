@@ -48,7 +48,21 @@
       "secondary_attack"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:max_health": {
+          "amount": 25.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:armor_toughness": {
+          "amount": 2.0,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
   "tags": [
     "kinetic",
     "multihit"

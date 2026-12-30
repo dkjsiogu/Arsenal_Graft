@@ -67,7 +67,9 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     /** 最大常规（未同化）改造数量 */
     private int maxModifications = 30; // 与模拟器 MAX_INSTALLS 一致(30 件大构筑目标,2187de9c 槽位扩容配套)
     /** 独立有界同化容量上限（已同化件不挤占常规 30 件上限）。 */
-    public static final int MAX_ASSIMILATED = com.arsenalgraft.body.WillSovereignty.MAX_ASSIMILATED;
+    public static final int MAX_ASSIMILATED = 10;
+    /** 每同化 1 件启用器官，为宿主 4 项容量各反哺 +2。 */
+    public static final int HOST_CAPACITY_PER_ASSIMILATED = 2;
 
     /** 当前承载这组身体改造协议的宿主。 */
     private BodyHostType selectedBodyHost = BodyHostType.PLAYER_BODY;
@@ -310,7 +312,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     }
 
     /** 升级落账：只有仍在已安装栏中的改造才刷新玩家属性，仓库存件仅更新等级。 */
-    InstalledModification finishUpgrade(@Nullable net.minecraft.world.entity.player.Player player,
+    public InstalledModification finishUpgrade(@Nullable net.minecraft.world.entity.player.Player player,
                                         @Nonnull InstalledModification mod,
                                         int targetLevel) {
         mod.setLevel(targetLevel);
@@ -644,7 +646,13 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     public BodyHostProfile selectedBodyHostProfile() {
         BodyHostProfile withWorldParts = com.arsenalgraft.rift.conquest.WorldPartBenefits.capacity(
                 BodyHostProfile.forType(selectedBodyHost), getAllModifications());
-        return com.arsenalgraft.body.WillSovereignty.applyAssimilationCapacity(withWorldParts, getAllModifications());
+        int bonus = 0;
+        for (InstalledModification mod : getAllModifications()) {
+            if (mod != null && mod.isActive() && mod.isAssimilated()) {
+                bonus += HOST_CAPACITY_PER_ASSIMILATED;
+            }
+        }
+        return withWorldParts.withAssimilationBonus(bonus);
     }
 
     private void removeFromIndexes(UUID slotId, InstalledModification modification) {

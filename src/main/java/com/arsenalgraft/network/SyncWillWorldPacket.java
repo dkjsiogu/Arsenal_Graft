@@ -8,14 +8,21 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** 维度主权法令与回溯次数 S2C 同步包。 */
+/** 维度主权法令、真实器官塑世能力快照与回溯次数 S2C 同步包。 */
 public record SyncWillWorldPacket(
         String dimension,
         SovereignDecree.SkyMode sky,
         SovereignDecree.GravityMode gravity,
         boolean sanctuary,
         boolean canIssueDecree,
-        int undoCount
+        int undoCount,
+        boolean canProject,
+        boolean canBridge,
+        boolean canPlatform,
+        boolean canBiome,
+        int biomeSpan,
+        boolean inHome,
+        int dimensionStage
 ) implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<SyncWillWorldPacket> TYPE =
@@ -31,6 +38,13 @@ public record SyncWillWorldPacket(
         buf.writeBoolean(p.sanctuary);
         buf.writeBoolean(p.canIssueDecree);
         buf.writeVarInt(p.undoCount);
+        buf.writeBoolean(p.canProject);
+        buf.writeBoolean(p.canBridge);
+        buf.writeBoolean(p.canPlatform);
+        buf.writeBoolean(p.canBiome);
+        buf.writeVarInt(p.biomeSpan);
+        buf.writeBoolean(p.inHome);
+        buf.writeVarInt(p.dimensionStage);
     }
 
     private static SyncWillWorldPacket decode(FriendlyByteBuf buf) {
@@ -39,6 +53,13 @@ public record SyncWillWorldPacket(
                 buf.readEnum(SovereignDecree.SkyMode.class),
                 buf.readEnum(SovereignDecree.GravityMode.class),
                 buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readVarInt(),
+                buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readBoolean(),
+                buf.readVarInt(),
                 buf.readBoolean(),
                 buf.readVarInt());
     }

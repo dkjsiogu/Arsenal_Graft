@@ -30,6 +30,14 @@
         "minecraft:movement_speed": {
           "amount": 0.05,
           "operation": "ADDITION"
+        },
+        "minecraft:step_height": {
+          "amount": 0.5,
+          "operation": "ADDITION"
+        },
+        "minecraft:movement_efficiency": {
+          "amount": 0.4,
+          "operation": "ADDITION"
         }
       }
     }

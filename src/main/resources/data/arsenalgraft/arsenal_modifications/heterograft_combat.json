@@ -59,6 +59,10 @@
         "minecraft:attack_damage": {
           "amount": 3.0,
           "operation": "ADDITION"
+        },
+        "minecraft:player.block_interaction_range": {
+          "amount": 1.0,
+          "operation": "ADDITION"
         }
       }
     }

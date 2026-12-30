@@ -123,7 +123,7 @@ public final class OpeningCatalog {
             String blocked = "";
             if (body.getInstallCountByTemplate(template.id()) >= template.maxInstallCount()) blocked = "limit";
             else if (body.slotUsage(template.slot()) >= body.effectiveSlotCapacity(template.slot())
-                    || body.getInstalledCount() >= body.getMaxModifications()) blocked = "slot";
+                    || body.nonAssimilatedCount() >= body.getMaxModifications()) blocked = "slot";
             choices.add(new Choice(template, null, costs, blocked, supply, linked));
         }
         return arrange(choices);

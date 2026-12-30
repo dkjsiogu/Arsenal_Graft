@@ -3,8 +3,10 @@ package com.arsenalgraft.body;
 import com.arsenalgraft.block.ClinicalSurgicalTableBlock;
 import com.arsenalgraft.block.CorePartBlock;
 import com.arsenalgraft.block.RiftMechanicalAltarBlock;
+import com.arsenalgraft.body.event.BodyMiningHandler;
 import com.arsenalgraft.energy.ArcaneEnergy;
 import com.arsenalgraft.network.WorldVfxPacket;
+import com.arsenalgraft.realm.HomeCreatorRuntime;
 import com.arsenalgraft.realm.RealmConstruction;
 import com.arsenalgraft.realm.RealmProtection;
 import com.arsenalgraft.realm.SovereignDecreeRuntime;
@@ -30,8 +32,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.level.BlockEvent;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -121,12 +121,13 @@ public final class WillWorldshaper {
 
         public static boolean canEditBlock(ServerLevel level, ServerPlayer player, BlockPos pos,
                                            boolean allowDestroyExisting) {
-            if (!RealmProtection.mayBuild(player)) {
+            if (!player.isAlive() || player.isSpectator() || !RealmProtection.mayBuild(player)) {
                 return false;
             }
             if (!level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos)
                     || !level.getWorldBorder().isWithinBounds(pos)
-                    || !level.mayInteract(player, pos)) {
+                    || !level.mayInteract(player, pos)
+                    || player.blockActionRestricted(level, pos, player.gameMode.getGameModeForPlayer())) {
                 return false;
             }
             BlockState state = level.getBlockState(pos);
@@ -147,7 +148,7 @@ public final class WillWorldshaper {
                 return state.isAir() || state.canBeReplaced();
             }
             if (!state.isAir() && !state.canBeReplaced()) {
-                return !NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, state, player)).isCanceled();
+                return BodyMiningHandler.mayBreak(level, pos, state, player);
             }
             return true;
         }
@@ -205,8 +206,10 @@ public final class WillWorldshaper {
     }
 
     public static boolean castBridge(ServerPlayer player) {
-        if (!player.isCreative() && WillSovereignty.of(player).tier().rank() < 2) {
-            deny(player, "message.arsenalgraft.will_world.tier_required", 2);
+        if (player == null || !player.isAlive() || player.isSpectator()) return false;
+        boolean inHome = HomeCreatorRuntime.isInAuthorizedHome(player);
+        if (!OrganCapabilityResolver.canBridge(player, inHome)) {
+            denyOrgan(player, "message.arsenalgraft.will_world.need_bridge_organ");
             return false;
         }
         if (!RealmProtection.mayBuild(player)) {
@@ -219,6 +222,11 @@ public final class WillWorldshaper {
         if (onCooldown(BRIDGE_READY, player.getUUID(), now)) {
             player.displayClientMessage(Component.translatable("message.arsenalgraft.will_world.cooldown")
                     .withStyle(ChatFormatting.YELLOW), true);
+            return false;
+        }
+        if (!player.isCreative() && ArcaneEnergy.current(player) < BRIDGE_ENERGY_COST) {
+            player.displayClientMessage(Component.translatable("message.arsenalgraft.will_world.low_energy",
+                    (int) BRIDGE_ENERGY_COST).withStyle(ChatFormatting.RED), true);
             return false;
         }
 
@@ -237,14 +245,10 @@ public final class WillWorldshaper {
                     .withStyle(ChatFormatting.YELLOW), true);
             return false;
         }
-        if (!player.isCreative() && ArcaneEnergy.current(player) < BRIDGE_ENERGY_COST) {
-            player.displayClientMessage(Component.translatable("message.arsenalgraft.will_world.low_energy",
-                    (int) BRIDGE_ENERGY_COST).withStyle(ChatFormatting.RED), true);
-            return false;
-        }
 
         List<BlockSnapshot> snapshots = new ArrayList<>();
         for (BlockPos pos : eligible) {
+            if (!WorldEditGuard.canEditBlock(level, player, pos, false)) continue;
             BlockState previous = level.getBlockState(pos);
             int lateral = Math.abs((pos.getX() - startCenter.getX()) * side.getStepX()
                     + (pos.getZ() - startCenter.getZ()) * side.getStepZ());
@@ -277,8 +281,10 @@ public final class WillWorldshaper {
     }
 
     public static boolean castPlatform(ServerPlayer player) {
-        if (!player.isCreative() && WillSovereignty.of(player).tier().rank() < 2) {
-            deny(player, "message.arsenalgraft.will_world.tier_required", 2);
+        if (player == null || !player.isAlive() || player.isSpectator()) return false;
+        boolean inHome = HomeCreatorRuntime.isInAuthorizedHome(player);
+        if (!OrganCapabilityResolver.canPlatform(player, inHome)) {
+            denyOrgan(player, "message.arsenalgraft.will_world.need_platform_organ");
             return false;
         }
         if (!RealmProtection.mayBuild(player)) {
@@ -291,6 +297,12 @@ public final class WillWorldshaper {
         if (onCooldown(PLATFORM_READY, player.getUUID(), now)) {
             player.displayClientMessage(Component.translatable("message.arsenalgraft.will_world.cooldown")
                     .withStyle(ChatFormatting.YELLOW), true);
+            return false;
+        }
+        // 必须先校验能量再扫描/触发任何 BreakEvent，避免零能量空刷事件。
+        if (!player.isCreative() && ArcaneEnergy.current(player) < PLATFORM_ENERGY_COST) {
+            player.displayClientMessage(Component.translatable("message.arsenalgraft.will_world.low_energy",
+                    (int) PLATFORM_ENERGY_COST).withStyle(ChatFormatting.RED), true);
             return false;
         }
 
@@ -322,15 +334,12 @@ public final class WillWorldshaper {
                     .withStyle(ChatFormatting.YELLOW), true);
             return false;
         }
-        if (!player.isCreative() && ArcaneEnergy.current(player) < PLATFORM_ENERGY_COST) {
-            player.displayClientMessage(Component.translatable("message.arsenalgraft.will_world.low_energy",
-                    (int) PLATFORM_ENERGY_COST).withStyle(ChatFormatting.RED), true);
-            return false;
-        }
 
         int cleared = 0;
         for (BlockPos pos : toClear) {
+            if (!WorldEditGuard.canEditBlock(level, player, pos, true)) continue;
             BlockState prev = level.getBlockState(pos);
+            if (prev.isAir()) continue;
             if (level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL)) {
                 cleared++;
                 if (!player.isCreative()) {
@@ -346,6 +355,7 @@ public final class WillWorldshaper {
         // 仅记录“空气/可替换 -> 平台深板岩”的放置格进入回溯栈；已挖掘掉落的清除格绝不入撤回栈（防刷矿）！
         List<BlockSnapshot> placedSnapshots = new ArrayList<>();
         for (BlockPos pos : toPlace) {
+            if (!WorldEditGuard.canEditBlock(level, player, pos, false)) continue;
             int dx = pos.getX() - center.getX();
             int dz = pos.getZ() - center.getZ();
             BlockState prev = level.getBlockState(pos);
@@ -379,14 +389,14 @@ public final class WillWorldshaper {
     }
 
     public static boolean castBiomeGenesis(ServerPlayer player, String biomePath) {
-        WillSovereignty.WillTier tier = WillSovereignty.of(player).tier();
-        if (!player.isCreative() && tier.rank() < 3) {
-            deny(player, "message.arsenalgraft.will_world.tier_required", 3);
+        if (player == null || !player.isAlive() || player.isSpectator()) return false;
+        boolean inHome = HomeCreatorRuntime.isInAuthorizedHome(player);
+        if (!OrganCapabilityResolver.canBiome(player, inHome)) {
+            denyOrgan(player, "message.arsenalgraft.will_world.need_biome_organ");
             return false;
         }
         ServerLevel level = player.serverLevel();
-        boolean isRealm = level.dimension().location().getPath().startsWith("realm/");
-        if (isRealm ? !RealmProtection.mayBuild(player) : !SovereignDecreeRuntime.canIssue(player)) {
+        if (!SovereignDecreeRuntime.canIssue(player)) {
             player.displayClientMessage(Component.translatable("message.arsenalgraft.decree.denied")
                     .withStyle(ChatFormatting.RED), true);
             return false;
@@ -410,7 +420,8 @@ public final class WillWorldshaper {
                 .getHolder(biomeKey).orElse(null);
         if (biomeHolder == null) return false;
 
-        boolean wide = player.isCreative() || tier.rank() >= 4;
+        int span = OrganCapabilityResolver.biomeSpan(player, inHome);
+        boolean wide = span >= 32;
         ChunkPos centerChunk = new ChunkPos(player.blockPosition());
         int minQuartY = QuartPos.fromBlock(player.getBlockY() - 32);
         int maxQuartY = QuartPos.fromBlock(player.getBlockY() + 64);
@@ -441,7 +452,6 @@ public final class WillWorldshaper {
                 0.0F, 1.0F, 0.0F, wide ? 16.0F : 9.0F, 1.0F, 0x8CF5A2, 2, 34);
         level.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT,
                 SoundSource.PLAYERS, 0.85F, 1.25F);
-        int span = wide ? 32 : 16;
         player.displayClientMessage(Component.translatable("message.arsenalgraft.will_world.biome_done",
                 Component.translatable("biome.minecraft." + sanitized),
                 span, span).withStyle(ChatFormatting.GREEN), true);
@@ -449,6 +459,7 @@ public final class WillWorldshaper {
     }
 
     public static boolean undo(ServerPlayer player) {
+        if (player == null || !player.isAlive() || player.isSpectator()) return false;
         if (!RealmProtection.mayBuild(player)) {
             player.displayClientMessage(Component.translatable("message.arsenalgraft.will_world.no_change")
                     .withStyle(ChatFormatting.RED), true);
@@ -492,7 +503,7 @@ public final class WillWorldshaper {
         return true;
     }
 
-    private static void deny(ServerPlayer player, String key, int tier) {
-        player.displayClientMessage(Component.translatable(key, tier).withStyle(ChatFormatting.RED), true);
+    private static void denyOrgan(ServerPlayer player, String key) {
+        player.displayClientMessage(Component.translatable(key).withStyle(ChatFormatting.RED), true);
     }
 }

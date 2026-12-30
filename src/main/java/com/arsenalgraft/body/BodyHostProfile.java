@@ -53,6 +53,18 @@ public record BodyHostProfile(
         return slot == SlotType.UNIVERSAL || slots.contains(slot);
     }
 
+    /** 同化反哺宿主承载力：按传入增量同步抬高 4 项容量上限。 */
+    public BodyHostProfile withAssimilationBonus(int bonus) {
+        if (bonus <= 0) {
+            return this;
+        }
+        EnumMap<BodyResource, Integer> boosted = new EnumMap<>(BodyResource.class);
+        for (BodyResource resource : BodyResource.values()) {
+            boosted.put(resource, capacity(resource) + bonus);
+        }
+        return new BodyHostProfile(type, controlMode, boosted, slots);
+    }
+
     public static BodyHostProfile forType(BodyHostType type) {
         return switch (type) {
             case PLAYER_BODY -> PLAYER;

@@ -231,7 +231,7 @@ public record ModificationActionPacket(
         }
         boolean nearTable = com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
                 player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS);
-        boolean fieldReconstruct = com.arsenalgraft.body.WillSovereignty.canFieldReconstruct(player);
+        boolean fieldReconstruct = com.arsenalgraft.body.OrganCapabilityResolver.canFieldReconstruct(player);
         if (!player.isCreative() && !fieldReconstruct
                 && com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant() && !nearTable) {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.table_required"));
@@ -247,8 +247,7 @@ public record ModificationActionPacket(
                 com.arsenalgraft.body.ClinicalSurgeryRitual.trigger(player, true);
                 com.arsenalgraft.progression.ArsenalProgression.recordSurgicalHub(player);
             } else if (offer != null || fieldReconstruct) {
-                // Opening S1/S2 redemptions or Tier III+ Will Sovereignty field reconstructions
-                // still play the implant ceremony feedback.
+                // Opening S1/S2 redemptions or neural field-reconstruct organs still play the implant ceremony feedback.
                 BodySignalEventPacket.send(player, BodySignalEventPacket.EventKind.SURGERY_IMPLANT, 0.0F);
             }
             ArsenalGraft.LOGGER.info("玩家 {} 安装改造 {}", player.getName().getString(), templateId);
@@ -297,7 +296,7 @@ public record ModificationActionPacket(
         }
         var offer = OpeningJourney.Offer.REINVEST;
         if (!canRedeem(player, template, offer)) return;
-        if (!com.arsenalgraft.body.WillSovereignty.canFieldReconstruct(player)
+        if (!com.arsenalgraft.body.OrganCapabilityResolver.canFieldReconstruct(player)
                 && com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant()
                 && !com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
                         player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS)) {
@@ -314,10 +313,7 @@ public record ModificationActionPacket(
         }
         var target = mod;
         var result = payment.execute(() -> ConquestSavedData.get(player.server).redeemOpening(
-                player.getUUID(), offer, template.getId(), () -> {
-                    target.setLevel(2);
-                    return target;
-                }));
+                player.getUUID(), offer, template.getId(), () -> data.finishUpgrade(player, target, 2)));
         if (result == null) return;
         syncAfterModificationStateChange(player);
         announceOpening(player, template, offer);
@@ -370,7 +366,7 @@ public record ModificationActionPacket(
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.not_your_modification"));
             return;
         }
-        if (!player.isCreative() && !com.arsenalgraft.body.WillSovereignty.canFieldReconstruct(player)
+        if (!player.isCreative() && !com.arsenalgraft.body.OrganCapabilityResolver.canFieldReconstruct(player)
                 && !com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
                         player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS)) {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.table_required"));

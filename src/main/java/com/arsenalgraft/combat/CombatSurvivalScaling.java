@@ -26,7 +26,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import java.lang.reflect.Field;
 import java.util.Collection;
 
-/** 四阶段渐进战斗生存数值面：原版初生期保持 20 血与 1.00 承伤，终局满配底座收敛至 100 HP（配合血装总血量落在 260~380 HP）。 */
+/** 四阶段真实防御生存减伤面：额外生命 100% 来自器官 AttributeComponent，非防御/感知器官保持 1.00 承伤与 20 HP。 */
 public final class CombatSurvivalScaling {
 
     public static final CombatSurvivalScaling INSTANCE = new CombatSurvivalScaling();
@@ -36,9 +36,9 @@ public final class CombatSurvivalScaling {
 
     public enum GrowthStage {
         VANILLA(20.0D, 1.00D, 1.0D, 1.0D),
-        EARLY_CYBERNETIC(35.0D, 0.90D, 1.0D, 1.5D),
-        HIGH_ASSIMILATION(65.0D, 0.78D, 1.0D, 2.0D),
-        ENDGAME_MEGASTRUCTURE(100.0D, 0.65D, 1.0D, 3.0D);
+        EARLY_CYBERNETIC(20.0D, 0.90D, 1.0D, 1.5D),
+        HIGH_ASSIMILATION(20.0D, 0.78D, 1.0D, 2.0D),
+        ENDGAME_MEGASTRUCTURE(20.0D, 0.65D, 1.0D, 3.0D);
 
         private final double targetMaxHealth;
         private final double incomingDamageScale;
@@ -84,52 +84,51 @@ public final class CombatSurvivalScaling {
         if (modifications == null || modifications.isEmpty()) {
             return GrowthStage.VANILLA;
         }
-        int activeCount = 0;
-        int assimilatedCount = 0;
-        boolean hasAmplifier = false;
-        boolean hasLate = false;
-        boolean hasEndgame = false;
+        double defUnits = 0.0D;
+        boolean hasHighTierDefensive = false;
         for (InstalledModification mod : modifications) {
-            if (!mod.isActive()) continue;
-            activeCount++;
-            if (mod.isAssimilated()) assimilatedCount++;
+            if (mod == null || !mod.isActive()) continue;
             ModificationTemplate template = mod.getTemplate();
             if (template == null) continue;
-            ModificationBodyProfile profile = template.getBodyProfile();
-            if (!profile.amplifies().isEmpty()) hasAmplifier = true;
-            if (profile.stage() == BodyStage.LATE) hasLate = true;
-            if (profile.stage() == BodyStage.ENDGAME) hasEndgame = true;
+            String path = mod.getTemplateId().getPath();
+            var tags = template.getTags();
+            boolean pureSensor = "copper_whisker_array".equals(path) || "hunter_ear".equals(path);
+            boolean qualifies = tags.contains("vitality")
+                    || (tags.contains("defensive") && !pureSensor)
+                    || hasPositiveDefensiveAttribute(template);
+            if (!qualifies) continue;
+            defUnits += 1.0D + (Math.max(1, mod.getLevel()) - 1) * 0.25D;
+            BodyStage stage = template.getBodyProfile().stage();
+            if (stage == BodyStage.LATE || stage == BodyStage.ENDGAME) {
+                hasHighTierDefensive = true;
+            }
         }
-        if (activeCount == 0) return GrowthStage.VANILLA;
-        if (assimilatedCount > 0 || hasEndgame) return GrowthStage.ENDGAME_MEGASTRUCTURE;
-        if (hasAmplifier || hasLate || activeCount >= 4) return GrowthStage.HIGH_ASSIMILATION;
+        if (defUnits <= 0.0D) return GrowthStage.VANILLA;
+        if (defUnits >= 4.5D && hasHighTierDefensive) return GrowthStage.ENDGAME_MEGASTRUCTURE;
+        if (defUnits >= 2.5D) return GrowthStage.HIGH_ASSIMILATION;
         return GrowthStage.EARLY_CYBERNETIC;
     }
 
-    public static double progressiveHealthBonus(Collection<InstalledModification> modifications) {
-        GrowthStage stage = resolveStage(modifications);
-        if (stage == GrowthStage.VANILLA) return 0.0D;
-        double torsoArmorProgress = 0.0D;
-        int activeCount = 0;
-        for (InstalledModification mod : modifications) {
-            if (!mod.isActive()) continue;
-            activeCount++;
-            double weight = (mod.getSlotType() == SlotType.CHEST || mod.getSlotType() == SlotType.INTERNAL) ? 1.0D : 0.45D;
-            ModificationTemplate template = mod.getTemplate();
-            if (template != null && (template.getTags().contains("defensive") || template.getTags().contains("vitality"))) {
-                weight += 0.55D;
-            }
-            torsoArmorProgress += weight * (1.0D + (Math.max(1, mod.getLevel()) - 1) * 0.25D);
+    public static boolean hasPositiveDefensiveAttribute(ModificationTemplate template) {
+        if (template == null) return false;
+        if (!(template.getComponent(com.arsenalgraft.component.impl.AttributeComponent.TYPE)
+                instanceof com.arsenalgraft.component.impl.AttributeComponent attr)) {
+            return false;
         }
-        double floor = switch (stage) {
-            case VANILLA -> 0.0D;
-            case EARLY_CYBERNETIC -> 6.0D;
-            case HIGH_ASSIMILATION -> 25.0D;
-            case ENDGAME_MEGASTRUCTURE -> 55.0D;
-        };
-        double span = Math.max(0.0D, stage.healthBonus() - floor);
-        double ratio = Math.min(1.0D, Math.max(0.0D, torsoArmorProgress / Math.max(2.0D, activeCount)));
-        return Math.round((floor + span * ratio) * 2.0D) / 2.0D;
+        for (var entry : attr.getModifiers()) {
+            if (entry.amount() <= 0.0D) continue;
+            String attrPath = entry.attributeId().getPath();
+            if ("generic.max_health".equals(attrPath)
+                    || "generic.armor".equals(attrPath)
+                    || "generic.armor_toughness".equals(attrPath)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static double progressiveHealthBonus(Collection<InstalledModification> modifications) {
+        return 0.0D;
     }
 
     public static double incomingDamageScale(Collection<InstalledModification> modifications) {
@@ -193,13 +192,8 @@ public final class CombatSurvivalScaling {
         }
         float oldMaximum = player.getMaxHealth();
         float oldHealth = player.getHealth();
-        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
-        double bonus = progressiveHealthBonus(data.getAllModifications());
+        // 清理旧存档遗留的暗箱底座血量修饰符；每一滴额外生命 100% 来自真实器官 AttributeComponent。
         maxHealth.removeModifier(HEALTH_MODIFIER);
-        if (bonus > 0.0D) {
-            maxHealth.addPermanentModifier(new AttributeModifier(HEALTH_MODIFIER,
-                    bonus, AttributeModifier.Operation.ADD_VALUE));
-        }
         preserveHealthRatio(player, oldMaximum, oldHealth);
     }
 

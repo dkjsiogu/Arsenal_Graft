@@ -191,7 +191,7 @@ public class WorkshopPanel extends ArsenalPanel {
     private boolean atSurgicalTable() {
         Minecraft mc = Minecraft.getInstance();
         return mc.player != null && (mc.player.isCreative()
-                || com.arsenalgraft.body.WillSovereignty.canFieldReconstruct(mc.player)
+                || com.arsenalgraft.body.OrganCapabilityResolver.canFieldReconstruct(mc.player)
                 || !com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant()
                 || SurgicalTableProximityCache.isNearby(mc.player));
     }
@@ -199,7 +199,7 @@ public class WorkshopPanel extends ArsenalPanel {
     private void renderSurgicalStatusPill(GuiGraphics g, boolean creative) {
         Minecraft mc = Minecraft.getInstance();
         boolean sovereign = mc.player != null && !creative
-                && com.arsenalgraft.body.WillSovereignty.of(mc.player).tier().fieldReconstruct();
+                && com.arsenalgraft.body.OrganCapabilityResolver.canFieldReconstruct(mc.player);
         boolean ready = atSurgicalTable();
         Component label = Component.translatable(sovereign
                 ? "gui.arsenalgraft.terminal.mode_sovereign"

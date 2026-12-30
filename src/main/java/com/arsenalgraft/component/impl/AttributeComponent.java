@@ -30,6 +30,18 @@ public class AttributeComponent extends BaseComponent {
 
     public static final String TYPE = "attribute";
 
+    private static final java.util.Set<String> PLAYER_SCOPED_ATTRIBUTES = java.util.Set.of(
+            "block_interaction_range",
+            "entity_interaction_range",
+            "block_break_speed",
+            "submerged_mining_speed",
+            "mining_efficiency",
+            "sweeping_damage_ratio",
+            "sneaking_speed"
+    );
+
+    private record StaleModifier(int index, ResourceLocation attributeId) {}
+
     /**
      * 属性修改条目
      */
@@ -56,6 +68,7 @@ public class AttributeComponent extends BaseComponent {
     }
 
     private final List<ModifierEntry> modifiers = new ArrayList<>();
+    private final List<StaleModifier> staleModifiers = new ArrayList<>();
     private UUID modifierId = UUID.randomUUID();
     private boolean scaleWithLevel = false;
     private double appliedLevelScale = 1.0D;
@@ -85,10 +98,11 @@ public class AttributeComponent extends BaseComponent {
     }
 
     public static ResourceLocation canonicalAttributeId(ResourceLocation attributeId) {
-        // 1.21.1 的注册表键是 minecraft:generic.xxx;数据包惯用简写 minecraft:max_health。
-        // 这里把无命名空间的路径补成 vanilla 真实注册表键(与实体 NBT attributes 一致)。
+        // 1.21.1 的注册表键区分 minecraft:player.* 与 minecraft:generic.*，数据包惯用简写需按真实前缀规范化。
         if ("minecraft".equals(attributeId.getNamespace()) && !attributeId.getPath().contains(".")) {
-            return ResourceLocation.withDefaultNamespace("generic." + attributeId.getPath());
+            String path = attributeId.getPath();
+            String prefix = PLAYER_SCOPED_ATTRIBUTES.contains(path) ? "player." : "generic.";
+            return ResourceLocation.withDefaultNamespace(prefix + path);
         }
         return attributeId;
     }
@@ -110,9 +124,50 @@ public class AttributeComponent extends BaseComponent {
         this.scaleWithLevel = scaleWithLevel;
     }
 
-    /** 按当前模板原型同步 scaleWithLevel 声明，避免旧存档反序列化后丢失属性成长标记。 */
+    /** 模板权威对账：同步 scaleWithLevel 并以当前模板列表为准，旧条目记录进 staleModifiers 以在刷新时清理。 */
     public void applyTemplateScaling(@Nonnull AttributeComponent templateComponent) {
         this.scaleWithLevel = templateComponent.scaleWithLevel;
+        List<ModifierEntry> canonicalTemplate = new ArrayList<>(templateComponent.modifiers.size());
+        for (ModifierEntry tplEntry : templateComponent.modifiers) {
+            canonicalTemplate.add(new ModifierEntry(
+                    canonicalAttributeId(tplEntry.attributeId()),
+                    tplEntry.amount(),
+                    tplEntry.operation()));
+        }
+        boolean identical = modifiers.size() == canonicalTemplate.size();
+        if (identical) {
+            for (int i = 0; i < modifiers.size(); i++) {
+                ModifierEntry current = modifiers.get(i);
+                ModifierEntry target = canonicalTemplate.get(i);
+                if (!canonicalAttributeId(current.attributeId()).equals(target.attributeId())
+                        || Math.abs(current.amount() - target.amount()) > 1e-9D
+                        || current.operation() != target.operation()) {
+                    identical = false;
+                    break;
+                }
+            }
+        }
+        if (identical) {
+            return;
+        }
+        for (int i = 0; i < modifiers.size(); i++) {
+            staleModifiers.add(new StaleModifier(i, canonicalAttributeId(modifiers.get(i).attributeId())));
+        }
+        modifiers.clear();
+        modifiers.addAll(canonicalTemplate);
+    }
+
+    public int staleModifierCount() {
+        return staleModifiers.size();
+    }
+
+    /** 仅刷新属性修饰符差异并保持生命比例（供旧存档登录热补齐调用，不触发其他组件副作用）。 */
+    public void refreshModifiers(@Nonnull Player player, double levelScale) {
+        if (!active) return;
+        float maximum = player.getMaxHealth(), health = player.getHealth();
+        appliedLevelScale = scaleWithLevel && Double.isFinite(levelScale) && levelScale > 0.0D ? levelScale : 1.0D;
+        applyModifiers(player, appliedLevelScale);
+        com.arsenalgraft.combat.CombatSurvivalScaling.preserveHealthRatio(player, maximum, health);
     }
 
     public double appliedLevelScale() {
@@ -184,7 +239,31 @@ public class AttributeComponent extends BaseComponent {
         com.arsenalgraft.combat.CombatSurvivalScaling.preserveHealthRatio(player, maximum, health);
     }
 
+    public ResourceLocation modifierIdFor(int index, ResourceLocation attributeId) {
+        return ResourceLocation.fromNamespaceAndPath("arsenalgraft",
+                "mod_" + modifierId.toString().replace("-", "") + "_" + index + "_" + attributeId.getPath());
+    }
+
+    public ResourceLocation legacyModifierIdFor(int index, ResourceLocation attributeId) {
+        return ResourceLocation.fromNamespaceAndPath("arsenalgraft",
+                "mod_" + modifierId.toString().substring(0, 8) + "_" + index + "_" + attributeId.getPath());
+    }
+
+    private void removeStaleModifiers(@Nonnull Player player) {
+        if (staleModifiers.isEmpty()) return;
+        for (StaleModifier stale : staleModifiers) {
+            Holder<Attribute> attrHolder = BuiltInRegistries.ATTRIBUTE.getHolder(stale.attributeId()).orElse(null);
+            if (attrHolder == null) continue;
+            AttributeInstance instance = player.getAttribute(attrHolder);
+            if (instance == null) continue;
+            instance.removeModifier(legacyModifierIdFor(stale.index(), stale.attributeId()));
+            instance.removeModifier(modifierIdFor(stale.index(), stale.attributeId()));
+        }
+        staleModifiers.clear();
+    }
+
     private void applyModifiers(@Nonnull Player player, double levelScale) {
+        removeStaleModifiers(player);
         double scale = scaleWithLevel && Double.isFinite(levelScale) && levelScale > 0.0D ? levelScale : 1.0D;
         for (int i = 0; i < modifiers.size(); i++) {
             ModifierEntry entry = modifiers.get(i);
@@ -195,8 +274,10 @@ public class AttributeComponent extends BaseComponent {
             AttributeInstance instance = player.getAttribute(attrHolder);
             if (instance == null) continue;
 
-            ResourceLocation modId = ResourceLocation.fromNamespaceAndPath("arsenalgraft",
-                    "mod_" + modifierId.toString().substring(0, 8) + "_" + i + "_" + entry.attributeId().getPath());
+            // 先清理旧版 8 位短 UUID 修饰符，防止升级到全 128 位 UUID 时双倍叠加。
+            instance.removeModifier(legacyModifierIdFor(i, entry.attributeId()));
+
+            ResourceLocation modId = modifierIdFor(i, entry.attributeId());
 
             AttributeModifier modifier = new AttributeModifier(
                     modId,
@@ -204,13 +285,19 @@ public class AttributeComponent extends BaseComponent {
                     entry.operation()
             );
 
-            if (!instance.hasModifier(modId)) {
+            AttributeModifier existing = instance.getModifier(modId);
+            if (existing == null) {
+                instance.addPermanentModifier(modifier);
+            } else if (Math.abs(existing.amount() - modifier.amount()) > 1e-9D
+                    || existing.operation() != modifier.operation()) {
+                instance.removeModifier(modId);
                 instance.addPermanentModifier(modifier);
             }
         }
     }
 
     private void removeModifiers(@Nonnull Player player) {
+        removeStaleModifiers(player);
         for (int i = 0; i < modifiers.size(); i++) {
             ModifierEntry entry = modifiers.get(i);
 
@@ -220,10 +307,8 @@ public class AttributeComponent extends BaseComponent {
             AttributeInstance instance = player.getAttribute(attrHolder);
             if (instance == null) continue;
 
-            ResourceLocation modId = ResourceLocation.fromNamespaceAndPath("arsenalgraft",
-                    "mod_" + modifierId.toString().substring(0, 8) + "_" + i + "_" + entry.attributeId().getPath());
-
-            instance.removeModifier(modId);
+            instance.removeModifier(legacyModifierIdFor(i, entry.attributeId()));
+            instance.removeModifier(modifierIdFor(i, entry.attributeId()));
         }
     }
 

@@ -56,6 +56,14 @@
         "minecraft:max_health": {
           "amount": 20.0,
           "operation": "ADDITION"
+        },
+        "minecraft:water_movement_efficiency": {
+          "amount": 0.5,
+          "operation": "ADDITION"
+        },
+        "minecraft:movement_efficiency": {
+          "amount": 0.4,
+          "operation": "ADDITION"
         }
       }
     }
@@ -63,6 +71,7 @@
   "tags": [
     "flesh",
     "sustain",
-    "vitality"
+    "vitality",
+    "worldshaper_biome"
   ]
 }

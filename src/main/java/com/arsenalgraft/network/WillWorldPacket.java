@@ -1,7 +1,10 @@
 package com.arsenalgraft.network;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.body.OrganCapabilityResolver;
 import com.arsenalgraft.body.WillWorldshaper;
+import com.arsenalgraft.realm.HomeCreatorRuntime;
+import com.arsenalgraft.realm.RealmProtection;
 import com.arsenalgraft.realm.SovereignDecree;
 import com.arsenalgraft.realm.SovereignDecreeRuntime;
 import com.arsenalgraft.rift.conquest.ConquestSavedData;
@@ -55,18 +58,27 @@ public record WillWorldPacket(Action action, String arg) implements CustomPacket
             var current = data.decree(dimId);
             switch (packet.action) {
                 case SYNC -> {}
-                case BRIDGE -> WillWorldshaper.castBridge(player);
-                case PLATFORM -> WillWorldshaper.castPlatform(player);
-                case BIOME -> WillWorldshaper.castBiomeGenesis(player, packet.arg);
-                case UNDO -> WillWorldshaper.undo(player);
-                case SET_SKY -> SovereignDecreeRuntime.applyDecree(player,
-                        new SovereignDecree.Decree(SovereignDecree.SkyMode.parse(packet.arg),
-                                current.gravity(), current.sanctuary()));
-                case SET_GRAVITY -> SovereignDecreeRuntime.applyDecree(player,
-                        new SovereignDecree.Decree(current.sky(),
-                                SovereignDecree.GravityMode.parse(packet.arg), current.sanctuary()));
-                case TOGGLE_SANCTUARY -> SovereignDecreeRuntime.applyDecree(player,
-                        new SovereignDecree.Decree(current.sky(), current.gravity(), !current.sanctuary()));
+                case BRIDGE, PLATFORM, BIOME, UNDO, SET_SKY, SET_GRAVITY, TOGGLE_SANCTUARY -> {
+                    if (!player.isAlive() || player.isSpectator()) {
+                        syncTo(player);
+                        return;
+                    }
+                    switch (packet.action) {
+                        case BRIDGE -> WillWorldshaper.castBridge(player);
+                        case PLATFORM -> WillWorldshaper.castPlatform(player);
+                        case BIOME -> WillWorldshaper.castBiomeGenesis(player, packet.arg);
+                        case UNDO -> WillWorldshaper.undo(player);
+                        case SET_SKY -> SovereignDecreeRuntime.applyDecree(player,
+                                new SovereignDecree.Decree(SovereignDecree.SkyMode.parse(packet.arg),
+                                        current.gravity(), current.sanctuary()));
+                        case SET_GRAVITY -> SovereignDecreeRuntime.applyDecree(player,
+                                new SovereignDecree.Decree(current.sky(),
+                                        SovereignDecree.GravityMode.parse(packet.arg), current.sanctuary()));
+                        case TOGGLE_SANCTUARY -> SovereignDecreeRuntime.applyDecree(player,
+                                new SovereignDecree.Decree(current.sky(), current.gravity(), !current.sanctuary()));
+                        default -> {}
+                    }
+                }
             }
             syncTo(player);
         });
@@ -74,13 +86,31 @@ public record WillWorldPacket(Action action, String arg) implements CustomPacket
 
     public static void syncTo(ServerPlayer player) {
         var dimId = player.level().dimension().location();
-        var decree = ConquestSavedData.get(player.server).decree(dimId);
+        var data = ConquestSavedData.get(player.server);
+        var decree = data.decree(dimId);
+        var conquest = data.known(dimId);
+        int stage = conquest == null ? 0 : conquest.stage();
+        boolean inHome = HomeCreatorRuntime.isInAuthorizedHome(player);
+        boolean active = player.isAlive() && !player.isSpectator();
+        boolean canBuild = active && RealmProtection.mayBuild(player);
+        boolean canDecree = SovereignDecreeRuntime.canIssue(player);
+        boolean canBridge = canBuild && OrganCapabilityResolver.canBridge(player, inHome);
+        boolean canPlatform = canBuild && OrganCapabilityResolver.canPlatform(player, inHome);
+        boolean canBiome = canDecree && OrganCapabilityResolver.canBiome(player, inHome);
+        boolean canProject = active && OrganCapabilityResolver.canProject(player, inHome);
         PacketDistributor.sendToPlayer(player, new SyncWillWorldPacket(
                 dimId.toString(),
                 decree.sky(),
                 decree.gravity(),
                 decree.sanctuary(),
-                SovereignDecreeRuntime.canIssue(player),
-                WillWorldshaper.undoCount(player.getUUID())));
+                canDecree,
+                WillWorldshaper.undoCount(player.getUUID()),
+                canProject,
+                canBridge,
+                canPlatform,
+                canBiome,
+                OrganCapabilityResolver.biomeSpan(player, inHome),
+                inHome,
+                stage));
     }
 }

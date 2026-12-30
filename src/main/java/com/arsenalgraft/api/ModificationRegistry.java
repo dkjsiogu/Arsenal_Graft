@@ -195,7 +195,7 @@ public class ModificationRegistry {
     private static void syncAfterMutation(Player player, String reason) {
         if (player instanceof ServerPlayer serverPlayer) {
             com.arsenalgraft.combat.CombatSurvivalScaling.apply(serverPlayer);
-            com.arsenalgraft.body.WillUnboundRuntime.refresh(serverPlayer);
+            com.arsenalgraft.realm.HomeCreatorRuntime.refreshHomeHover(serverPlayer);
             com.arsenalgraft.combat.MechanicalArmWeaponCache.invalidate(serverPlayer.getUUID());
             com.arsenalgraft.network.ModificationDataSync.sync(serverPlayer, reason);
         }

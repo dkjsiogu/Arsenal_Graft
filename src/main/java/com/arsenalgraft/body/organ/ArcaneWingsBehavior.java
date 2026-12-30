@@ -59,7 +59,9 @@ public final class ArcaneWingsBehavior implements OrganBehavior {
 
         refreshFlight(player);
         AttributeInstance flight = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
-        if (flight != null && flight.hasModifier(FLIGHT_SOURCE) && player.getAbilities().flying) {
+        boolean inAuthorizedHome = player instanceof ServerPlayer sp
+                && com.arsenalgraft.realm.HomeCreatorRuntime.isInAuthorizedHome(sp);
+        if (!inAuthorizedHome && flight != null && flight.hasModifier(FLIGHT_SOURCE) && player.getAbilities().flying) {
             double spent = ArcaneEnergy.consume(player, ENERGY_PER_TICK);
             if (spent < ENERGY_PER_TICK) {
                 releaseFlight(player);
@@ -73,8 +75,14 @@ public final class ArcaneWingsBehavior implements OrganBehavior {
         AttributeInstance flight = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
         if (flight == null) return;
         boolean externalFlight = player.getAbilities().mayfly || hasOtherGrant(flight);
-        boolean grant = !externalFlight && canGrant(hasVoidWings(player), player.isAlive(),
-                ArcaneEnergy.current(player), flight.hasModifier(FLIGHT_SOURCE));
+        boolean inAuthorizedHome = player instanceof ServerPlayer sp
+                && com.arsenalgraft.realm.HomeCreatorRuntime.isInAuthorizedHome(sp);
+        // 在授权 HOME 内（非创造/旁观）保持翼膜就绪但不扣能，避免离开 HOME 时因魔能门槛误坠。
+        boolean grant = !player.isCreative() && !player.isSpectator()
+                && (!externalFlight || inAuthorizedHome)
+                && canGrant(hasVoidWings(player), player.isAlive(),
+                inAuthorizedHome ? Math.max(10.0D, ArcaneEnergy.current(player)) : ArcaneEnergy.current(player),
+                flight.hasModifier(FLIGHT_SOURCE));
         updateGrant(flight, grant);
         stopUnsupportedFlight(player);
     }

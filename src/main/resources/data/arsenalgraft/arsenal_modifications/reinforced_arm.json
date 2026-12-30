@@ -38,6 +38,14 @@
         "minecraft:attack_damage": {
           "amount": 0.25,
           "operation": "MULTIPLY_TOTAL"
+        },
+        "minecraft:player.block_interaction_range": {
+          "amount": 1.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:player.block_break_speed": {
+          "amount": 0.15,
+          "operation": "MULTIPLY_BASE"
         }
       }
     },

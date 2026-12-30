@@ -45,11 +45,30 @@
       "heat"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:player.block_interaction_range": {
+          "amount": 1.5,
+          "operation": "ADDITION"
+        },
+        "minecraft:player.block_break_speed": {
+          "amount": 0.45,
+          "operation": "MULTIPLY_BASE"
+        },
+        "minecraft:player.submerged_mining_speed": {
+          "amount": 0.5,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
   "tags": [
     "kinetic",
     "economy",
-    "multihit"
+    "multihit",
+    "worldshaper_platform"
   ],
   "rules": [
     {

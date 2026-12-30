@@ -54,7 +54,29 @@
       "heat"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:step_height": {
+          "amount": 0.5,
+          "operation": "ADDITION"
+        },
+        "minecraft:movement_efficiency": {
+          "amount": 0.5,
+          "operation": "ADDITION"
+        },
+        "minecraft:safe_fall_distance": {
+          "amount": 6.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:fall_damage_multiplier": {
+          "amount": -0.5,
+          "operation": "MULTIPLY_TOTAL"
+        }
+      }
+    }
+  ],
   "tags": [
     "kinetic",
     "sustain",

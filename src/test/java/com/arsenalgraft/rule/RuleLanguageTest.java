@@ -133,24 +133,6 @@ class RuleLanguageTest {
     }
 
     @Test
-    void vitalityMultiplierGrowsExponentiallyWithBloodPieces() {
-        // 生命力指数律:每件 vitality 血装 × VITALITY_BASE,件数是指数而不是系数。
-        for (int pieces = 0; pieces <= 5; pieces++) {
-            BuildIndex build = new BuildIndex(List.of(),
-                    Collections.nCopies(pieces, "vitality"));
-            double expected = Math.min(CombatTuning.VITALITY_CAP,
-                    Math.pow(CombatTuning.VITALITY_BASE, pieces));
-            assertEquals(expected, eval("{\"vitality_multiplier\": {}}",
-                    new FakeRuleContext().build(build)), 1e-9);
-        }
-        // 指数律是超线性的:5 件 = 32×,不是 5×。
-        double five = eval("{\"vitality_multiplier\": {}}",
-                new FakeRuleContext().build(new BuildIndex(List.of(),
-                        Collections.nCopies(5, "vitality"))));
-        assertTrue(five > 1.3D && five <= CombatTuning.VITALITY_CAP, "去指数化后血装倍率严格受控在2倍上限内,杜绝万血膨胀");
-    }
-
-    @Test
     void effectReadsSelfAndVictimPotionLevels() {
         // 铁魔法联动:增幅法术落成药水效果后,规则按效果等级开门。
         assertEquals(2.0D, eval("{\"effect\": \"irons_spellbooks:hastened\"}",

@@ -1,6 +1,5 @@
 package com.arsenalgraft.realm;
 
-import com.arsenalgraft.body.WillSovereignty.WillTier;
 import com.arsenalgraft.body.WillWorldshaper;
 import com.arsenalgraft.network.SyncWillWorldPacket;
 import com.arsenalgraft.network.WillWorldPacket;
@@ -25,15 +24,52 @@ class SovereignDecreeAndWorldshaperTest {
     @Test
     void decreePermissionMatrixEnforcesMultiplayerSafety() {
         // HOME 维度授权建设者无条件放行
-        assertTrue(SovereignDecree.canIssue(true, false, false, 0, WillTier.TIER_0));
-        // 单人 S1+ 或 Will III+ 放行，未达标拒绝
-        assertTrue(SovereignDecree.canIssue(false, true, false, 1, WillTier.TIER_0));
-        assertTrue(SovereignDecree.canIssue(false, true, false, 0, WillTier.TIER_3));
-        assertFalse(SovereignDecree.canIssue(false, true, false, 0, WillTier.TIER_2));
-        // 多人唯一产权人 + S1/III 阶放行；非唯一产权人永远拒绝
-        assertTrue(SovereignDecree.canIssue(false, false, true, 1, WillTier.TIER_1));
-        assertTrue(SovereignDecree.canIssue(false, false, true, 0, WillTier.TIER_4));
-        assertFalse(SovereignDecree.canIssue(false, false, false, 6, WillTier.TIER_4));
+        assertTrue(SovereignDecree.canIssue(true, false, false, 0));
+        // 单人需本维 S1+ 才放行（不再有任何假指标阶梯绕过）
+        assertTrue(SovereignDecree.canIssue(false, true, false, 1));
+        assertFalse(SovereignDecree.canIssue(false, true, false, 0));
+        // 多人唯一产权人 + S1+ 放行；非唯一产权人永远拒绝
+        assertTrue(SovereignDecree.canIssue(false, false, true, 1));
+        assertFalse(SovereignDecree.canIssue(false, false, true, 0));
+        assertFalse(SovereignDecree.canIssue(false, false, false, 6));
+
+        // 统一维度权限矩阵：HOME 访客即便单人/唯一产权也绝不允许；MANIFESTATION S0 拒非创造；死亡/旁观恒拒
+        assertTrue(SovereignDecree.canIssueInDimension(true, false, false, RealmRecord.Kind.HOME, true, false, false, 0));
+        assertFalse(SovereignDecree.canIssueInDimension(true, false, false, RealmRecord.Kind.HOME, false, true, true, 6));
+        assertFalse(SovereignDecree.canIssueInDimension(true, false, false, RealmRecord.Kind.MANIFESTATION, true, true, true, 0));
+        assertTrue(SovereignDecree.canIssueInDimension(true, false, false, RealmRecord.Kind.MANIFESTATION, true, false, false, 1));
+        assertFalse(SovereignDecree.canIssueInDimension(true, false, false, RealmRecord.Kind.MANIFESTATION, false, true, true, 6));
+        assertFalse(SovereignDecree.canIssueInDimension(false, false, true, RealmRecord.Kind.HOME, true, true, true, 6));
+        assertFalse(SovereignDecree.canIssueInDimension(true, true, true, RealmRecord.Kind.HOME, true, true, true, 6));
+
+        // 协议版本号必须升级为 28（SyncWillWorldPacket 字段已扩充）
+        assertEquals("28", com.arsenalgraft.network.ArsenalNetwork.PROTOCOL_VERSION);
+    }
+
+    @Test
+    void clientWillWorldStateDisablesProjectionOnAuthorityLossAndDimensionChange() {
+        com.arsenalgraft.client.ClientWillWorldState.reset();
+        com.arsenalgraft.client.ClientWillWorldState.accept(new SyncWillWorldPacket(
+                "minecraft:overworld", SovereignDecree.SkyMode.NATURAL, SovereignDecree.GravityMode.NORMAL,
+                false, true, 0, true, true, false, false, 16, false, 1));
+        com.arsenalgraft.client.ClientWillWorldState.setPreviewMode(
+                com.arsenalgraft.client.ClientWillWorldState.PreviewMode.BRIDGE);
+        assertTrue(com.arsenalgraft.client.ClientWillWorldState.projectionEnabled());
+
+        com.arsenalgraft.client.ClientWillWorldState.accept(new SyncWillWorldPacket(
+                "minecraft:the_nether", SovereignDecree.SkyMode.NATURAL, SovereignDecree.GravityMode.NORMAL,
+                false, false, 0, true, true, false, false, 16, false, 0));
+        assertFalse(com.arsenalgraft.client.ClientWillWorldState.projectionEnabled(),
+                "Dimension change must auto-disable projection");
+
+        com.arsenalgraft.client.ClientWillWorldState.setPreviewMode(
+                com.arsenalgraft.client.ClientWillWorldState.PreviewMode.PLATFORM);
+        com.arsenalgraft.client.ClientWillWorldState.accept(new SyncWillWorldPacket(
+                "minecraft:the_nether", SovereignDecree.SkyMode.NATURAL, SovereignDecree.GravityMode.NORMAL,
+                false, false, 0, false, false, false, false, 16, false, 0));
+        assertFalse(com.arsenalgraft.client.ClientWillWorldState.projectionEnabled(),
+                "Losing project authority must auto-disable projection");
+        com.arsenalgraft.client.ClientWillWorldState.reset();
     }
 
     @Test
@@ -102,7 +138,8 @@ class SovereignDecreeAndWorldshaperTest {
         var s2c = new SyncWillWorldPacket("minecraft:overworld",
                 SovereignDecree.SkyMode.ETERNAL_NIGHT,
                 SovereignDecree.GravityMode.STRIDER,
-                true, true, 2);
+                true, true, 2,
+                true, true, false, true, 32, false, 2);
         var buf2 = new FriendlyByteBuf(Unpooled.buffer());
         SyncWillWorldPacket.STREAM_CODEC.encode(buf2, s2c);
         assertEquals(s2c, SyncWillWorldPacket.STREAM_CODEC.decode(buf2));

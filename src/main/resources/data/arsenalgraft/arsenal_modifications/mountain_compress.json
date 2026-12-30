@@ -43,9 +43,25 @@
       "arsenalgraft:compressed_structure"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:player.block_interaction_range": {
+          "amount": 1.5,
+          "operation": "ADDITION"
+        },
+        "minecraft:player.block_break_speed": {
+          "amount": 0.25,
+          "operation": "MULTIPLY_BASE"
+        }
+      }
+    }
+  ],
   "tags": [
     "arcane",
-    "economy"
+    "economy",
+    "worldshaper_bridge",
+    "worldshaper_platform"
   ]
 }

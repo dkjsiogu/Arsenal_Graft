@@ -29,7 +29,21 @@
       "incoming_attack"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:safe_fall_distance": {
+          "amount": 2.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:movement_efficiency": {
+          "amount": 0.35,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
   "tags": [
     "sensing",
     "flesh"

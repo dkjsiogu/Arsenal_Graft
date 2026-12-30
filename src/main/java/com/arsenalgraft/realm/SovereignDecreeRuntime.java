@@ -2,7 +2,6 @@ package com.arsenalgraft.realm;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.body.PlayerCleanupRegistry;
-import com.arsenalgraft.body.WillSovereignty;
 import com.arsenalgraft.network.WorldVfxPacket;
 import com.arsenalgraft.realm.SovereignDecree.Decree;
 import com.arsenalgraft.realm.SovereignDecree.GravityMode;
@@ -68,18 +67,19 @@ public final class SovereignDecreeRuntime {
         MinecraftServer server = player.server;
         ResourceLocation dimId = player.level().dimension().location();
         RealmRecord record = RealmSavedData.get(server).get(dimId);
-        boolean isHomeBuilder = record != null && record.kind() == RealmRecord.Kind.HOME
-                && record.mayBuild(player.getUUID());
+        RealmRecord.Kind realmKind = record == null ? null : record.kind();
+        boolean mayBuildRealm = record != null && record.mayBuild(player.getUUID());
         boolean singleplayer = server.isSingleplayer() && server.getPlayerCount() <= 1;
         DimensionConquest conquest = ConquestSavedData.get(server).known(dimId);
         boolean soleOwner = conquest != null && conquest.soleOwner(player.getUUID());
         int stage = conquest == null ? 0 : conquest.stage();
-        return SovereignDecree.canIssue(isHomeBuilder, singleplayer, soleOwner, stage,
-                WillSovereignty.of(player).tier());
+        return SovereignDecree.canIssueInDimension(
+                player.isAlive(), player.isSpectator(), player.isCreative(),
+                realmKind, mayBuildRealm, singleplayer, soleOwner, stage);
     }
 
     public static boolean applyDecree(ServerPlayer player, Decree next) {
-        if (player == null || next == null) return false;
+        if (player == null || next == null || !player.isAlive() || player.isSpectator()) return false;
         if (!canIssue(player)) {
             player.displayClientMessage(Component.translatable("message.arsenalgraft.decree.denied")
                     .withStyle(ChatFormatting.RED), true);

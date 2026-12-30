@@ -65,6 +65,14 @@
         "minecraft:attack_speed": {
           "amount": 0.1,
           "operation": "MULTIPLY_BASE"
+        },
+        "minecraft:player.block_interaction_range": {
+          "amount": 1.25,
+          "operation": "ADDITION"
+        },
+        "minecraft:player.block_break_speed": {
+          "amount": 0.2,
+          "operation": "MULTIPLY_BASE"
         }
       }
     }

@@ -123,13 +123,18 @@ class EquipmentGraftTest {
         assertEquals(List.of(EquipmentAxiom.OMNI_BREAKER), EquipmentGraft.readAxioms(withBreaker));
         assertNull(EquipmentGraft.toggleAxiom(withBreaker, EquipmentAxiom.CRESCENT_WAVE, 1), "Slot cap enforced");
         assertEquals(1.15F * 1.80F, EquipmentGraftEvents.computeBreakSpeed(1.0F, withBreaker, true), 1e-4F);
+        assertEquals(1.15F, EquipmentGraftEvents.computeBreakSpeed(1.0F, withBreaker, true, false), 1e-4F,
+                "Dormant OMNI_BREAKER keeps base tool speed only");
 
         ItemStack sword = EquipmentGraft.apply(new ItemStack(Items.IRON_SWORD),
                 EquipmentGraft.quote(new ItemStack(Items.IRON_SWORD), RiftRitualRoute.MECHANICAL, false));
-        sword = EquipmentGraft.toggleAxiom(sword, EquipmentAxiom.OMNI_BREAKER, 2);
+        sword = EquipmentGraft.toggleAxiom(sword, EquipmentAxiom.OMNI_BREAKER, 1);
         assertEquals(3.0F * 1.80F, EquipmentGraftEvents.computeBreakSpeed(1.0F, sword, false), 1e-4F);
 
-        ItemStack eternal = EquipmentGraft.toggleAxiom(withBreaker, EquipmentAxiom.ETERNAL_EDGE, 2);
+        // Upgrade to Lv2 to unlock the 2nd axiom slot & ETERNAL_EDGE.
+        ItemStack lv2Pick = EquipmentGraft.apply(withBreaker, EquipmentGraft.quote(withBreaker, RiftRitualRoute.MAGIC, false));
+        assertEquals(2, EquipmentGraft.maxAxiomSlots(lv2Pick));
+        ItemStack eternal = EquipmentGraft.toggleAxiom(lv2Pick, EquipmentAxiom.ETERNAL_EDGE, 2);
         assertNotNull(eternal);
         assertTrue(eternal.has(DataComponents.UNBREAKABLE));
         assertEquals(0, eternal.getDamageValue());
@@ -144,6 +149,91 @@ class EquipmentGraftTest {
         com.arsenalgraft.network.EquipmentAxiomPacket.STREAM_CODEC.encode(buf, pkt);
         assertEquals(pkt, com.arsenalgraft.network.EquipmentAxiomPacket.STREAM_CODEC.decode(buf));
         buf.release();
+    }
+
+    @Test
+    void axiomSlotsTrackEquipmentLevelAndReadTrimsIllegalOverflow() {
+        McBootstrap.ensureBootstrap();
+        assertEquals(0, EquipmentGraft.maxAxiomSlots(0));
+        assertEquals(1, EquipmentGraft.maxAxiomSlots(1));
+        assertEquals(2, EquipmentGraft.maxAxiomSlots(2));
+        assertEquals(3, EquipmentGraft.maxAxiomSlots(3));
+        assertEquals(3, EquipmentGraft.maxAxiomSlots(6));
+
+        ItemStack sword = EquipmentGraft.apply(new ItemStack(Items.IRON_SWORD),
+                EquipmentGraft.quote(new ItemStack(Items.IRON_SWORD), RiftRitualRoute.MECHANICAL, false));
+        // Direct toggleAxiom guard rejects over-cap and under-level inscriptions even if caller passes maxSlots=3.
+        assertNull(EquipmentGraft.toggleAxiom(sword, EquipmentAxiom.ETERNAL_EDGE, 3),
+                "ETERNAL_EDGE must be rejected on Lv1 inside toggleAxiom");
+        ItemStack withOne = EquipmentGraft.toggleAxiom(sword, EquipmentAxiom.CRESCENT_WAVE, 3);
+        assertNotNull(withOne);
+        assertNull(EquipmentGraft.toggleAxiom(withOne, EquipmentAxiom.SHATTER_IMPACT, 3),
+                "2nd axiom must be rejected on Lv1 inside toggleAxiom");
+
+        // Inject legacy/corrupt Lv1 NBT containing ETERNAL_EDGE (EternalOwned=true, PreEternalDamage=45) + 2nd axiom.
+        CompoundTag root = withOne.get(DataComponents.CUSTOM_DATA).copyTag();
+        CompoundTag imprintTag = root.getCompound("ArsenalGraftEquipment");
+        net.minecraft.nbt.ListTag legacyAxioms = new net.minecraft.nbt.ListTag();
+        legacyAxioms.add(net.minecraft.nbt.StringTag.valueOf("eternal_edge"));
+        legacyAxioms.add(net.minecraft.nbt.StringTag.valueOf("crescent_wave"));
+        legacyAxioms.add(net.minecraft.nbt.StringTag.valueOf("shatter_impact"));
+        imprintTag.put("Axioms", legacyAxioms);
+        imprintTag.putBoolean("EternalOwned", true);
+        imprintTag.putInt("PreEternalDamage", 45);
+        root.put("ArsenalGraftEquipment", imprintTag);
+        withOne.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        withOne.set(DataComponents.UNBREAKABLE, new net.minecraft.world.item.component.Unbreakable(true));
+        assertEquals(List.of(EquipmentAxiom.CRESCENT_WAVE), EquipmentGraft.readAxioms(withOne),
+                "readV2 must filter out under-level ETERNAL_EDGE and trim excess axioms");
+
+        // Reconcile (and reforge / upgrade) on legacy Lv1 item strips mod-owned UNBREAKABLE and restores damage=45.
+        ItemStack reforgedLegacy = EquipmentGraft.reforgeRoute(withOne, RiftRitualRoute.MAGIC);
+        assertNotNull(reforgedLegacy);
+        assertFalse(reforgedLegacy.has(DataComponents.UNBREAKABLE));
+        assertEquals(45, reforgedLegacy.getDamageValue());
+        assertTrue(EquipmentGraft.reconcileEternalEdge(withOne, null));
+        assertFalse(withOne.has(DataComponents.UNBREAKABLE));
+        assertEquals(45, withOne.getDamageValue());
+
+        assertFalse(EquipmentAxiom.hasMatchingOrgan(List.of(), EquipmentAxiom.OMNI_BREAKER));
+        assertFalse(EquipmentAxiom.hasMatchingOrgan(List.of(), EquipmentAxiom.ETERNAL_EDGE));
+        assertFalse(EquipmentAxiom.hasMatchingOrgan(List.of(), EquipmentAxiom.CRESCENT_WAVE));
+        assertFalse(EquipmentAxiom.hasMatchingOrgan(List.of(), EquipmentAxiom.CRIMSON_SIPHON));
+        assertFalse(EquipmentAxiom.hasMatchingOrgan(List.of(), EquipmentAxiom.VOID_GRAVITY));
+        assertFalse(EquipmentAxiom.hasMatchingOrgan(List.of(), EquipmentAxiom.SHATTER_IMPACT));
+
+        var sensor = com.arsenalgraft.api.ModificationTemplate.builder(
+                ResourceLocation.fromNamespaceAndPath("arsenalgraft_ax_test", "sensor_only"))
+                .slotType(com.arsenalgraft.api.SlotType.HEAD).tag("sensing")
+                .bodyProfile(new com.arsenalgraft.body.ModificationBodyProfile(
+                        com.arsenalgraft.body.BodyRoute.HYBRID, com.arsenalgraft.body.BodyStage.EARLY,
+                        com.arsenalgraft.body.BodyOrganRole.SENSOR,
+                        java.util.Map.of(), java.util.Map.of(), List.of(), List.of()))
+                .build();
+        var storageChest = com.arsenalgraft.api.ModificationTemplate.builder(
+                ResourceLocation.fromNamespaceAndPath("arsenalgraft_ax_test", "extra_storage"))
+                .slotType(com.arsenalgraft.api.SlotType.CHEST).tag("economy")
+                .bodyProfile(new com.arsenalgraft.body.ModificationBodyProfile(
+                        com.arsenalgraft.body.BodyRoute.HYBRID, com.arsenalgraft.body.BodyStage.EARLY,
+                        com.arsenalgraft.body.BodyOrganRole.SUPPORT,
+                        java.util.Map.of(), java.util.Map.of(), List.of(), List.of()))
+                .build();
+        com.arsenalgraft.api.ModificationRegistry.registerTemplate(sensor);
+        com.arsenalgraft.api.ModificationRegistry.registerTemplate(storageChest);
+        try {
+            var inst = new com.arsenalgraft.api.InstalledModification(sensor);
+            var chestInst = new com.arsenalgraft.api.InstalledModification(storageChest);
+            assertFalse(EquipmentAxiom.hasMatchingOrgan(List.of(inst), EquipmentAxiom.OMNI_BREAKER));
+            assertFalse(EquipmentAxiom.hasMatchingOrgan(List.of(chestInst), EquipmentAxiom.OMNI_BREAKER),
+                    "Economy storage chest must never authorize OMNI_BREAKER");
+            assertFalse(EquipmentAxiom.hasMatchingOrgan(List.of(inst), EquipmentAxiom.ETERNAL_EDGE));
+            inst.setAssimilated(true);
+            assertTrue(EquipmentAxiom.hasMatchingOrgan(List.of(inst), EquipmentAxiom.ETERNAL_EDGE),
+                    "Assimilated active organ authorizes ETERNAL_EDGE");
+        } finally {
+            com.arsenalgraft.api.ModificationRegistry.unregisterTemplate(sensor.getId());
+            com.arsenalgraft.api.ModificationRegistry.unregisterTemplate(storageChest.getId());
+        }
     }
 
     @Test
@@ -200,10 +290,11 @@ class EquipmentGraftTest {
     void eternalEdgePreservesPreExistingUnbreakableAndRestoresWearWithoutFreeRepair() {
         McBootstrap.ensureBootstrap();
 
-        // 1. Worn item: enabling ETERNAL_EDGE remembers damage; reforging keeps it; disabling restores exact wear.
+        // 1. Worn Lv2 item: enabling ETERNAL_EDGE remembers damage; reforging keeps it; disabling restores exact wear.
         ItemStack wornPick = new ItemStack(Items.IRON_PICKAXE);
         wornPick.setDamageValue(80);
-        ItemStack grafted = EquipmentGraft.apply(wornPick, EquipmentGraft.quote(wornPick, RiftRitualRoute.MECHANICAL, false));
+        ItemStack lv1 = EquipmentGraft.apply(wornPick, EquipmentGraft.quote(wornPick, RiftRitualRoute.MECHANICAL, false));
+        ItemStack grafted = EquipmentGraft.apply(lv1, EquipmentGraft.quote(lv1, RiftRitualRoute.MECHANICAL, false));
         int expectedWear = grafted.getDamageValue();
         assertTrue(expectedWear > 0);
         ItemStack eternal = EquipmentGraft.toggleAxiom(grafted, EquipmentAxiom.ETERNAL_EDGE, 2);
@@ -215,15 +306,31 @@ class EquipmentGraftTest {
         assertFalse(reverted.has(DataComponents.UNBREAKABLE));
         assertEquals(expectedWear, reverted.getDamageValue(), "Removing ETERNAL_EDGE must restore prior damage");
 
-        // 2. Native UNBREAKABLE item: enabling then disabling ETERNAL_EDGE must NEVER strip original UNBREAKABLE.
+        // 2. Native UNBREAKABLE Lv2 item: enabling/reconciling/disabling ETERNAL_EDGE must NEVER strip original UNBREAKABLE.
         ItemStack nativeUnbreakable = new ItemStack(Items.DIAMOND_SWORD);
         nativeUnbreakable.set(DataComponents.UNBREAKABLE, new net.minecraft.world.item.component.Unbreakable(true));
-        ItemStack nativeGrafted = EquipmentGraft.apply(nativeUnbreakable,
+        ItemStack nativeLv1 = EquipmentGraft.apply(nativeUnbreakable,
                 EquipmentGraft.quote(nativeUnbreakable, RiftRitualRoute.MAGIC, false));
+        ItemStack nativeGrafted = EquipmentGraft.apply(nativeLv1,
+                EquipmentGraft.quote(nativeLv1, RiftRitualRoute.MAGIC, false));
         ItemStack nativeWithAxiom = EquipmentGraft.toggleAxiom(nativeGrafted, EquipmentAxiom.ETERNAL_EDGE, 2);
+        assertTrue(nativeWithAxiom.has(DataComponents.UNBREAKABLE));
+        assertFalse(EquipmentGraft.reconcileEternalEdge(nativeWithAxiom, null),
+                "Native UNBREAKABLE must never be stripped when dropped/unauthorized");
         assertTrue(nativeWithAxiom.has(DataComponents.UNBREAKABLE));
         ItemStack nativeRemoved = EquipmentGraft.toggleAxiom(nativeWithAxiom, EquipmentAxiom.ETERNAL_EDGE, 2);
         assertTrue(nativeRemoved.has(DataComponents.UNBREAKABLE),
                 "Original UNBREAKABLE must never be removed when un-inscribing ETERNAL_EDGE");
+
+        // 3. Upgrading while ETERNAL_EDGE active proportionally rescales PreEternalDamage (no free repair).
+        ItemStack lv3Eternal = EquipmentGraft.apply(eternal,
+                EquipmentGraft.quote(eternal, RiftRitualRoute.MECHANICAL, false));
+        assertTrue(lv3Eternal.has(DataComponents.UNBREAKABLE));
+        double expectedRatio = expectedWear / (double) eternal.getMaxDamage();
+        assertTrue(EquipmentGraft.reconcileEternalEdge(lv3Eternal, null),
+                "Losing authorization / tossing item must strip mod-owned UNBREAKABLE");
+        assertFalse(lv3Eternal.has(DataComponents.UNBREAKABLE));
+        assertEquals(expectedRatio, lv3Eternal.getDamageValue() / (double) lv3Eternal.getMaxDamage(), 0.01,
+                "PreEternalDamage must scale proportionally across upgrades");
     }
 }

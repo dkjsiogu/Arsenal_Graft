@@ -70,4 +70,30 @@ class ArchitectureBoundaryTest {
                 () -> "production sources contain validation probes or AWT:\n"
                         + String.join("\n", violations));
     }
+
+    @Test
+    void productionSourcesDoNotReintroduceFakeWillTierMetrics() throws IOException {
+        List<String> forbidden = List.of("WillSovereignty", "WillUnboundRuntime", "WillTier");
+        List<String> violations = new ArrayList<>();
+        Path mainRoot = ROOT.resolve("src/main/java");
+        try (Stream<Path> files = Files.walk(mainRoot)) {
+            for (Path file : files.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java"))
+                    .toList()) {
+                String relative = mainRoot.relativize(file).toString().replace('\\', '/');
+                int lineNo = 0;
+                for (String line : Files.readAllLines(file)) {
+                    lineNo++;
+                    for (String token : forbidden) {
+                        if (line.contains(token)) {
+                            violations.add(relative + ":" + lineNo + " references forbidden token " + token);
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(violations.isEmpty(),
+                () -> "fake metric types must never reappear in src/main/java:\n"
+                        + String.join("\n", violations));
+    }
 }

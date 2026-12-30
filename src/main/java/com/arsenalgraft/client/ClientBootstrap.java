@@ -37,7 +37,18 @@ public final class ClientBootstrap {
     }
 
     private static void clientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(com.arsenalgraft.integration.spell.IronsManaBarCompat::relocateForVitalsHud);
+        event.enqueueWork(() -> {
+            com.arsenalgraft.integration.spell.IronsManaBarCompat.relocateForVitalsHud();
+            com.arsenalgraft.api.TemplateMetadataLookup.registerClientFallback(
+                    id -> {
+                        var summary = ClientModificationCatalog.get(id);
+                        return summary == null ? java.util.Set.of() : java.util.Set.copyOf(summary.tags());
+                    },
+                    id -> {
+                        var summary = ClientModificationCatalog.get(id);
+                        return summary == null ? null : summary.bodyProfile().route();
+                    });
+        });
         ArsenalGraft.LOGGER.info("Arsenal Graft client setup complete");
     }
 

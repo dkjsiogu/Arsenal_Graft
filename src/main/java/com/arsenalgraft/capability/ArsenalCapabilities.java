@@ -89,6 +89,8 @@ public class ArsenalCapabilities {
 
         @SubscribeEvent(priority = EventPriority.LOW)
         public static void onPlayerClone(PlayerEvent.Clone event) {
+            float oldMax = event.getOriginal().getMaxHealth();
+            float oldHealth = event.getOriginal().getHealth();
             if (!event.isWasDeath()) {
                 // 末地返回等非死亡克隆:NeoForge 已把 attachment 复制到新实体,这里只清理旧实体的
                 // 属性/效果副作用。绝不能走掉落式卸载——改造储物会在旧维度落地一份、新实体数据里
@@ -100,6 +102,10 @@ public class ArsenalCapabilities {
             PlayerModificationData data = player.getData(PLAYER_MODIFICATION_DATA);
             data.setPlayerUUID(player.getUUID());
             int reapplied = reapplyActiveModifications(player, data);
+            if (!event.isWasDeath() && oldHealth > 0.0F && oldMax > 0.0F) {
+                player.setHealth(com.arsenalgraft.combat.CombatSurvivalScaling.rescaledHealth(
+                        oldHealth, oldMax, player.getMaxHealth()));
+            }
             ArsenalGraft.LOGGER.debug("玩家 {} 克隆后改造数据已保留，死亡克隆: {}，已重应用 {} 个激活改造",
                     player.getName().getString(), event.isWasDeath(), reapplied);
         }

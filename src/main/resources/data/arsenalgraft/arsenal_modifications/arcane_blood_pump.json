@@ -46,7 +46,17 @@
     ],
     "outputs": []
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:water_movement_efficiency": {
+          "amount": 0.6,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
   "tags": [
     "arcane",
     "defensive"

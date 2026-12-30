@@ -291,7 +291,8 @@ public final class FirstPersonGraftSleeveRenderer {
             return;
         }
         EquipmentGraft.ImprintV2 imprint = EquipmentGraft.readV2(event.getItemStack());
-        if (imprint != null && imprint.axioms().contains(EquipmentAxiom.CRESCENT_WAVE)) {
+        if (imprint != null && imprint.axioms().contains(EquipmentAxiom.CRESCENT_WAVE)
+                && event.getEntity().getAttackStrengthScale(0.5F) >= 0.9F) {
             PacketDistributor.sendToServer(EquipmentAxiomPacket.swingWave());
         }
     }

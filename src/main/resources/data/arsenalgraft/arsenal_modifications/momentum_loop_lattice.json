@@ -54,6 +54,22 @@
         "minecraft:step_height": {
           "amount": 0.5,
           "operation": "ADDITION"
+        },
+        "minecraft:movement_efficiency": {
+          "amount": 0.6,
+          "operation": "ADDITION"
+        },
+        "minecraft:safe_fall_distance": {
+          "amount": 6.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:max_health": {
+          "amount": 25.0,
+          "operation": "ADDITION"
+        },
+        "minecraft:armor": {
+          "amount": 3.0,
+          "operation": "ADDITION"
         }
       }
     }

@@ -111,7 +111,15 @@ public final class RealmControl {
         }
         Boolean builder = packet.action() == ConquestActionPacket.Action.REALM_REVOKE ? null
                 : packet.action() == ConquestActionPacket.Action.REALM_BUILDER;
-        return RealmSavedData.get(server).changeAccess(server, player.getUUID(), world, member, builder);
+        boolean changed = RealmSavedData.get(server).changeAccess(server, player.getUUID(), world, member, builder);
+        if (changed) {
+            ServerPlayer target = server.getPlayerList().getPlayer(member);
+            if (target != null) {
+                HomeCreatorRuntime.refreshHomeHover(target);
+                com.arsenalgraft.network.WillWorldPacket.syncTo(target);
+            }
+        }
+        return changed;
     }
 
     private boolean condense(ServerPlayer player, RealmRecord record) {

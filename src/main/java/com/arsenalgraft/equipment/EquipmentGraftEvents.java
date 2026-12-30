@@ -7,6 +7,7 @@ import com.arsenalgraft.combat.CombatTuning;
 import com.arsenalgraft.combat.RangedWeaponRuntime;
 import com.arsenalgraft.combat.RuleDamageDealer;
 import com.arsenalgraft.energy.ArcaneEnergy;
+import com.arsenalgraft.network.WillWorldPacket;
 import com.arsenalgraft.network.WorldVfxPacket;
 import com.arsenalgraft.rift.conquest.ConquestEncounterMechanics;
 import net.minecraft.ChatFormatting;
@@ -39,12 +40,16 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
+import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
 import net.neoforged.neoforge.event.entity.living.ArmorHurtEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 import java.util.List;
 import java.util.Map;
@@ -58,6 +63,7 @@ public final class EquipmentGraftEvents {
     private static final Map<UUID, Long> SIPHON_READY = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> GRAVITY_READY = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> SHATTER_READY = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> FULL_CHARGE_ATTACK_TICK = new ConcurrentHashMap<>();
     private static final ThreadLocal<Boolean> IN_AXIOM_EFFECT = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     static {
@@ -66,10 +72,63 @@ public final class EquipmentGraftEvents {
             SIPHON_READY.remove(uuid);
             GRAVITY_READY.remove(uuid);
             SHATTER_READY.remove(uuid);
+            FULL_CHARGE_ATTACK_TICK.remove(uuid);
         });
     }
 
     private EquipmentGraftEvents() {}
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            EquipmentGraft.reconcileInventory(player);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onClone(PlayerEvent.Clone event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            EquipmentGraft.reconcileInventory(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEquipmentChange(LivingEquipmentChangeEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        EquipmentGraft.reconcileEternalEdge(event.getTo(), player);
+        if (event.getSlot() == EquipmentSlot.MAINHAND) {
+            boolean hadOmni = EquipmentGraft.readAxioms(event.getFrom()).contains(EquipmentAxiom.OMNI_BREAKER);
+            boolean hasOmni = EquipmentGraft.readAxioms(event.getTo()).contains(EquipmentAxiom.OMNI_BREAKER);
+            if (hadOmni || hasOmni) {
+                WillWorldPacket.syncTo(player);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onItemToss(ItemTossEvent event) {
+        if (!event.getPlayer().level().isClientSide) {
+            EquipmentGraft.reconcileEternalEdge(event.getEntity().getItem(), null);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onTick(PlayerTickEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer player && player.tickCount % 10 == 0) {
+            EquipmentGraft.reconcileInventory(player);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onAttackEntity(AttackEntityEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            if (player.getAttackStrengthScale(0.5F) >= 0.9F) {
+                FULL_CHARGE_ATTACK_TICK.put(player.getUUID(), player.level().getGameTime());
+            } else {
+                FULL_CHARGE_ATTACK_TICK.remove(player.getUUID());
+            }
+        }
+    }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void logout(PlayerEvent.PlayerLoggedOutEvent event) {
@@ -115,26 +174,33 @@ public final class EquipmentGraftEvents {
                 : AttributeModifier.Operation.ADD_VALUE), slot);
     }
 
-    /** 嫁接工具挖掘速度 (+15% × Level) 与「万象破壁」(+80% 通用破块适应性)。 */
+    /** 嫁接工具挖掘速度 (+15% × Level) 与「万象破壁」(+80% 通用破块适应性，需身体器官共鸣)。 */
     @SubscribeEvent
     public static void breakSpeed(PlayerEvent.BreakSpeed event) {
         Player player = event.getEntity();
         ItemStack held = player.getMainHandItem();
         if (held.isEmpty()) return;
-        float updated = computeBreakSpeed(event.getNewSpeed(), held, held.isCorrectToolForDrops(event.getState()));
+        boolean omniResonant = EquipmentAxiom.isAuthorizedByBody(player, EquipmentAxiom.OMNI_BREAKER);
+        float updated = computeBreakSpeed(event.getNewSpeed(), held,
+                held.isCorrectToolForDrops(event.getState()), omniResonant);
         if (updated != event.getNewSpeed()) {
             event.setNewSpeed(updated);
         }
     }
 
     public static float computeBreakSpeed(float currentSpeed, ItemStack stack, boolean isCorrectTool) {
+        return computeBreakSpeed(currentSpeed, stack, isCorrectTool, true);
+    }
+
+    public static float computeBreakSpeed(float currentSpeed, ItemStack stack,
+                                          boolean isCorrectTool, boolean omniBreakerResonant) {
         EquipmentGraft.ImprintV2 imprint = EquipmentGraft.readV2(stack);
         if (imprint == null || currentSpeed <= 0.0F) return currentSpeed;
         float speed = currentSpeed;
         if (EquipmentGraft.isToolItem(stack)) {
             speed *= (1.0F + 0.15F * imprint.level());
         }
-        if (imprint.axioms().contains(EquipmentAxiom.OMNI_BREAKER)) {
+        if (omniBreakerResonant && imprint.axioms().contains(EquipmentAxiom.OMNI_BREAKER)) {
             if (stack.getItem() instanceof SwordItem && !isCorrectTool && speed < 3.0F) {
                 speed = 3.0F;
             }
@@ -161,12 +227,16 @@ public final class EquipmentGraftEvents {
         if (imprint == null || imprint.axioms().isEmpty()) return;
 
         long now = level.getGameTime();
-        // 原版 Player.attack 在 LivingDamageEvent.Post 前已归零 attackStrengthTicker，改为校验 PLAYER_ATTACK + 20t 冷却。
+        // AttackEntityEvent 在 Player.attack 重置 attackStrengthTicker 之前记录满蓄力标记。
         if (imprint.axioms().contains(EquipmentAxiom.CRESCENT_WAVE)
                 && event.getSource().is(DamageTypes.PLAYER_ATTACK)) {
-            tryFireCrescentWave(attacker, held);
+            Long chargedAt = FULL_CHARGE_ATTACK_TICK.remove(attacker.getUUID());
+            if (chargedAt != null && chargedAt == now) {
+                tryFireCrescentWaveInternal(attacker, held);
+            }
         }
         if (imprint.axioms().contains(EquipmentAxiom.CRIMSON_SIPHON)
+                && EquipmentAxiom.isAuthorizedByBody(attacker, EquipmentAxiom.CRIMSON_SIPHON)
                 && RangedWeaponRuntime.canDamage(attacker, victim, false, false)
                 && acquireCooldown(SIPHON_READY, attacker.getUUID(), now, 25L)) {
             float heal = 2.0F + imprint.level() * 0.5F;
@@ -176,10 +246,12 @@ public final class EquipmentGraftEvents {
                     victim.getX(), victim.getY() + victim.getBbHeight() * 0.6D, victim.getZ(),
                     0.0F, 0.0F, 0.0F, 1.8F, 0.95F, 0xE62E48, 0, 14);
         }
-        if (imprint.axioms().contains(EquipmentAxiom.VOID_GRAVITY)) {
+        if (imprint.axioms().contains(EquipmentAxiom.VOID_GRAVITY)
+                && EquipmentAxiom.isAuthorizedByBody(attacker, EquipmentAxiom.VOID_GRAVITY)) {
             tryTriggerVoidGravity(level, attacker, victim.position(), now);
         }
-        if (imprint.axioms().contains(EquipmentAxiom.SHATTER_IMPACT)) {
+        if (imprint.axioms().contains(EquipmentAxiom.SHATTER_IMPACT)
+                && EquipmentAxiom.isAuthorizedByBody(attacker, EquipmentAxiom.SHATTER_IMPACT)) {
             tryTriggerShatterImpact(level, attacker, victim.position(), now);
         }
     }
@@ -192,19 +264,29 @@ public final class EquipmentGraftEvents {
         EquipmentGraft.ImprintV2 imprint = EquipmentGraft.readV2(active);
         if (imprint == null || imprint.axioms().isEmpty()) return;
         long now = level.getGameTime();
-        if (imprint.axioms().contains(EquipmentAxiom.VOID_GRAVITY)) {
+        if (imprint.axioms().contains(EquipmentAxiom.VOID_GRAVITY)
+                && EquipmentAxiom.isAuthorizedByBody(player, EquipmentAxiom.VOID_GRAVITY)) {
             tryTriggerVoidGravity(level, player, player.position(), now);
         }
-        if (imprint.axioms().contains(EquipmentAxiom.SHATTER_IMPACT)) {
+        if (imprint.axioms().contains(EquipmentAxiom.SHATTER_IMPACT)
+                && EquipmentAxiom.isAuthorizedByBody(player, EquipmentAxiom.SHATTER_IMPACT)) {
             tryTriggerShatterImpact(level, player, player.position(), now);
         }
     }
 
-    /** 破空气刃（玩家级 20 tick 独立冷却去重，绝不随六机械臂连发）。 */
+    /** 破空气刃（空挥入口校验满蓄力、生存态与 20 tick 独立冷却 + 器官共鸣）。 */
     public static boolean tryFireCrescentWave(ServerPlayer attacker, ItemStack held) {
-        if (attacker == null || !(attacker.level() instanceof ServerLevel level)) return false;
+        if (attacker == null || !attacker.isAlive() || attacker.isSpectator()) return false;
+        if (attacker.getAttackStrengthScale(0.5F) < 0.9F) return false;
+        return tryFireCrescentWaveInternal(attacker, held);
+    }
+
+    private static boolean tryFireCrescentWaveInternal(ServerPlayer attacker, ItemStack held) {
+        if (attacker == null || !attacker.isAlive() || attacker.isSpectator()
+                || !(attacker.level() instanceof ServerLevel level)) return false;
         EquipmentGraft.ImprintV2 imprint = EquipmentGraft.readV2(held);
         if (imprint == null || !imprint.axioms().contains(EquipmentAxiom.CRESCENT_WAVE)) return false;
+        if (!EquipmentAxiom.isAuthorizedByBody(attacker, EquipmentAxiom.CRESCENT_WAVE)) return false;
         long now = level.getGameTime();
         if (!acquireCooldown(WAVE_READY, attacker.getUUID(), now, 20L)) return false;
 
@@ -319,10 +401,19 @@ public final class EquipmentGraftEvents {
             event.getToolTip().add(Component.translatable("tooltip.arsenalgraft.equip.durability", imprint.level() + 1)
                     .withStyle(ChatFormatting.GRAY));
         }
+        Player viewer = event.getEntity();
         for (EquipmentAxiom axiom : imprint.axioms()) {
-            event.getToolTip().add(Component.translatable("tooltip.arsenalgraft.equip.axiom_line",
-                            Component.translatable(axiom.translationKey()))
-                    .withStyle(ChatFormatting.GOLD));
+            boolean resonant = viewer == null || EquipmentAxiom.isAuthorizedByBody(viewer, axiom);
+            if (resonant) {
+                event.getToolTip().add(Component.translatable("tooltip.arsenalgraft.equip.axiom_line",
+                                Component.translatable(axiom.translationKey()))
+                        .withStyle(ChatFormatting.GOLD));
+            } else {
+                event.getToolTip().add(Component.translatable("tooltip.arsenalgraft.equip.axiom_dormant",
+                                Component.translatable(axiom.translationKey()),
+                                Component.translatable(axiom.requirementKey()))
+                        .withStyle(ChatFormatting.DARK_GRAY));
+            }
         }
     }
 }

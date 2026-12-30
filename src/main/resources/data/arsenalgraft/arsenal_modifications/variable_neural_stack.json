@@ -64,6 +64,7 @@
   },
   "components": [],
   "tags": [
-    "sensing"
+    "sensing",
+    "field_reconstruct"
   ]
 }

@@ -59,9 +59,29 @@
       "rejection"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:fall_damage_multiplier": {
+          "amount": -1.0,
+          "operation": "MULTIPLY_TOTAL"
+        },
+        "minecraft:step_height": {
+          "amount": 0.5,
+          "operation": "ADDITION"
+        },
+        "minecraft:player.block_break_speed": {
+          "amount": 0.5,
+          "operation": "MULTIPLY_BASE"
+        }
+      }
+    }
+  ],
   "tags": [
     "mobility",
-    "kinetic"
+    "kinetic",
+    "worldshaper_bridge",
+    "worldshaper_platform"
   ]
 }

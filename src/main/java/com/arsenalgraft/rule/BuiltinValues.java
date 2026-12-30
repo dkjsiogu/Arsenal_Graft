@@ -30,7 +30,6 @@ final class BuiltinValues {
     static void register() {
         registerBodyReads();
         registerEffectReads();
-        registerVitality();
         registerCurios();
         registerCount();
         registerAmplifier();
@@ -189,27 +188,6 @@ final class BuiltinValues {
             }
             String attributeId = RuleParser.getString(json, "attribute", frame);
             return context -> context.curiosAttribute(attributeId);
-        });
-    }
-
-    // ==================== 生命力指数律 ====================
-
-    /**
-     * {@code vitality_multiplier} —— 每件带 vitality 标签的血装把生命乘区抬高一个底数:
-     * <pre>
-     *   vitality_multiplier = min(VITALITY_CAP, VITALITY_BASE ^ count(organs_with_tag "vitality"))
-     * </pre>
-     * 无血装 = 1.0。与 {@code amp_multiplier} 不同,它不依赖在飞事件/总线,
-     * tick 规则与伤害规则都能读——所以它能在 SENSE 相位持续刷新最大生命。
-     */
-    private static void registerVitality() {
-        RuleRegistries.registerValue("vitality_multiplier", (arg, frame) -> context -> {
-            int vitalityPieces = context.build().organsWithTag("vitality");
-            if (vitalityPieces <= 0) {
-                return 1.0D;
-            }
-            return Math.min(CombatTuning.VITALITY_CAP,
-                    Math.pow(CombatTuning.VITALITY_BASE, vitalityPieces));
         });
     }
 

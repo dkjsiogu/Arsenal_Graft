@@ -290,6 +290,37 @@ public class InstalledModification {
         }
     }
 
+    /** 刷新本实例所有属性组件修饰符（供旧档登录时同步模板新增的真实属性，不触发其他组件副作用）。 */
+    public void refreshAttributeModifiers(@Nullable Player player) {
+        if (player == null || !active) return;
+        double scale = attributeLevelScale();
+        for (IModificationComponent component : components.values()) {
+            if (component.isActive()
+                    && component instanceof com.arsenalgraft.component.impl.AttributeComponent attr) {
+                attr.refreshModifiers(player, scale);
+            }
+        }
+    }
+
+    /** 在数据包重载时对账当前实例的 AttributeComponent（缺失则回填，已有则权威对账并记账 staleModifiers）。 */
+    public void reconcileAttributesFromTemplate(@Nullable Player player) {
+        ModificationTemplate tmpl = getTemplate();
+        if (tmpl == null) return;
+        if (tmpl.getComponent(com.arsenalgraft.component.impl.AttributeComponent.TYPE)
+                instanceof com.arsenalgraft.component.impl.AttributeComponent tplAttr) {
+            if (components.get(com.arsenalgraft.component.impl.AttributeComponent.TYPE)
+                    instanceof com.arsenalgraft.component.impl.AttributeComponent existingAttr) {
+                existingAttr.applyTemplateScaling(tplAttr);
+            } else {
+                IModificationComponent copied = tplAttr.copy();
+                if (copied != null) {
+                    components.put(com.arsenalgraft.component.impl.AttributeComponent.TYPE, copied);
+                }
+            }
+            refreshAttributeModifiers(player);
+        }
+    }
+
     /**
      * 设置器官等级(钳制 ≥1)。升级动作由 {@link com.arsenalgraft.capability.PlayerModificationData
      * #upgradeModification} 驱动,校验(满级/材料/芯片)与扣费都在彼处完成。
@@ -392,12 +423,21 @@ public class InstalledModification {
             }
         }
 
-        // Older saves predate active skills.  Backfill only the missing skill component
-        // from the current template and leave every persisted component untouched.
+        // Older saves predate active skills or newly declared organ attributes.
+        // Backfill missing components from the current template and leave unrelated persisted data untouched.
         if (installed.template != null
                 && installed.template.getComponent(ActiveSkillComponent.TYPE) instanceof ActiveSkillComponent prototype
                 && !installed.components.containsKey(ActiveSkillComponent.TYPE)) {
             installed.components.put(ActiveSkillComponent.TYPE, prototype.copy());
+        }
+        if (installed.template != null
+                && installed.template.getComponent(com.arsenalgraft.component.impl.AttributeComponent.TYPE)
+                        instanceof com.arsenalgraft.component.impl.AttributeComponent attrPrototype
+                && !installed.components.containsKey(com.arsenalgraft.component.impl.AttributeComponent.TYPE)) {
+            IModificationComponent copied = attrPrototype.copy();
+            if (copied != null) {
+                installed.components.put(com.arsenalgraft.component.impl.AttributeComponent.TYPE, copied);
+            }
         }
 
         return installed;

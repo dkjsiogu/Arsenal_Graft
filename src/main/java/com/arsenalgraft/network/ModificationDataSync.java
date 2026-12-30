@@ -16,8 +16,9 @@ public final class ModificationDataSync {
     }
 
     public static void sync(ServerPlayer player, String reason) {
-        com.arsenalgraft.body.WillUnboundRuntime.refresh(player);
+        com.arsenalgraft.realm.HomeCreatorRuntime.refreshHomeHover(player);
         PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
         PacketDistributor.sendToPlayersTrackingEntity(player, SyncTrackedModificationDataPacket.fromPlayer(player));
+        WillWorldPacket.syncTo(player);
     }
 }

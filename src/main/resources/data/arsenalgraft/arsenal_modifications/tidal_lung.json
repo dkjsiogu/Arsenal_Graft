@@ -24,7 +24,21 @@
       "tidal_flow"
     ]
   },
-  "components": [],
+  "components": [
+    {
+      "type": "attribute",
+      "modifiers": {
+        "minecraft:player.submerged_mining_speed": {
+          "amount": 0.8,
+          "operation": "ADDITION"
+        },
+        "minecraft:water_movement_efficiency": {
+          "amount": 0.85,
+          "operation": "ADDITION"
+        }
+      }
+    }
+  ],
   "tags": [
     "flesh",
     "mobility",

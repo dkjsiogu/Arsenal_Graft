@@ -1,7 +1,6 @@
 package com.arsenalgraft.client.gui;
 
 import com.arsenalgraft.api.GraftTier;
-import com.arsenalgraft.body.WillSovereignty;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import com.arsenalgraft.client.rift.ClientConquestState;
 import com.arsenalgraft.equipment.EquipmentAxiom;
@@ -23,13 +22,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** 展示装备载体、自由改道（WillTier II+）、意志词条铭刻、磨损及完整报价的装备改造界面。 */
+/** 展示装备载体、自由改道（Lv1+）、器官共鸣词条铭刻、磨损及完整报价的装备改造界面。 */
 public final class EquipmentGraftScreen extends AbstractContainerScreen<EquipmentGraftMenu> {
     private RiftRitualRoute route = RiftRitualRoute.MECHANICAL;
     private boolean repair;
     private ArsenalButton pay;
     private final List<ArsenalButton> routes = new ArrayList<>();
     private final List<ArsenalButton> axiomButtons = new ArrayList<>();
+    private java.util.UUID lastTooltipEquipId;
+    private int lastTooltipRevision = -1;
+    private int lastTooltipAuthMask = -1;
+    private boolean lastTooltipActiveMaskValid;
+    private int lastTooltipActiveMask = -1;
 
     public EquipmentGraftScreen(EquipmentGraftMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -94,8 +98,7 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
     }
 
     private boolean canReforgeRoute() {
-        return minecraft != null && minecraft.player != null
-                && (minecraft.player.isCreative() || WillSovereignty.of(minecraft.player).tier().rank() >= 2);
+        return minecraft != null && minecraft.player != null;
     }
 
     private EquipmentGraft.Quote quote() { return EquipmentGraft.quote(menu.equipment(), route, repair); }
@@ -142,10 +145,10 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         ArsenalScreenStyle.drawTitleBar(g, font, 0, 0, imageWidth, title);
-        int maxSlots = minecraft != null && minecraft.player != null ? WillSovereignty.maxAxiomSlots(minecraft.player) : 0;
         var stack = menu.equipment();
         var imprint = EquipmentGraft.readV2(stack);
         if (imprint != null) route = imprint.route();
+        int maxSlots = EquipmentGraft.maxAxiomSlots(stack);
         int usedSlots = imprint == null ? 0 : imprint.axioms().size();
         Component axiomCounter = Component.translatable("gui.arsenalgraft.axiom.slots_header", usedSlots, maxSlots);
         int counterW = font.width(axiomCounter);
@@ -176,14 +179,48 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
             button.active = imprint == null || (allowReforge && value != imprint.route());
             button.setPrimary(value == route);
         }
+        int equipLevel = imprint == null ? 0 : imprint.level();
         EquipmentAxiom[] allAxioms = EquipmentAxiom.values();
+        int authMask = 0;
+        int activeMask = 0;
         for (int i = 0; i < allAxioms.length; i++) {
             EquipmentAxiom axiom = allAxioms[i];
             ArsenalButton button = axiomButtons.get(i);
             boolean active = imprint != null && imprint.axioms().contains(axiom);
+            boolean resonant = minecraft != null && minecraft.player != null
+                    && EquipmentAxiom.isAuthorizedByBody(minecraft.player, axiom);
+            if (active) activeMask |= (1 << i);
+            if (resonant) authMask |= (1 << i);
             button.setPrimary(active);
             button.active = imprint != null && minecraft != null && minecraft.player != null
-                    && EquipmentAxiom.canInscribe(minecraft.player, axiom, usedSlots, active);
+                    && EquipmentAxiom.canInscribe(minecraft.player, axiom, equipLevel, usedSlots, active);
+        }
+        java.util.UUID equipId = imprint == null ? null : imprint.id();
+        int revision = imprint == null ? -1 : imprint.revision();
+        if (!lastTooltipActiveMaskValid
+                || !java.util.Objects.equals(equipId, lastTooltipEquipId)
+                || revision != lastTooltipRevision
+                || authMask != lastTooltipAuthMask
+                || activeMask != lastTooltipActiveMask) {
+            lastTooltipActiveMaskValid = true;
+            lastTooltipEquipId = equipId;
+            lastTooltipRevision = revision;
+            lastTooltipAuthMask = authMask;
+            lastTooltipActiveMask = activeMask;
+            for (int i = 0; i < allAxioms.length; i++) {
+                EquipmentAxiom axiom = allAxioms[i];
+                boolean active = (activeMask & (1 << i)) != 0;
+                boolean resonant = (authMask & (1 << i)) != 0;
+                var tip = Component.translatable(axiom.translationKey()).copy()
+                        .append("\n").append(Component.translatable(axiom.descKey()))
+                        .append("\n").append(Component.translatable(axiom.requirementKey()));
+                if (active && !resonant) {
+                    tip.append("\n").append(Component.translatable("gui.arsenalgraft.axiom.status_dormant"));
+                } else if (!active && equipLevel < axiom.minEquipLevel()) {
+                    tip.append("\n").append(Component.translatable("gui.arsenalgraft.axiom.need_level", axiom.minEquipLevel()));
+                }
+                axiomButtons.get(i).setTooltip(Tooltip.create(tip));
+            }
         }
 
         pay.active = quote != null;
@@ -231,7 +268,8 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
                     Component.translatable(quote.tier().translationKey()).getString(), quote.chips(), chips, y);
             y += 16;
         }
-        pay.active = minecraft.player.isCreative() || materialsReady;
+        pay.active = minecraft != null && minecraft.player != null
+                && (minecraft.player.isCreative() || materialsReady);
         Component detail = Component.translatable(repair
                 ? "gui.arsenalgraft.equip.detail_repair"
                 : "gui.arsenalgraft.equip.detail_upgrade");
