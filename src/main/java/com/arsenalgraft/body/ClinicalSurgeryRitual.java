@@ -4,6 +4,7 @@ import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.network.BodySignalEventPacket;
 import com.arsenalgraft.network.WorldVfxPacket;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -93,6 +94,15 @@ public final class ClinicalSurgeryRitual {
             PlayerBodySignalRuntime.network(player).setState(
                     BodySignal.REJECTION, POST_OP_REJECTION_SPIKE * factor, "clinical_surgery", null);
         }
+        // 前 2 秒留给植入成功/共振觉醒 ActionBar 喜报完整展示，仅在剩余 3/2/1 秒提示排异恢复。
+        if (next == 60 || next == 40 || next == 20) {
+            sendPostOpStatus(player, next);
+        }
+    }
+
+    private static void sendPostOpStatus(ServerPlayer player, int remainingTicks) {
+        int seconds = Math.max(1, (remainingTicks + 19) / 20);
+        player.displayClientMessage(Component.translatable("message.arsenalgraft.surgery.post_op_status", seconds), true);
     }
 
     private static void clearClinicalRejection(ServerPlayer player) {

@@ -1,5 +1,6 @@
 package com.arsenalgraft.block;
 
+import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.InstalledModification;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.api.ModificationTemplate;
@@ -18,6 +19,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -28,12 +30,16 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.UUID;
 
 /** 临床手术台：持密封培养舱右键植入、持空舱或潜行空手右键挑选要拆的改造、空手右键进入工坊整备。 */
+@EventBusSubscriber(modid = ArsenalGraft.MODID)
 public class ClinicalSurgicalTableBlock extends Block implements EntityBlock {
 
     public static final int SURGERY_LINK_RADIUS = 8;
@@ -161,7 +167,45 @@ public class ClinicalSurgicalTableBlock extends Block implements EntityBlock {
         return InteractionResult.CONSUME;
     }
 
+    /** 潜行右键手术台且主手为空/非方块/空培养舱时强制截获，避免被副手盾牌或火把吃掉交互。 */
+    @SubscribeEvent
+    public static void onSneakRightClickTable(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) return;
+        Player player = event.getEntity();
+        if (player.isSpectator() || !player.isShiftKeyDown()) return;
+        Level level = event.getLevel();
+        if (!(level.getBlockState(event.getPos()).getBlock() instanceof ClinicalSurgicalTableBlock)) return;
+        ItemStack main = player.getMainHandItem();
+        ItemStack off = player.getOffhandItem();
+        boolean isOffhandFilledPod = off.getItem() instanceof SealedGraftPodItem && !isEmptyPod(off);
+        if (main.isEmpty() && isOffhandFilledPod) {
+            return;
+        }
+        boolean isEmptyPod = isEmptyPod(main);
+        boolean isFilledPod = main.getItem() instanceof SealedGraftPodItem && !isEmptyPod;
+        if (isFilledPod || (!main.isEmpty() && !isEmptyPod && main.getItem() instanceof BlockItem)) {
+            return;
+        }
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
+        if (!level.isClientSide && player instanceof ServerPlayer serverPlayer) {
+            ArsenalProgression.recordSurgicalHub(serverPlayer);
+            openExtraction(serverPlayer);
+        }
+    }
+
+    private static boolean hasRemovableModification(ServerPlayer player) {
+        PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        return data.getAllModifications().stream().anyMatch(mod -> !mod.isAssimilated());
+    }
+
     private static void openExtraction(ServerPlayer player) {
+        if (!hasRemovableModification(player)) {
+            player.displayClientMessage(Component.translatable("message.arsenalgraft.surgery.empty_pod_hint"), true);
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.empty_pod_hint"));
+            BodySignalEventPacket.send(player, BodySignalEventPacket.EventKind.CLINICAL_TABLE_OPEN, 0.0F);
+            return;
+        }
         player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.choose_extraction"));
         BodySignalEventPacket.send(player, BodySignalEventPacket.EventKind.CLINICAL_TABLE_EXTRACT, 0.0F);
     }

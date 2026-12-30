@@ -28,12 +28,14 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -115,6 +117,8 @@ public class WildAnomalyEntity extends Monster {
     private static final int STRIDER_SPECIAL_INTERVAL = 85;
     private static final int STALKER_SPECIAL_INTERVAL = 95;
     private static final int SENTINEL_SPECIAL_INTERVAL = 85;
+    private static final int CRAB_SPECIAL_INTERVAL = 80;
+    private static final int RAY_SPECIAL_INTERVAL = 85;
     private final WildAnomalySpec spec;
     private int lastSpecialTick = -1000;
     private boolean pounceHitPending = false;
@@ -150,6 +154,11 @@ public class WildAnomalyEntity extends Monster {
         goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         targetSelector.addGoal(1, new HurtByTargetGoal(this));
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+    }
+
+    @Override
+    public boolean fireImmune() {
+        return spec == WildAnomalySpec.PYROCLAST_CRAB || super.fireImmune();
     }
 
     @Override
@@ -190,6 +199,8 @@ public class WildAnomalyEntity extends Monster {
             case SCRAP_STRIDER -> tickScrapStrider(level, target);
             case OSSUARY_STALKER -> tickOssuaryStalker(level, target);
             case ASTROLABE_SENTINEL -> tickAstrolabeSentinel(level, target);
+            case PYROCLAST_CRAB -> tickPyroclastCrab(level, target);
+            case PHASE_RAY -> tickPhaseRay(level, target);
         }
     }
 
@@ -294,9 +305,138 @@ public class WildAnomalyEntity extends Monster {
         }
     }
 
+    private void tickPyroclastCrab(ServerLevel level, LivingEntity target) {
+        double distance = distanceTo(target);
+        if (animState() == AnimState.WINDUP && animAge(0.0F) >= 12.0F) {
+            triggerAnim(AnimState.STRIKE);
+            Vec3 forward = horizontalDirectionTo(target);
+            WorldVfxPacket.broadcast(level, WorldVfxPacket.Kind.PULSE_RING,
+                    getX(), getY() + 0.35D, getZ(), 0.0F, 1.0F, 0.0F,
+                    4.5F, 1.0F, 0xFF6B24, 1, 18);
+            level.sendParticles(ParticleTypes.FLAME,
+                    getX() + forward.x * 0.9D, getY() + 0.45D, getZ() + forward.z * 0.9D,
+                    22, 1.6D, 0.35D, 1.6D, 0.08D);
+            level.sendParticles(ParticleTypes.LAVA,
+                    getX(), getY() + 0.55D, getZ(), 10, 0.9D, 0.35D, 0.9D, 0.04D);
+            level.playSound(null, blockPosition(), SoundEvents.BLAZE_SHOOT,
+                    SoundSource.HOSTILE, 0.95F, 0.72F);
+            level.playSound(null, blockPosition(), SoundEvents.ANVIL_LAND,
+                    SoundSource.HOSTILE, 0.45F, 0.65F);
+            for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class,
+                    getBoundingBox().inflate(4.5D, 2.0D, 4.5D),
+                    e -> e.isAlive() && e != this && (e == target
+                            || (e instanceof Player p && !p.isCreative() && !p.isSpectator())))) {
+                if (distanceToSqr(victim) > 4.5D * 4.5D) continue;
+                Vec3 toVictim = horizontalDirectionTo(victim);
+                if (victim != target && forward.dot(toVictim) < -0.15D) continue;
+                if (victim.hurt(level.damageSources().indirectMagic(this, this), (float) spec.attackDamage())) {
+                    victim.igniteForSeconds(3.0F);
+                    applyCounterOnHit(level, victim);
+                }
+            }
+            return;
+        }
+        if (animState() == AnimState.IDLE && distance <= 5.5D
+                && tickCount - lastSpecialTick >= CRAB_SPECIAL_INTERVAL) {
+            lastSpecialTick = tickCount;
+            triggerAnim(AnimState.WINDUP);
+            level.playSound(null, blockPosition(), SoundEvents.BLAZE_AMBIENT,
+                    SoundSource.HOSTILE, 0.85F, 0.80F);
+            level.sendParticles(ParticleTypes.FLAME,
+                    getX(), getY() + 0.65D, getZ(), 8, 0.45D, 0.3D, 0.45D, 0.04D);
+        }
+    }
+
+    private void tickPhaseRay(ServerLevel level, LivingEntity target) {
+        double distance = distanceTo(target);
+        if (distance < 6.0D) {
+            Vec3 away = horizontalDirectionFrom(target);
+            setDeltaMovement(getDeltaMovement().add(away.x * 0.04D, 0.0D, away.z * 0.04D));
+        } else if (distance > 13.0D) {
+            Vec3 toward = horizontalDirectionTo(target);
+            setDeltaMovement(getDeltaMovement().add(toward.x * 0.045D, 0.0D, toward.z * 0.045D));
+        }
+        if (animState() == AnimState.WINDUP && animAge(0.0F) >= 14.0F) {
+            triggerAnim(AnimState.CAST_BEAM);
+            Vec3 toTargetHoriz = horizontalDirectionTo(target);
+            Vec3 sideDir = new Vec3(-toTargetHoriz.z, 0.0D, toTargetHoriz.x);
+            double sign = ((tickCount / RAY_SPECIAL_INTERVAL) % 2 == 0) ? 1.0D : -1.0D;
+            Vec3 firstShift = sideDir.scale(2.5D * sign);
+            Vec3 altShift = sideDir.scale(-2.5D * sign);
+            if (canPhaseBlinkTo(level, firstShift)) {
+                teleportTo(getX() + firstShift.x, getY(), getZ() + firstShift.z);
+            } else if (canPhaseBlinkTo(level, altShift)) {
+                teleportTo(getX() + altShift.x, getY(), getZ() + altShift.z);
+            }
+            Vec3 direction = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D)
+                    .subtract(position().add(0.0D, getBbHeight() * 0.5D, 0.0D));
+            double beamLen = Math.min(14.0D, direction.length());
+            Vec3 normalized = direction.lengthSqr() < 1.0E-6D ? new Vec3(0.0D, 0.0D, 1.0D) : direction.normalize();
+            WorldVfxPacket.broadcast(level, WorldVfxPacket.Kind.PROTOCOL_BEAM,
+                    getX(), getY() + getBbHeight() * 0.5D, getZ(),
+                    (float) normalized.x, (float) normalized.y, (float) normalized.z,
+                    (float) beamLen, 1.0F, 0xC87AFF, 1, 16);
+            if (target.hurt(level.damageSources().indirectMagic(this, this), (float) spec.attackDamage())) {
+                applyCounterOnHit(level, target);
+            }
+            // horizontalDirectionFrom(target) = (this - target).normalize()，即朝向鳐鱼的内向虚空牵引。
+            Vec3 pull = horizontalDirectionFrom(target).scale(0.28D);
+            target.push(pull.x, 0.04D, pull.z);
+            target.hurtMarked = true;
+            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 35, 0, true, true));
+            level.sendParticles(ParticleTypes.PORTAL,
+                    target.getX(), target.getY() + target.getBbHeight() * 0.5D, target.getZ(),
+                    14, 0.45D, 0.45D, 0.45D, 0.16D);
+            return;
+        }
+        if (animState() == AnimState.IDLE && distance >= 4.0D && distance <= 13.5D
+                && hasLineOfSight(target) && tickCount - lastSpecialTick >= RAY_SPECIAL_INTERVAL) {
+            lastSpecialTick = tickCount;
+            triggerAnim(AnimState.WINDUP);
+            level.playSound(null, blockPosition(), SoundEvents.ENDERMAN_TELEPORT,
+                    SoundSource.HOSTILE, 0.45F, 1.35F);
+            level.sendParticles(ParticleTypes.PORTAL,
+                    getX(), getY() + getBbHeight() * 0.5D, getZ(),
+                    10, 0.45D, 0.45D, 0.45D, 0.12D);
+        }
+    }
+
+    private boolean canPhaseBlinkTo(ServerLevel level, Vec3 shift) {
+        BlockPos destPos = BlockPos.containing(getX() + shift.x, getY(), getZ() + shift.z);
+        if (!level.hasChunkAt(destPos)) return false;
+        if (!level.noCollision(this, getBoundingBox().move(shift))) return false;
+        BlockPos.MutableBlockPos cursor = destPos.mutable();
+        for (int i = 0; i < 10; i++) {
+            cursor.move(0, -1, 0);
+            if (!level.getBlockState(cursor).isAir()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void tickHovering() {
-        // 稳定浮空高度带（洞穴内向下探测本地地面，避免顶死天花板）
+        // 稳定浮空高度带（末地虚空鳐下探 6 格无实心方块时稳住当前高度，绝不坠入虚空）
         setNoGravity(true);
+        if (spec == WildAnomalySpec.PHASE_RAY) {
+            boolean foundFloor = false;
+            double floorY = getY() - 1.85D;
+            BlockPos.MutableBlockPos cursor = blockPosition().mutable();
+            for (int i = 0; i < 6; i++) {
+                cursor.move(0, -1, 0);
+                if (!level().getBlockState(cursor).isAir()) {
+                    floorY = cursor.getY() + 1.0D;
+                    foundFloor = true;
+                    break;
+                }
+            }
+            double desiredY = foundFloor ? floorY + 1.85D : getY();
+            double correction = foundFloor ? Mth.clamp((desiredY - getY()) * 0.08D, -0.10D, 0.10D) : 0.0D;
+            Vec3 velocity = getDeltaMovement();
+            setDeltaMovement(velocity.x * 0.98D, correction, velocity.z * 0.98D);
+            fallDistance = 0.0F;
+            return;
+        }
         int surfaceY = level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, getBlockX(), getBlockZ());
         double floorY = surfaceY;
         if (getY() < surfaceY - 4.0D) {
@@ -598,8 +738,9 @@ public class WildAnomalyEntity extends Monster {
             return;
         }
         ResourceLocation counterId = elite ? counterOrganTemplate(counterModule()) : null;
+        boolean outerDimension = spec == WildAnomalySpec.PYROCLAST_CRAB || spec == WildAnomalySpec.PHASE_RAY;
         if (elite && counterId != null && ModificationRegistry.getTemplate(counterId) != null) {
-            spawnAtLocation(SealedGraftPodItem.create(counterId, 1));
+            spawnAtLocation(SealedGraftPodItem.create(counterId, outerDimension ? 2 : 1));
         } else {
             var pool = WildFieldSitePlacer.podPool(spec.siteType());
             var valid = pool.stream().filter(id -> ModificationRegistry.getTemplate(id) != null).toList();
@@ -608,7 +749,7 @@ public class WildAnomalyEntity extends Monster {
                 spawnAtLocation(SealedGraftPodItem.create(templateId, elite && level.random.nextInt(4) == 0 ? 2 : 1));
             }
         }
-        if (elite && level.random.nextFloat() < 0.35F) {
+        if (elite && level.random.nextFloat() < (outerDimension ? 0.50F : 0.35F)) {
             spawnAtLocation(new ItemStack(ArsenalGraft.GRAFT_RESONANT.get()));
         }
     }
@@ -618,6 +759,8 @@ public class WildAnomalyEntity extends Monster {
             case SCRAP_STRIDER -> 0.35D;
             case OSSUARY_STALKER -> 0.20D;
             case ASTROLABE_SENTINEL -> 0.50D;
+            case PYROCLAST_CRAB -> 0.65D;
+            case PHASE_RAY -> 0.40D;
         };
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, spec.maxHealth())
@@ -634,6 +777,14 @@ public class WildAnomalyEntity extends Monster {
         Holder<Biome> biome = level.getBiome(pos);
         if (spec == null || !matchesBiomePath(spec, biomePath(biome), pos.getY())) return false;
         ServerLevel sl = level.getLevel();
+        if (spec == WildAnomalySpec.PHASE_RAY && sl != null && sl.dimension().equals(Level.END)) {
+            var dragonFight = sl.getDragonFight();
+            boolean dragonAlive = !sl.getDragons().isEmpty()
+                    || (dragonFight != null && !dragonFight.hasPreviouslyKilledDragon());
+            if (blockedByActiveDragon(pos.getX(), pos.getZ(), dragonAlive)) {
+                return false;
+            }
+        }
         if (sl != null
                 && ConquestSavedData.get(sl.getServer()).dimension(sl.dimension().location()).stage() == 0) {
             double cx = pos.getX() + 0.5D;
@@ -645,6 +796,10 @@ public class WildAnomalyEntity extends Monster {
                             && p.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications()
                                     .stream().anyMatch(InstalledModification::isActive));
             if (!hasModifiedPlayer) return false;
+        }
+        if (spec == WildAnomalySpec.PYROCLAST_CRAB || spec == WildAnomalySpec.PHASE_RAY) {
+            return level.getDifficulty() != Difficulty.PEACEFUL
+                    && Mob.checkMobSpawnRules(type, level, spawnType, pos, random);
         }
         boolean vanillaRules = Monster.checkMonsterSpawnRules(type, level, spawnType, pos, random);
         if (spec == WildAnomalySpec.OSSUARY_STALKER && isPlains(biome)) {
@@ -665,6 +820,11 @@ public class WildAnomalyEntity extends Monster {
         return spec != null && matchesBiomePath(spec, biomePath(biome), 64);
     }
 
+    /** 末地主岛屠龙战保护门控：主岛 160 格半径内且末影龙存活时禁刷虚空棱镜鳐。 */
+    public static boolean blockedByActiveDragon(int x, int z, boolean hasLiveDragon) {
+        return hasLiveDragon && ((long) x * x + (long) z * z < 160L * 160L);
+    }
+
     public static boolean matchesBiomePath(WildAnomalySpec spec, String biomePath, int y) {
         if (spec == null || biomePath == null) return false;
         String path = biomePath.toLowerCase(Locale.ROOT);
@@ -675,6 +835,9 @@ public class WildAnomalyEntity extends Monster {
                     "dark_forest", "pale_garden", "lush_caves", "plains");
             case ASTROLABE_SENTINEL -> containsAny(path, "mountain", "peak", "slope", "meadow", "cherry",
                     "grove", "birch", "snowy", "windswept", "mushroom", "end");
+            case PYROCLAST_CRAB -> containsAny(path, "nether", "crimson", "warped", "soul_sand", "basalt");
+            case PHASE_RAY -> containsAny(path, "the_end", "end_highlands", "end_midlands",
+                    "end_barrens", "small_end_islands");
         };
     }
 

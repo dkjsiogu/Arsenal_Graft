@@ -46,7 +46,7 @@ import java.util.Locale;
 @EventBusSubscriber(modid = ArsenalGraft.MODID)
 public final class FieldOutpostPlacer {
     public static final int FOOTPRINT_RADIUS = 5;
-    private static final int[] SEARCH_RADII = {56, 76, 96, 116};
+    private static final int[] SEARCH_RADII = {56, 76, 96, 108};
     private static final int SAMPLES_PER_RING = 16;
     private static final int MAX_SLOPE = 4;
     private static final List<BlockState> GROUND = List.of(
@@ -59,22 +59,25 @@ public final class FieldOutpostPlacer {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
-        if (server.getTickCount() % 100 != 0) return;
+        if (server.getTickCount() % 200 != 0) return;
         ConquestSavedData data = ConquestSavedData.get(server);
         ServerLevel level = server.overworld();
         if (!data.hasFieldOutpost() && !data.fieldOutpostSkipped()) {
-            if (eligibleTerrain(level)) {
+            if (!isNormalSurvivalOverworld(level)) {
+                if (hasSurvivalPlayer(server)) {
+                    data.skipFieldOutpost();
+                }
+            } else {
                 BlockPos candidate = findCandidate(level);
+                if (candidate == null) {
+                    candidate = findCandidateNearDrySurvivalPlayer(server, level);
+                }
                 if (candidate != null && data.placeFieldOutpost(candidate)) {
                     build(level, candidate);
                     for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                         ConquestRuntime.sync(player);
                     }
-                } else if (candidate == null) {
-                    data.skipFieldOutpost();
                 }
-            } else if (hasSurvivalPlayer(server)) {
-                data.skipFieldOutpost();
             }
         }
         if (data.hasFieldOutpost()) {
@@ -94,13 +97,24 @@ public final class FieldOutpostPlacer {
                 .anyMatch(player -> !player.isCreative() && !player.isSpectator());
     }
 
-    public static boolean eligibleTerrain(ServerLevel level) {
-        if (level == null || !level.dimension().equals(Level.OVERWORLD)) return false;
-        String worldName = level.getServer().getWorldData().getLevelName().toLowerCase(Locale.ROOT);
-        if (worldName.contains("validation") || worldName.contains("autoshot")
+    /** 仅排除验证/自动化截图/QA 世界名，避免 endsWith("shot") 误杀 snapshot 等正常存档。 */
+    public static boolean isExcludedWorldName(String levelName) {
+        if (levelName == null) return false;
+        String worldName = levelName.toLowerCase(Locale.ROOT);
+        return worldName.contains("validation") || worldName.contains("autoshot")
                 || worldName.contains("blockstudio") || worldName.contains("arrowgrip")
-                || worldName.endsWith("shot")) return false;
-        if (level.getLevelData() instanceof PrimaryLevelData primary && primary.isFlatWorld()) return false;
+                || worldName.startsWith("qa_");
+    }
+
+    /** 仅校验主世界、非超平坦与非测试/截图存档名，不依赖出生点局部地形。 */
+    public static boolean isNormalSurvivalOverworld(ServerLevel level) {
+        if (level == null || !level.dimension().equals(Level.OVERWORLD)) return false;
+        if (isExcludedWorldName(level.getServer().getWorldData().getLevelName())) return false;
+        return !(level.getLevelData() instanceof PrimaryLevelData primary && primary.isFlatWorld());
+    }
+
+    public static boolean eligibleTerrain(ServerLevel level) {
+        if (!isNormalSurvivalOverworld(level)) return false;
         BlockPos spawn = level.getSharedSpawnPos();
         int surface = groundY(level, spawn.getX(), spawn.getZ());
         return surface >= 55 && naturalVariation(level, spawn.getX(), spawn.getZ());
@@ -117,12 +131,39 @@ public final class FieldOutpostPlacer {
     }
 
     public static BlockPos findCandidate(ServerLevel level) {
-        BlockPos spawn = level.getSharedSpawnPos();
+        return findCandidateAround(level, level.getSharedSpawnPos());
+    }
+
+    private static BlockPos findCandidateNearDrySurvivalPlayer(MinecraftServer server, ServerLevel level) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player.level() != level || player.isCreative() || player.isSpectator()) continue;
+            if (player.getY() < 55.0D || !level.hasChunkAt(player.blockPosition())) continue;
+            int px = player.getBlockX();
+            int pz = player.getBlockZ();
+            int py = groundY(level, px, pz);
+            if (!isValidGround(level, px, py, pz)) continue;
+            BlockPos found = findCandidateAround(level, player.blockPosition());
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static boolean isFootprintLoaded(ServerLevel level, int x, int z) {
+        int minY = level.getMinBuildHeight();
+        return level.hasChunkAt(new BlockPos(x, minY, z))
+                && level.hasChunkAt(new BlockPos(x - FOOTPRINT_RADIUS, minY, z - FOOTPRINT_RADIUS))
+                && level.hasChunkAt(new BlockPos(x - FOOTPRINT_RADIUS, minY, z + FOOTPRINT_RADIUS))
+                && level.hasChunkAt(new BlockPos(x + FOOTPRINT_RADIUS, minY, z - FOOTPRINT_RADIUS))
+                && level.hasChunkAt(new BlockPos(x + FOOTPRINT_RADIUS, minY, z + FOOTPRINT_RADIUS));
+    }
+
+    private static BlockPos findCandidateAround(ServerLevel level, BlockPos center) {
         for (int radius : SEARCH_RADII) {
             for (int i = 0; i < SAMPLES_PER_RING; i++) {
                 double angle = (i * Math.PI * 2.0 / SAMPLES_PER_RING) + (radius % 5) * 0.21;
-                int x = spawn.getX() + (int) Math.round(Math.cos(angle) * radius);
-                int z = spawn.getZ() + (int) Math.round(Math.sin(angle) * radius);
+                int x = center.getX() + (int) Math.round(Math.cos(angle) * radius);
+                int z = center.getZ() + (int) Math.round(Math.sin(angle) * radius);
+                if (!isFootprintLoaded(level, x, z)) continue;
                 int y = groundY(level, x, z);
                 if (quickCornerCheck(level, x, y, z) && validPatch(level, x, y, z)) {
                     return new BlockPos(x, y, z);
@@ -303,10 +344,6 @@ public final class FieldOutpostPlacer {
         if (!stack.is(ArsenalGraft.GRAFT.get())) return;
 
         if (level.isClientSide) {
-            if (hasOutpostSurgeryFrame(level, pos)) {
-                event.setCanceled(true);
-                event.setCancellationResult(InteractionResult.SUCCESS);
-            }
             return;
         }
         if (!(level instanceof ServerLevel serverLevel) || !(event.getEntity() instanceof ServerPlayer player)) return;
@@ -328,6 +365,9 @@ public final class FieldOutpostPlacer {
             stack.shrink(1);
         }
         data.markFieldOutpostTableRepaired();
+        for (ServerPlayer online : serverLevel.getServer().getPlayerList().getPlayers()) {
+            ConquestRuntime.sync(online);
+        }
         serverLevel.playSound(null, pos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0F, 1.15F);
         serverLevel.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 0.9F, 1.3F);
         WorldVfxPacket.broadcast(serverLevel, WorldVfxPacket.Kind.PULSE_RING,

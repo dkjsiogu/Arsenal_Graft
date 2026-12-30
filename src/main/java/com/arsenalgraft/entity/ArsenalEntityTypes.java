@@ -69,6 +69,10 @@ public final class ArsenalEntityTypes {
             registerAnomalyType(WildAnomalySpec.OSSUARY_STALKER);
     public static final DeferredHolder<EntityType<?>, EntityType<WildAnomalyEntity>> ASTROLABE_SENTINEL =
             registerAnomalyType(WildAnomalySpec.ASTROLABE_SENTINEL);
+    public static final DeferredHolder<EntityType<?>, EntityType<WildAnomalyEntity>> PYROCLAST_CRAB =
+            registerAnomalyType(WildAnomalySpec.PYROCLAST_CRAB);
+    public static final DeferredHolder<EntityType<?>, EntityType<WildAnomalyEntity>> PHASE_RAY =
+            registerAnomalyType(WildAnomalySpec.PHASE_RAY);
 
     public static final DeferredHolder<Item, SpawnEggItem> SCRAP_STRIDER_SPAWN_EGG =
             registerAnomalySpawnEgg(WildAnomalySpec.SCRAP_STRIDER);
@@ -76,6 +80,10 @@ public final class ArsenalEntityTypes {
             registerAnomalySpawnEgg(WildAnomalySpec.OSSUARY_STALKER);
     public static final DeferredHolder<Item, SpawnEggItem> ASTROLABE_SENTINEL_SPAWN_EGG =
             registerAnomalySpawnEgg(WildAnomalySpec.ASTROLABE_SENTINEL);
+    public static final DeferredHolder<Item, SpawnEggItem> PYROCLAST_CRAB_SPAWN_EGG =
+            registerAnomalySpawnEgg(WildAnomalySpec.PYROCLAST_CRAB);
+    public static final DeferredHolder<Item, SpawnEggItem> PHASE_RAY_SPAWN_EGG =
+            registerAnomalySpawnEgg(WildAnomalySpec.PHASE_RAY);
 
     private ArsenalEntityTypes() {
     }

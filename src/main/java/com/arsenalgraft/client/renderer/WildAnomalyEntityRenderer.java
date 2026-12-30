@@ -37,6 +37,8 @@ public final class WildAnomalyEntityRenderer extends EntityRenderer<WildAnomalyE
             case SCRAP_STRIDER -> 0.72F;
             case OSSUARY_STALKER -> 0.62F;
             case ASTROLABE_SENTINEL -> 0.48F;
+            case PYROCLAST_CRAB -> 0.85F;
+            case PHASE_RAY -> 0.65F;
         };
 
         poseStack.pushPose();

@@ -95,6 +95,7 @@ class SurvivalProgressionDataTest {
                 "trial_chambers_graft", "minecraft:chests/trial_chambers/reward",
                 "ancient_city_graft", "minecraft:chests/ancient_city",
                 "end_city_graft", "minecraft:chests/end_city_treasure",
+                "nether_bridge_graft", "minecraft:chests/nether_bridge",
                 "wither_graft", "minecraft:entities/wither"
         );
 

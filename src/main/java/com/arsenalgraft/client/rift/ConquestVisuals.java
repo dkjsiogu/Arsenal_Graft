@@ -2,6 +2,7 @@ package com.arsenalgraft.client.rift;
 
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
+import com.arsenalgraft.client.gui.ClientTextUtil;
 import com.arsenalgraft.client.renderer.EnergyVfxPrimitives;
 import com.arsenalgraft.rift.conquest.CoreLayout;
 import com.arsenalgraft.rift.conquest.CoreRecord;
@@ -214,6 +215,14 @@ public final class ConquestVisuals {
                 SoundEvents.AMBIENT_CAVE.value(), SoundSource.AMBIENT, 0.08f + dimension.stage() * 0.02f, 0.7f, false);
     }
 
+    /** 窄屏下自动收窄巨构状态板宽度，防止侵入屏幕正中准星区域。 */
+    public static int hudPanelWidth(int screenWidth) {
+        if (screenWidth <= 460) {
+            return Math.min(214, Math.max(136, screenWidth / 2 - 26));
+        }
+        return 214;
+    }
+
     public static void hud(GuiGraphics g, Minecraft mc) {
         if (mc.screen != null || mc.options.hideGui) return;
         CompoundTag snapshot = ClientConquestState.snapshot();
@@ -229,7 +238,8 @@ public final class ConquestVisuals {
         }
         if (!fighting && !preview && warning == null) return;
         int boxH = fighting ? 68 : warning != null ? 59 : 51;
-        int width = 214, x = Math.max(4, mc.getWindow().getGuiScaledWidth() - width - 8);
+        int screenWidth = mc.getWindow().getGuiScaledWidth();
+        int width = hudPanelWidth(screenWidth), x = Math.max(4, screenWidth - width - 8);
         int y = Math.max(4, mc.getWindow().getGuiScaledHeight() - 176);
         if (fighting && battle.contains("OpeningTarget") && mc.player != null) {
             y = Math.max(4, com.arsenalgraft.client.hud.HudLayout.riftY(mc.getWindow().getGuiScaledHeight(),
@@ -246,13 +256,15 @@ public final class ConquestVisuals {
 
             Component extractTitle = Component.translatable("gui.arsenalgraft.conquest_hud.extraction_title",
                     battle.getInt("Stage"), pctStr);
-            g.drawString(mc.font, extractTitle, x + 6, y + 5,
-                    anchors > 0 ? 0xff6677 : permille >= 850 ? 0xffcf80 : 0x65d3bc, false);
-
             Component rateBadge = anchors > 0
                     ? Component.translatable("gui.arsenalgraft.conquest_hud.anchor_clamped", anchors)
                     : Component.translatable("gui.arsenalgraft.conquest_hud.extraction_rate", ratePct);
-            g.drawString(mc.font, rateBadge, x + width - 6 - mc.font.width(rateBadge), y + 5,
+            int badgeW = mc.font.width(rateBadge);
+            String titleText = ClientTextUtil.trimToWidth(mc.font, extractTitle.getString(),
+                    Math.max(24, width - 16 - badgeW));
+            g.drawString(mc.font, titleText, x + 6, y + 5,
+                    anchors > 0 ? 0xff6677 : permille >= 850 ? 0xffcf80 : 0x65d3bc, false);
+            g.drawString(mc.font, rateBadge, x + width - 6 - badgeW, y + 5,
                     anchors > 0 ? 0xff4d6d : ratePct >= 100 ? 0x65d3bc : 0xffcf80, false);
 
             int extractBarColor = anchors > 0 ? 0xff3b56 : permille >= 850 ? 0xffcf80 : 0x65d3bc;
@@ -297,15 +309,26 @@ public final class ConquestVisuals {
                     ? Component.translatable("gui.arsenalgraft.conquest_hud.warn_countdown",
                             Math.max(0, (warning.getLong("WarningUntil") - ClientConquestState.clock() + 19) / 20))
                     : Component.translatable("gui.arsenalgraft.conquest_hud.warn_clearing");
-            g.drawString(mc.font, label, x + 6, y + 6, 0xff6655, false);
-            g.drawString(mc.font, Component.translatable("gui.arsenalgraft.conquest_hud.warn_evacuate"), x + 6, y + 23, 0xffcf80, false);
-            g.drawString(mc.font, Component.translatable("gui.arsenalgraft.conquest_hud.warn_no_home"), x + 6, y + 40, 0xaec4cb, false);
+            g.drawString(mc.font, ClientTextUtil.trimToWidth(mc.font, label.getString(), width - 12),
+                    x + 6, y + 6, 0xff6655, false);
+            g.drawString(mc.font, ClientTextUtil.trimToWidth(mc.font,
+                    Component.translatable("gui.arsenalgraft.conquest_hud.warn_evacuate").getString(), width - 12),
+                    x + 6, y + 23, 0xffcf80, false);
+            g.drawString(mc.font, ClientTextUtil.trimToWidth(mc.font,
+                    Component.translatable("gui.arsenalgraft.conquest_hud.warn_no_home").getString(), width - 12),
+                    x + 6, y + 40, 0xaec4cb, false);
         } else {
             var layout = CoreRecord.loadLayout(core.getCompound("Requested"));
-            g.drawString(mc.font, Component.translatable("gui.arsenalgraft.conquest_hud.preview_size",
-                    layout.width(), layout.width(), layout.height()), x + 6, y + 6, 0x65d3bc, false);
-            g.drawString(mc.font, Component.translatable("gui.arsenalgraft.conquest_hud.preview_terminal"), x + 6, y + 21, 0xffcf80, false);
-            g.drawString(mc.font, Component.translatable("gui.arsenalgraft.conquest_hud.preview_hint"), x + 6, y + 36, 0xaec4cb, false);
+            g.drawString(mc.font, ClientTextUtil.trimToWidth(mc.font,
+                    Component.translatable("gui.arsenalgraft.conquest_hud.preview_size",
+                            layout.width(), layout.width(), layout.height()).getString(), width - 12),
+                    x + 6, y + 6, 0x65d3bc, false);
+            g.drawString(mc.font, ClientTextUtil.trimToWidth(mc.font,
+                    Component.translatable("gui.arsenalgraft.conquest_hud.preview_terminal").getString(), width - 12),
+                    x + 6, y + 21, 0xffcf80, false);
+            g.drawString(mc.font, ClientTextUtil.trimToWidth(mc.font,
+                    Component.translatable("gui.arsenalgraft.conquest_hud.preview_hint").getString(), width - 12),
+                    x + 6, y + 36, 0xaec4cb, false);
         }
     }
 

@@ -4,28 +4,24 @@
   "chipCost": 2,
   "requirements": [
     {
-      "item": "minecraft:wheat",
-      "count": 256
-    },
-    {
-      "item": "minecraft:kelp",
-      "count": 112
+      "item": "minecraft:leather",
+      "count": 12
     },
     {
       "item": "minecraft:feather",
-      "count": 512
+      "count": 12
     },
     {
-      "item": "minecraft:leather",
-      "count": 512
+      "item": "minecraft:wheat",
+      "count": 24
     },
     {
       "item": "minecraft:coal",
-      "count": 512
+      "count": 24
     },
     {
       "item": "minecraft:amethyst_shard",
-      "count": 64
+      "count": 4
     }
   ],
   "body": {

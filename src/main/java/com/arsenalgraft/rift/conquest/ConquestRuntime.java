@@ -397,6 +397,7 @@ public final class ConquestRuntime {
         if (data.hasFieldOutpost()) {
             snapshot.putLong("FieldOutpostPos", data.fieldOutpostPos().asLong());
             snapshot.putBoolean("FieldOutpostDiscovered", data.fieldOutpostDiscovered(player.getUUID()));
+            snapshot.putBoolean("FieldOutpostTableRepaired", data.isFieldOutpostTableRepaired());
         }
         DimensionConquest current = data.dimension(player.level().dimension().location());
         snapshot.putString("DimensionSource", current.source().toString());

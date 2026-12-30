@@ -23,7 +23,9 @@ public final class IronsManaBarCompat {
     private static final long RECHECK_INTERVAL_NS = 500_000_000L;
 
     private static boolean relocated;
+    private static boolean cachedTopLeft;
     private static long lastCheckNanos;
+    private static long lastTopLeftCheckNanos;
 
     private IronsManaBarCompat() {
     }
@@ -87,6 +89,27 @@ public final class IronsManaBarCompat {
         } catch (ReflectiveOperationException | RuntimeException failure) {
             return false;
         }
+    }
+
+    /** 是否正占用左上角（TopLeft 且未关闭显示），供开荒微胶囊避让。 */
+    public static boolean occupiesTopLeft() {
+        if (!ModList.get().isLoaded(MOD_ID)) {
+            return false;
+        }
+        long now = System.nanoTime();
+        if (now - lastTopLeftCheckNanos < RECHECK_INTERVAL_NS) {
+            return cachedTopLeft;
+        }
+        lastTopLeftCheckNanos = now;
+        try {
+            Class<?> configs = Class.forName(CLIENT_CONFIGS);
+            String anchor = String.valueOf(get(configValue(configs, "MANA_BAR_ANCHOR")));
+            String display = String.valueOf(get(configValue(configs, "MANA_BAR_DISPLAY")));
+            cachedTopLeft = "TopLeft".equals(anchor) && !"Never".equals(display);
+        } catch (ReflectiveOperationException | RuntimeException failure) {
+            cachedTopLeft = false;
+        }
+        return cachedTopLeft;
     }
 
     /** 本轮是否真的移动过（供日志和验收读数）。 */

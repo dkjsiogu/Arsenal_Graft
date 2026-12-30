@@ -83,4 +83,40 @@ class WildFieldSiteTest {
         assertFalse(source.contains("supportsNeuralRelay"));
         assertFalse(source.contains("getEntitiesOfClass(Monster.class"));
     }
+
+    @Test
+    void calibrateSiteSampleFollowsPriorityFallbackAndExhaustion() {
+        var data = new com.arsenalgraft.rift.conquest.ConquestSavedData();
+        assertEquals(ResourceLocation.withDefaultNamespace("redstone"),
+                WildFieldSitePlacer.calibrateSiteSample(data, WildFieldSiteSavedData.SiteType.MECHANICAL_RELAY));
+        assertEquals(ResourceLocation.withDefaultNamespace("lapis_lazuli"),
+                WildFieldSitePlacer.calibrateSiteSample(data, WildFieldSiteSavedData.SiteType.MECHANICAL_RELAY));
+        assertEquals(null,
+                WildFieldSitePlacer.calibrateSiteSample(data, WildFieldSiteSavedData.SiteType.MECHANICAL_RELAY));
+
+        assertEquals(ResourceLocation.withDefaultNamespace("gold_ingot"),
+                WildFieldSitePlacer.calibrateSiteSample(data, WildFieldSiteSavedData.SiteType.FLESH_CHRYSALIS));
+        assertEquals(ResourceLocation.withDefaultNamespace("magma_cream"),
+                WildFieldSitePlacer.calibrateSiteSample(data, WildFieldSiteSavedData.SiteType.FLESH_CHRYSALIS));
+        assertEquals(null,
+                WildFieldSitePlacer.calibrateSiteSample(data, WildFieldSiteSavedData.SiteType.FLESH_CHRYSALIS));
+
+        assertEquals(ResourceLocation.withDefaultNamespace("amethyst_shard"),
+                WildFieldSitePlacer.calibrateSiteSample(data, WildFieldSiteSavedData.SiteType.AXIOM_OBELISK));
+        assertEquals(ResourceLocation.withDefaultNamespace("ender_pearl"),
+                WildFieldSitePlacer.calibrateSiteSample(data, WildFieldSiteSavedData.SiteType.AXIOM_OBELISK));
+        assertEquals(null,
+                WildFieldSitePlacer.calibrateSiteSample(data, WildFieldSiteSavedData.SiteType.AXIOM_OBELISK));
+    }
+
+    @Test
+    void outpostExcludedWorldNamesAvoidFalsePositivesOnSnapshotWorlds() {
+        assertFalse(FieldOutpostPlacer.isExcludedWorldName("24w14_snapshot"));
+        assertFalse(FieldOutpostPlacer.isExcludedWorldName("my_oneshot_survival"));
+        assertTrue(FieldOutpostPlacer.isExcludedWorldName("autoshot_test"));
+        assertTrue(FieldOutpostPlacer.isExcludedWorldName("qa_wave_f"));
+        assertTrue(FieldOutpostPlacer.isExcludedWorldName("my_validation_world"));
+        assertTrue(FieldOutpostPlacer.isExcludedWorldName("blockstudio_lab"));
+        assertTrue(FieldOutpostPlacer.isExcludedWorldName("arrowgrip_test"));
+    }
 }

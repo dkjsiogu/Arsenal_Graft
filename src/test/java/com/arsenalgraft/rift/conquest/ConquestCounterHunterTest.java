@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ConquestCounterHunterTest {
 
     @Test
-    void specForCounterMapsEveryModuleToMatchingSculptedHunter() {
+    void specForCounterMapsEveryModuleAndOuterDimensionToSculptedHunters() {
         assertEquals(WildAnomalySpec.SCRAP_STRIDER,
                 ConquestBattle.specForCounter(WildAnomalyEntity.CounterModule.SHATTER_CLAMP));
         assertEquals(WildAnomalySpec.OSSUARY_STALKER,
@@ -22,19 +22,31 @@ class ConquestCounterHunterTest {
                 ConquestBattle.specForCounter(WildAnomalyEntity.CounterModule.NONE));
         assertEquals(WildAnomalySpec.SCRAP_STRIDER,
                 ConquestBattle.specForCounter(null));
+        assertEquals(WildAnomalySpec.PYROCLAST_CRAB,
+                ConquestBattle.specForCounter(DimensionalEcology.Kind.NETHER, WildAnomalyEntity.CounterModule.CLOT_NEEDLE));
+        assertEquals(WildAnomalySpec.PHASE_RAY,
+                ConquestBattle.specForCounter(DimensionalEcology.Kind.END, WildAnomalyEntity.CounterModule.SHATTER_CLAMP));
     }
 
     @Test
-    void shouldSpawnCounterHunterOnlyForOverworldStagesOneAndTwoOnce() {
-        assertTrue(ConquestBattle.shouldSpawnConquestCounterHunter(DimensionalEcology.Kind.OVERWORLD, 1, false));
-        assertTrue(ConquestBattle.shouldSpawnConquestCounterHunter(DimensionalEcology.Kind.OVERWORLD, 2, false));
-        assertFalse(ConquestBattle.shouldSpawnConquestCounterHunter(DimensionalEcology.Kind.OVERWORLD, 1, true));
-        assertFalse(ConquestBattle.shouldSpawnConquestCounterHunter(DimensionalEcology.Kind.OVERWORLD, 2, true));
-        assertFalse(ConquestBattle.shouldSpawnConquestCounterHunter(DimensionalEcology.Kind.OVERWORLD, 0, false));
-        assertFalse(ConquestBattle.shouldSpawnConquestCounterHunter(DimensionalEcology.Kind.OVERWORLD, 3, false));
-        assertFalse(ConquestBattle.shouldSpawnConquestCounterHunter(DimensionalEcology.Kind.NETHER, 1, false));
-        assertFalse(ConquestBattle.shouldSpawnConquestCounterHunter(DimensionalEcology.Kind.END, 2, false));
+    void shouldSpawnCounterHunterAcrossMainDimensionsFromStageOne() {
+        for (DimensionalEcology.Kind kind : java.util.List.of(
+                DimensionalEcology.Kind.OVERWORLD, DimensionalEcology.Kind.NETHER, DimensionalEcology.Kind.END)) {
+            assertTrue(ConquestBattle.shouldSpawnConquestCounterHunter(kind, 1, false));
+            assertTrue(ConquestBattle.shouldSpawnConquestCounterHunter(kind, 2, false));
+            assertTrue(ConquestBattle.shouldSpawnConquestCounterHunter(kind, 4, false));
+            assertFalse(ConquestBattle.shouldSpawnConquestCounterHunter(kind, 1, true));
+            assertFalse(ConquestBattle.shouldSpawnConquestCounterHunter(kind, 0, false));
+        }
         assertFalse(ConquestBattle.shouldSpawnConquestCounterHunter(DimensionalEcology.Kind.CUSTOM, 1, false));
+        double floor = ConquestBattle.counterHunterMinHealth(100.0D, 1.5D, 1, 1.0D);
+        assertEquals(202.5D, floor, 1e-6);
+        assertTrue(ConquestBattle.counterHunterMinHealth(100.0D, 2.0D, 2, 1.0D) > floor);
+        assertEquals(2, ConquestEvents.counterPodLevel(WildAnomalySpec.PYROCLAST_CRAB));
+        assertEquals(2, ConquestEvents.counterPodLevel(WildAnomalySpec.PHASE_RAY));
+        assertEquals(1, ConquestEvents.counterPodLevel(WildAnomalySpec.SCRAP_STRIDER));
+        assertEquals(1, ConquestEvents.counterPodLevel(WildAnomalySpec.OSSUARY_STALKER));
+        assertEquals(1, ConquestEvents.counterPodLevel(WildAnomalySpec.ASTROLABE_SENTINEL));
     }
 
     @Test

@@ -12,11 +12,13 @@ import net.minecraft.util.Mth;
 import org.joml.Vector3f;
 
 /**
- * 三大野外非人形改造异兽的立体雕塑多关节渲染器：
+ * 五大野外与跨维度非人形改造异兽的立体雕塑多关节渲染器：
  * <ul>
  *   <li>{@code SCRAP_STRIDER}（铁蛛侦察机）：六足交替三角步态液压机械蛛 + 旋转雷达盘 + 双钳夹 + 锁敌变色独眼；</li>
  *   <li>{@code OSSUARY_STALKER}（骨翼嗜血兽）：四足伏地骨肋凶兽 + 四节摆动骨尾 + 扑击展开双骨翼 + 咬合颚颅；</li>
- *   <li>{@code ASTROLABE_SENTINEL}（星仪哨灯）：无腿浮空三层连续 12 边形辉金陀螺仪星环 + 盯人星瞳 + 四棱晶导能翼。</li>
+ *   <li>{@code ASTROLABE_SENTINEL}（星仪哨灯）：无腿浮空三层连续 12 边形辉金陀螺仪星环 + 盯人星瞳 + 四棱晶导能翼；</li>
+ *   <li>{@code PYROCLAST_CRAB}（熔核钳蟹）：六足宽甲熔岩液压巨蟹 + 不对称巨型破甲右钳 + 双排汽烟囱 + 脉动炉芯；</li>
+ *   <li>{@code PHASE_RAY}（虚空棱镜鳐）：无腿浮空菱形星躯 + 左右三节正弦波浪级联星翼 + 三节晶尾鞭 + 腹下旋转瞄准环。</li>
  * </ul>
  *
  * <p>严格遵守两点渲染铁律：所有贴图均为正方 32×32 高清像素图（杜绝 32×256 条带拉伸），且金属/黑曜石
@@ -67,6 +69,8 @@ public final class WildAnomalySculptedRenderer {
             case SCRAP_STRIDER -> r.renderScrapStrider(pose, buffers);
             case OSSUARY_STALKER -> r.renderOssuaryStalker(pose, buffers);
             case ASTROLABE_SENTINEL -> r.renderAstrolabeSentinel(pose, buffers);
+            case PYROCLAST_CRAB -> r.renderPyroclastCrab(pose, buffers);
+            case PHASE_RAY -> r.renderPhaseRay(pose, buffers);
         }
         if (entity.counterModule() != WildAnomalyEntity.CounterModule.NONE) {
             r.renderCounterOrganOverlay(pose, buffers, entity.counterModule());
@@ -493,6 +497,283 @@ public final class WildAnomalySculptedRenderer {
         pose.popPose();
     }
 
+    // ==================== 4. 熔核钳蟹 (PYROCLAST_CRAB — 六足宽甲熔岩巨蟹) ====================
+
+    private void renderPyroclastCrab(PoseStack pose, MultiBufferSource buffers) {
+        VertexConsumer obsidian = buffers.getBuffer(RenderType.entitySolid(MAGIC_OBSIDIAN));
+        crabPass(pose, obsidian, 0);
+        VertexConsumer cast = buffers.getBuffer(RenderType.entitySolid(MECH_CAST));
+        crabPass(pose, cast, 1);
+        VertexConsumer copper = buffers.getBuffer(RenderType.entitySolid(COPPER_CLAMP));
+        crabPass(pose, copper, 2);
+        VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
+        crabGlow(pose, glow);
+    }
+
+    private void crabBodyPivot(PoseStack pose) {
+        float windup = action(WildAnomalyEntity.AnimState.WINDUP, 12.0F);
+        float strike = action(WildAnomalyEntity.AnimState.STRIKE, 10.0F);
+        float bob = Mth.sin(limbSwing * 2.0F) * 0.028F * limbSwingAmount;
+        float pitch = -14.0F * windup + 16.0F * Mth.sin(strike * Mth.PI);
+        pose.translate(0.0F, 0.44F + bob + 0.08F * windup, 0.14F * Mth.sin(strike * Mth.PI));
+        pose.mulPose(Axis.XP.rotationDegrees(pitch));
+    }
+
+    private void crabPass(PoseStack pose, VertexConsumer vc, int pass) {
+        pose.pushPose();
+        crabBodyPivot(pose);
+        float windup = action(WildAnomalyEntity.AnimState.WINDUP, 12.0F);
+        float strike = action(WildAnomalyEntity.AnimState.STRIKE, 10.0F);
+        float slam = Mth.sin(strike * Mth.PI);
+
+        if (pass == 0) {
+            // 宽扁黑曜石重甲背壳与前眉护盾
+            box(pose, vc, 0xFFE8DCE6, 0.0F, 0.14F, -0.02F, 0.96F, 0.24F, 0.78F);
+            box(pose, vc, 0xFFD8C8D4, 0.0F, 0.24F, -0.08F, 0.74F, 0.14F, 0.56F);
+            box(pose, vc, 0xFFE4D8E2, 0.0F, 0.08F, 0.40F, 0.62F, 0.18F, 0.18F);
+        } else if (pass == 1) {
+            // 铸铁重型底盘与后甲裙板
+            box(pose, vc, 0xFFE2D4CE, 0.0F, -0.04F, 0.0F, 0.84F, 0.22F, 0.68F);
+            box(pose, vc, 0xFFCFC0BA, 0.0F, 0.02F, -0.38F, 0.62F, 0.22F, 0.20F);
+        } else if (pass == 2) {
+            // 双后仰精铜排汽烟囱与壳缘铆钉支架
+            for (int side : new int[]{-1, 1}) {
+                box(pose, vc, 0xFFFFE6C8, side * 0.28F, 0.34F, -0.34F, 0.12F, 0.36F, 0.12F, -24.0F, 0.0F, side * 10.0F);
+                box(pose, vc, 0xFFFFDEB8, side * 0.48F, 0.08F, 0.02F, 0.10F, 0.18F, 0.56F);
+            }
+        }
+
+        // 不对称双巨型液压重钳：右侧(-X)熔岩破甲巨螯，左侧(+X)精铜副钳
+        pose.pushPose();
+        pose.translate(-0.42F, -0.02F, 0.34F);
+        pose.mulPose(Axis.YP.rotationDegrees(-22.0F - 24.0F * windup + 30.0F * slam));
+        pose.mulPose(Axis.XP.rotationDegrees(-28.0F * windup + 36.0F * slam));
+        if (pass == 0) {
+            box(pose, vc, 0xFFECDCE4, -0.10F, 0.04F, 0.44F, 0.34F, 0.28F, 0.42F);
+        } else if (pass == 1) {
+            box(pose, vc, 0xFFE2D4CE, -0.06F, 0.0F, 0.18F, 0.20F, 0.18F, 0.32F);
+            // 巨螯上下颚板
+            box(pose, vc, 0xFFCEBEB8, -0.12F, 0.11F, 0.70F, 0.26F, 0.10F, 0.28F, -10.0F - 14.0F * windup + 12.0F * slam, 12.0F, 0.0F);
+            box(pose, vc, 0xFFCEBEB8, -0.12F, -0.08F, 0.68F, 0.24F, 0.09F, 0.24F, 12.0F * windup, 12.0F, 0.0F);
+        } else if (pass == 2) {
+            box(pose, vc, 0xFFFFE6C4, 0.02F, 0.10F, 0.28F, 0.09F, 0.11F, 0.34F);
+        }
+        pose.popPose();
+
+        pose.pushPose();
+        pose.translate(0.40F, -0.02F, 0.32F);
+        pose.mulPose(Axis.YP.rotationDegrees(20.0F + 20.0F * windup - 20.0F * slam));
+        pose.mulPose(Axis.XP.rotationDegrees(-20.0F * windup + 22.0F * slam));
+        if (pass == 1) {
+            box(pose, vc, 0xFFDAD0CA, 0.04F, 0.0F, 0.16F, 0.14F, 0.14F, 0.26F);
+            box(pose, vc, 0xFFCCB8B0, 0.08F, 0.02F, 0.48F, 0.18F, 0.14F, 0.22F, 0.0F, -14.0F, 0.0F);
+        } else if (pass == 2) {
+            box(pose, vc, 0xFFFFE8CA, 0.06F, 0.02F, 0.34F, 0.16F, 0.16F, 0.20F);
+            box(pose, vc, 0xFFFFDDB8, 0.08F, 0.06F, 0.56F, 0.12F, 0.07F, 0.16F, -8.0F * windup, -16.0F, 0.0F);
+        }
+        pose.popPose();
+        pose.popPose();
+
+        // 六条横向高拱交替三角步态液压蟹足（严格贴地 y=0！）
+        for (int side : new int[]{-1, 1}) {
+            for (int idx = 0; idx < 3; idx++) {
+                crabLeg(pose, vc, side, idx, pass);
+            }
+        }
+    }
+
+    private void crabLeg(PoseStack pose, VertexConsumer vc, int side, int idx, int pass) {
+        boolean tripodA = ((idx % 2 == 0) == (side < 0));
+        float phase = limbSwing * 1.25F + (tripodA ? 0.0F : Mth.PI);
+        float swingYaw = Mth.sin(phase) * 18.0F * limbSwingAmount;
+        float lift = Math.max(0.0F, Mth.cos(phase)) * 16.0F * limbSwingAmount;
+        float baseSplayYaw = -(1 - idx) * 28.0F * side;
+        float hipZ = (1 - idx) * 0.28F;
+
+        pose.pushPose();
+        pose.translate(side * 0.44F, 0.44F, hipZ);
+        pose.mulPose(Axis.YP.rotationDegrees(baseSplayYaw + swingYaw));
+        if (pass == 2) {
+            box(pose, vc, 0xFFFFE2BE, side * 0.02F, 0.0F, 0.0F, 0.12F, 0.14F, 0.14F);
+        }
+        pose.mulPose(Axis.ZP.rotationDegrees(side * (28.0F + lift)));
+        if (pass == 1) {
+            box(pose, vc, 0xFFDCD0CC, side * 0.18F, 0.0F, 0.0F, 0.36F, 0.12F, 0.12F);
+        } else if (pass == 2) {
+            box(pose, vc, 0xFFFFE8CA, side * 0.16F, 0.07F, 0.0F, 0.22F, 0.055F, 0.08F);
+        }
+        pose.translate(side * 0.36F, 0.0F, 0.0F);
+        pose.mulPose(Axis.ZP.rotationDegrees(side * (-112.0F - lift * 0.42F)));
+        if (pass == 1) {
+            box(pose, vc, 0xFFC6B8B4, side * 0.275F, 0.0F, 0.0F, 0.55F, 0.105F, 0.105F);
+            box(pose, vc, 0xFFE6DAD6, side * 0.55F, 0.0F, 0.0F, 0.12F, 0.18F, 0.16F);
+        } else if (pass == 0) {
+            box(pose, vc, 0xFFE6D6E2, 0.0F, 0.04F, 0.0F, 0.15F, 0.15F, 0.15F);
+        }
+        pose.popPose();
+    }
+
+    private void crabGlow(PoseStack pose, VertexConsumer vc) {
+        pose.pushPose();
+        crabBodyPivot(pose);
+        float windup = action(WildAnomalyEntity.AnimState.WINDUP, 12.0F);
+        float strike = action(WildAnomalyEntity.AnimState.STRIKE, 10.0F);
+        float slam = Mth.sin(strike * Mth.PI);
+        float heatPulse = 0.90F + 0.18F * Mth.sin(age * (0.24F + 0.28F * windup));
+
+        // 背部脉动熔岩炉芯与双烟囱热口
+        glowBox(pose, vc, 0xFFFF6E24, 0.0F, 0.315F, -0.08F, 0.44F * heatPulse, 0.07F, 0.34F * heatPulse);
+        for (int side : new int[]{-1, 1}) {
+            glowBox(pose, vc, 0xFFFF8A2C, side * 0.30F, 0.50F, -0.41F, 0.09F, 0.05F, 0.09F, -24.0F, 0.0F, side * 10.0F);
+        }
+        // 双琥珀横条扫描眼
+        int eyeColor = (windup > 0.1F || entity.isHostileLocked()) ? 0xFFFF4D24 : 0xFFFFC038;
+        glowBox(pose, vc, eyeColor, -0.17F, 0.09F, 0.495F, 0.16F, 0.055F, 0.04F);
+        glowBox(pose, vc, eyeColor, 0.17F, 0.09F, 0.495F, 0.16F, 0.055F, 0.04F);
+
+        // 右侧巨螯内缝熔岩高温核心
+        pose.pushPose();
+        pose.translate(-0.42F, -0.02F, 0.34F);
+        pose.mulPose(Axis.YP.rotationDegrees(-22.0F - 24.0F * windup + 30.0F * slam));
+        pose.mulPose(Axis.XP.rotationDegrees(-28.0F * windup + 36.0F * slam));
+        glowBox(pose, vc, 0xFFFF7A28, -0.12F, 0.02F, 0.67F, 0.18F * heatPulse, 0.07F, 0.18F * heatPulse);
+        pose.popPose();
+        pose.popPose();
+    }
+
+    // ==================== 5. 虚空棱镜鳐 (PHASE_RAY — 浮空波浪双翼星鳐) ====================
+
+    private void renderPhaseRay(PoseStack pose, MultiBufferSource buffers) {
+        VertexConsumer obsidian = buffers.getBuffer(RenderType.entitySolid(MAGIC_OBSIDIAN));
+        rayPass(pose, obsidian, 0);
+        VertexConsumer gold = buffers.getBuffer(RenderType.entitySolid(MAGIC_GOLD));
+        rayPass(pose, gold, 1);
+        VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(TEX_FACET, true));
+        rayGlow(pose, glow);
+    }
+
+    private void rayRoot(PoseStack pose) {
+        float charge = Math.max(action(WildAnomalyEntity.AnimState.WINDUP, 14.0F),
+                action(WildAnomalyEntity.AnimState.CAST_BEAM, 10.0F) > 0.0F ? 0.85F : 0.0F);
+        float bob = Mth.sin(age * 0.095F) * 0.10F;
+        pose.translate(0.0F, 0.82F + bob + 0.10F * charge, 0.0F);
+        pose.mulPose(Axis.XP.rotationDegrees(headPitch * 0.35F - 6.0F * charge));
+    }
+
+    private void rayPass(PoseStack pose, VertexConsumer vc, int pass) {
+        pose.pushPose();
+        rayRoot(pose);
+        float charge = Math.max(action(WildAnomalyEntity.AnimState.WINDUP, 14.0F),
+                action(WildAnomalyEntity.AnimState.CAST_BEAM, 10.0F) > 0.0F ? 0.85F : 0.0F);
+
+        if (pass == 0) {
+            // 中央流线菱形紫曜石躯干
+            box(pose, vc, 0xFFEAE0FF, 0.0F, 0.0F, 0.06F, 0.48F, 0.16F, 0.72F);
+            box(pose, vc, 0xFFD8C8F6, 0.0F, 0.02F, 0.46F, 0.28F, 0.12F, 0.28F, 0.0F, 45.0F, 0.0F);
+            box(pose, vc, 0xFFCEBCF0, 0.0F, 0.08F, -0.06F, 0.26F, 0.10F, 0.44F);
+        } else if (pass == 1) {
+            // 辉金菱形包边与背脊棱条
+            box(pose, vc, 0xFFFFFFFF, 0.0F, 0.09F, 0.10F, 0.09F, 0.055F, 0.66F);
+            box(pose, vc, 0xFFFFF4D2, 0.0F, 0.02F, 0.56F, 0.16F, 0.06F, 0.16F, 0.0F, 45.0F, 0.0F);
+            // 腹下 12 边形连续旋转紫金瞄准环
+            pose.pushPose();
+            pose.translate(0.0F, -0.26F, 0.02F);
+            continuousRing(pose, vc, 0xFFFFFFFF, 0.44F, 0.0F, 0.0F, age * (2.6F + 5.2F * charge), 0.036F, false, 0);
+            pose.popPose();
+        }
+
+        // 左右各 3 节正弦波浪级联扇动星翼（相位滞后向翼尖传播，模拟真实蝠鲼滑翔波浪！）
+        for (int side : new int[]{-1, 1}) {
+            pose.pushPose();
+            pose.translate(side * 0.22F, 0.01F, 0.06F);
+            for (int seg = 0; seg < 3; seg++) {
+                float wave = Mth.sin(age * (0.20F + 0.16F * charge) - seg * 0.95F) * (16.0F + 10.0F * charge);
+                float baseLift = (seg == 0 ? 8.0F * charge : 0.0F);
+                pose.mulPose(Axis.ZP.rotationDegrees(side * (wave + baseLift)));
+                pose.mulPose(Axis.YP.rotationDegrees(side * (seg == 0 ? 12.0F : 7.0F)));
+                float segLen = 0.34F - seg * 0.04F;
+                float chord = 0.56F - seg * 0.14F;
+                float thick = 0.085F - seg * 0.016F;
+                if (pass == 0) {
+                    box(pose, vc, seg == 2 ? 0xFFCEBAF4 : 0xFFE6DCFF,
+                            side * segLen * 0.5F, 0.0F, -seg * 0.06F, segLen, thick, chord);
+                } else if (pass == 1) {
+                    box(pose, vc, 0xFFFFF2CE,
+                            side * segLen * 0.5F, thick * 0.35F, chord * 0.45F - seg * 0.06F,
+                            segLen, 0.045F, 0.06F);
+                }
+                pose.translate(side * segLen * 0.95F, 0.0F, -0.05F);
+            }
+            pose.popPose();
+        }
+
+        // 3 节后拖晶尾鞭（逐节波浪随行）
+        if (pass == 0) {
+            pose.pushPose();
+            pose.translate(0.0F, 0.0F, -0.34F);
+            for (int seg = 0; seg < 3; seg++) {
+                float sway = Mth.sin(age * 0.22F - seg * 1.1F) * 14.0F;
+                pose.mulPose(Axis.YP.rotationDegrees(sway));
+                pose.mulPose(Axis.XP.rotationDegrees(-6.0F - seg * 4.0F));
+                float thick = 0.09F - seg * 0.018F;
+                box(pose, vc, 0xFFD8C6F8, 0.0F, 0.0F, -0.14F, thick, thick, 0.28F);
+                pose.translate(0.0F, 0.0F, -0.26F);
+            }
+            pose.popPose();
+        }
+        pose.popPose();
+    }
+
+    private void rayGlow(PoseStack pose, VertexConsumer vc) {
+        pose.pushPose();
+        rayRoot(pose);
+        float charge = Math.max(action(WildAnomalyEntity.AnimState.WINDUP, 14.0F),
+                action(WildAnomalyEntity.AnimState.CAST_BEAM, 10.0F) > 0.0F ? 0.85F : 0.0F);
+        float pulse = 0.90F + 0.18F * Mth.sin(age * (0.20F + 0.30F * charge));
+
+        // 前端发光星瞳
+        glowBox(pose, vc, charge > 0.2F ? 0xFFA2F6FF : 0xFFE29CFF, 0.0F, 0.02F, 0.62F,
+                0.14F * pulse, 0.085F * pulse, 0.06F);
+        glowBox(pose, vc, 0xFFFFFFFF, 0.0F, 0.02F, 0.66F, 0.055F, 0.055F, 0.04F);
+
+        // 腹下瞄准环发光紫金符文节点
+        pose.pushPose();
+        pose.translate(0.0F, -0.26F, 0.02F);
+        continuousRing(pose, vc, 0xFFC678FF, 0.44F, 0.0F, 0.0F, age * (2.6F + 5.2F * charge), 0.085F * pulse, true, 3);
+        pose.popPose();
+
+        // 翼尖发光导能晶簇（复用完全一致的 3 节波浪变换链！）
+        for (int side : new int[]{-1, 1}) {
+            pose.pushPose();
+            pose.translate(side * 0.22F, 0.01F, 0.06F);
+            for (int seg = 0; seg < 3; seg++) {
+                float wave = Mth.sin(age * (0.20F + 0.16F * charge) - seg * 0.95F) * (16.0F + 10.0F * charge);
+                float baseLift = (seg == 0 ? 8.0F * charge : 0.0F);
+                pose.mulPose(Axis.ZP.rotationDegrees(side * (wave + baseLift)));
+                pose.mulPose(Axis.YP.rotationDegrees(side * (seg == 0 ? 12.0F : 7.0F)));
+                float segLen = 0.34F - seg * 0.04F;
+                pose.translate(side * segLen * 0.95F, 0.0F, -0.05F);
+            }
+            glowBox(pose, vc, 0xFFD28EFF, 0.0F, 0.0F, 0.0F, 0.10F * pulse, 0.065F * pulse, 0.14F * pulse);
+            pose.popPose();
+        }
+
+        // 3 节尾鞭末端发光紫晶尖刺
+        pose.pushPose();
+        pose.translate(0.0F, 0.0F, -0.34F);
+        for (int seg = 0; seg < 3; seg++) {
+            float sway = Mth.sin(age * 0.22F - seg * 1.1F) * 14.0F;
+            pose.mulPose(Axis.YP.rotationDegrees(sway));
+            pose.mulPose(Axis.XP.rotationDegrees(-6.0F - seg * 4.0F));
+            pose.translate(0.0F, 0.0F, -0.26F);
+            if (seg == 2) {
+                glowBox(pose, vc, 0xFFD28EFF, 0.0F, 0.0F, -0.06F, 0.095F * pulse, 0.095F * pulse, 0.18F, 0.0F, 0.0F, 45.0F);
+            }
+        }
+        pose.popPose();
+        pose.popPose();
+    }
+
     /** 严格切向衔接的 12 边形连续 3D 环（或间隔发射发光晶点）。 */
     private void continuousRing(PoseStack pose, VertexConsumer vc, int color, float radius,
                                 float tiltZ, float tiltX, float spinDeg, float thickness,
@@ -544,11 +825,15 @@ public final class WildAnomalySculptedRenderer {
             case SCRAP_STRIDER -> 0.54F;
             case OSSUARY_STALKER -> 0.78F;
             case ASTROLABE_SENTINEL -> 0.92F + Mth.sin(age * 0.095F) * 0.10F;
+            case PYROCLAST_CRAB -> 0.58F;
+            case PHASE_RAY -> 0.82F + Mth.sin(age * 0.095F) * 0.10F;
         };
         float crownY = switch (entity.anomalySpec()) {
             case SCRAP_STRIDER -> 1.04F;
             case OSSUARY_STALKER -> 1.32F;
             case ASTROLABE_SENTINEL -> 1.72F + Mth.sin(age * 0.095F) * 0.10F;
+            case PYROCLAST_CRAB -> 1.12F;
+            case PHASE_RAY -> 1.50F + Mth.sin(age * 0.095F) * 0.10F;
         };
         float pulse = 0.88F + 0.20F * Mth.sin(age * 0.24F);
         float reveal = counterRevealScale(entity.animState(), entity.animAge(partialTick));

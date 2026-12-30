@@ -5,28 +5,24 @@
   "chipCost": 2,
   "requirements": [
     {
-      "item": "minecraft:bone",
-      "count": 256
+      "item": "minecraft:rotten_flesh",
+      "count": 24
     },
     {
-      "item": "minecraft:rotten_flesh",
-      "count": 256
+      "item": "minecraft:bone",
+      "count": 20
     },
     {
       "item": "minecraft:leather",
-      "count": 512
-    },
-    {
-      "item": "minecraft:string",
-      "count": 512
+      "count": 12
     },
     {
       "item": "minecraft:beef",
-      "count": 256
+      "count": 12
     },
     {
       "item": "minecraft:copper_ingot",
-      "count": 512
+      "count": 20
     }
   ],
   "body": {

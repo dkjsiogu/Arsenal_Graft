@@ -46,6 +46,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
@@ -91,6 +92,29 @@ public class ClientEventHandler {
         MechanicalArmAnimationManager.clearAll();
         MechanicalArmLayer.clearWeaponListCache();
         ManaShieldLayer.clear();
+    }
+
+    /** 客户端仅对已同步且尚未抢修的真实外勤营地压力板取消挥手，避免机械遗迹装饰板假响应。 */
+    @SubscribeEvent
+    public static void onRightClickOutpostPlateClient(PlayerInteractEvent.RightClickBlock event) {
+        if (!event.getLevel().isClientSide
+                || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND
+                || event.getEntity().isSpectator()
+                || !event.getLevel().dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
+            return;
+        }
+        if (!event.getLevel().getBlockState(event.getPos())
+                .is(net.minecraft.world.level.block.Blocks.HEAVY_WEIGHTED_PRESSURE_PLATE)
+                || !event.getItemStack().is(ArsenalGraft.GRAFT.get())) {
+            return;
+        }
+        net.minecraft.core.BlockPos outpost = com.arsenalgraft.client.rift.ClientConquestState.fieldOutpostPos();
+        if (outpost != null
+                && !com.arsenalgraft.client.rift.ClientConquestState.fieldOutpostTableRepaired()
+                && event.getPos().equals(outpost.offset(0, 1, -3))) {
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+        }
     }
 
     @SubscribeEvent

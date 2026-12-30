@@ -8,6 +8,7 @@ import com.arsenalgraft.capability.PlayerModificationData;
 import com.arsenalgraft.client.gui.ArsenalScreenStyle;
 import com.arsenalgraft.client.gui.ClientTextUtil;
 import com.arsenalgraft.client.gui.ModificationIcons;
+import com.arsenalgraft.client.guidance.GuidedObjectives;
 import com.arsenalgraft.client.hud.HudLayout;
 import com.arsenalgraft.client.hud.HudSkin;
 import com.arsenalgraft.client.rift.RiftEnvironmentVisuals;
@@ -251,10 +252,11 @@ public class ArsenalHudRenderer {
     }
 
     private static void renderHud(GuiGraphics graphics, Minecraft mc) {
+        int screenW = mc.getWindow().getGuiScaledWidth();
+        renderOpeningCapsule(graphics, mc, screenW);
         if (cachedTotalMods <= 0) {
             return;
         }
-        int screenW = mc.getWindow().getGuiScaledWidth();
         if (!HudLayout.leftVisible(screenW)) {
             return;
         }
@@ -280,8 +282,48 @@ public class ArsenalHudRenderer {
         renderActiveModIcons(graphics, x, y, w, alpha);
         renderEnergyRow(graphics, mc, x, y + ARCANE_ROW_Y, w, HudSkin.ICON_ARCANE,
                 cachedArcaneCurrent, cachedArcaneMax, ARCANE_COLOR, alpha, "gui.arsenalgraft.hud_arcane");
+        renderEnergyRow(graphics, mc, x, y + AETHER_ROW_Y, w, HudSkin.ICON_AETHER,
+                cachedAetherCurrent, cachedAetherMax, AETHER_COLOR, alpha, "gui.arsenalgraft.hud_aether");
         renderSpellChip(graphics, mc, x, y, w, alpha);
         renderQuickSkillBar(graphics, mc, screenW, mc.getWindow().getGuiScaledHeight(), alpha);
+    }
+
+    /** 左上角开荒微胶囊 Y 坐标：Iron's Spellbooks 法力条位于左上角时自动下移避让，留出充足呼吸间距。 */
+    public static int openingCapsuleY(boolean ironsTopLeft) {
+        return ironsTopLeft ? 44 : HudLayout.MARGIN;
+    }
+
+    /** 左上角 1 行极简开荒微胶囊：S2 毕业前常驻提示终端入口与营地方位，毕业后彻底隐身。 */
+    private static void renderOpeningCapsule(GuiGraphics graphics, Minecraft mc, int screenW) {
+        if (mc.player == null || mc.screen != null || mc.player.isSpectator()) {
+            return;
+        }
+        if (!mc.player.level().dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
+            return;
+        }
+        if (!GuidedObjectives.ready() || GuidedObjectives.allComplete()) {
+            return;
+        }
+        String raw = "[J] " + GuidedObjectives.currentTitle();
+        Component bearing = GuidedObjectives.fieldOutpostBearing();
+        String bearingText = bearing.getString();
+        if (!bearingText.isEmpty()) {
+            raw = raw + " · " + bearingText;
+        }
+        int maxW = Math.max(40, screenW - 16);
+        String text = ClientTextUtil.trimToWidth(mc.font, raw, maxW - 10);
+        int pillW = Math.min(maxW, mc.font.width(text) + 10);
+        int pillX = HudLayout.MARGIN;
+        int pillY = openingCapsuleY(com.arsenalgraft.integration.spell.IronsManaBarCompat.occupiesTopLeft());
+        int pillH = 14;
+        float pillAlpha = 0.72F;
+        graphics.fill(pillX, pillY, pillX + pillW, pillY + pillH, HudSkin.alphaColor(0xD80A181E, pillAlpha));
+        ArsenalScreenStyle.border1px(graphics, pillX, pillY, pillW, pillH,
+                HudSkin.alphaColor(0xFF3E8C96, pillAlpha));
+        graphics.fill(pillX + 1, pillY + 1, pillX + 2, pillY + pillH - 1,
+                HudSkin.alphaColor(0xFF5CE6F5, pillAlpha));
+        graphics.drawString(mc.font, text, pillX + 5, pillY + 3,
+                HudSkin.alphaColor(0xFFE4F6F8, 0.92F), false);
     }
 
     /**

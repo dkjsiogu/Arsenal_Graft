@@ -3,6 +3,7 @@ package com.arsenalgraft.rift.conquest;
 import com.arsenalgraft.ArsenalGraft;
 import com.arsenalgraft.api.ModificationRegistry;
 import com.arsenalgraft.entity.WildAnomalyEntity;
+import com.arsenalgraft.entity.WildAnomalySpec;
 import com.arsenalgraft.item.SealedGraftPodItem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -151,6 +152,11 @@ public final class ConquestEvents {
         if (event.getEntity() instanceof com.arsenalgraft.entity.BodyHostEntity host) ConquestHostRecovery.died(host);
     }
 
+    /** 外维度反制精英（下界熔核钳蟹/末地虚空棱镜鳐）统一掉落 Lv2 反制器官培养舱。 */
+    public static int counterPodLevel(WildAnomalySpec spec) {
+        return (spec == WildAnomalySpec.PYROCLAST_CRAB || spec == WildAnomalySpec.PHASE_RAY) ? 2 : 1;
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void drops(LivingDropsEvent event) {
         if (!event.getEntity().getTags().contains(ConquestBattle.ENTITY_TAG)) return;
@@ -175,7 +181,7 @@ public final class ConquestEvents {
                 if (allowed && counterId != null && ModificationRegistry.getTemplate(counterId) != null) {
                     ItemEntity pod = new ItemEntity(serverLevel,
                             anomaly.getX(), anomaly.getY() + 0.5D, anomaly.getZ(),
-                            SealedGraftPodItem.create(counterId, 1));
+                            SealedGraftPodItem.create(counterId, counterPodLevel(anomaly.anomalySpec())));
                     pod.setDefaultPickUpDelay();
                     serverLevel.addFreshEntity(pod);
                 }

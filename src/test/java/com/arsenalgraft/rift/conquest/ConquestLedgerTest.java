@@ -912,7 +912,7 @@ class ConquestLedgerTest {
                         com.arsenalgraft.body.BodyOrganRole.ACTUATOR, Map.of(), Map.of(), List.of(), List.of()))
                 .build());
         var engineMod = new com.arsenalgraft.api.InstalledModification(com.arsenalgraft.api.ModificationTemplate
-                .builder(ResourceLocation.fromNamespaceAndPath("arsenalgraft", "aether_phase_engine"))
+                .builder(ResourceLocation.fromNamespaceAndPath("arsenalgraft", "thermal_boiler_core"))
                 .slotType(com.arsenalgraft.api.SlotType.CHEST)
                 .bodyProfile(new com.arsenalgraft.body.ModificationBodyProfile(
                         com.arsenalgraft.body.BodyRoute.MECHANICAL, com.arsenalgraft.body.BodyStage.MID,
@@ -1114,5 +1114,24 @@ class ConquestLedgerTest {
         assertFalse(ConquestEncounterMechanics.voidPhaseShearMitigated(List.of(), List.of(), false, false));
         assertTrue(ConquestEncounterMechanics.voidPhaseShearMitigated(List.of(), List.of(), true, false));
         assertTrue(ConquestEncounterMechanics.voidPhaseShearMitigated(List.of("aether_phase_engine"), List.of(), false, false));
+    }
+
+    @Test
+    void s2ReadinessWhitelistsOnlyReferenceRealEarlyOrMidTemplates() {
+        var byPath = com.arsenalgraft.support.TemplateTestSupport.loadAllTemplates().stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        t -> t.getId().getPath(), t -> t.getBodyProfile().stage()));
+        for (String id : ConquestStageReadiness.S2_POWER_PATHS) {
+            var stage = byPath.get(id);
+            assertTrue(stage == com.arsenalgraft.body.BodyStage.EARLY
+                            || stage == com.arsenalgraft.body.BodyStage.MID,
+                    "S2_POWER_PATHS contains missing or late/endgame template: " + id + " -> " + stage);
+        }
+        for (String id : ConquestStageReadiness.S2_SENSOR_PATHS) {
+            var stage = byPath.get(id);
+            assertTrue(stage == com.arsenalgraft.body.BodyStage.EARLY
+                            || stage == com.arsenalgraft.body.BodyStage.MID,
+                    "S2_SENSOR_PATHS contains missing or late/endgame template: " + id + " -> " + stage);
+        }
     }
 }

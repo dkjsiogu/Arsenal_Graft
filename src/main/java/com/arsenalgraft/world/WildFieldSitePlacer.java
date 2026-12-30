@@ -12,11 +12,14 @@ import com.arsenalgraft.item.SealedGraftPodItem;
 import com.arsenalgraft.network.BodySignalEventPacket;
 import com.arsenalgraft.network.WorldVfxPacket;
 import com.arsenalgraft.progression.ArsenalProgression;
+import com.arsenalgraft.rift.conquest.ConquestRuntime;
 import com.arsenalgraft.rift.conquest.ConquestSavedData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -28,6 +31,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.WrittenBookContent;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CopperBulbBlock;
@@ -91,7 +95,7 @@ public final class WildFieldSitePlacer {
         MinecraftServer server = event.getServer();
         if (server.getTickCount() % 80 != 0) return;
         ServerLevel level = server.overworld();
-        if (!FieldOutpostPlacer.eligibleTerrain(level)) return;
+        if (!FieldOutpostPlacer.isNormalSurvivalOverworld(level)) return;
 
         WildFieldSiteSavedData data = WildFieldSiteSavedData.get(server);
         if (data.allSites().size() < MAX_SITES) {
@@ -169,8 +173,47 @@ public final class WildFieldSitePlacer {
                             SoundSource.PLAYERS, 0.85F, 1.12F);
                     BodySignalEventPacket.send(player, BodySignalEventPacket.EventKind.OUTPOST_DISCOVERED, 1.0F);
                     ArsenalProgression.recordWildSiteDiscovered(player, data.distinctDiscoveredTypes(player.getUUID()));
+                    ConquestSavedData conquest = ConquestSavedData.get(level.getServer());
+                    ResourceLocation calibrated = calibrateSiteSample(conquest, site.type());
+                    if (calibrated != null) {
+                        notifyCalibratedAndSync(level.getServer(), player, calibrated);
+                    }
                 }
             }
+        }
+    }
+
+    /** 将野外遗迹对应的 S2 浅层晶脉样本直接定标进维度账本，避免探索玩家被重复卡样本。 */
+    public static ResourceLocation calibrateSiteSample(ConquestSavedData data, WildFieldSiteSavedData.SiteType type) {
+        if (data == null || type == null) return null;
+        List<ResourceLocation> candidates = switch (type) {
+            case MECHANICAL_RELAY -> List.of(
+                    ResourceLocation.withDefaultNamespace("redstone"),
+                    ResourceLocation.withDefaultNamespace("lapis_lazuli"));
+            case FLESH_CHRYSALIS -> List.of(
+                    ResourceLocation.withDefaultNamespace("gold_ingot"),
+                    ResourceLocation.withDefaultNamespace("magma_cream"));
+            case AXIOM_OBELISK -> List.of(
+                    ResourceLocation.withDefaultNamespace("amethyst_shard"),
+                    ResourceLocation.withDefaultNamespace("ender_pearl"));
+        };
+        var seeded = data.allSeededSamples();
+        for (ResourceLocation sampleId : candidates) {
+            if (!seeded.contains(sampleId)
+                    && data.seedSampleAcrossDimensions(Level.OVERWORLD.location(), sampleId)) {
+                return sampleId;
+            }
+        }
+        return null;
+    }
+
+    private static void notifyCalibratedAndSync(MinecraftServer server, ServerPlayer recipient, ResourceLocation sampleId) {
+        if (recipient != null) {
+            Component sampleName = Component.translatable(BuiltInRegistries.ITEM.get(sampleId).getDescriptionId());
+            recipient.sendSystemMessage(Component.translatable("message.arsenalgraft.wild_site.sample_calibrated", sampleName));
+        }
+        for (ServerPlayer sp : server.getPlayerList().getPlayers()) {
+            ConquestRuntime.sync(sp);
         }
     }
 
@@ -255,6 +298,10 @@ public final class WildFieldSitePlacer {
             if (!killer.getInventory().add(reward)) killer.drop(reward, false);
             killer.sendSystemMessage(Component.translatable("message.arsenalgraft.rogue_host.defeated"));
             ArsenalProgression.recordRogueHostDefeated(killer);
+        }
+        ResourceLocation calibrated = calibrateSiteSample(ConquestSavedData.get(level.getServer()), type);
+        if (calibrated != null) {
+            notifyCalibratedAndSync(level.getServer(), killer, calibrated);
         }
     }
 
@@ -435,6 +482,8 @@ public final class WildFieldSitePlacer {
                 barrel.setItem(2, new ItemStack(Items.ROTTEN_FLESH, 3));
                 barrel.setItem(3, new ItemStack(Items.BONE, 3));
                 barrel.setItem(4, new ItemStack(random.nextBoolean() ? Items.BLAZE_POWDER : Items.SPIDER_EYE));
+                barrel.setItem(5, new ItemStack(Items.GOLD_INGOT, 2));
+                barrel.setItem(6, new ItemStack(Items.MAGMA_CREAM, 1));
             }
             case AXIOM_OBELISK -> {
                 barrel.setItem(2, new ItemStack(Items.AMETHYST_SHARD, 3));

@@ -1985,5 +1985,12 @@
   "modification.arsenalgraft.counter_clot_needle.desc": "从维度反制猎手身上剥离的血肉钳针：近战命中附加枯萎与虚弱，同时凝出 3 点临时吸收护盾并积攒血量储备。",
   "modification.arsenalgraft.counter_arcane_dampener": "维改·抑魔星冠",
   "modification.arsenalgraft.counter_arcane_dampener.desc": "从维度反制猎手身上剥离的奥术冠环：承受法术、奥术或投射物伤害时减免 28%，回复 10 点魔能并写入奥术压强。",
-  "message.arsenalgraft.outpost.table_repaired": "已消耗 1 枚基础芯片抢修外勤手术架，临床手术台已上线！"
+  "message.arsenalgraft.outpost.table_repaired": "已消耗 1 枚基础芯片抢修外勤手术架，临床手术台已上线！",
+  "entity.arsenalgraft.pyroclast_crab": "维改·熔核钳蟹",
+  "entity.arsenalgraft.phase_ray": "维改·虚空棱镜鳐",
+  "item.arsenalgraft.pyroclast_crab_spawn_egg": "维改·熔核钳蟹刷怪蛋",
+  "item.arsenalgraft.phase_ray_spawn_egg": "维改·虚空棱镜鳐刷怪蛋",
+  "message.arsenalgraft.surgery.empty_pod_hint": "当前没有可拆卸的改造件（已同化件不可逆），已为你打开手术工坊。",
+  "message.arsenalgraft.surgery.post_op_status": "术后神经吻合排异期 · 剩余 %s 秒（移动与出力短暂收敛）",
+  "message.arsenalgraft.wild_site.sample_calibrated": "遗迹采样完成：已定标浅层晶脉样本「%s」"
 }

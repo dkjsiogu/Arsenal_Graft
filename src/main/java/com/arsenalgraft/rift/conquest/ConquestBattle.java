@@ -156,6 +156,13 @@ public final class ConquestBattle {
     public double difficulty() { return profile == null ? 1 : profile.difficulty(); }
     public Set<UUID> unitIds() { return Set.copyOf(units.keySet()); }
     public static WildAnomalySpec specForCounter(WildAnomalyEntity.CounterModule module) {
+        return specForCounter(DimensionalEcology.Kind.OVERWORLD, module);
+    }
+
+    public static WildAnomalySpec specForCounter(DimensionalEcology.Kind ecologyKind,
+                                                 WildAnomalyEntity.CounterModule module) {
+        if (ecologyKind == DimensionalEcology.Kind.NETHER) return WildAnomalySpec.PYROCLAST_CRAB;
+        if (ecologyKind == DimensionalEcology.Kind.END) return WildAnomalySpec.PHASE_RAY;
         if (module == null) return WildAnomalySpec.SCRAP_STRIDER;
         return switch (module) {
             case SHATTER_CLAMP -> WildAnomalySpec.SCRAP_STRIDER;
@@ -167,9 +174,15 @@ public final class ConquestBattle {
 
     public static boolean shouldSpawnConquestCounterHunter(DimensionalEcology.Kind ecologyKind,
                                                            int stage, boolean alreadySpawned) {
-        return ecologyKind == DimensionalEcology.Kind.OVERWORLD
-                && (stage == 1 || stage == 2)
+        return (ecologyKind == DimensionalEcology.Kind.OVERWORLD
+                || ecologyKind == DimensionalEcology.Kind.NETHER
+                || ecologyKind == DimensionalEcology.Kind.END)
+                && stage >= 1
                 && !alreadySpawned;
+    }
+
+    public static double counterHunterMinHealth(double addHealth, double difficulty, int partySize, double waveMult) {
+        return addHealth * 1.35D * difficulty * ConquestCombat.partyHealth(partySize) * waveMult;
     }
 
     public boolean heavyHit(ServerPlayer player) { return heavyHits.getOrDefault(player.getUUID(), 0) > 0; }
@@ -460,7 +473,7 @@ public final class ConquestBattle {
             triggered60 = true;
             phase = Math.max(phase, 2);
             triggerWorldBlockade(stage() >= 3 ? 2 : 1, false);
-            if (stage() == 2 && shouldSpawnConquestCounterHunter(ecologyKind, stage(), midCounterHunterSpawned)) {
+            if (stage() >= 2 && shouldSpawnConquestCounterHunter(ecologyKind, stage(), midCounterHunterSpawned)) {
                 if (spawnConquestCounterHunter()) midCounterHunterSpawned = true;
             }
             return;
@@ -1095,7 +1108,7 @@ public final class ConquestBattle {
         }
         WildAnomalyEntity.CounterModule module = WildAnomalyEntity.selectCounterFor(
                 allMods, WildAnomalySpec.SCRAP_STRIDER, true);
-        WildAnomalySpec hunterSpec = specForCounter(module);
+        WildAnomalySpec hunterSpec = specForCounter(ecologyKind, module);
         WildAnomalyEntity hunter = ArsenalEntityTypes.anomalyType(hunterSpec).get().create(level);
         if (hunter == null) return false;
         evictRegularDefenderForMilestoneIfFull();
@@ -1130,6 +1143,13 @@ public final class ConquestBattle {
         if (!level.addFreshEntity(hunter)) return false;
         units.put(hunter.getUUID(), hunter);
         hunter.applyCounterGraft(module, true, activePlayers.isEmpty() ? null : activePlayers.getFirst());
+        double minHp = counterHunterMinHealth(budget.addHealth(), difficulty(), party.size(),
+                com.arsenalgraft.config.ArsenalConfig.conquestWaveMultiplier());
+        var maxHpAttr = hunter.getAttribute(Attributes.MAX_HEALTH);
+        if (maxHpAttr != null && maxHpAttr.getBaseValue() < minHp) {
+            maxHpAttr.setBaseValue(minHp);
+            hunter.setHealth((float) minHp);
+        }
         return true;
     }
 

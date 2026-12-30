@@ -32,18 +32,17 @@ import java.util.Set;
 public final class ConquestStageReadiness {
     private static final Set<String> S1_WEAPON_PATHS = Set.of(
             "mechanical_arm", "reinforced_arm", "shield_arm", "heterograft_six_arms",
-            "arm_cannon", "shoulder_missile_pod", "void_aspect", "skyfall_invocation",
+            "shoulder_missile_pod", "void_aspect",
             "cataclysm_conduit", "arcane_incarnation", "hydraulic_pulverizer"
     );
 
-    private static final Set<String> S2_POWER_PATHS = Set.of(
-            "aether_phase_engine", "thermal_boiler_core", "arc_capacitor_bank",
-            "hydraulic_compressor", "blood_pump_heart", "devouring_gullet",
-            "kinetic_capacitor", "armor_furnace", "mana_circulation_vein"
+    static final Set<String> S2_POWER_PATHS = Set.of(
+            "thermal_boiler_core", "arc_capacitor_bank",
+            "hydraulic_compressor", "blood_pump_heart", "devouring_gullet"
     );
 
-    private static final Set<String> S2_SENSOR_PATHS = Set.of(
-            "bone_stethoscope_array", "owl_eye", "alarm_gland",
+    static final Set<String> S2_SENSOR_PATHS = Set.of(
+            "bone_stethoscope_array", "owl_eye",
             "combat_intelligence", "sniffer_turbinate", "echo_cartography_eye"
     );
 
@@ -67,7 +66,7 @@ public final class ConquestStageReadiness {
     private static final Set<String> S3_GEOLOGY_PATHS = Set.of(
             "mountain_compress", "mountain_deploy", "hydraulic_pulverizer",
             "earth_vein_drill_spine", "arcane_extractor", "devouring_gullet",
-            "cataclysm_conduit", "skyfall_invocation", "thermal_boiler_core"
+            "cataclysm_conduit", "thermal_boiler_core"
     );
 
     private static final Set<ResourceLocation> S3_DEEP_VEINS = Set.of(
@@ -89,8 +88,8 @@ public final class ConquestStageReadiness {
     );
 
     private static final Set<String> S4_GOVERNOR_PATHS = Set.of(
-            "cooling_module", "arcane_stabilizer", "immune_memory_governor",
-            "governor_amplifier", "root_weave", "clot_valve", "tidal_lung",
+            "cooling_module", "arcane_stabilizer",
+            "governor_amplifier", "root_weave", "tidal_lung",
             "subdermal_pressure_membrane", "chemical_liver_lobe", "aether_phase_time_field"
     );
 

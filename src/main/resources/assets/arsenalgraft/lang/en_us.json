@@ -1985,5 +1985,12 @@
   "modification.arsenalgraft.counter_clot_needle.desc": "Salvaged from a counter-graft hunter: melee hits inflict Wither and Weakness while granting 3 absorption shield and building blood reserve.",
   "modification.arsenalgraft.counter_arcane_dampener": "Counter: Arcane Dampener",
   "modification.arsenalgraft.counter_arcane_dampener.desc": "Salvaged from a counter-graft hunter: reduces magic, arcane, and projectile damage by 28%, restores 10 mana, and builds arcane pressure.",
-  "message.arsenalgraft.outpost.table_repaired": "Spent 1 basic graft chip to repair the field rig — Clinical Surgical Table is online!"
+  "message.arsenalgraft.outpost.table_repaired": "Spent 1 basic graft chip to repair the field rig — Clinical Surgical Table is online!",
+  "entity.arsenalgraft.pyroclast_crab": "Grafted Pyroclast Crab",
+  "entity.arsenalgraft.phase_ray": "Grafted Phase Ray",
+  "item.arsenalgraft.pyroclast_crab_spawn_egg": "Grafted Pyroclast Crab Spawn Egg",
+  "item.arsenalgraft.phase_ray_spawn_egg": "Grafted Phase Ray Spawn Egg",
+  "message.arsenalgraft.surgery.empty_pod_hint": "No removable grafts installed (assimilated grafts are irreversible); opened the surgical workshop instead.",
+  "message.arsenalgraft.surgery.post_op_status": "Post-op neural rejection · %ss remaining (movement and output briefly dampened)",
+  "message.arsenalgraft.wild_site.sample_calibrated": "Wild site sampled: calibrated shallow crystal sample [%s]"
 }

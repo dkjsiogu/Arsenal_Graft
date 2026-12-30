@@ -57,6 +57,7 @@ public final class ClientConquestState {
         return snapshot.contains("FieldOutpostPos") ? BlockPos.of(snapshot.getLong("FieldOutpostPos")) : null;
     }
     public static boolean fieldOutpostDiscovered() { return snapshot.getBoolean("FieldOutpostDiscovered"); }
+    public static boolean fieldOutpostTableRepaired() { return snapshot.getBoolean("FieldOutpostTableRepaired"); }
     public static List<ConquestCatalog.Source> sources() { return sources; }
     public static Set<ResourceLocation> producing() { return producing; }
 

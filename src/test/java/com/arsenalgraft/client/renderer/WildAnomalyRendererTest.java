@@ -32,4 +32,21 @@ class WildAnomalyRendererTest {
             assertEquals(w, h, "Wild anomaly texture must be square (no animation strips): " + id);
         }
     }
+
+    @Test
+    void sculptorHandlesAllFiveSpecsAndKeepsGlowCallsPure() throws Exception {
+        Path renderer = Path.of(System.getProperty("arsenalgraft.projectDir", "."))
+                .resolve("src/main/java/com/arsenalgraft/client/renderer/WildAnomalySculptedRenderer.java");
+        String source = Files.readString(renderer);
+        assertTrue(source.contains("case PYROCLAST_CRAB -> r.renderPyroclastCrab(pose, buffers);"));
+        assertTrue(source.contains("case PHASE_RAY -> r.renderPhaseRay(pose, buffers);"));
+        for (String method : List.of("crabGlow", "rayGlow", "striderGlow", "stalkerGlow", "sentinelGlow")) {
+            int start = source.indexOf("private void " + method + "(");
+            assertTrue(start >= 0, "Missing glow pass method: " + method);
+            int end = source.indexOf("\n    }", start);
+            String body = source.substring(start, end);
+            assertTrue(body.contains("glowBox("), method + " must emit through glowBox");
+            assertTrue(!body.contains(" box("), method + " must not mix non-emissive box() calls");
+        }
+    }
 }

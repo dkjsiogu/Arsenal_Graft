@@ -98,6 +98,9 @@ class ArsenalHudRendererTest {
     void energiesHaveSeparateRowsAndLargeValuesStayCompact() {
         assertFalse(com.arsenalgraft.energy.AetherPhaseEnergy.isInfinite());
         assertTrue(ArsenalHudRenderer.ARCANE_ROW_Y + 9 <= ArsenalHudRenderer.HUD_H);
+        assertTrue(ArsenalHudRenderer.AETHER_ROW_Y + 9 <= ArsenalHudRenderer.HUD_H);
+        assertTrue(ArsenalHudRenderer.energyRowBottom() <= ArsenalHudRenderer.HUD_H);
+        assertTrue(ArsenalHudRenderer.HUD_H + HudLayout.MARGIN < 54, "左侧能量板总高不得压到 vanilla_actionbar");
         assertTrue(ArsenalHudRenderer.SPELL_ROW_Y < ArsenalHudRenderer.ICON_ROW_Y);
         assertEquals("100", ArsenalHudRenderer.compactEnergy(100));
         assertEquals("1.0k", ArsenalHudRenderer.compactEnergy(1000));
@@ -125,14 +128,22 @@ class ArsenalHudRendererTest {
 
     @Test
     void leftPanelStaysAtTheBottomInsteadOfJumpingToMidScreen() {
-        assertEquals(318, ArsenalHudRenderer.hudY(640, 360));
-        assertEquals(234, ArsenalHudRenderer.hudY(480, 276));
+        assertEquals(308, ArsenalHudRenderer.hudY(640, 360));
+        assertEquals(224, ArsenalHudRenderer.hudY(480, 276));
         assertEquals(ArsenalHudRenderer.hudY(480, 276), ArsenalHudRenderer.hudY(640, 276));
         assertEquals(144, ArsenalHudRenderer.hudWidth(640));
         assertTrue(ArsenalHudRenderer.hudWidth(426) < 128, "窄屏应缩宽度而不是上移");
         assertFalse(HudLayout.leftVisible(320));
         assertFalse(HudLayout.overlapsVitals(640, 360));
         assertFalse(HudLayout.overlapsVitals(426, 240));
+        for (int w : new int[]{320, 360, 426, 460, 640}) {
+            int panelW = com.arsenalgraft.client.rift.ConquestVisuals.hudPanelWidth(w);
+            int panelX = Math.max(4, w - panelW - 8);
+            assertTrue(panelX > w / 2 + 8, "巨构 HUD 面板不得侵入屏幕正中央准星: screenW=" + w + " panelX=" + panelX);
+        }
+        assertTrue(ArsenalHudRenderer.openingCapsuleY(true) > ArsenalHudRenderer.openingCapsuleY(false),
+                "Iron's Spellbooks 法力条位于左上角时，开荒微胶囊必须下移避让");
+        assertEquals(HudLayout.MARGIN, ArsenalHudRenderer.openingCapsuleY(false));
     }
 
     @Test
