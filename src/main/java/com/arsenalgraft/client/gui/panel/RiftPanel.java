@@ -125,7 +125,7 @@ public final class RiftPanel extends ArsenalPanel {
                 () -> new com.arsenalgraft.client.gui.ConquestOwnershipScreen(screen));
         realmBtn = footerButton(3, "gui.arsenalgraft.realm.entry",
                 () -> new com.arsenalgraft.client.gui.RealmScreen(screen));
-        realmBtn.visible = false;
+        realmBtn.visible = true;
         refreshButtons();
     }
 
@@ -177,16 +177,7 @@ public final class RiftPanel extends ArsenalPanel {
         boolean armed = dismantleArmedAt != 0 && Util.getMillis() - dismantleArmedAt <= DISMANTLE_CONFIRM_MS;
         dismantleBtn.setMessage(Component.translatable(armed
                 ? "gui.arsenalgraft.rift_panel.dismantle_confirm" : "gui.arsenalgraft.rift_panel.dismantle"));
-        realmBtn.visible = ownsRealm();
-    }
-
-    /** 自有维度已封存:只对已经拥有或受邀进入过的玩家保留入口。 */
-    private static boolean ownsRealm() {
-        var level = Minecraft.getInstance().level;
-        if (level != null && level.dimension().location().getPath().startsWith("realm/")) return true;
-        CompoundTag realm = ClientRealmState.get();
-        return realm.hasUUID("Home") || "worlds".equals(realm.getString("View"))
-                && !realm.getList("Entries", Tag.TAG_COMPOUND).isEmpty();
+        realmBtn.visible = true;
     }
 
     private static void send(Action action, int value) { PacketDistributor.sendToServer(ConquestActionPacket.of(action, value)); }

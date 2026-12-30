@@ -1,11 +1,16 @@
 package com.arsenalgraft.client.gui;
 
+import com.arsenalgraft.body.WillSovereignty;
+import com.arsenalgraft.body.WillWorldshaper;
 import com.arsenalgraft.capability.ArsenalCapabilities;
 import com.arsenalgraft.client.ArsenalKeyBindings;
+import com.arsenalgraft.client.ClientWillWorldState;
 import com.arsenalgraft.magic.ActiveSkills;
 import com.arsenalgraft.magic.BodyProtocol;
 import com.arsenalgraft.magic.ProtocolCost;
 import com.arsenalgraft.network.ArcaneCommandPacket;
+import com.arsenalgraft.network.WillWorldPacket;
+import com.arsenalgraft.realm.SovereignDecree;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,24 +20,35 @@ import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 按住转轮键（默认 H）弹出的 360° 透明主动技能转轮，不暂停游戏：
+ * 双模式轮盘（默认 H，零新增按键）：
  * <ul>
- *   <li>鼠标轻甩至任意技能 + <b>左键</b>：立即施放该技能并关闭转轮；</li>
- *   <li>悬停技能时按 <b>1 / 2 / 3 / 4</b>：秒绑到对应快捷槽（R / Z / X / C），转轮保持打开方便连续配装；</li>
- *   <li><b>右键</b>已绑定技能：从快捷槽清空；</li>
- *   <li><b>松开转轮键</b>或按 <b>ESC</b>：干净关闭（绝不误覆盖主槽 R）。</li>
+ *   <li><b>主动技能</b>（默认打开）：鼠标轻甩左键施放、1~4 秒绑槽、右键解绑、松开 H 关闭；</li>
+ *   <li><b>意志塑世</b>（顶部切换后固定展开，按 ESC 关闭）：投影开关、凭虚筑桥、平山整地、
+ *       群系创世、一念回溯、维度主权法令及直达自有世界入口。</li>
  * </ul>
  */
 public final class ActiveSkillWheelScreen extends Screen {
+    private enum Mode { SKILLS, WORLDSHAPER }
+
+    private record CardRect(int x, int y, int w, int h, Component title, Component sub,
+                            int accent, boolean enabled, Runnable action) {
+        boolean hit(double mx, double my) {
+            return mx >= x && mx < x + w && my >= y && my < y + h;
+        }
+    }
+
     private static final int WHEEL_RADIUS = 94;
     private static final int DEADZONE_SQR = 18 * 18;
     private static final int NODE_W = 82;
     private static final int NODE_H = 34;
 
+    private Mode mode = Mode.SKILLS;
     private List<ActiveSkills.Choice> choices = List.of();
+    private List<CardRect> worldCards = List.of();
     private int hovered = -1;
     private boolean releasedByAction;
     private int flashSlot = -1;
@@ -45,6 +61,7 @@ public final class ActiveSkillWheelScreen extends Screen {
     @Override
     protected void init() {
         refreshChoices();
+        PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.SYNC, ""));
     }
 
     private void refreshChoices() {
@@ -63,7 +80,8 @@ public final class ActiveSkillWheelScreen extends Screen {
             return;
         }
         refreshChoices();
-        if (!isWheelKeyHeld()) {
+        // 塑世页签常驻展开，方便连续预览、选群系与下达法令；按 ESC 关闭。
+        if (mode == Mode.SKILLS && !isWheelKeyHeld()) {
             closeCleanly();
         }
     }
@@ -83,15 +101,31 @@ public final class ActiveSkillWheelScreen extends Screen {
         onClose();
     }
 
+    private int[] tabBounds(int index) {
+        int tabW = 76;
+        int gap = 4;
+        int totalW = tabW * 2 + gap;
+        int startX = width / 2 - totalW / 2;
+        int y = Math.max(8, height / 2 - 148);
+        return new int[]{startX + index * (tabW + gap), y, tabW, 17};
+    }
+
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         refreshChoices();
         int cx = width / 2;
         int cy = height / 2;
-        hovered = pickSlice(mouseX, mouseY, cx, cy);
 
-        // 轻度暗角突出转轮主体，同时保持视野清晰
-        g.fill(0, 0, width, height, 0x38080D12);
+        // 轻度暗角突出主体，同时保持视野清晰
+        g.fill(0, 0, width, height, mode == Mode.WORLDSHAPER ? 0x52080D12 : 0x38080D12);
+
+        renderModeTabs(g, mouseX, mouseY);
+        if (mode == Mode.WORLDSHAPER) {
+            renderWorldshaperMode(g, cx, cy, mouseX, mouseY);
+            return;
+        }
+
+        hovered = pickSlice(mouseX, mouseY, cx, cy);
 
         // 中心仪表盘（显示当前悬停技能/反射弧名、路线色、状态与冷却）
         int hubW = 98;
@@ -108,8 +142,7 @@ public final class ActiveSkillWheelScreen extends Screen {
             g.drawCenteredString(font, Component.translatable("gui.arsenalgraft.wheel.empty"),
                     cx, cy - 4, ArsenalScreenStyle.TEXT_DIM);
         } else if (active != null) {
-            int iconX = cx - 7;
-            drawChoiceIcon(g, active, iconX, hy + 6, 14);
+            drawChoiceIcon(g, active, cx - 7, hy + 6, 14);
             String label = ClientTextUtil.trimToWidth(font, active.name().getString(), hubW - 8);
             g.drawCenteredString(font, label, cx, hy + 23, ArsenalScreenStyle.TEXT);
             String status = skillStatus(active);
@@ -150,7 +183,6 @@ public final class ActiveSkillWheelScreen extends Screen {
                 g.fill(nx + 1, ny + 1, nx + NODE_W - 1, ny + 3, flashing ? 0xFFFFE07A : color);
             }
 
-            // 复合图标与短名
             if (offline) g.setColor(1.0F, 1.0F, 1.0F, 0.45F);
             drawChoiceIcon(g, choice, nx + (NODE_W - 14) / 2, ny + 5, 14);
             if (offline) g.setColor(1.0F, 1.0F, 1.0F, 1.0F);
@@ -158,20 +190,16 @@ public final class ActiveSkillWheelScreen extends Screen {
             g.drawCenteredString(font, shortName, nx + NODE_W / 2, ny + 22,
                     offline ? ArsenalScreenStyle.TEXT_FAINT : (isHover ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM));
 
-            // 快捷槽键帽标记（R / Z / X / C）
             if (boundSlot >= 0) {
                 String keyText = ArsenalKeyBindings.shortKeyLabel(ArsenalKeyBindings.quickSlotKey(boundSlot));
                 int kw = Math.max(10, font.width(keyText) + 4);
                 g.fill(nx + 1, ny + 1, nx + 1 + kw, ny + 11, 0xE0141C24);
                 g.drawString(font, keyText, nx + 3, ny + 2, color, false);
             }
-
-            // 降级警示角标
             if (degraded) {
                 g.fill(nx + NODE_W - 6, ny + 3, nx + NODE_W - 2, ny + 7, 0xFFE6A23C);
             }
 
-            // 冷却遮罩条
             int cooldown = cooldownTicks(choice);
             int maxCooldown = maxCooldownTicks(choice);
             if (cooldown > 0 && maxCooldown > 0) {
@@ -183,7 +211,6 @@ public final class ActiveSkillWheelScreen extends Screen {
             }
         }
 
-        // 底部精简操作条 + 直达反射弧与键位编排按钮（消灭 Shift+R 暗门）
         Component hint = Component.translatable("gui.arsenalgraft.wheel.hint");
         int hintW = font.width(hint) + 14;
         int hintY = Math.min(height - 38, cy + radius + NODE_H / 2 + 10);
@@ -197,6 +224,188 @@ public final class ActiveSkillWheelScreen extends Screen {
                 hoverBtn ? ArsenalScreenStyle.ACCENT : ArsenalScreenStyle.ACCENT_DIM);
         g.drawCenteredString(font, Component.translatable("gui.arsenalgraft.wheel.open_composer"),
                 btn[0] + btn[2] / 2, btn[1] + 4, hoverBtn ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.ACCENT);
+    }
+
+    private void renderModeTabs(GuiGraphics g, int mouseX, int mouseY) {
+        Mode[] all = Mode.values();
+        for (int i = 0; i < all.length; i++) {
+            int[] b = tabBounds(i);
+            boolean selected = all[i] == mode;
+            boolean hov = mouseX >= b[0] && mouseX < b[0] + b[2] && mouseY >= b[1] && mouseY < b[1] + b[3];
+            int accent = all[i] == Mode.WORLDSHAPER ? 0xFF5CE6F5 : ArsenalScreenStyle.ACCENT;
+            g.fill(b[0], b[1], b[0] + b[2], b[1] + b[3],
+                    selected ? 0xEE142A34 : (hov ? 0xDD10202A : 0xCC0B1218));
+            ArsenalScreenStyle.border1px(g, b[0], b[1], b[2], b[3],
+                    selected ? accent : (hov ? ArsenalScreenStyle.ACCENT_DIM : ArsenalScreenStyle.LINE));
+            if (selected) g.fill(b[0] + 2, b[1] + b[3] - 2, b[0] + b[2] - 2, b[1] + b[3], accent);
+            Component label = Component.translatable(all[i] == Mode.SKILLS
+                    ? "gui.arsenalgraft.wheel.tab_skills"
+                    : "gui.arsenalgraft.wheel.tab_worldshaper");
+            g.drawCenteredString(font, label, b[0] + b[2] / 2, b[1] + 5,
+                    selected ? accent : (hov ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_DIM));
+        }
+    }
+
+    private void renderWorldshaperMode(GuiGraphics g, int cx, int cy, int mouseX, int mouseY) {
+        var player = minecraft.player;
+        boolean creative = player.isCreative();
+        WillSovereignty.Snapshot snap = WillSovereignty.of(player);
+        int rank = creative ? 4 : snap.tier().rank();
+        boolean canDecree = creative || ClientWillWorldState.canIssueDecree();
+
+        int panelW = 336;
+        int panelH = 196;
+        int px = cx - panelW / 2;
+        int py = cy - panelH / 2 + 8;
+        g.fill(px, py, px + panelW, py + panelH, 0xEA0B131A);
+        ArsenalScreenStyle.border1px(g, px, py, panelW, panelH, 0xFF3E9AB0);
+        g.fill(px + 2, py + 1, px + panelW - 2, py + 3, 0xFF5CE6F5);
+
+        Component header = Component.translatable("gui.arsenalgraft.will.card_title",
+                Component.translatable(snap.tier().translationKey()), snap.depth());
+        g.drawCenteredString(font, header, cx, py + 8, 0xFF5CE6F5);
+
+        List<CardRect> cards = new ArrayList<>();
+        int cw = 104;
+        int ch = 36;
+        int gx = 6;
+        int gy = 6;
+        int sx = px + 6;
+        int sy = py + 24;
+
+        // Row 1: 投影开关 / 凭虚筑桥 / 平山整地
+        boolean projOn = ClientWillWorldState.projectionEnabled();
+        String projSub = projOn ? switch (ClientWillWorldState.previewMode()) {
+            case BRIDGE -> "gui.arsenalgraft.wheel.world.preview_bridge";
+            case PLATFORM -> "gui.arsenalgraft.wheel.world.preview_platform";
+            case BIOME -> "gui.arsenalgraft.wheel.world.preview_biome";
+        } : "gui.arsenalgraft.wheel.world.off";
+        cards.add(new CardRect(sx, sy, cw, ch,
+                Component.translatable("gui.arsenalgraft.wheel.world.projection"),
+                Component.translatable(projSub),
+                projOn ? 0xFF5CE6F5 : ArsenalScreenStyle.ACCENT_DIM, rank >= 1,
+                ClientWillWorldState::toggleProjection));
+
+        cards.add(new CardRect(sx + cw + gx, sy, cw, ch,
+                Component.translatable("gui.arsenalgraft.wheel.world.bridge"),
+                Component.translatable(rank >= 2 ? "gui.arsenalgraft.wheel.world.bridge_sub"
+                        : "gui.arsenalgraft.wheel.world.need_tier_2"),
+                0xFF5CE6F5, rank >= 2,
+                () -> {
+                    ClientWillWorldState.setPreviewMode(ClientWillWorldState.PreviewMode.BRIDGE);
+                    PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.BRIDGE, ""));
+                }));
+
+        cards.add(new CardRect(sx + (cw + gx) * 2, sy, cw, ch,
+                Component.translatable("gui.arsenalgraft.wheel.world.platform"),
+                Component.translatable(rank >= 2 ? "gui.arsenalgraft.wheel.world.platform_sub"
+                        : "gui.arsenalgraft.wheel.world.need_tier_2"),
+                0xFF7CF6FF, rank >= 2,
+                () -> {
+                    ClientWillWorldState.setPreviewMode(ClientWillWorldState.PreviewMode.PLATFORM);
+                    PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.PLATFORM, ""));
+                }));
+
+        // Row 2: 切换生态 / 群系创世 / 一念回溯
+        int r2 = sy + ch + gy;
+        String biomeId = ClientWillWorldState.selectedBiome();
+        Component biomeName = Component.translatable("biome.minecraft." + biomeId);
+        cards.add(new CardRect(sx, r2, cw, ch,
+                Component.translatable("gui.arsenalgraft.wheel.world.biome_select"),
+                biomeName,
+                0xFF8CF5A2, true,
+                () -> {
+                    ClientWillWorldState.cycleBiome();
+                    ClientWillWorldState.setPreviewMode(ClientWillWorldState.PreviewMode.BIOME);
+                }));
+
+        cards.add(new CardRect(sx + cw + gx, r2, cw, ch,
+                Component.translatable("gui.arsenalgraft.wheel.world.biome_cast"),
+                Component.translatable(rank >= 3 ? "gui.arsenalgraft.wheel.world.biome_sub"
+                        : "gui.arsenalgraft.wheel.world.need_tier_3"),
+                0xFF8CF5A2, rank >= 3,
+                () -> PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.BIOME, biomeId))));
+
+        int undoCount = ClientWillWorldState.undoCount();
+        cards.add(new CardRect(sx + (cw + gx) * 2, r2, cw, ch,
+                Component.translatable("gui.arsenalgraft.wheel.world.undo"),
+                Component.translatable("gui.arsenalgraft.wheel.world.undo_sub", undoCount, WillWorldshaper.MAX_UNDO_HISTORY),
+                0xFFFFC866, undoCount > 0,
+                () -> PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.UNDO, ""))));
+
+        // Row 3: 天象法令（永昼/永夜/自然）/ 重力法令（微重力/疾风/常规）/ 主权净土
+        int r3 = r2 + ch + gy + 12;
+        g.drawString(font, Component.translatable("gui.arsenalgraft.wheel.world.decree_section"),
+                sx + 2, r2 + ch + 4, ArsenalScreenStyle.COPPER, false);
+
+        SovereignDecree.SkyMode nextSky = switch (ClientWillWorldState.sky()) {
+            case NATURAL -> SovereignDecree.SkyMode.ETERNAL_DAY;
+            case ETERNAL_DAY -> SovereignDecree.SkyMode.ETERNAL_NIGHT;
+            case ETERNAL_NIGHT -> SovereignDecree.SkyMode.CLEAR;
+            case CLEAR -> SovereignDecree.SkyMode.STORM;
+            case STORM -> SovereignDecree.SkyMode.NATURAL;
+        };
+        cards.add(new CardRect(sx, r3, cw, ch,
+                Component.translatable("gui.arsenalgraft.wheel.world.sky"),
+                Component.translatable(ClientWillWorldState.sky().translationKey()),
+                0xFFFFE07A, canDecree,
+                () -> PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.SET_SKY, nextSky.name()))));
+
+        SovereignDecree.GravityMode nextGrav = switch (ClientWillWorldState.gravity()) {
+            case NORMAL -> SovereignDecree.GravityMode.LOW_GRAVITY;
+            case LOW_GRAVITY -> SovereignDecree.GravityMode.STRIDER;
+            case STRIDER -> SovereignDecree.GravityMode.NORMAL;
+        };
+        cards.add(new CardRect(sx + cw + gx, r3, cw, ch,
+                Component.translatable("gui.arsenalgraft.wheel.world.gravity"),
+                Component.translatable(ClientWillWorldState.gravity().translationKey()),
+                0xFFC29BFF, canDecree,
+                () -> PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.SET_GRAVITY, nextGrav.name()))));
+
+        boolean sanctuary = ClientWillWorldState.sanctuary();
+        cards.add(new CardRect(sx + (cw + gx) * 2, r3, cw, ch,
+                Component.translatable("gui.arsenalgraft.wheel.world.sanctuary"),
+                Component.translatable(sanctuary
+                        ? "gui.arsenalgraft.decree.sanctuary_on"
+                        : "gui.arsenalgraft.decree.sanctuary_off"),
+                sanctuary ? 0xFF7BE8B0 : ArsenalScreenStyle.TEXT_DIM, canDecree,
+                () -> PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.TOGGLE_SANCTUARY, ""))));
+
+        // Bottom row: 直达自有世界 + 关闭
+        int r4 = r3 + ch + gy;
+        cards.add(new CardRect(sx, r4, cw * 2 + gx, 22,
+                Component.translatable("gui.arsenalgraft.wheel.world.open_realm"),
+                Component.literal(""),
+                0xFF5CE6F5, true,
+                () -> {
+                    releasedByAction = true;
+                    minecraft.setScreen(new RealmScreen(null));
+                }));
+        cards.add(new CardRect(sx + (cw + gx) * 2, r4, cw, 22,
+                Component.translatable("gui.arsenalgraft.close"),
+                Component.literal(""),
+                ArsenalScreenStyle.DANGER, true,
+                this::closeCleanly));
+
+        worldCards = cards;
+        for (CardRect card : cards) {
+            boolean hov = card.enabled && card.hit(mouseX, mouseY);
+            int bg = !card.enabled ? 0xAA0A0F14 : (hov ? 0xEE182C38 : 0xDE0E1922);
+            int border = !card.enabled ? 0xFF28343E : (hov ? card.accent : (card.accent & 0x00FFFFFF) | 0x88000000);
+            g.fill(card.x, card.y, card.x + card.w, card.y + card.h, bg);
+            ArsenalScreenStyle.border1px(g, card.x, card.y, card.w, card.h, border);
+            if (card.h <= 24) {
+                g.drawCenteredString(font, card.title, card.x + card.w / 2, card.y + 7,
+                        card.enabled ? (hov ? ArsenalScreenStyle.TEXT : card.accent) : ArsenalScreenStyle.TEXT_FAINT);
+            } else {
+                g.drawCenteredString(font, ClientTextUtil.trimToWidth(font, card.title.getString(), card.w - 6),
+                        card.x + card.w / 2, card.y + 7,
+                        card.enabled ? ArsenalScreenStyle.TEXT : ArsenalScreenStyle.TEXT_FAINT);
+                g.drawCenteredString(font, ClientTextUtil.trimToWidth(font, card.sub.getString(), card.w - 6),
+                        card.x + card.w / 2, card.y + 20,
+                        card.enabled ? card.accent : ArsenalScreenStyle.TEXT_FAINT);
+            }
+        }
     }
 
     private int[] composerButtonBounds(int cx, int cy, int radius, int hintY, boolean empty) {
@@ -221,6 +430,29 @@ public final class ActiveSkillWheelScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button == 0) {
+            for (int i = 0; i < Mode.values().length; i++) {
+                int[] b = tabBounds(i);
+                if (mouseX >= b[0] && mouseX < b[0] + b[2] && mouseY >= b[1] && mouseY < b[1] + b[3]) {
+                    mode = Mode.values()[i];
+                    if (mode == Mode.WORLDSHAPER) {
+                        PacketDistributor.sendToServer(new WillWorldPacket(WillWorldPacket.Action.SYNC, ""));
+                    }
+                    return true;
+                }
+            }
+        }
+        if (mode == Mode.WORLDSHAPER) {
+            if (button == 0) {
+                for (CardRect card : worldCards) {
+                    if (card.enabled && card.hit(mouseX, mouseY)) {
+                        card.action.run();
+                        return true;
+                    }
+                }
+            }
+            return true;
+        }
+        if (button == 0) {
             int cx = width / 2;
             int cy = height / 2;
             int radius = choices.size() > 8 ? WHEEL_RADIUS + 18 : WHEEL_RADIUS;
@@ -238,14 +470,12 @@ public final class ActiveSkillWheelScreen extends Screen {
         if (button == 0) {
             BodyProtocol.Availability avail = protocolAvailability(choice);
             if (avail != null && !avail.castable()) return true;
-            // 左键：直接施放所选技能并立即关闭
             releasedByAction = true;
             PacketDistributor.sendToServer(new ArcaneCommandPacket(ArcaneCommandPacket.Action.CAST_KEY, choice.key()));
             onClose();
             return true;
         }
         if (button == 1 && minecraft != null && minecraft.player != null) {
-            // 右键：若该技能已绑在某个快捷槽，解除绑定
             int bound = minecraft.player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA)
                     .findQuickSkillSlot(choice.key());
             if (bound >= 0) {
@@ -262,26 +492,30 @@ public final class ActiveSkillWheelScreen extends Screen {
             closeCleanly();
             return true;
         }
-        int slot = switch (keyCode) {
-            case GLFW.GLFW_KEY_1 -> 0;
-            case GLFW.GLFW_KEY_2 -> 1;
-            case GLFW.GLFW_KEY_3 -> 2;
-            case GLFW.GLFW_KEY_4 -> 3;
-            default -> -1;
-        };
-        if (slot >= 0 && hovered >= 0 && hovered < choices.size()) {
-            bindSlot(slot, choices.get(hovered).key());
-            return true;
+        if (mode == Mode.SKILLS) {
+            int slot = switch (keyCode) {
+                case GLFW.GLFW_KEY_1 -> 0;
+                case GLFW.GLFW_KEY_2 -> 1;
+                case GLFW.GLFW_KEY_3 -> 2;
+                case GLFW.GLFW_KEY_4 -> 3;
+                default -> -1;
+            };
+            if (slot >= 0 && hovered >= 0 && hovered < choices.size()) {
+                bindSlot(slot, choices.get(hovered).key());
+                return true;
+            }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        InputConstants.Key wheelKey = ArsenalKeyBindings.ACTIVE_SKILL_WHEEL.getKey();
-        if (wheelKey.getType() == InputConstants.Type.KEYSYM && keyCode == wheelKey.getValue()) {
-            closeCleanly();
-            return true;
+        if (mode == Mode.SKILLS) {
+            InputConstants.Key wheelKey = ArsenalKeyBindings.ACTIVE_SKILL_WHEEL.getKey();
+            if (wheelKey.getType() == InputConstants.Type.KEYSYM && keyCode == wheelKey.getValue()) {
+                closeCleanly();
+                return true;
+            }
         }
         return super.keyReleased(keyCode, scanCode, modifiers);
     }

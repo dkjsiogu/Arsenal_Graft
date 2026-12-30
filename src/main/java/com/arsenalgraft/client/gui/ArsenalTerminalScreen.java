@@ -175,9 +175,14 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
                     titleY + 4, ArsenalScreenStyle.TEXT, true);
         } else g.drawString(font, boldTitle, leftPos + 32, titleY + 4, ArsenalScreenStyle.TEXT, true);
 
+        boolean sovereignField = minecraft != null && minecraft.player != null
+                && !minecraft.player.isCreative()
+                && com.arsenalgraft.body.WillSovereignty.of(minecraft.player).tier().fieldReconstruct();
         boolean nearTable = minecraft != null && minecraft.player != null
                 && (minecraft.player.isCreative() || SurgicalTableProximityCache.isNearby(minecraft.player));
-        Component modeBadge = Component.translatable(nearTable
+        Component modeBadge = Component.translatable(sovereignField
+                ? "gui.arsenalgraft.terminal.mode_sovereign"
+                : nearTable
                 ? "gui.arsenalgraft.terminal.mode_clinical"
                 : "gui.arsenalgraft.terminal.mode_remote");
         int badgeW = font.width(modeBadge) + 18;
@@ -187,10 +192,12 @@ public class ArsenalTerminalScreen extends ArsenalBaseScreen {
                 ? composerBtn.getX() + composerBtn.getWidth() + 4
                 : (opening.visible ? opening.getX() + opening.getWidth() + 3 : leftPos + 38 + font.width(boldTitle));
         if (badgeX > badgeLeftGuard) {
-            int badgeAccent = nearTable ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER;
-            g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 12, nearTable ? 0xFF102420 : 0xFF221A12);
-            ArsenalScreenStyle.border1px(g, badgeX, badgeY, badgeW, 12, nearTable ? 0xFF2D6654 : 0xFF6B4B2A);
-            HudSkin.icon(g, HudSkin.ICON_TABLE, badgeX + 3, badgeY + 2, 8);
+            int badgeAccent = sovereignField ? 0xFF5CE6F5 : (nearTable ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER);
+            int badgeBg = sovereignField ? 0xFF0E232B : (nearTable ? 0xFF102420 : 0xFF221A12);
+            int badgeBorder = sovereignField ? 0xFF3E9AB0 : (nearTable ? 0xFF2D6654 : 0xFF6B4B2A);
+            g.fill(badgeX, badgeY, badgeX + badgeW, badgeY + 12, badgeBg);
+            ArsenalScreenStyle.border1px(g, badgeX, badgeY, badgeW, 12, badgeBorder);
+            HudSkin.icon(g, sovereignField ? HudSkin.ICON_CHIP : HudSkin.ICON_TABLE, badgeX + 3, badgeY + 2, 8);
             g.drawString(font, modeBadge, badgeX + 14, badgeY + 2, badgeAccent, false);
         }
 

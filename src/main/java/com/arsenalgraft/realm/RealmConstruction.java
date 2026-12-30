@@ -24,7 +24,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /** 已付款施工全服逐单执行；区块可靠保存后才提交世界序号与完成凭据。 */
-final class RealmConstruction {
+public final class RealmConstruction {
     private static final TicketType<UUID> TICKET = TicketType.create("arsenalgraft_realm_work", UUID::compareTo);
     private final MinecraftServer server;
     private final Map<UUID, Integer> retryAt = new HashMap<>();
@@ -35,10 +35,14 @@ final class RealmConstruction {
 
     RealmConstruction(MinecraftServer server) { this.server = server; }
 
+    public static boolean isBlockShapingMode(String mode) {
+        return mode != null && java.util.Set.of("terrain", "bridge", "platform", "mountain").contains(mode);
+    }
+
     public static boolean locked(ServerLevel level, BlockPos pos) {
         var record = RealmSavedData.get(level.getServer()).get(level.dimension().location());
         var pending = record == null ? null : ConquestSavedData.get(level.getServer()).realmWorks().pending(record.id());
-        return pending != null && pending.mode().equals("terrain") && pending.contains(pos);
+        return pending != null && isBlockShapingMode(pending.mode()) && pending.contains(pos);
     }
 
     boolean holds(RealmRecord record) { return ConquestSavedData.get(server).realmWorks().pending(record.id()) != null; }

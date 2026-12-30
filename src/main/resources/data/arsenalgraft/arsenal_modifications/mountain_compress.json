@@ -38,6 +38,9 @@
     ],
     "outputs": [
       "arcane_pressure"
+    ],
+    "consumes": [
+      "arsenalgraft:compressed_structure"
     ]
   },
   "components": [],

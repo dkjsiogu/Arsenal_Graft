@@ -64,8 +64,10 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     /** 按模板ID索引 (templateId -> Set<slotId>) */
     private final Map<ResourceLocation, Set<UUID>> templateIndex = new ConcurrentHashMap<>();
 
-    /** 最大改造数量 */
+    /** 最大常规（未同化）改造数量 */
     private int maxModifications = 30; // 与模拟器 MAX_INSTALLS 一致(30 件大构筑目标,2187de9c 槽位扩容配套)
+    /** 独立有界同化容量上限（已同化件不挤占常规 30 件上限）。 */
+    public static final int MAX_ASSIMILATED = com.arsenalgraft.body.WillSovereignty.MAX_ASSIMILATED;
 
     /** 当前承载这组身体改造协议的宿主。 */
     private BodyHostType selectedBodyHost = BodyHostType.PLAYER_BODY;
@@ -101,12 +103,16 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
     private InstalledModification install(InstalledModification installed, ModificationTemplate template) {
         if (installedModifications.containsKey(installed.getSlotId())) return null;
-        // 检查数量限制
-        if (installedModifications.size() >= maxModifications) {
+        // 独立统计同化容量与常规改造上限，避免同化后仍被 30/30 卡死。
+        if (installed.isAssimilated()) {
+            if (assimilatedCount() >= MAX_ASSIMILATED) {
+                return null;
+            }
+        } else if (nonAssimilatedCount() >= maxModifications) {
             return null;
         }
 
-        // 检查是否已达到该模板的最大安装数量
+        // 检查是否已达到该模板的最大安装数量（含同化件，防无限堆同件）
         int currentCount = getInstallCountByTemplate(template.getId());
         if (currentCount >= template.getMaxInstallCount()) {
             return null;
@@ -114,7 +120,8 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
         // 槽位容量:同一身体区域可同时安装的数量受物理约束(头部一颗、手臂一对),
         // 但多肢体改造(如三头六臂)经 expandsSlots 授予额外容量。
-        if (slotUsage(template.getSlotType()) >= effectiveSlotCapacity(template.getSlotType())) {
+        if (!installed.isAssimilated()
+                && slotUsage(template.getSlotType()) >= effectiveSlotCapacity(template.getSlotType())) {
             return null;
         }
 
@@ -328,11 +335,9 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     }
 
     /**
-     * 把一个已装的内腔器官同化进基线生理:付既有经济里的代价后规则永久生效、释放槽位,不可逆。
+     * 把一个已装且启用的器官同化进基线生理（全槽位开放）:付既有经济里的代价后规则永久生效、释放槽位,不可逆。
      *
-     * <p>只收仍启用的 {@link SlotType#INTERNAL} 实例;代价走与安装/升级同一套
-     * {@code MaterialPayment} 事务(材料 = 模板自身 requirements,芯片 = chipCost×2、同品级),
-     * 不新增任何货币。实例本身留在身体上(组件与规则照旧生效),只是不再占用槽位、不可卸载。</p>
+     * <p>走独立有界同化容量 {@link #MAX_ASSIMILATED}，且允许玩家通过意志自由启停（不可卸载）。</p>
      *
      * @param player 付款的玩家
      * @param slotId 目标改造实例
@@ -342,7 +347,7 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
     public InstalledModification assimilate(@Nonnull net.minecraft.world.entity.player.Player player,
                                             @Nonnull UUID slotId) {
         InstalledModification mod = installedModifications.get(slotId);
-        if (mod == null || mod.isAssimilated() || !mod.isActive() || mod.getSlotType() != SlotType.INTERNAL) {
+        if (mod == null || mod.isAssimilated() || !mod.isActive() || assimilatedCount() >= MAX_ASSIMILATED) {
             return null;
         }
         ModificationTemplate template = mod.getTemplate();
@@ -358,6 +363,28 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
             mod.setAssimilated(true);
             return mod;
         });
+    }
+
+    /** 未同化（占用常规 30 上限）的已装改造数量。 */
+    public int nonAssimilatedCount() {
+        int count = 0;
+        for (InstalledModification mod : installedModifications.values()) {
+            if (!mod.isAssimilated()) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** 已同化进基线的改造数量（走独立 MAX_ASSIMILATED 上限）。 */
+    public int assimilatedCount() {
+        int count = 0;
+        for (InstalledModification mod : installedModifications.values()) {
+            if (mod.isAssimilated()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     /** 某槽位当前占用的槽位数:已同化进基线的器官不再占用(规则已长在身体上,实例仍在)。 */
@@ -615,8 +642,9 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
 
     @Nonnull
     public BodyHostProfile selectedBodyHostProfile() {
-        return com.arsenalgraft.rift.conquest.WorldPartBenefits.capacity(
+        BodyHostProfile withWorldParts = com.arsenalgraft.rift.conquest.WorldPartBenefits.capacity(
                 BodyHostProfile.forType(selectedBodyHost), getAllModifications());
+        return com.arsenalgraft.body.WillSovereignty.applyAssimilationCapacity(withWorldParts, getAllModifications());
     }
 
     private void removeFromIndexes(UUID slotId, InstalledModification modification) {
@@ -810,6 +838,8 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
         maxModifications = tag.getInt("MaxModifications");
         if (maxModifications <= 0) {
             maxModifications = 30;
+        } else {
+            maxModifications = Math.max(1, Math.min(128, maxModifications));
         }
 
         selectedBodyHost = BodyHostType.PLAYER_BODY;
@@ -844,11 +874,25 @@ public class PlayerModificationData implements INBTSerializable<CompoundTag> {
             }
         }
 
+        int loadedAssimilated = 0;
         ListTag modList = tag.getList("InstalledModifications", Tag.TAG_COMPOUND);
         for (int i = 0; i < modList.size(); i++) {
             try {
                 InstalledModification mod = InstalledModification.deserializeNBT(provider, modList.getCompound(i));
                 if (mod != null) {
+                    if (installedModifications.containsKey(mod.getSlotId())) {
+                        LOGGER.warn("Skipped duplicate installed modification slotId {} at NBT index {}",
+                                mod.getSlotId(), i);
+                        continue;
+                    }
+                    if (mod.isAssimilated()) {
+                        if (loadedAssimilated >= MAX_ASSIMILATED) {
+                            LOGGER.warn("Skipped overflowing assimilated modification {} at NBT index {} (cap={})",
+                                    mod.getTemplateId(), i, MAX_ASSIMILATED);
+                            continue;
+                        }
+                        loadedAssimilated++;
+                    }
                     installedModifications.put(mod.getSlotId(), mod);
 
                     // 重建索引

@@ -62,6 +62,22 @@ public final class ConquestSavedData extends SavedData {
     private final Set<UUID> fieldOutpostDiscoveries = new LinkedHashSet<>();
     private final Set<String> conquestCounterPodClaims = new LinkedHashSet<>();
     private final Set<String> sovereignRewardClaims = new LinkedHashSet<>();
+    private final Map<ResourceLocation, com.arsenalgraft.realm.SovereignDecree.Decree> sovereignDecrees = new LinkedHashMap<>();
+
+    public com.arsenalgraft.realm.SovereignDecree.Decree decree(ResourceLocation dimension) {
+        if (dimension == null) return com.arsenalgraft.realm.SovereignDecree.Decree.DEFAULT;
+        return sovereignDecrees.getOrDefault(dimension, com.arsenalgraft.realm.SovereignDecree.Decree.DEFAULT);
+    }
+
+    public void setDecree(ResourceLocation dimension, com.arsenalgraft.realm.SovereignDecree.Decree decree) {
+        if (dimension == null) return;
+        if (decree == null || decree.isDefault()) {
+            if (sovereignDecrees.remove(dimension) != null) setDirty();
+        } else {
+            sovereignDecrees.put(dimension, decree);
+            setDirty();
+        }
+    }
 
     public boolean hasFieldOutpost() { return fieldOutpostPlaced && fieldOutpostPos != null; }
     public BlockPos fieldOutpostPos() { return fieldOutpostPos; }
@@ -723,6 +739,9 @@ public final class ConquestSavedData extends SavedData {
         ListTag sovereignClaims = new ListTag();
         sovereignRewardClaims.forEach(key -> sovereignClaims.add(net.minecraft.nbt.StringTag.valueOf(key)));
         tag.put("SovereignRewardClaims", sovereignClaims);
+        ListTag decreeTags = new ListTag();
+        sovereignDecrees.forEach((dim, decree) -> decreeTags.add(decree.save(dim)));
+        tag.put("SovereignDecrees", decreeTags);
         return tag;
     }
 
@@ -799,6 +818,14 @@ public final class ConquestSavedData extends SavedData {
                 .forEach(value -> data.conquestCounterPodClaims.add(value.getAsString()));
         tag.getList("SovereignRewardClaims", Tag.TAG_STRING)
                 .forEach(value -> data.sovereignRewardClaims.add(value.getAsString()));
+        for (Tag value : tag.getList("SovereignDecrees", Tag.TAG_COMPOUND)) {
+            CompoundTag row = (CompoundTag) value;
+            ResourceLocation dim = ResourceLocation.tryParse(row.getString("Dimension"));
+            if (dim != null) {
+                var decree = com.arsenalgraft.realm.SovereignDecree.Decree.load(row);
+                if (!decree.isDefault()) data.sovereignDecrees.put(dim, decree);
+            }
+        }
         return data;
     }
 }

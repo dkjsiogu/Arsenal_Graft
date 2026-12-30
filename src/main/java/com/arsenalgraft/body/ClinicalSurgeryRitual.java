@@ -9,7 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -21,14 +20,13 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** 临床手术台植入/拆卸仪式的服务端状态：排异信号注入与真实属性衰减期，不依赖原版药水壳。 */
+/** 临床手术台植入/拆卸仪式的服务端状态：保留排异信号脉冲供熔炉与治理器官响应，不再施加减攻/减速负面惩罚。 */
 @EventBusSubscriber(modid = ArsenalGraft.MODID)
 public final class ClinicalSurgeryRitual {
 
     public static final int POST_OP_DURATION_TICKS = 100;
+    public static final int SYNC_PULSE_TICKS = 40;
     public static final double POST_OP_REJECTION_SPIKE = 4.5D;
-    private static final double MAX_ATTACK_DAMPENING = -0.20D;
-    private static final double MAX_SPEED_DAMPENING = -0.18D;
 
     private static final ResourceLocation POST_OP_ATTACK_ID =
             ResourceLocation.fromNamespaceAndPath(ArsenalGraft.MODID, "post_op_attack_dampening");
@@ -42,12 +40,12 @@ public final class ClinicalSurgeryRitual {
     public static void trigger(ServerPlayer player, boolean implant) {
         PlayerBodySignalRuntime.network(player).setState(
                 BodySignal.REJECTION, POST_OP_REJECTION_SPIKE, "clinical_surgery", null);
-        POST_OP_TICKS.put(player.getUUID(), POST_OP_DURATION_TICKS);
-        applyPostOpModifiers(player, 1.0D);
+        POST_OP_TICKS.put(player.getUUID(), SYNC_PULSE_TICKS);
+        clearPostOpModifiers(player);
         BodySignalEventPacket.send(player,
                 implant ? BodySignalEventPacket.EventKind.SURGERY_IMPLANT
                         : BodySignalEventPacket.EventKind.SURGERY_EXTRACT,
-                POST_OP_DURATION_TICKS / 20.0F);
+                SYNC_PULSE_TICKS / 20.0F);
         if (player.level() instanceof ServerLevel serverLevel) {
             int colorRgb = implant ? 0x5CE6F5 : 0xFFAE38;
             WorldVfxPacket.broadcast(serverLevel, WorldVfxPacket.Kind.PULSE_RING,
@@ -89,13 +87,11 @@ public final class ClinicalSurgeryRitual {
         }
         POST_OP_TICKS.put(player.getUUID(), next);
         if (next % 10 == 0) {
-            double factor = postOpDampeningFactor(next);
-            applyPostOpModifiers(player, factor);
+            double factor = next / (double) SYNC_PULSE_TICKS;
             PlayerBodySignalRuntime.network(player).setState(
                     BodySignal.REJECTION, POST_OP_REJECTION_SPIKE * factor, "clinical_surgery", null);
         }
-        // 前 2 秒留给植入成功/共振觉醒 ActionBar 喜报完整展示，仅在剩余 3/2/1 秒提示排异恢复。
-        if (next == 60 || next == 40 || next == 20) {
+        if (next == 20) {
             sendPostOpStatus(player, next);
         }
     }
@@ -115,6 +111,13 @@ public final class ClinicalSurgeryRitual {
     }
 
     @SubscribeEvent
+    public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            clearPostOpModifiers(player);
+        }
+    }
+
+    @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             POST_OP_TICKS.remove(player.getUUID());
@@ -130,23 +133,11 @@ public final class ClinicalSurgeryRitual {
         }
     }
 
-    private static void applyPostOpModifiers(ServerPlayer player, double factor) {
-        applyModifier(player.getAttribute(Attributes.ATTACK_DAMAGE), POST_OP_ATTACK_ID, MAX_ATTACK_DAMPENING * factor);
-        applyModifier(player.getAttribute(Attributes.MOVEMENT_SPEED), POST_OP_SPEED_ID, MAX_SPEED_DAMPENING * factor);
-    }
-
-    private static void clearPostOpModifiers(ServerPlayer player) {
+    /** 清理旧存档遗留的术后减攻/减速修饰符，确保绝不再施加负面衰减。 */
+    public static void clearPostOpModifiers(ServerPlayer player) {
         AttributeInstance attack = player.getAttribute(Attributes.ATTACK_DAMAGE);
         if (attack != null) attack.removeModifier(POST_OP_ATTACK_ID);
         AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) speed.removeModifier(POST_OP_SPEED_ID);
-    }
-
-    private static void applyModifier(AttributeInstance instance, ResourceLocation id, double amount) {
-        if (instance == null) return;
-        instance.removeModifier(id);
-        if (Math.abs(amount) > 1e-4D) {
-            instance.addTransientModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-        }
     }
 }

@@ -231,7 +231,9 @@ public record ModificationActionPacket(
         }
         boolean nearTable = com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
                 player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS);
-        if (!player.isCreative() && com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant() && !nearTable) {
+        boolean fieldReconstruct = com.arsenalgraft.body.WillSovereignty.canFieldReconstruct(player);
+        if (!player.isCreative() && !fieldReconstruct
+                && com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant() && !nearTable) {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.table_required"));
             blocked(player);
             return;
@@ -244,9 +246,9 @@ public record ModificationActionPacket(
             if (!player.isCreative() && nearTable) {
                 com.arsenalgraft.body.ClinicalSurgeryRitual.trigger(player, true);
                 com.arsenalgraft.progression.ArsenalProgression.recordSurgicalHub(player);
-            } else if (offer != null) {
-                // Opening S1/S2 redemptions still get the implant ceremony feedback
-                // when creative mode or a relaxed table rule bypasses the ritual.
+            } else if (offer != null || fieldReconstruct) {
+                // Opening S1/S2 redemptions or Tier III+ Will Sovereignty field reconstructions
+                // still play the implant ceremony feedback.
                 BodySignalEventPacket.send(player, BodySignalEventPacket.EventKind.SURGERY_IMPLANT, 0.0F);
             }
             ArsenalGraft.LOGGER.info("玩家 {} 安装改造 {}", player.getName().getString(), templateId);
@@ -295,7 +297,8 @@ public record ModificationActionPacket(
         }
         var offer = OpeningJourney.Offer.REINVEST;
         if (!canRedeem(player, template, offer)) return;
-        if (com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant()
+        if (!com.arsenalgraft.body.WillSovereignty.canFieldReconstruct(player)
+                && com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant()
                 && !com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
                         player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS)) {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.table_required"));
@@ -367,8 +370,9 @@ public record ModificationActionPacket(
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.not_your_modification"));
             return;
         }
-        if (!player.isCreative() && !com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
-                player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS)) {
+        if (!player.isCreative() && !com.arsenalgraft.body.WillSovereignty.canFieldReconstruct(player)
+                && !com.arsenalgraft.block.ClinicalSurgicalTableBlock.hasNearbyTable(
+                        player, com.arsenalgraft.block.ClinicalSurgicalTableBlock.SURGERY_LINK_RADIUS)) {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.surgery.table_required"));
             return;
         }
@@ -439,8 +443,13 @@ public record ModificationActionPacket(
 
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
         InstalledModification mod = data.getModification(java.util.UUID.fromString(modificationId));
-        if (mod == null || mod.isAssimilated() || !mod.isActive() || mod.getSlotType() != SlotType.INTERNAL) {
+        if (mod == null || mod.isAssimilated() || !mod.isActive()) {
             player.sendSystemMessage(Component.translatable("message.arsenalgraft.assimilate_failed"));
+            return;
+        }
+        if (data.assimilatedCount() >= PlayerModificationData.MAX_ASSIMILATED) {
+            player.sendSystemMessage(Component.translatable("message.arsenalgraft.assimilate_cap_reached",
+                    PlayerModificationData.MAX_ASSIMILATED));
             return;
         }
 
@@ -474,10 +483,7 @@ public record ModificationActionPacket(
             PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
             var mod = data.getModification(slotId);
             if (mod != null) {
-                if (mod.isAssimilated()) {
-                    player.sendSystemMessage(Component.translatable("message.arsenalgraft.assimilate_irreversible"));
-                    return;
-                }
+                // 同化件不可卸载，但玩家可通过意志自由启停。
                 if (!toggleModification(player, mod)) {
                     player.sendSystemMessage(Component.translatable("message.arsenalgraft.toggle_failed"));
                     return;

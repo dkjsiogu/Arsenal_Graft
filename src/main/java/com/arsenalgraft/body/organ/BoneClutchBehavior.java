@@ -19,7 +19,7 @@ public final class BoneClutchBehavior implements OrganBehavior {
     public static final ResourceLocation BEHAVIOR_ID = ResourceLocation.fromNamespaceAndPath("arsenalgraft", "bone_clutch");
 
     private static final String SOURCE = "bone_clutch";
-    private static final ResourceLocation CLUTCH_MODIFIER_ID =
+    public static final ResourceLocation CLUTCH_MODIFIER_ID =
             ResourceLocation.fromNamespaceAndPath("arsenalgraft", "bone_clutch");
     private static final double OVERLOAD_THRESHOLD = 3.0D;
     private static final double ATTACK_SPEED_PENALTY = -0.5D;
@@ -37,7 +37,12 @@ public final class BoneClutchBehavior implements OrganBehavior {
 
     @Override
     public boolean matches(@Nonnull BodyContext context) {
-        return context.player() != null && matchesContract(context.profiles());
+        ServerPlayer player = context.player();
+        if (player == null) {
+            return false;
+        }
+        // 契约失配但仍残留减速修饰符时也放行一次 tick，确保彻底回收 -0.5 惩罚。
+        return matchesContract(context.profiles()) || hasClutchModifier(player);
     }
 
     @Nonnull
@@ -52,6 +57,14 @@ public final class BoneClutchBehavior implements OrganBehavior {
 
     @Override
     public void tick(@Nonnull BodyContext context) {
+        ServerPlayer player = context.player();
+        if (player == null) {
+            return;
+        }
+        if (!matchesContract(context.profiles())) {
+            removeClutch(player);
+            return;
+        }
         BodySignalNetwork network = context.network();
         double heat = network.read(BodySignal.HEAT)
                 .map(BodySignalValue::strength)
@@ -60,10 +73,10 @@ public final class BoneClutchBehavior implements OrganBehavior {
                 .map(BodySignalValue::strength)
                 .orElse(0.0D);
         if (shouldClutch(heat, overload)) {
-            applyClutch(context.player());
+            applyClutch(player);
             network.pulse(BodySignal.COOLING, clutchPulse(heat, overload), SOURCE, null);
         } else {
-            removeClutch(context.player());
+            removeClutch(player);
         }
     }
 
@@ -86,7 +99,12 @@ public final class BoneClutchBehavior implements OrganBehavior {
                 CLUTCH_MODIFIER_ID, ATTACK_SPEED_PENALTY, AttributeModifier.Operation.ADD_VALUE));
     }
 
-    private static void removeClutch(ServerPlayer player) {
+    private static boolean hasClutchModifier(ServerPlayer player) {
+        AttributeInstance instance = player.getAttribute(Attributes.ATTACK_SPEED);
+        return instance != null && instance.hasModifier(CLUTCH_MODIFIER_ID);
+    }
+
+    public static void removeClutch(ServerPlayer player) {
         AttributeInstance instance = player.getAttribute(Attributes.ATTACK_SPEED);
         if (instance != null) {
             instance.removeModifier(CLUTCH_MODIFIER_ID);

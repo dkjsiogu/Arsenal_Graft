@@ -239,4 +239,8 @@ public final class ClientPayloadHandlers {
     public static void handleSyncBodyPressure(com.arsenalgraft.network.SyncBodyPressurePacket packet) {
         com.arsenalgraft.client.ClientBodyPressureState.accept(packet);
     }
+
+    public static void handleSyncWillWorld(com.arsenalgraft.network.SyncWillWorldPacket packet) {
+        ClientWillWorldState.accept(packet);
+    }
 }

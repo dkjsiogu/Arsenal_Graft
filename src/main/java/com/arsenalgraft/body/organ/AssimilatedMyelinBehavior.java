@@ -79,9 +79,13 @@ public final class AssimilatedMyelinBehavior implements OrganBehavior {
 
     static int countInternalOrgans(ServerPlayer player) {
         PlayerModificationData data = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA);
+        return countInternalOrgans(data.getAllModifications());
+    }
+
+    public static int countInternalOrgans(Collection<InstalledModification> modifications) {
         int count = 0;
-        for (InstalledModification mod : data.getAllModifications()) {
-            if (!mod.isActive()) {
+        for (InstalledModification mod : modifications) {
+            if (!mod.isActive() || mod.isAssimilated()) {
                 continue;
             }
             ModificationTemplate template = mod.getTemplate();

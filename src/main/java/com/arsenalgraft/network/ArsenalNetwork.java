@@ -14,7 +14,7 @@ import java.util.Objects;
  */
 public class ArsenalNetwork {
 
-    public static final String PROTOCOL_VERSION = "26";
+    public static final String PROTOCOL_VERSION = "27";
 
     /**
      * 注册网络处理器
@@ -45,6 +45,9 @@ public class ArsenalNetwork {
         registrar.playToClient(HeldArrowPacket.TYPE, HeldArrowPacket.STREAM_CODEC, HeldArrowPacket::handle);
         registrar.playToServer(ConquestActionPacket.TYPE, ConquestActionPacket.STREAM_CODEC, ConquestActionPacket::handle);
         registrar.playToServer(OpenEquipmentGraftPacket.TYPE, OpenEquipmentGraftPacket.STREAM_CODEC, OpenEquipmentGraftPacket::handle);
+        registrar.playToServer(EquipmentAxiomPacket.TYPE, EquipmentAxiomPacket.STREAM_CODEC, EquipmentAxiomPacket::handle);
+        registrar.playToServer(WillWorldPacket.TYPE, WillWorldPacket.STREAM_CODEC, WillWorldPacket::handle);
+        registrar.playToClient(SyncWillWorldPacket.TYPE, SyncWillWorldPacket.STREAM_CODEC, SyncWillWorldPacket::handle);
 
         // 注册同步改造数据包（服务端→客户端）
         registrar.playToClient(

@@ -191,13 +191,19 @@ public class WorkshopPanel extends ArsenalPanel {
     private boolean atSurgicalTable() {
         Minecraft mc = Minecraft.getInstance();
         return mc.player != null && (mc.player.isCreative()
+                || com.arsenalgraft.body.WillSovereignty.canFieldReconstruct(mc.player)
                 || !com.arsenalgraft.config.ArsenalConfig.requireSurgicalTableForImplant()
                 || SurgicalTableProximityCache.isNearby(mc.player));
     }
 
     private void renderSurgicalStatusPill(GuiGraphics g, boolean creative) {
+        Minecraft mc = Minecraft.getInstance();
+        boolean sovereign = mc.player != null && !creative
+                && com.arsenalgraft.body.WillSovereignty.of(mc.player).tier().fieldReconstruct();
         boolean ready = atSurgicalTable();
-        Component label = Component.translatable(ready
+        Component label = Component.translatable(sovereign
+                ? "gui.arsenalgraft.terminal.mode_sovereign"
+                : ready
                 ? "gui.arsenalgraft.workshop.table_ready"
                 : "gui.arsenalgraft.workshop.table_needed");
         statusPillX = x;
@@ -205,13 +211,14 @@ public class WorkshopPanel extends ArsenalPanel {
         statusPillW = Math.min(182, font.width(label) + 22);
         statusPillH = ArsenalScreenStyle.BUTTON_H;
         g.fill(statusPillX, statusPillY, statusPillX + statusPillW, statusPillY + statusPillH,
-                ready ? 0xFF0E211D : 0xFF231911);
+                sovereign ? 0xFF0E232B : (ready ? 0xFF0E211D : 0xFF231911));
         ArsenalScreenStyle.border1px(g, statusPillX, statusPillY, statusPillW, statusPillH,
-                ready ? 0xFF2F6E5A : ArsenalScreenStyle.COPPER_DIM);
-        com.arsenalgraft.client.hud.HudSkin.icon(g, com.arsenalgraft.client.hud.HudSkin.ICON_TABLE,
+                sovereign ? 0xFF3E9AB0 : (ready ? 0xFF2F6E5A : ArsenalScreenStyle.COPPER_DIM));
+        com.arsenalgraft.client.hud.HudSkin.icon(g,
+                sovereign ? com.arsenalgraft.client.hud.HudSkin.ICON_CHIP : com.arsenalgraft.client.hud.HudSkin.ICON_TABLE,
                 statusPillX + 4, statusPillY + 3, 10);
         g.drawString(font, label, statusPillX + 17, statusPillY + 4,
-                ready ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER, false);
+                sovereign ? 0xFF5CE6F5 : (ready ? ArsenalScreenStyle.OK : ArsenalScreenStyle.COPPER), false);
     }
 
     private List<Component> surgicalStatusTooltip(boolean creative) {
@@ -268,7 +275,7 @@ public class WorkshopPanel extends ArsenalPanel {
 
             boolean canCraftAnother = configurable && hasTemplate
                     && ownedInstances(template.id()).size() < template.maxInstallCount();
-            boolean showAssimilate = installed.getSlotType() == SlotType.INTERNAL && !installed.isAssimilated();
+            boolean showAssimilate = !installed.isAssimilated();
 
             if (canCraftAnother) {
                 podBtn.visible = true;
@@ -284,7 +291,8 @@ public class WorkshopPanel extends ArsenalPanel {
             }
 
             toggleBtn.visible = true;
-            toggleBtn.active = !installed.isAssimilated();
+            // 同化后仍可按意志自由静默/重启（仅不可卸载）。
+            toggleBtn.active = true;
             toggleBtn.setMessage(Component.translatable(installed.isActive()
                     ? "gui.arsenalgraft.deactivate" : "gui.arsenalgraft.activate"));
             row.add(toggleBtn);

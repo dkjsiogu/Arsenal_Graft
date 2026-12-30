@@ -45,6 +45,7 @@ public class PlayerDataSyncHandler {
     public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             com.arsenalgraft.rift.conquest.ConquestSacrifices.reconcile(player);
+            com.arsenalgraft.body.WillUnboundRuntime.refreshSilent(player);
             syncModificationData(player, "登录");
             ConquestRuntime.sync(player);
             // 下发改造库摘要（专用服上客户端注册表为空，需显式同步）
@@ -186,6 +187,8 @@ public class PlayerDataSyncHandler {
         com.arsenalgraft.body.genetic.GeneticMovement.refresh(player);
         ArcaneWingsBehavior.refreshFlight(player);
         ArcaneSprintBehavior.refreshSpeed(player);
+        com.arsenalgraft.body.WillUnboundRuntime.refresh(player);
+        com.arsenalgraft.body.organ.BoneClutchBehavior.removeClutch(player);
         PacketDistributor.sendToPlayer(player, SyncModificationDataPacket.fromPlayer(player));
         PacketDistributor.sendToPlayersTrackingEntity(player, SyncTrackedModificationDataPacket.fromPlayer(player));
         ArsenalGraft.LOGGER.debug("同步玩家 {} 的改造数据到客户端（原因: {}）",

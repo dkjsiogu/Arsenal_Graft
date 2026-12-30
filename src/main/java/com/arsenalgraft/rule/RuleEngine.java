@@ -1,7 +1,11 @@
 package com.arsenalgraft.rule;
 
 import com.arsenalgraft.ArsenalGraft;
+import com.arsenalgraft.api.ModificationRegistry;
+import com.arsenalgraft.api.ModificationTemplate;
 import com.arsenalgraft.body.BodySignalNetwork;
+import com.arsenalgraft.network.BodySignalEventPacket;
+import net.minecraft.server.level.ServerPlayer;
 
 import javax.annotation.Nonnull;
 import java.util.List;
@@ -30,15 +34,32 @@ public final class RuleEngine {
                           @Nonnull List<BodyRule> rules,
                           @Nonnull RuleTrigger trigger) {
         int fired = 0;
+        boolean counterBroadcasted = false;
         for (BodyRule rule : rules) {
             if (!rule.trigger().equals(trigger)) {
                 continue;
             }
             if (runOne(context, rule)) {
                 fired++;
+                if (!counterBroadcasted && context.damage() != null && isCounterGraftRule(rule)) {
+                    counterBroadcasted = broadcastCounterTrigger(context.player());
+                }
             }
         }
         return fired;
+    }
+
+    public static boolean isCounterGraftRule(@Nonnull BodyRule rule) {
+        ModificationTemplate template = ModificationRegistry.getTemplate(rule.source());
+        return template != null && template.getTags().contains("counter_graft");
+    }
+
+    private static boolean broadcastCounterTrigger(ServerPlayer player) {
+        if (player == null || player.connection == null) {
+            return false;
+        }
+        BodySignalEventPacket.broadcast(player, BodySignalEventPacket.EventKind.COUNTER_TRIGGER, 1.0F);
+        return true;
     }
 
     /**

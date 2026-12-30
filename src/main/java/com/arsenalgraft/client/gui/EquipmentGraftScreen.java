@@ -1,30 +1,35 @@
 package com.arsenalgraft.client.gui;
 
 import com.arsenalgraft.api.GraftTier;
+import com.arsenalgraft.body.WillSovereignty;
 import com.arsenalgraft.client.gui.widget.ArsenalButton;
 import com.arsenalgraft.client.rift.ClientConquestState;
+import com.arsenalgraft.equipment.EquipmentAxiom;
 import com.arsenalgraft.equipment.EquipmentGraft;
 import com.arsenalgraft.menu.EquipmentGraftMenu;
+import com.arsenalgraft.network.EquipmentAxiomPacket;
 import com.arsenalgraft.rift.RiftRitualRoute;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** 展示装备载体、磨损及完整报价的装备改造界面。 */
+/** 展示装备载体、自由改道（WillTier II+）、意志词条铭刻、磨损及完整报价的装备改造界面。 */
 public final class EquipmentGraftScreen extends AbstractContainerScreen<EquipmentGraftMenu> {
     private RiftRitualRoute route = RiftRitualRoute.MECHANICAL;
     private boolean repair;
     private ArsenalButton pay;
     private final List<ArsenalButton> routes = new ArrayList<>();
+    private final List<ArsenalButton> axiomButtons = new ArrayList<>();
 
     public EquipmentGraftScreen(EquipmentGraftMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -35,9 +40,22 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
     protected void init() {
         super.init();
         routes.clear();
+        axiomButtons.clear();
         for (var value : RiftRitualRoute.values()) {
-            routes.add(addRenderableWidget(ArsenalButton.of(leftPos + 10 + value.ordinal() * 114, topPos + 76, 110, 18,
-                    Component.translatable(EquipmentGraft.routeNameKey(value)), button -> { route = value; repair = false; })));
+            routes.add(addRenderableWidget(ArsenalButton.of(leftPos + 10 + value.ordinal() * 114, topPos + 71, 110, 16,
+                    Component.translatable(EquipmentGraft.routeNameKey(value)), button -> onRouteClicked(value))));
+        }
+        EquipmentAxiom[] allAxioms = EquipmentAxiom.values();
+        for (int i = 0; i < allAxioms.length; i++) {
+            EquipmentAxiom axiom = allAxioms[i];
+            int bx = leftPos + 10 + i * 57;
+            int bw = (i == allAxioms.length - 1) ? (leftPos + 350 - bx) : 54;
+            ArsenalButton btn = ArsenalButton.of(bx, topPos + 90, bw, 16,
+                    Component.translatable(axiom.shortKey()),
+                    button -> onAxiomClicked(axiom), axiom.colorRgb());
+            btn.setTooltip(Tooltip.create(Component.translatable(axiom.translationKey())
+                    .append("\n").append(Component.translatable(axiom.descKey()))));
+            axiomButtons.add(addRenderableWidget(btn));
         }
         pay = addRenderableWidget(ArsenalButton.primary(leftPos + 10, topPos + 204, 164, 18,
                 Component.translatable("gui.arsenalgraft.equip.confirm_graft"), button -> {
@@ -55,6 +73,31 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
                 Component.translatable("gui.arsenalgraft.equip.close_take"), button -> onClose()));
     }
 
+    private void onRouteClicked(RiftRitualRoute target) {
+        ItemStack stack = menu.equipment();
+        EquipmentGraft.ImprintV2 imprint = EquipmentGraft.readV2(stack);
+        if (imprint == null) {
+            route = target;
+            repair = false;
+            return;
+        }
+        if (imprint.route() != target && canReforgeRoute()) {
+            PacketDistributor.sendToServer(EquipmentAxiomPacket.reforge(menu.containerId, imprint.id(), target));
+            route = target;
+        }
+    }
+
+    private void onAxiomClicked(EquipmentAxiom axiom) {
+        EquipmentGraft.ImprintV2 imprint = EquipmentGraft.readV2(menu.equipment());
+        if (imprint == null) return;
+        PacketDistributor.sendToServer(EquipmentAxiomPacket.toggleAxiom(menu.containerId, imprint.id(), axiom));
+    }
+
+    private boolean canReforgeRoute() {
+        return minecraft != null && minecraft.player != null
+                && (minecraft.player.isCreative() || WillSovereignty.of(minecraft.player).tier().rank() >= 2);
+    }
+
     private EquipmentGraft.Quote quote() { return EquipmentGraft.quote(menu.equipment(), route, repair); }
 
     @Override
@@ -66,13 +109,23 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
     protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
         g.fill(0, 0, width, height, 0x80101418);
         ArsenalScreenStyle.drawPanel(g, leftPos, topPos, imageWidth, imageHeight);
-        ArsenalScreenStyle.drawCard(g, leftPos + 10, topPos + 40, 340, 32, false);
-        ArsenalScreenStyle.drawInset(g, leftPos + 8, topPos + 98, 170, 92);
-        ArsenalScreenStyle.drawInset(g, leftPos + 180, topPos + 98, 170, 92);
+        ArsenalScreenStyle.drawCard(g, leftPos + 10, topPos + 36, 340, 32, false);
+        ArsenalScreenStyle.drawInset(g, leftPos + 8, topPos + 109, 170, 81);
+        ArsenalScreenStyle.drawInset(g, leftPos + 180, topPos + 109, 170, 81);
         for (var value : RiftRitualRoute.values()) {
             if (value == route) {
                 int bx = leftPos + 12 + value.ordinal() * 114;
-                g.fill(bx, topPos + 95, bx + 106, topPos + 97, routeColor(value));
+                g.fill(bx, topPos + 87, bx + 106, topPos + 89, routeColor(value));
+            }
+        }
+        EquipmentGraft.ImprintV2 imprint = EquipmentGraft.readV2(menu.equipment());
+        if (imprint != null) {
+            EquipmentAxiom[] all = EquipmentAxiom.values();
+            for (int i = 0; i < all.length; i++) {
+                if (imprint.axioms().contains(all[i])) {
+                    ArsenalButton btn = axiomButtons.get(i);
+                    g.fill(btn.getX() + 2, topPos + 106, btn.getX() + btn.getWidth() - 2, topPos + 108, all[i].colorRgb());
+                }
             }
         }
         for (var slot : menu.slots) ArsenalScreenStyle.drawInset(g, leftPos + slot.x - 1, topPos + slot.y - 1, 18, 18);
@@ -89,32 +142,50 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
     @Override
     protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
         ArsenalScreenStyle.drawTitleBar(g, font, 0, 0, imageWidth, title);
-        g.drawString(font, font.plainSubstrByWidth(Component.translatable("gui.arsenalgraft.equip.subtitle").getString(), 340),
-                10, 28, ArsenalScreenStyle.TEXT_DIM, false);
+        int maxSlots = minecraft != null && minecraft.player != null ? WillSovereignty.maxAxiomSlots(minecraft.player) : 0;
         var stack = menu.equipment();
-        var imprint = EquipmentGraft.read(stack);
+        var imprint = EquipmentGraft.readV2(stack);
         if (imprint != null) route = imprint.route();
+        int usedSlots = imprint == null ? 0 : imprint.axioms().size();
+        Component axiomCounter = Component.translatable("gui.arsenalgraft.axiom.slots_header", usedSlots, maxSlots);
+        int counterW = font.width(axiomCounter);
+        g.drawString(font, font.plainSubstrByWidth(Component.translatable("gui.arsenalgraft.equip.subtitle").getString(),
+                        Math.max(80, 330 - counterW)),
+                10, 24, ArsenalScreenStyle.TEXT_DIM, false);
+        g.drawString(font, axiomCounter, 350 - counterW, 24, 0xFF5CE6F5, false);
+
         var quote = quote();
         String name = stack.isEmpty()
                 ? Component.translatable("gui.arsenalgraft.equip.placeholder").getString()
                 : stack.getHoverName().getString();
-        g.drawString(font, font.plainSubstrByWidth(name, 290), 48, 45,
+        g.drawString(font, font.plainSubstrByWidth(name, 290), 48, 41,
                 stack.isEmpty() ? ArsenalScreenStyle.TEXT_FAINT : ArsenalScreenStyle.TEXT, false);
         String state = imprint == null
                 ? Component.translatable("gui.arsenalgraft.equip.choose_route").getString()
                 : Component.translatable("gui.arsenalgraft.equip.route_level",
                         Component.translatable(EquipmentGraft.routeNameKey(route)), imprint.level()).getString();
-        if (stack.isDamageableItem()) {
+        if (stack.isDamageableItem() && !stack.has(net.minecraft.core.component.DataComponents.UNBREAKABLE)) {
             state += Component.translatable("gui.arsenalgraft.equip.durability_suffix",
                     stack.getMaxDamage() - stack.getDamageValue(), stack.getMaxDamage()).getString();
         }
-        g.drawString(font, state, 48, 58, ArsenalScreenStyle.TEXT_DIM, false);
+        g.drawString(font, font.plainSubstrByWidth(state, 290), 48, 54, ArsenalScreenStyle.TEXT_DIM, false);
+
+        boolean allowReforge = canReforgeRoute();
         for (var value : RiftRitualRoute.values()) {
             ArsenalButton button = routes.get(value.ordinal());
-            button.active = imprint == null;
+            button.active = imprint == null || (allowReforge && value != imprint.route());
             button.setPrimary(value == route);
         }
-        g.drawString(font, Component.translatable("gui.arsenalgraft.equip.inventory"), 184, 101, ArsenalScreenStyle.ACCENT, false);
+        EquipmentAxiom[] allAxioms = EquipmentAxiom.values();
+        for (int i = 0; i < allAxioms.length; i++) {
+            EquipmentAxiom axiom = allAxioms[i];
+            ArsenalButton button = axiomButtons.get(i);
+            boolean active = imprint != null && imprint.axioms().contains(axiom);
+            button.setPrimary(active);
+            button.active = imprint != null && minecraft != null && minecraft.player != null
+                    && EquipmentAxiom.canInscribe(minecraft.player, axiom, usedSlots, active);
+        }
+
         pay.active = quote != null;
         pay.setMessage(Component.translatable(repair
                 ? "gui.arsenalgraft.equip.confirm_repair"
@@ -123,7 +194,7 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
             Component hint = Component.translatable(stack.isEmpty()
                     ? "gui.arsenalgraft.equip.hint_insert"
                     : repair ? "gui.arsenalgraft.equip.hint_no_repair" : "gui.arsenalgraft.equip.hint_maxed");
-            ArsenalScreenStyle.drawEmptyState(g, font, 8, 98, 170, 92, hint.getString(), "");
+            ArsenalScreenStyle.drawEmptyState(g, font, 8, 109, 170, 81, hint.getString(), "");
         } else {
             drawQuote(g, quote);
         }
@@ -143,14 +214,14 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
         Component header = repair
                 ? Component.translatable("gui.arsenalgraft.equip.repair_header")
                 : Component.translatable("gui.arsenalgraft.equip.upgrade_header", quote.level(), quote.level() + 1);
-        g.drawString(font, font.plainSubstrByWidth(header.getString(), 162), 12, 101, ArsenalScreenStyle.ACCENT, false);
-        int y = 113;
+        g.drawString(font, font.plainSubstrByWidth(header.getString(), 162), 12, 112, ArsenalScreenStyle.ACCENT, false);
+        int y = 123;
         boolean materialsReady = true;
         for (var cost : quote.materials()) {
             long available = count(cost.itemId());
             materialsReady &= available >= cost.count();
             drawCost(g, cost.itemId(), ConquestStorageScreen.name(cost.itemId()), cost.count(), available, y);
-            y += 17;
+            y += 16;
         }
         if (quote.chips() > 0) {
             long chips = 0;
@@ -158,7 +229,7 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
             materialsReady &= chips >= quote.chips();
             drawCost(g, BuiltInRegistries.ITEM.getKey(quote.tier().item()),
                     Component.translatable(quote.tier().translationKey()).getString(), quote.chips(), chips, y);
-            y += 17;
+            y += 16;
         }
         pay.active = minecraft.player.isCreative() || materialsReady;
         Component detail = Component.translatable(repair
@@ -166,8 +237,8 @@ public final class EquipmentGraftScreen extends AbstractContainerScreen<Equipmen
                 : "gui.arsenalgraft.equip.detail_upgrade");
         for (var line : font.split(detail, 162)) {
             if (y + 10 > 189) break;
-            g.drawString(font, line, 12, y + 2, ArsenalScreenStyle.TEXT_FAINT, false);
-            y += 10;
+            g.drawString(font, line, 12, y + 1, ArsenalScreenStyle.TEXT_FAINT, false);
+            y += 9;
         }
     }
 

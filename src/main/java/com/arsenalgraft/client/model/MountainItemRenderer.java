@@ -34,6 +34,10 @@ public class MountainItemRenderer extends BlockEntityWithoutLevelRenderer {
     private static final float SCALE = 0.02F;
     private static final int MAX_CACHE_ENTRIES = 64;
     private static final int FLOATS_PER_BLOCK = 10;
+    public static final long MAX_NBT_BYTES = 2L * 1024L * 1024L;
+    private static final int MAX_COMPRESSED_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_PALETTE_ENTRIES = 4096;
+    private static final int MAX_SOLID_BLOCKS = 65536;
 
     static final LruMeshCache RENDER_CACHE = new LruMeshCache(MAX_CACHE_ENTRIES);
 
@@ -139,10 +143,23 @@ public class MountainItemRenderer extends BlockEntityWithoutLevelRenderer {
                 .setNormal(pose, nx, ny, nz);
     }
 
+    /**
+     * 解码搬山缩略图 NBT：优先单层 GZIP（与服务端 {@link MountainScanner} 一致），
+     * 并兼容旧版 zlib 包裹 GZIP 双重压缩数据；全程使用有界内存上限防压缩炸弹。
+     */
     @Nullable
-    private RenderData parseRenderData(byte[] compressed) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return null;
+    public static CompoundTag decodeMountainNbt(@Nullable byte[] compressed) {
+        if (compressed == null || compressed.length < 2 || compressed.length > MAX_COMPRESSED_BYTES) {
+            return null;
+        }
+        if ((compressed[0] & 0xFF) == 0x1F && (compressed[1] & 0xFF) == 0x8B) {
+            try {
+                return NbtIo.readCompressed(new ByteArrayInputStream(compressed), NbtAccounter.create(MAX_NBT_BYTES));
+            } catch (Exception e) {
+                com.arsenalgraft.ArsenalGraft.LOGGER.error("Failed to decode single-layer gzip mountain NBT", e);
+                return null;
+            }
+        }
         Inflater inflater = new Inflater();
         try {
             inflater.setInput(compressed);
@@ -150,17 +167,38 @@ public class MountainItemRenderer extends BlockEntityWithoutLevelRenderer {
             byte[] buf = new byte[8192];
             while (!inflater.finished()) {
                 int len = inflater.inflate(buf);
-                if (len == 0) break;
+                if (len == 0) {
+                    if (inflater.needsInput() || inflater.needsDictionary()) {
+                        break;
+                    }
+                    return null;
+                }
+                if (baos.size() + len > MAX_NBT_BYTES) {
+                    return null;
+                }
                 baos.write(buf, 0, len);
             }
+            return NbtIo.readCompressed(new ByteArrayInputStream(baos.toByteArray()), NbtAccounter.create(MAX_NBT_BYTES));
+        } catch (Exception e) {
+            com.arsenalgraft.ArsenalGraft.LOGGER.error("Failed to decode legacy mountain NBT", e);
+            return null;
+        } finally {
+            inflater.end();
+        }
+    }
 
-            CompoundTag tag = NbtIo.readCompressed(
-                    new ByteArrayInputStream(baos.toByteArray()), NbtAccounter.unlimitedHeap());
+    @Nullable
+    private RenderData parseRenderData(byte[] compressed) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return null;
+        try {
+            CompoundTag tag = decodeMountainNbt(compressed);
+            if (tag == null) return null;
 
             CompoundTag paletteTag = tag.getCompound("palette");
             List<BlockState> palette = new ArrayList<>();
             var blockLookup = mc.level.holderLookup(Registries.BLOCK);
-            for (int i = 0; paletteTag.contains(String.valueOf(i)); i++) {
+            for (int i = 0; paletteTag.contains(String.valueOf(i)) && i < MAX_PALETTE_ENTRIES; i++) {
                 palette.add(NbtUtils.readBlockState(blockLookup, paletteTag.getCompound(String.valueOf(i))));
             }
             if (palette.isEmpty()) return null;
@@ -207,7 +245,7 @@ public class MountainItemRenderer extends BlockEntityWithoutLevelRenderer {
             float minZ = Float.MAX_VALUE, maxZ = -Float.MAX_VALUE;
             int solidCount = 0;
 
-            for (int i = 0; i < count; i++) {
+            for (int i = 0; i < count && solidCount < MAX_SOLID_BLOCKS; i++) {
                 int idx = indices[i];
                 if (idx < 0 || idx >= palette.size() || palette.get(idx).isAir()) continue;
                 solidCount++;
@@ -222,7 +260,7 @@ public class MountainItemRenderer extends BlockEntityWithoutLevelRenderer {
 
             float[] packed = new float[solidCount * FLOATS_PER_BLOCK];
             int cursor = 0;
-            for (int i = 0; i < count; i++) {
+            for (int i = 0; i < count && cursor < packed.length; i++) {
                 int idx = indices[i];
                 if (idx < 0 || idx >= palette.size() || palette.get(idx).isAir()) continue;
                 packed[cursor++] = posX[i];
@@ -245,8 +283,6 @@ public class MountainItemRenderer extends BlockEntityWithoutLevelRenderer {
         } catch (Exception e) {
             com.arsenalgraft.ArsenalGraft.LOGGER.error("Failed to parse mountain render data", e);
             return null;
-        } finally {
-            inflater.end();
         }
     }
 

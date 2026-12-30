@@ -43,6 +43,17 @@ public final class EquipmentGraftMenu extends AbstractContainerMenu {
     public ItemStack equipment() { return equipment.getItem(0); }
     public int status() { return status.get(); }
 
+    public void setActionStatus(int code) {
+        status.set(code);
+        broadcastChanges();
+    }
+
+    public void replaceEquipment(ItemStack result, int statusCode) {
+        equipment.setItem(0, result);
+        status.set(statusCode);
+        broadcastChanges();
+    }
+
     public static int buttonId(EquipmentGraft.Quote quote) {
         return (quote.repair() ? 256 : 0) + quote.route().ordinal() * 8 + quote.level();
     }

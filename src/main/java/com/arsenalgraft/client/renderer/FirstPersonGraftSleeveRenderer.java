@@ -7,7 +7,12 @@ import com.arsenalgraft.client.ClientBodySignalTracker;
 import com.arsenalgraft.client.renderer.BodySilhouetteLayer.SignatureGraft;
 import com.arsenalgraft.client.renderer.BodySilhouetteLayer.SilhouetteCategory;
 import com.arsenalgraft.client.rift.RiftVfxRenderTypes;
+import com.arsenalgraft.equipment.EquipmentAxiom;
+import com.arsenalgraft.equipment.EquipmentGraft;
 import com.arsenalgraft.network.BodySignalEventPacket.EventKind;
+import com.arsenalgraft.network.EquipmentAxiomPacket;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
@@ -280,9 +285,20 @@ public final class FirstPersonGraftSleeveRenderer {
         pose.popPose();
     }
 
+    @SubscribeEvent
+    public static void onLeftClickEmpty(PlayerInteractEvent.LeftClickEmpty event) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
+            return;
+        }
+        EquipmentGraft.ImprintV2 imprint = EquipmentGraft.readV2(event.getItemStack());
+        if (imprint != null && imprint.axioms().contains(EquipmentAxiom.CRESCENT_WAVE)) {
+            PacketDistributor.sendToServer(EquipmentAxiomPacket.swingWave());
+        }
+    }
+
     /**
-     * 持械不断袖：在手持武器/工具/芯片时，于低外侧腕根位置叠加简洁立体的改装腕箍，
-     * 绝不取消原版渲染、绝不遮挡准星或手持武器主体。
+     * 持械不断袖 + 第一人称立体 3D 嫁接神兵外显：严格按 RenderType 单趟批处理，
+     * 腕箍与嫁接武器构件在同一材质趟内顺序绘制（每张贴图最多一次 getBuffer）。
      */
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
@@ -301,10 +317,12 @@ public final class FirstPersonGraftSleeveRenderer {
                 || heldItem instanceof SpyglassItem) {
             return;
         }
+        EquipmentGraft.ImprintV2 weaponGraft = EquipmentGraft.readV2(event.getItemStack());
         var mods = player.getData(ArsenalCapabilities.PLAYER_MODIFICATION_DATA).getAllModifications();
         Set<SilhouetteCategory> categories = BodySilhouetteLayer.classify(mods);
         Set<SignatureGraft> signatures = BodySilhouetteLayer.classifySignatures(mods);
-        if (categories.isEmpty() && signatures.isEmpty()) {
+        boolean drawCuff = !categories.isEmpty() || !signatures.isEmpty();
+        if (!drawCuff && weaponGraft == null) {
             return;
         }
 
@@ -329,73 +347,177 @@ public final class FirstPersonGraftSleeveRenderer {
         MultiBufferSource buffers = event.getMultiBufferSource();
         int light = event.getPackedLight();
 
+        boolean cuffMech = drawCuff && (categories.contains(SilhouetteCategory.MECHANICAL)
+                || categories.contains(SilhouetteCategory.MOBILITY)
+                || signatures.contains(SignatureGraft.MOUNTAIN_SURVEY));
+        boolean cuffCopper = drawCuff && (categories.contains(SilhouetteCategory.MECHANICAL)
+                || signatures.contains(SignatureGraft.COUNTER_SHATTER_CLAMP)
+                || signatures.contains(SignatureGraft.COMPASS_BUCKLE));
+        boolean cuffFlesh = drawCuff && (categories.contains(SilhouetteCategory.FLESH)
+                || signatures.contains(SignatureGraft.COUNTER_CLOT_NEEDLE));
+        boolean cuffMagic = drawCuff && (categories.contains(SilhouetteCategory.ARCANE)
+                || signatures.contains(SignatureGraft.COUNTER_ARCANE_DAMPENER)
+                || signatures.contains(SignatureGraft.COUNTER_WING_SHEAR));
+
+        var weaponRoute = weaponGraft == null ? null : weaponGraft.route();
+        boolean weaponMech = weaponRoute == com.arsenalgraft.rift.RiftRitualRoute.MECHANICAL;
+        boolean weaponFlesh = weaponRoute == com.arsenalgraft.rift.RiftRitualRoute.FLESH;
+        boolean weaponMagic = weaponRoute == com.arsenalgraft.rift.RiftRitualRoute.MAGIC;
+
+        // Pass 1: 铸铁机械（TEX_MECH 单次 getBuffer）
+        if (cuffMech || weaponMech) {
+            VertexConsumer mech = buffers.getBuffer(RenderType.entitySolid(BodySilhouetteLayer.TEX_MECH));
+            if (cuffMech) {
+                pushCuffPose(pose, side, equip, swingArc, mechImp, fleshImp);
+                box(pose, mech, light, 0xFFDCE6EE, 0.0F, 0.0F, 0.0F, 3.2F, 1.55F, 2.8F);
+                pose.popPose();
+            }
+            if (weaponMech) {
+                pushWeaponPose(pose, side, equip, swingArc);
+                box(pose, mech, light, 0xFFDCE6EE, -0.85F, 0.05F, 0.0F, 0.48F, 0.88F, 1.35F);
+                box(pose, mech, light, 0xFFDCE6EE, 0.85F, 0.05F, 0.0F, 0.48F, 0.88F, 1.35F);
+                pose.popPose();
+            }
+        }
+
+        // Pass 2: 暖铜箍环（TEX_COPPER 单次 getBuffer）
+        if (cuffCopper || weaponMech) {
+            VertexConsumer copper = buffers.getBuffer(RenderType.entitySolid(BodySilhouetteLayer.TEX_COPPER));
+            if (cuffCopper) {
+                pushCuffPose(pose, side, equip, swingArc, mechImp, fleshImp);
+                box(pose, copper, light, 0xFFFFE6C4, 0.0F, 0.72F, 0.0F, 3.45F, 0.65F, 3.05F);
+                if (signatures.contains(SignatureGraft.COUNTER_SHATTER_CLAMP)) {
+                    box(pose, copper, light, 0xFFFFDEC0, side * 1.9F, 0.35F + mechImp * 0.4F, 0.0F, 0.65F, 1.65F, 1.1F);
+                }
+                pose.popPose();
+            }
+            if (weaponMech) {
+                pushWeaponPose(pose, side, equip, swingArc);
+                box(pose, copper, light, 0xFFFFE6C4, 0.0F, 0.22F, -0.15F, 2.25F, 0.46F, 0.65F);
+                pose.popPose();
+            }
+        }
+
+        // Pass 3: 血肉筋骨（TEX_FLESH 单次 getBuffer）
+        if (cuffFlesh || weaponFlesh) {
+            VertexConsumer flesh = buffers.getBuffer(RenderType.entitySolid(BodySilhouetteLayer.TEX_FLESH));
+            if (cuffFlesh) {
+                pushCuffPose(pose, side, equip, swingArc, mechImp, fleshImp);
+                box(pose, flesh, light, 0xFFE6D6BA, side * 1.65F, 0.2F + fleshImp * 0.45F, 0.0F, 0.72F, 1.95F, 1.1F);
+                box(pose, flesh, light, 0xFF8E2428, 0.0F, -0.35F, 0.0F, 3.15F, 0.75F, 2.75F);
+                pose.popPose();
+            }
+            if (weaponFlesh) {
+                pushWeaponPose(pose, side, equip, swingArc);
+                box(pose, flesh, light, 0xFFE8D8BE, -0.78F, 0.18F, 0.0F, 0.46F, 1.15F, 0.72F);
+                box(pose, flesh, light, 0xFFE8D8BE, 0.78F, 0.18F, 0.0F, 0.46F, 1.15F, 0.72F);
+                box(pose, flesh, light, 0xFF9C242C, 0.0F, -0.05F, 0.0F, 1.95F, 0.48F, 1.05F);
+                pose.popPose();
+            }
+        }
+
+        // Pass 4: 奥术辉金（TEX_MAGIC 单次 getBuffer）
+        if (cuffMagic || weaponMagic) {
+            VertexConsumer magic = buffers.getBuffer(RenderType.entitySolid(BodySilhouetteLayer.TEX_MAGIC));
+            if (cuffMagic) {
+                pushCuffPose(pose, side, equip, swingArc, mechImp, fleshImp);
+                pose.pushPose();
+                pose.translate(0.0F, 0.04F, 0.0F);
+                pose.mulPose(Axis.YP.rotationDegrees(age * (2.6F + arcaneImp * 10.0F) * side));
+                CuboidMeshEmitter.cube(pose.last(), magic, light, 0xFFE5C468,
+                        3.6F / 16.0F, 0.55F / 16.0F, 3.2F / 16.0F, NORMAL_SCRATCH);
+                pose.popPose();
+                if (signatures.contains(SignatureGraft.COUNTER_WING_SHEAR)) {
+                    pose.pushPose();
+                    pose.translate((side * (1.8F + phaseImp * 0.6F)) / 16.0F, 0.05F, 0.02F);
+                    pose.mulPose(Axis.ZP.rotationDegrees(side * (-26.0F - phaseImp * 24.0F)));
+                    CuboidMeshEmitter.cube(pose.last(), magic, light, 0xFFFFFFFF,
+                            0.55F / 16.0F, 2.4F / 16.0F, 0.85F / 16.0F, NORMAL_SCRATCH);
+                    pose.popPose();
+                }
+                pose.popPose();
+            }
+            if (weaponMagic) {
+                pushWeaponPose(pose, side, equip, swingArc);
+                pose.pushPose();
+                pose.translate(0.0F, 0.06F, -0.04F);
+                pose.mulPose(Axis.YP.rotationDegrees(age * (3.0F + swingArc * 9.0F) * side));
+                CuboidMeshEmitter.cube(pose.last(), magic, light, 0xFFF2D27A,
+                        2.75F / 16.0F, 0.42F / 16.0F, 2.55F / 16.0F, NORMAL_SCRATCH);
+                pose.popPose();
+                pose.popPose();
+            }
+        }
+
+        // Pass 5: 满亮自发光护手能源芯与镶嵌菱形词条晶钻（TEX_EMISSIVE 单次 getBuffer，严丝合缝贴合护手上缘）
+        VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(BodySilhouetteLayer.TEX_EMISSIVE, true));
+        if (drawCuff) {
+            pushCuffPose(pose, side, equip, swingArc, mechImp, fleshImp);
+            int glowColor = phaseImp > 0.2F ? 0xFF7CF6FF
+                    : arcaneImp > 0.2F ? 0xFFEAB8FF
+                    : fleshImp > 0.2F ? 0xFFFF3848
+                    : mechImp > 0.2F ? 0xFFFFE66B
+                    : categories.contains(SilhouetteCategory.MECHANICAL) ? 0xFFFFB248
+                    : categories.contains(SilhouetteCategory.FLESH) ? 0xFFFF4858
+                    : categories.contains(SilhouetteCategory.ARCANE) ? 0xFFC88EFF
+                    : 0xFF5CE6F5;
+            float glowBoost = 1.0F + Math.max(Math.max(mechImp, fleshImp), Math.max(arcaneImp, phaseImp)) * 0.55F;
+            glowBox(pose, glow, glowColor, side * 1.45F, 0.35F, 0.8F, 0.55F * glowBoost, 0.48F * glowBoost, 0.55F);
+            pose.popPose();
+        }
+        if (weaponGraft != null) {
+            pushWeaponPose(pose, side, equip, swingArc);
+            float flare = 1.0F + swingArc * 0.45F;
+            switch (weaponGraft.route()) {
+                case MECHANICAL -> glowBox(pose, glow, swingArc > 0.2F ? 0xFFFFEA70 : 0xFFFFB248,
+                        0.0F, 0.42F, -0.18F, 1.35F * flare, 0.34F, 0.38F);
+                case FLESH -> {
+                    float beat = 0.90F + 0.14F * Math.max(0.0F, Mth.sin(age * 0.22F)) + swingArc * 0.30F;
+                    glowBox(pose, glow, 0xFFFF3848, 0.0F, 0.35F, -0.18F, 0.62F * beat, 0.56F * beat, 0.42F);
+                }
+                case MAGIC -> glowBox(pose, glow, 0xFFC88EFF, 0.0F, 0.42F, -0.18F,
+                        0.52F * flare, 0.52F * flare, 0.44F);
+            }
+            // 词条徽晶：严丝合缝镶嵌在护手顶缘的小巧菱形晶钻，杜绝悬空长条
+            var axioms = weaponGraft.axioms();
+            for (int i = 0; i < Math.min(3, axioms.size()); i++) {
+                float offsetX = (i - (Math.min(3, axioms.size()) - 1) * 0.5F) * 0.65F;
+                glowDiamond(pose, glow, axioms.get(i).colorRgb(), offsetX, 0.68F, -0.18F, 0.38F, 0.42F, 0.38F);
+            }
+            pose.popPose();
+        }
+    }
+
+    private static void glowDiamond(PoseStack pose, VertexConsumer vc, int color,
+                                    float cx, float cy, float cz, float sx, float sy, float sz) {
         pose.pushPose();
-        // 严格位于 70° FOV 视口低外侧握把根部（避开准星与剑身，且不沉出屏幕底边）
+        pose.translate(cx / 16.0F, cy / 16.0F, cz / 16.0F);
+        pose.mulPose(Axis.ZP.rotationDegrees(45.0F));
+        CuboidMeshEmitter.cube(pose.last(), vc, FULL_BRIGHT, color,
+                sx / 16.0F, sy / 16.0F, sz / 16.0F, NORMAL_SCRATCH, true);
+        pose.popPose();
+    }
+
+    private static void pushCuffPose(PoseStack pose, float side, float equip, float swingArc,
+                                     float mechImp, float fleshImp) {
+        pose.pushPose();
         pose.translate(side * (0.48F + swingArc * 0.03F),
                 -0.40F - equip * 0.24F - swingArc * 0.04F + (mechImp + fleshImp) * 0.025F,
                 -0.66F - swingArc * 0.06F - (mechImp + fleshImp) * 0.03F);
         pose.mulPose(Axis.YP.rotationDegrees(side * (-26.0F - swingArc * 12.0F)));
         pose.mulPose(Axis.XP.rotationDegrees(14.0F + swingArc * 18.0F));
         pose.mulPose(Axis.ZP.rotationDegrees(side * 12.0F));
+    }
 
-        // 1. 铸铁机械半包覆腕箍
-        if (categories.contains(SilhouetteCategory.MECHANICAL) || categories.contains(SilhouetteCategory.MOBILITY)
-                || signatures.contains(SignatureGraft.MOUNTAIN_SURVEY)) {
-            VertexConsumer mech = buffers.getBuffer(RenderType.entitySolid(BodySilhouetteLayer.TEX_MECH));
-            box(pose, mech, light, 0xFFDCE6EE, 0.0F, 0.0F, 0.0F, 3.2F, 1.55F, 2.8F);
-        }
-
-        // 2. 暖铜液压箍环与反制铜刺
-        if (categories.contains(SilhouetteCategory.MECHANICAL) || signatures.contains(SignatureGraft.COUNTER_SHATTER_CLAMP)
-                || signatures.contains(SignatureGraft.COMPASS_BUCKLE)) {
-            VertexConsumer copper = buffers.getBuffer(RenderType.entitySolid(BodySilhouetteLayer.TEX_COPPER));
-            box(pose, copper, light, 0xFFFFE6C4, 0.0F, 0.72F, 0.0F, 3.45F, 0.65F, 3.05F);
-            if (signatures.contains(SignatureGraft.COUNTER_SHATTER_CLAMP)) {
-                box(pose, copper, light, 0xFFFFDEC0, side * 1.9F, 0.35F + mechImp * 0.4F, 0.0F, 0.65F, 1.65F, 1.1F);
-            }
-        }
-
-        // 3. 血肉筋骨腕钳
-        if (categories.contains(SilhouetteCategory.FLESH) || signatures.contains(SignatureGraft.COUNTER_CLOT_NEEDLE)) {
-            VertexConsumer flesh = buffers.getBuffer(RenderType.entitySolid(BodySilhouetteLayer.TEX_FLESH));
-            box(pose, flesh, light, 0xFFE6D6BA, side * 1.65F, 0.2F + fleshImp * 0.45F, 0.0F, 0.72F, 1.95F, 1.1F);
-            box(pose, flesh, light, 0xFF8E2428, 0.0F, -0.35F, 0.0F, 3.15F, 0.75F, 2.75F);
-        }
-
-        // 4. 奥术旋腕符环 / 折翼棱鳍
-        if (categories.contains(SilhouetteCategory.ARCANE) || signatures.contains(SignatureGraft.COUNTER_ARCANE_DAMPENER)
-                || signatures.contains(SignatureGraft.COUNTER_WING_SHEAR)) {
-            VertexConsumer magic = buffers.getBuffer(RenderType.entitySolid(BodySilhouetteLayer.TEX_MAGIC));
-            pose.pushPose();
-            pose.translate(0.0F, 0.04F, 0.0F);
-            pose.mulPose(Axis.YP.rotationDegrees(age * (2.6F + arcaneImp * 10.0F) * side));
-            CuboidMeshEmitter.cube(pose.last(), magic, light, 0xFFE5C468,
-                    3.6F / 16.0F, 0.55F / 16.0F, 3.2F / 16.0F, NORMAL_SCRATCH);
-            pose.popPose();
-            if (signatures.contains(SignatureGraft.COUNTER_WING_SHEAR)) {
-                pose.pushPose();
-                pose.translate((side * (1.8F + phaseImp * 0.6F)) / 16.0F, 0.05F, 0.02F);
-                pose.mulPose(Axis.ZP.rotationDegrees(side * (-26.0F - phaseImp * 24.0F)));
-                CuboidMeshEmitter.cube(pose.last(), magic, light, 0xFFFFFFFF,
-                        0.55F / 16.0F, 2.4F / 16.0F, 0.85F / 16.0F, NORMAL_SCRATCH);
-                pose.popPose();
-            }
-        }
-
-        // 5. 满亮能量指示条（响应脉冲高亮）
-        VertexConsumer glow = buffers.getBuffer(RiftVfxRenderTypes.emissiveSolid(BodySilhouetteLayer.TEX_EMISSIVE, true));
-        int glowColor = phaseImp > 0.2F ? 0xFF7CF6FF
-                : arcaneImp > 0.2F ? 0xFFEAB8FF
-                : fleshImp > 0.2F ? 0xFFFF3848
-                : mechImp > 0.2F ? 0xFFFFE66B
-                : categories.contains(SilhouetteCategory.MECHANICAL) ? 0xFFFFB248
-                : categories.contains(SilhouetteCategory.FLESH) ? 0xFFFF4858
-                : categories.contains(SilhouetteCategory.ARCANE) ? 0xFFC88EFF
-                : 0xFF5CE6F5;
-        float glowBoost = 1.0F + Math.max(Math.max(mechImp, fleshImp), Math.max(arcaneImp, phaseImp)) * 0.55F;
-        glowBox(pose, glow, glowColor, side * 1.45F, 0.35F, 0.8F, 0.55F * glowBoost, 0.48F * glowBoost, 0.55F);
-
-        pose.popPose();
+    /** 紧贴剑柄腕箍底座上方 +0.03F 的护手锚点，避免任何悬空漂浮。 */
+    private static void pushWeaponPose(PoseStack pose, float side, float equip, float swingArc) {
+        pose.pushPose();
+        pose.translate(side * (0.50F + swingArc * 0.025F),
+                -0.37F - equip * 0.24F - swingArc * 0.03F,
+                -0.64F - swingArc * 0.05F);
+        pose.mulPose(Axis.YP.rotationDegrees(side * (-26.0F - swingArc * 12.0F)));
+        pose.mulPose(Axis.XP.rotationDegrees(14.0F + swingArc * 18.0F));
+        pose.mulPose(Axis.ZP.rotationDegrees(side * 12.0F));
     }
 
     private static void box(PoseStack pose, VertexConsumer vc, int light, int color,

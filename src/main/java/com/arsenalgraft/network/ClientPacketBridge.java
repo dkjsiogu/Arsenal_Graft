@@ -107,6 +107,10 @@ public final class ClientPacketBridge {
         invoke("handleSyncAetherPhaseField", SyncAetherPhaseFieldPacket.class, packet);
     }
 
+    public static void handleSyncWillWorld(SyncWillWorldPacket packet) {
+        invoke("handleSyncWillWorld", SyncWillWorldPacket.class, packet);
+    }
+
     private static <T> void invoke(String methodName, Class<T> packetType, T packet) {
         if (FMLEnvironment.dist != Dist.CLIENT) {
             return;
